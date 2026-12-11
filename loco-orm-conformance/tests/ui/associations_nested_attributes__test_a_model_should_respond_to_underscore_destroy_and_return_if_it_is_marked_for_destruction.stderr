@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_nested_attributes__test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `marked_for_destruction` found for reference `&loco_orm_conformance::ar::assoc::n2::Ship` in the current scope
+ --> tests/ui/associations_nested_attributes__test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction.rs:8:14
+  |
+8 |         ship.marked_for_destruction()
+  |              ^^^^^^^^^^^^^^^^^^^^^^ method not found in `&loco_orm_conformance::ar::assoc::n2::Ship`

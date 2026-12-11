@@ -762,7 +762,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned() {
     check("L527", &id.unwrap());
 }
 
-/// Rails' `assert_logged`: `[sql, name, binds]` of every statement `f` sent, `SCHEMA` reads left out.
+/// Rails' `assert_logged`: `[sql, name, binds]` of every statement `f` sent.
 async fn logged(
     db: &loco_orm::Db,
     f: impl std::future::Future<Output = ()>,
@@ -770,13 +770,11 @@ async fn logged(
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = seen.clone();
     db.on_statement(move |e| {
-        if e.name().as_deref() != Some("SCHEMA") {
-            log.lock().unwrap().push((
-                e.sql().to_owned(),
-                e.name().unwrap_or_default(),
-                e.binds().iter().map(|b| format!("{b:?}")).collect(),
-            ));
-        }
+        log.lock().unwrap().push((
+            e.sql().to_owned(),
+            e.name().unwrap_or_default(),
+            e.binds().iter().map(|b| format!("{b:?}")).collect(),
+        ));
     });
     f.await;
     let out = seen.lock().unwrap().clone();
@@ -799,4 +797,158 @@ async fn adapters__sqlite3__sqlite3_adapter__test_select_rows_logged() {
     })
     .await;
     check("L572", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_insert_logged() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let log = logged(m.db(), async {
+        raw::insert("INSERT INTO ex (number) VALUES (10)")
+            .named("foo")
+            .returning_primary_key()
+            .run(m.db())
+            .await
+            .unwrap();
+    })
+    .await;
+    check("L509", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_tables_logs_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let log = logged(m.db(), async {
+        m.db().schema().tables().await.unwrap();
+    })
+    .await;
+    check("L608", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_table_exists_logs_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let mut exists = false;
+    let log = logged(m.db(), async {
+        exists = m.db().schema().table_exists("ex").await.unwrap();
+    })
+    .await;
+    check("L614", &exists);
+    check("L614", &log);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_indexes_logs() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let log = logged(m.db(), async {
+        m.db().schema().indexes("ex").await.unwrap();
+    })
+    .await;
+    check("L659", &log);
+}
+
+/// A column read back from the database, spelled as the recorded `SQLite3::Column` (`__column` with its parts).
+fn column_value(c: &loco_orm::reflect::DbColumn) -> serde_json::Value {
+    use loco_orm::reflect::DbColumnType as T;
+    let ty = match c.ty {
+        T::Integer => "integer",
+        T::Varchar => "string",
+        _ => "other",
+    };
+    serde_json::json!({
+        "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+        "parts": {
+            "name": c.name,
+            "sql_type": c.sql_type.to_lowercase(),
+            "type": ty,
+            "null": c.null,
+            "default": serde_json::Value::Null,
+            "default_function": serde_json::Value::Null,
+            "comment": c.comment,
+            "collation": c.collation,
+            "limit": c.limit,
+            "precision": c.precision,
+            "scale": c.scale,
+            "auto_increment": serde_json::Value::Null,
+            "rowid": c.identity,
+            "generated_type": c.generated.as_ref().map(|_| if c.generated_virtual { "virtual" } else { "stored" }),
+            "virtual": c.generated_virtual,
+        }
+    })
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, "id integer PRIMARY KEY AUTOINCREMENT").await;
+    let rowid = m.db().schema().columns("ex").await.unwrap().remove(0);
+    raw::execute("CREATE TABLE plain (id integer)")
+        .run(m.db())
+        .await
+        .unwrap();
+    let regular = m.db().schema().columns("plain").await.unwrap().remove(0);
+    // `refute_equal`: the columns differ in `rowid`; an equal pair reads as no column at all.
+    let differ = column_value(&rowid) != column_value(&regular);
+    let second = if differ {
+        column_value(&regular)
+    } else {
+        serde_json::Value::Null
+    };
+    check("L1158", &second);
+}
+
+async fn named_column(m: &Mig, table: &str) -> loco_orm::reflect::DbColumn {
+    m.db()
+        .schema()
+        .columns(table)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|c| c.name == "name")
+        .unwrap()
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_generated_type_changes_column_equality() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(
+        &m,
+        "base varchar, name varchar GENERATED ALWAYS AS (base) STORED",
+    )
+    .await;
+    raw::execute(
+        "CREATE TABLE ex2 (base varchar, name varchar GENERATED ALWAYS AS (base) VIRTUAL)",
+    )
+    .run(m.db())
+    .await
+    .unwrap();
+    let stored = named_column(&m, "ex").await;
+    let virt = named_column(&m, "ex2").await;
+    let differ = column_value(&stored) != column_value(&virt);
+    let second = if differ {
+        column_value(&virt)
+    } else {
+        serde_json::Value::Null
+    };
+    check("L1168", &second);
 }

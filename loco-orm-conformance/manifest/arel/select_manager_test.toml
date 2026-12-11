@@ -232,7 +232,9 @@ area = "arel"
 ruby = "test_offset should return the offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3525"
+tags = ["d3525:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_exists_should_create_an_exists_clause"
@@ -324,7 +326,9 @@ area = "arel"
 ruby = "test_taken should return limit"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3525"
+tags = ["d3525:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_lock_adds_a_lock_node"
@@ -860,7 +864,9 @@ area = "arel"
 ruby = "test_where_sql returns nil when there are no wheres"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3525"
+tags = ["d3525:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_creates_an_update_statement"
@@ -967,7 +973,9 @@ area = "arel"
 ruby = "test_projections reads projections"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D3525"
+tags = ["d3525:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_projections_overwrites_projections"

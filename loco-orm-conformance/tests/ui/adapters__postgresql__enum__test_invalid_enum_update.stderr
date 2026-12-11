@@ -1,0 +1,23 @@
+error[E0277]: column `postgresql_enum::current_mood` is `Mood`; it cannot be compared with `&str`
+  --> tests/ui/adapters__postgresql__enum__test_invalid_enum_update.rs:22:5
+   |
+22 |     record.change().current_mood("angry").update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Mood` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<postgresql_enum::current_mood, Mood>` is not implemented for `&str`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented for `&str`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

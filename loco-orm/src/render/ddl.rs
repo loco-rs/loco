@@ -725,6 +725,10 @@ fn create_table(
         }
         statement.push_str(close);
     }
+    if let Some(options) = &def.options {
+        statement.push(' ');
+        statement.push_str(options);
+    }
     let mut out = vec![statement];
     out.extend(later);
     out.extend(comments(as_name, &def.columns, dialect));
@@ -1647,6 +1651,7 @@ mod tests {
             }],
             temporary: false,
             unlogged: false,
+            options: None,
         }
     }
 
@@ -1662,6 +1667,7 @@ mod tests {
             checks: Vec::new(),
             temporary: false,
             unlogged: false,
+            options: None,
         }
     }
 
@@ -1795,6 +1801,7 @@ mod tests {
             checks: Vec::new(),
             temporary: false,
             unlogged: false,
+            options: None,
         }
     }
 
@@ -2012,6 +2019,7 @@ mod golden {
             checks: Vec::new(),
             temporary: false,
             unlogged: false,
+            options: None,
         }
     }
 

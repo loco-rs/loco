@@ -3043,11 +3043,46 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "name",
+              "sql_type": "varchar",
+              "type": "string",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": "stored",
+              "virtual": true
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "name",
+              "sql_type": "varchar",
+              "type": "string",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": "virtual",
+              "virtual": true
+            }
           },
+          "equal": false,
           "inner": [
             {
               "kind": "refute",
@@ -3059,7 +3094,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],
@@ -5185,11 +5219,46 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "id",
+              "sql_type": "integer",
+              "type": "integer",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": true,
+              "generated_type": null,
+              "virtual": false
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3::Column"
+            "__column": "ActiveRecord::ConnectionAdapters::SQLite3::Column",
+            "parts": {
+              "name": "id",
+              "sql_type": "integer",
+              "type": "integer",
+              "null": true,
+              "default": null,
+              "default_function": null,
+              "comment": null,
+              "collation": null,
+              "limit": null,
+              "precision": null,
+              "scale": null,
+              "auto_increment": null,
+              "rowid": false,
+              "generated_type": null,
+              "virtual": false
+            }
           },
+          "equal": false,
           "inner": [
             {
               "kind": "refute",
@@ -5201,7 +5270,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": []
         }
       ],

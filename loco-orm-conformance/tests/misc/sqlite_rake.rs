@@ -282,12 +282,28 @@ async fn adapters__sqlite3__sqlite_rake__test_structure_dump_execution_fails() {
     );
 }
 
-/// `{ adapter: "sqlite3", database: .. }`: a `configuration_hash` of the SQLite rake tests.
-struct Hash(String);
-impl loco_orm_conformance::ser::Ser for Hash {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({ ":adapter": "sqlite3", ":database": self.0 })
+#[tokio::test]
+async fn adapters__sqlite3__sqlite_rake__test_db_create_with_error_prints_message() {
+    if rails_skipped() {
+        return;
     }
+    let _cx = Cx::new(&[]).await;
+    // Rails stubs `establish_connection` to raise; here the database's directory is a file, so it cannot be made.
+    let root = scratch("create_error");
+    let blocker = root.join("blocker");
+    std::fs::write(&blocker, "x").unwrap();
+    let out = DatabaseTasks::create_reported(&config("db_create.sqlite3", &blocker)).await;
+    check_err("L66", &out);
+    let message = out
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    check_match(
+        "L67",
+        &message,
+        "Couldn't create 'db_create.sqlite3' database. Please check your configuration.",
+    );
 }
 
 #[tokio::test]
@@ -296,20 +312,21 @@ async fn adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let root = scratch("establishes");
+    let root = scratch("create_connects");
     let cfg = config("db_create.sqlite3", &root);
     DatabaseTasks::create_reported(&cfg).await.unwrap();
-    // `establish_connection(config)` was called once, with the configuration: a connection to its file opens (the file exists
-    // and takes a query), and the configuration it used is the one given.
-    let db = Db::connect(&format!(
-        "sqlite://{}",
-        root.join("db_create.sqlite3").display()
-    ))
-    .await
-    .unwrap();
-    let opened = raw::select_all("SELECT 1").run(&db).await.is_ok();
-    check(
-        "L61",
-        &(opened).then(|| vec![Hash(cfg.database().to_owned())]),
-    );
+    // Rails records the configuration `establish_connection` was handed: the adapter and the database.
+    let file = root.join("db_create.sqlite3");
+    let db = Db::connect(&format!("sqlite://{}", file.display()))
+        .await
+        .unwrap();
+    let adapter = match db.dialect() {
+        loco_orm::Dialect::Sqlite => "sqlite3",
+        _ => "other",
+    };
+    let value = serde_json::json!({
+        ":adapter": adapter,
+        ":database": file.file_name().unwrap().to_string_lossy(),
+    });
+    check("L61", &vec![value]);
 }

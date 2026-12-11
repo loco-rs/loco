@@ -263,6 +263,17 @@ async fn collection_cache_key__test_cache_key_for_relation_with_limit() {
     relation_key(&tx, developers, ["L37", "L41", "L42", "L43"]).await;
 }
 
+#[tokio::test]
+async fn collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit() {
+    let cx = Cx::new(COLLECTION_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `developers.select("developers.*")`: every column of the table, which is the default select list.
+    let developers = rich()
+        .order_by(Developer::legacy_updated_at.desc())
+        .limit(5);
+    relation_key(&tx, developers, ["L51", "L55", "L56", "L57"]).await;
+}
+
 fn re(name: &str) -> String {
     format!(r"\A{name}/query-[0-9a-f]+-\d+-\d+\z")
 }

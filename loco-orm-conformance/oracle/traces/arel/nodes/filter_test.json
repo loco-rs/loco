@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)",
+          "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)",
+          "passed": true
+        }
       ]
     },
     {
@@ -63,6 +74,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count",
+          "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count",
+          "passed": true
+        }
       ]
     },
     {
@@ -93,6 +115,17 @@
               "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 29,
+          "at": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")",
+          "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")",
+          "passed": true
         }
       ]
     }

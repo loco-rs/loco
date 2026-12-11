@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// Rails `remote_disconnect`: end the server backend of `conn` from another connection.
@@ -104,4 +104,15 @@ async fn adapter__test_quoting_a_string_on_a_clean_failed_connection_will_not_pr
     // `quote_string("")` is text work and sends nothing; the connection is still checked before the query.
     raw::execute("DELETE FROM posts").run(&conn).await.unwrap();
     check("L723", &conn.is_active().await);
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_connection_no_db() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `SQLite3Adapter.new({})`: a configuration with no database. A URL that names none is refused.
+    let connected = loco_orm::Db::connect("sqlite:").await;
+    check_err("L129", &connected.map(|_| ()));
 }

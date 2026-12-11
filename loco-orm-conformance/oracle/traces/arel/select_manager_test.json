@@ -11,6 +11,21 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 484,
+          "at": 484,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -21,6 +36,56 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 491,
+          "at": 491,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::And"
+          },
+          "value": {
+            "__class": "Arel::Nodes::And"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::And",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 492,
+          "at": 492,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar",
+            "baz"
+          ],
+          "value": [
+            "foo",
+            "bar",
+            "baz"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -31,6 +96,39 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 498,
+          "at": 498,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::InsertManager"
+          },
+          "value": {
+            "__class": "Arel::InsertManager"
+          },
+          "subject": {
+            "__node": "Arel::InsertManager",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -41,6 +139,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 504,
+          "at": 504,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::InnerJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::InnerJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::InnerJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 505,
+          "at": 505,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 506,
+          "at": 506,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -51,6 +200,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 512,
+          "at": 512,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::FullOuterJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::FullOuterJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::FullOuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 513,
+          "at": 513,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 514,
+          "at": 514,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -61,6 +261,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 520,
+          "at": 520,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::OuterJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::OuterJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::OuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 521,
+          "at": 521,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 522,
+          "at": 522,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -71,6 +322,57 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 528,
+          "at": 528,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::RightOuterJoin"
+          },
+          "value": {
+            "__class": "Arel::Nodes::RightOuterJoin"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::RightOuterJoin",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 529,
+          "at": 529,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        },
+        {
+          "line": 530,
+          "at": 530,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -102,6 +404,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM 'foo'",
+          "value": "SELECT FROM 'foo'",
+          "passed": true
+        }
       ]
     },
     {
@@ -112,6 +425,30 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 370,
+          "at": 370,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__node": "Arel::Nodes::SelectStatement",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT FROM \"users\""
+              },
+              "mysql": {
+                "sql": "SELECT FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "SELECT FROM \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -122,6 +459,81 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 51,
+          "at": 51,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Grouping"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Grouping",
+            "sql": {
+              "postgresql": {
+                "sql": "(SELECT)"
+              },
+              "mysql": {
+                "sql": "(SELECT FROM DUAL)"
+              },
+              "sqlite": {
+                "sql": "(SELECT)"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 52,
+          "at": 52,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::SelectStatement",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::SelectStatement",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -132,6 +544,22 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 59,
+          "at": 59,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "value": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "subject": "foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -162,6 +590,17 @@
               "sql": "SELECT name FROM (SELECT * FROM zomg) AS foo"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 71,
+          "at": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT name FROM (SELECT * FROM zomg) foo",
+          "value": "SELECT name FROM (SELECT * FROM zomg) foo",
+          "passed": true
         }
       ]
     },
@@ -194,6 +633,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 83,
+          "at": 83,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM users",
+          "value": "SELECT \"users\".\"id\" FROM users",
+          "passed": true
+        }
       ]
     },
     {
@@ -224,6 +674,17 @@
               "sql": "SELECT lol FROM (SELECT * FROM \"users\") AS omg"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 98,
+          "at": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT lol FROM (SELECT * FROM \"users\") omg",
+          "value": "SELECT lol FROM (SELECT * FROM \"users\") omg",
+          "passed": true
         }
       ]
     },
@@ -256,6 +717,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 43,
+          "at": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" GROUP BY foo",
+          "value": "SELECT FROM \"users\" GROUP BY foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -286,6 +758,17 @@
               "sql": "SELECT FROM \"users\" HAVING foo"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 109,
+          "at": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" HAVING foo",
+          "value": "SELECT FROM \"users\" HAVING foo",
+          "passed": true
         }
       ]
     },
@@ -318,6 +801,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 117,
+          "at": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" HAVING foo AND bar",
+          "value": "SELECT FROM \"users\" HAVING foo AND bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -348,6 +842,17 @@
               "sql": "SELECT FROM \"users\" HAVING foo AND bar"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 124,
+          "at": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" HAVING foo AND bar",
+          "value": "SELECT FROM \"users\" HAVING foo AND bar",
+          "passed": true
         }
       ]
     },
@@ -380,6 +885,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 134,
+          "at": 134,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON omg",
+          "value": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON omg",
+          "passed": true
+        }
       ]
     },
     {
@@ -410,6 +926,17 @@
               "sql": "SELECT FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON omg AND 123"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 142,
+          "at": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON omg AND 123",
+          "value": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON omg AND 123",
+          "passed": true
         }
       ]
     },
@@ -442,6 +969,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 33,
+          "at": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" ORDER BY foo",
+          "value": "SELECT * FROM \"users\" ORDER BY foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -472,6 +1010,17 @@
               "sql": "SELECT id FROM \"users\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT id FROM \"users\"",
+          "value": "SELECT id FROM \"users\"",
+          "passed": true
         }
       ]
     },
@@ -525,6 +1074,17 @@
               "sql": "SELECT foo FROM \"users\" \"foo\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 153,
+          "at": 153,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "SELECT foo FROM \"users\" \"foo\"",
+          "value": "SELECT FROM \"users\" \"foo\"",
+          "passed": true
         }
       ]
     },
@@ -623,6 +1183,26 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 162,
+          "at": 162,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "SELECT foo FROM \"users\" \"foo\"",
+          "value": "SELECT FROM \"users\" \"foo\"",
+          "passed": true
+        },
+        {
+          "line": 163,
+          "at": 163,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" \"foo\"",
+          "value": "SELECT FROM \"users\" \"foo\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -633,6 +1213,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1218,
+          "at": 1218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT /* selecting */"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL /* selecting */"
+              },
+              "sqlite": {
+                "sql": "SELECT /* selecting */"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT /* selecting */"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL /* selecting */"
+              },
+              "sqlite": {
+                "sql": "SELECT /* selecting */"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -686,6 +1304,26 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1227,
+          "at": 1227,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" /* selecting */",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" /* selecting */",
+          "passed": true
+        },
+        {
+          "line": 1232,
+          "at": 1232,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" /* selecting */ /* with */ /* comment */",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" /* selecting */ /* with */ /* comment */",
+          "passed": true
+        }
       ]
     },
     {
@@ -716,6 +1354,17 @@
               "sql": "DELETE FROM \"users\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 932,
+          "at": 932,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DELETE FROM \"users\"",
+          "value": "DELETE FROM \"users\"",
+          "passed": true
         }
       ]
     },
@@ -748,6 +1397,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 942,
+          "at": 942,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "value": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -758,6 +1418,29 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1181,
+          "at": 1181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Arel::Nodes::Distinct"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Distinct"
+          },
+          "passed": true
+        },
+        {
+          "line": 1184,
+          "at": 1184,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "value": null,
+          "passed": true
+        }
       ]
     },
     {
@@ -768,6 +1451,80 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1189,
+          "at": 1189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT DISTINCT"
+              },
+              "mysql": {
+                "sql": "SELECT DISTINCT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT DISTINCT"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT DISTINCT"
+              },
+              "mysql": {
+                "sql": "SELECT DISTINCT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT DISTINCT"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 1190,
+          "at": 1190,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -778,6 +1535,56 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1200,
+          "at": 1200,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::DistinctOn",
+            "sql": {
+              "postgresql": {
+                "sql": "DISTINCT ON ( \"users\".\"id\" )"
+              },
+              "mysql": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::DistinctOn",
+            "sql": {
+              "postgresql": {
+                "sql": "DISTINCT ON ( \"users\".\"id\" )"
+              },
+              "mysql": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 1203,
+          "at": 1203,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "value": null,
+          "passed": true
+        }
       ]
     },
     {
@@ -788,6 +1595,84 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1210,
+          "at": 1210,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT DISTINCT ON ( \"users\".\"id\" )"
+              },
+              "mysql": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT DISTINCT ON ( \"users\".\"id\" )"
+              },
+              "mysql": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "DISTINCT ON not implemented for this db"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 1211,
+          "at": 1211,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -818,6 +1703,17 @@
               "sql": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" BETWEEN 18 AND 60 EXCEPT SELECT * FROM \"users\" WHERE \"users\".\"age\" BETWEEN 40 AND 99 )"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 311,
+          "at": 311,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" BETWEEN 18 AND 60 EXCEPT SELECT * FROM \"users\" WHERE \"users\".\"age\" BETWEEN 40 AND 99 )",
+          "value": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" BETWEEN 18 AND 60 EXCEPT SELECT * FROM \"users\" WHERE \"users\".\"age\" BETWEEN 40 AND 99 )",
+          "passed": true
         }
       ]
     },
@@ -872,6 +1768,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 224,
+          "at": 224,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT EXISTS (SELECT * FROM \"users\")",
+          "value": "SELECT EXISTS (SELECT * FROM \"users\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -925,6 +1832,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 233,
+          "at": 233,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT EXISTS (SELECT * FROM \"users\") AS foo",
+          "value": "SELECT EXISTS (SELECT * FROM \"users\") AS foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -955,6 +1873,17 @@
               "sql": "SELECT \"users\".\"id\" FROM \"users\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1158,
+          "at": 1158,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\"",
+          "value": "SELECT \"users\".\"id\" FROM \"users\"",
+          "passed": true
         }
       ]
     },
@@ -987,6 +1916,53 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1164,
+          "at": 1164,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\""
+              },
+              "mysql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\""
+              },
+              "mysql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\""
+              },
+              "sqlite": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 1165,
+          "at": 1165,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\"",
+          "value": "SELECT \"users\".\"id\" FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1018,6 +1994,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 697,
+          "at": 697,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" GROUP BY \"users\".\"id\"",
+          "value": "SELECT FROM \"users\" GROUP BY \"users\".\"id\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1028,6 +2015,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 705,
+          "at": 705,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT GROUP BY \"users\".\"id\""
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL GROUP BY \"users\".\"id\""
+              },
+              "sqlite": {
+                "sql": "SELECT GROUP BY \"users\".\"id\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT GROUP BY \"users\".\"id\""
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL GROUP BY \"users\".\"id\""
+              },
+              "sqlite": {
+                "sql": "SELECT GROUP BY \"users\".\"id\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1058,6 +2083,17 @@
               "sql": "SELECT FROM \"users\" GROUP BY \"users\".\"id\", \"users\".\"name\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 713,
+          "at": 713,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" GROUP BY \"users\".\"id\", \"users\".\"name\"",
+          "value": "SELECT FROM \"users\" GROUP BY \"users\".\"id\", \"users\".\"name\"",
+          "passed": true
         }
       ]
     },
@@ -1090,6 +2126,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 724,
+          "at": 724,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" GROUP BY foo",
+          "value": "SELECT FROM \"users\" GROUP BY foo",
+          "passed": true
+        }
       ]
     },
     {
@@ -1120,6 +2167,17 @@
               "sql": "SELECT FROM \"users\" \"foo\" LIMIT -1 OFFSET 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 172,
+          "at": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" \"foo\" OFFSET 10",
+          "value": "SELECT FROM \"users\" \"foo\" OFFSET 10",
+          "passed": true
         }
       ]
     },
@@ -1152,6 +2210,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 287,
+          "at": 287,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" > 18 INTERSECT SELECT * FROM \"users\" WHERE \"users\".\"age\" < 99 )",
+          "value": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" > 18 INTERSECT SELECT * FROM \"users\" WHERE \"users\".\"age\" < 99 )",
+          "passed": true
+        }
       ]
     },
     {
@@ -1182,6 +2251,17 @@
               "sql": "SELECT FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 542,
+          "at": 542,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -1214,6 +2294,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 557,
+          "at": 557,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1244,6 +2335,17 @@
               "sql": "SELECT FROM \"users\" FULL OUTER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 572,
+          "at": 572,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" FULL OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" FULL OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -1276,6 +2378,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 587,
+          "at": 587,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" RIGHT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" RIGHT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1286,6 +2399,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 596,
+          "at": 596,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1307,6 +2458,16 @@
           ],
           "error": "Arel::EmptyJoinError",
           "message": "Arel::EmptyJoinError"
+        }
+      ],
+      "assertions": [
+        {
+          "line": 604,
+          "at": 604,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
         }
       ]
     },
@@ -1339,6 +2500,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 638,
+          "at": 638,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "INNER JOIN \"users\" \"users_2\" \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM INNER JOIN \"users\" \"users_2\" \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1369,6 +2541,17 @@
               "sql": "SELECT FROM LEFT OUTER JOIN \"users\" AS \"users_2\" \"users\".\"id\" = \"users_2\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 647,
+          "at": 647,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "LEFT OUTER JOIN \"users\" \"users_2\" \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM LEFT OUTER JOIN \"users\" \"users_2\" \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -1401,6 +2584,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 663,
+          "at": 663,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" INNER JOIN (SELECT \"comments\".\"user_id\" AS user_id, COUNT(\"comments\".\"user_id\") AS count FROM \"comments\" GROUP BY \"comments\".\"user_id\") counts ON counts.\"user_id\" = 10",
+          "value": "SELECT FROM \"users\" INNER JOIN (SELECT \"comments\".\"user_id\" AS user_id, COUNT(\"comments\".\"user_id\") AS count FROM \"comments\" GROUP BY \"comments\".\"user_id\") counts ON counts.\"user_id\" = 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -1431,6 +2625,53 @@
               "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 675,
+          "at": 675,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+              },
+              "mysql": {
+                "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+              },
+              "sqlite": {
+                "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+              },
+              "mysql": {
+                "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+              },
+              "sqlite": {
+                "sql": "SELECT * FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 677,
+          "at": 677,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -1463,6 +2704,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 687,
+          "at": 687,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "'hello'",
+          "value": "SELECT FROM 'hello'",
+          "passed": true
+        }
       ]
     },
     {
@@ -1494,6 +2746,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 387,
+          "at": 387,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" FOR UPDATE",
+          "value": "SELECT FROM \"users\" FOR UPDATE",
+          "passed": true
+        }
       ]
     },
     {
@@ -1524,6 +2787,17 @@
               "sql": "SELECT FROM \"users\" LIMIT -1 OFFSET 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 196,
+          "at": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" OFFSET 10",
+          "value": "SELECT FROM \"users\" OFFSET 10",
+          "passed": true
         }
       ]
     },
@@ -1578,6 +2852,26 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 203,
+          "at": 203,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" OFFSET 10",
+          "value": "SELECT FROM \"users\" OFFSET 10",
+          "passed": true
+        },
+        {
+          "line": 206,
+          "at": 206,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\"",
+          "value": "SELECT FROM \"users\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1588,6 +2882,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 213,
+          "at": 213,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "passed": true
+        }
       ]
     },
     {
@@ -1618,6 +2923,17 @@
               "sql": "SELECT FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"id\" = \"users_2\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 452,
+          "at": 452,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -1650,6 +2966,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 472,
+          "at": 472,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"name\" = \"users_2\".\"name\"",
+          "value": "SELECT FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"id\" = \"users_2\".\"id\" AND \"users\".\"name\" = \"users_2\".\"name\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1680,6 +3007,17 @@
               "sql": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 408,
+          "at": 408,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\"",
+          "value": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\"",
+          "passed": true
         }
       ]
     },
@@ -1712,6 +3050,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 420,
+          "at": 420,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\", \"users\".\"name\"",
+          "value": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\", \"users\".\"name\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1722,6 +3071,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 428,
+          "at": 428,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT ORDER BY \"users\".\"id\""
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL ORDER BY \"users\".\"id\""
+              },
+              "sqlite": {
+                "sql": "SELECT ORDER BY \"users\".\"id\""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT ORDER BY \"users\".\"id\""
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL ORDER BY \"users\".\"id\""
+              },
+              "sqlite": {
+                "sql": "SELECT ORDER BY \"users\".\"id\""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1753,6 +3140,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 437,
+          "at": 437,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\" DESC",
+          "value": "SELECT * FROM \"users\" ORDER BY \"users\".\"id\" DESC",
+          "passed": true
+        }
       ]
     },
     {
@@ -1763,6 +3161,48 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 397,
+          "at": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__node": "Arel::Attributes::Attribute",
+              "sql": {
+                "postgresql": {
+                  "sql": "\"users\".\"id\""
+                },
+                "mysql": {
+                  "sql": "\"users\".\"id\""
+                },
+                "sqlite": {
+                  "sql": "\"users\".\"id\""
+                }
+              }
+            }
+          ],
+          "value": [
+            {
+              "__node": "Arel::Attributes::Attribute",
+              "sql": {
+                "postgresql": {
+                  "sql": "\"users\".\"id\""
+                },
+                "mysql": {
+                  "sql": "\"users\".\"id\""
+                },
+                "sqlite": {
+                  "sql": "\"users\".\"id\""
+                }
+              }
+            }
+          ],
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1794,6 +3234,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 619,
+          "at": 619,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "value": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -1804,6 +3255,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 628,
+          "at": 628,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL"
+              },
+              "sqlite": {
+                "sql": "SELECT"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -1834,6 +3323,17 @@
               "sql": "SELECT *"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1065,
+          "at": 1065,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT *",
+          "value": "SELECT *",
+          "passed": true
         }
       ]
     },
@@ -1866,6 +3366,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1072,
+          "at": 1072,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT foo, bar",
+          "value": "SELECT foo, bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -1897,6 +3408,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1078,
+          "at": 1078,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT *",
+          "value": "SELECT *",
+          "passed": true
+        }
       ]
     },
     {
@@ -1907,6 +3429,23 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1086,
+          "at": 1086,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo",
+            "bar"
+          ],
+          "value": [
+            "foo",
+            "bar"
+          ],
+          "passed": true
+        }
       ]
     },
     {
@@ -1937,6 +3476,17 @@
               "sql": "SELECT bar"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1095,
+          "at": 1095,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT bar",
+          "value": "SELECT bar",
+          "passed": true
         }
       ]
     },
@@ -1969,6 +3519,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 181,
+          "at": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" OFFSET 10",
+          "value": "SELECT FROM \"users\" OFFSET 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -2000,6 +3561,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 187,
+          "at": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" OFFSET 10",
+          "value": "SELECT FROM \"users\" OFFSET 10",
+          "passed": true
+        }
       ]
     },
     {
@@ -2010,6 +3582,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1172,
+          "at": 1172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::JoinSource",
+            "sql": {
+              "postgresql": {
+                "sql": ""
+              },
+              "mysql": {
+                "sql": ""
+              },
+              "sqlite": {
+                "sql": ""
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::JoinSource",
+            "sql": {
+              "postgresql": {
+                "sql": ""
+              },
+              "mysql": {
+                "sql": ""
+              },
+              "sqlite": {
+                "sql": ""
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -2041,6 +3651,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1107,
+          "at": 1107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1 LIMIT 1",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1 LIMIT 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -2051,6 +3672,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1117,
+          "at": 1117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT LIMIT 1"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL LIMIT 1"
+              },
+              "sqlite": {
+                "sql": "SELECT LIMIT 1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT LIMIT 1"
+              },
+              "mysql": {
+                "sql": "SELECT FROM DUAL LIMIT 1"
+              },
+              "sqlite": {
+                "sql": "SELECT LIMIT 1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -2104,6 +3763,26 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1123,
+          "at": 1123,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "LIMIT",
+          "value": "SELECT LIMIT 10",
+          "passed": true
+        },
+        {
+          "line": 1126,
+          "at": 1126,
+          "occurrence": 1,
+          "kind": "refute_match",
+          "expected": "LIMIT",
+          "value": "SELECT",
+          "passed": true
+        }
       ]
     },
     {
@@ -2114,6 +3793,17 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 378,
+          "at": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "passed": true
+        }
       ]
     },
     {
@@ -2144,6 +3834,17 @@
               "sql": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" < 18 UNION SELECT * FROM \"users\" WHERE \"users\".\"age\" > 99 )"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 255,
+          "at": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" < 18 UNION SELECT * FROM \"users\" WHERE \"users\".\"age\" > 99 )",
+          "value": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" < 18 UNION SELECT * FROM \"users\" WHERE \"users\".\"age\" > 99 )",
+          "passed": true
         }
       ]
     },
@@ -2176,6 +3877,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 263,
+          "at": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" < 18 UNION ALL SELECT * FROM \"users\" WHERE \"users\".\"age\" > 99 )",
+          "value": "( SELECT * FROM \"users\" WHERE \"users\".\"age\" < 18 UNION ALL SELECT * FROM \"users\" WHERE \"users\".\"age\" > 99 )",
+          "passed": true
+        }
       ]
     },
     {
@@ -2206,6 +3918,17 @@
               "sql": "UPDATE \"users\" SET \"id\" = 1"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 993,
+          "at": 993,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET \"id\" = 1",
+          "value": "UPDATE \"users\" SET \"id\" = 1",
+          "passed": true
         }
       ]
     },
@@ -2238,6 +3961,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1004,
+          "at": 1004,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET foo = bar",
+          "value": "UPDATE \"users\" SET foo = bar",
+          "passed": true
+        }
       ]
     },
     {
@@ -2268,6 +4002,17 @@
               "sql": "UPDATE \"users\" SET foo = bar WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 1)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1015,
+          "at": 1015,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET foo = bar WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 1)",
+          "value": "UPDATE \"users\" SET foo = bar WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 1)",
+          "passed": true
         }
       ]
     },
@@ -2300,6 +4045,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1029,
+          "at": 1029,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET foo = bar WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" ORDER BY foo)",
+          "value": "UPDATE \"users\" SET foo = bar WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" ORDER BY foo)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2330,6 +4086,17 @@
               "sql": "UPDATE \"users\" SET \"id\" = 1 WHERE \"users\".\"id\" = 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 1042,
+          "at": 1042,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET \"id\" = 1 WHERE \"users\".\"id\" = 10",
+          "value": "UPDATE \"users\" SET \"id\" = 1 WHERE \"users\".\"id\" = 10",
+          "passed": true
         }
       ]
     },
@@ -2362,6 +4129,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1055,
+          "at": 1055,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" SET \"id\" = 1 WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"foo\" = 10 LIMIT 42)",
+          "value": "UPDATE \"users\" SET \"id\" = 1 WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"foo\" = 10 LIMIT 42)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2393,6 +4171,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 1136,
+          "at": 1136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1",
+          "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -2403,6 +4192,44 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 1147,
+          "at": 1147,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "mysql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "sqlite": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::SelectManager",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "mysql": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              },
+              "sqlite": {
+                "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
       ]
     },
     {
@@ -2433,6 +4260,17 @@
               "sql": "\"users\".\"id\" = 10"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 954,
+          "at": 954,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "WHERE \"users\".\"id\" = 10",
+          "value": "WHERE \"users\".\"id\" = 10",
+          "passed": true
         }
       ]
     },
@@ -2465,6 +4303,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 963,
+          "at": 963,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "WHERE \"users\".\"id\" = 10 AND \"users\".\"id\" = 11",
+          "value": "WHERE \"users\".\"id\" = 10 AND \"users\".\"id\" = 11",
+          "passed": true
+        }
       ]
     },
     {
@@ -2496,6 +4345,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 974,
+          "at": 974,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "WHERE \"users\".\"id\" = 10 AND \"users\".\"name\" ILIKE 'foo%'",
+          "value": "WHERE \"users\".\"id\" = 10 AND \"users\".\"name\" ILIKE 'foo%'",
+          "passed": true
+        }
       ]
     },
     {
@@ -2506,6 +4366,16 @@
       "outcome": "pass",
       "compiles": [
 
+      ],
+      "assertions": [
+        {
+          "line": 982,
+          "at": 982,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "passed": true
+        }
       ]
     },
     {
@@ -2536,6 +4406,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS ()"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 734,
+          "at": 734,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS ()",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS ()",
+          "passed": true
         }
       ]
     },
@@ -2568,6 +4449,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 744,
+          "at": 744,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ORDER BY \"users\".\"foo\" ASC)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ORDER BY \"users\".\"foo\" ASC)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2598,6 +4490,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ORDER BY \"users\".\"foo\" ASC, \"users\".\"bar\" DESC)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 754,
+          "at": 754,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ORDER BY \"users\".\"foo\" ASC, \"users\".\"bar\" DESC)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ORDER BY \"users\".\"foo\" ASC, \"users\".\"bar\" DESC)",
+          "passed": true
         }
       ]
     },
@@ -2630,6 +4533,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 764,
+          "at": 764,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"bar\")",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"bar\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -2660,6 +4574,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"foo\" ORDER BY \"users\".\"foo\" ASC)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 774,
+          "at": 774,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"foo\" ORDER BY \"users\".\"foo\" ASC)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"foo\" ORDER BY \"users\".\"foo\" ASC)",
+          "passed": true
         }
       ]
     },
@@ -2692,6 +4617,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 785,
+          "at": 785,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"bar\", \"users\".\"baz\")",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (PARTITION BY \"users\".\"bar\", \"users\".\"baz\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -2722,6 +4658,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS UNBOUNDED PRECEDING)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 795,
+          "at": 795,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS UNBOUNDED PRECEDING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS UNBOUNDED PRECEDING)",
+          "passed": true
         }
       ]
     },
@@ -2754,6 +4701,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 805,
+          "at": 805,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS 5 PRECEDING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS 5 PRECEDING)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2784,6 +4742,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS UNBOUNDED FOLLOWING)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 815,
+          "at": 815,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS UNBOUNDED FOLLOWING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS UNBOUNDED FOLLOWING)",
+          "passed": true
         }
       ]
     },
@@ -2816,6 +4785,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 825,
+          "at": 825,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS 5 FOLLOWING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS 5 FOLLOWING)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2846,6 +4826,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS CURRENT ROW)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 835,
+          "at": 835,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS CURRENT ROW)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS CURRENT ROW)",
+          "passed": true
         }
       ]
     },
@@ -2878,6 +4869,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 852,
+          "at": 852,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2908,6 +4910,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE UNBOUNDED PRECEDING)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 862,
+          "at": 862,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE UNBOUNDED PRECEDING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE UNBOUNDED PRECEDING)",
+          "passed": true
         }
       ]
     },
@@ -2940,6 +4953,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 872,
+          "at": 872,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE 5 PRECEDING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE 5 PRECEDING)",
+          "passed": true
+        }
       ]
     },
     {
@@ -2970,6 +4994,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE UNBOUNDED FOLLOWING)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 882,
+          "at": 882,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE UNBOUNDED FOLLOWING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE UNBOUNDED FOLLOWING)",
+          "passed": true
         }
       ]
     },
@@ -3002,6 +5037,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 892,
+          "at": 892,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE 5 FOLLOWING)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE 5 FOLLOWING)",
+          "passed": true
+        }
       ]
     },
     {
@@ -3032,6 +5078,17 @@
               "sql": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE CURRENT ROW)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 902,
+          "at": 902,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE CURRENT ROW)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE CURRENT ROW)",
+          "passed": true
         }
       ]
     },
@@ -3064,6 +5121,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 919,
+          "at": 919,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)",
+          "value": "SELECT FROM \"users\" WINDOW \"a_window\" AS (RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)",
+          "passed": true
+        }
       ]
     },
     {
@@ -3095,6 +5163,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 328,
+          "at": 328,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "WITH \"users_top\" AS (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"karma\" > 100) SELECT * FROM \"comments\" WHERE \"comments\".\"author_id\" IN (SELECT \"users_top\".\"id\" FROM \"users_top\")",
+          "value": "WITH \"users_top\" AS (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"karma\" > 100) SELECT * FROM \"comments\" WHERE \"comments\".\"author_id\" IN (SELECT \"users_top\".\"id\" FROM \"users_top\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -3125,6 +5204,17 @@
               "sql": "WITH RECURSIVE \"replies\" AS ( SELECT \"comments\".\"id\", \"comments\".\"parent_id\" FROM \"comments\" WHERE \"comments\".\"id\" = 42 UNION SELECT \"comments\".\"id\", \"comments\".\"parent_id\" FROM \"comments\" INNER JOIN \"replies\" ON \"comments\".\"parent_id\" = \"replies\".\"id\" ) SELECT * FROM \"replies\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 355,
+          "at": 355,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "WITH RECURSIVE \"replies\" AS ( SELECT \"comments\".\"id\", \"comments\".\"parent_id\" FROM \"comments\" WHERE \"comments\".\"id\" = 42 UNION SELECT \"comments\".\"id\", \"comments\".\"parent_id\" FROM \"comments\" INNER JOIN \"replies\" ON \"comments\".\"parent_id\" = \"replies\".\"id\" ) SELECT * FROM \"replies\"",
+          "value": "WITH RECURSIVE \"replies\" AS ( SELECT \"comments\".\"id\", \"comments\".\"parent_id\" FROM \"comments\" WHERE \"comments\".\"id\" = 42 UNION SELECT \"comments\".\"id\", \"comments\".\"parent_id\" FROM \"comments\" INNER JOIN \"replies\" ON \"comments\".\"parent_id\" = \"replies\".\"id\" ) SELECT * FROM \"replies\"",
+          "passed": true
         }
       ]
     }

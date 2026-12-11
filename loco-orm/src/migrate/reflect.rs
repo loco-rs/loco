@@ -435,6 +435,8 @@ pub struct DbEnum {
 pub struct DbTable {
     pub name: String,
     pub comment: Option<String>,
+    /// PostgreSQL: `PARTITION BY LIST (kind)` or `INHERITS (a, b)`, as Rails' `table_options` dumps it.
+    pub options: Option<String>,
     pub columns: Vec<DbColumn>,
     pub indexes: Vec<DbIndex>,
     /// In constraint order (SQLite: oldest first, as the dump lists them).
@@ -493,6 +495,16 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
     }
 }
 
+/// Rails' SQLite `data_source_sql` for base tables, optionally of the one named `table`.
+fn sqlite_table_list(table: Option<&str>) -> String {
+    let name = table.map_or_else(String::new, |t| {
+        format!(" AND name = '{}'", t.replace('\'', "''"))
+    });
+    format!(
+        "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema'){name} AND type IN ('table')"
+    )
+}
+
 fn text(s: &str) -> Bind {
     Bind::Text(s.to_owned())
 }
@@ -508,6 +520,26 @@ fn flag(r: &Row, i: usize) -> Result<bool> {
 impl<E: Executor> SchemaReader<'_, E> {
     fn postgres(&self) -> bool {
         self.exec.dialect() == Dialect::Postgres
+    }
+
+    /// One literal catalog statement, named `SCHEMA` and sent without binds (the text Rails sends on SQLite).
+    async fn schema_text(&self, sql: String) -> Result<Vec<Row>> {
+        self.exec
+            .__fetch(Statement {
+                locked: false,
+                local: false,
+                sql: sql.into(),
+                binds: Vec::new(),
+                skip_cache: true,
+                asynchronous: false,
+                internal: self.internal,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Schema,
+                )),
+                reports: Vec::new(),
+            })
+            .await
     }
 
     /// One catalog statement. A `None` bind is SQL `NULL` (no filter).
@@ -602,6 +634,17 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Every table, by name.
     pub async fn tables(&self) -> Result<Vec<String>> {
+        if !self.postgres() {
+            // Rails' SQLite `data_source_sql(type: "BASE TABLE")`: virtual and shadow tables have their own `type`.
+            let mut names = self
+                .schema_text(sqlite_table_list(None))
+                .await?
+                .iter()
+                .map(|r| st(r, 0))
+                .collect::<Result<Vec<_>>>()?;
+            names.sort();
+            return Ok(names);
+        }
         self.rows(Read::Tables, &[None])
             .await?
             .iter()
@@ -643,6 +686,12 @@ impl<E: Executor> SchemaReader<'_, E> {
                 }
                 (None, _) => {}
             }
+        }
+        if !self.postgres() {
+            return Ok(!self
+                .schema_text(sqlite_table_list(Some(table)))
+                .await?
+                .is_empty());
         }
         Ok(!self.rows(Read::HasTable, &[Some(table)]).await?.is_empty())
     }
@@ -1001,6 +1050,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 DbTable {
                     name,
                     comment: r.get_string(1)?,
+                    options: r.get_string(2)?,
                     columns: Vec::new(),
                     indexes: Vec::new(),
                     foreign_keys: Vec::new(),
@@ -1247,6 +1297,22 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `indexes(table)`, in name order.
     pub async fn indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
+        if !self.postgres() {
+            // Rails asks `PRAGMA index_list` first and reads nothing more for a table without indexes.
+            let listed = self
+                .schema_text(format!(
+                    "PRAGMA index_list(\"{}\")",
+                    table.replace('"', "\"\"")
+                ))
+                .await?;
+            let mut any = false;
+            for r in &listed {
+                any |= !st(r, 1)?.starts_with("sqlite_");
+            }
+            if !any {
+                return Ok(Vec::new());
+            }
+        }
         self.load_indexes(Some(table)).await
     }
 

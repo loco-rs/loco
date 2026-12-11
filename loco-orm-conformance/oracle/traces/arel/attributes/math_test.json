@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "AVG(\"users\".\"id\") * 2",
+          "value": "AVG(\"users\".\"id\") * 2",
+          "passed": true
+        }
       ]
     },
     {
@@ -62,6 +73,17 @@
               "sql": "COUNT(\"users\".\"id\") * 2"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") * 2",
+          "value": "COUNT(\"users\".\"id\") * 2",
+          "passed": true
         }
       ]
     },
@@ -94,6 +116,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "MAX(\"users\".\"id\") * 2",
+          "value": "MAX(\"users\".\"id\") * 2",
+          "passed": true
+        }
       ]
     },
     {
@@ -124,6 +157,17 @@
               "sql": "MIN(\"users\".\"id\") * 2"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "MIN(\"users\".\"id\") * 2",
+          "value": "MIN(\"users\".\"id\") * 2",
+          "passed": true
         }
       ]
     },
@@ -156,6 +200,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" * 2",
+          "value": "\"users\".\"id\" * 2",
+          "passed": true
+        }
       ]
     },
     {
@@ -186,6 +241,17 @@
               "sql": "AVG(\"users\".\"id\") / 2"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "AVG(\"users\".\"id\") / 2",
+          "value": "AVG(\"users\".\"id\") / 2",
+          "passed": true
         }
       ]
     },
@@ -218,6 +284,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(\"users\".\"id\") / 2",
+          "value": "COUNT(\"users\".\"id\") / 2",
+          "passed": true
+        }
       ]
     },
     {
@@ -248,6 +325,17 @@
               "sql": "MAX(\"users\".\"id\") / 2"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "MAX(\"users\".\"id\") / 2",
+          "value": "MAX(\"users\".\"id\") / 2",
+          "passed": true
         }
       ]
     },
@@ -280,6 +368,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "MIN(\"users\".\"id\") / 2",
+          "value": "MIN(\"users\".\"id\") / 2",
+          "passed": true
+        }
       ]
     },
     {
@@ -310,6 +409,17 @@
               "sql": "\"users\".\"id\" / 2"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" / 2",
+          "value": "\"users\".\"id\" / 2",
+          "passed": true
         }
       ]
     },
@@ -342,6 +452,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") + 2)",
+          "value": "(AVG(\"users\".\"id\") + 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -372,6 +493,17 @@
               "sql": "(COUNT(\"users\".\"id\") + 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") + 2)",
+          "value": "(COUNT(\"users\".\"id\") + 2)",
+          "passed": true
         }
       ]
     },
@@ -404,6 +536,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") + 2)",
+          "value": "(MAX(\"users\".\"id\") + 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -434,6 +577,17 @@
               "sql": "(MIN(\"users\".\"id\") + 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") + 2)",
+          "value": "(MIN(\"users\".\"id\") + 2)",
+          "passed": true
         }
       ]
     },
@@ -466,6 +620,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" + 2)",
+          "value": "(\"users\".\"id\" + 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -496,6 +661,17 @@
               "sql": "(AVG(\"users\".\"id\") - 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") - 2)",
+          "value": "(AVG(\"users\".\"id\") - 2)",
+          "passed": true
         }
       ]
     },
@@ -528,6 +704,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") - 2)",
+          "value": "(COUNT(\"users\".\"id\") - 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -558,6 +745,17 @@
               "sql": "(MAX(\"users\".\"id\") - 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") - 2)",
+          "value": "(MAX(\"users\".\"id\") - 2)",
+          "passed": true
         }
       ]
     },
@@ -590,6 +788,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") - 2)",
+          "value": "(MIN(\"users\".\"id\") - 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -620,6 +829,17 @@
               "sql": "(\"users\".\"id\" - 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" - 2)",
+          "value": "(\"users\".\"id\" - 2)",
+          "passed": true
         }
       ]
     },
@@ -652,6 +872,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") & 2)",
+          "value": "(AVG(\"users\".\"id\") & 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -682,6 +913,17 @@
               "sql": "(COUNT(\"users\".\"id\") & 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") & 2)",
+          "value": "(COUNT(\"users\".\"id\") & 2)",
+          "passed": true
         }
       ]
     },
@@ -714,6 +956,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") & 2)",
+          "value": "(MAX(\"users\".\"id\") & 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -744,6 +997,17 @@
               "sql": "(MIN(\"users\".\"id\") & 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") & 2)",
+          "value": "(MIN(\"users\".\"id\") & 2)",
+          "passed": true
         }
       ]
     },
@@ -776,6 +1040,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" & 2)",
+          "value": "(\"users\".\"id\" & 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -806,6 +1081,17 @@
               "sql": "(AVG(\"users\".\"id\") | 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") | 2)",
+          "value": "(AVG(\"users\".\"id\") | 2)",
+          "passed": true
         }
       ]
     },
@@ -838,6 +1124,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") | 2)",
+          "value": "(COUNT(\"users\".\"id\") | 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -868,6 +1165,17 @@
               "sql": "(MAX(\"users\".\"id\") | 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") | 2)",
+          "value": "(MAX(\"users\".\"id\") | 2)",
+          "passed": true
         }
       ]
     },
@@ -900,6 +1208,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") | 2)",
+          "value": "(MIN(\"users\".\"id\") | 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -930,6 +1249,17 @@
               "sql": "(\"users\".\"id\" | 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" | 2)",
+          "value": "(\"users\".\"id\" | 2)",
+          "passed": true
         }
       ]
     },
@@ -962,6 +1292,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") ^ 2)",
+          "value": "(AVG(\"users\".\"id\") ^ 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -992,6 +1333,17 @@
               "sql": "(COUNT(\"users\".\"id\") ^ 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") ^ 2)",
+          "value": "(COUNT(\"users\".\"id\") ^ 2)",
+          "passed": true
         }
       ]
     },
@@ -1024,6 +1376,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") ^ 2)",
+          "value": "(MAX(\"users\".\"id\") ^ 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1054,6 +1417,17 @@
               "sql": "(MIN(\"users\".\"id\") ^ 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") ^ 2)",
+          "value": "(MIN(\"users\".\"id\") ^ 2)",
+          "passed": true
         }
       ]
     },
@@ -1086,6 +1460,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" ^ 2)",
+          "value": "(\"users\".\"id\" ^ 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1116,6 +1501,17 @@
               "sql": "(AVG(\"users\".\"id\") << 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") << 2)",
+          "value": "(AVG(\"users\".\"id\") << 2)",
+          "passed": true
         }
       ]
     },
@@ -1148,6 +1544,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") << 2)",
+          "value": "(COUNT(\"users\".\"id\") << 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1178,6 +1585,17 @@
               "sql": "(MAX(\"users\".\"id\") << 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") << 2)",
+          "value": "(MAX(\"users\".\"id\") << 2)",
+          "passed": true
         }
       ]
     },
@@ -1210,6 +1628,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") << 2)",
+          "value": "(MIN(\"users\".\"id\") << 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1240,6 +1669,17 @@
               "sql": "(\"users\".\"id\" << 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" << 2)",
+          "value": "(\"users\".\"id\" << 2)",
+          "passed": true
         }
       ]
     },
@@ -1272,6 +1712,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 48,
+          "at": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(AVG(\"users\".\"id\") >> 2)",
+          "value": "(AVG(\"users\".\"id\") >> 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1302,6 +1753,17 @@
               "sql": "(COUNT(\"users\".\"id\") >> 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 55,
+          "at": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(COUNT(\"users\".\"id\") >> 2)",
+          "value": "(COUNT(\"users\".\"id\") >> 2)",
+          "passed": true
         }
       ]
     },
@@ -1334,6 +1796,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 62,
+          "at": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MAX(\"users\".\"id\") >> 2)",
+          "value": "(MAX(\"users\".\"id\") >> 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1365,6 +1838,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 69,
+          "at": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(MIN(\"users\".\"id\") >> 2)",
+          "value": "(MIN(\"users\".\"id\") >> 2)",
+          "passed": true
+        }
       ]
     },
     {
@@ -1395,6 +1879,17 @@
               "sql": "(\"users\".\"id\" >> 2)"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 76,
+          "at": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(\"users\".\"id\" >> 2)",
+          "value": "(\"users\".\"id\" >> 2)",
+          "passed": true
         }
       ]
     }

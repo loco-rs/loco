@@ -34,3 +34,50 @@ pub struct FieldPirate {
     #[transient]
     pub field: Option<String>,
 }
+
+pub mod round_trip {
+    use loco_orm::prelude::*;
+
+    /// `Topic` with serde derives, for `yaml_serialization_test.rb`: a record dumped to YAML and loaded back.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    #[model(table = "topics")]
+    pub struct Topic {
+        pub id: Id<Topic>,
+        #[column(max_len = 250)]
+        pub title: Option<String>,
+        pub author_name: Option<String>,
+        pub author_email_address: Option<String>,
+        pub written_on: Option<NaiveDateTime>,
+        pub bonus_time: Option<Time>,
+        pub last_read: Option<Date>,
+        pub content: Coded<Yaml<String>>,
+        pub important: Option<String>,
+        pub binary_content: Option<Vec<u8>>,
+        #[column(default)]
+        pub approved: Option<bool>,
+        #[column(default)]
+        pub replies_count: Option<i32>,
+        #[column(default)]
+        pub unique_replies_count: Option<i32>,
+        pub parent_id: Option<i32>,
+        pub parent_title: Option<String>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        #[column(name = "group")]
+        pub group_: Option<String>,
+        #[timestamp(none)]
+        pub created_at: Option<NaiveDateTime>,
+        #[timestamp(none)]
+        pub updated_at: Option<NaiveDateTime>,
+    }
+    crate::ser_model!(Topic);
+}
+
+/// `Topic` whose `content` is a serialized Hash (`serialize :content`), over the columns the row reads.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[model(table = "topics")]
+pub struct RoundTripContentTopic {
+    pub id: Id<RoundTripContentTopic>,
+    pub title: Option<String>,
+    pub content: Coded<Yaml<serde_json::Value>>,
+}

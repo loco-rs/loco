@@ -32,6 +32,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM DUAL LIMIT 18446744073709551615 OFFSET 1",
+          "value": "SELECT FROM DUAL LIMIT 18446744073709551615 OFFSET 1",
+          "passed": true
+        }
       ]
     },
     {
@@ -62,6 +73,17 @@
               "sql": "UPDATE \"users\" LIMIT 'omg'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "UPDATE \"users\" LIMIT 'omg'",
+          "value": "UPDATE \"users\" LIMIT 'omg'",
+          "passed": true
         }
       ]
     },
@@ -94,6 +116,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 38,
+          "at": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT FROM DUAL",
+          "value": "SELECT FROM DUAL",
+          "passed": true
+        }
       ]
     },
     {
@@ -124,6 +157,17 @@
               "sql": "\"foo\" AS MATERIALIZED (SELECT * FROM \"bar\")"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 190,
+          "at": 190,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"foo\" AS (SELECT * FROM \"bar\")",
+          "value": "\"foo\" AS (SELECT * FROM \"bar\")",
+          "passed": true
         }
       ]
     },
@@ -156,6 +200,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 198,
+          "at": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"foo\" AS (SELECT * FROM \"bar\")",
+          "value": "\"foo\" AS (SELECT * FROM \"bar\")",
+          "passed": true
+        }
       ]
     },
     {
@@ -186,6 +241,17 @@
               "sql": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 97,
+          "at": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "NOT \"users\".\"first_name\" <=> \"users\".\"last_name\"",
+          "value": "NOT \"users\".\"first_name\" <=> \"users\".\"last_name\"",
+          "passed": true
         }
       ]
     },
@@ -218,6 +284,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 106,
+          "at": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "NOT \"users\".\"name\" <=> NULL",
+          "value": "NOT \"users\".\"name\" <=> NULL",
+          "passed": true
+        }
       ]
     },
     {
@@ -248,6 +325,17 @@
               "sql": "\"users\".\"name\" IS 'Aaron Patterson'"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" <=> 'Aaron Patterson'",
+          "value": "\"users\".\"name\" <=> 'Aaron Patterson'",
+          "passed": true
         }
       ]
     },
@@ -280,6 +368,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 81,
+          "at": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" <=> \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" <=> \"users\".\"last_name\"",
+          "passed": true
+        }
       ]
     },
     {
@@ -310,6 +409,17 @@
               "sql": "\"users\".\"name\" IS NULL"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 90,
+          "at": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" <=> NULL",
+          "value": "\"users\".\"name\" <=> NULL",
+          "passed": true
         }
       ]
     },
@@ -343,6 +453,46 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 141,
+          "at": 141,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::NotRegexp"
+          },
+          "value": {
+            "__class": "Arel::Nodes::NotRegexp"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::NotRegexp",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"name\" !~ 'foo.*'"
+              },
+              "mysql": {
+                "sql": "\"users\".\"name\" NOT REGEXP 'foo.*'"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "!~ not implemented for this db"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 142,
+          "at": 142,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" NOT REGEXP 'foo.*'",
+          "value": "\"users\".\"name\" NOT REGEXP 'foo.*'",
+          "passed": true
+        }
       ]
     },
     {
@@ -375,6 +525,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 150,
+          "at": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT REGEXP 'foo.*')",
+          "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT REGEXP 'foo.*')",
+          "passed": true
+        }
       ]
     },
     {
@@ -405,6 +566,17 @@
               "sql": "\"users\".\"first_name\" ASC NULLS FIRST"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 159,
+          "at": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NOT NULL, \"users\".\"first_name\" ASC",
+          "value": "\"users\".\"first_name\" IS NOT NULL, \"users\".\"first_name\" ASC",
+          "passed": true
         }
       ]
     },
@@ -437,6 +609,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 166,
+          "at": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NULL, \"users\".\"first_name\" ASC",
+          "value": "\"users\".\"first_name\" IS NULL, \"users\".\"first_name\" ASC",
+          "passed": true
+        }
       ]
     },
     {
@@ -468,6 +651,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 173,
+          "at": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NULL, \"users\".\"first_name\" DESC",
+          "value": "\"users\".\"first_name\" IS NULL, \"users\".\"first_name\" DESC",
+          "passed": true
+        }
       ]
     },
     {
@@ -498,6 +692,17 @@
               "sql": "\"users\".\"first_name\" DESC NULLS FIRST"
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 180,
+          "at": 180,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NOT NULL, \"users\".\"first_name\" DESC",
+          "value": "\"users\".\"first_name\" IS NOT NULL, \"users\".\"first_name\" DESC",
+          "passed": true
         }
       ]
     },
@@ -531,6 +736,46 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 118,
+          "at": 118,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Regexp"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Regexp"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Regexp",
+            "sql": {
+              "postgresql": {
+                "sql": "\"users\".\"name\" ~ 'foo.*'"
+              },
+              "mysql": {
+                "sql": "\"users\".\"name\" REGEXP 'foo.*'"
+              },
+              "sqlite": {
+                "error": "NotImplementedError",
+                "message": "~ not implemented for this db"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 119,
+          "at": 119,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" REGEXP 'foo.*'",
+          "value": "\"users\".\"name\" REGEXP 'foo.*'",
+          "passed": true
+        }
       ]
     },
     {
@@ -563,6 +808,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 127,
+          "at": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" REGEXP 'foo.*')",
+          "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" REGEXP 'foo.*')",
+          "passed": true
+        }
       ]
     },
     {
@@ -593,6 +849,17 @@
               "sql": "\"users\".\"name\" || \"users\".\"name\""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 57,
+          "at": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CONCAT(\"users\".\"name\", \"users\".\"name\")",
+          "value": "CONCAT(\"users\".\"name\", \"users\".\"name\")",
+          "passed": true
         }
       ]
     },
@@ -625,6 +892,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 65,
+          "at": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CONCAT(\"users\".\"name\", 'abc')",
+          "value": "CONCAT(\"users\".\"name\", 'abc')",
+          "passed": true
+        }
       ]
     },
     {
@@ -656,6 +934,17 @@
             }
           }
         }
+      ],
+      "assertions": [
+        {
+          "line": 44,
+          "at": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "FOR UPDATE",
+          "value": "FOR UPDATE",
+          "passed": true
+        }
       ]
     },
     {
@@ -686,6 +975,17 @@
               "sql": ""
             }
           }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "LOCK IN SHARE MODE",
+          "value": "LOCK IN SHARE MODE",
+          "passed": true
         }
       ]
     }

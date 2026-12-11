@@ -18,6 +18,7 @@ mod hb;
 mod relations_eager;
 mod rr;
 mod s2_gaps;
+mod xq_relations;
 
 /// `annotate_test.rb`: 2 manifest rows, 2 `port`.
 mod annotate;

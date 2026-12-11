@@ -1053,3 +1053,24 @@ async fn validations__uniqueness_validation__test_validate_case_sensitive_unique
     check("L417", &second.is_err());
     check("L418", &msgs(&second, UniqTopic::title));
 }
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validates_uniqueness_inside_scoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.where(author_name: "David").scoping { .. }`: the ambient scope is never part of the
+    // uniqueness check, so the same title under another author is still a duplicate. A scope is a
+    // query here and `validate_with` takes none, so the two steps run as they are.
+    let t1 = UniqTopic::new()
+        .title("I'm unique!")
+        .author_name("Mary")
+        .create(&tx)
+        .await;
+    check("L432", &t1.is_ok());
+    let t2 = UniqTopic::new()
+        .title("I'm unique!")
+        .author_name("David")
+        .validate_with(&tx)
+        .await;
+    check("L434", &t2.is_err());
+}
