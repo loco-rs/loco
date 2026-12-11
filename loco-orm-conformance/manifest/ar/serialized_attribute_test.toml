@@ -82,7 +82,7 @@ ruby = "test_serialized_attribute_calling_dup_method"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "na(R09)"
-decision = "D254"
+decision = "D3608"
 
 [[test]]
 id = "serialized_attribute__test_serialized_json_attribute_returns_unserialized_value"
@@ -172,7 +172,7 @@ ruby = "test_serialized_class_attribute"
 class = "SerializedAttributeTest"
 kind = "def"
 status = "na(R09)"
-decision = "D254"
+decision = "D3608"
 
 [[test]]
 id = "serialized_attribute__test_serialized_class_does_not_become_frozen"
