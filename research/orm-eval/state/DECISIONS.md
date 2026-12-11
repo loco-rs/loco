@@ -45,6 +45,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3110 | XL | `Exception` mapping in oracle/mappings.toml: any loco_orm::Error (sqlite_rake create error row) | decisions/D3110.md |
 | D3111 | XL | sprint: sqlite3 logged-statement rows (caller log name on raw statements, Rails introspection text), sqlite_rake create rows | decisions/D3111.md |
 | D3112 | XL | sprint 2: insert_all composite-pk target error, where_values_hash IN lists, reverse_order!, six named_scoping rows ported; the rest of insert_all/relation/mutation/named_scoping/base rechecked | decisions/D3112.md |
+| D3113 | XL | `#[db_enum(.., on(Model::column, ..))]` generates Rails' enum scopes, `not_` scopes, predicates and bang setters; 11 enum_test rows ported, 5 compile-fail probes | decisions/D3113.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |

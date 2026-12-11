@@ -171,8 +171,7 @@ area = "attributes"
 ruby = "test_enum_methods_are_overwritable"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_direct_assignment"
@@ -534,9 +533,8 @@ area = "attributes"
 ruby = "test_reserved_enum_values"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:no-generated-enum-methods"]
+status = "compile-fail"
+decision = "D3113"
 
 [[test]]
 id = "enum__test_can_use_id_as_a_value_with_a_prefix_or_suffix"
@@ -578,8 +576,8 @@ area = "attributes"
 ruby = "test_overriding_enum_method_should_not_raise"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "compile-fail"
+decision = "D3113"
 
 [[test]]
 id = "enum__test_validate_uniqueness"
@@ -640,8 +638,7 @@ area = "attributes"
 ruby = "test_declare_multiple_enums_with_prefix:_true"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_declare_multiple_enums_with_suffix_true"
@@ -650,8 +647,7 @@ area = "attributes"
 ruby = "test_declare_multiple_enums_with_suffix:_true"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_enum_with_alias_attribute"
@@ -710,8 +706,7 @@ area = "attributes"
 ruby = "test_enum_methods_with_custom_suffix_defined"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_update_enum_attributes_with_custom_suffix"
@@ -840,9 +835,8 @@ area = "attributes"
 ruby = "test_scopes_can_be_disabled_by_:scopes"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:no-generated-enum-methods"]
+status = "compile-fail"
+decision = "D3113"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_prefix_2"
@@ -851,8 +845,7 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_:prefix"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_query_state_by_predicate_with_suffix"
@@ -861,8 +854,7 @@ area = "attributes"
 ruby = "test_query_state_by_predicate_with_:suffix"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_enum_labels_as_keyword_arguments"
@@ -891,8 +883,7 @@ area = "attributes"
 ruby = "test_scopes_are_named_like_methods"
 class = "EnumTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
 
 [[test]]
 id = "enum__test_capital_characters_for_enum_names"
@@ -951,8 +942,7 @@ area = "attributes"
 ruby = "test_enum_logs_a_warning_if_auto-generated_negative_scopes_would_clash_with_other_enum_names"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
+status = "port"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -962,8 +952,7 @@ area = "attributes"
 ruby = "test_enum_logs_a_warning_if_auto-generated_negative_scopes_would_clash_with_other_enum_names_regardless_of_order"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
+status = "port"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -973,8 +962,7 @@ area = "attributes"
 ruby = "test_enum_doesn't_log_a_warning_if_no_clashes_detected"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
+status = "port"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -984,8 +972,7 @@ area = "attributes"
 ruby = "test_enum_doesn't_log_a_warning_if_opting_out_of_scopes"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
+status = "port"
 tags = ["spec:type-guaranteed:no-generated-enum-methods"]
 
 [[test]]
@@ -995,9 +982,8 @@ area = "attributes"
 ruby = "test_raises_for_attributes_with_undeclared_type"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:attribute-type-declared"]
+status = "compile-fail"
+decision = "D3113"
 
 [[test]]
 id = "enum__test_supports_attributes_declared_with_a_explicit_type"
@@ -1016,6 +1002,5 @@ area = "attributes"
 ruby = "test_default_methods_can_be_disabled_by_:instance_methods"
 class = "EnumTest"
 kind = "test"
-status = "na(R17)"
-decision = "D3018"
-tags = ["spec:type-guaranteed:no-generated-enum-methods"]
+status = "compile-fail"
+decision = "D3113"
