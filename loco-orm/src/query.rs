@@ -371,6 +371,22 @@ pub struct Query<M, S = M, L = ()> {
     _marker: PhantomData<fn() -> (M, S)>,
 }
 
+/// Rails `relation == other`: the same statement (the same model, conditions, order, joins, limits).
+impl<M, S, L> PartialEq for Query<M, S, L> {
+    fn eq(&self, other: &Self) -> bool {
+        self.ast == other.ast
+    }
+}
+
+impl<M, S, L> Eq for Query<M, S, L> {}
+
+/// Rails `relation.hash`: equal queries hash alike (the statement's structure is hashed through its `Debug` text).
+impl<M, S, L> std::hash::Hash for Query<M, S, L> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        format!("{:?}", self.ast).hash(state);
+    }
+}
+
 impl<M, S, L: Clone> Clone for Query<M, S, L> {
     fn clone(&self) -> Self {
         Self {
