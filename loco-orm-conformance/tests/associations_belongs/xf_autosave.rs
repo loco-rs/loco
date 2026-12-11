@@ -100,11 +100,7 @@ async fn autosave_association__test_assignment_before_parent_saved_2() {
         .unwrap()
         .unwrap();
     let graph = Graph::of(&client).belongs_to(Client::firm, Firm::new().name("Apple"));
-    check_held(
-        "L425",
-        &["assert_equal"],
-        graph.attached(Client::firm) == 1,
-    );
+    check_held("L425", &["assert_equal"], graph.attached(Client::firm) == 1);
     check_held(
         "L426",
         &["refute_predicate"],

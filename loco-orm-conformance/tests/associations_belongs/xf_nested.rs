@@ -107,7 +107,10 @@ async fn nested_attributes__test_should_preserve_order_when_not_overwriting_unsa
             child_1.id.get()
         )),
     );
-    let first = graph.targets(Pirate::birds).first().and_then(|t| t.key_text());
+    let first = graph
+        .targets(Pirate::birds)
+        .first()
+        .and_then(|t| t.key_text());
     check_held(
         "L705",
         &["assert_equal"],
@@ -116,8 +119,8 @@ async fn nested_attributes__test_should_preserve_order_when_not_overwriting_unsa
 }
 
 #[tokio::test]
-async fn nested_attributes__test_should_refresh_saved_records_when_not_overwriting_unsaved_updates(
-) {
+async fn nested_attributes__test_should_refresh_saved_records_when_not_overwriting_unsaved_updates()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, _, _) = pirate_with_birds(&tx).await;
