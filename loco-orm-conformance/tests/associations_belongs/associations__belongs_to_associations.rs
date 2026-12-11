@@ -1752,3 +1752,48 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     );
     check("L1372", &sponsor_after.sponsorable());
 }
+
+// ---- XA / D2007: `build_x` then the owner's save. A built belongs_to target is saved with its owner
+// (a `Graph` of the owner and the new target), and the owner's foreign key is the target's key.
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_building_the_belonging_object() {
+    use loco_orm_conformance::ar::assoc::{Account as XAccount, Company as XCompany};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let citibank = XAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let saved = Graph::update(citibank.change())
+        .belongs_to(XAccount::firm, XCompany::new().name("Apple"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    check("L366", &saved.firm_id.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_save() {
+    use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = XClient::new().name("fuu").create(&tx).await.unwrap();
+    let saved = Graph::update(client.change())
+        .belongs_to(XClient::firm, XCompany::new().name("baa"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    check("L1555", &saved.client_of.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_save_2() {
+    use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = XClient::new().name("fuu").create(&tx).await.unwrap();
+    let saved = Graph::update(client.change())
+        .belongs_to(XClient::firm, XCompany::new().name("baa"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    check("L1563", &saved.client_of.map(|id| *id.get()));
+}
