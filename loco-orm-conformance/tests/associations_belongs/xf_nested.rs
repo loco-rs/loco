@@ -312,3 +312,23 @@ async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_
     saved.unwrap();
     check("L1160", &(sql.statements.len() + control));
 }
+
+#[tokio::test]
+async fn nested_attributes__test_should_build_a_new_record_based_on_the_delegated_type() {
+    use loco_orm_conformance::ar::assoc::xf3::*;
+    let _cx = Cx::new(&[]).await;
+    let params: Xf3MessageParams = serde_json::from_str(r#"{"subject": "Hello world!"}"#).unwrap();
+    // `Entry.new(entryable_type: "Message", entryable_attributes: { subject: "Hello world!" })`.
+    let graph =
+        Graph::create(Xf3Entry::new()).nested_morph::<_, Xf3Message>(Xf3Entry::entryable, params);
+    let built = graph.morph_target::<_, Xf3Message>(Xf3Entry::entryable);
+    check_held(
+        "L1244",
+        &["refute_predicate"],
+        built.as_ref().is_some_and(|m| m.is_new()),
+    );
+    check(
+        "L1245",
+        &built.and_then(|m| m.get(Xf3Message::subject)).flatten(),
+    );
+}

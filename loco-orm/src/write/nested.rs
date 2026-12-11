@@ -369,6 +369,21 @@ where
 }
 
 impl<M: Keyed + Writable, K> Graph<M, K> {
+    /// `entryable_type: "Message", entryable_attributes: { .. }` on a polymorphic `belongs_to` (a
+    /// delegated type): a new `T` built from the params, saved before the owner and linked as
+    /// [`belongs_to_morph`](Self::belongs_to_morph) links it.
+    pub fn nested_morph<F, T>(
+        self,
+        field: F,
+        params: T::Params,
+    ) -> super::graph::Linked<M, super::graph::BelongsMorph<F, Graph<T, ()>, T>, K>
+    where
+        F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
+        T: NestedModel,
+    {
+        self.belongs_to_morph(field, Graph::<T, ()>::__from_values(params.__values()))
+    }
+
     /// Attach nested attributes to a relation that declares `nested(..)`: one record
     /// (`has_one` / `belongs_to`), a list, or the deserialized [`NestedMany`].
     pub fn nested<R, N>(self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)>

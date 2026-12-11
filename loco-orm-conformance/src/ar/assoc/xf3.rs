@@ -38,3 +38,25 @@ pub struct Xf3MemberDetail {
     pub member_id: Option<Id<Xf3Member>>,
     pub organization_id: Option<Id<Xf3Organization>>,
 }
+
+/// `Entry`: `delegated_type :entryable`, `accepts_nested_attributes_for :entryable`.
+#[model(table = "entries")]
+pub struct Xf3Entry {
+    pub id: Id<Xf3Entry>,
+    #[morph_to(Xf3Message = "Message")]
+    pub entryable: Xf3EntryEntryable,
+    pub account_id: i64,
+}
+
+#[model(table = "messages", params)]
+pub struct Xf3Message {
+    pub id: Id<Xf3Message>,
+    pub subject: Option<String>,
+}
+
+/// `Author` (`authors`), for the reversed has_one through row.
+#[model(table = "authors")]
+pub struct Xf3Author {
+    pub id: Id<Xf3Author>,
+    pub name: String,
+}

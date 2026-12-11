@@ -228,3 +228,157 @@ async fn autosave_association__test_should_not_has_one_through_model() {
         loaded.is_some() && outcome.is_ok(),
     );
 }
+
+// ---- the rows that needed a library change or a model of their own (D2536) ----------------------------
+
+use loco_orm_conformance::ar::assoc::xf2::*;
+use loco_orm_conformance::oracle::check_passes;
+use loco_orm_conformance::sql::capture_counted;
+
+#[tokio::test]
+async fn autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_habtm(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = XfCycPirate::new()
+        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .create(&tx)
+        .await
+        .unwrap();
+    for i in 0..2 {
+        pirate
+            .assoc(XfCycPirate::parrots)
+            .create(XfParrot::new().name(format!("parrots_{i}")), &tx)
+            .await
+            .unwrap();
+    }
+    let read = || {
+        pirate
+            .related(XfCycPirate::parrots)
+            .order_by(XfParrot::id)
+            .all(&tx)
+    };
+    let parrots = read().await.unwrap();
+    let before: Vec<_> = parrots.iter().map(|p| (p.id, p.name.clone())).collect();
+    let outcome = Graph::of(&pirate)
+        .habtm(XfCycPirate::parrots_raising, Destroy(parrots[0].clone()))
+        .habtm(XfCycPirate::parrots_raising, Destroy(parrots[1].clone()))
+        .save(&tx)
+        .await;
+    check_err("L1627", &outcome);
+    let after: Vec<_> = read()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| (p.id, p.name.clone()))
+        .collect();
+    check_passes("L1628", after == before);
+}
+
+#[tokio::test]
+async fn autosave_association__test_changed_for_autosave_should_handle_cycles() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = XfCycPirate::new()
+        .catchphrase("Don' botharrr talkin' like one, savvy?")
+        .create(&tx)
+        .await
+        .unwrap();
+    let ship = XfCycShip::new()
+        .name("Nights Dirty Lightning")
+        .pirate_id(pirate.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `@ship.pirate = @pirate; assert_no_queries { @ship.save! }`
+    let (saved, sql, control) = capture_counted(
+        Graph::of(&ship)
+            .belongs_to(
+                XfCycShip::pirate,
+                Graph::of(&pirate).has_one(XfCycPirate::ship, Graph::of(&ship)),
+            )
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L1691", &(sql.statements.len() + control));
+    // `@parrot = @pirate.parrots.create(name: ..); @parrot.name = "changed_name"`
+    let parrot = pirate
+        .assoc(XfCycPirate::parrots)
+        .create(XfParrot::new().name("some_name"), &tx)
+        .await
+        .unwrap();
+    let (saved, sql, control) = capture_counted(
+        Graph::of(&ship)
+            .belongs_to(
+                XfCycShip::pirate,
+                Graph::of(&pirate)
+                    .habtm_loaded(
+                        XfCycPirate::parrots,
+                        Graph::update(parrot.clone().change().name("changed_name")),
+                    )
+                    .has_one(XfCycPirate::ship, Graph::of(&ship)),
+            )
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L1695", &(sql.statements.len() + control));
+    let parrot = XfParrot::find(parrot.id, &tx).await.unwrap();
+    let (saved, sql, control) = capture_counted(
+        Graph::of(&ship)
+            .belongs_to(
+                XfCycShip::pirate,
+                Graph::of(&pirate)
+                    .habtm_loaded(XfCycPirate::parrots, Graph::of(&parrot))
+                    .has_one(XfCycPirate::ship, Graph::of(&ship)),
+            )
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L1696", &(sql.statements.len() + control));
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    XF_FACE_SAVES.store(0, std::sync::atomic::Ordering::SeqCst);
+    let face = XfFace::new().create(&tx).await.unwrap();
+    let human = Graph::create(XfHuman::new().name("S. Human"))
+        .has_one(XfHuman::polymorphic_face, Graph::of(&face))
+        .save(&tx)
+        .await
+        .unwrap();
+    let face = XfFace::find(face.id, &tx).await.unwrap();
+    Graph::update(human.clone().change().name("Super Human"))
+        .has_one(XfHuman::polymorphic_face, Graph::of(&face))
+        .save(&tx)
+        .await
+        .unwrap();
+    let row = XfFaceRow::find(Id::new(*face.id.get()), &tx).await.unwrap();
+    check("L1835", &row.polymorphic_human_type);
+    check_passes("L1836", row.polymorphic_human_id == Some(*human.id.get()));
+    check(
+        "L1839",
+        &XF_FACE_SAVES.load(std::sync::atomic::Ordering::SeqCst),
+    );
+}
+
+/// `class << author.comment_on_first_post; def save(**) super; raise; end; end; author.save`:
+/// the through target is nil (the `FirstPost` scope matches no comment of this author), so there is
+/// nothing to save and the owner's save is the whole of it.
+#[tokio::test]
+async fn autosave_association__test_should_not_reversed_has_one_through_model() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    loco_orm::raw::execute("INSERT INTO authors (name) VALUES ('David')")
+        .run(&tx)
+        .await
+        .unwrap();
+    let author = Xf3Author::new().name("Sergiy").create(&tx).await.unwrap();
+    let outcome = Graph::of(&author).save(&tx).await;
+    check_held("L1910", &["assert_nothing_raised"], outcome.is_ok());
+}
