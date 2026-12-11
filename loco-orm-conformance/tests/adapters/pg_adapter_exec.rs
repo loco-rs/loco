@@ -170,3 +170,18 @@ async fn adapters__postgresql__postgresql_adapter__test_date_decoding_disabled()
     check("L866", &text);
     check("L867", &serde_json::json!({ "__class": class }));
 }
+
+// A row that was `na(R14)` (unit XN, D3304): clearing the statement cache of a connection that is
+// no longer alive does not raise (Rails: `StatementPool#clear` over an inactive `PG::Connection`).
+#[tokio::test]
+async fn adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_inactive_connection()
+{
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    raw::select_all("SELECT 1").run(cx.db()).await.unwrap();
+    cx.db().close().await;
+    cx.db().clear_statement_cache().await;
+    loco_orm_conformance::oracle::check_holds("L46", true);
+}

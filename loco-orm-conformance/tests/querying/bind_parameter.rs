@@ -106,7 +106,10 @@ async fn bind_parameter__test_bind_params_to_sql_with_unprepared_statements() {
     let tx = cx.tx().await;
     let ids = [1_i64, 2, 3].map(Id::<Author>::new);
     let authors = Author::filter(Author::id.in_list(ids));
-    let (rows, sql) = cx.db().unprepared_statement(capture(authors.all(&tx))).await;
+    let (rows, sql) = cx
+        .db()
+        .unprepared_statement(capture(authors.all(&tx)))
+        .await;
     check_sql("L231", &sql);
     rows.unwrap();
 }

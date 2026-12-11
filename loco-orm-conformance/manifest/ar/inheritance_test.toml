@@ -215,7 +215,7 @@ ruby = "test_becomes_sets_variables_before_initialization_callbacks"
 class = "InheritanceTest"
 kind = "def"
 status = "na(R09)"
-decision = "D165"
+decision = "D3611"
 
 [[test]]
 id = "inheritance__test_becomes_and_change_tracking_for_inheritance_columns"

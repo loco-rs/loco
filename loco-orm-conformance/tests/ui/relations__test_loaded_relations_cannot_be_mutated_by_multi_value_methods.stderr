@@ -1,0 +1,19 @@
+error[E0382]: use of moved value: `relation`
+  --> tests/ui/relations__test_loaded_relations_cannot_be_mutated_by_multi_value_methods.rs:12:13
+   |
+10 |     let relation = Post::query();
+   |         -------- move occurs because `relation` has type `Query<loco_orm_conformance::models::Post>`, which does not implement the `Copy` trait
+11 |     let _rows = relation.all(db).await;
+   |                          ------- `relation` moved due to this method call
+12 |     let _ = relation.filter(Post::id.eq(Id::new(1)));
+   |             ^^^^^^^^ value used here after move
+   |
+note: `Query::<M, S, L>::all` takes ownership of the receiver `self`, which moves `relation`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                                   ^^^^
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+   |
+11 |     let _rows = relation.clone().all(db).await;
+   |                         ++++++++

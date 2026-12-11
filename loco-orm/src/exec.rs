@@ -3189,7 +3189,10 @@ impl Connection {
         // The old transaction's event ends as a restart and the restored one begins a new event.
         let old_events = lock(&self.events).take();
         let restoring = restore && was.open;
-        if restoring && was.materialized && let Some(old) = &old_events {
+        if restoring
+            && was.materialized
+            && let Some(old) = &old_events
+        {
             old.close(0, TransactionOutcome::Restart);
         }
         if restoring {
@@ -3202,7 +3205,9 @@ impl Connection {
                 conn.execute(plain("ROLLBACK".to_owned())).await.ok();
             } else if restore {
                 *lock(&self.tx) = was;
-                if was.materialized && let Some(events) = lock(&self.events).clone() {
+                if was.materialized
+                    && let Some(events) = lock(&self.events).clone()
+                {
                     events.statement("MATERIALIZE");
                 }
             }

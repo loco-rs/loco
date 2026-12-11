@@ -92,7 +92,7 @@ ruby = "test_load_doesnt_handle_undefined_class_or_module"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_load"
@@ -102,7 +102,7 @@ ruby = "test_yaml_column_permitted_classes_are_consumed_by_safe_load"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_dump"
@@ -112,7 +112,7 @@ ruby = "test_yaml_column_permitted_classes_are_consumed_by_safe_dump"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "coders__yaml_column__test_yaml_column_permitted_classes_option"
@@ -122,7 +122,7 @@ ruby = "test_yaml_column_permitted_classes_option"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "coders__yaml_column__test_yaml_column_unsafe_load_option"
@@ -132,7 +132,7 @@ ruby = "test_yaml_column_unsafe_load_option"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "coders__yaml_column__test_yaml_column_override_unsafe_load_option"
@@ -142,7 +142,7 @@ ruby = "test_yaml_column_override_unsafe_load_option"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"
 
 [[test]]
 id = "coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module_2"
@@ -152,4 +152,4 @@ ruby = "test_load_doesnt_handle_undefined_class_or_module"
 class = "ActiveRecord::Coders::YAMLColumnTestWithSafeLoad"
 kind = "def"
 status = "na(R09)"
-decision = "D255"
+decision = "D3611"

@@ -4,9 +4,12 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3611 | XQ | `TableBuilder::table_name`; change_table table_name_set + inverse reciprocal-name load ported; 4 loaded-relation rows compile-fail (E0382); 2 -> R02, 2 -> R03; 119 Ruby-protocol rows stay na(R09); migrator lock-id divergence flagged | decisions/D3611.md |
 | D1999 | coordinator | oracle mapping: ActiveRecord::TypeConflictError = Error::Configuration (type registry) | decisions/D1999.md |
 | D1998 | coordinator | layers/banned: `unprepared` may hold a task_local (Rails unprepared_statement scope), rank 4 | decisions/D1998.md |
 | D3610 | XQ | `Unsaved::primary_key_values_present`, `Executor::transaction_isolation`; primary_keys 3, default_scoping 1, isolation 2, bytea via_to_sql 2 ported; 8 adapter/aggregation rows stay na(R09) | decisions/D3610.md |
+| D2719 | XH | type_lookup_test *_types rows (10, SQLite) ported; reflect::sqlite_lookup_type built | decisions/D2719.md |
+| D2718 | XH | adapter_test reflection rows (6, PG+SQLite) ported over Reflect | decisions/D2718.md |
 | D2717 | XH | schema_cache_test lookup rows (11 PG+SQLite) ported; Db::columns_hash_cached built | decisions/D2717.md |
 | D2716 | XH | PG primary_key / pk_and_sequence_for / serial_sequence / default_sequence_name: 12 rows ported, Reflect::serial_sequence + default_sequence_name built | decisions/D2716.md |
 | D2715 | XH | `DbIndex::order`: index nulls ordering read from pg_index and dumped; two schema_test rows ported | decisions/D2715.md |
@@ -2861,3 +2864,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2938 | XJ | base_test connected_to/connecting_to/connected_to_many: 7 rows ported; the rest keep na(R07) with reasons | decisions/D2938.md |
 | D3033 | XK | dbconsole traces (sqlite3 + postgresql, 6 tests each) recorded for XN | decisions/D3033.md |
 | D2148 | XB | encryptable_record R17 rows reviewed: 2 port (lossy bytes, cast type), 5 keep with reasons | decisions/D2148.md |
+| D3034 | XK | registration_test re-recorded with its isolated pre-7.2 test (ORACLE_NO_ISOLATION) for XN | decisions/D3034.md |
+| D3035 | XK | Isolation tests: reload_models_test recorded (ORACLE_ISOLATION_CARRY); list of rows unlocked | decisions/D3035.md |

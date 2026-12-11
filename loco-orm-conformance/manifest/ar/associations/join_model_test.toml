@@ -420,7 +420,7 @@ ruby = "test_has_many_array_methods_called_by_method_missing"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "na(R09)"
-decision = "D724"
+decision = "D3611"
 tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]

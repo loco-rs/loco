@@ -119,16 +119,32 @@ async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
         b.changes().iter().map(|c| c.column().name()).collect()
     };
     check("L1007#0", &!builder.changes().is_empty());
-    check("L1008#0", &builder.will_save_change_to(DirtyPirate::parrot_id));
+    check(
+        "L1008#0",
+        &builder.will_save_change_to(DirtyPirate::parrot_id),
+    );
     check("L1009#0", &names(&builder));
-    check("L1010#0", &builder.attribute_change(DirtyPirate::parrot_id).and_then(|c| c.0));
+    check(
+        "L1010#0",
+        &builder
+            .attribute_change(DirtyPirate::parrot_id)
+            .and_then(|c| c.0),
+    );
     // `pirate.save!`
     let raised = builder.clone().create(&tx).await.map(|_| ());
     check_err("L405", &raised);
     check("L1007#1", &!builder.changes().is_empty());
-    check("L1008#1", &builder.will_save_change_to(DirtyPirate::parrot_id));
+    check(
+        "L1008#1",
+        &builder.will_save_change_to(DirtyPirate::parrot_id),
+    );
     check("L1009#1", &names(&builder));
-    check("L1010#1", &builder.attribute_change(DirtyPirate::parrot_id).and_then(|c| c.0));
+    check(
+        "L1010#1",
+        &builder
+            .attribute_change(DirtyPirate::parrot_id)
+            .and_then(|c| c.0),
+    );
 }
 
 // ---- a record touched later is not dirty ---------------------------------------------------------

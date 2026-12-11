@@ -246,7 +246,7 @@ ruby = "test_array_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R09)"
-decision = "D277"
+decision = "D3611"
 dialects = ["postgres"]
 
 [[test]]
@@ -257,7 +257,7 @@ ruby = "test_range_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R09)"
-decision = "D277"
+decision = "D3611"
 dialects = ["postgres"]
 
 [[test]]
@@ -351,7 +351,7 @@ ruby = "test_attributes_do_not_require_a_connection_is_established"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 
 [[test]]
 id = "attributes__test_unknown_type_error_is_raised"
@@ -372,7 +372,7 @@ ruby = "test_immutable_strings_by_default_changes_schema_inference_for_string_co
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_retains_limit_information"
@@ -393,7 +393,7 @@ ruby = "test_immutable_strings_by_default_does_not_affect_`attribute_:foo,_:stri
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "na(R09)"
-decision = "D254"
+decision = "D3611"
 
 [[test]]
 id = "attributes__test_serialize_boolean_for_both_string_types"

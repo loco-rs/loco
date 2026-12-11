@@ -374,6 +374,7 @@ ruby = "test_yaml_dumping_with_lock_column"
 class = "OptimisticLockingTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "locking__test_increment_counter_updates_name"
