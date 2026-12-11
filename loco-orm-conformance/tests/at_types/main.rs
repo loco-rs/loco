@@ -20,6 +20,6 @@ mod numeric_data;
 mod r04;
 mod type__date_time;
 mod type_map;
-mod xf_unsigned_integer;
 mod type_registry;
 mod types;
+mod xf_unsigned_integer;

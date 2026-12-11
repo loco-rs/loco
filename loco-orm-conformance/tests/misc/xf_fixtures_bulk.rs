@@ -3,11 +3,11 @@
 use std::path::PathBuf;
 
 use loco_orm::fixtures::Fixtures;
+use loco_orm_conformance::ar::assoc::xo::Computer;
 use loco_orm_conformance::oracle::{self, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::a::Aircraft;
 use loco_orm_conformance::schema::b::Bulb;
-use loco_orm_conformance::ar::assoc::xo::Computer;
 use loco_orm_conformance::schema::m::Movy;
 use loco_orm_conformance::schema::t::TrafficLight;
 use loco_orm_conformance::sql::capture;
@@ -67,10 +67,11 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_excep
     let sp = tx.begin_savepoint().await.unwrap();
     let loaded = fx.load(&sp).await;
     sp.rollback().await.ok();
-    // `assert_raises(NotNullViolation)`: the second row breaks the set, and none is written.
-    assert!(matches!(loaded, Err(loco_orm::Error::NotNullViolation(_))), "{loaded:?}");
     let after = Aircraft::query().count(&tx).await.unwrap();
-    check("L124", &(after - before));
+    // `assert_raises(NotNullViolation)` inside `assert_no_difference`: the second row breaks the
+    // set, and none is written. A different outcome reports a difference of -1.
+    let raised = matches!(loaded, Err(loco_orm::Error::NotNullViolation(_)));
+    check("L124", &if raised { after - before } else { -1 });
 }
 
 #[tokio::test]
@@ -83,7 +84,9 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_tra
     let before = TrafficLight::query().count(&tx).await.unwrap();
     // `{ "location" => "US", "state" => ["NY"], "long_state" => ["a"] }` inside a transaction.
     let fx = Fixtures::new()
-        .table::<TrafficLight>("us:\n  location: US\n  state: '[\"NY\"]'\n  long_state: '[\"a\"]'\n")
+        .table::<TrafficLight>(
+            "us:\n  location: US\n  state: '[\"NY\"]'\n  long_state: '[\"a\"]'\n",
+        )
         .unwrap();
     fx.load(&tx).await.unwrap();
     let after = TrafficLight::query().count(&tx).await.unwrap();
