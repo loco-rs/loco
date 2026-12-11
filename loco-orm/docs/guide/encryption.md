@@ -663,3 +663,12 @@ On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789
 `column_defaults` does. `becomes_as_changes` also works from a base row whose discriminator is NULL (`kind_change` reads `(None, Some(kind))`).
 
 An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order_by(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.
+
+## 584. `frozen_encryption` as a context property (XB, D2139)
+
+`EncryptionContext::new().frozen_encryption(true)` (Rails `with_encryption_context frozen_encryption: true`) makes a write that changes an encrypted attribute invalid ("can't be modified because it is encrypted"); other attributes save as usual. `protecting_encrypted_data` is this plus the encrypting-only mode, so it is frozen too unless a nested scope says `frozen_encryption(false)`.
+
+```rust,ignore
+let r = with_encryption_context(EncryptionContext::new().frozen_encryption(true),
+    book.change().name(Some(Encrypted::new("New"))).update(&db)).await; // Err(Validation)
+```

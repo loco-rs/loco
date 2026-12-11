@@ -512,6 +512,53 @@ impl<E: Executor> SchemaReader<'_, E> {
             .await
     }
 
+    /// Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
+    /// (`160016` for 16.16); on SQLite `major * 10000 + minor * 100 + patch` (`3.45.1` is `34501`).
+    ///
+    /// # Errors
+    /// The database does not answer.
+    pub async fn database_version(&self) -> Result<u32> {
+        let postgres = self.postgres();
+        let sql = if postgres {
+            "SHOW server_version_num"
+        } else {
+            "SELECT sqlite_version()"
+        };
+        let rows = self
+            .exec
+            .__fetch(Statement {
+                local: false,
+                sql: sql.into(),
+                binds: Vec::new(),
+                skip_cache: true,
+                asynchronous: false,
+                internal: self.internal,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Schema,
+                )),
+                reports: Vec::new(),
+            })
+            .await?;
+        let text = rows
+            .first()
+            .map(|r| st(r, 0))
+            .transpose()?
+            .unwrap_or_default();
+        if postgres {
+            return text
+                .parse()
+                .map_err(|_| Error::Configuration(format!("server_version_num `{text}`")));
+        }
+        let mut parts = text.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+        let (a, b, c) = (
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+            parts.next().unwrap_or(0),
+        );
+        Ok(a * 10_000 + b * 100 + c)
+    }
+
     /// Every table, by name.
     pub async fn tables(&self) -> Result<Vec<String>> {
         self.rows(Read::Tables, &[None])
@@ -806,6 +853,12 @@ impl<E: Executor> SchemaReader<'_, E> {
                 .await?;
         }
         Ok(())
+    }
+
+    /// Rails' SQLite `copy_table(from, to, options)`: `to` gets `from`'s columns (generated ones
+    /// included), defaults, keys and indexes, and `from`'s rows. PostgreSQL is `Unsupported`.
+    pub async fn copy_table(&self, from: &str, to: &str, options: &super::CopyTable) -> Result<()> {
+        super::copy::copy_table(self.exec, from, to, options).await
     }
 
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.

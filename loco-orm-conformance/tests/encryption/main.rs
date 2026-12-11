@@ -15,6 +15,7 @@ mod cipher;
 mod common;
 mod contexts;
 mod fixtures;
+mod frozen;
 mod keys;
 mod leftovers;
 mod misc;

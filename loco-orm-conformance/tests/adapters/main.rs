@@ -55,6 +55,7 @@ mod postgresql_virtual_column;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_collation;
+mod sqlite3_copy_table;
 mod sqlite3_quoting;
 
 // unit XM (D3203..)
