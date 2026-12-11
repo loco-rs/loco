@@ -12,6 +12,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+pub use crate::driver::reaper::{BoxFuture, Maintainable, Reaper, ReaperThread};
 pub use crate::driver::slots::TransactionKind;
 use crate::driver::slots::{Clock, Identity, LeaseOps, PoolOps, Tweak};
 use crate::error::Result;
@@ -387,6 +388,30 @@ impl PoolHandle {
         >,
     ) {
         self.ops().set_before_connect(gate);
+    }
+
+    /// Rails `pool.reaper.frequency`, in seconds: how often the pool is maintained in the background; `None` when it is not.
+    #[must_use]
+    pub fn reaper_frequency(&self) -> Option<f64> {
+        self.ops().reaper_frequency()
+    }
+
+    /// The pool as the reaper maintains it (for [`Reaper::registered`] and [`Reaper::discard_pool`]).
+    #[must_use]
+    pub fn maintainable(&self) -> std::sync::Arc<dyn Maintainable> {
+        self.ops().maintainable()
+    }
+
+    /// Rails `pool.discard!`: the pool is done; its connections close and the reaper forgets it. Reaping and flushing
+    /// it afterwards do nothing.
+    pub async fn discard(&self) {
+        self.ops().discard().await;
+    }
+
+    /// Rails `pool.discarded?`.
+    #[must_use]
+    pub fn discarded(&self) -> bool {
+        self.ops().is_closed()
     }
 
     /// Rails `pool.role`.
