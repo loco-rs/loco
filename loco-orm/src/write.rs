@@ -2737,6 +2737,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = &self.target else {
             return None;
         };
+        if C::NAME.starts_with('~') {
+            // A `#[transient]` attribute is stored nowhere: it was nil (Rails `attribute :x` of a loaded record).
+            return Some(Bind::Null(<C::Type as SqlType>::LOGICAL));
+        }
         let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
         record.__binds().get(at).cloned()
     }

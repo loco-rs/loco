@@ -419,7 +419,7 @@ area = "persistence"
 ruby = "test_becomes_errors_base"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -496,7 +496,7 @@ area = "persistence"
 ruby = "test_becomes_keeps_extra_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -710,7 +710,7 @@ area = "persistence"
 ruby = "test_create_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D151"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
 
@@ -748,7 +748,7 @@ area = "persistence"
 ruby = "test_update_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D151"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
 

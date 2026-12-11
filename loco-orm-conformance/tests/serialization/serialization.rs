@@ -1316,3 +1316,39 @@ async fn json_serialization__test_should_include_root_in_json() {
     check_match("L56", &json, r#""awesome":true"#);
     check_match("L57", &json, r#""preferences":\{"shows":"anime"\}"#);
 }
+
+// ---- coders/yaml_column_test.rb (D2622) ----------------------------------------------------------
+
+/// `coder.load("--- ")`: an empty YAML document is nil.
+#[tokio::test]
+async fn coders__yaml_column__test_nil_is_ok() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L40",
+        &<loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- ")).ok().flatten(),
+    );
+}
+
+/// `coder.load("foo")`: text that is not a YAML document is the string itself.
+#[tokio::test]
+async fn coders__yaml_column__test_returns_string_unless_starts_with_dash() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L50",
+        &<loco_orm::Yaml<String> as loco_orm::Codec>::load(Some("foo")).ok(),
+    );
+}
+
+/// `coder.load("--- {")`: a syntax error is raised, not swallowed (`Psych::SyntaxError`, an `Error::Decode` when a model reads
+/// the column).
+#[tokio::test]
+async fn coders__yaml_column__test_load_doesnt_swallow_yaml_exceptions() {
+    use loco_orm_conformance::ar::assoc::xq::YamlTopic;
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    loco_orm::raw::execute("UPDATE topics SET content = '--- {' WHERE id = 1")
+        .run(&tx)
+        .await
+        .unwrap();
+    check("L63", &YamlTopic::find(1, &tx).await.map(|_| ()));
+}
