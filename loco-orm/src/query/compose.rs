@@ -357,6 +357,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The source text [`from_raw`](Self::from_raw) / [`from_text`](Self::from_text) set (Rails `Table.new(Arel.sql(..)).name`).
+    #[must_use]
+    pub fn source_text(&self) -> Option<&str> {
+        self.ast.from_raw.as_deref()
+    }
+
     /// [`from_raw`](Self::from_raw) with text the program built at run time (Rails
     /// `Comment.from("(#{relation.to_sql}) comments_grouped")`): a query's `to_sql`, a table name it computed. Never
     /// request data: the text is written into the statement as it is.
@@ -464,6 +470,8 @@ impl<M: Model> Query<M, M, ()> {
             query: body,
             recursive: true,
             materialized: None,
+            text_named: false,
+            raw_body: None,
         });
         query.ast.and_filter(Node::InQuery {
             expr: Box::new(col(M::TABLE, K::NAME)),
@@ -487,6 +495,8 @@ impl<M: Model + Shaped> Query<M, M, ()> {
             query: select.ast,
             recursive: false,
             materialized: None,
+            text_named: false,
+            raw_body: None,
         });
         query
     }
@@ -557,6 +567,8 @@ impl<M: Model + Shaped> Query<M, M, ()> {
             query: body,
             recursive: true,
             materialized: None,
+            text_named: false,
+            raw_body: None,
         });
         query
     }
@@ -595,6 +607,52 @@ impl<S, T> Select<S, T> {
     /// order: exactly what `all` sends.
     pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
         sql_with_binds(&self.ast, dialect)
+    }
+
+    /// A common table named by SQL text with no column list, defined here and read by the text
+    /// of the statement (Rails `manager.with(table.project(star).as("expr1"))`):
+    /// `WITH expr1 AS (<select>) SELECT .. FROM expr1`. The name is written as given, never quoted.
+    /// For a common table that is a model, see `Query::cte`.
+    #[must_use]
+    pub fn with_text_cte<S2, T2>(self, name: &'static str, select: Select<S2, T2>) -> Self {
+        self.push_text_cte(name, select.ast, None, false)
+    }
+
+    /// [`with_text_cte`](Self::with_text_cte) as `WITH RECURSIVE` (Rails `manager.with(:recursive, ..)`).
+    #[must_use]
+    pub fn with_text_cte_recursive<S2, T2>(
+        self,
+        name: &'static str,
+        select: Select<S2, T2>,
+    ) -> Self {
+        self.push_text_cte(name, select.ast, None, true)
+    }
+
+    /// [`with_text_cte`](Self::with_text_cte) whose body is SQL text written as is
+    /// (`WITH expr1 AS (SELECT * FROM bar)`). The text is a literal of the program, never request data.
+    #[must_use]
+    pub fn with_text_cte_sql(self, name: &'static str, sql: &str) -> Self {
+        let body = self.ast.clone();
+        self.push_text_cte(name, body, Some(sql.to_owned()), false)
+    }
+
+    fn push_text_cte(
+        mut self,
+        name: &'static str,
+        query: SelectAst,
+        raw_body: Option<String>,
+        recursive: bool,
+    ) -> Self {
+        self.ast.ctes.push(CteAst {
+            name,
+            columns: Vec::new(),
+            query,
+            recursive,
+            materialized: None,
+            text_named: true,
+            raw_body,
+        });
+        self
     }
 
     /// Rails `to_sql`: the SQL with every value written in place as a literal.

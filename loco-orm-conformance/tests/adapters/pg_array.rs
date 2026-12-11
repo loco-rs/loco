@@ -587,3 +587,26 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
     // `assert_not_predicate x, :changed?`
     check("L297", &!x.change().is_changed());
 }
+
+/// `x.tags << "three"; x.save!; x.reload`: the array is taken out of the record, grown, and written
+/// back through `change()` (a record is a value, so there is no in-place edit to detect).
+#[tokio::test]
+async fn adapters__postgresql__array__test_mutate_array() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let x = PgArray::new()
+        .tags(some(&["one", "two"]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    let mut tags = x.tags.clone();
+    tags.get_or_insert_with(Vec::new)
+        .push(Some("three".to_owned()));
+    let x = x.change().tags(tags).update(cx.db()).await.unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
+    check("L285", &x.tags);
+    check("L286", &!x.change().is_changed());
+}

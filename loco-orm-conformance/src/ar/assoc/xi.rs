@@ -393,3 +393,48 @@ pub struct SelfComment {
     pub parent_id: Option<Id<SelfComment>>,
 }
 crate::ser_model!(SelfComment);
+
+// ---- the polymorphic interests (`inverse_associations_test.rb:1004`, `:1032`) ----------------------------------------
+
+/// `Human`: `has_many :polymorphic_interests, class_name: "Interest", as: :polymorphic_human`.
+#[model(table = "humans")]
+#[has_many(polymorphic_interests: PInterest, as = polymorphic_human)]
+pub struct PHuman {
+    pub id: Id<PHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(PHuman);
+
+/// `Interest`: `belongs_to :polymorphic_human, polymorphic: true, inverse_of: :polymorphic_interests`.
+#[model(table = "interests")]
+pub struct PInterest {
+    pub id: Id<PInterest>,
+    pub topic: Option<String>,
+    #[morph_to(PHuman = "Human")]
+    pub polymorphic_human: Option<PInterestHuman>,
+}
+crate::ser_model!(PInterest);
+
+fn p_add_called(_: Owner<'_, CbPHuman>, _: Member<'_, CbPInterest>) -> Result<()> {
+    ADD_CALLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// `Human`: `has_many :polymorphic_interests_with_callbacks, as: :polymorphic_human, before_add/after_add: :add_called`.
+#[model(table = "humans")]
+#[has_many(polymorphic_interests_with_callbacks: CbPInterest, as = polymorphic_human, after_add = p_add_called)]
+pub struct CbPHuman {
+    pub id: Id<CbPHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbPHuman);
+
+/// `Interest`: `belongs_to :polymorphic_human_with_callbacks, polymorphic: true, inverse_of: :polymorphic_interests_with_callbacks`.
+#[model(table = "interests")]
+pub struct CbPInterest {
+    pub id: Id<CbPInterest>,
+    pub topic: Option<String>,
+    #[morph_to(CbPHuman = "Human")]
+    pub polymorphic_human: Option<CbPInterestHuman>,
+}
+crate::ser_model!(CbPInterest);

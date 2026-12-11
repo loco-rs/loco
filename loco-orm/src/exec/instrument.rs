@@ -1126,6 +1126,7 @@ impl StatementEvent<'_> {
             K::DeleteAll => "Delete All",
             K::Schema => return Some("SCHEMA".into()),
             K::Explain => return Some("EXPLAIN".into()),
+            K::Raw => return Some(label.model.into()),
         };
         Some(format!("{} {verb}", label.model))
     }

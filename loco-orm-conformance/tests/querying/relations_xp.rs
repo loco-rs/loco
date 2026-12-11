@@ -233,3 +233,33 @@ async fn relations__test_empty_complex_chained_relations() {
     let (empty, sql) = capture(posts(Some("")).is_empty(&tx)).await;
     check("L1195", &counted(&sql, empty.unwrap()));
 }
+
+// ---- relations_test rows outside 1894-1981 (unit XP, D3514) ----
+
+#[tokio::test]
+async fn relations__test_find_on_hash_conditions() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // `Topic.all.merge!(where: { approved: false }).to_a == Topic.where(approved: false).to_a`:
+    // the merged query is the typed `merge` of the filtered one.
+    let merged = loco_orm_conformance::ar::assoc::t3::Topic::query()
+        .merge(loco_orm_conformance::ar::assoc::t3::Topic::filter(
+            loco_orm_conformance::ar::assoc::t3::Topic::approved.eq(false),
+        ))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L566", &merged);
+}
+
+#[tokio::test]
+async fn relations__test_doesnt_add_having_values_if_options_are_blank() {
+    let cx = Cx::new(&[]).await;
+    let dialect = cx.db().dialect();
+    // `Post.having("")` and `Post.having([])`: a blank raw condition (no text, no values) adds
+    // no `HAVING`.
+    for key in ["L1867", "L1870"] {
+        let sql = Post::query().having(condition("")).to_sql(dialect).unwrap();
+        check_held(key, &["assert_empty"], !sql.contains("HAVING"));
+    }
+}

@@ -79,8 +79,9 @@ area = "arel"
 ruby = "test_backwards compat join raises EmptyJoinError on empty"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R03)"
-tags = ["t1e:was:compile-fail", "g2:was:na(R12)"]
+status = "port"
+decision = "D3515"
+tags = ["t1e:was:compile-fail", "g2:was:na(R12)", "d3515:was:na(R03)"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type"
@@ -149,8 +150,9 @@ area = "arel"
 ruby = "test_new should accept literal SQL"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R03)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+decision = "D3518"
+tags = ["g2:was:na(R12)", "d3518:was:na(R03)"]
 
 [[test]]
 id = "arel__table__test_new_should_accept_arel_nodes"

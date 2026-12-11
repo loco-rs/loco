@@ -161,6 +161,7 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
                 message: format!("Foreign key violations found: {}", tables.join(", ")),
                 dialect: Dialect::Sqlite,
                 statement: Some("PRAGMA foreign_key_check".into()),
+                connection_pool: None,
             }))
         }
     }
