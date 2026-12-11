@@ -165,8 +165,7 @@ area = "transactions"
 ruby = "test_reconnecting_after_materialized_transaction_starts_new_event"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -209,8 +208,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_failed_rollback"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D131"
+status = "port"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -221,7 +219,7 @@ ruby = "test_transaction_instrumentation_on_failed_rollback_when_unmaterialized"
 class = "TransactionInstrumentationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D131"
+decision = "D2147"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -232,5 +230,5 @@ ruby = "test_transaction_instrumentation_on_broken_subscription"
 class = "TransactionInstrumentationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D131"
+decision = "D2147"
 tags = ["was:na(R13)"]

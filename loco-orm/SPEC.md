@@ -3783,3 +3783,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
 - D2142 (XB): untyped-hash assignment is not an API (forbidden-attributes rows are compile-fail); a value is normalized once, on write.
 - D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
+- D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).
