@@ -2066,6 +2066,76 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     verify(key, &actual, "error");
 }
 
+/// An Arel `assert_raises`: the trace's `raises` list records the exception class and message Rails raised at `key`
+/// (a line, `#n` for a repeat). `result` must be an error whose label is one the class maps to
+/// (`oracle/mappings.toml`) and whose message is Rails'. Perturbed, the requirement flips.
+///
+/// # Panics
+/// When nothing is recorded at `key`, the class is unmapped, or the port's error differs.
+#[track_caller]
+pub fn check_raises<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    assert!(
+        st.arel,
+        "oracle: `{}`: `check_raises` reads Arel traces; use check_err",
+        st.id
+    );
+    let Key { line, occ, inner } = parse_key(key);
+    assert!(
+        inner.is_none(),
+        "oracle: `{}`: key {key} cannot be nested",
+        st.id
+    );
+    let counter = st.seen.entry((line + 1_000_000, true)).or_insert(0);
+    let occ = occ.unwrap_or(*counter);
+    *counter = occ + 1;
+    let list = st.trace["raises"].as_array().map_or(&[][..], Vec::as_slice);
+    let rec = list
+        .iter()
+        .filter(|r| r["line"].as_u64() == Some(line) || r["at"].as_u64() == Some(line))
+        .nth(occ)
+        .cloned()
+        .unwrap_or_else(|| {
+            panic!(
+                "oracle: `{}`: nothing raised is recorded at key {key} (occurrence {occ}) in {}",
+                st.id,
+                st.file.display()
+            )
+        });
+    let class = rec["error"].as_str().unwrap_or("").to_owned();
+    let message = rec["message"].as_str().unwrap_or("").to_owned();
+    let Some(want) = exceptions().get(&class).cloned() else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails raised {class}, which oracle/mappings.toml does not map");
+    };
+    let held = result.as_ref().err().is_some_and(|e| {
+        let text = e.to_string();
+        // `Display` leads with the label (`configuration: ..`); the message is what follows.
+        let bare = text
+            .strip_prefix(&format!("{}: ", e.label()))
+            .unwrap_or(&text);
+        want.iter().any(|w| *w == e.label()) && bare == message
+    });
+    let ok = if perturb_on() { !held } else { held };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        let got = match result {
+            Ok(v) => format!("Ok({v:?})"),
+            Err(e) => format!("{} {:?}", e.label(), e.to_string()),
+        };
+        drop(guard);
+        panic!(
+            "oracle: `{id}` at {key}: Rails raised {class} {message:?} (maps to {want:?}), the port produced {got}"
+        );
+    }
+}
+
 /// `sql` (from [`crate::sql::capture`]) must match the SQL Rails recorded at `key`.
 ///
 /// It matches when identical after normalisation, as a contained Arel fragment, or

@@ -27,3 +27,14 @@ async fn arel__update_manager__test_should_not_quote_sql_literals() {
     n.expect("update");
     check_sql("L12", &sql);
 }
+
+#[tokio::test]
+async fn arel__update_manager__test_set_takes_a_string() {
+    let cx = Cx::arel().await;
+    // `um.set Nodes::SqlLiteral.new "foo = bar"`: compiled, `foo` is no column of users (D3515).
+    let q = loco_orm::raw::update("users").set_sql("foo = bar");
+    check_sql(
+        "L90",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}

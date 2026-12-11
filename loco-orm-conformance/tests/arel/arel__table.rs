@@ -112,3 +112,11 @@ async fn arel__table__test_project_takes_multiple_parameters() {
     ));
     check_sql("L160", &compiled(&cx, &q));
 }
+
+#[tokio::test]
+async fn arel__table__test_backwards_compat_join_raises_emptyjoinerror_on_empty() {
+    let _cx = Cx::arel().await;
+    // `@relation.join ""`
+    let r = User::query().join_text("").map(|_| ());
+    check_raises("L64", &r);
+}

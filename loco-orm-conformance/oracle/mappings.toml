@@ -97,6 +97,9 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::NestedAttributes::TooManyRecords" = "Error::TooManyRecords"
 "ActiveRecord::SubclassNotFound" = "Error::Decode"
 "ArgumentError" = "Error::Configuration"
+# D3516: arel_test rows (assert_raises in the trace's `raises` list): BindError from BoundSqlLiteral.new, EmptyJoinError from join("").
+"Arel::BindError" = "Error::Configuration"
+"Arel::EmptyJoinError" = "Error::Configuration"
 "RuntimeError" = "Error::Configuration"
 # D482: comment.rb's `class ::OopsError < RuntimeError`, raised by a relation extension (extension-override).
 "OopsError" = "Error::Configuration"
