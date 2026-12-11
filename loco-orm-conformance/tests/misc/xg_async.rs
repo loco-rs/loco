@@ -42,9 +42,14 @@ async fn asynchronous_queries__test_async_query_cache() {
     let db = cx.db();
     let cache = Cached::new(db);
     let _ = Post::query().count(&cache).await;
-    let loading = Post::query().count_async(&cache).unwrap();
-    // A cached result is complete at once: nothing is scheduled.
-    check_held("L40", &["assert_equal"], !loading.is_scheduled());
+    // A cached result is complete at once: reading it sends no statement and nothing is left scheduled.
+    let (done, sql) = loco_orm_conformance::sql::capture(async {
+        let mut loading = Post::query().count_async(&cache).unwrap();
+        let read = loading.get().await.is_ok();
+        read && !loading.is_scheduled()
+    })
+    .await;
+    check_held("L40", &["assert_equal"], done && sql.statements.is_empty());
 }
 
 /// The statements a hook saw whose text names `needle`: `(executed, asynchronous)`.
@@ -284,7 +289,7 @@ async fn connection_pool__test_sets_pool_schema_reflection() {
     db.columns_hash("posts").await.unwrap();
     check_held("L1151", &["assert"], db.columns_hash_cached("posts"));
     // A pool with another schema reflection starts with an empty cache.
-    db.clear_schema_cache();
+    db.reset_column_information("posts");
     check_held("L1154", &["refute"], db.columns_hash_cached("posts"));
     db.columns_hash("posts").await.unwrap();
     check_held("L1157", &["assert"], db.columns_hash_cached("posts"));
@@ -301,7 +306,7 @@ async fn connection_pool__test_pool_sets_connection_schema_cache() {
     pool.with_connection(async |conn| {
         // A second, distinct connection sees the cache entry added before.
         check_held("L1166", &["refute_same"], conn.id() != connection.id());
-        check("L1170", &(db.schema_cache_size() == size));
+        check_held("L1170", &["assert_equal"], db.schema_cache_size() == size);
         check_held("L1171", &["assert_same"], db.columns_hash_cached("posts"));
     })
     .await
