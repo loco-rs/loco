@@ -100,7 +100,7 @@ pub struct XqBird {
 
 impl Callbacks for XqBird {
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
-        if op == Op::Delete && self.name.as_deref() == Some(DESTROY_OH_NOES) {
+        if op == Op::Delete && self.name.as_deref() == Some("birds_1") {
             return Err(oh_noes());
         }
         if op != Op::Delete && self.name.as_deref() == Some(OH_NOES) {
@@ -387,7 +387,7 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
         .await
         .unwrap();
     let mut birds = Vec::new();
-    for name in ["birds_0", DESTROY_OH_NOES] {
+    for name in ["birds_0", "birds_1"] {
         birds.push(
             XqBird::new()
                 .name(name)
@@ -415,5 +415,8 @@ async fn autosave_association__test_should_rollback_destructions_if_an_exception
         .all(&tx)
         .await
         .unwrap();
-    check("L1420", &left);
+    check(
+        "L1420",
+        &loco_orm_conformance::ar::assoc::q3::Relation("Bird", left),
+    );
 }
