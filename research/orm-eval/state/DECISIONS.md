@@ -2839,3 +2839,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2142 | XB | na(R17) audit batch 2: 6 forbidden-attributes rows + update_columns_changing_id compile-fail; normalization-once port; reviewed keeps | decisions/D2142.md |
 | D3031 | XK | relations find_all_with_join: assert_includes checks compared as sets (reverse-order fix) | decisions/D3031.md |
 | D2143 | XB | na(R17) audit batch 3: 4 attribute/validation rows that need no connection -> port | decisions/D2143.md |
+| D3032 | XK | R17 audit: transaction_instrumentation broken_subscription + numericality aliased_attribute compile-fail; 3 failed_rollback/reconnect keeps reasoned | decisions/D3032.md |
