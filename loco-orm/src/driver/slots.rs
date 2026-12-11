@@ -983,6 +983,14 @@ impl<C: SlotConn> SlotPool<C> {
         Ok(lease)
     }
 
+    /// `checkout` with one attempt to connect: a failure is returned, not retried until the
+    /// checkout times out (Rails `reconnect!` raises what `configure_connection` raised).
+    pub(crate) async fn checkout_once(&self) -> Result<Lease<C>> {
+        let mut lease = self.checkout_lazy().await?;
+        lease.reopen().await?;
+        Ok(lease)
+    }
+
     /// Rails `pool.checkout`: the slot, not yet connected (Rails' `clean!`); [`Lease::connect`] connects it.
     pub(crate) async fn checkout_lazy(&self) -> Result<Lease<C>> {
         let timeout = self.inner.settings().checkout_timeout;
