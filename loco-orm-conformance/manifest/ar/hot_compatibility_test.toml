@@ -12,6 +12,7 @@ ruby = "test_insert_after_remove_column"
 class = "HotCompatibilityTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "hot_compatibility__test_update_after_remove_column"
@@ -21,6 +22,7 @@ ruby = "test_update_after_remove_column"
 class = "HotCompatibilityTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction"
@@ -30,6 +32,7 @@ ruby = "test_cleans_up_after_prepared_statement_failure_in_a_transaction"
 class = "HotCompatibilityTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
 
 [[test]]
 id = "hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions"
@@ -39,3 +42,4 @@ ruby = "test_cleans_up_after_prepared_statement_failure_in_nested_transactions"
 class = "HotCompatibilityTest"
 kind = "test"
 status = "na(R14)"
+decision = "D2134"
