@@ -852,8 +852,9 @@ area = "querying"
 ruby = "test_find_with_group_and_sanitized_having_method"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_with_entire_select_statement"
@@ -1939,8 +1940,9 @@ area = "querying"
 ruby = "test_bind_variables"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_bind_variables_with_quotes"
@@ -1949,8 +1951,9 @@ area = "querying"
 ruby = "test_bind_variables_with_quotes"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_named_bind_variables_with_quotes"
@@ -1959,8 +1962,9 @@ area = "querying"
 ruby = "test_named_bind_variables_with_quotes"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_named_bind_variables"
@@ -1969,8 +1973,9 @@ area = "querying"
 ruby = "test_named_bind_variables"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_count_by_sql"
@@ -2421,8 +2426,9 @@ area = "querying"
 ruby = "test_find_by_with_non-hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record"
@@ -2431,8 +2437,9 @@ area = "querying"
 ruby = "test_find_by_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_with_range_conditions_returns_the_first_matching_record"
@@ -2486,8 +2493,9 @@ area = "querying"
 ruby = "test_find_by!_with_non-hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record_2"
@@ -2496,8 +2504,9 @@ area = "querying"
 ruby = "test_find_by!_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_doesn_t_have_implicit_ordering_2"
@@ -2515,8 +2524,9 @@ area = "querying"
 ruby = "test_find_by!_raises_RecordNotFound_if_the_record_is_missing"
 class = "FinderTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3503"
+tags = ["d3503:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_on_a_scope_does_not_perform_statement_caching"

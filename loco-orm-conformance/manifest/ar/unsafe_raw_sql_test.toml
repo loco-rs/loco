@@ -11,7 +11,8 @@ area = "querying"
 ruby = "test_order:_allows_string_column_name"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -79,7 +80,8 @@ area = "querying"
 ruby = "test_order:_allows_table_and_column_names"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -89,7 +91,8 @@ area = "querying"
 ruby = "test_order:_allows_quoted_table_and_column_names"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -99,7 +102,8 @@ area = "querying"
 ruby = "test_order:_allows_column_name_and_direction_in_string"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -109,7 +113,8 @@ area = "querying"
 ruby = "test_order:_allows_table_name,_column_name_and_direction_in_string"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -119,7 +124,9 @@ area = "querying"
 ruby = "test_order:_allows_NULLS_FIRST_and_NULLS_LAST_too"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
+dialects = ["postgres"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -166,7 +173,8 @@ area = "querying"
 ruby = "test_order:_allows_Arel.sql_with_binds"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -194,7 +202,8 @@ area = "querying"
 ruby = "test_order:_allows_valid_Array_arguments"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -204,7 +213,8 @@ area = "querying"
 ruby = "test_order:_allows_valid_arguments_with_COLLATE"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -214,7 +224,8 @@ area = "querying"
 ruby = "test_order:_allows_nested_functions"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -233,7 +244,8 @@ area = "querying"
 ruby = "test_pluck:_allows_string_column_name"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -243,7 +255,8 @@ area = "querying"
 ruby = "test_pluck:_allows_string_column_name_with_function_and_alias"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -289,7 +302,8 @@ area = "querying"
 ruby = "test_pluck:_allows_table_and_column_names"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -299,7 +313,8 @@ area = "querying"
 ruby = "test_pluck:_allows_quoted_table_and_column_names"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -309,7 +324,8 @@ area = "querying"
 ruby = "test_pluck:_allows_nested_functions"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
+status = "port"
+decision = "D2218"
 tags = ["t1e:was:port"]
 
 [[test]]

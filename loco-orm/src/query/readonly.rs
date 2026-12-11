@@ -134,7 +134,10 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     }
 
     /// The statement the query sends; a readonly query sends the plain `SELECT`.
-    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
         self.query.to_sql(dialect)
     }
 
