@@ -2804,3 +2804,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2929 | XJ | Connection-level transaction state (begin/materialize/restore/transaction); 9 adapter_test rows ported | decisions/D2929.md |
 | D2930 | XJ | schema().database_version; standalone_connection database_version row ported | decisions/D2930.md |
 | D2931 | XJ | database_configurations_test (9) ported on DatabaseConfigs (configs_for, find_db_config, hidden configs) | decisions/D2931.md |
+| D2932 | XJ | Registry shard_keys/sharded/route_all_shards/connect_writing_only; shard_keys (6) + 2 fixtures rows ported | decisions/D2932.md |
