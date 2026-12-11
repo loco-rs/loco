@@ -180,3 +180,16 @@ pub struct NonPrimaryKey {
     #[timestamp(created)]
     pub created_at: Option<NaiveDateTime>,
 }
+
+/// `Topic` with a `#[transient]` attribute, for `select("1 as virtual_field")` read as records.
+pub mod virtual_field {
+    use loco_orm::prelude::*;
+
+    #[model(table = "topics")]
+    pub struct Topic {
+        pub id: Id<Topic>,
+        pub title: Option<String>,
+        #[transient]
+        pub virtual_field: Option<i64>,
+    }
+}
