@@ -10,7 +10,6 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::sql::exists;
 use loco_orm::{raw, Dialect};
 
 #[model(table = "co_src")]
@@ -127,34 +126,24 @@ async fn checks(db: &Db) -> Result<()> {
     )
     .on_conflict_ignore();
     assert_eq!(joined.run(db).await?, 0);
-    // delete_all led by a CTE: the rows the CTE names go.
-    let gone = Src::query()
+    // Rails refuses delete_all on a relation with a CTE ("delete_all doesn't support with"):
+    // nothing is sent and every row stays.
+    let refused = Src::query()
         .with_cte(&ranked())
         .filter(Src::id.in_query(Ranked::query().select(Ranked::id)))
+        .delete_all(db)
+        .await;
+    assert!(
+        matches!(refused, Err(Error::Unsupported { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(Src::query().count(db).await?, 5);
+    // The same rows go through a plain subselect instead of a CTE.
+    let gone = Src::filter(Src::id.in_query(Src::filter(Src::tag.gt(1)).select(Src::id)))
         .delete_all(db)
         .await?;
     assert_eq!(gone, 2);
     assert_eq!(Src::query().count(db).await?, 3);
-    // A correlated filter against the CTE, and a limited query (key subselect).
-    let more = Src::query()
-        .with_cte(&ranked())
-        .filter(exists(
-            Ranked::query()
-                .correlate::<Src>()
-                .filter(Ranked::id.eq(Src::id)),
-        ))
-        .delete_all(db)
-        .await?;
-    assert_eq!(more, 0);
-    let limited = Src::query()
-        .with_cte(&Query::<Ranked>::cte(Src::query().select(Src::id)))
-        .filter(Src::id.in_query(Ranked::query().select(Ranked::id)))
-        .order_by(Src::id)
-        .limit(1)
-        .delete_all(db)
-        .await?;
-    assert_eq!(limited, 1);
-    assert_eq!(Src::query().count(db).await?, 2);
     Ok(())
 }
 

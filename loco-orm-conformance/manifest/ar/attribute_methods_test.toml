@@ -348,7 +348,7 @@ area = "attributes"
 ruby = "test_attributes_for_database"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -1129,7 +1129,7 @@ area = "attributes"
 ruby = "test_read_attribute_with_nil_should_not_asplode"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]

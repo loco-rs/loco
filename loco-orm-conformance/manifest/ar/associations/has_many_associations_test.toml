@@ -1120,9 +1120,9 @@ area = "associations"
 ruby = "test_collection_not_empty_after_building"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R18)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_collection_size_with_dirty_target"
@@ -1131,9 +1131,9 @@ area = "associations"
 ruby = "test_collection_size_with_dirty_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R01)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_collection_empty_with_dirty_target"
@@ -1142,9 +1142,9 @@ area = "associations"
 ruby = "test_collection_empty_with_dirty_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R01)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_collection_size_twice_for_regressions"
@@ -1153,9 +1153,9 @@ area = "associations"
 ruby = "test_collection_size_twice_for_regressions"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R01)", "t1e:was:port", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_many"
@@ -1175,9 +1175,9 @@ area = "associations"
 ruby = "test_build_followed_by_save_does_not_load_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R18)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_without_loading_association"
@@ -1186,9 +1186,9 @@ area = "associations"
 ruby = "test_build_without_loading_association"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R18)", "was:na(R17)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_via_block"

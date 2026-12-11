@@ -15,7 +15,7 @@ mod loaded;
 pub use loaded::Loaded;
 mod merge;
 mod partial;
-pub use partial::Partial;
+pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};

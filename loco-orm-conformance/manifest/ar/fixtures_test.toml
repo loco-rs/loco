@@ -1295,7 +1295,8 @@ area = "fixtures"
 ruby = "test_uses_writing_connection_for_fixtures"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "deferred(rails-errored)"
+status = "port"
+decision = "D2942"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]

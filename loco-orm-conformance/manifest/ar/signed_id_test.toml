@@ -318,8 +318,7 @@ area = "persistence"
 ruby = "test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_uses_legacy_options_by_default"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R16)"
-decision = "D241"
+status = "port"
 tags = ["was:na(R14)"]
 
 [[test]]

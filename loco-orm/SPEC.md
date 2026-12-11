@@ -3795,3 +3795,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
 - D2147 (XB): a held `Connection` reports `on_transaction` events (Started on BEGIN, Finished Commit/Rollback/Incomplete, Restart on reconnect-restore).
 - D2151 (XB): a held `Connection` trusts what is verified or recently used and verifies the rest before a statement; a dropped statement distrusts it (`clean`, `is_verified`, `seconds_since_last_activity`).
+- D2153 (XB): `delete_all` on a query with a CTE is `Error::Unsupported` (Rails: "delete_all doesn't support with"), as for DISTINCT.

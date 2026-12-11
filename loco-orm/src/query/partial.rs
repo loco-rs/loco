@@ -87,7 +87,9 @@ impl<M: Model> Partial<M> {
                 || "nil".to_owned(),
                 |b| crate::inspect::attribute::<M>(field, b),
             );
-            (*name, text)
+            // A `#[transient]` attribute's column is `~name`; it shows as `name`.
+            let shown: &'static str = name;
+            (shown.strip_prefix('~').unwrap_or(shown), text)
         };
         match only {
             None => self.cells.iter().map(shown).collect(),
@@ -199,6 +201,44 @@ fn node<C: Column>() -> Node {
 impl<M: Model, C: Column<Model = M>> PartialColumns<M> for C {
     fn nodes(self, out: &mut Vec<Node>) {
         out.push(node::<C>());
+    }
+    fn decode(
+        row: &Row,
+        index: &mut usize,
+        out: &mut Vec<(&'static str, Option<Bind>)>,
+    ) -> Result<()> {
+        one::<C>(row, index, out)
+    }
+}
+
+/// An expression read into a [`Partial`] row under an attribute of the model (Rails
+/// `select("1 AS virtual_field")` read as records): `val(1).read_as(Topic::virtual_field)`, where the
+/// attribute is a `#[transient]` field (or a column) of the expression's type. The row carries it
+/// under the attribute's name, and `inspect` lists it.
+pub struct ReadAs<X, C> {
+    expr: X,
+    _column: PhantomData<fn() -> C>,
+}
+
+/// `.read_as(Model::attribute)` on every expression; see [`ReadAs`].
+pub trait ReadAsAttribute: crate::expr::IntoExpr {
+    /// Read this expression as the attribute `column` of the row.
+    fn read_as<C: Column<Type = Self::Type>>(self, _column: C) -> ReadAs<Self, C> {
+        ReadAs {
+            expr: self,
+            _column: PhantomData,
+        }
+    }
+}
+
+impl<X: crate::expr::IntoExpr> ReadAsAttribute for X {}
+
+impl<M: Model, X: crate::expr::IntoExpr, C: Column<Model = M, Type = X::Type>> PartialColumns<M>
+    for ReadAs<X, C>
+{
+    fn nodes(self, out: &mut Vec<Node>) {
+        let name = C::NAME.strip_prefix('~').unwrap_or(C::NAME);
+        out.push(Node::Aliased(Box::new(self.expr.into_node()), name));
     }
     fn decode(
         row: &Row,

@@ -245,7 +245,7 @@ area = "transactions"
 ruby = "test_deprecation_on_ruby_timeout_outside_inner_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "transactions__test_break_from_transaction_commits"
