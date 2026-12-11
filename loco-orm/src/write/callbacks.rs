@@ -137,6 +137,13 @@ impl<'a, M: Model> SavedChanges<'a, M> {
         (0..M::COLUMNS.len()).any(|at| self.differs(at))
     }
 }
+/// A callback of a row loaded through a relation: the relation's type and the callback, which gets
+/// the row and the owner it was loaded through.
+#[doc(hidden)]
+pub type Through<M> = (
+    std::any::TypeId,
+    Box<dyn Fn(&M, &dyn std::any::Any) + Send + Sync>,
+);
 /// A callback that sees a row loaded by a query (it cannot fail the load).
 #[doc(hidden)]
 pub type Fetched<M> = Box<dyn Fn(&M) + Send + Sync>;
@@ -219,6 +226,8 @@ pub struct Chain<M: Model> {
     after_initialize: Vec<Initialized<M>>,
     after_build: Vec<Built<M>>,
     after_find: Vec<Fetched<M>>,
+    after_find_through: Vec<Through<M>>,
+    after_initialize_through: Vec<Through<M>>,
     before_validation: Vec<(Option<Op>, Before<M>)>,
     validate: Vec<(Option<Op>, Check<M>)>,
     after_validation: Vec<(Option<Op>, Before<M>)>,
@@ -294,6 +303,8 @@ impl<M: Model> Default for Chain<M> {
             after_initialize: Vec::new(),
             after_build: Vec::new(),
             after_find: Vec::new(),
+            after_find_through: Vec::new(),
+            after_initialize_through: Vec::new(),
             before_validation: Vec::new(),
             validate: Vec::new(),
             after_validation: Vec::new(),
@@ -465,6 +476,8 @@ impl<M: Model> Chain<M> {
             after_initialize,
             after_build,
             after_find,
+            after_find_through,
+            after_initialize_through,
             after_validation,
             after_create,
             after_update,
@@ -498,6 +511,32 @@ impl<M: Model> Chain<M> {
     /// `after_find`: after a query loaded a row, before `after_initialize`.
     pub fn after_find(&mut self, callback: impl Fn(&M) + Send + Sync + 'static) -> &mut Self {
         self.after_find.push(Box::new(callback));
+        self
+    }
+
+    /// `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance
+    /// before `after_find` runs, so the callback may read it): `callback` gets the row and its
+    /// owner, once the inverse slot holds it. It runs for a lazy read of the owner's relation, a
+    /// preload and an eager load, and not for a row loaded any other way.
+    pub fn after_find_with<I: crate::load::Relation<Source = M>>(
+        &mut self,
+        _inverse: I,
+        callback: impl Fn(&M, &I::Target) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_find_through
+            .push((std::any::TypeId::of::<I>(), through::<M, I>(callback)));
+        self
+    }
+
+    /// `after_initialize` of a row loaded through `inverse`'s owner; see
+    /// [`after_find_with`](Self::after_find_with).
+    pub fn after_initialize_with<I: crate::load::Relation<Source = M>>(
+        &mut self,
+        _inverse: I,
+        callback: impl Fn(&M, &I::Target) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_initialize_through
+            .push((std::any::TypeId::of::<I>(), through::<M, I>(callback)));
         self
     }
 
@@ -1125,7 +1164,36 @@ impl<M: Keyed + Writable, K: Kid<M> + 'static> BuiltKid<M> for K {
     }
 }
 
+fn through<M: Model, I: crate::load::Relation<Source = M>>(
+    callback: impl Fn(&M, &I::Target) + Send + Sync + 'static,
+) -> Box<dyn Fn(&M, &dyn std::any::Any) + Send + Sync> {
+    Box::new(move |row, owner| {
+        if let Some(owner) = owner.downcast_ref::<I::Target>() {
+            callback(row, owner);
+        }
+    })
+}
+
 impl<M: Model> Chain<M> {
+    /// Run the callbacks registered for rows loaded through relation `I`.
+    #[doc(hidden)]
+    pub fn __found_through<I: crate::load::Relation<Source = M>>(
+        &self,
+        row: &M,
+        owner: &I::Target,
+    ) {
+        let key = std::any::TypeId::of::<I>();
+        for (id, callback) in self
+            .after_find_through
+            .iter()
+            .chain(&self.after_initialize_through)
+        {
+            if *id == key {
+                callback(row, owner);
+            }
+        }
+    }
+
     #[doc(hidden)]
     pub fn __initialized(&self, row: Option<&M>) {
         for callback in &self.after_initialize {

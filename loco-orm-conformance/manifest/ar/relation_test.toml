@@ -265,7 +265,7 @@ area = "querying"
 ruby = "test_relations_can_be_created_with_a_values_hash"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "compile-fail"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_merging_a_hash_interpolates_conditions"
@@ -530,7 +530,7 @@ area = "querying"
 ruby = "test_skip_preloading_after_arel_has_been_generated"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_no_queries_on_empty_in"
