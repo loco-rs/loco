@@ -339,3 +339,38 @@ pub struct XdOverlap {
     pub commentable: Option<XdCommentableOverlap>,
 }
 crate::ser_model!(XdOverlap);
+
+// ---- in-memory replacement (has_many_associations_test.rb:2973) -----------------------------------
+
+/// `Car`: `has_many :bulbs`.
+#[model(table = "cars")]
+#[has_many(bulbs: XdBulb, foreign_key = car_id)]
+pub struct XdCar {
+    pub id: Id<XdCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(XdCar);
+
+/// `Bulb` (`bulb.rb`, `default_scope { where(name: "defaulty") }`): `belongs_to :car`.
+#[model(table = "bulbs")]
+#[belongs_to(car: XdCar)]
+pub struct XdBulb {
+    #[column(name = "ID")]
+    pub id: Id<XdBulb>,
+    pub car_id: Option<Id<XdCar>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(XdBulb);

@@ -424,3 +424,32 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         user_after - user_before == 1 && post_after == post_before,
     );
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_in_memory_replacements_do_not_execute_callbacks()
+{
+    use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
+    use loco_orm_conformance::ser::Ser;
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = XdCar::new().create(&tx).await.unwrap();
+    let bulb = car
+        .assoc(XdCar::bulbs)
+        .create(XdBulb::new().name("defaulty"), &tx)
+        .await
+        .unwrap();
+    let mut bulbs = car.assoc(XdCar::bulbs).collection();
+    bulbs.load(&tx).await.unwrap();
+    // `car.bulbs = [new_bulb]` with `new_bulb = Bulb.find(bulb.id)`: the same record, replaced in
+    // memory, sends nothing and runs no `after_add`.
+    let new_bulb = XdBulb::find(bulb.id, &tx).await.unwrap();
+    let (_, sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
+    let mut records = bulbs.as_slice().ser();
+    if let Some(list) = records.as_array_mut() {
+        for record in list {
+            record["__record"] = serde_json::json!("Bulb");
+        }
+    }
+    check("L2989", &records);
+    let _ = sql;
+}
