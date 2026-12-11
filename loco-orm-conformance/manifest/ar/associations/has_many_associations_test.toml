@@ -3180,9 +3180,9 @@ area = "associations"
 ruby = "test_ids_reader_memoization"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_loading_association_in_validate_callback_doesnt_affect_persistence"
