@@ -18,6 +18,7 @@ mod base_test;
 mod cache_key;
 mod connection_handlers_sharding;
 mod connection_swapping_nested;
+mod database_configurations;
 mod database_selector;
 mod database_tasks_current;
 mod database_url;

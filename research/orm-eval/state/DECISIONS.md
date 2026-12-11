@@ -2798,8 +2798,9 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2924 | XJ | postgresql timestamp_test timestamp-with-zone rows (5) ported against the recorded value | decisions/D2924.md |
 | D2925 | XJ | schema_authorization_test: 5 rows ported with Connection::set_session_auth; tables_in_current_schemas stays na(R07) | decisions/D2925.md |
 | D2138 | XB | copy_table (SQLite) + temporary-table reflection; copy_table_test 10 rows port; na(R14) audit finished | decisions/D2138.md |
-| D2926 | XJ | database_configurations_test (9 rows): Rails configuration objects, na(R14) | decisions/D2926.md |
+| D2926 | XJ | WITHDRAWN by D2931: database_configurations_test na(R14) | decisions/D2926.md |
 | D2927 | XJ | R07 audit: multiple_db stays na(R07); shard_keys and multi-connection fixtures rows deferred(multidb-typed) | decisions/D2927.md |
 | D2928 | XJ | R07 audit last 27 rows: 3 ported (disable_prepared_statements, synchronized), 10 deferred (conn-transactions, db-version), rest na with reasons | decisions/D2928.md |
 | D2929 | XJ | Connection-level transaction state (begin/materialize/restore/transaction); 9 adapter_test rows ported | decisions/D2929.md |
 | D2930 | XJ | schema().database_version; standalone_connection database_version row ported | decisions/D2930.md |
+| D2931 | XJ | database_configurations_test (9) ported on DatabaseConfigs (configs_for, find_db_config, hidden configs) | decisions/D2931.md |
