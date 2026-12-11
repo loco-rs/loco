@@ -1,0 +1,28 @@
+error[E0277]: the trait bound `&str: loco_orm::query::Projection<loco_orm_conformance::arel::User, loco_orm::expr::ByExpr<_>>` is not satisfied
+ --> tests/ui/arel__update_manager__test_group_adds_columns_to_the_ast_when_group_value_is_a_string.rs:8:36
+  |
+8 |     let _ = User::query().group_by("posts.id");
+  |                           -------- ^^^^^^^^^^ the trait `loco_orm::Column` is not implemented for `&str`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+  = help: the following other types implement trait `loco_orm::Column`:
+            ___
+            abbreviation
+            atoms_in_universe
+            auto_id
+            bar_id
+            belongs_key
+            big_bank_balance
+            bigint_default
+          and $N others
+  = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+  = note: required for `&str` to implement `loco_orm::query::Projection<loco_orm_conformance::arel::User, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Query::<M, S, L>::group_by`
+ --> $WORKSPACE/loco-orm/src/query.rs
+  |
+  |     pub fn group_by<G, I>(self, keys: G) -> Grouped<S, M>
+  |            -------- required by a bound in this associated function
+  |     where
+  |         G: Projection<S, I>,
+  |            ^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::group_by`

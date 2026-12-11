@@ -8,6 +8,8 @@ pub struct Bird {
     pub id: Id<Bird>,
 }
 
-fn main() {
-    let _ = Registry::new().connect(Bird, ShardKey::DEFAULT, todo!());
+fn takes(bird: Bird) {
+    let _ = Registry::new().connect(bird, ShardKey::DEFAULT, todo!());
 }
+
+fn main() {}

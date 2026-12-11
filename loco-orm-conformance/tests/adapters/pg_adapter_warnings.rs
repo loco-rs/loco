@@ -352,3 +352,50 @@ impl tracing::Subscriber for Unknown {
     fn enter(&self, _: &tracing::span::Id) {}
     fn exit(&self, _: &tracing::span::Id) {}
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behavior_log() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    let events: Arc<Mutex<Vec<String>>> = Arc::default();
+    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
+    with_policy(db, WarningPolicy::new(WarningAction::Log), async {
+        raw::execute(WARN).run(db).await.unwrap()
+    })
+    .await;
+    drop(guard);
+    // `assert_called_with(logger, :warn, ["[ActiveRecord::SQLWarning] PostgreSQL SQL warning (01000)"])`: the message and
+    // the SQLSTATE of the warning, logged once.
+    let logged: Vec<String> = events
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let called = logged.len() == 1
+        && logged[0].contains("PostgreSQL SQL warning")
+        && logged[0].contains("(01000)");
+    loco_orm_conformance::oracle::check_held("L725", &["assert"], called);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_behavior_ignore() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    let events: Arc<Mutex<Vec<String>>> = Arc::default();
+    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
+    // `result.to_a` of a `DO` block: no rows (L715); the warning goes to libpq's stderr in Rails (L717, not ported).
+    let rows = with_policy(db, WarningPolicy::new(WarningAction::Ignore), async {
+        raw::execute("do $$ BEGIN RAISE WARNING 'foo'; END; $$")
+            .run(db)
+            .await
+            .map(|_| Vec::<String>::new())
+    })
+    .await;
+    drop(guard);
+    check("L715", &rows.unwrap());
+}

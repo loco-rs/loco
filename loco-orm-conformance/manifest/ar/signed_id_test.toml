@@ -246,9 +246,8 @@ area = "persistence"
 ruby = "test_deprecation_warning_for_setting_signed_id_verifier_secret"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R16)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "compile-fail"
+decision = "D2406"
 
 [[test]]
 id = "signed_id__test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil"
@@ -306,9 +305,8 @@ area = "persistence"
 ruby = "test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_behaves_as_singleton_instance_variable"
 class = "SignedIdTest"
 kind = "test"
-status = "na(R16)"
-decision = "D241"
-tags = ["was:na(R14)"]
+status = "compile-fail"
+decision = "D2406"
 
 [[test]]
 id = "signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifier_uses_legacy_options_by_default"

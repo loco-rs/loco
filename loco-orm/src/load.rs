@@ -3057,6 +3057,9 @@ pub struct RelationInfo {
     pub target: &'static str,
     /// The table of the target (Rails `reflection.table_name`).
     pub target_table: &'static str,
+    /// The path of the target type, module included (`my_app::business::Firm`): what tells two models of
+    /// the same name in different modules apart (Rails `reflection.klass` resolved through `Module::Name`).
+    pub target_path: &'static str,
     /// Declared with `through = ..` (Rails `ThroughReflection`).
     pub through: bool,
     /// Reaches many rows (Rails `reflection.collection?`).
@@ -3108,6 +3111,7 @@ impl RelationInfo {
             deprecated: R::DEPRECATED,
             target: <R::Target as Model>::NAME,
             target_table: <R::Target as Model>::TABLE,
+            target_path: std::any::type_name::<R::Target>(),
             through: R::THROUGH,
             collection: R::KIND == "has_many" || habtm,
             chain: hops.len(),
