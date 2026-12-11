@@ -542,7 +542,9 @@ area = "adapters"
 ruby = "test_nulls_order_is_dumped"
 class = "SchemaIndexNullsOrderTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2715"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_non_default_order_with_nulls_is_dumped"
@@ -551,7 +553,9 @@ area = "adapters"
 ruby = "test_non_default_order_with_nulls_is_dumped"
 class = "SchemaIndexNullsOrderTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2715"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_text_defaults_in_new_schema_when_overriding_domain"

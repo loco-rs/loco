@@ -130,3 +130,5 @@ persistence, primary_keys, message_pack, postgresql_rake; XQ the rest of the 109
 - DONE D3609: json pretty_print ported; base 3 compile-fail; base 21, attribute_methods 25, json_shared 3 R09.
 - Next: the "unsure" files outside XE's share (tasks done by XE; autosave, transactions done; primary_keys, postgresql_rake,
   scoping, associations, migrations, adapters ...), then core inspect_relation_with_virtual_field and associations inspect 2.
+- DONE D3610: primary_keys 3, default_scoping 1, transaction_isolation 2, bytea via_to_sql 2 ported; 8 adapter/aggregation rows R09.
+- Left untouched: autosave_association 24 and tasks/database_tasks 11 (classified by XE in R09-XE.md).

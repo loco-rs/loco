@@ -42,7 +42,7 @@ ruby = "test_immutable_value_objects"
 class = "AggregationsTest"
 kind = "def"
 status = "na(R09)"
-decision = "D254"
+decision = "D3610"
 
 [[test]]
 id = "aggregations__test_inferred_mapping"

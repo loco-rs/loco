@@ -1506,3 +1506,37 @@ async fn adapters__postgresql__schema__test_opclass_class_parsing_on_non_reserve
     );
     drop_trains(&m).await;
 }
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_nulls_order_is_dumped() {
+    if rails_skipped() {
+        return;
+    }
+    let m = trains().await;
+    m.execute("CREATE INDEX trains_name_and_description ON trains USING btree(name NULLS FIRST, description)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    check_match(
+        "L749",
+        &dump_trains(&m).await,
+        r#"\.order\("name", "NULLS FIRST"\)"#,
+    );
+    drop_trains(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_non_default_order_with_nulls_is_dumped() {
+    if rails_skipped() {
+        return;
+    }
+    let m = trains().await;
+    m.execute("CREATE INDEX trains_name_and_desc ON trains USING btree(name DESC NULLS LAST, description)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    check_match(
+        "L755",
+        &dump_trains(&m).await,
+        r#"\.order\("name", "DESC NULLS LAST"\)"#,
+    );
+    drop_trains(&m).await;
+}

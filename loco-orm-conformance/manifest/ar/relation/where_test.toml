@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_type_casting_nested_joins"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]

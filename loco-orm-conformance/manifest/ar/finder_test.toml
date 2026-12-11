@@ -212,7 +212,7 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "deferred(fixture-post-taggings-comment)"
+status = "port"
 decision = "D1961"
 tags = ["t1e:was:port", "was:na(R03)"]
 

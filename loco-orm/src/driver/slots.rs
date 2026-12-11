@@ -555,6 +555,11 @@ impl<C: SlotConn> SlotPool<C> {
     /// Returns its id and whether this call leased it.
     pub(crate) async fn begin_with_connection(&self) -> Result<(u64, bool)> {
         let owner = Self::owner();
+        if !self.inner.settings().automatic_reconnect && lock(&self.inner.state).metas.is_empty() {
+            return Err(Error::ConnectionLost {
+                phase: crate::error::Phase::BeforeSend,
+            });
+        }
         if let Some(entry) = lock(&self.inner.leases).get(&owner) {
             return Ok((entry.lease.id, false));
         }
@@ -1042,9 +1047,18 @@ impl<C: SlotConn> SlotPool<C> {
     /// forms) proceeds after the timeout, taking the leases that did not return; otherwise the pool is restored and
     /// [`Error::ExclusiveConnectionTimeout`] is returned (Rails `with_exclusively_acquired_all_connections`).
     pub(crate) async fn disconnect_all(&self, force: bool, reloadable_only: bool) -> Result<()> {
-        let timeout = self.inner.settings().checkout_timeout;
+        // Rails waits twice the checkout timeout for the other holders (`attempt_to_checkout_all_existing_connections`).
+        let timeout = self.inner.settings().checkout_timeout * 2;
         let started = Instant::now();
         self.reap();
+        // The caller's own connections are taken at once: it cannot return them while it waits.
+        let own: Vec<u64> = {
+            let owner = Self::owner();
+            lock(&self.inner.leases)
+                .get(&owner)
+                .map(|e| vec![e.lease.id])
+                .unwrap_or_default()
+        };
         let notify = Arc::new(tokio::sync::Notify::new());
         // One group action at a time.
         loop {
@@ -1108,7 +1122,7 @@ impl<C: SlotConn> SlotPool<C> {
                 let pending = state
                     .metas
                     .iter()
-                    .any(|m| matches(m) && !collected.contains(&m.id));
+                    .any(|m| !collected.contains(&m.id) && !own.contains(&m.id));
                 if !pending {
                     break;
                 }
@@ -1130,7 +1144,7 @@ impl<C: SlotConn> SlotPool<C> {
             let stranded: Vec<u64> = state
                 .metas
                 .iter()
-                .filter(|m| matches(m) && !ids.contains(&m.id))
+                .filter(|m| !ids.contains(&m.id))
                 .map(|m| m.id)
                 .collect();
             (collected, stranded)
