@@ -48,6 +48,7 @@ ruby = "test_db_create_establishes_a_connection"
 class = "ActiveRecord::SqliteDBCreateTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3610"
 tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]

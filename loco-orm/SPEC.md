@@ -3546,6 +3546,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 `Change::compat()` (default `Compat::Current`) and `Schema::compat` select a Rails `Migration[x]` level, `V4_2` to `V8_0`; each level also applies the older levels' overrides (`migration/compatibility.rb`): 4.2 timestamps null and `references` unindexed, 5.0 integer `id`/`references`, 5.2 timestamps without precision, 6.1 no default datetime precision, 7.0 unchecked long names, unshortened index names and immediate foreign keys, 8.0 `remove_foreign_key(to_table)` skips the column match.
 
+### 10.17 Adapter tasks (D3105)
+
+`DatabaseTasks::register_task(pattern, Arc<dyn AdapterTask>)` is Rails' `register_task(/pattern/, klass)`: the task whose pattern the URL scheme contains handles `create_with`, `drop_with`, `purge_with`, `charset_with`, `collation_with`, `structure_dump` and `structure_load`. A later registration wins over earlier ones and over the built-in SQLite and PostgreSQL tasks; an adapter with none is `Error::Configuration`. `DatabaseTasks::migrate` clears the schema cache afterward (`schema_cache.clear!`); `version_check(fn)` replaces the target-version check (Rails stubs `check_target_version`).
+
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.

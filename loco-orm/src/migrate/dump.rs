@@ -126,6 +126,8 @@ pub struct DumpOptions {
     no_foreign_keys: bool,
     prefix: String,
     suffix: String,
+    force_cascade: bool,
+    datetime_type: Option<super::DatetimeType>,
 }
 
 impl std::fmt::Debug for DumpOptions {
@@ -180,6 +182,23 @@ impl DumpOptions {
         self
     }
 
+    /// Write each table as `create_table_force_cascade` (Rails' dump always says `force: :cascade`),
+    /// so loading the file replaces a table that is already there. Off by default: a dump is also
+    /// migration source, and a migration must not drop a table silently.
+    #[must_use]
+    pub const fn force_cascade(mut self) -> Self {
+        self.force_cascade = true;
+        self
+    }
+
+    /// Dump as if `datetime_type` were `setting` (Rails' `with_postgresql_datetime_type { dump }`);
+    /// the process-wide setting otherwise.
+    #[must_use]
+    pub const fn datetime_type(mut self, setting: super::DatetimeType) -> Self {
+        self.datetime_type = Some(setting);
+        self
+    }
+
     /// Do not dump foreign keys (Rails `foreign_keys: false`).
     #[must_use]
     pub const fn without_foreign_keys(mut self) -> Self {
@@ -219,6 +238,10 @@ impl DumpOptions {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchemaDump {
     pub dialect: Dialect,
+    /// Write `create_table_force_cascade` ([`DumpOptions::force_cascade`]).
+    pub force_cascade: bool,
+    /// `datetime_type` the names below follow.
+    pub datetime_type: super::DatetimeType,
     pub extensions: Vec<String>,
     pub enums: Vec<DbEnum>,
     /// SQLite virtual tables (written as `create_virtual_table`).
@@ -236,6 +259,8 @@ impl Db {
         let schema = self.schema();
         let mut dump = SchemaDump {
             dialect: self.dialect(),
+            force_cascade: options.force_cascade,
+            datetime_type: options.datetime_type.unwrap_or_else(super::datetime_type),
             extensions: schema.extensions().await?,
             enums: schema.enums().await?,
             virtual_tables: schema.virtual_tables().await?,
@@ -829,7 +854,7 @@ fn action(a: &str) -> String {
 
 impl DumpColumn {
     /// `t.string("name").limit(10).null().default("x");`
-    fn render(&self, sole_key: bool, dialect: Dialect) -> String {
+    fn render(&self, sole_key: bool, dialect: Dialect, timestamptz: bool) -> String {
         let n = rust_str(&self.name);
         let mut tail = String::new();
         let mut call = match &self.ty {
@@ -890,13 +915,24 @@ impl DumpColumn {
                 if let Some(t) = p.tail() {
                     tail.push_str(&t);
                 }
-                format!("t.timestamp({n})")
+                // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
+                // as `datetime`).
+                if timestamptz {
+                    format!("t.datetime({n})")
+                } else {
+                    format!("t.timestamp({n})")
+                }
             }
             DumpType::DateTime(p) => {
                 if let Some(t) = p.tail() {
                     tail.push_str(&t);
                 }
-                format!("t.datetime({n})")
+                // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
+                if timestamptz {
+                    format!("t.timestamp_naive({n})")
+                } else {
+                    format!("t.datetime({n})")
+                }
             }
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
@@ -1014,6 +1050,9 @@ fn render_index(i: &DbIndex) -> String {
     }
     for c in &i.desc {
         let _ = write!(out, ".desc({})", rust_str(c));
+    }
+    for (c, text) in &i.order {
+        let _ = write!(out, ".order({}, {})", rust_str(c), rust_str(text));
     }
     if let Some(c) = i.comment.as_deref().filter(|c| !c.trim().is_empty()) {
         let _ = write!(out, ".comment({})", rust_str(c));
@@ -1161,12 +1200,21 @@ impl SchemaDump {
             .collect();
         let key = table.primary_key();
         let sole = key.len() == 1;
-        let _ = writeln!(out, "    s.create_table({}, |t| {{", rust_str(&table.name));
+        let call = if self.force_cascade {
+            "create_table_force_cascade"
+        } else {
+            "create_table"
+        };
+        let _ = writeln!(out, "    s.{call}({}, |t| {{", rust_str(&table.name));
         if let Some(c) = table.comment.as_deref().filter(|c| !c.trim().is_empty()) {
             let _ = writeln!(out, "        t.comment({});", rust_str(c));
         }
         for column in &columns {
-            let line = column.render(sole, self.dialect);
+            let line = column.render(
+                sole,
+                self.dialect,
+                self.datetime_type == super::DatetimeType::Timestamptz,
+            );
             if !line.is_empty() {
                 let _ = writeln!(out, "        {line}");
             }

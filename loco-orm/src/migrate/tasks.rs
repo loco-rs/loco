@@ -333,6 +333,95 @@ impl EnvConfigs {
 pub struct DatabaseTasks {
     db_dir: PathBuf,
     protected: Vec<String>,
+    adapters: Vec<(String, std::sync::Arc<dyn AdapterTask>)>,
+    version_check: Option<fn(Option<&str>) -> Result<()>>,
+}
+
+/// The boxed future an [`AdapterTask`] method returns.
+pub type TaskFuture<'a, T> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<T>> + Send + 'a>>;
+
+/// Rails `ActiveRecord::Tasks::*DatabaseTasks`: what one adapter does for the database tasks.
+/// [`DatabaseTasks::register_task`] adds one for a URL scheme, as Rails' `register_task(pattern,
+/// klass)` does for an adapter name; a task registered later wins over an earlier one and over
+/// the built-in SQLite and PostgreSQL tasks. A method a task does not override is
+/// `Error::Configuration` (Rails' `DatabaseNotSupported`).
+pub trait AdapterTask: Send + Sync + std::fmt::Debug {
+    /// Rails `create`.
+    fn create<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("create", config)) })
+    }
+    /// Rails `drop` (named `drop_db`: `drop` is `Drop`'s method).
+    fn drop_db<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("drop", config)) })
+    }
+    /// Rails `purge`.
+    fn purge<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("purge", config)) })
+    }
+    /// Rails `charset`.
+    fn charset<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, String> {
+        Box::pin(async move { Err(not_supported("charset", config)) })
+    }
+    /// Rails `collation`.
+    fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
+        Box::pin(async move { Err(not_supported("collation", config)) })
+    }
+    /// Rails `structure_dump(filename, extra_flags)`.
+    fn structure_dump<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        _filename: &'a str,
+        _extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("structure_dump", config)) })
+    }
+    /// Rails `structure_load(filename, extra_flags)`.
+    fn structure_load<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        _filename: &'a str,
+        _extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("structure_load", config)) })
+    }
+}
+
+fn not_supported(task: &str, config: &DbConfig) -> Error {
+    Error::Configuration(format!(
+        "Rails couldn't infer how to {task} {}: database tasks are not supported for the '{}' adapter",
+        config.database(),
+        adapter_name(config)
+    ))
+}
+
+/// The adapter a configuration names: its URL scheme (`postgres`, `sqlite`, ..).
+fn adapter_name(config: &DbConfig) -> &str {
+    config.url.split_once(':').map_or("", |(scheme, _)| scheme)
+}
+
+/// The tasks loco-orm has built in: SQLite and PostgreSQL, over the functions on
+/// [`DatabaseTasks`]. They have no `structure_dump` or `structure_load`: those shell out to the
+/// database's own client in Rails, and loco-orm dumps `schema.rs` instead.
+#[derive(Debug)]
+struct BuiltinTask;
+
+impl AdapterTask for BuiltinTask {
+    fn create<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(DatabaseTasks::create(config))
+    }
+    fn drop_db<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(DatabaseTasks::drop(config))
+    }
+    fn purge<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(DatabaseTasks::purge(config))
+    }
+    fn charset<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, String> {
+        Box::pin(DatabaseTasks::charset(config))
+    }
+    fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
+        Box::pin(DatabaseTasks::collation(config))
+    }
 }
 
 /// `(\d)(_?\d)*`, optionally followed by `_name.rb`.
@@ -375,7 +464,116 @@ impl DatabaseTasks {
         Self {
             db_dir: db_dir.into(),
             protected: vec!["production".to_owned()],
+            adapters: Vec::new(),
+            version_check: None,
         }
+    }
+
+    /// Rails `register_task(pattern, klass)`: `task` handles the databases whose URL scheme
+    /// contains `pattern`. A later registration wins over an earlier one and over the built-in
+    /// tasks.
+    #[must_use]
+    pub fn register_task(mut self, pattern: &str, task: std::sync::Arc<dyn AdapterTask>) -> Self {
+        self.adapters.push((pattern.to_owned(), task));
+        self
+    }
+
+    /// Replace the check [`migrate`](Self::migrate) makes of `options.version` (Rails stubs
+    /// `check_target_version`); the default is [`check_target_version`](Self::check_target_version).
+    #[must_use]
+    pub fn version_check(mut self, check: fn(Option<&str>) -> Result<()>) -> Self {
+        self.version_check = Some(check);
+        self
+    }
+
+    /// The task for `config`'s adapter: the latest registered one whose pattern the scheme
+    /// contains, else the built-in SQLite or PostgreSQL task.
+    fn adapter_task(&self, config: &DbConfig) -> Result<std::sync::Arc<dyn AdapterTask>> {
+        let name = adapter_name(config);
+        if let Some((_, task)) = self
+            .adapters
+            .iter()
+            .rev()
+            .find(|(pattern, _)| name.contains(pattern.as_str()))
+        {
+            return Ok(task.clone());
+        }
+        if name.contains("sqlite") || name.contains("postgres") {
+            return Ok(std::sync::Arc::new(BuiltinTask));
+        }
+        Err(Error::Configuration(format!(
+            "database tasks are not supported for the '{name}' adapter"
+        )))
+    }
+
+    /// Rails `DatabaseTasks.create(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// The task's, or `Error::Configuration` for an adapter with none.
+    pub async fn create_with(&self, config: &DbConfig) -> Result<()> {
+        self.adapter_task(config)?.create(config).await
+    }
+
+    /// Rails `DatabaseTasks.drop(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn drop_with(&self, config: &DbConfig) -> Result<()> {
+        self.adapter_task(config)?.drop_db(config).await
+    }
+
+    /// Rails `DatabaseTasks.purge(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn purge_with(&self, config: &DbConfig) -> Result<()> {
+        self.adapter_task(config)?.purge(config).await
+    }
+
+    /// Rails `DatabaseTasks.charset(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn charset_with(&self, config: &DbConfig) -> Result<String> {
+        self.adapter_task(config)?.charset(config).await
+    }
+
+    /// Rails `DatabaseTasks.collation(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn collation_with(&self, config: &DbConfig) -> Result<Option<String>> {
+        self.adapter_task(config)?.collation(config).await
+    }
+
+    /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn structure_dump(
+        &self,
+        config: &DbConfig,
+        filename: &str,
+        extra_flags: Option<&str>,
+    ) -> Result<()> {
+        self.adapter_task(config)?
+            .structure_dump(config, filename, extra_flags)
+            .await
+    }
+
+    /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn structure_load(
+        &self,
+        config: &DbConfig,
+        filename: &str,
+        extra_flags: Option<&str>,
+    ) -> Result<()> {
+        self.adapter_task(config)?
+            .structure_load(config, filename, extra_flags)
+            .await
     }
 
     /// The environments a destructive task refuses to touch (Rails `protected_environments`,
@@ -660,7 +858,10 @@ impl DatabaseTasks {
         migrations: &Migrations,
         options: &MigrateOptions,
     ) -> Result<MigrateOutcome> {
-        Self::check_target_version(options.version.as_deref())?;
+        match self.version_check {
+            Some(check) => check(options.version.as_deref())?,
+            None => Self::check_target_version(options.version.as_deref())?,
+        }
         let scope = options.scope.as_deref().filter(|s| !s.is_empty());
         let runnable = migrations.in_scope(scope);
         let migrator = Migrator::new(db, runnable.clone()).verbose(options.verbose);
@@ -702,6 +903,8 @@ impl DatabaseTasks {
         } else {
             format!("{}\n", lines.join("\n"))
         };
+        // Rails: `ActiveRecord::Base.schema_cache.clear!` after the migrations ran.
+        db.clear_schema_cache();
         Ok(MigrateOutcome { applied, output })
     }
 

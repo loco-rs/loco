@@ -668,3 +668,61 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparab
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil() {
     id_where(User::name.is_not_null(), "L18").await;
 }
+
+// ---- unit XI (D2807 follow-up): single nodes a typed statement contains --------------------------------------------
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_sql_literal(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(loco_orm::expr::count());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L86", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retryable_if_sql_literal_is_marked_as_retryable(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(loco_orm::expr::count());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L95", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_delete_statement_node(
+) {
+    let cx = Cx::arel().await;
+    let (n, sql) = capture(User::query().all_rows().delete_all(cx.db())).await;
+    n.expect("delete");
+    check_sql("L143", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_nilclass() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.is_null()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L363", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::karma.eq(8_787_878_092_i64)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L338", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.in_list([Id::<User>::new(1), Id::new(2)])).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L346", &sql);
+}
