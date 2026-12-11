@@ -56,4 +56,6 @@ area = "encryption"
 ruby = "test_inspect_does_not_show_secrets"
 class = "ActiveRecord::Encryption::Aes256GcmTest"
 kind = "test"
-status = "na(R09)"
+status = "port"
+decision = "D3607"
+tags = ["d3600:was:na(R09)"]
