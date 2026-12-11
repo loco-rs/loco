@@ -211,6 +211,7 @@ impl fmt::Debug for Tag {
 /// [`Db::with_query_context`]: crate::exec::Db::with_query_context
 #[derive(Clone, Debug, Default)]
 pub struct QueryContext {
+    connection: Option<ConnectionId>,
     controller: Option<String>,
     action: Option<String>,
     job: Option<String>,
@@ -252,6 +253,22 @@ impl QueryContext {
             None => self.values.push((name, value)),
         }
         self
+    }
+
+    /// Rails `ExecutionContext[:connection] = connection`: name the connection tags see. A context that names none
+    /// gets the connection that runs the statement, as Rails' adapter fills `context[:connection]` in only when
+    /// it is not already set.
+    #[must_use]
+    pub const fn with_connection(mut self, connection: ConnectionId) -> Self {
+        self.connection = Some(connection);
+        self
+    }
+
+    /// The connection the statement runs on (Rails `context[:connection]`): the one the context names, else the
+    /// executing [`Connection`](crate::exec::Connection); `None` on a pooled `Db` handle, which has no one connection.
+    #[must_use]
+    pub const fn connection(&self) -> Option<ConnectionId> {
+        self.connection
     }
 
     /// The value set under `name`.
@@ -371,6 +388,19 @@ fn url_encode(text: &str) -> String {
     out
 }
 
+/// The identity of one dedicated [`Connection`](crate::exec::Connection) (Rails compares connection objects):
+/// [`Connection::id`](crate::exec::Connection::id) names it, and a tag reads it from
+/// [`QueryContext::connection`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ConnectionId(u64);
+
+impl ConnectionId {
+    pub(crate) fn next() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
 /// A context with its cached comment: one per `with_query_context` handle.
 #[derive(Debug)]
 pub(crate) struct ContextSlot {
@@ -380,6 +410,13 @@ pub(crate) struct ContextSlot {
 }
 
 impl ContextSlot {
+    /// The slot a dedicated connection tags with: `base`'s context, naming `id` unless it already names one.
+    pub(crate) fn for_connection(base: Option<&ContextSlot>, id: ConnectionId) -> Self {
+        let mut context = base.map(|b| b.context.clone()).unwrap_or_default();
+        context.connection.get_or_insert(id);
+        Self::new(context)
+    }
+
     pub(crate) fn new(context: QueryContext) -> Self {
         Self {
             context,

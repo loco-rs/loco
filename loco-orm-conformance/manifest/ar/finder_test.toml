@@ -580,8 +580,9 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_having_referencing_aliased_select"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3510"
+tags = ["t1e:was:port", "d3510:was:na(R03)"]
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_with_match"

@@ -153,6 +153,7 @@ ruby = "test_bad_constants_raise_errors"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relation__test_empty_eager_loading"
@@ -242,6 +243,7 @@ ruby = "test_#values_returns_a_dup_of_the_values"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "relation__test_relations_can_be_created_with_a_values_hash"
@@ -352,7 +354,7 @@ ruby = "test_respond_to_for_non_selected_element"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R09)"
-decision = "D61"
+decision = "D3611"
 tags = ["was:na(R11)", "t1e:was:compile-fail"]
 
 [[test]]

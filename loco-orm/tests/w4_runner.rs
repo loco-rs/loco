@@ -500,23 +500,22 @@ async fn postgres_lock_times_out() {
         return;
     };
     let holder = db.acquire().await.unwrap();
-    let (got,): (bool,) = raw::query(
-        "SELECT pg_try_advisory_lock(hashtext(current_database() || '.' || current_schema() \
-         || '.schema_migrations'))",
-    )
-    .one(&holder)
-    .await
-    .unwrap();
+    // Rails' lock id: `crc32(current_database) * MIGRATOR_SALT`.
+    let id = Migrator::new(&db, three())
+        .advisory_lock_id()
+        .await
+        .unwrap();
+    let (got,): (bool,) = raw::query(&format!("SELECT pg_try_advisory_lock({id})"))
+        .one(&holder)
+        .await
+        .unwrap();
     assert!(got);
     let m = Migrator::new(&db, three()).lock_timeout(Duration::from_millis(300));
     assert!(matches!(m.up().await, Err(Error::MigrationLocked)));
-    let (released,): (bool,) = raw::query(
-        "SELECT pg_advisory_unlock(hashtext(current_database() || '.' || current_schema() \
-         || '.schema_migrations'))",
-    )
-    .one(&holder)
-    .await
-    .unwrap();
+    let (released,): (bool,) = raw::query(&format!("SELECT pg_advisory_unlock({id})"))
+        .one(&holder)
+        .await
+        .unwrap();
     assert!(released);
     assert_eq!(m.up().await.unwrap().len(), 3);
 }

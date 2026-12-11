@@ -559,6 +559,24 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Through::new(child.__into_child(), Vec::new()))
     }
 
+    /// Attach a record to a `has_one … through` over one plain link (Rails `member.club = club` on a member that is
+    /// not saved, D2808): the target is saved, then the join row that links the two is written with both keys in the same
+    /// save. `join` gives the join row what the link's scope would (`current_membership`'s `type`).
+    pub fn through_one<R, G, I, J>(
+        self,
+        _relation: R,
+        child: G,
+        join: J,
+    ) -> Graph<M, (Through<R, G::Child>, K)>
+    where
+        R: ThroughJoin + Relation<Source = M, Card = OptionalOne>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+        J: PartialRow<R::Join>,
+    {
+        self.__push(Through::new(child.__into_child(), join.__partial()))
+    }
+
     /// [`through`](Self::through) with attributes on the join record
     /// (`post.people.where(readers: { skimmer: true })`).
     pub fn through_with<R, G, I, J>(

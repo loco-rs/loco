@@ -1314,6 +1314,7 @@ ruby = "test_dont_create_temporary_active_record_instances"
 class = "EagerAssociationTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__eager__test_order_on_join_table_with_include_and_limit"
@@ -1827,6 +1828,7 @@ ruby = "test_preloading_has_many_through_association_avoids_calling_association.
 class = "EagerAssociationTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3611"
 
 [[test]]
 id = "associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist"
