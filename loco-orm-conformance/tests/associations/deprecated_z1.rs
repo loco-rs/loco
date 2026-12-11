@@ -929,3 +929,90 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
         .await
         .unwrap();
 }
+
+// ---- nested attributes (`nested_attributes_test.rb`, unit XI, D2807) -----------------------------------------
+
+mod nested {
+    use super::*;
+    use loco_orm::MethodKind;
+    use loco_orm_conformance::ar::assoc::xi::{NBulbParams, NCar, NTireParams};
+
+    fn assigned(seen: &[AssociationUse], association: &str) -> bool {
+        seen.iter().any(|u| {
+            u.association == association
+                && u.model == "NCar"
+                && u.context == UseContext::Method(MethodKind::NestedAttributes)
+        })
+    }
+
+    /// `@car.tires_attributes = [{}]` then `@car.deprecated_tires_attributes = [{}]` (`:1261`).
+    #[tokio::test]
+    async fn nested_attributes__test_has_many() {
+        let cx = Cx::new(CARS).await;
+        let tx = cx.tx().await;
+        let car = NCar::query()
+            .order_by(NCar::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let uses = watch(&cx);
+        let params: NestedMany<NTireParams> = serde_json::from_str("[{}]").unwrap();
+        Graph::of(&car)
+            .nested(NCar::tires, params.clone())
+            .save(&tx)
+            .await
+            .unwrap();
+        check_held("L1262", &["refute"], !assigned(&drain(&uses), "tires"));
+        Graph::of(&car)
+            .nested(NCar::deprecated_tires, params)
+            .save(&tx)
+            .await
+            .unwrap();
+        check_held(
+            "L1266",
+            &["assert"],
+            assigned(&drain(&uses), "deprecated_tires"),
+        );
+        let tires = car.related(NCar::deprecated_tires).all(&tx).await.unwrap();
+        check_held("L1270", &["assert"], !tires.is_empty());
+    }
+
+    /// `@car.bulb_attributes = {..}` then `@car.deprecated_bulb_attributes = {..}` (`:1273`).
+    #[tokio::test]
+    async fn nested_attributes__test_has_one() {
+        let cx = Cx::new(CARS).await;
+        let tx = cx.tx().await;
+        let car = NCar::query()
+            .order_by(NCar::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let uses = watch(&cx);
+        let params: NBulbParams =
+            serde_json::from_str(r#"{"name": "name for deprecated nested attributes"}"#).unwrap();
+        Graph::of(&car)
+            .nested(NCar::bulb, params.clone())
+            .save(&tx)
+            .await
+            .unwrap();
+        check_held("L1274", &["refute"], !assigned(&drain(&uses), "bulb"));
+        Graph::of(&car)
+            .nested(NCar::deprecated_bulb, params)
+            .save(&tx)
+            .await
+            .unwrap();
+        check_held(
+            "L1278",
+            &["assert"],
+            assigned(&drain(&uses), "deprecated_bulb"),
+        );
+        let bulb = car.related(NCar::deprecated_bulb).first(&tx).await.unwrap();
+        check_held(
+            "L1282",
+            &["assert"],
+            bulb.and_then(|b| b.name).as_deref() == Some("name for deprecated nested attributes"),
+        );
+    }
+}

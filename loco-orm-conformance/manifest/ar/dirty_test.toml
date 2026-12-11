@@ -364,7 +364,7 @@ ruby = "test_changes_to_save_should_not_mutate_array_of_hashes"
 class = "DirtyTest"
 kind = "def"
 status = "na(R09)"
-decision = "D163"
+decision = "D3607"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -439,6 +439,7 @@ ruby = "test_in_place_mutation_detection"
 class = "DirtyTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "dirty__test_in_place_mutation_for_binary"
@@ -448,7 +449,7 @@ ruby = "test_in_place_mutation_for_binary"
 class = "DirtyTest"
 kind = "test"
 status = "na(R09)"
-decision = "D163"
+decision = "D3607"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -459,6 +460,7 @@ ruby = "test_changes_is_correct_for_subclass"
 class = "DirtyTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "dirty__test_changes_is_correct_if_override_attribute_reader"
@@ -468,6 +470,7 @@ ruby = "test_changes_is_correct_if_override_attribute_reader"
 class = "DirtyTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "dirty__test_attribute_changed_doesn_t_compute_in_place_changes_for_unrelated_attributes"
@@ -510,6 +513,7 @@ ruby = "test_mutating_and_then_assigning_doesn't_remove_the_change"
 class = "DirtyTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "dirty__test_getters_with_side_effects_are_allowed"
@@ -519,6 +523,7 @@ ruby = "test_getters_with_side_effects_are_allowed"
 class = "DirtyTest"
 kind = "test"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "dirty__test_attributes_assigned_but_not_selected_are_dirty"

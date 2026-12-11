@@ -1182,3 +1182,27 @@ A boolean default in a migration (`default(true)`, `change_default`, and the val
 comments: a `create_table` comment, a column `comment(..)` and an index `comment(..)` are ignored there, while
 `change_column_comment` and `change_table_comment` raise (Rails: "SQLite3Adapter does not support changing column comments"). On
 PostgreSQL all of them are `COMMENT ON`.
+
+## Compatibility levels (XL, D3104)
+
+A migration written for an older Rails keeps that version's defaults: implement `Change::compat()` and return the level.
+Each level also applies the older levels' overrides (`ActiveRecord::Migration::Compatibility`).
+
+```rust,ignore
+impl Change for AddEvents {
+    fn compat(&self) -> Compat {
+        Compat::find("5.2").unwrap() // Compat::V5_2
+    }
+    fn up(&self, s: &mut Schema) {
+        // 5.2: `timestamps` has no precision; 5.0 and older: `id` and `references` are integer
+        s.create_table("events", |t| {
+            t.string("name");
+            t.timestamps();
+        });
+    }
+}
+```
+
+`Schema::compat(Compat::V6_1)` sets the level inside a migration. 4.2: `timestamps` null, `references` without index. 6.1 and
+older: no default datetime precision. 7.0 and older: long table and index names are not checked and indexes keep the
+`index_<table>_on_<cols>` name. 8.0: `remove_foreign_key(to_table)` finds no key.

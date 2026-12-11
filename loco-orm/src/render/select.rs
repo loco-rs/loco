@@ -32,6 +32,7 @@ type Out<T> = crate::error::Result<T>;
 pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
     let inner = ast.from.as_deref()?;
     let plain = ast.joins.is_empty()
+        && ast.raw_joins.is_empty()
         && ast.filter.is_none()
         && ast.group_by.is_empty()
         && ast.having.is_none()
@@ -130,6 +131,11 @@ fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &
             }),
         };
     }
+    if let Some(order) = &ast.irreversible_text {
+        return Err(Error::IrreversibleOrderText {
+            order: order.clone(),
+        });
+    }
     if let Some(model) = ast.irreversible {
         return Err(Error::IrreversibleOrder { model });
     }
@@ -213,7 +219,7 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         }
         None if ast.from_raw.is_some() => {
             out.push(" FROM ");
-            out.push(ast.from_raw.unwrap_or_default());
+            out.push(ast.from_raw.as_deref().unwrap_or_default());
         }
         None if ast.tableless => {}
         None => {
@@ -247,6 +253,10 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         }
         out.push(" ON ");
         expr::<D, S>(&join.on, out)?;
+    }
+    for text in &ast.raw_joins {
+        out.push(" ");
+        out.push(text);
     }
     if let Some(filter) = &ast.filter {
         out.push(" WHERE ");

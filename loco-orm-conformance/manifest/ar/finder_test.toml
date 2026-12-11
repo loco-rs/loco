@@ -11,9 +11,9 @@ area = "querying"
 ruby = "test_find_by_id_with_hash"
 class = "FinderTest"
 kind = "def"
-status = "na(R09)"
-decision = "D724"
-tags = ["was:na(R02)", "spec:D724"]
+status = "na(R02)"
+decision = "D3607"
+tags = ["d3600:was:na(R09)", "was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder__test_find_by_title_and_id_with_hash"
@@ -22,9 +22,9 @@ area = "querying"
 ruby = "test_find_by_title_and_id_with_hash"
 class = "FinderTest"
 kind = "def"
-status = "na(R09)"
-decision = "D724"
-tags = ["was:na(R02)", "spec:D724"]
+status = "na(R02)"
+decision = "D3607"
+tags = ["d3600:was:na(R09)", "was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder__test_find"
@@ -61,6 +61,7 @@ ruby = "test_find_with_proc_parameter_and_block"
 class = "FinderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 tags = ["t1e:was:na(R04)"]
 
 [[test]]
@@ -153,6 +154,7 @@ ruby = "test_symbols_table_ref"
 class = "FinderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "finder__test_find_with_string"
@@ -489,6 +491,7 @@ ruby = "test_exists_does_not_instantiate_records"
 class = "FinderTest"
 kind = "def"
 status = "na(R09)"
+decision = "D3607"
 
 [[test]]
 id = "finder__test_include_when_non_ar_object_passed_on_unloaded_relation"
@@ -1424,9 +1427,9 @@ area = "querying"
 ruby = "test_last_with_irreversible_order_value"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-decision = "D454"
-tags = ["was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "was:port"]
 
 [[test]]
 id = "finder__test_last_on_relation_with_limit_and_offset"
@@ -2197,8 +2200,9 @@ area = "querying"
 ruby = "test_joins_dont_clobber_id"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_joins_with_string_array"
@@ -2207,8 +2211,9 @@ area = "querying"
 ruby = "test_joins_with_string_array"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D2220"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_id_with_conditions_with_or"

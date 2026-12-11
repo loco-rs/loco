@@ -79,8 +79,9 @@ area = "querying"
 ruby = "test_null_relation_metadata_methods"
 class = "NullRelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "null_relation__test_null_relation_where_values_hash"
@@ -89,7 +90,9 @@ area = "querying"
 ruby = "test_null_relation_where_values_hash"
 class = "NullRelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)"]
 
 [[test]]
 id = "null_relation__test_null_relation_method"
