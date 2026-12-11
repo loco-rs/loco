@@ -56,22 +56,36 @@ fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
         }
     }
     let terms = std::mem::take(&mut ast.order);
+    match reverse_all(terms) {
+        Ok(reversed) => ast.order = reversed,
+        Err(order) => {
+            ast.irreversible_text = Some(order);
+            ast.irreversible = Some(
+                ast.reverse_fallback
+                    .as_ref()
+                    .map_or("the model", |(m, _)| *m),
+            );
+        }
+    }
+}
+
+/// Every term reversed: a sorted term flips its direction, a bare text term is rewritten like Rails'
+/// `reverse_sql_order`. `Err` is the text of the term that cannot be reversed.
+pub(crate) fn reverse_all(terms: Vec<OrderAst>) -> std::result::Result<Vec<OrderAst>, String> {
     let mut reversed = Vec::with_capacity(terms.len());
     for term in terms {
         match reverse_text(&term) {
             Some(Ok(parts)) => reversed.extend(parts),
             Some(Err(())) => {
-                ast.irreversible = Some(
-                    ast.reverse_fallback
-                        .as_ref()
-                        .map_or("the model", |(m, _)| *m),
-                );
-                return;
+                return Err(match &term.expr {
+                    Node::Fragment { text, .. } => text.clone(),
+                    _ => String::new(),
+                });
             }
             None => reversed.push(term.reversed()),
         }
     }
-    ast.order = reversed;
+    Ok(reversed)
 }
 
 /// Rails `reverse_sql_order` of a text term (`order("a, b DESC")`, `order(Arel.sql(..))`): the text is split at commas
@@ -334,8 +348,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The text is a literal of the program, never request data; conditions still name the
     /// model's own table, so the text must read that table.
     #[must_use]
-    pub const fn from_raw(mut self, source: &'static str) -> Self {
-        self.ast.from_raw = Some(source);
+    pub fn from_raw(mut self, source: &'static str) -> Self {
+        self.ast.from_raw = Some(source.to_owned());
+        self
+    }
+
+    /// [`from_raw`](Self::from_raw) with text the program built at run time (Rails
+    /// `Comment.from("(#{relation.to_sql}) comments_grouped")`): a query's `to_sql`, a table name it computed. Never
+    /// request data: the text is written into the statement as it is.
+    #[must_use]
+    pub fn from_text(mut self, source: impl Into<String>) -> Self {
+        self.ast.from_raw = Some(source.into());
         self
     }
 

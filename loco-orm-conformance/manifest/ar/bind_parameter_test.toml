@@ -66,9 +66,9 @@ area = "querying"
 ruby = "test_statement_cache_with_sql_string_literal"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R03)"
-decision = "D406"
-tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry", "was:port"]
+status = "port"
+decision = "D3507"
+tags = ["d3507:was:na(R03)", "was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry", "was:port"]
 
 [[test]]
 id = "bind_parameter__test_too_many_binds"

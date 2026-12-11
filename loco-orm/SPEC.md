@@ -3540,6 +3540,10 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 `remove_column` drops every index that contains the column, on both dialects. Rails' SQLite adapter instead keeps the index on the columns that are left, under its old name (a side effect of its table copy; its own test names it adapter-specific). The dialect-independent drop keeps one migration meaning one schema.
 
+### 10.16 Compatibility levels (D3104)
+
+`Change::compat()` (default `Compat::Current`) and `Schema::compat` select a Rails `Migration[x]` level, `V4_2` to `V8_0`; each level also applies the older levels' overrides (`migration/compatibility.rb`): 4.2 timestamps null and `references` unindexed, 5.0 integer `id`/`references`, 5.2 timestamps without precision, 6.1 no default datetime precision, 7.0 unchecked long names, unshortened index names and immediate foreign keys, 8.0 `remove_foreign_key(to_table)` skips the column match.
+
 ### 4.9.1 Statements past the driver's variable limit (D262)
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.
@@ -3745,6 +3749,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.
 - D2216 (XC): `order_by(sql::raw_expr(text))` is a bare text order: `reverse_order` swaps each comma part's `ASC`/`DESC` (or appends `DESC`), and a multi-argument function or `NULLS FIRST|LAST` is `IrreversibleOrder`.
 - D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
+- D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
 
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
