@@ -360,3 +360,88 @@ async fn pooled_connections__test_pooled_connection_checkin_two() {
     check("L30", &timed_out);
     check("L31", &db.pool_status().size);
 }
+
+// ---- adapter_test.rb: disable_prepared_statements, #active? / #verify! synchronized (D2928)
+
+#[tokio::test]
+async fn adapter__test_disable_prepared_statements() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let like = cx.db();
+    let open = || async {
+        let url = if like.dialect() == loco_orm::Dialect::Postgres {
+            std::env::var("ORM_PG_URL").expect("ORM_PG_URL")
+        } else {
+            let dir = std::env::temp_dir().join(format!("loco_orm_dp_{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            format!("sqlite://{}/x.db?mode=rwc", dir.display())
+        };
+        loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url).prepared_statements(true))
+            .await
+            .unwrap()
+    };
+    let before = open().await.prepared_statements_enabled();
+    check("L212", &before);
+    loco_orm::set_disable_prepared_statements(true);
+    let disabled = open().await.prepared_statements_enabled();
+    loco_orm::set_disable_prepared_statements(false);
+    check("L216", &!disabled);
+}
+
+/// `threads(2, 25) { .. }` three times over one shared connection, all joined: no deadlock, no panic.
+async fn hammer(conn: std::sync::Arc<loco_orm::Connection>, with_query: bool) {
+    let mut tasks = Vec::new();
+    for round in 0..3 {
+        if round == 0 && !with_query {
+            continue;
+        }
+        for _ in 0..2 {
+            let conn = conn.clone();
+            tasks.push(tokio::spawn(async move {
+                for _ in 0..25 {
+                    match round {
+                        0 => {
+                            raw::query::<(i32,)>("SELECT 1").one(&*conn).await.ok();
+                        }
+                        1 => {
+                            conn.verify().await.unwrap();
+                        }
+                        _ => conn.disconnect().await,
+                    }
+                    tokio::task::yield_now().await;
+                }
+            }));
+        }
+    }
+    for t in tasks {
+        t.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn adapter__test_active_is_synchronized() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = std::sync::Arc::new(cx.db().acquire().await.unwrap());
+    tokio::time::timeout(Duration::from_secs(60), hammer(conn, true))
+        .await
+        .unwrap();
+    loco_orm_conformance::oracle::check_completes(true);
+}
+
+#[tokio::test]
+async fn adapter__test_verify_is_synchronized() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let conn = std::sync::Arc::new(cx.db().acquire().await.unwrap());
+    tokio::time::timeout(Duration::from_secs(60), hammer(conn, false))
+        .await
+        .unwrap();
+    loco_orm_conformance::oracle::check_completes(true);
+}

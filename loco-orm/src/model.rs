@@ -44,6 +44,8 @@ pub struct ColumnInfo {
     pub encryption: Option<EncryptedColumn>,
     /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
     pub changed: Option<crate::types::ChangedFn>,
+    /// Set when the column is coded (`Coded<C>`): the stored bind as `inspect` shows it.
+    pub inspect: Option<crate::types::InspectFn>,
 }
 
 pub use crate::types::EncryptedColumn;
@@ -153,18 +155,24 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             return text;
         }
         let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::text::<Self>(&lines)
     }
 
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     fn full_inspect(&self) -> String {
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), None, &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            None,
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::text::<Self>(&lines)
     }
 
@@ -179,9 +187,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             return format!("{text}\n");
         }
         let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::pretty::<Self>(std::ptr::from_ref(self) as usize, &lines)
     }
 
@@ -192,9 +203,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             return text;
         }
         let listed = crate::inspect::listed::<Self>();
-        let lines = crate::inspect::lines::<Self>(&self.__binds(), listed.as_deref(), &|c, s| {
-            self.__inspect_attribute(c, s)
-        });
+        let lines = crate::inspect::lines::<Self>(
+            &self.__binds(),
+            &self.__transient_binds(),
+            listed.as_deref(),
+            &|c, s| self.__inspect_attribute(c, s),
+        );
         crate::inspect::pretty_at::<Self>(std::ptr::from_ref(self) as usize, &lines, indent)
     }
 
@@ -778,6 +792,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The `#[transient]` attributes and their values, in declaration order.
+    #[doc(hidden)]
+    fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
 
     /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
     /// [`DynColumn`].
@@ -1414,6 +1434,27 @@ pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
 // A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
+/// A stored record compared the way Rails compares records (`==`, `eql?` and `hash`): by model
+/// and key, whatever its other values. `HashSet<ByKey<Topic>>` holds a row once however often it
+/// was read, and `a == b` holds for two reads of the same row.
+#[derive(Clone, Debug)]
+pub struct ByKey<M>(pub M);
+
+impl<M: Keyed> PartialEq for ByKey<M> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.key() == other.0.key()
+    }
+}
+
+impl<M: Keyed> Eq for ByKey<M> {}
+
+impl<M: Keyed> Hash for ByKey<M> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::any::TypeId::of::<M>().hash(state);
+        self.0.key().hash(state);
+    }
+}
+
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
