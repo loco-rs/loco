@@ -1402,7 +1402,9 @@ async fn arel__attributes__attribute__test_type_casting_type_casts_when_given_an
         &["assert"],
         sql.statements[0].contains("\"foo\".\"id\" = "),
     );
-    check_node_sql("L1145", &sql);
+    let inline = q.to_sql_inline(cx.db().dialect()).unwrap();
+    let condition = inline.split_once(" WHERE ").unwrap().1.to_owned();
+    check("L1145", &condition);
 }
 
 /// `Table.new(:foo)` of the type-casting rows: an integer `id` and a text `other_id`.
