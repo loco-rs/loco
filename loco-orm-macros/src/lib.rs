@@ -1063,6 +1063,9 @@ struct RelationDecl {
     inverse_of: Option<Ident>,
     /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
     dependent: Option<Ident>,
+    /// `ensuring_owner_was = path` (with `dependent = destroy_async`): the key it was written with and the
+    /// predicate the job asks of the owner (when it still exists) before it destroys the children.
+    ensuring_owner_was: Option<(Ident, syn::Path)>,
     /// `autosave` / `autosave = false` (D114).
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
@@ -1212,6 +1215,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         morph_key: None,
         inverse_of: None,
         dependent: None,
+        ensuring_owner_was: None,
         autosave: None,
         validate: None,
         presence: false,
@@ -1420,6 +1424,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
                 decl.dependent = Some(how);
             }
+            "ensuring_owner_was" if has => match value {
+                Expr::Path(path) => decl.ensuring_owner_was = Some((key.clone(), path.path)),
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`ensuring_owner_was` is the path of a function taking the owner and answering a bool (`loco_orm::destroyed`)",
+                    ))
+                }
+            },
             "autosave" | "validate" | "presence" => {
                 let flag = match &value {
                     Expr::Lit(syn::ExprLit {
@@ -1615,6 +1628,14 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     format!("relation option `{key}` is not supported here (SPEC §5.1)"),
                 ));
             }
+        }
+    }
+    if let Some((key, _)) = &decl.ensuring_owner_was {
+        if decl.dependent.as_ref().map(ToString::to_string).as_deref() != Some("destroy_async") {
+            return Err(Error::new(
+                key.span(),
+                format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+            ));
         }
     }
     if decl.through.is_some() {
@@ -5180,9 +5201,15 @@ impl<'a> Generator<'a> {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
-                    None if how.to_string() == "destroy_async" => quote! {
-                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_async::<#module::#name, E>(self, db).await?;
+                    None if how.to_string() == "destroy_async" => match &relation.ensuring_owner_was {
+                        Some((_, check)) => quote! {
+                            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                            #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
+                        },
+                        None => quote! {
+                            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                            #p::run_dependent_async::<#module::#name, E>(self, db).await?;
+                        },
                     },
                     None => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
@@ -6098,6 +6125,12 @@ impl<'a> Generator<'a> {
                 };
             }
             let own = &kinds[0];
+            let base_name = match self.sti_within.first() {
+                Some(base) => quote!(::core::option::Option::Some(
+                    <#base as #p::Model>::NAME
+                )),
+                None => quote!(::core::option::Option::None),
+            };
             let column_name = self
                 .fields
                 .iter()
@@ -6114,6 +6147,9 @@ impl<'a> Generator<'a> {
                 const STI: bool = true;
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)
+                }
+                fn __sti_base_name() -> ::core::option::Option<&'static str> {
+                    #base_name
                 }
                 fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                     ::core::option::Option::Some((#column_name, #p::SqlType::to_bind(&#own)))

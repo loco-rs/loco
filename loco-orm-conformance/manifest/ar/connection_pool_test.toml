@@ -131,7 +131,7 @@ area = "adapters"
 ruby = "test_idle_timeout_configuration"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_min_connections_configuration"
@@ -140,7 +140,7 @@ area = "adapters"
 ruby = "test_min_connections_configuration"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_idle_timeout_configuration_with_min_connections"
@@ -149,7 +149,7 @@ area = "adapters"
 ruby = "test_idle_timeout_configuration_with_min_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_disable_flush"
@@ -158,7 +158,7 @@ area = "adapters"
 ruby = "test_disable_flush"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_flush"
@@ -167,7 +167,7 @@ area = "adapters"
 ruby = "test_flush"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_flush_bang"
@@ -176,7 +176,7 @@ area = "adapters"
 ruby = "test_flush_bang"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_automatic_activation"
@@ -195,7 +195,7 @@ area = "adapters"
 ruby = "test_prepopulate"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_preconnect"
@@ -204,7 +204,7 @@ area = "adapters"
 ruby = "test_preconnect"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_prepopulated_connections_have_allow_preconnect_true"
@@ -213,7 +213,7 @@ area = "adapters"
 ruby = "test_prepopulated_connections_have_allow_preconnect_true"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D1811"
 tags = ["d1811:was:deferred(pool-config)"]
 
@@ -224,7 +224,7 @@ area = "adapters"
 ruby = "test_normal_checkout_connections_have_allow_preconnect_false"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D1811"
 tags = ["d1811:was:deferred(pool-config)"]
 
@@ -235,7 +235,7 @@ area = "adapters"
 ruby = "test_preconnect_only_connects_allow_preconnect_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D1811"
 tags = ["d1811:was:deferred(pool-config)"]
 
@@ -246,7 +246,7 @@ area = "adapters"
 ruby = "test_max_age"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_max_age_with_jitter"
@@ -255,7 +255,7 @@ area = "adapters"
 ruby = "test_max_age_with_jitter"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_jitter_calculated_on_new_connections"
@@ -264,7 +264,7 @@ area = "adapters"
 ruby = "test_jitter_calculated_on_new_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D1811"
 tags = ["d1811:was:deferred(pool-config)"]
 
@@ -275,7 +275,7 @@ area = "adapters"
 ruby = "test_jitter_evaluation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_explicit_retirement"
@@ -284,7 +284,7 @@ area = "adapters"
 ruby = "test_explicit_retirement"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_keepalive"
@@ -293,7 +293,7 @@ area = "adapters"
 ruby = "test_keepalive"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_keepalive_with_jitter"
@@ -302,7 +302,7 @@ area = "adapters"
 ruby = "test_keepalive_with_jitter"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D1808"
 tags = ["d1808:was:deferred(pool-config)"]
 
@@ -313,7 +313,7 @@ area = "adapters"
 ruby = "test_keepalive_notices_problems"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_idle_through_keepalive"
@@ -322,7 +322,7 @@ area = "adapters"
 ruby = "test_idle_through_keepalive"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D1808"
 tags = ["d1808:was:deferred(pool-config)"]
 
@@ -587,7 +587,7 @@ area = "adapters"
 ruby = "test_connection_pool_stat"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "port"
 
 [[test]]
 id = "connection_pool__test_public_connections_access_threadsafe"

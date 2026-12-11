@@ -1,0 +1,17 @@
+error[E0061]: this function takes 0 arguments but 1 argument was supplied
+  --> tests/ui/forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_sti_inheritance_column.rs:18:13
+   |
+18 |     let _ = Person::new(params()).create(db).await;
+   |             ^^^^^^^^^^^ -------- unexpected argument of type `HashMap<std::string::String, std::string::String>`
+   |
+note: associated function defined here
+  --> tests/ui/forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_sti_inheritance_column.rs:6:1
+   |
+ 6 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: remove the extra argument
+   |
+18 -     let _ = Person::new(params()).create(db).await;
+18 +     let _ = Person::new().create(db).await;
+   |

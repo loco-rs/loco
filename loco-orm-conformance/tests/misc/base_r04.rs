@@ -113,3 +113,15 @@ async fn base__test_find_by_slug_with_range() {
     check_relation_sql("L598", &sql);
     rows.unwrap();
 }
+
+// A row that was `na(R13)` (unit XN, D3303): `ensuring_owner_was` is a valid option with
+// `dependent = destroy_async` (the declaration of `XnShelf` compiles; its behaviour is
+// `loco-orm/tests/xc_destroy_async.rs`).
+#[tokio::test]
+async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
+) {
+    use loco_orm_conformance::ar::assoc::xn::XnShelf;
+    use loco_orm_conformance::oracle::check_holds;
+    let _cx = Cx::new(&[]).await;
+    check_holds("L3232", XnShelf::new().name("shelf").validate().is_ok());
+}
