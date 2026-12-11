@@ -88,8 +88,8 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         let tx = db.begin().await?;
         let err = dangling.load(&tx).await.unwrap_err();
         assert!(
-            matches!(err, Error::ForeignKeyViolation(_)),
-            "a dangling key is a foreign key violation, got {err:?}"
+            matches!(&err, Error::Configuration(m) if m.starts_with("Foreign key violations found in your fixture data")),
+            "a dangling key is Rails' fixture foreign key error, got {err:?}"
         );
     }
 

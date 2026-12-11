@@ -11,6 +11,7 @@
 )]
 
 mod adapter;
+mod adapter_connection;
 mod database_statements;
 mod pg_adapter_exec;
 mod pg_adapter_warnings;
@@ -22,11 +23,16 @@ mod pg_numbers;
 mod pg_quoting;
 mod pg_quoting_names;
 mod pg_timestamp;
+mod pg_utils;
 mod pg_uuid;
+mod postgresql_active_schema;
+mod postgresql_adapter_bits;
 mod postgresql_array;
 mod postgresql_change_schema;
+mod postgresql_cidr;
 mod postgresql_citext;
 mod postgresql_collation;
+mod postgresql_datatype;
 mod postgresql_date;
 mod postgresql_enum;
 mod postgresql_extension_migration;
@@ -50,6 +56,9 @@ mod sqlite3_collation;
 mod sqlite3_quoting;
 
 // unit XM (D3203..)
+mod adapter_explain;
+mod adapter_query_cache;
+mod pg_connection_logs;
 mod sqlite3_virtual_column;
 mod xm_pg_bit_string;
 mod xm_pg_composite;

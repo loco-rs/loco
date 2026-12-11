@@ -40,7 +40,7 @@ use std::sync::Arc;
 use crate::ast::ddl::DdlOp;
 use crate::error::{Dialect, Error, Result};
 
-pub use crate::ast::ddl::ColType;
+pub use crate::ast::ddl::{ColType, Precision};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use data::{DataFuture, DataStep};
@@ -66,7 +66,7 @@ pub use schema::{
 };
 pub use schema_migration::SchemaMigration;
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
+    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome, SchemaFile,
     SchemaFormat, TaskMessage,
 };
 
@@ -475,10 +475,15 @@ struct Planned {
 }
 
 /// Resolve and render one migration's operations against the catalog.
+///
+/// `before` is the catalog from before the migration when it is run down: a foreign key a
+/// `remove_foreign_key` took out is restored under the name it had (Rails' revert re-adds the
+/// constraint it found), not the name its columns derive today.
 fn plan_entry(
     entry: &Entry,
     ops: &[Op],
     catalog: &mut catalog::Catalog,
+    before: Option<&catalog::Catalog>,
     dialect: Dialect,
 ) -> Result<Vec<Planned>> {
     let mut out = Vec::with_capacity(ops.len());
@@ -497,6 +502,14 @@ fn plan_entry(
                 data.push((statements.len(), found.clone()));
                 continue;
             }
+            let restored;
+            let step = match (step, before) {
+                (DdlOp::AddForeignKey(fk), Some(before)) => {
+                    restored = before.restored_foreign_key(fk);
+                    restored.as_ref().unwrap_or(step)
+                }
+                _ => step,
+            };
             let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
                 Error::Configuration(message) => Error::Configuration(format!(
                     "migration {} {}: {message}",
@@ -517,4 +530,13 @@ fn plan_entry(
         });
     }
     Ok(out)
+}
+
+/// Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default precision. A
+/// [`ColType::Raw`] (a type the dialect has no name for) is returned as given.
+///
+/// # Errors
+/// A type the dialect cannot express.
+pub fn type_to_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
+    crate::render::ddl::type_sql(ty, Precision::Default, dialect)
 }

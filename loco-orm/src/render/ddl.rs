@@ -815,8 +815,17 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
                 {
                     text = format!("{text} {class}");
                 }
-                if index.desc.contains(c) {
+                if let Some((_, order)) = index
+                    .order_text
+                    .iter()
+                    .find(|(col, _)| col == c && dialect == Dialect::Postgres)
+                {
+                    text = format!("{text} {order}");
+                } else if index.desc.contains(c) {
                     text.push_str(" DESC");
+                } else if let (Some(order), true) = (&index.order_all, dialect == Dialect::Postgres)
+                {
+                    text = format!("{text} {order}");
                 }
                 text
             })
@@ -1667,6 +1676,8 @@ mod tests {
             using: None,
             include: Vec::new(),
             desc: Vec::new(),
+            order_text: Vec::new(),
+            order_all: None,
             opclass: Vec::new(),
             lengths: Vec::new(),
             comment: None,
@@ -1976,6 +1987,8 @@ mod golden {
             concurrently: false,
             using: None,
             include: Vec::new(),
+            order_text: Vec::new(),
+            order_all: None,
             desc: Vec::new(),
             lengths: Vec::new(),
             opclass: Vec::new(),

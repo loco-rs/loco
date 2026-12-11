@@ -20,7 +20,8 @@ area = "adapters"
 ruby = "test_reconnection_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2921"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_bad_connection"
@@ -38,7 +39,8 @@ area = "adapters"
 ruby = "test_bad_connection_to_postgres_database"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2921"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_0_return"
@@ -47,7 +49,8 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_0_return"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2921"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_native_exception"
@@ -56,7 +59,8 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_native_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R14)"
+decision = "D2921"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reconnect"
@@ -65,7 +69,8 @@ area = "adapters"
 ruby = "test_schema_search_path_is_reapplied_after_reconnect"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reset"
@@ -74,7 +79,8 @@ area = "adapters"
 ruby = "test_schema_search_path_is_reapplied_after_reset"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_database_exists_returns_false_when_the_database_does_not_exist"
@@ -488,7 +494,8 @@ area = "adapters"
 ruby = "test_translate_no_connection_exception_to_not_established"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+decision = "D2920"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newly_defined_types"
@@ -561,6 +568,7 @@ ruby = "test_ignores_warnings_when_behavior_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behavior_log"
@@ -570,6 +578,7 @@ ruby = "test_logs_warnings_when_behavior_log"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_raises_warnings_when_behavior_raise"

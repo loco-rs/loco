@@ -74,6 +74,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
+                bare: false,
             });
         }
         let mut keys: Vec<&'static str> = if M::COMPOSITE_ORDER.is_empty() {
@@ -91,6 +92,7 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
+                bare: false,
             });
         }
     }
@@ -114,6 +116,7 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
                     expr: Node::Key(i),
                     desc: term.desc,
                     nulls: term.nulls,
+                    bare: false,
                 }
                 .reversed(),
             );
@@ -777,6 +780,42 @@ impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
 }
 
 impl<M: Model> Query<M, M, ()> {
+    /// Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`. It reads at
+    /// most eleven rows (fewer under a smaller `limit`), annotated `/* loading for inspect */`,
+    /// and writes the eleventh as `...`. Records already loaded are written by
+    /// [`inspect::relation`](crate::inspect::relation) without a query.
+    ///
+    /// # Errors
+    /// A failed read.
+    pub async fn inspect<E: Executor>(self, db: &E) -> Result<String> {
+        let rows = self.for_inspect("loading for inspect").all(db).await?;
+        Ok(crate::inspect::relation_text(
+            rows.iter().map(Model::inspect).collect(),
+        ))
+    }
+
+    /// Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows,
+    /// annotated `/* loading for pp */`, the eleventh written as `"..."`.
+    ///
+    /// # Errors
+    /// A failed read.
+    pub async fn pretty_print<E: Executor>(self, db: &E) -> Result<String> {
+        let rows = self.for_inspect("loading for pp").all(db).await?;
+        Ok(crate::inspect::relation_pretty(
+            rows.iter()
+                .map(|r| crate::inspect::Entry::Record(r.__pretty_at(1)))
+                .collect(),
+        ))
+    }
+
+    /// The query `inspect` / `pretty_print` read: annotated, at most eleven rows.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn for_inspect(self, note: &'static str) -> Self {
+        let take = crate::inspect::take_for_inspect(self.ast.limit);
+        self.annotate(note).limit(take)
+    }
+
     /// This query read as another model over the same table, conditions, order and limits
     /// kept (Rails `Post.where(..).or(SpecialPost.all)`: a subtype's relation joins its
     /// base's). The subtype's `type IN (..)` condition travels with it, so
@@ -1098,6 +1137,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             },
             desc: false,
             nulls: None,
+            bare: false,
         });
         self
     }
@@ -1726,6 +1766,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 expr,
                 desc: false,
                 nulls: None,
+                bare: false,
             })
             .collect();
         outer_order.extend(window.order.iter().cloned());

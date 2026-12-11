@@ -672,6 +672,9 @@ pub struct OrderAst {
     pub expr: Node,
     pub desc: bool,
     pub nulls: Option<Nulls>,
+    /// A raw text term (Rails `order("title DESC")` or `order(Arel.sql(..))`, a `String` rather than an `Ordering`):
+    /// reversing it rewrites the text, where a sorted term flips its direction.
+    pub bare: bool,
 }
 
 /// One join.
@@ -1107,6 +1110,7 @@ impl OrderAst {
             expr: self.expr,
             desc: !self.desc,
             nulls: self.nulls.map(Nulls::flipped),
+            bare: self.bare,
         }
     }
 }
@@ -1317,7 +1321,7 @@ pub struct Statement {
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
-/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`).
+/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`, `Insert`, `Bulk Insert`, `Upsert`, `Bulk Upsert`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StatementKind {
     /// A read of records.
@@ -1332,6 +1336,14 @@ pub enum StatementKind {
     Pluck,
     /// An insert.
     Create,
+    /// `insert` of one row (Rails `Book Insert`).
+    Insert,
+    /// `insert_all` (Rails `Book Bulk Insert`).
+    BulkInsert,
+    /// `upsert` of one row (Rails `Book Upsert`).
+    Upsert,
+    /// `upsert_all` (Rails `Book Bulk Upsert`).
+    BulkUpsert,
     /// A single-record update.
     Update,
     /// A single-record delete.

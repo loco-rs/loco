@@ -8,4 +8,5 @@ require_relative "../lib/ar_recorder"
 
 seed = ARGV.shift || "1"
 require File.join(Oracle::AR_ROOT, Oracle::FILE)
-ARGV.replace(["--seed", seed])
+# ORACLE_ONLY: a minitest `-n` pattern; bin/record_isolated.sh records just those tests on a clean database.
+ARGV.replace(["--seed", seed] + (ENV["ORACLE_ONLY"] ? ["-n", ENV["ORACLE_ONLY"]] : []))

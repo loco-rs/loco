@@ -4,6 +4,16 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1992 | coord | mappings: ActiveRecord::AdapterNotSpecified = Error::Configuration (XB resolver row) | decisions/D1992.md |
+| D3501 | XP | R03 audit: sanitize_test 16 rows ported; RawCond::sanitized follows sanitize_sql_array, RawCond::bound the bind helpers (Rails arity/missing messages), bind_sql for relation values | decisions/D3501.md |
+| D1991 | coord | mappings: ActiveRecord::PreparedStatementInvalid = Error::Configuration (XP sanitize bind-arity rows) | decisions/D1991.md |
+| D3602 | XQ | `Relation#inspect` / `#pretty_print` (`Query::inspect`, `Query::pretty_print`, `inspect::relation`, sti_enum dispatch); 9 relations_test rows ported | decisions/D3602.md |
+| D3601 | XQ | Rails inspect completed: `attributes_for_inspect`, `pretty_print`, `Model::inspect_class`, `Partial::inspect`, `#[model(inspect)]` + `Inspect` overrides; 13 core_test rows ported, 2 compile-fail, singleton stays R09 | decisions/D3601.md |
+| D2712 | XH | `Session` / `SelectorContext` / `Resolver` for the database selector, `Error::ConnectionNotDefined` with Rails' attributes; seven more selector rows ported | decisions/D2712.md |
+| D3500 | XP | the last 20 deferred(fixtures) rows ported; fixtures gain table_rows, has_many :through inline lists, bulk insert by default, insert_fixtures_set, read_fixture_files, YAML fallback, Rails' FK-violation error | decisions/D3500.md |
+| D1969 | coord | layers.py: `multiparameter` module ranked 6 (XC, D2214) | decisions/D1969.md |
+| D1968 | coord | mappings: ActiveRecord::MultiparameterAssignmentErrors = Error::MultiparameterAssignment (XC multiparameter rows) | decisions/D1968.md |
+| D1967 | coord | layers.py: `inspect` module ranked 6 (recorded after XM changed it in a merge commit) | decisions/D1967.md |
 | D2711 | XH | five database_selector resolver rows ported through `DatabaseSelector` + `Registry`; D2708's ConnectionNotDefined lines checked | decisions/D2711.md |
 | D3301 | XN | `array-cast` equivalence reason (column CAST before @>, <@, && unwrapped; with bind-vs-literal); 3 arel array rows | decisions/D3301.md |
 | D2710 | XH | two sharding rows (`connected_to` with neither role nor shard, `connects_to` with database and shards) are compile-fail probes (E0061) | decisions/D2710.md |
@@ -42,6 +52,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3210 | XM | prepared_statements_disabled row ported (1) | decisions/D3210.md |
 | D3211 | XM | multiple_db_test rows ported (5): one test database serves Rails' two; fixtures inserted | decisions/D3211.md |
 | D3212 | XM | composite_test rows ported (4); a composite column read warns `unknown OID ..` as Rails; optimizer_hints (5) cannot be traced without pg_hint_plan | decisions/D3212.md |
+| D3213 | XM | Rails-shaped `inspect` / `full_inspect` / `attribute_inspect` (`loco_orm::inspect`); 4 core_test rows out of na(R09) | decisions/D3213.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
@@ -78,6 +89,12 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3015 | XK | adapters/postgresql/enum_test: 6 rows ported against the PG trace | decisions/D3015.md |
 | D3016 | XK | R17 audit pass 1: 7 probe-backed rows -> compile-fail; buildable classes listed | decisions/D3016.md |
 | D3017 | XK | transactions_test: 9 R17 rows ported (state after rollback observed on the database) | decisions/D3017.md |
+| D3018 | XK | enum_test: 3 R17 rows ported (validate:, id value), 11 kept R17 with a Rust-forced decision | decisions/D3018.md |
+| D3019 | XK | oracle/bin/record_isolated.sh: isolated re-record; adapter_test PG L164 now 2 | decisions/D3019.md |
+| D3020 | XK | reflection_test: 16 R17 rows kept with a Rust-forced decision (string class names, lookup by string) | decisions/D3020.md |
+| D3021 | XK | Bulk-write statement names (Insert/Bulk Insert/Upsert/Bulk Upsert) built; 5 insert_all R17 rows ported | decisions/D3021.md |
+| D3022 | XK | strict_loading_test: 4 R17 rows compile-fail with probes, 24 to na(R01) | decisions/D3022.md |
+| D3023 | XK | base_test: 4 record-is-a-value R17 rows ported (draft / saved_change_to id) | decisions/D3023.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2733,11 +2750,25 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2125 | XB | encryption ports group 5: encryptable_record_api (19 rows -> port) | decisions/D2125.md |
 | D2126 | XB | encryption ports group 6: extended deterministic queries (14 rows -> port); crypto.rs test updated for Errors::Encoding | decisions/D2126.md |
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
+| D3101 | XL: assigned-parent touch with counter_cache (create/destroy), through includes join the batch plan | decisions/D3101.md |
 | D2127 | XB | encryption ports group 7: unencrypted attributes, uniqueness, msgpack binary (10 rows -> port) | decisions/D2127.md |
 | D2911 | XJ | pg-interval/citext/money/network: 26 rows ported against the PG traces | decisions/D2911.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
+| D2214 | XC | loco_orm::multiparameter (multiparameter attribute assignment, Error::MultiparameterAssignment, Casted::assembled), migrate::type_to_sql | decisions/D2214.md |
+| D2216 | XC | OrderAst.bare: reverse_order of raw order text follows Rails reverse_sql_order; raw fragment in ORDER BY written bare | decisions/D2216.md |
 | D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
 | D2130 | XB | encryption ports: fixtures (2 rows -> port); json-column fixture row open | decisions/D2130.md |
 | D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
+| D2913 | XJ | cidr + leftover adapter rows (datatype, active_schema, bind_parameter, connection, case_insensitive) ported; index order text | decisions/D2913.md |
+| D2131 | XB | EncryptedDocument (encrypted json column) + Fixtures::encrypted_document; encrypted_fixtures json row -> port | decisions/D2131.md |
+| D2920 | XJ | R07 audit: connection behaviour reachable through an explicit Connection ported (is_active, disconnect, reconnect, reset) | decisions/D2920.md |
+| D2921 | XJ | postgresql_adapter rows that stub the PG client library: na(R14) | decisions/D2921.md |
+| D2132 | XB | scheme_test validates_config_options -> compile-fail (3 probes); try_with_compressor | decisions/D2132.md |
+| D2619 | XG | audit of na(R11) and na(R13): 20 of 115 rows re-triaged to port (explain 7, SCHEMA logs_name 7, query cache 1, ignored/permitted columns 4, custom-key read_attribute 1); the rest keep their reason with this decision | decisions/D2619.md |
+| D3302 | XN | audit of na(R04): 47 rows ported (SQLite+PG), type.integer casting AR models compile-fail, cast::time and cast::datetime clock forms | decisions/D3302.md |
+| D2133 | XB | R14 audit batch 1: PostgreSQL utils_test (7 rows) -> port via QualifiedName | decisions/D2133.md |
+| D2134 | XB | R14 audit batch 2: invalid adapter, hash_config validate/inspect, encryption config required keys (4 rows -> port); Debug of ConnectOptions/DatabaseUrl redacts the password | decisions/D2134.md |
+| D2135 | XB | R14 audit batch 3: DATABASE_URL merge/resolve rows (25 -> port); 3 stay R14 | decisions/D2135.md |
+| D3102 | XL: na(R15) audit, 422 rows: kept groups, one port (index length) | decisions/D3102.md |

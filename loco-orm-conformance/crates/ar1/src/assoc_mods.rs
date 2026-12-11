@@ -31,3 +31,7 @@ pub mod t4;
 /// Unit XO: the foxy-fixtures models (`src/ar/assoc/xo.rs`).
 #[path = "../../../src/ar/assoc/xo.rs"]
 pub mod xo;
+
+/// Unit XP: the last fixtures_test.rb models (`src/ar/assoc/xp.rs`).
+#[path = "../../../src/ar/assoc/xp.rs"]
+pub mod xp;

@@ -1,4 +1,5 @@
-//! Insert chunking (D655): rows of one table share a multi-row INSERT up to a row or byte limit.
+//! Insert chunking (D655, D3500): rows of one table share a multi-row INSERT (Rails' bulk insert), up to a
+//! row or byte limit.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::fixtures::Fixtures;
@@ -24,6 +25,20 @@ fn users_yaml(n: usize) -> String {
         .collect()
 }
 
+/// The rows a load wrote and the `INSERT` statements it sent.
+async fn inserts(
+    db: &Db,
+    load: impl std::future::Future<Output = Result<usize>>,
+) -> Result<(usize, usize)> {
+    let (rows, captured) = loco_orm::query_assertions::capture_queries(db, load).await;
+    let statements = captured
+        .all
+        .iter()
+        .filter(|sql| sql.starts_with("INSERT"))
+        .count();
+    Ok((rows?, statements))
+}
+
 async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let pk = match dialect {
         Dialect::Sqlite => "INTEGER PRIMARY KEY",
@@ -45,23 +60,26 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     let plain = Fixtures::new().table::<User>(&users_yaml(10))?;
 
-    // Default: one statement per row.
+    // Default: Rails' bulk insert, one statement for the table.
     let tx = db.begin().await?;
-    assert_eq!(plain.load(&tx).await?, 10);
+    assert_eq!(inserts(db, plain.load(&tx)).await?, (10, 1));
     drop(tx);
 
     // Row limit: 10 rows at 4 per statement -> 3 statements.
     let tx = db.begin().await?;
-    assert_eq!(plain.clone().chunk_rows(4).load(&tx).await?, 3);
+    assert_eq!(
+        inserts(db, plain.clone().chunk_rows(4).load(&tx)).await?,
+        (10, 3)
+    );
     assert_eq!(User::query().all(&tx).await?.len(), 10);
     drop(tx);
 
     // Byte limit: a small cap splits further than a huge one.
     let tx = db.begin().await?;
-    let small = plain.clone().chunk_bytes(100).load(&tx).await?;
+    let (_, small) = inserts(db, plain.clone().chunk_bytes(100).load(&tx)).await?;
     drop(tx);
     let tx = db.begin().await?;
-    let big = plain.clone().chunk_bytes(1_000_000).load(&tx).await?;
+    let (_, big) = inserts(db, plain.clone().chunk_bytes(1_000_000).load(&tx)).await?;
     drop(tx);
     assert_eq!(big, 1);
     assert!(small > 1 && small < 10, "{small}");
@@ -73,7 +91,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .chunk_rows(100);
     let tx = db.begin().await?;
     // users: 1 statement; tags: [t1,t2] share, t3 (no label) is its own.
-    assert_eq!(mixed.load(&tx).await?, 3);
+    assert_eq!(inserts(db, mixed.load(&tx)).await?, (5, 3));
     assert_eq!(Tag::query().all(&tx).await?.len(), 3);
     Ok(())
 }
