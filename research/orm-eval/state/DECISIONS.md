@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3505 | XP | R03 audit: associations/eager_test 3 rows ported (raw::condition beside eager_load / with) | decisions/D3505.md |
 | D3504 | XP | R03 audit: calculations_test 5 rows ported (typed group, per-dialect long column model, raw_expr pluck/pick, count_values of a raw select); COUNT of a raw fragment renders bare as Arel does | decisions/D3504.md |
 | D3605 | XQ | gps value equality 2 and dup-of-readonly 1 ported; 9 Ruby `freeze`/`frozen?` rows (clone, transactions, quoting, serialized, attribute_methods) stay na(R09): mutability is the binding's or the type's in Rust | decisions/D3605.md |
 | D3604 | XQ | record equality/hashing: `Unsaved` is `Eq + Hash` (Rails `==`/`eql?`/`hash`), `ByKey<M>` for stored records, `PartialRow::new_record` (Rails `Model.new` from an unfinished shape); 6 core/base rows ported | decisions/D3604.md |
@@ -2797,3 +2798,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2926 | XJ | database_configurations_test (9 rows): Rails configuration objects, na(R14) | decisions/D2926.md |
 | D2927 | XJ | R07 audit: multiple_db stays na(R07); shard_keys and multi-connection fixtures rows deferred(multidb-typed) | decisions/D2927.md |
 | D2928 | XJ | R07 audit last 27 rows: 3 ported (disable_prepared_statements, synchronized), 10 deferred (conn-transactions, db-version), rest na with reasons | decisions/D2928.md |
+| D2929 | XJ | Connection-level transaction state (begin/materialize/restore/transaction); 9 adapter_test rows ported | decisions/D2929.md |
