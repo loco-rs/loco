@@ -894,6 +894,12 @@ pub enum Error {
         /// The model.
         model: &'static str,
     },
+    /// `reverse_order` of a raw order text Rails cannot reverse (a function of several arguments, `NULLS FIRST`;
+    /// `Order "concat(a, b)" cannot be reversed automatically`).
+    IrreversibleOrderText {
+        /// The order text.
+        order: String,
+    },
     /// An async aggregate (`count_async`, `sum_async`, `ids_async`, pluck, pick) was started inside an open,
     /// joinable transaction on a pool that runs statements concurrently (Rails
     /// `ActiveRecord::AsynchronousQueryInsideTransactionError`). `load_async` is not an error there:
@@ -1251,7 +1257,9 @@ impl Error {
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::StrictLoading { .. } => "strict_loading",
             Self::AsynchronousQueryInsideTransaction => "asynchronous_query_inside_transaction",
-            Self::IrreversibleOrder { .. } => "irreversible_order",
+            Self::IrreversibleOrder { .. } | Self::IrreversibleOrderText { .. } => {
+                "irreversible_order"
+            }
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::NoDatabase { .. } => "no_database",
@@ -1386,6 +1394,9 @@ impl fmt::Display for Error {
                 f,
                 "Relation has no order values, and {model} has no order columns to use as a default. Set at least one of `implicit_order_column`, or `primary_key` on the model when no `order `is specified on the relation."
             ),
+            Self::IrreversibleOrderText { order } => {
+                write!(f, "Order {order:?} cannot be reversed automatically")
+            }
             Self::AsynchronousQueryInsideTransaction => {
                 f.write_str("Asynchronous queries are not allowed inside transactions")
             }
