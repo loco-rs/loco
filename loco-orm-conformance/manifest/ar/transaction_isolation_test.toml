@@ -21,8 +21,9 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_nil_when_no_transaction"
 class = "TransactionIsolationUnsupportedTest"
 kind = "test"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_read_uncommitted"
@@ -191,8 +192,9 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_nil_when_no_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)", "t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_explicitly_set_isolation_level"

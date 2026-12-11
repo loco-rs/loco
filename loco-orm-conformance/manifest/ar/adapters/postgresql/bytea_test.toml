@@ -83,7 +83,9 @@ area = "adapters"
 ruby = "test_via_to_sql"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "adapters__postgresql__bytea__test_via_to_sql_with_complicating_connection"
@@ -92,7 +94,9 @@ area = "adapters"
 ruby = "test_via_to_sql_with_complicating_connection"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D3610"
+tags = ["d3600:was:na(R09)"]
 
 [[test]]
 id = "adapters__postgresql__bytea__test_write_binary"

@@ -172,3 +172,11 @@ pub struct YamlTopic {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+
+/// `NonPrimaryKey` (`non_primary_key.rb`): `non_primary_keys` has an `id` column that is not a key.
+#[model(table = "non_primary_keys", key = none)]
+pub struct NonPrimaryKey {
+    pub id: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+}

@@ -854,6 +854,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn transaction_uuid(&self) -> Option<String> {
         None
     }
+
+    /// Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint)
+    /// statements run in, `None` outside one or when it was begun without one.
+    fn transaction_isolation(&self) -> Option<Isolation> {
+        None
+    }
     /// The transaction or savepoint statements run in, for writes that must hold records
     /// of other types behind one erased handle (a hook's `Pending` children, D416).
     #[doc(hidden)]
@@ -4293,6 +4299,9 @@ impl Executor for Transaction<'_> {
     fn transaction_uuid(&self) -> Option<String> {
         Some(self.uuid().to_owned())
     }
+    fn transaction_isolation(&self) -> Option<Isolation> {
+        self.isolation()
+    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
     }
@@ -4650,6 +4659,9 @@ impl Executor for Savepoint<'_> {
                 .get_or_init(|| uuid::Uuid::new_v4().to_string())
                 .clone(),
         )
+    }
+    fn transaction_isolation(&self) -> Option<Isolation> {
+        self.isolation()
     }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async { self.begin_savepoint().await.map(Some) }
