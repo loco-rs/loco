@@ -289,3 +289,26 @@ async fn nested_attributes__test_attr_accessor_of_child_should_be_value_provided
         .unwrap();
     check("L1055", &xf::pet_after_destroy_output());
 }
+
+#[tokio::test]
+async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_queries() {
+    use loco_orm_conformance::ar::assoc::xf2::*;
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `ship.parts.build(name: "Stern")`, `ship.treasures.build(looter: part)`: the part is saved
+    // once, by the attachment that holds it, and the treasure reads it from there.
+    let part = loco_orm::Sibling::<XfShipPart>::new();
+    let graph = Graph::create(XfShip::new().name("The Black Rock"))
+        .has_many(
+            XfShip::parts,
+            Graph::create(XfShipPart::new().name("Stern")).saved_into(&part),
+        )
+        .has_many(
+            XfShip::treasures,
+            Graph::create(XfTreasure::new()).belongs_to_morph(XfTreasure::looter, part.clone()),
+        );
+    let (saved, sql, control) = capture_counted(graph.save(&tx)).await;
+    saved.unwrap();
+    check("L1160", &(sql.statements.len() + control));
+}

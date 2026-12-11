@@ -199,3 +199,32 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_b
         .belongs_to(Account::unautosaved_firm, Firm::new());
     check_held("L2375", &["refute_respond_to"], graph.validate().is_ok());
 }
+
+use loco_orm_conformance::ar::assoc::xf3::*;
+
+/// `member.save` with `member.organization` loaded, whose `save` raises: the loaded stored target
+/// is the graph's attachment, and a `has_one :through` target is never saved by its owner.
+#[tokio::test]
+async fn autosave_association__test_should_not_has_one_through_model() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let org = Xf3Organization::new().create(&tx).await.unwrap();
+    let member = Xf3Member::new().create(&tx).await.unwrap();
+    Xf3MemberDetail::new()
+        .organization_id(Some(org.id))
+        .member_id(Some(member.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let loaded = member
+        .related(Xf3Member::organization)
+        .first(&tx)
+        .await
+        .unwrap();
+    let outcome = Graph::of(&member).save(&tx).await;
+    check_held(
+        "L1889",
+        &["assert_nothing_raised"],
+        loaded.is_some() && outcome.is_ok(),
+    );
+}
