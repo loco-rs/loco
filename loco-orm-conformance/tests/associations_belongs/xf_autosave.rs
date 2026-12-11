@@ -122,7 +122,7 @@ async fn autosave_association__test_assignment_before_parent_saved_2() {
         .await
         .unwrap()
         .unwrap();
-    let client = Client::find(client.id.get(), &tx).await.unwrap();
+    let client = Client::find(client.id, &tx).await.unwrap();
     check_held(
         "L430",
         &["assert_equal"],
@@ -181,4 +181,25 @@ async fn autosave_association__test_assignment_before_either_saved_2() {
         &["assert_equal"],
         client.client_of == Some(apple.id),
     );
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_generate_validation_methods_for_has_one_associations_without_validate_true(
+) {
+    let _cx = Cx::new(FIXTURES).await;
+    // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_ship`: a `has_one`
+    // without `validate: true` does not validate its record, so an invalid one is let through.
+    let graph = Graph::create(Firm::new().name("GlobalMegaCorp"))
+        .has_one(Firm::unautosaved_account, Account::new());
+    check_held("L2367", &["refute_respond_to"], graph.validate().is_ok());
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_generate_validation_methods_for_belongs_to_associations_without_validate_true(
+) {
+    let _cx = Cx::new(FIXTURES).await;
+    // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_parrot`.
+    let graph = Graph::create(Account::new().credit_limit(1))
+        .belongs_to(Account::unautosaved_firm, Firm::new());
+    check_held("L2375", &["refute_respond_to"], graph.validate().is_ok());
 }

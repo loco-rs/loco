@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_one"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D127"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_belongs_to"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D127"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -88,8 +88,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_many"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D127"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_and_belongs_to_many"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D164"
+status = "compile-fail"
+decision = "D2535"
 
 [[test]]
 id = "autosave_association__test_cyclic_autosaves_do_not_add_multiple_validations"
@@ -900,8 +900,8 @@ area = "associations"
 ruby = "test_a_marked_for_destruction_record_should_not_be_be_marked_after_reload"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -944,8 +944,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1020,8 +1020,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1097,8 +1097,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1233,8 +1233,8 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_habtm"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R17)"
-decision = "D164"
+status = "port"
+decision = "D2536"
 
 [[test]]
 id = "autosave_association__test_should_run_add_callback_callback_type_s_for_habtm"
@@ -1285,8 +1285,8 @@ area = "associations"
 ruby = "test_changed_for_autosave_should_handle_cycles"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R17)"
-decision = "D164"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1428,8 +1428,8 @@ area = "associations"
 ruby = "test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R17)"
-decision = "D126"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -1450,8 +1450,8 @@ area = "associations"
 ruby = "test_should_not_has_one_through_model"
 class = "TestAutosaveAssociationOnAHasOneThroughAssociation"
 kind = "def"
-status = "na(R17)"
-decision = "D164"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1461,8 +1461,8 @@ area = "associations"
 ruby = "test_should_not_reversed_has_one_through_model"
 class = "TestAutosaveAssociationOnAHasOneThroughAssociation"
 kind = "def"
-status = "na(R17)"
-decision = "D164"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1890,8 +1890,8 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_has_many_associations"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R09)"
-decision = "D114"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1901,8 +1901,8 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_has_one_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R09)"
-decision = "D114"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1912,8 +1912,8 @@ area = "associations"
 ruby = "test_should_not_generate_validation_methods_for_has_one_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R09)"
-decision = "D114"
+status = "port"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1923,8 +1923,8 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_belongs_to_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R09)"
-decision = "D114"
+status = "compile-fail"
+decision = "D2535"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1934,8 +1934,8 @@ area = "associations"
 ruby = "test_should_not_generate_validation_methods_for_belongs_to_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2535"
 tags = ["was:na(R18)", "t1f:was:deferred(autosave)"]
 
 [[test]]
@@ -1945,8 +1945,8 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_HABTM_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R17)"
-decision = "D164"
+status = "compile-fail"
+decision = "D2535"
 
 [[test]]
 id = "autosave_association__test_autosave_with_touch_should_not_raise_system_stack_error"

@@ -110,8 +110,8 @@ area = "associations"
 ruby = "test_reject_if_method_without_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_reject_if_method_with_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R17)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1121,8 +1121,8 @@ area = "associations"
 ruby = "test_numeric_column_changes_from_zero_to_no_empty_string"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)", "spec:11:assign_attributes", "na:was:port"]
 
 [[test]]
@@ -1132,8 +1132,8 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1143,8 +1143,8 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1209,8 +1209,8 @@ area = "associations"
 ruby = "test_attr_accessor_of_child_should_be_value_provided_during_update"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1352,8 +1352,8 @@ area = "associations"
 ruby = "test_circular_references_do_not_perform_unnecessary_queries"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "na(R17)"
-decision = "D453"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R18)", "was:port"]
 
 [[test]]
@@ -1407,8 +1407,8 @@ area = "associations"
 ruby = "test_should_build_a_new_record_based_on_the_delegated_type"
 class = "TestNestedAttributesForDelegatedType"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
+status = "port"
+decision = "D2536"
 tags = ["was:na(R05)", "spec:11:delegated_type", "na:was:port"]
 
 [[test]]
