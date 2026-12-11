@@ -188,3 +188,67 @@ pub fn table_alias_for(name: &str, length: usize) -> String {
     }
     name[..end].replace('.', "_")
 }
+
+/// A schema-qualified name (Rails `PostgreSQL::Name`, D2133): the schema is optional, a part given
+/// quoted (`"quoted_table"`) is held unquoted, `Display` is `schema.name` and [`QualifiedName::quoted`] quotes each part.
+/// Equal when schema and name are, so it is a hash key.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct QualifiedName {
+    schema: Option<String>,
+    name: String,
+}
+
+impl QualifiedName {
+    /// `Name.new(schema, identifier)`: a part wrapped in `"` is unwrapped.
+    #[must_use]
+    pub fn new(schema: Option<&str>, name: &str) -> Self {
+        let unquote = |part: &str| {
+            part.strip_prefix('"')
+                .and_then(|p| p.strip_suffix('"'))
+                .unwrap_or(part)
+                .to_owned()
+        };
+        Self {
+            schema: schema.map(unquote),
+            name: unquote(name),
+        }
+    }
+
+    /// `Utils.extract_schema_qualified_name(string)`: `schema."table.name"` is
+    /// `("schema", "table.name")`, `table` is `(None, "table")`.
+    #[must_use]
+    pub fn parse(text: &str) -> Self {
+        let (schema, name) = ddl::split_table_name(text);
+        Self { schema, name }
+    }
+
+    /// The schema, when there is one.
+    #[must_use]
+    pub fn schema(&self) -> Option<&str> {
+        self.schema.as_deref()
+    }
+
+    /// The identifier.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// `Name#quoted`: `"schema"."name"`, each part quoted, `"` doubled.
+    #[must_use]
+    pub fn quoted(&self) -> String {
+        match &self.schema {
+            Some(schema) => format!("{}.{}", ddl::quote(schema), ddl::quote(&self.name)),
+            None => ddl::quote(&self.name),
+        }
+    }
+}
+
+impl std::fmt::Display for QualifiedName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.schema {
+            Some(schema) => write!(f, "{schema}.{}", self.name),
+            None => f.write_str(&self.name),
+        }
+    }
+}

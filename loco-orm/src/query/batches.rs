@@ -417,6 +417,7 @@ impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
                 expr: Node::column(M::TABLE, column),
                 desc: *order == BatchOrder::Desc,
                 nulls: None,
+                bare: false,
             })
             .collect();
         relation.skip_cache = true;
