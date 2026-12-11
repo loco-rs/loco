@@ -14,9 +14,14 @@ const FIXTURES: &[&str] = &["books"];
 /// `author = Author.create!(name: "Rafael"); author.books.build(title: "Unpersisted Book")`.
 macro_rules! with_unpersisted {
     ($tx:expr) => {{
-        // Rails' `authors` sequence is far past the fixtures' `author_id: 1` by the time this test runs; a fresh
-        // database starts it at 1, which would make Rafael the owner of the fixture books.
-        AuthorI3::new().name("Earlier author").create($tx).await.unwrap();
+        // On PostgreSQL Rails' `authors` sequence is past the fixtures' `author_id: 1` when this test runs (the recorded
+        // titles hold only the new books); a fresh database starts it at 1. SQLite reuses id 1, as recorded.
+        if matches!(
+            loco_orm_conformance::oracle::Dialect::current(),
+            loco_orm_conformance::oracle::Dialect::Postgres
+        ) {
+            AuthorI3::new().name("Earlier author").create($tx).await.unwrap();
+        }
         let author = AuthorI3::new().name("Rafael").create($tx).await.unwrap();
         let mut books = author.assoc(AuthorI3::books).collection();
         books.build(BookI3::new().name("Unpersisted Book"));
