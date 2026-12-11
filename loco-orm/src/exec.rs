@@ -205,6 +205,8 @@ pub struct ConnectOptions {
     commit_in_order: bool,
     commit_first: bool,
     query_cache: QueryCacheSetting,
+    schema_cache_path: Option<std::path::PathBuf>,
+    lazily_load_schema_cache: bool,
 }
 
 /// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
@@ -284,6 +286,8 @@ impl ConnectOptions {
             commit_in_order: true,
             commit_first: false,
             query_cache: QueryCacheSetting::Default,
+            schema_cache_path: None,
+            lazily_load_schema_cache: false,
         }
     }
 
@@ -340,6 +344,23 @@ impl ConnectOptions {
     #[must_use]
     pub const fn min_connections(mut self, n: u32) -> Self {
         self.min_connections = n;
+        self
+    }
+
+    /// Rails `schema_cache_path:` of a database configuration: the dump the pool's schema cache is
+    /// read from. It is read on first use of the cache, or when the pool connects with
+    /// [`lazily_load_schema_cache`](Self::lazily_load_schema_cache).
+    #[must_use]
+    pub fn schema_cache_path(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.schema_cache_path = Some(path.into());
+        self
+    }
+
+    /// Rails `ActiveRecord.lazily_load_schema_cache`: read the [`schema_cache_path`](Self::schema_cache_path)
+    /// dump when the pool connects, instead of on first use of the cache.
+    #[must_use]
+    pub const fn lazily_load_schema_cache(mut self, on: bool) -> Self {
+        self.lazily_load_schema_cache = on;
         self
     }
 
@@ -1331,6 +1352,9 @@ struct DbInner {
     session_variables: Vec<(String, String)>,
     /// `ConnectOptions::query_cache`.
     query_cache: QueryCacheSetting,
+    /// `ConnectOptions::schema_cache_path`, and whether its dump has been read (the cache is present).
+    schema_cache_path: Option<std::path::PathBuf>,
+    schema_cache_file_loaded: std::sync::atomic::AtomicBool,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1923,9 +1947,14 @@ impl Db {
                 foreign_keys: options.foreign_keys,
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
+                schema_cache_path: options.schema_cache_path,
+                schema_cache_file_loaded: std::sync::atomic::AtomicBool::new(false),
             }),
         };
         db.inner.hooks.set_pool(db.pool_id(Role::Writing));
+        if options.lazily_load_schema_cache {
+            db.ensure_schema_cache_loaded();
+        }
         Ok(db)
     }
 
@@ -2684,6 +2713,53 @@ impl Db {
     /// `Error::Configuration` when `text` is not a dump.
     pub fn load_schema_cache(&self, text: &str) -> Result<()> {
         self.inner.hooks.load_schema_cache(text)
+    }
+
+    /// Read the [`ConnectOptions::schema_cache_path`] dump into the schema cache, once: the first use of
+    /// the cache, or the connect of a pool made with `lazily_load_schema_cache`. An absent or empty file
+    /// leaves the cache empty (and present).
+    pub(crate) fn ensure_schema_cache_loaded(&self) {
+        use std::sync::atomic::Ordering;
+        if self
+            .inner
+            .schema_cache_file_loaded
+            .swap(true, Ordering::AcqRel)
+        {
+            return;
+        }
+        let Some(path) = &self.inner.schema_cache_path else {
+            return;
+        };
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if !text.trim().is_empty() {
+                let _ = self.load_schema_cache(&text);
+            }
+        }
+    }
+
+    /// Rails `@schema_reflection.cache` is not nil: the pool's schema cache has been read from its
+    /// [`ConnectOptions::schema_cache_path`] dump.
+    #[must_use]
+    pub fn schema_cache_loaded(&self) -> bool {
+        self.inner
+            .schema_cache_file_loaded
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Rails `schema_cache.version`: the newest migration version recorded in `schema_migrations`
+    /// (`None` when the table is missing or empty). Reading it loads the schema cache dump.
+    ///
+    /// # Errors
+    /// Never: a missing `schema_migrations` table answers `None`.
+    pub async fn schema_cache_version(&self) -> Result<Option<String>> {
+        self.ensure_schema_cache_loaded();
+        Ok(
+            crate::raw::query::<(Option<String>,)>("SELECT max(version) FROM schema_migrations")
+                .one(self)
+                .await
+                .ok()
+                .and_then(|row| row.0),
+        )
     }
 
     /// The pool's `query_cache:` setting ([`ConnectOptions::query_cache`]).

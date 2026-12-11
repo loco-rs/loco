@@ -2015,6 +2015,7 @@ pub fn check_passes(key: &str, held: bool) {
                 | "assert_equal"
                 | "assert_empty"
                 | "refute_nil"
+                | "assert_nil"
                 | "assert_same"
                 | "refute_same"
                 | "assert_predicate"

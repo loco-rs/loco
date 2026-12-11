@@ -16,6 +16,7 @@ impl Db {
     /// # Errors
     /// The read of the table's columns failed.
     pub async fn columns_hash(&self, table: &str) -> Result<Arc<Vec<CachedColumn>>> {
+        self.ensure_schema_cache_loaded();
         if let Some(hit) = self.cached_table_columns(table) {
             return Ok(hit);
         }
