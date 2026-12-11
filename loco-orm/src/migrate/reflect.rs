@@ -2319,3 +2319,11 @@ mod column_of_tests {
         assert!(matches!(c.ty, DbColumnType::MomentTz), "{:?}", c.ty);
     }
 }
+
+/// Rails `connection.type_map.lookup(sql_type).type` for SQLite, whose declared types are looked up by
+/// string (PostgreSQL looks up by OID): `"varchar(255)"` is `"string"`, `"NUMBER(2,8)"` is `"decimal"`.
+/// `None` when the type map has no entry for the string.
+#[must_use]
+pub fn sqlite_lookup_type(sql_type: &str) -> Option<&'static str> {
+    super::dump::sqlite_type_name(sql_type)
+}
