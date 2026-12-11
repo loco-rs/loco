@@ -2074,8 +2074,8 @@ area = "querying"
 ruby = "test_references_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2085,8 +2085,8 @@ area = "querying"
 ruby = "test_references_doesnt_trigger_eager_loading_if_reference_not_included"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2096,8 +2096,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2107,8 +2107,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2118,8 +2118,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_symbols"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2129,8 +2129,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2140,8 +2140,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2151,8 +2151,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-decision = "D130"
+status = "port"
+decision = "D2524"
 tags = ["spec-gap:12.5", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
