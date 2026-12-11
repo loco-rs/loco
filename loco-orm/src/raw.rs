@@ -1195,6 +1195,12 @@ impl InsertValue {
         Self::Bound(value.into_bind())
     }
 
+    /// A boolean written as Rails' abstract `Quoting` writes it, in place: `'t'` or `'f'` (`quoted_true` / `quoted_false`).
+    #[must_use]
+    pub fn abstract_bool(value: bool) -> Self {
+        Self::Literal(if value { "'t'" } else { "'f'" }.to_owned())
+    }
+
     /// SQL text written as is: `InsertValue::literal("DEFAULT")`.
     #[must_use]
     pub fn literal(sql: impl Into<String>) -> Self {
@@ -1773,7 +1779,14 @@ pub struct ListItem(String, Vec<Bind>);
 
 impl<T: SqlType> From<T> for ListItem {
     fn from(value: T) -> Self {
-        Self("?".into(), vec![value.to_bind()])
+        // A nested array is one placeholder, as Rails writes it (`id IN (?, ?)` for `[1, [2, 3]]`): bound as
+        // its PostgreSQL text form, so no array type is needed to write the statement on either database.
+        let bind = match value.to_bind() {
+            Bind::Array(element, items) => crate::render::sql::array_literal(&items)
+                .map_or_else(|_| Bind::Array(element, items), Bind::Text),
+            other => other,
+        };
+        Self("?".into(), vec![bind])
     }
 }
 
