@@ -598,7 +598,9 @@ area = "adapters"
 ruby = "test_only_check_for_insensitive_comparison_capability_once"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2531"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_extensions_omits_current_schema_name"

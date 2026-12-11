@@ -110,7 +110,8 @@ area = "adapters"
 ruby = "test_jdbc_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2531"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_http_url"

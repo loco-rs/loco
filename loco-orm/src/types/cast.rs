@@ -105,6 +105,26 @@ pub fn integer_for_write(text: &str, bytes: u32) -> Result<Option<i64>, RangeErr
     Ok(Some(value))
 }
 
+/// Rails `ActiveRecord::Type::UnsignedInteger#serialize` / `serialize_cast_value` for a column of
+/// `bytes` bytes (MySQL's `int unsigned`; 4 is the default): the value itself, or
+/// `Error::ValueOutOfRange` (Rails `ActiveModel::RangeError`) when it is below 0 or does not fit
+/// `bytes` unsigned bytes.
+///
+/// # Errors
+/// [`crate::error::Error::ValueOutOfRange`] outside `0..2^(8*bytes)`.
+pub fn unsigned_integer_serialize(value: i64, bytes: u32) -> crate::error::Result<i64> {
+    let max = 1_i128 << (bytes * 8);
+    if value < 0 || i128::from(value) >= max {
+        return Err(crate::error::Error::ValueOutOfRange {
+            column: None,
+            message: format!(
+                "{value} is out of range for ActiveRecord::Type::UnsignedInteger with limit {bytes} bytes"
+            ),
+        });
+    }
+    Ok(value)
+}
+
 /// A number that has no leading digit (`"abc"`, `"-"`): Rails stores `NULL` for it (`serialize`).
 fn non_numeric(text: &str) -> bool {
     let t = text.trim_start();

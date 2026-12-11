@@ -63,6 +63,7 @@ mod xm_multiple_db;
 mod xn_fixtures;
 mod xo_foxy;
 mod xp_fixtures;
+mod xf_fixtures_bulk;
 mod xq_equality;
 mod xq_inspect;
 mod xq_reload;

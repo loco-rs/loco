@@ -1065,6 +1065,18 @@ impl Fixtures {
                 rows += 1;
             }
         }
+        // PostgreSQL: Rails' `insert_fixtures_set` sends every `INSERT` as one multi-statement
+        // query (`execute_batch`, joined by `;\n`), so a set loads in one round trip and fails as a
+        // whole. The values are written into the text then, as Rails writes them.
+        if db.dialect() == Dialect::Postgres && statements.len() > 1 {
+            let inlined: Option<Vec<String>> = statements
+                .iter()
+                .map(|s| crate::render::inline_binds(&s.sql, &s.binds, Dialect::Postgres).ok())
+                .collect();
+            if let Some(texts) = inlined {
+                statements = vec![plain(&texts.join(";\n"))];
+            }
+        }
         for statement in statements {
             db.__execute(statement).await?;
         }
