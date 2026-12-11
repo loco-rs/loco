@@ -576,6 +576,13 @@ impl ColumnBuilder {
         self
     }
 
+    /// Rails' `default: nil`: no default, whatever the compatibility level would add.
+    pub fn no_default(&mut self) -> &mut Self {
+        self.def.default = None;
+        self.default_given = true;
+        self
+    }
+
     /// A default computed by SQL.
     pub fn default_sql(&mut self, expr: impl Into<String>) -> &mut Self {
         self.def.default = Some(DefaultDef::Sql(expr.into()));
@@ -2047,8 +2054,16 @@ impl TableBuilder {
     }
 
     /// `id uuid` primary key; the application supplies the value.
+    ///
+    /// `Migration[5.0]` and older: Rails' `create_table id: :uuid` defaults to `uuid_generate_v4()`; `.no_default()`
+    /// is `default: nil`.
     pub fn uuid_id(&mut self) -> &mut ColumnBuilder {
-        self.push_column("id", ColType::Uuid).primary_key()
+        let legacy = self.compat <= Compat::V5_0;
+        let column = self.push_column("id", ColType::Uuid).primary_key();
+        if legacy {
+            column.default_sql("uuid_generate_v4()");
+        }
+        column
     }
 
     /// A composite primary key.

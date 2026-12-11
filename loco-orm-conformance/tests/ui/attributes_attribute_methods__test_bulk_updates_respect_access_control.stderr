@@ -1,0 +1,8 @@
+error[E0599]: no method named `title_unknown` found for struct `NewTopic<State>` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_bulk_updates_respect_access_control.rs:13:26
+   |
+ 6 | #[model(table = "topics")]
+   | -------------------------- method `title_unknown` not found for this struct
+...
+13 |     let _ = Topic::new().title_unknown(1);
+   |                          ^^^^^^^^^^^^^ method not found in `NewTopic<()>`

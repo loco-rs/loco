@@ -20,8 +20,7 @@ area = "validations"
 ruby = "test_validates_presence_of_has_one"
 class = "PresenceValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
 tags = ["hb:was:deferred(required-has-one)", "spec:12.7"]
 
 [[test]]

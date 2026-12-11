@@ -236,7 +236,9 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_default_in_legacy_migration"
 class = "PostgresqlUUIDGenerationTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2733"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_id_allows_default_override_via_nil"
@@ -267,7 +269,9 @@ area = "adapters"
 ruby = "test_schema_dumper_for_uuid_primary_key_with_default_nil_in_legacy_migration"
 class = "PostgresqlUUIDTestNilDefault"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2733"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_collection_association_with_uuid"

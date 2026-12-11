@@ -1251,9 +1251,9 @@ area = "associations"
 ruby = "test_create_followed_by_save_does_not_load_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D115"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D2314"
+tags = ["was:na(R17)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_deleting"

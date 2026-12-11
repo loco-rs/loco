@@ -1,0 +1,8 @@
+error[E0599]: no method named `assign_bonus_time` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_time_zone_aware_attributes_do_not_recurse_infinitely_on_invalid_values.rs:13:11
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `assign_bonus_time` not found for this struct
+...
+13 |     topic.assign_bonus_time(vec![1_u8]);
+   |           ^^^^^^^^^^^^^^^^^ method not found in `Topic`

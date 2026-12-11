@@ -8,6 +8,8 @@
 //! `String`, so Rails' `Errors::Encoding` for "text columns cannot be serialized with message
 //! pack" cannot arise).
 
+pub mod wire;
+
 use std::marker::PhantomData;
 
 use crate::ast::Node;

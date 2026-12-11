@@ -1,0 +1,8 @@
+error[E0599]: no method named `super_read_attribute` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_read_overridden_attribute.rs:13:11
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `super_read_attribute` not found for this struct
+...
+13 |     topic.super_read_attribute("title");
+   |           ^^^^^^^^^^^^^^^^^^^^ method not found in `Topic`

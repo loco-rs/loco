@@ -2355,6 +2355,23 @@ impl<M: Model, T> Changes<M, T> {
         self
     }
 
+    /// The record with this changeset's values applied in memory, nothing written (Rails reading the
+    /// object after `assign_attributes`, or the one `update` hands back when a validation fails).
+    /// `None` for a changeset that is not over one record.
+    #[must_use]
+    pub fn unsaved(&self) -> Option<M> {
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let mut binds: Vec<(&'static str, Bind)> = self.accepted.clone();
+        for (name, node) in &self.sets {
+            if let Node::Bind(bind) = node {
+                binds.push((*name, bind.clone()));
+            }
+        }
+        Some(record.__with_binds(&binds))
+    }
+
     /// The aggregate `V` as the record holds it once this changeset is written (Rails reading
     /// `customer.address` after assigning it).
     #[doc(hidden)]

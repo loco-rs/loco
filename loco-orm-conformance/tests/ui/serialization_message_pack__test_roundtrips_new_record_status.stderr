@@ -1,0 +1,12 @@
+error[E0599]: no method named `new_record` found for struct `Post` in the current scope
+  --> tests/ui/serialization_message_pack__test_roundtrips_new_record_status.rs:13:18
+   |
+ 7 | pub struct Post {
+   | --------------- method `new_record` not found for this struct
+...
+13 |     let _ = post.new_record();
+   |                  ^^^^^^^^^^ method not found in `Post`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `new_record`, perhaps you need to implement it:
+           candidate #1: `loco_orm::write::PartialRow`
