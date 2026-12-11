@@ -38,6 +38,13 @@ impl Db {
         Ok(columns)
     }
 
+    /// Rails `schema_cache.columns_hash?(table)`: whether [`Db::columns_hash`] has read `table` already
+    /// (a `data_source_exists?` check does not).
+    #[must_use]
+    pub fn columns_hash_cached(&self, table: &str) -> bool {
+        self.cached_table_columns(table).is_some()
+    }
+
     /// Rails `schema_cache.add_all`, which `dump_to` runs first: read the columns of every table
     /// into the cache, so [`Db::dump_schema_cache`] holds the whole schema.
     ///
