@@ -22,7 +22,7 @@ ruby = "test_touch_later_dont_set_dirty_attributes"
 class = "TouchLaterTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D2142"
 tags = ["spec:12.8"]
 
 [[test]]

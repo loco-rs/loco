@@ -27357,11 +27357,113 @@
       "class": "MultipleFixtureConnectionsTest",
       "name": "test_uses_writing_connection_for_fixtures",
       "line": 1694,
-      "outcome": "error",
-      "message": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: dogs:\nSELECT \"dogs\".* FROM \"dogs\" ORDER BY \"dogs\".\"id\" ASC LIMIT ?\n    /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/sqlite3-2.9.4-x86_64-linux-gnu/lib/sqlite3/statement.rb:36:in `prepare'\n",
-      "assertions": [],
-      "trailing_statements": 17,
-      "schema_queries": 6
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1698,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 1695,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__record": "Dog",
+            "attributes": {
+              "id": 2,
+              "trainer_id": null,
+              "breeder_id": null,
+              "dog_lover_id": null,
+              "alias": "Doggo"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"dogs\";\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"breeder_id\", \"dog_lover_id\", \"alias\") VALUES (1, 1, NULL, 2, NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"dogs\".* FROM \"dogs\" ORDER BY \"dogs\".\"id\" ASC LIMIT ?",
+              "name": "Dog Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"dogs\" (\"alias\") VALUES (?) RETURNING \"id\"",
+              "name": "Dog Create",
+              "binds": [
+                "Doggo"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 10
     },
     {
       "id": "test/cases/fixtures_test.rb::MultipleFixtureConnectionsTest#test_writing_and_reading_connections_are_the_same",
