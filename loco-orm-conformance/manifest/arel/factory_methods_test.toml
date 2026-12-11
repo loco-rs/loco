@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_create_join"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_create_table_alias"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_create_table_alias"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_create_and"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_create_and"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_create_string_join"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_create_string_join"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_grouping"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_grouping"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_create_on"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_create_on"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_create_true"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_create_true"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_create_false"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_create_false"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_lower"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_lower"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_coalesce"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_coalesce"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__factory_methods__test_cast"
@@ -101,4 +101,4 @@ area = "arel"
 ruby = "test_cast"
 class = "Arel::FactoryMethods::TestFactoryMethods"
 kind = "def"
-status = "na(R12)"
+status = "port"

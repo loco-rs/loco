@@ -582,6 +582,112 @@ pub trait Shaped {
     type Row;
 }
 
+/// A table name written as a source (Arel's `Cte#to_table`, `Arel::Table.new(name)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TableName(&'static str);
+
+impl TableName {
+    /// The name.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.0
+    }
+
+    /// The quoted name, as a source reads it.
+    #[must_use]
+    pub fn to_sql(&self) -> String {
+        crate::raw::quoting::quote_table_name(self.0)
+    }
+}
+
+/// A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS [MATERIALIZED ](<body>)`,
+/// compared by what it renders.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cte {
+    name: &'static str,
+    body: String,
+    binds: Vec<Value>,
+    materialized: Option<bool>,
+}
+
+impl Cte {
+    /// A common table named `name` over `body` SQL text.
+    #[must_use]
+    pub fn new(name: &'static str, body_sql: &str) -> Self {
+        Self {
+            name,
+            body: body_sql.to_owned(),
+            binds: Vec::new(),
+            materialized: None,
+        }
+    }
+
+    /// `MATERIALIZED` (`true`) or `NOT MATERIALIZED` (`false`).
+    #[must_use]
+    pub const fn materialized(mut self, on: bool) -> Self {
+        self.materialized = Some(on);
+        self
+    }
+
+    /// The name.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// The body text and its binds.
+    #[must_use]
+    pub fn relation_sql(&self) -> (String, Vec<Value>) {
+        (self.body.clone(), self.binds.clone())
+    }
+
+    /// A common table is its own common table.
+    #[must_use]
+    pub fn to_cte(&self) -> Self {
+        self.clone()
+    }
+
+    /// The table the common table is read as.
+    #[must_use]
+    pub const fn to_table(&self) -> TableName {
+        TableName(self.name)
+    }
+
+    /// `"name" AS [MATERIALIZED ](body)` with the values bound to its placeholders.
+    #[must_use]
+    pub fn to_sql_with_binds(&self) -> (String, Vec<Value>) {
+        let kind = match self.materialized {
+            Some(true) => "MATERIALIZED ",
+            Some(false) => "NOT MATERIALIZED ",
+            None => "",
+        };
+        (
+            format!(
+                "{} AS {kind}({})",
+                crate::raw::quoting::quote_table_name(self.name),
+                self.body
+            ),
+            self.binds.clone(),
+        )
+    }
+}
+
+impl<S, T> Select<S, T> {
+    /// This select as a common table named `name` (Arel `TableAlias#to_cte`).
+    ///
+    /// # Errors
+    /// The select cannot be rendered for PostgreSQL.
+    pub fn to_cte(&self, name: &'static str) -> Result<Cte> {
+        let (body, binds) = self.to_sql_with_binds(Dialect::Postgres)?;
+        Ok(Cte {
+            name,
+            body,
+            binds,
+            materialized: None,
+        })
+    }
+}
+
 impl<S, T> Select<S, T> {
     /// Add a comment to the statement (see [`Query::annotate`]).
     #[must_use]

@@ -3,7 +3,7 @@
 
 mod alias;
 mod batches;
-mod compose;
+pub(crate) mod compose;
 pub(crate) mod references;
 #[doc(hidden)]
 pub use compose::SameRows;

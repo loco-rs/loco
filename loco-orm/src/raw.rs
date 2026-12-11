@@ -1104,7 +1104,7 @@ async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
 }
 
 /// One value of a row of [`insert_values`]: a bound value or SQL text written as is.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum InsertValue {
     /// A bound value (`?` / `$n`).
     Bound(Bind),
@@ -1129,7 +1129,7 @@ impl InsertValue {
 /// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
 /// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
 /// The typed `insert_many` binds every value of its column type (D1838); this is the escape hatch.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RawInsertValues {
     table: String,
     columns: Vec<String>,
@@ -1246,11 +1246,14 @@ impl RawInsertValues {
 
 /// `UPDATE t SET <text>` where the assignment is SQL text written as is (Rails
 /// `UpdateManager#set(Arel.sql("foo = bar"))`); built by [`update`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RawUpdate {
     table: String,
     assignments: Vec<String>,
     wheres: Vec<String>,
+    orders: Vec<String>,
+    limit: Option<u64>,
+    key: Option<String>,
 }
 
 /// Start a raw `UPDATE` of `table`: `raw::update("users").set_sql("name = 'x'")`.
@@ -1260,10 +1263,35 @@ pub fn update(table: &str) -> RawUpdate {
         table: table.into(),
         assignments: Vec::new(),
         wheres: Vec::new(),
+        orders: Vec::new(),
+        limit: None,
+        key: None,
     }
 }
 
 impl RawUpdate {
+    /// An ordering written as SQL text (Rails `UpdateManager#order`); several are joined with `, `.
+    #[must_use]
+    pub fn order_sql(mut self, text: &str) -> Self {
+        self.orders.push(text.to_owned());
+        self
+    }
+
+    /// `LIMIT n` (Rails `UpdateManager#take`).
+    #[must_use]
+    pub const fn limit(mut self, n: u64) -> Self {
+        self.limit = Some(n);
+        self
+    }
+
+    /// The key column the update selects its rows by (Rails `UpdateManager#key`): with an order or a
+    /// limit the statement is `UPDATE t SET .. WHERE key IN (SELECT key FROM t WHERE .. ORDER BY .. LIMIT n)`.
+    #[must_use]
+    pub fn key_sql(mut self, text: &str) -> Self {
+        self.key = Some(text.to_owned());
+        self
+    }
+
     /// An assignment written as is; several are joined with `, `.
     #[must_use]
     pub fn set_sql(mut self, text: &str) -> Self {
@@ -1286,9 +1314,32 @@ impl RawUpdate {
             sql.push_str(" SET ");
             sql.push_str(&self.assignments.join(", "));
         }
+        let mut inner = String::new();
         if !self.wheres.is_empty() {
-            sql.push_str(" WHERE ");
-            sql.push_str(&self.wheres.join(" AND "));
+            inner.push_str(" WHERE ");
+            inner.push_str(&self.wheres.join(" AND "));
+        }
+        let ordered = !self.orders.is_empty() || self.limit.is_some();
+        if let (Some(key), true) = (&self.key, ordered) {
+            let table = quoting::quote_table_name(&self.table);
+            sql.push_str(&format!(
+                " WHERE {key} IN (SELECT {key} FROM {table}{inner}"
+            ));
+            if !self.orders.is_empty() {
+                sql.push_str(&format!(" ORDER BY {}", self.orders.join(", ")));
+            }
+            if let Some(n) = self.limit {
+                sql.push_str(&format!(" LIMIT {n}"));
+            }
+            sql.push(')');
+        } else {
+            sql.push_str(&inner);
+            if !self.orders.is_empty() {
+                sql.push_str(&format!(" ORDER BY {}", self.orders.join(", ")));
+            }
+            if let Some(n) = self.limit {
+                sql.push_str(&format!(" LIMIT {n}"));
+            }
         }
         sql
     }
@@ -1314,7 +1365,7 @@ impl RawUpdate {
 }
 
 /// `DELETE FROM t [WHERE ..]` written from SQL text (Rails `DeleteManager`); built by [`delete_from`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RawDelete {
     table: String,
     wheres: Vec<String>,
@@ -1526,9 +1577,63 @@ impl RawSelect {
     }
 }
 
+/// A run of SQL fragments joined by spaces (Arel's `Nodes::Fragments`, what `Arel.sql("a") + Arel.sql("b")` builds):
+/// compared by what it renders.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fragments {
+    parts: Vec<RawCond>,
+}
+
+impl Fragments {
+    /// The fragments in order.
+    #[must_use]
+    pub fn new(parts: impl IntoIterator<Item = RawCond>) -> Self {
+        Self {
+            parts: parts.into_iter().collect(),
+        }
+    }
+
+    /// The text of each fragment (Arel `Fragments#values`).
+    #[must_use]
+    pub fn values(&self) -> Vec<&str> {
+        self.parts.iter().map(RawCond::text).collect()
+    }
+
+    /// The fragments joined with a space.
+    #[must_use]
+    pub fn to_sql(&self) -> String {
+        self.values().join(" ")
+    }
+}
+
+impl std::ops::Add<RawCond> for RawCond {
+    type Output = Fragments;
+    fn add(self, rhs: RawCond) -> Fragments {
+        Fragments {
+            parts: vec![self, rhs],
+        }
+    }
+}
+
+impl std::ops::Add<RawCond> for Fragments {
+    type Output = Fragments;
+    fn add(mut self, rhs: RawCond) -> Fragments {
+        self.parts.push(rhs);
+        self
+    }
+}
+
+impl RawCond {
+    /// The SQL text as written.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
 /// A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`].
 /// Each `?` outside a quoted string takes the next bound value.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RawCond {
     text: String,
     /// What each positional `?` takes, in order: one value, or a list (`IN (?)`).
@@ -1539,7 +1644,7 @@ pub struct RawCond {
     named: Vec<(String, Piece)>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 enum Piece {
     One(Bind),
     List(Vec<Bind>),
