@@ -3655,6 +3655,14 @@ impl Connection {
                 .store(false, std::sync::atomic::Ordering::Release);
             return Ok(());
         }
+        #[cfg(feature = "sqlite")]
+        if self.dialect == Dialect::Sqlite {
+            // Disconnected earlier: open it again in the same slot.
+            conn.reopen_sqlite().await.transpose()?;
+            self.disconnected
+                .store(false, std::sync::atomic::Ordering::Release);
+            return Ok(());
+        }
         conn.discard();
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);

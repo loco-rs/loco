@@ -1884,6 +1884,30 @@ impl<C: SlotConn> Lease<C> {
         Ok(())
     }
 
+    /// Close the connection and open a new one in the same slot (Rails `reconnect!`): the slot
+    /// is kept, so a pool of one can reconnect. On failure the slot stays unconnected.
+    pub(crate) async fn reopen(&mut self) -> Result<()> {
+        self.discard = false;
+        if let Some(old) = self.conn.take() {
+            old.close().await;
+        }
+        // One attempt: a failure is the caller's (Rails `reconnect!` raises), not retried until the
+        // checkout times out.
+        let timeout = self.pool.inner.settings().checkout_timeout;
+        let conn = match tokio::time::timeout(timeout, (self.pool.inner.connect)()).await {
+            Ok(result) => result?,
+            Err(_) => {
+                return Err(Wait {
+                    timeout,
+                    started: Instant::now(),
+                }
+                .timeout_error());
+            }
+        };
+        self.conn = Some(conn);
+        Ok(())
+    }
+
     /// Run one statement on the connection, connecting it first.
     pub(crate) async fn run(&mut self, sql: &str) -> Result<()> {
         self.connect().await?;

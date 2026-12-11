@@ -731,7 +731,15 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
     let again = raw::select_all("SELECT 1").run(&conn).await;
     check("L926", &again.ok().map(|r| rows_of_ints(&r)));
     let _ = remaining_before;
-    check("L927", &failures.lock().unwrap().len());
+    check(
+        "L927",
+        &failures
+            .lock()
+            .unwrap()
+            .iter()
+            .map(loco_orm::Error::label)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -763,5 +771,13 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
     conn.reconnect().await.unwrap();
     let again = raw::select_all("SELECT 1").run(&conn).await;
     check("L949", &again.ok().map(|r| rows_of_ints(&r)));
-    check("L950", &slow.lock().unwrap().len());
+    check(
+        "L950",
+        &slow
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|d| d.as_millis() as u64)
+            .collect::<Vec<_>>(),
+    );
 }

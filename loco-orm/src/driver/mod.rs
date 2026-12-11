@@ -771,6 +771,16 @@ impl Conn {
         }
     }
 
+    /// A SQLite connection opened again in its own slot (the pool may hold only this one).
+    #[cfg(feature = "sqlite")]
+    pub(crate) async fn reopen_sqlite(&mut self) -> Option<Result<()>> {
+        match self {
+            Self::Sqlite(conn) => Some(conn.reopen().await),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => None,
+        }
+    }
+
     /// Close this connection when it goes back to the pool instead of keeping it (Rails
     /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
     pub(crate) fn retire(&mut self) {
