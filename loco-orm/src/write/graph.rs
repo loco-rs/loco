@@ -577,6 +577,34 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Through::new(child.__into_child(), join.__partial()))
     }
 
+    /// Assign the target of a `has_one … through` a `belongs_to` (Rails `MemberDetail.new(member_type: type)`): the join
+    /// record (`member`) is built new and holds the target as its parent, so the owner reports one new record under the
+    /// join relation (`member_detail.member.new_record?`). The save writes the target, then the join record with the
+    /// target's key, then the owner with the join record's key.
+    pub fn through_parent<R, G, I>(
+        self,
+        _relation: R,
+        target: G,
+    ) -> Graph<
+        M,
+        (
+            Belongs<R::JoinRel, Graph<R::Join, (Belongs<R::Via, G::Child>, ())>>,
+            K,
+        ),
+    >
+    where
+        R: super::assoc::ThroughJoin + Relation<Source = M, Card = OptionalOne>,
+        R::JoinRel: Parent<Source = M, Target = R::Join>,
+        R::Via: Parent<Source = R::Join, Target = R::Target>,
+        R::Join: Keyed + Writable,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        let join = Graph::<R::Join, ()>::unshaped()
+            .__push(Belongs::<R::Via, _>::new(target.__into_child()));
+        self.__push(Belongs::<R::JoinRel, _>::new(join))
+    }
+
     /// [`through`](Self::through) with attributes on the join record
     /// (`post.people.where(readers: { skimmer: true })`).
     pub fn through_with<R, G, I, J>(
