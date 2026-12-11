@@ -2893,6 +2893,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2808 | XI | association R17 rows (inverse_associations first batch): 21 compile-fail probes (shared instance: assigning through the accessor's &), 4 ports, kept rows with reasons | decisions/D2808.md |
 | D2809 | XI | inverse 629/848/915 and eager_load_includes_full_sti_class (8) ported: Graph::inverse_size/inverse_loaded, per-model polymorphic names | decisions/D2809.md |
 | D2810 | XI | has_one assignment failures: Error::HasOneNotSaved, set/set_new in a savepoint with validated release; 4 rows | decisions/D2810.md |
+| D2811 | XI | has_one_through 383/398 stale_target ported as FK change + re-read | decisions/D2811.md |
 | D3304 | XN | small deferred buckets: type_casting_nested_joins on STI models, 5 AES-GCM cipher rows, polymorphic exists ported; optimizer_hints (no pg_hint_plan) and MySQL-only rows kept with reasons | decisions/D3304.md |
 | D3305 | XN | na(R14) re-judged: bind_parameter log rows and fixture_class_names ported (raw-SQL bind names added); the rest keep their Ruby-only reasons | decisions/D3305.md |
 | D2145 | XB | na(R17) batch 4: 2 partial-insert rows + 2 rekey rows -> port (D278 stale); update_columns_changing_id probe removed | decisions/D2145.md |
