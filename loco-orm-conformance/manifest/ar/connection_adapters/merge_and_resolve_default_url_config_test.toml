@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_invalid_string_config"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_invalid_symbol_config"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_invalid_symbol_config"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_current_env_symbol_key"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_current_env_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_current_env_symbol_key_and_rails_env"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_current_env_symbol_key_and_rails_env"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_nil_database_url_and_current_env"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_resolver_with_nil_database_url_and_current_env"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_current_env_symbol_key_and_rack_env"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_current_env_symbol_key_and_rack_env"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_known_key"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_known_key"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_multiple_envs"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_resolver_with_database_uri_and_multiple_envs"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_unknown_symbol_key"
@@ -84,6 +84,7 @@ ruby = "test_resolver_with_database_uri_and_unknown_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2135"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_supplied_url"
@@ -137,7 +138,7 @@ area = "adapters"
 ruby = "test_environment_does_not_exist_in_config_url_does_exist"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_url_with_hyphenated_scheme"
@@ -155,7 +156,7 @@ area = "adapters"
 ruby = "test_string_connection"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key"
@@ -191,7 +192,7 @@ area = "adapters"
 ruby = "test_hash"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_blank"
@@ -200,7 +201,7 @@ area = "adapters"
 ruby = "test_blank"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_blank_with_database_url"
@@ -209,7 +210,7 @@ area = "adapters"
 ruby = "test_blank_with_database_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_blank_with_database_url_with_rails_env"
@@ -218,7 +219,7 @@ area = "adapters"
 ruby = "test_blank_with_database_url_with_rails_env"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_blank_with_database_url_with_rack_env"
@@ -227,7 +228,7 @@ area = "adapters"
 ruby = "test_blank_with_database_url_with_rack_env"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_database_url_with_ipv6_host_and_port"
@@ -263,7 +264,7 @@ area = "adapters"
 ruby = "test_merge_no_conflicts_with_database_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_merge_conflicts_with_database_url"
@@ -272,7 +273,7 @@ area = "adapters"
 ruby = "test_merge_conflicts_with_database_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url_and_adapter"
@@ -281,7 +282,7 @@ area = "adapters"
 ruby = "test_merge_no_conflicts_with_database_url_and_adapter"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url_and_numeric_max_connections"
@@ -290,7 +291,7 @@ area = "adapters"
 ruby = "test_merge_no_conflicts_with_database_url_and_numeric_max_connections"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_tiered_configs_with_database_url"
@@ -299,7 +300,7 @@ area = "adapters"
 ruby = "test_tiered_configs_with_database_url"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_separate_database_env_vars"
@@ -308,7 +309,7 @@ area = "adapters"
 ruby = "test_separate_database_env_vars"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_does_not_change_other_environments"
@@ -317,7 +318,7 @@ area = "adapters"
 ruby = "test_does_not_change_other_environments"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_is_used"
@@ -327,6 +328,7 @@ ruby = "test_protocol_adapter_mapping_is_used"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2135"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_falls_through_if_non_found"
@@ -336,6 +338,7 @@ ruby = "test_protocol_adapter_mapping_falls_through_if_non_found"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2135"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_is_used_and_can_be_updated"
@@ -344,7 +347,7 @@ area = "adapters"
 ruby = "test_protocol_adapter_mapping_is_used_and_can_be_updated"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_translates_underscores_to_dashes"
@@ -353,7 +356,7 @@ area = "adapters"
 ruby = "test_protocol_adapter_mapping_translates_underscores_to_dashes"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_handles_sqlite3_file_urls"
@@ -362,4 +365,4 @@ area = "adapters"
 ruby = "test_protocol_adapter_mapping_handles_sqlite3_file_urls"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "na(R14)"
+status = "port"

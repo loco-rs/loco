@@ -52,7 +52,7 @@ fn failed<T: std::fmt::Debug>(
         .err()
         .and_then(|e| e.0.first())
         .map(|e| e.attribute.clone());
-    (r.map_err(Error::from), attribute)
+    (r.map_err(multiparameter::Errors::into_error), attribute)
 }
 
 /// `assert_equal address, customer.address`: the class of the comparison, so an unequal pair is recorded as unequal.

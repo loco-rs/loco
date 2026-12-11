@@ -180,6 +180,7 @@ fn window(rng: &mut Rng, depth: usize) -> WindowAst {
                     1 => Some(Nulls::First),
                     _ => Some(Nulls::Last),
                 },
+                bare: false,
             })
             .collect(),
         frame: rng.chance(40).then(|| {
