@@ -59,11 +59,7 @@ pub(super) async fn read_for_copy<E: Executor>(exec: &E, table: &str) -> Result<
     read_with(exec, table, true).await
 }
 
-async fn read_with<E: Executor>(
-    exec: &E,
-    table: &str,
-    generated: bool,
-) -> Result<Option<Live>> {
+async fn read_with<E: Executor>(exec: &E, table: &str, generated: bool) -> Result<Option<Live>> {
     let Some(db) = crate::migrate::reflect::SchemaReader::internal(exec)
         .table(table)
         .await?
@@ -175,12 +171,7 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
     })
 }
 
-fn table_def(
-    db: &DbTable,
-    sql: &str,
-    automatic: &[DbIndex],
-    generated: bool,
-) -> Result<TableDef> {
+fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex], generated: bool) -> Result<TableDef> {
     let key = db.primary_key();
     let mut columns = Vec::with_capacity(db.columns.len());
     for c in &db.columns {

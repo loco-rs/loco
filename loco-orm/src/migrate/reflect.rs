@@ -810,12 +810,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' SQLite `copy_table(from, to, options)`: `to` gets `from`'s columns (generated ones
     /// included), defaults, keys and indexes, and `from`'s rows. PostgreSQL is `Unsupported`.
-    pub async fn copy_table(
-        &self,
-        from: &str,
-        to: &str,
-        options: &super::CopyTable,
-    ) -> Result<()> {
+    pub async fn copy_table(&self, from: &str, to: &str, options: &super::CopyTable) -> Result<()> {
         super::copy::copy_table(self.exec, from, to, options).await
     }
 
