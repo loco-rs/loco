@@ -3,6 +3,7 @@
 
 mod alias;
 mod batches;
+pub mod collectors;
 mod compose;
 pub(crate) mod references;
 #[doc(hidden)]
