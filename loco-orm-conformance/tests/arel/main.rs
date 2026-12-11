@@ -15,6 +15,7 @@
 
 /// `arel/attributes_test.rb`: 3 manifest rows, 0 `port`.
 mod xb_to_sql;
+mod xk_arel_rows;
 mod arel__attributes {}
 /// `arel/attributes/attribute_test.rb`: 128 manifest rows, 82 `port`.
 mod arel__attributes__attribute;
