@@ -167,10 +167,6 @@ pub(crate) fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
     if greater_precedence(inner, outer) {
         return false;
     }
-    // Arel writes `a AND b OR c`: `AND` binds tighter, and Rails does not add the redundant parentheses.
-    if outer == Op::Or && inner == Prec::Binary(Op::And) {
-        return false;
-    }
     if let Prec::Binary(i) = inner {
         if side == Side::Left && i == outer && outer.left_associative() {
             return false;
