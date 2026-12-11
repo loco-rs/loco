@@ -56,7 +56,8 @@ area = "querying"
 ruby = "test_extensions"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D2528"
 
 [[test]]
 id = "relation__test_empty_where_values_hash"
