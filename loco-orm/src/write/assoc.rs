@@ -1162,9 +1162,17 @@ where
 
     /// `firm.reload_account`: the owner's current target, read again (`None` when it has none).
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        report_method::<R, E>(db, crate::ast::MethodKind::Reload)?;
         crate::query::related_query::<R>(&self.key())
             .first(db)
             .await
+    }
+
+    /// `firm.reset_account`: forget the cached target. A read here is always a query and nothing
+    /// is cached, so this only reports the use of a deprecated association (Rails reports
+    /// `reset_account`), and the next read sees the database.
+    pub fn reset<E: Executor>(&self, db: &E) -> Result<()> {
+        report_method::<R, E>(db, crate::ast::MethodKind::Reset)
     }
 
     /// A create shape with this owner's key set (`build_account`); nothing is written and
@@ -1532,10 +1540,17 @@ where
     /// `comment.reload_post`: the owner's current target, read again (`None` when the key is
     /// null or points at no row).
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        report_method::<R, E>(db, crate::ast::MethodKind::Reload)?;
         match R::source_key(self.owner) {
             Some(key) => crate::query::related_query::<R>(&key).first(db).await,
             None => Ok(None),
         }
+    }
+
+    /// `comment.reset_post`: forget the cached target. Nothing is cached (a read is a query), so
+    /// this reports the use of a deprecated association and the next read sees the database.
+    pub fn reset<E: Executor>(&self, db: &E) -> Result<()> {
+        report_method::<R, E>(db, crate::ast::MethodKind::Reset)
     }
 
     /// `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the
