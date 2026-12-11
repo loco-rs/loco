@@ -1,0 +1,24 @@
+error[E0599]: the method `delete` exists for struct `NewClient<()>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence_persistence__test_delete_new_record.rs:13:54
+   |
+ 6 | #[model(table = "clients")]
+   | --------------------------- method `delete` not found for this struct because it doesn't satisfy `NewClient<()>: Keyed` or `NewClient<()>: Record`
+...
+13 |     Client::new().name(Some("37signals".to_owned())).delete(db).await
+   |                                                      ^^^^^^ method cannot be called on `NewClient<()>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `NewClient<()>: Keyed`
+           which is required by `NewClient<()>: Record`
+           `&NewClient<()>: Keyed`
+           which is required by `&NewClient<()>: Record`
+           `&mut NewClient<()>: Keyed`
+           which is required by `&mut NewClient<()>: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `delete`, perhaps you need to implement it:
+           candidate #1: `Record`
