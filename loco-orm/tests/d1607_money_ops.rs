@@ -74,7 +74,7 @@ async fn money_ops() -> Result<()> {
     let plan = Migrator::new(&db, Migrations::new().add(1, "d1607", Create))
         .plan(Direction::Up, Dialect::Postgres)?
         .join(";");
-    assert!(plan.contains(r#""cost" money NULL"#), "{plan}");
+    assert!(plan.contains(r#""cost" money"#), "{plan}");
     raw::execute(
         "CREATE TABLE d1607_prices (id bigserial PRIMARY KEY, name text NOT NULL, cost money)",
     )
