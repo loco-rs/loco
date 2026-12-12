@@ -600,6 +600,7 @@ ruby = "test_should_group_by_summed_field_having_condition_from_select"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]

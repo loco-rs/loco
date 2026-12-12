@@ -1430,6 +1430,21 @@ impl RawUpdate {
         self
     }
 
+    /// [`to_sql`](Self::to_sql), refusing a statement with no table (Rails' `UpdateManager` that never had `table`
+    /// called raises `UnsupportedVisitError` when it compiles).
+    ///
+    /// # Errors
+    /// `Unsupported` when the table is blank.
+    pub fn try_to_sql(&self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+        if self.table.trim().is_empty() {
+            return Err(crate::error::Error::Unsupported {
+                feature: "UPDATE without a table",
+                dialect,
+            });
+        }
+        Ok(self.to_sql())
+    }
+
     /// The statement, without running it.
     #[must_use]
     pub fn to_sql(&self) -> String {
