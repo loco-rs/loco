@@ -164,7 +164,13 @@ DONE in CW D1510. Ruled: wait for the dropped run's COMMIT to settle before the 
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
-- 2026-12-12 06:05 (coordinator session_01GMTETfbX3DV4sLLRahSWXw) SPRINT FIX PHASE DONE at cda11fe92. Verify 144 (base 8f8b926ee): ~31k tests, 6 failures, all fixed after its base and rechecked green on cda11fe92's parent (state/verify/144-red). Units XA-XQ all FIX DONE and idle; hourly trigger trig_01Avw5WzpA9ouqAuEwB4yqzo disabled. Open:
+- 2026-12-12 (coordinator session_01GMTETfbX3DV4sLLRahSWXw) CORRECTION: the port is NOT done. The 06:05 entry below was wrong: verify 144's PG run of querying/associations/migrations never executed (shard.sh passed --test-threads twice; fixed 71b68e0f2). Real count over the 10,200 in-scope Rails AR+Arel tests, from verify 144 plus a harness rerun of the three binaries at 71b68e0f2 (unit V4 green, 0 failures; raw in scratchpad pg3-raw) and the targeted rechecks:
+  - 9,158 pass on every database they apply to (8,604 runtime ports + 554 compile-fail probes).
+  - 227 not written: 145 compile-fail probes (attributes 81, misc 30, querying 15, serialization 11, adapters 7, encryption 1) and 82 PG adapter ports (hstore 40, geometric 29, xml 4, unlogged tables 4, rename_table 4, timestamp 1).
+  - 110 run but make no real check (oracle report shows only skips): arel visitors 17, PG/SQLite adapter, connection handler, type map.
+  - 696 na (361 MySQL-only, 184 R09 Ruby object protocol, rest small groups with reasons); 9 deferred (optimizer hints 5, oracle trace 2, generated columns 2).
+  - Next: write the 227, make the 110 real checks, build the 9 deferred (D205), then one full verify at a single commit.
+- 2026-12-12 06:05 (WRONG, see above) (coordinator session_01GMTETfbX3DV4sLLRahSWXw) SPRINT FIX PHASE DONE at cda11fe92. Verify 144 (base 8f8b926ee): ~31k tests, 6 failures, all fixed after its base and rechecked green on cda11fe92's parent (state/verify/144-red). Units XA-XQ all FIX DONE and idle; hourly trigger trig_01Avw5WzpA9ouqAuEwB4yqzo disabled. Open:
   1. V5 cannot pass: scripts/orm/mutants.sh and eval.sh were never written (no verify has ever passed V5). Write them or gate V5 differently.
   2. Run one more full verify on cda11fe92 as the clean record (detached with a keep-alive watcher: the container is reclaimed when idle; CARGO_BUILD_JOBS=1, jobs=2 OOMs).
   3. Permanent na rows remain (R15 ~410 MySQL/other-adapter, R09 ~170 Ruby internals); each has a reason in reasons.toml.
