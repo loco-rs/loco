@@ -164,6 +164,11 @@ DONE in CW D1510. Ruled: wait for the dropped run's COMMIT to settle before the 
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 2026-12-12 06:05 (coordinator session_01GMTETfbX3DV4sLLRahSWXw) SPRINT FIX PHASE DONE at cda11fe92. Verify 144 (base 8f8b926ee): ~31k tests, 6 failures, all fixed after its base and rechecked green on cda11fe92's parent (state/verify/144-red). Units XA-XQ all FIX DONE and idle; hourly trigger trig_01Avw5WzpA9ouqAuEwB4yqzo disabled. Open:
+  1. V5 cannot pass: scripts/orm/mutants.sh and eval.sh were never written (no verify has ever passed V5). Write them or gate V5 differently.
+  2. Run one more full verify on cda11fe92 as the clean record (detached with a keep-alive watcher: the container is reclaimed when idle; CARGO_BUILD_JOBS=1, jobs=2 OOMs).
+  3. Permanent na rows remain (R15 ~410 MySQL/other-adapter, R09 ~170 Ruby internals); each has a reason in reasons.toml.
+  4. Bless trybuild stderrs only with RUSTUP_TOOLCHAIN=1.98 (rustc 1.98.1); a unit re-blessed 19 on another rustc (fixed in 2c38038b3).
 - 16:20 (coordinator session_01GMTETfbX3DV4sLLRahSWXw) Push cadence is D452 again (owner rule, 2026-12-09): push after targeted fixes and checked merge batches; the full verify is the record and is fixed forward. The takeover's "push only after green" rule had replaced it. Verify 124 was red only on an ea_adapter_retry table race (D1831 item 11), which is fixed. Next: merge the unit branches one at a time (coord/process-review.md R3/R4), and apply patches P1–P5 (scratchpad/process) in their own commits.
 - 20:30 Coordinator backlog (protected oracle/, own commit plus D row): re-record 16 SQLite + 8 PG recorder-only rows (oracle-opaque-value, from D397), and record the physical insertion order of the developers_projects fixture so the AH rows strict_loading L647/L655 (slug oracle-fixture-physical-order) can close.
 - 02:05: NA is accepted and merged locally (83f8ddb8). Its verify is task bmn3flpq0 (scratchpad v-na.txt).
