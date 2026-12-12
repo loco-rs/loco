@@ -1319,12 +1319,8 @@ async fn associations__eager__test_string_id_column_joins() {
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_through_with_string_keys() {
     use loco_orm_conformance::ar::assoc::en::EnSubscriber;
-    use loco_orm_conformance::oracle::{known_gap, Dialect};
-    // The books' `updated_on` is a date set when the fixtures were recorded: the SQLite trace
-    // and the shared fixtures agree, the PostgreSQL trace was recorded on another day.
-    if known_gap(Dialect::Postgres, "fixture-date-postgres") {
-        return;
-    }
+    // The books' `updated_on` is the day the fixtures were recorded: the oracle masks it beside
+    // the volatile `updated_at` (D320), so the PostgreSQL trace, recorded another day, compares too.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The books are whole `Book` rows: their enum columns read back by name.
