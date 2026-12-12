@@ -237,6 +237,10 @@ async fn renames_index(
         &["assert_changes"],
         before == (1, 0) && after == (0, 1),
     );
+    // The uuid-ossp extension, when a row installed it in `public`, would shadow other tests' own per-schema install.
+    m.execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
