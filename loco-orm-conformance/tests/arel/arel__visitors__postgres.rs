@@ -393,24 +393,28 @@ async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries() 
 #[tokio::test]
 async fn arel__visitors__postgres__test_encloses_lateral_queries_in_parens() {
     let cx = Cx::arel().await;
-    let sub = User::filter(name_matches("foo%")).select(User::id);
+    let sub = User::filter(User::name.ilike("foo%")).select(User::id);
     let q = User::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
         .select(User::id);
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L15", &sql);
+    // The test builds its own PostgreSQL visitor (no server needed): the statement is rendered for PostgreSQL on
+    // every run and read at that visitor's recorded text.
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql_own("L15", &sql);
 }
 
 /// `Nodes::Lateral.new(subquery.as("bar"))`: `LATERAL (..) bar`.
 #[tokio::test]
 async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
     let cx = Cx::arel().await;
-    let sub = User::filter(name_matches("foo%")).select(User::id);
+    let sub = User::filter(User::name.ilike("foo%")).select(User::id);
     let q = User::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
         .select(User::id);
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L15", &sql);
+    // The test builds its own PostgreSQL visitor (no server needed): the statement is rendered for PostgreSQL on
+    // every run and read at that visitor's recorded text.
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql_own("L15", &sql);
 }
 
 #[tokio::test]
