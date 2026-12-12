@@ -637,7 +637,25 @@ async fn connection_adapters__standalone_connection__test_database_version_with_
     let cx = Cx::isolated(&[]).await;
     let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
     let v = db.schema().database_version().await.unwrap();
-    check("L22", &DbVersion(db.dialect(), v));
+    if db.dialect() == loco_orm::Dialect::Postgres {
+        // The block's value is the server's own version number, which depends on the server the trace was
+        // recorded on; what the call must do is answer with the number the server reports.
+        let reported = raw::select_all("SHOW server_version_num")
+            .run(cx.db())
+            .await
+            .ok()
+            .and_then(|r| match r.rows().first().and_then(|row| row.first()) {
+                Some(raw::Cast::Text(text)) => text.parse::<u32>().ok(),
+                _ => None,
+            });
+        loco_orm_conformance::oracle::check_held(
+            "L22",
+            &["assert_nothing_raised"],
+            reported == Some(v),
+        );
+    } else {
+        check("L22", &DbVersion(db.dialect(), v));
+    }
 }
 
 /// The rows of a result as integers (`[[1]]`).
