@@ -496,3 +496,15 @@ The coordinator stopped all unit sessions at the owner's request. There are no o
 | CW | orm-unit-cw @ 34aa62404 | GREEN | none |
 | CM | orm-unit-cm @ 29d721813 | GREEN | KPI12 2-way gaps (FS ~1925, FE ~393, SC, SE); rerun full kpi12 report after D1715 (D1715 SQLite rebuild replays triggers; supersedes 1b525acf1 for b160) |
 | SR | orm-unit-sr @ f7015c447 | WIP (b160 merge) | Merged: BE eb68e4066, AR 17ebeed63, AH 46b97ba60, AG fd09ac885, BK e3196a2f2, CW 34aa62404, CM 1b525acf1, zen-cerf b02e76145. Still to merge: AR 1418bdaff, CM 29d721813 (CO skipped). Gates ok (fmt, layers, banned, oracle_lint). Not yet run on the final tree: cargo check, test --no-run, doctests, corpus, PG tests, ui on 1.98. Duplicate decision ids in DECISIONS.md to resolve: D721, D722, D789, D790, D792, D1954 |
+
+## 2026-12-12 22:50 — all applicable Rails rows pass
+
+Targeted verify at a7fbe84a1 (`--only arel,adapters`, with ORM_PG18_URL) after the merges of XP (lateral
+rows now checked on SQLite too) and pg18 (D3770/D3771): 0 fail, 0 skip-only, 0 deferred. With verify 145
+and the 703c8bcb8 re-run: 9,494 of 9,494 applicable rows pass; 706 not applicable; 10,200 total.
+The 7 PG 18 rows need ORM_PG18_URL (PG 18 + pg_hint_plan, local cluster `18 main` on port 5433); without
+it they report a skip. Every full verify must set it. Two of them (optimizer_hints `test_optimizer_hints`,
+`..._is_sanitized`) record `outcome: fail` in Rails itself (minitest 6.0.6 `assert_includes` on
+ExplainProxy); the port compares the SQL Rails sent (D3771).
+Next: a full verify to confirm no regression across all bins; quality report KPIs 20-29 list the
+performance work (prepare writes in the driver: PG insert/update 1.4-1.5x raw sqlx).
