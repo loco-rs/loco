@@ -10,6 +10,7 @@ use loco_orm::migrate::DatabaseTasks;
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::t4::Subscriber;
 use loco_orm_conformance::models::{Author, AuthorAddress, Movy, Post};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses` (`adapter_test.rb:447`).
@@ -30,7 +31,8 @@ async fn adapter__test_disable_referential_integrity() {
             Ok(Vec::new())
         })
         .await;
-    check("L422", &outcome.unwrap());
+    // `assert_nothing_raised { disable_referential_integrity { .. } }`: the block ran to its end.
+    check_held("L422", &["assert_nothing_raised"], outcome.is_ok());
 }
 
 #[tokio::test]

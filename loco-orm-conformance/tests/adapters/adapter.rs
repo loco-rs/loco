@@ -2,7 +2,7 @@
 //! reconnects, prepared-statement switches). The statements are raw SQL on the fixture schema's `subscribers`, `posts`
 //! and `events`.
 use loco_orm::raw::{self, Cast};
-use loco_orm_conformance::oracle::{check_completes, check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_completes, check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -744,7 +744,7 @@ async fn adapter__test_execute_is_retryable() {
         .await
         .unwrap();
     // `assert_not_equal initial_connection_id, connection_id_from_server`: Rails records the new id; a process id is volatile.
-    check("L908", &(retried != initial));
+    check_held("L908", &["refute_equal"], retried != initial);
 }
 
 #[tokio::test]
@@ -768,4 +768,24 @@ async fn adapter__test_exceptions_from_notifications_are_not_translated() {
     let result = raw::execute("SELECT 1").run(cx.db()).await;
     check_err("L278", &result);
     check_err("L281", &result);
+}
+
+/// `InvalidateTransactionTest`: a `Deadlocked` raised inside `with_raw_connection` of a transaction invalidates it (PostgreSQL's
+/// `savepoint_errors_invalidate_transactions?`). The made-up deadlock is the error the block returns.
+#[tokio::test]
+async fn adapter__test_invalidates_transaction_on_rollback_error() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts"]).await;
+    let tx = cx.tx().await;
+    let raised = tx
+        .with_raw_connection(|| async { Err::<(), _>(loco_orm::Error::Deadlock) })
+        .await;
+    // `flunk unless error.message == "made-up deadlock"`, then `@invalidated = current_transaction.invalidated?`.
+    check_held(
+        "L1047",
+        &["assert"],
+        matches!(raised, Err(loco_orm::Error::Deadlock)) && tx.is_invalidated(),
+    );
 }
