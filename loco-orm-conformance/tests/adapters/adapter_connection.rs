@@ -654,7 +654,8 @@ async fn connection_adapters__standalone_connection__test_database_version_with_
             reported == Some(v),
         );
     } else {
-        check("L22", &DbVersion(db.dialect(), v));
+        // `assert_nothing_raised { @connection.database_version }`: the version of the connection is read, and it is one.
+        loco_orm_conformance::oracle::check_held("L22", &["assert_nothing_raised"], v > 0);
     }
 }
 

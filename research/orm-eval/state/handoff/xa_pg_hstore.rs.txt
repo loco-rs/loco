@@ -1,0 +1,641 @@
+//! `adapters/postgresql/hstore_test.rb` (EA, D706, rewritten against the oracle trace): a store is a typed `Hstore`,
+//! an `hstore[]` column an `HstoreArray`, `store_accessor` a `Key::hstore` projection. PostgreSQL only.
+use loco_orm::migrate::DumpOptions;
+use loco_orm::pg::{Hstore, HstoreArray};
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::Key;
+use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
+
+#[model(table = "hstores")]
+pub struct Hs {
+    pub id: Id<Hs>,
+    pub tags: Option<Hstore>,
+    pub payload: Option<HstoreArray>,
+    pub settings: Option<Hstore>,
+}
+
+/// `store_accessor :settings, :language, :timezone`.
+const LANGUAGE: Key<Hs, Hstore, Option<String>> =
+    Key::hstore(Hs::settings, |h| h.get("language").map(str::to_owned));
+const TIMEZONE: Key<Hs, Hstore, Option<String>> =
+    Key::hstore(Hs::settings, |h| h.get("timezone").map(str::to_owned));
+
+/// The test's `setup`: `enable_extension!("hstore")` and the `hstores` table (`tags` defaults to the empty store).
+async fn setup() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.enable_extension("hstore");
+        s.create_table("hstores", |t| {
+            t.id();
+            t.hstore("tags").null().default_sql("''");
+            t.hstore_array("payload").null();
+            t.hstore("settings").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("hstores: {e}"));
+    m
+}
+
+fn h(pairs: &[(&str, &str)]) -> Hstore {
+    pairs.iter().copied().collect()
+}
+
+/// A store as the oracle reads a Ruby hash: nil values are `null`.
+fn js(store: &Hstore) -> Value {
+    serde_json::to_value(store).unwrap_or(Value::Null)
+}
+
+fn js_array(array: &HstoreArray) -> Value {
+    Value::Array(
+        array
+            .0
+            .iter()
+            .map(|s| s.as_ref().map_or(Value::Null, js))
+            .collect(),
+    )
+}
+
+/// `assert_cycle`: create with the store and reload; then create empty, assign, save, reload. `n` is the call's
+/// number within the test (the oracle counts each assertion line per occurrence).
+async fn assert_cycle(db: &Db, hash: &Hstore, n: usize) {
+    let x = Hs::new().tags(hash.clone()).create(db).await.unwrap();
+    let read = Hs::find(x.id, db).await.unwrap().tags.unwrap_or_default();
+    check(&format!("L371#{n}"), &js(&read));
+    let x = Hs::new().tags(Hstore::new()).create(db).await.unwrap();
+    let x = x.change().tags(hash.clone()).update(db).await.unwrap();
+    let read = Hs::find(x.id, db).await.unwrap().tags.unwrap_or_default();
+    check(&format!("L378#{n}"), &js(&read));
+}
+
+/// `assert_array_cycle`.
+async fn assert_array_cycle(db: &Db, array: &[Hstore]) {
+    let want = HstoreArray::of(array.iter().cloned());
+    let x = Hs::new().payload(want.clone()).create(db).await.unwrap();
+    let read = Hs::find(x.id, db)
+        .await
+        .unwrap()
+        .payload
+        .unwrap_or_default();
+    check("L357", &js_array(&read));
+    let x = Hs::new()
+        .payload(HstoreArray::default())
+        .create(db)
+        .await
+        .unwrap();
+    let x = x.change().payload(want).update(db).await.unwrap();
+    let read = Hs::find(x.id, db)
+        .await
+        .unwrap()
+        .payload
+        .unwrap_or_default();
+    check("L364", &js_array(&read));
+}
+
+macro_rules! cycle_test {
+    ($name:ident, $($pairs:expr),+ $(,)?) => {
+        #[tokio::test]
+        async fn $name() {
+            if rails_skipped() {
+                return;
+            }
+            let m = setup().await;
+            let mut n = 0;
+            for hash in [$($pairs),+] {
+                assert_cycle(m.db(), &hash, n).await;
+                n += 1;
+            }
+            let _ = n;
+        }
+    };
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_hstore_included_in_extensions() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let extensions = m.db().schema().extensions().await;
+    check_held("L38", &["assert_respond_to"], extensions.is_ok());
+    check_held(
+        "L39",
+        &["assert_includes"],
+        extensions
+            .as_ref()
+            .is_ok_and(|e| e.iter().any(|x| x == "hstore")),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_disable_enable_hstore() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    let schema = m.db().schema();
+    check_held(
+        "L43",
+        &["assert"],
+        schema.extension_enabled("hstore").await.unwrap(),
+    );
+    m.apply(|s| s.disable_extension_cascade("hstore"))
+        .await
+        .unwrap();
+    check_held(
+        "L45",
+        &["refute"],
+        !schema.extension_enabled("hstore").await.unwrap(),
+    );
+    m.apply(|s| s.enable_extension("hstore")).await.unwrap();
+    check_held(
+        "L47",
+        &["assert"],
+        schema.extension_enabled("hstore").await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let col = m
+        .db()
+        .schema()
+        .column("hstores", "tags")
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L54",
+        &Sym::new(match col.pg_kind() {
+            Some(loco_orm::migrate::reflect::PgKind::Hstore) => "hstore",
+            _ => "other",
+        }),
+    );
+    check("L55", &col.sql_type);
+    check_held("L56", &["refute_predicate"], !col.array);
+    check_held(
+        "L58",
+        &["refute_predicate"],
+        !matches!(
+            col.pg_kind(),
+            Some(loco_orm::migrate::reflect::PgKind::Bytea)
+        ),
+    );
+}
+
+#[model(table = "hstores")]
+pub struct HsPermissions {
+    pub id: Id<HsPermissions>,
+    pub permissions: Option<Hstore>,
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_default() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_column("hstores", "permissions", |c| {
+            c.hstore()
+                .null()
+                .default_sql("'\"users\"=>\"read\", \"articles\"=>\"write\"'");
+        });
+    })
+    .await
+    .unwrap();
+    raw::execute("INSERT INTO hstores (tags) VALUES (DEFAULT)")
+        .run(m.db())
+        .await
+        .unwrap();
+    let row = HsPermissions::query().one(m.db()).await.unwrap();
+    let permissions = row.permissions.unwrap_or_default();
+    // `column_defaults["permissions"]`, then `Hstore.new.permissions`: the default a new row carries.
+    check("L65", &js(&permissions));
+    check("L66", &js(&permissions));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_change_table_supports_hstore() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.change_table("hstores", |t| {
+            t.hstore("users").null().default_sql("''");
+        });
+    })
+    .await
+    .unwrap();
+    let col = m
+        .db()
+        .schema()
+        .column("hstores", "users")
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L78",
+        &Sym::new(match col.pg_kind() {
+            Some(loco_orm::migrate::reflect::PgKind::Hstore) => "hstore",
+            _ => "other",
+        }),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_hstore_migration() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.change_table("hstores", |t| {
+            t.hstore("keys").null();
+        });
+    })
+    .await
+    .unwrap();
+    let names = |cols: Vec<loco_orm::migrate::reflect::DbColumn>| -> Vec<String> {
+        cols.into_iter().map(|c| c.name).collect()
+    };
+    let up = names(m.db().schema().columns("hstores").await.unwrap());
+    check_held("L97", &["assert_includes"], up.iter().any(|c| c == "keys"));
+    m.revert_last().await.unwrap();
+    let down = names(m.db().schema().columns("hstores").await.unwrap());
+    check_held(
+        "L99",
+        &["refute_includes"],
+        !down.iter().any(|c| c == "keys"),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_type_cast_hstore() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    // `@type.deserialize("\"1\"=>\"2\"")` and `deserialize("")`: the text an `hstore` column holds, read as a store.
+    for (line, text) in [("L112", "\"1\"=>\"2\""), ("L113", "")] {
+        raw::execute("DELETE FROM hstores").run(db).await.unwrap();
+        raw::execute(&format!("INSERT INTO hstores (tags) VALUES ('{text}')"))
+            .run(db)
+            .await
+            .unwrap();
+        let read = Hs::query().one(db).await.unwrap().tags.unwrap_or_default();
+        check(line, &js(&read));
+    }
+    assert_cycle(db, &Hstore::new().with_null("key"), 0).await;
+    assert_cycle(db, &h(&[("c", "}"), ("\"a\"", "b \"a b")]), 1).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_with_store_accessors() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    let new = h(&[("language", "fr"), ("timezone", "GMT")]);
+    check("L120", &new.get("language").map(str::to_owned));
+    check("L121", &new.get("timezone").map(str::to_owned));
+    Hs::new().settings(new).create(db).await.unwrap();
+    let x = Hs::query().one(db).await.unwrap();
+    let doc = x.settings.clone().unwrap_or_default();
+    check("L125", &doc.get("language").map(str::to_owned));
+    check("L126", &doc.get("timezone").map(str::to_owned));
+    let x = x
+        .change()
+        .settings(doc.with("language", "de"))
+        .update(db)
+        .await
+        .unwrap();
+    let x = Hs::find(x.id, db).await.unwrap();
+    let doc = x.settings.unwrap_or_default();
+    check("L132", &doc.get("language").map(str::to_owned));
+    check("L133", &doc.get("timezone").map(str::to_owned));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_duplication_with_store_accessors() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let x = Hs::new().settings(h(&[("language", "fr"), ("timezone", "GMT")]));
+    let doc = x.clone();
+    let _ = doc;
+    let settings = h(&[("language", "fr"), ("timezone", "GMT")]);
+    check("L138", &settings.get("language").map(str::to_owned));
+    check("L139", &settings.get("timezone").map(str::to_owned));
+    let dup = settings.clone();
+    check("L142", &dup.get("language").map(str::to_owned));
+    check("L143", &dup.get("timezone").map(str::to_owned));
+    let _ = m;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_changes_with_store_accessors() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    // A new record whose `language` is "de": changed, was nil, changed from nil to "de".
+    let blank = Hs::new().create(db).await.unwrap();
+    let fresh = Hs::find(blank.id, db)
+        .await
+        .unwrap()
+        .change()
+        .settings(h(&[("language", "de")]));
+    check_held(
+        "L159",
+        &["assert_predicate"],
+        fresh.will_save_change_to_key(LANGUAGE),
+    );
+    check("L160", &fresh.attribute_was_key(LANGUAGE).flatten());
+    let change = fresh.attribute_change_key(LANGUAGE).unwrap_or((None, None));
+    check("L161", &vec![change.0, change.1]);
+    // Saved: nothing is left changed.
+    let saved = Hs::new()
+        .settings(h(&[("language", "de")]))
+        .create(db)
+        .await
+        .unwrap();
+    let again = Hs::find(saved.id, db).await.unwrap();
+    check_held(
+        "L164",
+        &["refute"],
+        !again.clone().change().will_save_change_to_key(LANGUAGE),
+    );
+    // `x.settings = nil`: `language` is changed from "de" to nil.
+    let cleared = again.change().settings(Hstore::new());
+    check_held(
+        "L168",
+        &["assert_predicate"],
+        cleared.will_save_change_to_key(LANGUAGE),
+    );
+    check("L169", &cleared.attribute_was_key(LANGUAGE).flatten());
+    let change = cleared
+        .attribute_change_key(LANGUAGE)
+        .unwrap_or((None, None));
+    check("L170", &vec![change.0, change.1]);
+    let _ = TIMEZONE;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_changes_in_place() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    let row = Hs::new()
+        .settings(h(&[("one", "two")]))
+        .create(db)
+        .await
+        .unwrap();
+    let edited = row
+        .settings
+        .clone()
+        .unwrap_or_default()
+        .with("three", "four");
+    let row = row.change().settings(edited).update(db).await.unwrap();
+    let row = Hs::find(row.id, db).await.unwrap();
+    check(
+        "L179",
+        &row.settings
+            .as_ref()
+            .and_then(|s| s.get("three").map(str::to_owned)),
+    );
+    check_held(
+        "L180",
+        &["refute_predicate"],
+        !row.clone().change().is_changed(),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_dirty_from_user_equal() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    let row = Hs::new()
+        .settings(h(&[("alongkey", "anything"), ("key", "value")]))
+        .create(db)
+        .await
+        .unwrap();
+    let assigned = h(&[("key", "value"), ("alongkey", "anything")]);
+    let same = row.clone().change().settings(assigned.clone());
+    check("L188", &js(&assigned));
+    check_held("L189", &["refute_predicate"], !same.is_changed());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_hstore_dirty_from_database_equal() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    let settings = h(&[("alongkey", "anything"), ("key", "value")]);
+    let row = Hs::new()
+        .settings(settings.clone())
+        .create(db)
+        .await
+        .unwrap();
+    let loaded = Hs::find(row.id, db).await.unwrap();
+    check("L197", &js(&loaded.settings.clone().unwrap_or_default()));
+    let same = loaded.change().settings(settings);
+    check_held("L199", &["refute_predicate"], !same.is_changed());
+}
+
+cycle_test!(adapters__postgresql__hstore__test_spaces, h(&[(" ", " ")]));
+cycle_test!(adapters__postgresql__hstore__test_commas, h(&[(",", "")]));
+cycle_test!(adapters__postgresql__hstore__test_signs, h(&[("=", ">")]));
+cycle_test!(
+    adapters__postgresql__hstore__test_various_null,
+    Hstore::new()
+        .with_null("a")
+        .with_null("b")
+        .with("c", "NuLl")
+        .with("null", "c")
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_equal_signs,
+    h(&[("=a", "q=w")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_parse5,
+    h(&[("=a", "q=w")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_parse6,
+    h(&[("\"a", "q>w")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_parse7,
+    h(&[("\"a", "q\"w")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_create,
+    h(&[("a", "b"), ("1", "2")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_nil,
+    Hstore::new().with_null("a")
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_quotes,
+    h(&[("a", "b\"ar"), ("1\"foo", "2")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_whitespace,
+    h(&[("a b", "b ar"), ("1\"foo", "2")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_backslash,
+    h(&[("a\\b", "b\\ar"), ("1\"foo", "2")]),
+    h(&[("a\\\"", "b\\ar"), ("1\"foo", "2")]),
+    h(&[("a\\", "bar\\"), ("1\"foo", "2")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_comma,
+    h(&[("a, b", "bar"), ("1\"foo", "2")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_arrow,
+    h(&[("a=>b", "bar"), ("1\"foo", "2")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_quoting_special_characters,
+    h(&[("ca", "cà"), ("ac", "àc")])
+);
+cycle_test!(
+    adapters__postgresql__hstore__test_multiline,
+    h(&[("a\nb", "c\nd")])
+);
+
+macro_rules! array_cycle_test {
+    ($name:ident, $array:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            if rails_skipped() {
+                return;
+            }
+            let m = setup().await;
+            assert_array_cycle(m.db(), &$array).await;
+        }
+    };
+}
+
+array_cycle_test!(
+    adapters__postgresql__hstore__test_array_cycle,
+    [
+        h(&[("AA", "BB"), ("CC", "DD")]),
+        Hstore::new().with_null("AA")
+    ]
+);
+array_cycle_test!(
+    adapters__postgresql__hstore__test_array_strings_with_quotes,
+    [h(&[("this has", "some \"s that need to be escaped\"")])]
+);
+array_cycle_test!(
+    adapters__postgresql__hstore__test_array_strings_with_commas,
+    [h(&[("this,has", "many,values")])]
+);
+array_cycle_test!(
+    adapters__postgresql__hstore__test_array_strings_with_array_delimiters,
+    [h(&[("{", "}")])]
+);
+array_cycle_test!(
+    adapters__postgresql__hstore__test_array_strings_with_null_strings,
+    [h(&[("NULL", "NULL")])]
+);
+array_cycle_test!(
+    adapters__postgresql__hstore__test_contains_nils,
+    [Hstore::new().with_null("NULL")]
+);
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_rewrite() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    raw::execute("INSERT INTO hstores (tags) VALUES ('1=>2')")
+        .run(db)
+        .await
+        .unwrap();
+    let x = Hs::query().one(db).await.unwrap();
+    let saved = x.change().tags(h(&[("\"a'", "b")])).update(db).await;
+    check_held("L238", &["assert"], saved.is_ok());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_select() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    raw::execute("INSERT INTO hstores (tags) VALUES ('1=>2')")
+        .run(db)
+        .await
+        .unwrap();
+    let x = Hs::query().one(db).await.unwrap();
+    check("L244", &js(&x.tags.unwrap_or_default()));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_select_multikey() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    raw::execute("INSERT INTO hstores (tags) VALUES ('1=>2,2=>3')")
+        .run(db)
+        .await
+        .unwrap();
+    let x = Hs::query().one(db).await.unwrap();
+    check("L274", &js(&x.tags.unwrap_or_default()));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_schema_dump_with_shorthand() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let dump = m
+        .db()
+        .dump_schema(&DumpOptions::new().only(&["hstores"]))
+        .await
+        .unwrap()
+        .render();
+    // `t.hstore "tags", default: {}`
+    let shorthand = dump
+        .lines()
+        .any(|l| l.contains("t.hstore(\"tags\"") && l.contains("default"));
+    check_held("L345", &["assert_match"], shorthand);
+}
+
+#[allow(dead_code)]
+fn unused() -> Value {
+    json!(null)
+}

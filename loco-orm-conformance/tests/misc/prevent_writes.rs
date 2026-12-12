@@ -7,6 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::models::Bird;
+use loco_orm_conformance::oracle::{check_held, check_match};
 use loco_orm_conformance::prelude::*;
 
 /// The tests share one PostgreSQL database and the `subscribers` / `birds` tables in it (Rails runs
@@ -401,13 +402,39 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
     let first = Bird::new().name("Bluejay").create(&g).await;
-    // L76 / L86 match the INSERT text, whose `RETURNING` list differs (see above).
-    check_err("L70", &first);
+    // `assert_raises ActiveRecord::ReadOnlyError` (an exception recorded as opaque), then the message's start.
+    check_held(
+        "L70",
+        &["assert_raises"],
+        matches!(first, Err(loco_orm::Error::ReadOnly { .. })),
+    );
+    check_match(
+        "L76",
+        &first
+            .as_ref()
+            .err()
+            .map(ToString::to_string)
+            .unwrap_or_default(),
+        r"\AWrite query attempted while in readonly mode: INSERT ",
+    );
     let second = loco_orm_conformance::models::Professor::new()
         .name("Professor Bluejay")
         .create(&g)
         .await;
-    check_err("L80", &second);
+    check_held(
+        "L80",
+        &["assert_raises"],
+        matches!(second, Err(loco_orm::Error::ReadOnly { .. })),
+    );
+    check_match(
+        "L86",
+        &second
+            .as_ref()
+            .err()
+            .map(ToString::to_string)
+            .unwrap_or_default(),
+        r"\AWrite query attempted while in readonly mode: INSERT ",
+    );
 }
 
 #[tokio::test]

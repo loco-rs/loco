@@ -246,7 +246,18 @@ async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
     let pk = db.schema().pk_and_sequence_for("ex").await.unwrap();
-    check("L337", &sequence(&pk));
+    // `PostgreSQL::Name.new("public", "ex_id_seq")`, recorded by its state (D3694).
+    let name = pk.as_ref().map(|p| {
+        serde_json::json!({
+            "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+            "ivars": {
+                "@schema": p.schema,
+                "@identifier": p.name,
+                "@parts": [p.schema, p.name],
+            },
+        })
+    });
+    check("L337", &name);
     for sql in [
         "DELETE FROM pg_depend WHERE objid = 'ex2_id_seq'::regclass AND refobjid = 'ex'::regclass AND deptype = 'a'",
         "DROP TABLE IF EXISTS ex, ex2",

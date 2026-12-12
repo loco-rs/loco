@@ -71,9 +71,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 27,
@@ -104,9 +102,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -147,12 +143,8 @@
           "line": 13,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -160,9 +152,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -179,12 +169,8 @@
           "line": 64,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -216,9 +202,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -268,9 +252,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -329,9 +311,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -390,9 +370,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -410,10 +388,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": null
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": null
+            }
           },
           "inner": [
             {
@@ -422,7 +406,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -439,10 +422,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                "__sym": "ordered_arg"
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                "__sym": "ordered_arg"
+              }
+            }
           },
           "inner": [
             {
@@ -451,20 +444,31 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 84,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                ":keyword": {
+                  "__sym": "arg"
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                ":keyword": {
+                  "__sym": "arg"
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -473,20 +477,31 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 85,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                ":keyword": {
+                  "__sym": "arg"
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                ":keyword": {
+                  "__sym": "arg"
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -495,10 +510,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -539,12 +551,8 @@
           "line": 36,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": [
-
-          ],
-          "value": [
-
-          ],
+          "expected": [],
+          "value": [],
           "inner": [
             {
               "kind": "assert",
@@ -552,9 +560,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -572,10 +578,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": ""
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": ""
+            }
           },
           "inner": [
             {
@@ -584,7 +596,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -601,10 +612,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": {}
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": {}
+            }
           },
           "inner": [
             {
@@ -613,10 +630,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 97,
@@ -631,9 +645,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -651,10 +663,34 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": {
+                "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+                "ivars": {
+                  "@args": {
+                    ":keyword": {
+                      "__sym": "arg"
+                    }
+                  }
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": {
+                "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+                "ivars": {
+                  "@args": {
+                    ":keyword": {
+                      "__sym": "arg"
+                    }
+                  }
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -663,7 +699,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -680,10 +715,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                ":array": true
+              }
+            }
           },
           "value": {
-            "__opaque": "ActiveRecord::AdapterSpecificRegistryTest::TYPE"
+            "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+            "ivars": {
+              "@args": {
+                ":array": true
+              }
+            }
           },
           "inner": [
             {
@@ -692,10 +737,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -737,10 +779,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": ""
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": ""
+            }
           },
           "inner": [
             {
@@ -749,20 +797,23 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 110,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#2",
+            "members": {
+              "value": ""
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#2",
+            "members": {
+              "value": ""
+            }
           },
           "inner": [
             {
@@ -771,20 +822,33 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 111,
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": {
+                "__struct": "anonymous#2",
+                "members": {
+                  "value": ""
+                }
+              }
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "value": {
+                "__struct": "anonymous#2",
+                "members": {
+                  "value": ""
+                }
+              }
+            }
           },
           "inner": [
             {
@@ -793,10 +857,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,

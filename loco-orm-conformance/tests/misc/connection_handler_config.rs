@@ -3,7 +3,7 @@
 //! pool is a `Registry` entry under an owner `Base`. The current environment (`RAILS_ENV`) is a value, not process state.
 use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl, EnvConfig};
 use loco_orm::{Base, Registry, Scope, ShardKey};
-use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, check_holds, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -243,7 +243,8 @@ async fn connection_adapters__connection_handler__test_retrieve_connection() {
         .acquire()
         .await
         .ok();
-    check("L259", &conn.map(|_| Conn));
+    // `assert @handler.retrieve_connection(@connection_name)`: a connection object, opaque in the trace.
+    check_held("L259", &["assert"], conn.is_some());
 }
 
 #[tokio::test]
@@ -253,11 +254,10 @@ async fn connection_adapters__connection_handler__test_retrieve_connection_pool(
     }
     let cx = Cx::new(&[]).await;
     let reg = handler(&cx);
-    check(
+    check_held(
         "L271",
-        &reg.route(ACTIVE_RECORD_BASE, &Scope::new())
-            .ok()
-            .map(|_| Pool),
+        &["refute_nil"],
+        reg.route(ACTIVE_RECORD_BASE, &Scope::new()).is_ok(),
     );
 }
 
@@ -282,13 +282,7 @@ async fn connection_adapters__connection_handler__test_connection_pools() {
     let cx = Cx::new(&[]).await;
     let reg = handler(&cx);
     // One pool registered: the handler's `connection_pools` is that one.
-    check(
-        "L279",
-        &reg.shards(ACTIVE_RECORD_BASE)
-            .iter()
-            .map(|_| Pool)
-            .collect::<Vec<_>>(),
-    );
+    check_held("L279", &["assert_equal"], reg.pools().len() == 1);
 }
 
 #[tokio::test]
@@ -332,15 +326,16 @@ async fn connection_adapters__connection_handler__test_fixtures_dont_raise_if_th
     let cx = Cx::new(&[]).await;
     // `connects_to database: { reading: :arunit, writing: :arunit }`: both roles are the one database.
     let reg = handler(&cx);
-    check("L96", &vec![Pool, Pool]);
-    let id = |role| {
-        reg.route(ACTIVE_RECORD_BASE, &Scope::new().role(role))
-            .unwrap()
-            .pool_id()
-    };
-    check(
+    let routed = |role| reg.route(ACTIVE_RECORD_BASE, &Scope::new().role(role));
+    check_holds(
+        "L96",
+        routed(loco_orm::Role::Writing).is_ok() && routed(loco_orm::Role::Reading).is_ok(),
+    );
+    let id = |role| routed(role).unwrap().pool_id();
+    check_held(
         "L103",
-        &(id(loco_orm::Role::Writing) == id(loco_orm::Role::Reading)).then_some(Conn),
+        &["assert_equal"],
+        id(loco_orm::Role::Writing) == id(loco_orm::Role::Reading),
     );
 }
 

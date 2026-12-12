@@ -501,6 +501,46 @@ pub struct Circle {
     pub radius: f64,
 }
 
+impl fmt::Display for Line {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{{{},{},{}}}", self.a, self.b, self.c)
+    }
+}
+
+impl fmt::Display for LSeg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{},{}]", self.start, self.end)
+    }
+}
+
+impl fmt::Display for Box2D {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{},{}", self.upper_right, self.lower_left)
+    }
+}
+
+impl fmt::Display for Path {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.closed {
+            write!(f, "({})", points(&self.points))
+        } else {
+            write!(f, "[{}]", points(&self.points))
+        }
+    }
+}
+
+impl fmt::Display for Polygon {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({})", points(&self.points))
+    }
+}
+
+impl fmt::Display for Circle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "<{},{}>", self.center, self.radius)
+    }
+}
+
 fn points(list: &[Point]) -> String {
     list.iter()
         .map(ToString::to_string)
@@ -3032,6 +3072,39 @@ impl std::str::FromStr for Point {
         match numbers("point", s)?.as_slice() {
             [x, y] => Ok(Self::new(*x, *y)),
             _ => Err(refused("point", s)),
+        }
+    }
+}
+
+impl Point {
+    /// Rails' `OID::Point#cast` over a value of any shape: a string (`"(1, 2)"`, blank is `None`), an
+    /// `[x, y]` array, or an `{x:, y:}` hash.
+    ///
+    /// # Errors
+    /// The value is none of those, or a coordinate is not a number.
+    pub fn cast(value: &serde_json::Value) -> std::result::Result<Option<Self>, ParseError> {
+        use serde_json::Value;
+        let number = |v: Option<&Value>| match v {
+            Some(Value::String(t)) => t.trim().parse::<f64>().ok(),
+            Some(other) => other.as_f64(),
+            None => None,
+        };
+        let refuse = || refused("point", &value.to_string());
+        match value {
+            Value::Null => Ok(None),
+            Value::String(text) => parse_blank_as_none(text),
+            Value::Array(items) => match items.as_slice() {
+                [x, y] => match (number(Some(x)), number(Some(y))) {
+                    (Some(x), Some(y)) => Ok(Some(Self::new(x, y))),
+                    _ => Err(refuse()),
+                },
+                _ => Err(refuse()),
+            },
+            Value::Object(map) => match (number(map.get("x")), number(map.get("y"))) {
+                (Some(x), Some(y)) => Ok(Some(Self::new(x, y))),
+                _ => Err(refuse()),
+            },
+            _ => Err(refuse()),
         }
     }
 }

@@ -47,9 +47,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 176,
@@ -64,9 +62,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -155,9 +151,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -207,9 +201,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -259,9 +251,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -311,9 +301,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -363,9 +351,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 188,
@@ -380,9 +366,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         },
         {
           "line": 189,
@@ -401,9 +385,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -532,9 +514,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -587,10 +567,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Type::DateTime"
+            "__type": "ActiveRecord::Type::DateTime"
           },
           "value": {
-            "__opaque": "ActiveRecord::Type::DateTime"
+            "__type": "ActiveRecord::Type::DateTime"
           },
           "inner": [
             {
@@ -599,7 +579,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -698,9 +677,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -750,9 +727,7 @@
             }
           ],
           "passed": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -805,10 +780,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Type::DateTime"
+            "__type": "ActiveRecord::Type::DateTime"
           },
           "value": {
-            "__opaque": "ActiveRecord::Type::DateTime"
+            "__type": "ActiveRecord::Type::DateTime"
           },
           "inner": [
             {
@@ -817,7 +792,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -845,10 +819,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Type::Boolean"
+            "__type": "ActiveModel::Type::Boolean"
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Boolean"
+            "__type": "ActiveModel::Type::Boolean"
           },
           "inner": [
             {
@@ -857,7 +831,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
@@ -983,10 +956,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Type::Binary"
+            "__type": "ActiveModel::Type::Binary"
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Binary"
+            "__type": "ActiveModel::Type::Binary"
           },
           "inner": [
             {
@@ -995,10 +968,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -1016,10 +986,10 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveModel::Type::Boolean"
+            "__type": "ActiveModel::Type::Boolean"
           },
           "value": {
-            "__opaque": "ActiveModel::Type::Boolean"
+            "__type": "ActiveModel::Type::Boolean"
           },
           "inner": [
             {
@@ -1028,7 +998,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN",
