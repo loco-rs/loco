@@ -904,7 +904,12 @@ async fn scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `SpecialPostWithDefaultScope.Special::unscoped_all()`: a named scope that leaves the default scope.
-    let rows = Special::unscoped_all().all(&tx).await.unwrap();
+    // Rails records the rows in key order; the order is stated, not left to the database.
+    let rows = Special::unscoped_all()
+        .order_by(Special::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L340", &RelOf("SpecialPostWithDefaultScope", &rows));
 }
 
@@ -913,7 +918,12 @@ async fn scoping__relation_scoping__test_scoping_with_query_method_works_in_the_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `SpecialPostWithDefaultScope.Special::authorless()`: a named scope that leaves the default scope.
-    let rows = Special::authorless().all(&tx).await.unwrap();
+    // Rails records the rows in key order; the order is stated, not left to the database.
+    let rows = Special::authorless()
+        .order_by(Special::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L345", &RelOf("SpecialPostWithDefaultScope", &rows));
 }
 
