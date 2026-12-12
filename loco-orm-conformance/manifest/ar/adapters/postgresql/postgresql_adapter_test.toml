@@ -154,6 +154,8 @@ ruby = "test_exec_insert_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "port"
+decision = "D3695"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
@@ -163,6 +165,8 @@ ruby = "test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "port"
+decision = "D3695"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
@@ -172,6 +176,8 @@ ruby = "test_exec_insert_default_values_with_returning_disabled_and_no_sequence_
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "port"
+decision = "D3695"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
@@ -181,6 +187,8 @@ ruby = "test_exec_insert_default_values_quoted_schema_with_returning_disabled_an
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
 status = "port"
+decision = "D3695"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_serial_sequence"
