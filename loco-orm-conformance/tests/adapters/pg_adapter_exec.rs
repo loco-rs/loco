@@ -213,8 +213,21 @@ async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_g
         .await;
         pending
     };
-    loco_orm_conformance::oracle::check_held("L52", &["assert_raises"], interrupted().await);
-    let second = interrupted().await;
+    // While another connection holds the table locked, the statement is sent and waits on the server: the query is
+    // interrupted after the send for certain, whatever the speed of the server (a race otherwise).
+    let holder = cx.db().acquire().await.unwrap();
+    let (first, second) = holder
+        .transaction(async |tx| {
+            loco_orm::raw::execute("LOCK TABLE developers IN ACCESS EXCLUSIVE MODE")
+                .run(tx)
+                .await?;
+            let first = interrupted().await;
+            let second = interrupted().await;
+            Ok((first, second))
+        })
+        .await
+        .unwrap();
+    loco_orm_conformance::oracle::check_held("L52", &["assert_raises"], first);
     // without the fix the next run raises `prepared statement already exists`
     let again = Developer::filter(Developer::name.eq("David"))
         .order_by(Developer::id.desc())

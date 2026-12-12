@@ -18,10 +18,6 @@ fn a() -> impl Fn(&[String]) -> Value + Send + Sync + 'static {
     |_| json!([])
 }
 
-fn same(left: &Value, right: &Value) -> bool {
-    left == right
-}
-
 fn message(e: &loco_orm::Error) -> String {
     match e {
         loco_orm::Error::Configuration(m) => m.clone(),
@@ -186,6 +182,20 @@ fn other_decoration(inner: Value) -> Value {
     json!({ "other_decoration": inner })
 }
 
+/// The recorded form of a decoration: `Struct.new(:value)` instances, `anonymous#1` for the first the test
+/// compares (`decoration`) and `anonymous#2` for the second (`other_decoration`), nested as they wrap (D3694).
+fn recorded_decoration(observed: &Value) -> Value {
+    for (key, label) in [("decoration", 1), ("other_decoration", 2)] {
+        if let Some(inner) = observed.get(key) {
+            return json!({
+                "__struct": format!("anonymous#{label}"),
+                "members": { "value": recorded_decoration(inner) },
+            });
+        }
+    }
+    observed.clone()
+}
+
 #[tokio::test]
 async fn type__adapter_specific_registry__test_registering_a_modifier() {
     let _cx = Cx::new(&[]).await;
@@ -195,17 +205,11 @@ async fn type__adapter_specific_registry__test_registering_a_modifier() {
     r.add_modifier(&[("array", "true")], Options::default(), decoration);
     check(
         "L95",
-        &same(
-            &r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap(),
-            &decoration(json!("")),
-        ),
+        &recorded_decoration(&r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap()),
     );
     check(
         "L96",
-        &same(
-            &r.lookup_kw("bar", &[], &[("array", "true")], None).unwrap(),
-            &decoration(json!({})),
-        ),
+        &recorded_decoration(&r.lookup_kw("bar", &[], &[("array", "true")], None).unwrap()),
     );
     check("L97", &r.lookup("foo", &[], None).unwrap());
 }
@@ -220,24 +224,17 @@ async fn type__adapter_specific_registry__test_registering_multiple_modifiers() 
     check("L108", &r.lookup("foo", &[], None).unwrap());
     check(
         "L109",
-        &same(
-            &r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap(),
-            &decoration(json!("")),
-        ),
+        &recorded_decoration(&r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap()),
     );
     check(
         "L110",
-        &same(
-            &r.lookup_kw("foo", &[], &[("range", "true")], None).unwrap(),
-            &other_decoration(json!("")),
-        ),
+        &recorded_decoration(&r.lookup_kw("foo", &[], &[("range", "true")], None).unwrap()),
     );
     check(
         "L111",
-        &same(
+        &recorded_decoration(
             &r.lookup_kw("foo", &[], &[("array", "true"), ("range", "true")], None)
                 .unwrap(),
-            &decoration(other_decoration(json!(""))),
         ),
     );
 }
