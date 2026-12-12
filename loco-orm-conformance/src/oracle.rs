@@ -867,6 +867,23 @@ fn expected_of(a: &Value) -> Expected {
     };
     let mut v = v;
     if a["volatile"] == Value::Bool(true) {
+        // The date next to a volatile timestamp is read before any timestamp is masked: the recorder names the same cell under
+        // `expected[..]` and `value[..]`, and the first pass would otherwise hide the day the second one compares with.
+        for p in a["volatile_paths"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            let rest = p.strip_prefix(root).or_else(|| {
+                (root == "value")
+                    .then(|| p.strip_prefix("expected"))
+                    .flatten()
+            });
+            if let Some(rest) = rest {
+                mask_date_sibling(&mut v, rest);
+            }
+        }
         for p in a["volatile_paths"]
             .as_array()
             .into_iter()
