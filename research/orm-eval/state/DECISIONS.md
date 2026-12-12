@@ -82,6 +82,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3628 | XL | postgresql_adapter/connection second opinion: 1 compile-fail, 3 ports, 2 kept na(R10) | decisions/D3628.md |
 | D3633 | XL | group G2: 42 PG geometric/xml/unlogged/rename_table/timestamp rows ported with oracle checks | decisions/D3633.md |
 | D3761 | XL | REMAINING XL rows: volatile/opaque values via check_held; invalidates_transaction_on_rollback_error ported | decisions/D3761.md |
+| D3762 | XL | adapter_test invalidates_transaction_on_rollback_error is MySQL/Trilogy-only: na(R15), port removed | decisions/D3762.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |

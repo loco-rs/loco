@@ -769,23 +769,3 @@ async fn adapter__test_exceptions_from_notifications_are_not_translated() {
     check_err("L278", &result);
     check_err("L281", &result);
 }
-
-/// `InvalidateTransactionTest`: a `Deadlocked` raised inside `with_raw_connection` of a transaction invalidates it (PostgreSQL's
-/// `savepoint_errors_invalidate_transactions?`). The made-up deadlock is the error the block returns.
-#[tokio::test]
-async fn adapter__test_invalidates_transaction_on_rollback_error() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::isolated(&["posts"]).await;
-    let tx = cx.tx().await;
-    let raised = tx
-        .with_raw_connection(|| async { Err::<(), _>(loco_orm::Error::Deadlock) })
-        .await;
-    // `flunk unless error.message == "made-up deadlock"`, then `@invalidated = current_transaction.invalidated?`.
-    check_held(
-        "L1047",
-        &["assert"],
-        matches!(raised, Err(loco_orm::Error::Deadlock)) && tx.is_invalidated(),
-    );
-}
