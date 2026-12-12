@@ -101,7 +101,7 @@ async fn type__type_map__test_registering_types() {
     let _cx = Cx::new(&[]).await;
     let mut m = tm();
     m.register(contains("boolean"), "Boolean".into());
-    check("L64", &same(&m.lookup("boolean"), "Boolean"));
+    check_held("L64", &["assert_equal"], same(&m.lookup("boolean"), "Boolean"));
 }
 
 #[tokio::test]
@@ -110,7 +110,7 @@ async fn type__type_map__test_overriding_registered_types() {
     let mut m = tm();
     m.register(contains("time"), "Time".into());
     m.register(contains("time"), "DateTime".into());
-    check("L75", &same(&m.lookup("time"), "DateTime"));
+    check_held("L75", &["assert_equal"], same(&m.lookup("time"), "DateTime"));
 }
 
 #[tokio::test]
@@ -129,7 +129,7 @@ async fn type__type_map__test_changing_type_changes_aliases() {
     m.register(contains("timestamp"), "Time".into());
     m.alias(contains("datetime"), "timestamp");
     m.register(contains("timestamp"), "DateTime".into());
-    check("L97", &same(&m.lookup("datetime"), "DateTime"));
+    check_held("L97", &["assert_equal"], same(&m.lookup("datetime"), "DateTime"));
 }
 
 #[tokio::test]
@@ -171,7 +171,7 @@ async fn type__type_map__test_parent_fallback() {
     let mut parent = tm();
     parent.register(contains("boolean"), "Boolean".into());
     let m = TypeMap::with_parent(Arc::new(parent));
-    check("L143", &same(&m.lookup("boolean"), "Boolean"));
+    check_held("L143", &["assert_equal"], same(&m.lookup("boolean"), "Boolean"));
 }
 
 #[tokio::test]

@@ -15,13 +15,19 @@ fn is<T: PartialEq>(left: T, right: T) -> bool {
     left == right
 }
 
+/// Rails records the compared structs as opaque: the port compares the values and the oracle checks that Rails
+/// asserted equality too.
+fn held(key: &str, ok: bool) {
+    check_held(key, &["assert_equal"], ok);
+}
+
 #[tokio::test]
 async fn type__test_registering_a_new_type() {
     let _cx = Cx::new(&[]).await;
     let mut registry = TypeRegistry::new();
     registry.register("foo", Options::default(), |args| Kind::Plain(args.to_vec()));
     let found = registry.lookup("foo", &["arg".into()], None).unwrap();
-    check("L19", &is(found, Kind::Plain(vec!["arg".into()])));
+    held("L19", is(found, Kind::Plain(vec!["arg".into()])));
 }
 
 #[tokio::test]
@@ -35,9 +41,9 @@ async fn type__test_looking_up_a_type_for_a_specific_adapter() {
         Kind::Postgres(a.to_vec())
     });
     let sqlite = registry.lookup("foo", &[], Some("sqlite3")).unwrap();
-    check("L28", &is(sqlite, Kind::Plain(vec![])));
+    held("L28", is(sqlite, Kind::Plain(vec![])));
     let pg = registry.lookup("foo", &[], Some("postgresql")).unwrap();
-    check("L29", &is(pg, Kind::Postgres(vec![])));
+    held("L29", is(pg, Kind::Postgres(vec![])));
 }
 
 #[tokio::test]
@@ -52,5 +58,5 @@ async fn type__test_lookup_defaults_to_the_current_adapter() {
         Kind::Postgres(a.to_vec())
     });
     let found = registry.lookup_for(cx.db().dialect(), "foo", &[]).unwrap();
-    check("L39", &is(found, Kind::Postgres(vec![])));
+    held("L39", is(found, Kind::Postgres(vec![])));
 }

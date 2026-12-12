@@ -29,6 +29,12 @@ fn message(e: &loco_orm::Error) -> String {
     }
 }
 
+/// Rails records the compared structs as opaque: the port compares the values and the oracle checks that Rails
+/// asserted equality too.
+fn held(key: &str, ok: bool) {
+    check_held(key, &["assert_equal"], ok);
+}
+
 #[tokio::test]
 async fn type__adapter_specific_registry__test_a_class_can_be_registered_for_a_symbol() {
     let _cx = Cx::new(&[]).await;
@@ -137,31 +143,23 @@ async fn type__adapter_specific_registry__test_construct_args_are_passed_to_the_
     let mut r = registry();
     r.register("foo", Options::default(), make_type());
     let none: Vec<String> = Vec::new();
-    check(
-        "L82",
-        &same(
+    held("L82", same(
             &r.lookup("foo", &[], None).unwrap(),
             &json!([{ "args": none }]),
         ),
     );
-    check(
-        "L83",
-        &same(
+    held("L83", same(
             &r.lookup("foo", &["ordered_arg".into()], None).unwrap(),
             &json!([typed(&["ordered_arg"])]),
         ),
     );
-    check(
-        "L84",
-        &same(
+    held("L84", same(
             &r.lookup_kw("foo", &[], &[("keyword", "arg")], None)
                 .unwrap(),
             &json!([typed(&["keyword=arg"])]),
         ),
     );
-    check(
-        "L85",
-        &same(
+    held("L85", same(
             &r.lookup_kw("foo", &[], &[("keyword", "arg")], Some("postgresql"))
                 .unwrap(),
             &json!([typed(&["keyword=arg"])]),
@@ -242,9 +240,7 @@ async fn type__adapter_specific_registry__test_registering_adapter_specific_modi
         Options::default().adapter("postgresql"),
         decoration,
     );
-    check(
-        "L123",
-        &same(
+    held("L123", same(
             &r.lookup_kw(
                 "foo",
                 &[],
@@ -255,9 +251,7 @@ async fn type__adapter_specific_registry__test_registering_adapter_specific_modi
             &decoration(json!([typed(&["keyword=arg"])])),
         ),
     );
-    check(
-        "L127",
-        &same(
+    held("L127", same(
             &r.lookup_kw("foo", &[], &[("array", "true")], Some("sqlite3"))
                 .unwrap(),
             &json!([typed(&["array=true"])]),
