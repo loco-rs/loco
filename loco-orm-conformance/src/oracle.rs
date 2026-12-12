@@ -2351,6 +2351,18 @@ fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool,
     let rails: Vec<(String, Option<Vec<Value>>)> = if st.arel {
         let d = &a["dialects"][st.dialect.arel_key()];
         let Some(s) = d["sql"].as_str() else {
+            // Rails raised on this dialect. A port that was refused too sent nothing: that is the
+            // same outcome, and it is a check (perturbed, the claim is reversed and must fail).
+            if sql.statements.is_empty() && d["error"].is_string() {
+                assert!(
+                    !perturb_on(),
+                    "oracle: `{}` at {key}: perturbed, Rails raised {} and loco-orm refused too",
+                    st.id,
+                    d["error"]
+                );
+                st.tally.checks += 1;
+                return;
+            }
             let msg = format!("Rails raised {} on this dialect", d["error"]);
             return skip(st, key, &msg);
         };

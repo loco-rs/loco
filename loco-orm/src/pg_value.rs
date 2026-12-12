@@ -1309,6 +1309,68 @@ fn hstore_text(store: &Hstore) -> String {
     out
 }
 
+impl Hstore {
+    /// Rails `OID::Hstore#deserialize`: read the text form of an hstore (`"1"=>"2", "k"=>NULL`): keys and values
+    /// quoted (`\"` and `\\` escape inside) or bare, `NULL` for a missing value, `""` for an empty store.
+    ///
+    /// # Errors
+    /// The text is not a list of `key=>value` pairs.
+    pub fn from_text(text: &str) -> Result<Self> {
+        fn skip(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+            while chars.peek().is_some_and(|c| c.is_whitespace()) {
+                chars.next();
+            }
+        }
+        // A token and whether it was quoted (a bare `NULL` is no value).
+        fn token(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<(String, bool)> {
+            if chars.peek() == Some(&'"') {
+                chars.next();
+                let mut out = String::new();
+                loop {
+                    match chars.next()? {
+                        '\\' => out.push(chars.next()?),
+                        '"' => return Some((out, true)),
+                        c => out.push(c),
+                    }
+                }
+            }
+            let mut out = String::new();
+            while let Some(&c) = chars.peek() {
+                if c == '=' || c == ',' || c.is_whitespace() {
+                    break;
+                }
+                out.push(c);
+                chars.next();
+            }
+            (!out.is_empty()).then_some((out, false))
+        }
+        let bad = || crate::error::Error::Configuration(format!("malformed hstore text: {text:?}"));
+        let mut chars = text.chars().peekable();
+        let mut map = BTreeMap::new();
+        loop {
+            skip(&mut chars);
+            if chars.peek().is_none() {
+                break;
+            }
+            let (key, _) = token(&mut chars).ok_or_else(bad)?;
+            skip(&mut chars);
+            if chars.next() != Some('=') || chars.next() != Some('>') {
+                return Err(bad());
+            }
+            skip(&mut chars);
+            let (value, quoted) = token(&mut chars).ok_or_else(bad)?;
+            map.insert(key, (quoted || value != "NULL").then_some(value));
+            skip(&mut chars);
+            match chars.next() {
+                None => break,
+                Some(',') => {}
+                Some(_) => return Err(bad()),
+            }
+        }
+        Ok(Self(map))
+    }
+}
+
 fn text_of(cur: &mut Cur<'_>, len: usize) -> Result<String> {
     String::from_utf8(cur.take(len)?.to_vec()).map_err(|_| bad(cur.index, cur.what))
 }

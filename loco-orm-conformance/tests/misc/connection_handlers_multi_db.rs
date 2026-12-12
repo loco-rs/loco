@@ -5,7 +5,7 @@
 use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl, EnvConfig};
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -219,10 +219,20 @@ async fn connection_adapters__connection_handlers_multi_db__test_connection_pool
     }
     let cx = Cx::new(&[]).await;
     let (reg, _db) = handler(&cx).await;
-    let pools = |ids: Vec<u64>| ids.iter().map(|_| Pool).collect::<Vec<_>>();
-    check("L323", &pools(reg.pool_ids(Some(Role::Writing))));
-    check("L324", &pools(reg.pool_ids(Some(Role::Reading))));
-    check("L326", &pools(reg.pool_ids(None)));
+    let id = |role| reg.route(BASE, &Scope::new().role(role)).unwrap().pool_id();
+    let (rw, ro) = (id(Role::Writing), id(Role::Reading));
+    // `assert_equal([@rw_pool], connection_pool_list(:writing))` and the reading and unfiltered lists: pool objects, compared by pool.
+    check_held(
+        "L323",
+        &["assert_equal"],
+        reg.pool_ids(Some(Role::Writing)) == [rw],
+    );
+    check_held(
+        "L324",
+        &["assert_equal"],
+        reg.pool_ids(Some(Role::Reading)) == [ro],
+    );
+    check_held("L326", &["assert_equal"], reg.pool_ids(None) == [rw, ro]);
 }
 
 #[tokio::test]
@@ -232,13 +242,15 @@ async fn connection_adapters__connection_handlers_multi_db__test_retrieve_connec
     }
     let cx = Cx::new(&[]).await;
     let (_reg, db) = handler(&cx).await;
-    check(
+    check_held(
         "L330",
-        &db.acquire_role(Role::Writing).await.ok().map(|_| Conn),
+        &["assert"],
+        db.acquire_role(Role::Writing).await.is_ok(),
     );
-    check(
+    check_held(
         "L331",
-        &db.acquire_role(Role::Reading).await.ok().map(|_| Conn),
+        &["assert"],
+        db.acquire_role(Role::Reading).await.is_ok(),
     );
 }
 
@@ -272,8 +284,16 @@ async fn connection_adapters__connection_handlers_multi_db__test_retrieve_connec
     }
     let cx = Cx::new(&[]).await;
     let (reg, _db) = handler(&cx).await;
-    check("L352", &found(&reg, BASE, Role::Writing));
-    check("L353", &found(&reg, BASE, Role::Reading));
+    check_held(
+        "L352",
+        &["refute_nil"],
+        found(&reg, BASE, Role::Writing).is_some(),
+    );
+    check_held(
+        "L353",
+        &["refute_nil"],
+        found(&reg, BASE, Role::Reading).is_some(),
+    );
 }
 
 #[tokio::test]

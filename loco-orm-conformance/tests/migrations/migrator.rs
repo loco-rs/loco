@@ -550,7 +550,7 @@ async fn migrator__test_relative_migrations() {
         .list()
         .into_iter()
         .find(|m| class_name(&m.1) == "ValidPeopleHaveLastNames");
-    check("L138", &found.is_some());
+    loco_orm_conformance::oracle::check_held("L138", &["assert"], found.is_some());
 }
 
 #[tokio::test]
