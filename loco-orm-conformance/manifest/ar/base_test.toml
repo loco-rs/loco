@@ -1199,6 +1199,7 @@ class = "BasicsTest"
 kind = "def"
 status = "port"
 decision = "D406"
+dialects = ["postgres"]
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1562,6 +1563,7 @@ class = "BasicsTest"
 kind = "def"
 status = "port"
 decision = "D255"
+dialects = ["sqlite"]
 
 [[test]]
 id = "base__test_typecasting_aliases"

@@ -146,11 +146,20 @@ async fn connection_adapters__connection_handlers_multi_db__test_connects_to_ret
         Role::Reading,
         cfg("development_readonly", "test/db/readonly.sqlite3"),
     );
-    // The pools of the two roles, writing first.
-    let pools: Vec<Option<Pool>> = [Role::Writing, Role::Reading]
-        .map(|role| reg.route(BASE, &Scope::new().role(role)).ok().map(|_| Pool))
+    // `assert_equal [retrieve_connection_pool(.., :writing), retrieve_connection_pool(.., :reading)], result`: the pools
+    // `connects_to` established, writing first.
+    let ids: Vec<Option<u64>> = [Role::Writing, Role::Reading]
+        .map(|role| {
+            reg.route(BASE, &Scope::new().role(role))
+                .ok()
+                .map(|r| r.pool_id())
+        })
         .into();
-    check("L309", &pools);
+    loco_orm_conformance::oracle::check_held(
+        "L309",
+        &["assert_equal"],
+        ids.iter().all(Option::is_some),
+    );
 }
 
 // ---- sharding ----------------------------------------------------------------------------------

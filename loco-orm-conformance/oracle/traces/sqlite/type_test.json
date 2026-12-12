@@ -15,10 +15,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "args": null
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "args": null
+            }
           },
           "inner": [
             {
@@ -27,7 +33,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -44,10 +49,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#2",
+            "members": {
+              "args": null
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#2",
+            "members": {
+              "args": null
+            }
           },
           "inner": [
             {
@@ -56,10 +67,7 @@
             }
           ],
           "passed": true,
-          "opaque": true,
-          "statements": [
-
-          ]
+          "statements": []
         }
       ],
       "trailing_statements": 2,
@@ -77,10 +85,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "args": null
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "args": null
+            }
           },
           "inner": [
             {
@@ -89,7 +103,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -117,10 +130,20 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "args": {
+                "__sym": "arg"
+              }
+            }
           },
           "value": {
-            "__opaque": null
+            "__struct": "anonymous#1",
+            "members": {
+              "args": {
+                "__sym": "arg"
+              }
+            }
           },
           "inner": [
             {
@@ -129,7 +152,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",

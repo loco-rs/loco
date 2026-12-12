@@ -11,7 +11,7 @@ use std::time::Duration;
 use loco_orm::{
     Base, DatabaseSelector, Registry, Resolver, Role, Routed, Scope, SelectorContext, Session,
 };
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -143,9 +143,14 @@ async fn database_selector__test_writing_the_session_timestamps() {
     let _cx = Cx::new(&["people"]).await;
     let mut session = Session::new(None::<i64>);
     session.update_last_write(now());
-    check("L23", &*session.store());
+    // `assert @session.update_last_write_timestamp`: the store holds the time it wrote (a wall-clock value, volatile in the trace).
+    check_held("L23", &["assert"], session.store().is_some());
     let session2 = Session::new(*session.store());
-    check("L26", &session2.last_write());
+    check_held(
+        "L26",
+        &["assert_equal"],
+        session2.last_write() == session.last_write(),
+    );
 }
 
 #[tokio::test]
@@ -153,10 +158,11 @@ async fn database_selector__test_writing_session_time_changes() {
     let _cx = Cx::new(&["people"]).await;
     let mut session = Session::new(None::<i64>);
     session.update_last_write(now());
-    check("L30", &*session.store());
+    check_held("L30", &["assert"], session.store().is_some());
+    let before = session.last_write();
     session.update_last_write(now() + chrono::Duration::milliseconds(100));
-    check("L35", &*session.store());
-    check("L36", &session.last_write());
+    check_held("L35", &["assert"], session.store().is_some());
+    check_held("L36", &["refute_equal"], before != session.last_write());
 }
 
 /// `Class.new(Session) { def update_last_write_timestamp; super; @wrote_to_primary = true; end; def save(response) .. }`.

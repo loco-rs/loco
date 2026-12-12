@@ -5,6 +5,7 @@
 //! `register_type(key)` without a value or a block (ArgumentError) is a compile-fail probe.
 use loco_orm::types::type_map::{HashLookupTypeMap, Key, Matcher, TypeMap};
 use loco_orm_conformance::prelude::*;
+use serde_json::json;
 use std::sync::{Arc, Mutex};
 
 fn contains(text: &str) -> Matcher {
@@ -17,6 +18,11 @@ fn tm() -> TypeMap<String> {
 fn hm() -> HashLookupTypeMap<String> {
     HashLookupTypeMap::new()
 }
+/// The Rails type objects the tests register, by the class name the trace records for them.
+const BOOLEAN: &str = "ActiveModel::Type::Boolean";
+const TIME: &str = "ActiveRecord::Type::Time";
+const DATE_TIME: &str = "ActiveRecord::Type::DateTime";
+
 fn same(a: &str, b: &str) -> bool {
     a == b
 }
@@ -100,17 +106,17 @@ async fn type__type_map__test_register_clears_cache() {
 async fn type__type_map__test_registering_types() {
     let _cx = Cx::new(&[]).await;
     let mut m = tm();
-    m.register(contains("boolean"), "Boolean".into());
-    check("L64", &same(&m.lookup("boolean"), "Boolean"));
+    m.register(contains("boolean"), BOOLEAN.into());
+    check("L64", &json!({ "__type": m.lookup("boolean") }));
 }
 
 #[tokio::test]
 async fn type__type_map__test_overriding_registered_types() {
     let _cx = Cx::new(&[]).await;
     let mut m = tm();
-    m.register(contains("time"), "Time".into());
-    m.register(contains("time"), "DateTime".into());
-    check("L75", &same(&m.lookup("time"), "DateTime"));
+    m.register(contains("time"), TIME.into());
+    m.register(contains("time"), DATE_TIME.into());
+    check("L75", &json!({ "__type": m.lookup("time") }));
 }
 
 #[tokio::test]
@@ -126,10 +132,10 @@ async fn type__type_map__test_aliasing_types() {
 async fn type__type_map__test_changing_type_changes_aliases() {
     let _cx = Cx::new(&[]).await;
     let mut m = tm();
-    m.register(contains("timestamp"), "Time".into());
+    m.register(contains("timestamp"), TIME.into());
     m.alias(contains("datetime"), "timestamp");
-    m.register(contains("timestamp"), "DateTime".into());
-    check("L97", &same(&m.lookup("datetime"), "DateTime"));
+    m.register(contains("timestamp"), DATE_TIME.into());
+    check("L97", &json!({ "__type": m.lookup("datetime") }));
 }
 
 #[tokio::test]
@@ -169,9 +175,9 @@ async fn type__type_map__test_register_proc() {
 async fn type__type_map__test_parent_fallback() {
     let _cx = Cx::new(&[]).await;
     let mut parent = tm();
-    parent.register(contains("boolean"), "Boolean".into());
+    parent.register(contains("boolean"), BOOLEAN.into());
     let m = TypeMap::with_parent(Arc::new(parent));
-    check("L143", &same(&m.lookup("boolean"), "Boolean"));
+    check("L143", &json!({ "__type": m.lookup("boolean") }));
 }
 
 #[tokio::test]

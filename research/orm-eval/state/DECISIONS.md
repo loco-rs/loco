@@ -55,6 +55,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2742 | XH | compile-fail probe: execute(nil) | decisions/D2742.md |
 | D2743 | XH | schema_cache encode_with sorts members row | decisions/D2743.md |
 | D2744 | XH | ConnectOptions schema_cache_path + lazily_load_schema_cache; Db::schema_cache_loaded/version; lazy load row | decisions/D2744.md |
+| D2745 | XH | Hstore::from_text; 40 hstore_test rows | decisions/D2745.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -3020,6 +3021,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3310 | XN | habtm / has_one sprint rows | decisions/D3310.md |
 | D3311 | XN | has_one set_tracked, touch rows, new_with_values; build_and_create na (no ambient scope) | decisions/D3311.md |
 | D3312 | XN | has_many_through sprint rows: build_through, through_targets, Shared | decisions/D3312.md |
+| D3313 | XN | REMAINING XN rows: opaque rows check a held observable, pg xml/timestamp/bytea ports | decisions/D3313.md |
 | D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |
@@ -3037,3 +3039,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1970 | coord | Sprint mode: units port every remaining row in batches and push even if some new ports fail (listed in coord/sprint/<unit>.txt); verify.sh ORM_KEEP_GOING=1 runs all tiers past a test failure; fix phase after | decisions/D1970.md |
 | D2314 | XD | Sprint: has_many/belongs_to rows that were na (R17/R09) ported on the typed API: snapshot reload/reset, build shapes | decisions/D2314.md |
 | D3693 | XK | Arel assertion occurrence is counted per line (recorder + 33 Arel traces corrected) | decisions/D3693.md |
+| D3750 | coord | KPI scoring credits compile-fail probes of every area prefix, not only six (145 rows were never counted) | decisions/D3750.md |
+| D3694 | XK | Recorder: type objects, Structs and value objects are recorded by class and state instead of __opaque (type_test, type_map_test, adapter_specific_registry_test re-recorded) | decisions/D3694.md |
+| D3695 | XK | Single-dialect rows carry dialects (PG exec_insert x4, cache_version x2); PG exec_insert/collision rows re-recorded on a fresh database | decisions/D3695.md |
