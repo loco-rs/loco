@@ -1,7 +1,7 @@
 //! `fixtures_test.rb` `MultipleFixtureConnectionsTest` (D2932): a base whose shard has a writing role only has no reading
 //! connection to retrieve. A shard registered with `connect_writing_only` is Rails' `two: { writing: :default }`.
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -31,15 +31,6 @@ async fn fixtures__test_only_existing_connections_are_restored() {
     let reg = Registry::new().connect_writing_only(BASE, ShardKey::DEFAULT, cx.db().clone());
     let scope = Scope::new().role(Role::Reading);
     check_err("L1758", &reg.route(BASE, &scope).map(|_| ()));
-}
-
-/// A recorded connection object: `{"__opaque": ..}`.
-struct Connection;
-
-impl loco_orm_conformance::ser::Ser for Connection {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({ "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter" })
-    }
 }
 
 /// A `Db` whose reading role has a pool of its own (Rails' `readonly` config, no shared fixture pool).
@@ -73,10 +64,10 @@ async fn same_then_different(shard: ShardKey, keys: [&str; 2]) {
             .pool_id()
     };
     let same = pool(&shared, Role::Writing) == pool(&shared, Role::Reading);
-    check(keys[0], &same.then_some(Connection));
+    check_held(keys[0], &["assert_equal"], same);
     let own = Registry::new().connect(BASE, shard, with_own_replica(&cx).await);
     let different = pool(&own, Role::Writing) != pool(&own, Role::Reading);
-    check(keys[1], &different.then_some(Connection));
+    check_held(keys[1], &["refute_equal"], different);
 }
 
 #[tokio::test]

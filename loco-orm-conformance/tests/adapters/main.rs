@@ -39,6 +39,7 @@ mod pg_type_lookup;
 mod pg_utils;
 mod pg_uuid;
 mod pg_uuid_dump;
+mod pg_xn;
 mod postgresql_active_schema;
 mod postgresql_adapter_bits;
 mod postgresql_adapter_indexes;
