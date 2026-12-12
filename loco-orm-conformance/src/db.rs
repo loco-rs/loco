@@ -38,6 +38,8 @@ pub struct Cx {
     id: String,
     /// The throwaway database of an isolated PostgreSQL test.
     private: Option<String>,
+    /// The server holding `private` ([`Cluster::Pg18`] for a [`Cx::pg18`] test).
+    private_cluster: Cluster,
     /// Rails' second database (`arunit2`, `ARUnit2Model`) of a [`Cx::with_second`] test, and on
     /// PostgreSQL the name of the throwaway database holding it.
     second: Option<Db>,
@@ -300,7 +302,48 @@ impl Cx {
         cx
     }
 
+    /// A PostgreSQL test that needs PostgreSQL 18 (`if database_version >= 18_00_00`) or an
+    /// extension only that server has (`pg_hint_plan`): [`Cx::isolated`], on the `ORM_PG18_URL`
+    /// server. Its rows start with `if oracle::pg18_missing() { return; }`.
+    ///
+    /// # Panics
+    /// Off PostgreSQL, when `ORM_PG18_URL` is unset, or when the database cannot be set up.
+    pub async fn pg18(fixtures: &[&str]) -> Self {
+        assert!(
+            Dialect::current() == Dialect::Postgres,
+            "oracle: `Cx::pg18` is for PostgreSQL rows (dialects = [\"postgres\"])"
+        );
+        let mut cx = Self::open_on(
+            Cluster::Pg18,
+            fixtures,
+            false,
+            true,
+            false,
+            ClockChoice::System,
+        )
+        .await;
+        if !cx.fixtures.is_empty() {
+            let tx = cx.tx().await;
+            tx.commit()
+                .await
+                .unwrap_or_else(|e| panic!("oracle: fixtures commit failed: {e}"));
+            cx.fixtures.clear();
+        }
+        cx
+    }
+
     async fn open_with(
+        fixtures: &[&str],
+        arel: bool,
+        isolated: bool,
+        file: bool,
+        clock: ClockChoice,
+    ) -> Self {
+        Self::open_on(Cluster::Main, fixtures, arel, isolated, file, clock).await
+    }
+
+    async fn open_on(
+        cluster: Cluster,
         fixtures: &[&str],
         arel: bool,
         isolated: bool,
@@ -331,7 +374,7 @@ impl Cx {
         let db = match dialect {
             Dialect::Sqlite => sqlite(arel, &fixtures, &clock, file.then_some(id.as_str())).await,
             Dialect::Postgres if isolated => {
-                let (db, name) = postgres_private(&id).await;
+                let (db, name) = postgres_private_on(cluster, &id).await;
                 private = Some(name);
                 db
             }
@@ -348,6 +391,7 @@ impl Cx {
             travel: None,
             second: None,
             second_private: None,
+            private_cluster: cluster,
             db,
             dialect,
             fixtures,
@@ -479,7 +523,7 @@ impl Drop for Cx {
         // the process waits for it forever (D132). Locals drop during unwinding.
         let _release = Release;
         if let Some(name) = self.private.take() {
-            drop_private(&name);
+            drop_private_on(self.private_cluster, &name);
         }
         if let Some(name) = self.second_private.take() {
             drop_private(&name);
@@ -605,9 +649,44 @@ fn read(p: &Path) -> String {
 
 // ---- PostgreSQL -------------------------------------------------------------------
 
-fn pg_base() -> (String, String) {
-    let url = std::env::var("ORM_PG_URL")
-        .unwrap_or_else(|_| panic!("oracle: ORM_DIALECT=postgres needs ORM_PG_URL"));
+/// The PostgreSQL server a database lives on: the suite's own (`ORM_PG_URL`), or the
+/// PostgreSQL 18 server of the rows that need a feature older servers lack (`ORM_PG18_URL`:
+/// `VIRTUAL` generated columns, the `pg_hint_plan` extension). Only [`Cx::pg18`] and
+/// `Mig::pg18` use the second one; every other test stays on `ORM_PG_URL`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cluster {
+    /// `ORM_PG_URL`.
+    Main,
+    /// `ORM_PG18_URL`.
+    Pg18,
+}
+
+impl Cluster {
+    /// The variable naming the server.
+    #[must_use]
+    pub const fn var(self) -> &'static str {
+        match self {
+            Self::Main => "ORM_PG_URL",
+            Self::Pg18 => "ORM_PG18_URL",
+        }
+    }
+
+    /// The server's URL.
+    ///
+    /// # Panics
+    /// When its variable is unset.
+    #[must_use]
+    pub fn url(self) -> String {
+        let var = self.var();
+        std::env::var(var)
+            .ok()
+            .filter(|u| !u.is_empty())
+            .unwrap_or_else(|| panic!("oracle: ORM_DIALECT=postgres needs {var}"))
+    }
+}
+
+fn pg_base(cluster: Cluster) -> (String, String) {
+    let url = cluster.url();
     let (head, query) = url
         .split_once('?')
         .map_or((url.as_str(), ""), |(h, q)| (h, q));
@@ -616,7 +695,11 @@ fn pg_base() -> (String, String) {
 }
 
 fn pg_url(db: &str, extra: &str) -> String {
-    let (base, query) = pg_base();
+    pg_url_on(Cluster::Main, db, extra)
+}
+
+fn pg_url_on(cluster: Cluster, db: &str, extra: &str) -> String {
+    let (base, query) = pg_base(cluster);
     let q: Vec<&str> = [query.as_str(), extra]
         .into_iter()
         .filter(|s| !s.is_empty())
@@ -660,7 +743,7 @@ async fn postgres(arel: bool, clock: &ClockChoice) -> Db {
     let name = if let Some(n) = existing {
         n
     } else {
-        let n = build_pg()
+        let n = build_pg(Cluster::Main)
             .await
             .unwrap_or_else(|e| panic!("oracle: Postgres setup failed: {e}"));
         *PG_DB.lock().unwrap_or_else(PoisonError::into_inner) = Some(n.clone());
@@ -679,12 +762,38 @@ async fn postgres(arel: bool, clock: &ClockChoice) -> Db {
 
 /// The schema template of this process, once `build_pg` has made sure it exists.
 static PG_TEMPLATE: Mutex<Option<String>> = Mutex::new(None);
+/// The schema template on the `ORM_PG18_URL` server, once built.
+static PG18_TEMPLATE: Mutex<Option<String>> = Mutex::new(None);
+
+const fn template_slot(cluster: Cluster) -> &'static Mutex<Option<String>> {
+    match cluster {
+        Cluster::Main => &PG_TEMPLATE,
+        Cluster::Pg18 => &PG18_TEMPLATE,
+    }
+}
 
 /// A database of its own, cloned from the template (see [`Cx::isolated`]).
 async fn postgres_private(id: &str) -> (Db, String) {
-    // Builds the template (and the per-process clone) on first use.
-    drop(postgres(false, &ClockChoice::System).await);
-    let tpl = PG_TEMPLATE
+    postgres_private_on(Cluster::Main, id).await
+}
+
+async fn postgres_private_on(cluster: Cluster, id: &str) -> (Db, String) {
+    // Builds the template (and, on the main server, the per-process clone) on first use.
+    match cluster {
+        Cluster::Main => drop(postgres(false, &ClockChoice::System).await),
+        Cluster::Pg18 => {
+            let built = PG18_TEMPLATE
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_some();
+            if !built {
+                build_pg(Cluster::Pg18)
+                    .await
+                    .unwrap_or_else(|e| panic!("oracle: PostgreSQL 18 setup failed: {e}"));
+            }
+        }
+    }
+    let tpl = template_slot(cluster)
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone()
@@ -696,7 +805,7 @@ async fn postgres_private(id: &str) -> (Db, String) {
     );
     // The `postgres` maintenance database: advisory locks are per database, and every test binary runs on its own
     // isolated database (pg_isolate.sh), so the lock is only shared when every builder takes it in the same one.
-    let admin_url = pg_url("postgres", "");
+    let admin_url = pg_url_on(cluster, "postgres", "");
     let made = async {
         let mut admin = sqlx::PgConnection::connect(&admin_url).await?;
         admin
@@ -721,7 +830,7 @@ async fn postgres_private(id: &str) -> (Db, String) {
     .await;
     made.unwrap_or_else(|e| panic!("oracle: cannot clone the template for {id}: {e}"));
     let db = Db::connect_with(
-        ConnectOptions::new(pg_url(&name, ""))
+        ConnectOptions::new(pg_url_on(cluster, &name, ""))
             .max_connections(2)
             .run_after_transaction_callbacks_in_order_defined(false),
     )
@@ -732,8 +841,12 @@ async fn postgres_private(id: &str) -> (Db, String) {
 
 /// Drop a throwaway database from a thread of its own: `Drop` cannot await.
 fn drop_private(name: &str) {
+    drop_private_on(Cluster::Main, name);
+}
+
+fn drop_private_on(cluster: Cluster, name: &str) {
     let name = name.to_owned();
-    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let url = std::env::var(cluster.var()).unwrap_or_default();
     let _ = std::thread::spawn(move || {
         let Ok(rt) = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -756,7 +869,7 @@ fn drop_private(name: &str) {
     .join();
 }
 
-async fn build_pg() -> Result<String, sqlx::Error> {
+async fn build_pg(cluster: Cluster) -> Result<String, sqlx::Error> {
     let schema = read(&oracle::root().join("oracle/schema/postgres.sql"));
     let tpl = format!(
         "orm_conf_tpl_{:012x}",
@@ -765,7 +878,7 @@ async fn build_pg() -> Result<String, sqlx::Error> {
     let clone = format!("orm_conf_p{}", std::process::id());
     // The `postgres` maintenance database: advisory locks are per database, and every test binary runs on its own
     // isolated database (pg_isolate.sh), so the lock is only shared when every builder takes it in the same one.
-    let admin_url = pg_url("postgres", "");
+    let admin_url = pg_url_on(cluster, "postgres", "");
     let mut admin = sqlx::PgConnection::connect(&admin_url).await?;
     admin.execute("SELECT pg_advisory_lock(7310071)").await?;
     let result = async {
@@ -802,7 +915,7 @@ async fn build_pg() -> Result<String, sqlx::Error> {
                     quote_ident(&building)
                 )))
                 .await?;
-            let mut c = sqlx::PgConnection::connect(&pg_url(&building, "")).await?;
+            let mut c = sqlx::PgConnection::connect(&pg_url_on(cluster, &building, "")).await?;
             sqlx::raw_sql(sqlx::AssertSqlSafe(schema))
                 .execute(&mut c)
                 .await?;
@@ -819,14 +932,19 @@ async fn build_pg() -> Result<String, sqlx::Error> {
                 )))
                 .await?;
         }
-        admin
-            .execute(sqlx::AssertSqlSafe(format!(
-                "CREATE DATABASE {} TEMPLATE {}",
-                quote_ident(&clone),
-                quote_ident(&tpl)
-            )))
-            .await?;
-        *PG_TEMPLATE.lock().unwrap_or_else(PoisonError::into_inner) = Some(tpl.clone());
+        // The PostgreSQL 18 server only serves `Cx::pg18`, whose tests each clone the template.
+        if cluster == Cluster::Main {
+            admin
+                .execute(sqlx::AssertSqlSafe(format!(
+                    "CREATE DATABASE {} TEMPLATE {}",
+                    quote_ident(&clone),
+                    quote_ident(&tpl)
+                )))
+                .await?;
+        }
+        *template_slot(cluster)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(tpl.clone());
         Ok::<_, sqlx::Error>(())
     }
     .await;

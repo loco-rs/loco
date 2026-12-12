@@ -47,7 +47,10 @@ area = "adapters"
 ruby = "test_change_table_as_stored_false"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
+decision = "D3771"
+dialects = ["postgres"]
+tags = ["d3771:was:deferred(generated-columns)"]
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_change_table_without_stored_option"
@@ -56,7 +59,10 @@ area = "adapters"
 ruby = "test_change_table_without_stored_option"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
+decision = "D3771"
+dialects = ["postgres"]
+tags = ["d3771:was:deferred(generated-columns)"]
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_non_persisted_column"

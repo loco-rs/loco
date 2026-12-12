@@ -463,6 +463,38 @@ pub fn rails_skipped() -> bool {
     true
 }
 
+/// Whether the PostgreSQL 18 server is missing: `ORM_PG18_URL` is unset.
+///
+/// A few PostgreSQL rows were recorded on PostgreSQL 18 with `pg_hint_plan` loaded (D3770):
+/// Rails defines them only on that server (`if database_version >= 18_00_00`,
+/// `if supports_optimizer_hints?`). They run on [`crate::db::Cx::pg18`] / `Mig::pg18`, never on
+/// `ORM_PG_URL`. Such a port starts with `if rails_skipped() || pg18_missing() { return; }`:
+/// without the server it stops, says why on stderr, and the report counts a skip, not a pass.
+#[must_use]
+pub fn pg18_missing() -> bool {
+    let var = crate::db::Cluster::Pg18.var();
+    if std::env::var(var).is_ok_and(|u| !u.is_empty()) {
+        return false;
+    }
+    let id = crate::db::test_id();
+    eprintln!(
+        "oracle: `{id}` skipped: it needs the PostgreSQL 18 server (VIRTUAL generated columns, pg_hint_plan); set {var}"
+    );
+    write_report(&json!({
+        "id": id,
+        "dialect": Dialect::current().trace_dir(),
+        "perturb": perturb_on(),
+        "checks": 0,
+        "skips": 1,
+        "pg18_missing": true,
+        "failed": false,
+    }));
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
+    true
+}
+
 /// Whether this is a known gap: Rails runs the test on `dialect` and
 /// loco-orm cannot yet pass it there.
 ///
