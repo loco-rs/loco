@@ -1638,6 +1638,22 @@ fn drop_exists_lists(toks: &[Tok]) -> (Vec<Tok>, Vec<Vec<Tok>>) {
 /// its trailing `AS col` and the outer `col` are both renamed to one fixed name.
 /// `None` when the text is not that shape.
 fn normal_derived_count(toks: &[Tok]) -> Option<Vec<Tok>> {
+    // `SELECT /*+ hint */ COUNT(..) FROM (..)`: Rails and loco-orm both put the optimizer hints
+    // on the counting select (D3771). The comment is carried over as it stands, so it still
+    // compares token by token.
+    if toks.len() > 4
+        && word(&toks[0], "SELECT")
+        && op(&toks[1], "/")
+        && op(&toks[2], "*")
+        && op(&toks[3], "+")
+    {
+        let close = (4..toks.len() - 1).find(|&i| op(&toks[i], "*") && op(&toks[i + 1], "/"))?;
+        let mut bare = vec![toks[0].clone()];
+        bare.extend_from_slice(&toks[close + 2..]);
+        let mut out = normal_derived_count(&bare)?;
+        out.splice(1..1, toks[1..close + 2].iter().cloned());
+        return Some(out);
+    }
     let matching = |open: usize| {
         let mut depth = 0usize;
         (open..toks.len()).find(|&i| {

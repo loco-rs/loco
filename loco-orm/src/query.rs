@@ -285,6 +285,64 @@ impl<M, S, L> Query<M, S, L> {
     }
 }
 
+/// Rails `relation.explain(*options)` over one select: the statement is sent, then sent again
+/// under `EXPLAIN`, and the plan is answered in Rails' layout ([`Query::explain_with`],
+/// [`Select::explain_with`]).
+async fn explain_ast<E: Executor>(
+    ast: &SelectAst,
+    db: &E,
+    options: &crate::exec::ExplainOptions,
+) -> Result<String> {
+    let statement = crate::render::select(&crate::exec::strict_checked(ast, db), db.dialect())?;
+    let mut binds = Vec::with_capacity(statement.binds.len());
+    for (i, bind) in statement.binds.iter().enumerate() {
+        let value = bind.to_value().ok_or(Error::Unsupported {
+            feature: "explain over a bound array or row value",
+            dialect: db.dialect(),
+        })?;
+        binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
+    }
+    let sql = statement.sql.to_string();
+    let prefix = options.prefix(db.dialect());
+    // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
+    // explains each: the SELECT goes out first, then the EXPLAIN.
+    db.__fetch(crate::ast::Statement {
+        locked: false,
+        local: false,
+        sql: sql.clone().into(),
+        binds: statement.binds.clone(),
+        reports: Vec::new(),
+        skip_cache: true,
+        internal: false,
+        label: None,
+        asynchronous: false,
+    })
+    .await?;
+    let rows = db
+        .__fetch(crate::ast::Statement {
+            locked: false,
+            local: false,
+            sql: format!("{prefix}{sql}").into(),
+            binds: statement.binds,
+            reports: Vec::new(),
+            skip_cache: true,
+            internal: false,
+            label: Some(crate::ast::Label::new(
+                "",
+                crate::ast::StatementKind::Explain,
+            )),
+            asynchronous: false,
+        })
+        .await?;
+    let plan = plan_text(db.dialect(), &rows)?;
+    Ok(crate::exec::exec_explain_with(
+        db.dialect(),
+        &[(sql, binds)],
+        options,
+        |_, _| plan.clone(),
+    ))
+}
+
 pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<()> {
     disabled::resolve(ast, db, disabled::Window::Sql)
         .await
@@ -2055,55 +2113,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         db: &E,
         options: &crate::exec::ExplainOptions,
     ) -> Result<String> {
-        let statement =
-            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
-        let mut binds = Vec::with_capacity(statement.binds.len());
-        for (i, bind) in statement.binds.iter().enumerate() {
-            let value = bind.to_value().ok_or(Error::Unsupported {
-                feature: "explain over a bound array or row value",
-                dialect: db.dialect(),
-            })?;
-            binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
-        }
-        let sql = statement.sql.to_string();
-        let prefix = options.prefix(db.dialect());
-        // Rails' `relation.explain` runs the relation (collecting the queries it sends) and then
-        // explains each: the SELECT goes out first, then the EXPLAIN.
-        db.__fetch(crate::ast::Statement {
-            locked: false,
-            local: false,
-            sql: sql.clone().into(),
-            binds: statement.binds.clone(),
-            reports: Vec::new(),
-            skip_cache: true,
-            internal: false,
-            label: None,
-            asynchronous: false,
-        })
-        .await?;
-        let rows = db
-            .__fetch(crate::ast::Statement {
-                locked: false,
-                local: false,
-                sql: format!("{prefix}{sql}").into(),
-                binds: statement.binds,
-                reports: Vec::new(),
-                skip_cache: true,
-                internal: false,
-                label: Some(crate::ast::Label::new(
-                    "",
-                    crate::ast::StatementKind::Explain,
-                )),
-                asynchronous: false,
-            })
-            .await?;
-        let plan = plan_text(db.dialect(), &rows)?;
-        Ok(crate::exec::exec_explain_with(
-            db.dialect(),
-            &[(sql, binds)],
-            options,
-            |_, _| plan.clone(),
-        ))
+        explain_ast(&self.ast, db, options).await
     }
 
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
@@ -3786,6 +3796,23 @@ impl<S, T> Select<S, T> {
                 (row, related)
             })
             .collect())
+    }
+
+    /// The database's plan for this select (Rails `relation.select(:id).explain`), as
+    /// [`Query::explain`] answers it: the statement goes out first, then its `EXPLAIN`.
+    pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+        self.explain_with(db, &crate::exec::ExplainOptions::new())
+            .await
+    }
+
+    /// [`explain`](Self::explain) with options (`explain(:analyze)`), as
+    /// [`Query::explain_with`].
+    pub async fn explain_with<E: Executor>(
+        self,
+        db: &E,
+        options: &crate::exec::ExplainOptions,
+    ) -> Result<String> {
+        explain_ast(&self.ast, db, options).await
     }
 
     /// The rows.

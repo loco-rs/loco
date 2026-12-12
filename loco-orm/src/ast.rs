@@ -1131,10 +1131,15 @@ impl SelectAst {
             *first = Node::Keyed(Box::new(first.clone()), 0);
         }
         self.columns.truncate(1);
-        self.wrapped(
+        // Rails `build_count_subquery`: the inner select is `except(:optimizer_hints)` and the
+        // hints go on the counting select (D3771).
+        let hints = std::mem::take(&mut self.optimizer_hints);
+        let mut outer = self.wrapped(
             "__counted",
             vec![Node::Func(Func::Count, vec![Node::Key(0)])],
-        )
+        );
+        outer.optimizer_hints = hints;
+        outer
     }
 
     /// `SELECT <columns> FROM (self) AS <alias>`.

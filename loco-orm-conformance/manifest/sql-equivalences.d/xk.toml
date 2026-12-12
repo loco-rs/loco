@@ -15,3 +15,11 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "INSERT INTO \"users\" ( \"id\" ) VALUES ( 'foo' )"
 loco = "INSERT INTO \"users\" ( \"id\" ) VALUES ( ? )"
+
+[[equivalent]]
+test = "adapters__postgresql__optimizer_hints__test_optimizer_hints_with_count_subquery"
+key = "L23"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT / * + SEQSCAN ( POSTS ) * / COUNT ( COUNT_COLUMN ) FROM ( SELECT "posts" . "id" AS "count_column" FROM "posts" WHERE "posts" . "author_id" IN ( ? , ? ) LIMIT ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT / * + SEQSCAN ( POSTS ) * / COUNT ( "__k0" ) FROM ( SELECT "posts" . "id" AS "__k0" FROM "posts" WHERE "posts" . "author_id" IN ( ? , ? ) LIMIT ? ) AS "__counted"'

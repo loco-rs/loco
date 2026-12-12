@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 use sqlx::{Connection as _, Executor as _};
 
 use crate::catalog::Catalog;
-use crate::db::Cx;
+use crate::db::{Cluster, Cx};
 use crate::oracle::Dialect;
 use crate::ser::Ser;
 
@@ -63,6 +63,8 @@ pub struct Mig {
     /// Held so the connection pool outlives the migration run.
     _cx: Option<Cx>,
     dialect: Dialect,
+    /// The PostgreSQL server of the scratch schema.
+    cluster: Cluster,
 }
 
 impl std::fmt::Debug for Mig {
@@ -91,7 +93,23 @@ impl Mig {
     pub async fn new() -> Self {
         let cx = Cx::new(&[]).await;
         let dialect = cx.dialect();
-        Self::open(Some(cx), dialect, "").await
+        Self::open(Some(cx), dialect, "", Cluster::Main).await
+    }
+
+    /// [`Mig::new`] on the PostgreSQL 18 server (`ORM_PG18_URL`): the scratch schema is made
+    /// there, for a row that needs PostgreSQL 18 (`VIRTUAL` generated columns). Its rows start
+    /// with `if oracle::pg18_missing() { return; }`.
+    ///
+    /// # Panics
+    /// Off PostgreSQL, when `ORM_PG18_URL` is unset, or when the scratch schema cannot be set up.
+    pub async fn pg18() -> Self {
+        let cx = Cx::new(&[]).await;
+        let dialect = cx.dialect();
+        assert!(
+            dialect == Dialect::Postgres,
+            "mig: `Mig::pg18` is for PostgreSQL rows (dialects = [\"postgres\"])"
+        );
+        Self::open(Some(cx), dialect, "", Cluster::Pg18).await
     }
 
     /// A second scratch database of the same test: Rails' `:secondary` connection next to
@@ -100,10 +118,15 @@ impl Mig {
     /// # Panics
     /// When the scratch database cannot be set up.
     pub async fn secondary(&self) -> Self {
-        Self::open(None, self.dialect, "_b").await
+        Self::open(None, self.dialect, "_b", self.cluster).await
     }
 
-    async fn open(cx: Option<Cx>, dialect: Dialect, suffix: &'static str) -> Self {
+    async fn open(
+        cx: Option<Cx>,
+        dialect: Dialect,
+        suffix: &'static str,
+        cluster: Cluster,
+    ) -> Self {
         let (db, catalog, file) = match dialect {
             Dialect::Sqlite => {
                 let path = std::env::temp_dir()
@@ -121,10 +144,10 @@ impl Mig {
                 (db, Catalog::Sqlite(conn), Some(path))
             }
             Dialect::Postgres => {
-                let schema = pg_scratch(suffix)
+                let schema = pg_scratch(cluster, suffix)
                     .await
                     .unwrap_or_else(|e| panic!("mig: scratch schema: {e}"));
-                let url = pg_url_with_path(&schema);
+                let url = pg_url_with_path(cluster, &schema);
                 let db = Db::connect_with(ConnectOptions::new(url.clone()).max_connections(2))
                     .await
                     .unwrap_or_else(|e| panic!("mig: cannot open {schema}: {e}"));
@@ -141,6 +164,7 @@ impl Mig {
             file,
             _cx: cx,
             dialect,
+            cluster,
         }
     }
 
@@ -415,20 +439,19 @@ pub fn change_table(
 
 // ---- PostgreSQL scratch schema ------------------------------------------------------
 
-fn pg_admin_url() -> String {
-    std::env::var("ORM_PG_URL")
-        .unwrap_or_else(|_| panic!("mig: ORM_DIALECT=postgres needs ORM_PG_URL"))
+fn pg_admin_url(cluster: Cluster) -> String {
+    cluster.url()
 }
 
-fn pg_url_with_path(schema: &str) -> String {
-    let url = pg_admin_url();
+fn pg_url_with_path(cluster: Cluster, schema: &str) -> String {
+    let url = pg_admin_url(cluster);
     let sep = if url.contains('?') { '&' } else { '?' };
     format!("{url}{sep}options=-c%20search_path%3D{schema}")
 }
 
-async fn pg_scratch(suffix: &str) -> Result<String, sqlx::Error> {
+async fn pg_scratch(cluster: Cluster, suffix: &str) -> Result<String, sqlx::Error> {
     let name = format!("mig_p{}{suffix}", std::process::id());
-    let mut admin = sqlx::PgConnection::connect(&pg_admin_url()).await?;
+    let mut admin = sqlx::PgConnection::connect(&pg_admin_url(cluster)).await?;
     let schemas: Vec<(String,)> =
         sqlx::query_as("SELECT nspname::text FROM pg_namespace WHERE nspname LIKE 'mig\\_p%'")
             .fetch_all(&mut admin)

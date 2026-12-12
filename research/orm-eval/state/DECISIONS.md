@@ -3046,3 +3046,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3760 | XD | 14 zero-check XD rows: 9 Fiber-class module variants na(R19) (Rails always skips them), 5 rows scoped to the dialect that records them or given a counted check_held | decisions/D3760.md |
 | D3694 | XK | Recorder: type objects, Structs and value objects are recorded by class and state instead of __opaque (type_test, type_map_test, adapter_specific_registry_test re-recorded) | decisions/D3694.md |
 | D3695 | XK | Single-dialect rows carry dialects (PG exec_insert x4, cache_version x2); PG exec_insert/collision rows re-recorded on a fresh database | decisions/D3695.md |
+| D3770 | XK | optimizer_hints_test (5) and virtual_column PG 18 rows (2) recorded on PostgreSQL 18 + pg_hint_plan and spliced alone; `replace_tests.rb --add` | decisions/D3770.md |
+| D3771 | XK | 7 PG rows ported on a PostgreSQL 18 server (`ORM_PG18_URL`, `Cx::pg18`, `Mig::pg18`, skip when unset); `Select::explain`; hinted count normalises | decisions/D3771.md |

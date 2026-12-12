@@ -33,6 +33,7 @@ mod pg_geometric;
 mod pg_hstore_rows;
 mod pg_misc_types;
 mod pg_numbers;
+mod pg_optimizer_hints;
 mod pg_quoting;
 mod pg_quoting_names;
 mod pg_timestamp;
