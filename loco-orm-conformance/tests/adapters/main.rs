@@ -28,6 +28,7 @@ mod pg_distinct;
 mod pg_enum;
 mod pg_enum_dump;
 mod pg_enum_schemas;
+mod pg_geometric;
 mod pg_misc_types;
 mod pg_numbers;
 mod pg_quoting;
