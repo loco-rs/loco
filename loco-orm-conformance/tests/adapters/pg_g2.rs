@@ -1,98 +1,11 @@
-//! Group G2 (REMAINING.md): the PostgreSQL `xml`, `create_unlogged_tables`, `rename_table` and `timestamp` rows, checked
-//! against the recorded Rails values.
+//! Group G2 (REMAINING.md): the PostgreSQL `create_unlogged_tables` and `rename_table` rows, checked against the recorded Rails
+//! values. (The `xml` and `group_by_date` rows are XN's, `pg_xn.rs`; `geometric` is `pg_geometric.rs`.)
 use loco_orm::migrate::set_create_unlogged_tables;
-use loco_orm::pg::Xml;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
-use serde_json::json;
-
-// ---- xml_test.rb ----------------------------------------------------------------------------------------------------------
-
-#[model(table = "xml_data_type")]
-pub struct XmlDataType {
-    pub id: Id<XmlDataType>,
-    pub payload: Option<Xml>,
-}
-
-async fn xml_table() -> Mig {
-    let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.create_table("xml_data_type", |t| {
-            t.id();
-            t.xml("payload").null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("setup: {e}"));
-    m
-}
-
-#[tokio::test]
-async fn adapters__postgresql__xml__test_column() {
-    if rails_skipped() {
-        return;
-    }
-    let m = xml_table().await;
-    let c = m
-        .db()
-        .schema()
-        .column("xml_data_type", "payload")
-        .await
-        .unwrap()
-        .unwrap();
-    check("L25", &json!({"__sym": c.sql_type}));
-}
-
-#[tokio::test]
-async fn adapters__postgresql__xml__test_null_xml() {
-    if rails_skipped() {
-        return;
-    }
-    let m = xml_table().await;
-    raw::execute("insert into xml_data_type (payload) VALUES(null)")
-        .run(m.db())
-        .await
-        .unwrap();
-    let first = XmlDataType::query().first(m.db()).await.unwrap().unwrap();
-    check("L30", &first.payload.map(|x| x.to_string()));
-}
-
-#[tokio::test]
-async fn adapters__postgresql__xml__test_round_trip() {
-    if rails_skipped() {
-        return;
-    }
-    let m = xml_table().await;
-    let data = XmlDataType::new()
-        .payload(Xml::new("<foo>bar</foo>"))
-        .create(m.db())
-        .await
-        .unwrap();
-    check("L35", &data.payload.as_ref().map(ToString::to_string));
-    let again = XmlDataType::find(data.id, m.db()).await.unwrap();
-    check("L37", &again.payload.as_ref().map(ToString::to_string));
-}
-
-#[tokio::test]
-async fn adapters__postgresql__xml__test_update_all() {
-    if rails_skipped() {
-        return;
-    }
-    let m = xml_table().await;
-    let data = XmlDataType::new().create(m.db()).await.unwrap();
-    XmlDataType::query()
-        .all_rows()
-        .change()
-        .payload(Xml::new("<bar>baz</bar>"))
-        .update_all(m.db())
-        .await
-        .unwrap();
-    let again = XmlDataType::find(data.id, m.db()).await.unwrap();
-    check("L43", &again.payload.as_ref().map(ToString::to_string));
-}
 
 // ---- create_unlogged_tables_test.rb ----------------------------------------------------------------------------------------
 
@@ -320,25 +233,4 @@ async fn adapters__postgresql__rename_table__test_renaming_a_table_with_uuid_pri
         });
     })
     .await;
-}
-
-// ---- timestamp_test.rb -------------------------------------------------------------------------------------------------------
-
-#[tokio::test]
-async fn adapters__postgresql__timestamp__test_group_by_date() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::new(&["topics"]).await;
-    let tx = cx.tx().await;
-    let keys = raw::query::<(chrono::NaiveDateTime, i64)>(
-        "SELECT date_trunc('month', created_at), COUNT(*) FROM topics GROUP BY date_trunc('month', created_at)",
-    )
-    .all(&tx)
-    .await
-    .unwrap();
-    check("L125", &keys.len());
-    for (key, _) in &keys {
-        check("L126", &Some(key).map(|_| json!({ "__class": "Time" })));
-    }
 }

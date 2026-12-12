@@ -525,7 +525,7 @@ async fn adapters__postgresql__geometric__test_schema_dumping_2() {
     let cx = geometrics().await;
     let out = dump_table(&cx, "postgresql_geometrics").await;
     check_match("L243", &out, r#"t\.lseg\("a_line_segment"\)"#);
-    check_match("L244", &out, r#"t\.box\("a_box"\)"#);
+    check_match("L244", &out, r#"t\.box_\("a_box"\)"#);
     check_match("L245", &out, r#"t\.path\("a_path"\)"#);
     check_match("L246", &out, r#"t\.polygon\("a_polygon"\)"#);
     check_match("L247", &out, r#"t\.circle\("a_circle"\)"#);
