@@ -11,11 +11,13 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `Autho
    |
  8 | pub struct Author {
    | ^^^^^^^^^^^^^^^^^
-help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
   --> src/expr.rs
    |
    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |               |
+   |               unsatisfied requirement introduced here: `Author: loco_orm::scope::Within<Post, _>`
    = note: required for `Cond<Author>` to implement `loco_orm::expr::IntoCond<Post, _>`
 note: required by a bound in `Query::<M, S, L>::filter`
   --> src/query.rs
