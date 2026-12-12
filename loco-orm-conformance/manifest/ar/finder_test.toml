@@ -581,6 +581,7 @@ ruby = "test_include_on_unloaded_relation_with_having_referencing_aliased_select
 class = "FinderTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 decision = "D3510"
 tags = ["t1e:was:port", "d3510:was:na(R03)"]
 
