@@ -30,13 +30,17 @@ error[E0277]: the trait bound `File: Clone` is not satisfied
 10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `File`
    |
-help: the trait `SqlType` is implemented for `loco_orm::Json<T>`
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Json<T>`
   --> $WORKSPACE/loco-orm/src/types.rs
    |
    | / impl<T> SqlType for Json<T>
    | | where
    | |     T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
-   | |____________________________________________________________________^
+   | |________---------___----------------___-----________________________^
+   |          |           |                  |
+   |          |           |                  unsatisfied requirement introduced here: `std::ops::Range<File>: Clone`
+   |          |           unsatisfied requirement introduced here: `std::ops::Range<File>: serde_core::de::DeserializeOwned`
+   |          unsatisfied requirement introduced here: `std::ops::Range<File>: serde_core::ser::Serialize`
    = note: required for `std::ops::Range<File>` to implement `Clone`
    = note: required for `loco_orm::Json<std::ops::Range<File>>` to implement `SqlType`
 note: required by a bound in `loco_orm::Column::Type`
@@ -212,13 +216,17 @@ error[E0277]: the trait bound `File: Clone` is not satisfied
 10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `File`
    |
-help: the trait `SqlType` is implemented for `loco_orm::Json<T>`
+help: the trait `SqlType` is conditionally implemented for `loco_orm::Json<T>`
   --> $WORKSPACE/loco-orm/src/types.rs
    |
    | / impl<T> SqlType for Json<T>
    | | where
    | |     T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
-   | |____________________________________________________________________^
+   | |________---------___----------------___-----________________________^
+   |          |           |                  |
+   |          |           |                  unsatisfied requirement introduced here: `std::ops::Range<File>: Clone`
+   |          |           unsatisfied requirement introduced here: `std::ops::Range<File>: serde_core::de::DeserializeOwned`
+   |          unsatisfied requirement introduced here: `std::ops::Range<File>: serde_core::ser::Serialize`
    = note: required for `std::ops::Range<File>` to implement `Clone`
    = note: required for `loco_orm::Json<std::ops::Range<File>>` to implement `SqlType`
 note: required by a bound in `loco_orm::types::decode_nullable`

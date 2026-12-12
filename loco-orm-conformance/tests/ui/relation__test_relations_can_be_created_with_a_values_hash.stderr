@@ -2,4 +2,10 @@ error[E0599]: no method named `with_values` found for struct `Query<M, S, L>` in
   --> tests/ui/relation__test_relations_can_be_created_with_a_values_hash.rs:12:27
    |
 12 |     let _ = Post::query().with_values("select", ["foo"]);
-   |                           ^^^^^^^^^^^ method not found in `Query<Post>`
+   |                           ^^^^^^^^^^^
+   |
+help: there is a method `values` with a similar name, but with different arguments
+  --> $WORKSPACE/loco-orm/src/query/values.rs
+   |
+   |     pub fn values(&self) -> QueryValues {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
