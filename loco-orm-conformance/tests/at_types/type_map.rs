@@ -19,13 +19,10 @@ fn hm() -> HashLookupTypeMap<String> {
     HashLookupTypeMap::new()
 }
 /// The Rails type objects the tests register, by the class name the trace records for them.
+const BINARY: &str = "ActiveModel::Type::Binary";
 const BOOLEAN: &str = "ActiveModel::Type::Boolean";
 const TIME: &str = "ActiveRecord::Type::Time";
 const DATE_TIME: &str = "ActiveRecord::Type::DateTime";
-
-fn same(a: &str, b: &str) -> bool {
-    a == b
-}
 
 #[tokio::test]
 async fn type__type_map__test_default_type() {
@@ -164,11 +161,11 @@ async fn type__type_map__test_register_proc() {
         if t.contains('(') {
             String::new()
         } else {
-            "Binary".into()
+            BINARY.into()
         }
     });
     check("L132", &m.lookup("varchar(20)"));
-    check("L133", &same(&m.lookup("varchar"), "Binary"));
+    check("L133", &json!({ "__type": m.lookup("varchar") }));
 }
 
 #[tokio::test]
