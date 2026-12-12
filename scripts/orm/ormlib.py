@@ -80,7 +80,7 @@ def load_reasons(path=REASONS):
 def parse_libtest(path, trybuild_only=False):
     """{test name (last path segment): 'ok'|'FAILED'|'ignored'} from libtest output
     (`trybuild_only`: just the compile-fail probe lines)."""
-    res = {}
+    res, stripped = {}, {}
     with open(path, encoding="utf-8", errors="replace") as f:
         # libtest's "running for over 60 seconds" notice splits a case's line; rejoin it (as kpi.py does)
         text = re.sub(r"test \S+ has been running for over \d+ seconds\n", "", ANSI_RE.sub("", f.read()))
@@ -92,13 +92,17 @@ def parse_libtest(path, trybuild_only=False):
                 v = "ok" if t.group("res") == "ok" else "FAILED"
                 stem = t.group("name")
                 res[stem] = v
-                for pre in UI_PREFIXES:
-                    if stem.startswith(pre + "_") and not stem.startswith(pre + "__"):
-                        res[stem[len(pre) + 1:]] = v
+                # D3750: probes are named <area>_<row id> (ui.rs) for any area, not only the
+                # UI_PREFIXES list; strip one single-underscore prefix. An exact stem wins.
+                pre, _, rest = stem.partition("_")
+                if rest and not rest.startswith("_"):
+                    stripped[rest] = v
                 continue
             m = None if trybuild_only else LIBTEST_RE.match(line)
             if m and " - " not in line:  # doctests look like `path - item (line N)`
                 res[m.group("name").rsplit("::", 1)[-1]] = m.group("res")
+    for k, v in stripped.items():
+        res.setdefault(k, v)
     return res
 
 
