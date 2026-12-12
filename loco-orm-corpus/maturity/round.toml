@@ -1,0 +1,88 @@
+# One maturity round (PLAN §5A.8). DRAFT: every number marked `calibrate` is the plan's
+# initial setting or M-F1's provisional choice. M1 measures throughput once, sets them,
+# then sets frozen = true. After that a change is a new [meta].version and restarts the
+# count of consecutive clean rounds (rounds must be comparable).
+
+[meta]
+version = "0.1.0-draft"
+frozen = false
+calibrated_in = "M1"
+taxonomy_version = "1.0.0-draft"
+runner = "scripts/orm/round.sh"
+dialects = ["sqlite", "postgres"]
+
+[seeds]
+# Fresh every round, derived, never chosen: seed = sha256(base || round || instrument || dialect)[0..8].
+# Recorded in state/maturity/rounds/<N>/seeds.json so any failure replays.
+base = "loco-orm-maturity-v1"
+reuse_across_rounds = false
+
+# Step 1 — corpus diff against ActiveRecord.
+[corpus]
+apps = "all"                 # all core apps; hold-outs from the round in which they are released
+data_seeds_per_app = 2       # calibrate
+shape_sets = "all"           # every S class the app carries (taxonomy A.values[*].has), all members
+contexts = "declared"        # every C the app declares; base_contexts for all
+compare = ["returned-values", "final-table-dump"]
+
+# Step 2 — query generator (PLAN §5A.6 initial setting).
+[qgen]
+read_trees_per_dialect = 20000      # calibrate
+write_sequences_per_dialect = 2000  # calibrate
+max_tree_depth = 6                  # calibrate
+max_write_sequence_len = 20         # calibrate
+oracles = ["activerecord", "cross-dialect", "metamorphic"]
+regressions = "all"                 # maturity/regressions/ always replayed in full, not counted in volume
+
+# Step 3 — fault matrix.
+[fault]
+matrix = "faults.toml"              # every row of [faults].rows and [cancellation].rows, plus [[extra]]
+repeats_per_row = 3                 # calibrate
+random_schedules_per_dialect = 200  # calibrate; random interleavings of 2..8 tasks over the race.* scenarios
+cancel_points = "every-await"       # drop the future at each k up to the operation's await count
+drop_points = "every-statement"     # conn.drop_mid_tx: between statement i and i+1 for every i
+client_deadline_seconds = 5
+rss_ceiling_mib = 256               # calibrate; streamed reads and bulk writes
+flake_policy = "a row that fails once in N repeats is a failure; it is never retried to green"
+
+# Step 4 — edge matrix.
+[edge]
+matrix = "designated-3way"          # every applicable F×D×S cell (README: coverage levels), every member
+members = "all"
+
+# Step 5 — novelty item, alternating; the first two apps are the hold-outs.
+[novelty]
+sequence = ["app", "review", "app", "review"]   # repeats
+first_apps = ["holdout1", "holdout2"]
+review_must = "add at least one taxonomy value or instrument, or record in the decision log why none is needed"
+
+# Step 6 — fixes.
+[fix]
+regression_test_required = true
+root_cause_dedup = true             # two reports fixed by one change are one defect
+
+# Step 7 — curve.
+[curve]
+out = "state/maturity/curve.jsonl"
+coverage_out = "state/maturity/coverage.json"
+residual = "lincoln-petersen"       # families: oracle-diff (corpus, holdout, qgen-ar) vs self-consistency (qgen-meta, qgen-dialect, edge, fault)
+
+# Stop condition for gate G-M (PLAN §5A.8), restated as parameters so curve.py reads one file.
+[stop]
+consecutive_clean_rounds = 3
+max_s1_s2_per_round = 0
+max_s3_per_round = 1
+novelty_each_round = true
+min_new_apps_in_window = 1
+kpi12 = { one_way = 1.0, two_way = 1.0, three_way_fds = 1.0, excluded_need_reason = true }
+holdouts_pass = 2
+sensitivity_mutation_min = 0.90
+sensitivity_patches = { count = 30, caught = 1.0 }
+residual_max = 1.0                  # over the last three rounds combined; undefined (m = 0) is not clean
+round_zero_counts = false
+replan_after_rounds_without_stop = 6
+
+[budget]
+# Wall-clock ceiling for steps 1-4 on the reference machine. A round that exceeds it is a
+# calibration error, not a reason to cut volume in that round.
+max_hours = 6                       # calibrate

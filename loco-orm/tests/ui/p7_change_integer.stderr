@@ -1,0 +1,23 @@
+error[E0277]: column `post::updated_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}`
+ --> tests/ui/p7_change_integer.rs:5:27
+  |
+5 |     let _ = post.change().updated_at(5);
+  |                           ^^^^^^^^^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
+  |
+  = help: the trait `loco_orm::expr::Operand<post::updated_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+            `f32` implements `loco_orm::expr::Operand<X, f32>`
+            `f64` implements `loco_orm::expr::Operand<X, f64>`
+            `i16` implements `loco_orm::expr::Operand<X, i16>`
+            `i32` implements `loco_orm::expr::Operand<X, i32>`
+            `i64` implements `loco_orm::expr::Operand<X, i64>`
+note: required by a bound in `PostChanges::<T>::updated_at`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<T>::updated_at`
+...
+  |     pub updated_at: Timestamp,
+  |         ---------- required by a bound in this associated function
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

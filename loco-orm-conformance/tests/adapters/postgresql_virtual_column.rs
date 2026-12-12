@@ -1,0 +1,220 @@
+//! `adapters/postgresql/virtual_column_test.rb` (`generated-columns`): a generated column is
+//! read, never written, reflects as virtual, can be added by `change_table`, and does not make
+//! a regular column of another table skip inserts. The rows for PostgreSQL 18's
+//! `stored: false` columns are defined only when the server is 18 or later; the recording was
+//! made on 16 and has no trace for them.
+use loco_orm::migrate::Schema;
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::reflect::{DbColumn, Reflect};
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::{check_holds, rails_skipped};
+use loco_orm_conformance::prelude::*;
+
+#[model(table = "virtual_columns")]
+pub struct VirtualColumn {
+    pub id: i64,
+    pub name: Option<String>,
+    pub column1: Option<i32>,
+    #[column(generated)]
+    pub upper_name: Option<String>,
+}
+
+#[model(table = "regular_columns")]
+pub struct RegularColumn {
+    pub id: i64,
+    pub name: Option<String>,
+}
+
+/// `setup` (the PostgreSQL 16 shape: every virtual column is stored).
+fn create(s: &mut Schema) {
+    s.create_table("virtual_columns", |t| {
+        t.id();
+        t.string("name").null();
+        t.string("upper_name").null().generated("UPPER(name)");
+        t.integer("name_length").null().generated("LENGTH(name)");
+        t.integer("name_octet_length")
+            .null()
+            .generated("OCTET_LENGTH(name)");
+        t.integer("column1").null();
+        t.integer("column2").null().generated("column1 + 1");
+    });
+}
+
+async fn setup() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(create)
+        .await
+        .unwrap_or_else(|e| panic!("setup: {e}"));
+    VirtualColumn::new()
+        .name(Some("Rails".to_owned()))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
+    m
+}
+
+async fn column(m: &Mig, table: &str, name: &str) -> DbColumn {
+    m.db()
+        .schema()
+        .column(table, name)
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"))
+        .unwrap_or_else(|| panic!("no column {name}"))
+}
+
+/// `VirtualColumn.take.<column>`, as text.
+async fn take(m: &Mig, column: &str) -> String {
+    raw::query::<(String,)>(&format!(
+        "SELECT CAST({column} AS TEXT) FROM virtual_columns ORDER BY id LIMIT 1"
+    ))
+    .one(m.db())
+    .await
+    .unwrap_or_else(|e| panic!("take: {e}"))
+    .0
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_virtual_column_with_full_inserts() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // `partial_inserts = false`: every writable column is named, the generated ones are not.
+    let made = VirtualColumn::new()
+        .name(Some("Rails".to_owned()))
+        .column1(None)
+        .create(m.db())
+        .await;
+    check_holds("L34", made.is_ok());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_virtual_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check(
+        "L48",
+        &column(&m, "virtual_columns", "upper_name")
+            .await
+            .generated
+            .is_some(),
+    );
+    check("L49", &take(&m, "upper_name").await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_stored_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    check(
+        "L54",
+        &column(&m, "virtual_columns", "name_length")
+            .await
+            .generated
+            .is_some(),
+    );
+    // `virtual_stored?` is asserted only on PostgreSQL 18 or later.
+    check(
+        "L56",
+        &take(&m, "name_length").await.parse::<i32>().unwrap_or(-1),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_change_table() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.change_table("virtual_columns", |t| {
+            t.string("lower_name").null().generated("LOWER(name)");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    check(
+        "L65",
+        &column(&m, "virtual_columns", "lower_name")
+            .await
+            .generated
+            .is_some(),
+    );
+    check("L67", &take(&m, "lower_name").await);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_non_persisted_column() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    // PostgreSQL before 18 has no VIRTUAL generated columns: the migration is refused.
+    let r = m
+        .apply(|s| {
+            s.change_table("virtual_columns", |t| {
+                t.string("invalid_definition")
+                    .null()
+                    .virtual_as("LOWER(name)");
+            });
+        })
+        .await;
+    check_err("L100", &r);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_virtual_column_does_not_deduplicate_with_regular_column(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("regular_columns", |t| {
+            t.id();
+            t.string("name").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create regular_columns: {e}"));
+    let virtual_col = column(&m, "virtual_columns", "upper_name").await;
+    let regular_col = column(&m, "regular_columns", "name").await;
+    check("L138", &virtual_col.generated.is_some());
+    // `assert_not_predicate regular_col, :virtual?`
+    check("L139", &regular_col.generated.is_none());
+    // `assert_not_equal regular_col, virtual_col` (opaque in the trace: a skip).
+    check("L140", &(regular_col != virtual_col));
+    // The regular column is not excluded from inserts.
+    let record = RegularColumn::new()
+        .name(Some("hello".to_owned()))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let record = record
+        .reload(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("reload: {e}"));
+    check("L145", &record.name);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_build_fixture_sql() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // `ActiveRecord::FixtureSet.create_fixtures(FIXTURES_ROOT, :virtual_columns).first`: the
+    // generated columns are left to the database.
+    let fixtures = loco_orm::fixtures::Fixtures::new()
+        .table_file::<VirtualColumn>(
+            loco_orm_conformance::oracle::root().join("tests/fixture_files/virtual_columns.yml"),
+        )
+        .unwrap();
+    fixtures.load(m.db()).await.unwrap();
+    check("L122", &(fixtures.labels::<VirtualColumn>().len() as i64));
+}

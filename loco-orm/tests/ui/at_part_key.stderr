@@ -1,0 +1,32 @@
+error[E0277]: the trait bound `post::id: loco_orm::write::Assignable` is not satisfied
+ --> tests/ui/at_part_key.rs:7:31
+  |
+7 |     let _ = Part::<Post>::new(Post::id, Id::<Post>::new(1));
+  |             ----------------- ^^^^^^^^ unsatisfied trait bound
+  |             |
+  |             required by a bound introduced by this call
+  |
+help: the trait `loco_orm::write::Assignable` is not implemented for `post::id`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+  = help: the following other types implement trait `loco_orm::write::Assignable`:
+            comment::author_id
+            comment::body
+            comment::post_id
+            post::body
+            post::created_at
+            post::published_at
+            post::title
+            post::updated_at
+          and $N others
+note: required by a bound in `loco_orm::Part::<M>::new`
+ --> src/query/compose.rs
+  |
+  |     pub fn new<C>(_column: C, value: impl Into<C::Type>) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         C: crate::model::Column<Model = M> + crate::write::Assignable,
+  |                                              ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Part::<M>::new`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,28 @@
+error[E0599]: the method `update` exists for struct `UpsertOn<Book, Setting, Single>`, but its trait bounds were not satisfied
+  --> tests/ui/sa_upsert_set_then_update.rs:17:10
+   |
+14 |       let _ = Book::upsert(Book::new().name("Perelandra").isbn("1974522598"))
+   |  _____________-
+15 | |         .on_conflict(Book::isbn)
+16 | |         .set(Book::name, "x")
+17 | |         .update(Book::name)
+   | |         -^^^^^^ method cannot be called on `UpsertOn<Book, Setting, Single>` due to unsatisfied trait bounds
+   | |_________|
+   |
+   |
+  ::: src/upsert.rs
+   |
+   |   pub struct Setting(());
+   |   ------------------ doesn't satisfy `Setting: loco_orm::upsert::CanCopy`
+...
+   |   pub struct UpsertOn<M, S, R> {
+   |   ---------------------------- doesn't satisfy `UpsertOn<Book, Setting, Single>: Model` or `_: RailsMethods`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Setting: loco_orm::upsert::CanCopy`
+           `UpsertOn<Book, Setting, Single>: Model`
+           which is required by `UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
+           `&UpsertOn<Book, Setting, Single>: Model`
+           which is required by `&UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`
+           `&mut UpsertOn<Book, Setting, Single>: Model`
+           which is required by `&mut UpsertOn<Book, Setting, Single>: loco_orm::model::hints::RailsMethods`

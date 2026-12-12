@@ -408,7 +408,13 @@ pub async fn fetch_identity(provider: &Provider, tokens: Tokens) -> Result<Ident
             .ok(),
         _ => None,
     };
-    normalize(provider, profile, emails.as_ref(), tokens, Utc::now())
+    normalize(
+        provider,
+        profile,
+        emails.as_ref(),
+        tokens,
+        crate::clock::now(),
+    )
 }
 
 fn text(value: &Value, keys: &[&str]) -> Option<String> {

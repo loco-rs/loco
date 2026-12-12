@@ -1,0 +1,16 @@
+error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, author::comments>`, but its trait bounds were not satisfied
+  --> tests/ui/sa_through_has_many_source_push.rs:29:44
+   |
+14 | #[model(table = "sa_posts")]
+   | ---------------------------- doesn't satisfy `post::comments: loco_orm::write::ThroughSource`
+...
+29 |     let _ = author.assoc(Author::comments).push(comment, db).await;
+   |                                            ^^^^ method cannot be called on `ThroughManyOf<'_, author::comments>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `post::comments: loco_orm::write::ThroughSource`
+note: the trait `loco_orm::write::ThroughSource` must be implemented
+  --> src/write/assoc.rs
+   |
+   | pub trait ThroughSource {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^

@@ -71,7 +71,7 @@ a **consuming transition on `impl ActiveModel`** that returns the new `Model`:
 ```rust
 impl ActiveModel {
     pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.email_verified_at = ActiveValue::Set(Some(Local::now().into()));
+        self.email_verified_at = ActiveValue::Set(Some(loco_rs::clock::now().into()));
         Ok(self.update(db).await?)
     }
 }
@@ -202,7 +202,8 @@ mode in agent-written Loco code.
 | a unique public id | the generated `pid` (`Uuid`) | your own id scheme |
 | paginate | `model::query::PaginationQuery` | manual `LIMIT`/`OFFSET` arithmetic |
 | validate | `Validatable` | `if` checks in a handler |
-| read a setting | `ctx.config` | `std::env::var` |
+| read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
+| the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
 
 Reinvention does not always show up in `Cargo.toml`. A hand-rolled retry loop
 adds no dependency and is still a P1 violation.
@@ -234,6 +235,10 @@ while the controller is 80 lines, the design is inverted.
 `Validatable` for field rules. `ActiveModelBehavior::before_save` to enforce them
 (`self.validate()?`) and to fill derived fields (`pid`, `api_key`). Do not
 duplicate a rule inline in a handler that the model already enforces.
+
+The shape of a request is checked at the edge instead: `Valid<Json<T>>` runs the
+params struct's `validator` rules before the handler body, and `ValidWith` adds
+rules that need the database (`recipes/endpoint.md`, "Validating input").
 
 ### P4 — Config, not environment
 
@@ -271,3 +276,26 @@ If you produce any of these, the code is not idiomatic Loco:
 8. Inline `if` validation duplicating a `Validatable` rule.
 9. Edits inside `src/models/_entities/`.
 10. `.unwrap()` / `.expect()` in a handler or worker.
+11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
+    `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.
+12. `ctx.config.settings::<T>()` in a handler → `Settings<T>` (parsed once,
+    validated in `after_context`).
+13. `ctx.shared_store.get::<T>().ok_or(..)` in a handler → `Service<T>`.
+14. A hand-rolled uniqueness or existence query in a handler
+    (`Entity::find().filter(..).count()` before an insert) → `Rules::unique` /
+    `Rules::exists` in a `ValidateWith` impl, extracted with `ValidWith`.
+15. A counter kept with `ctx.cache.get` then `insert` (loses updates when two
+    requests overlap) → `ctx.cache.increment` / `increment_with_expiry`. The
+    same goes for a "is someone already doing this" flag → `ctx.cache.lock`.
+16. `.await?.ok_or(Error::NotFound)?` or a local `not_found()` helper →
+    `.await.or_404()?` (`OrNotFound`, in the prelude).
+17. A hand-written `impl From<MyError> for loco_rs::Error` (usually via
+    `CustomError`) → `impl HttpError for MyError`, or
+    `#[derive(HttpError)]` with the `macros` feature.
+18. `format!("/posts/{}", id)` (or a URL typed into a template) for one of
+    your own routes → `path(posts::show, id)` in a handler,
+    `ctx.url_for(posts::show, id)` in a mailer or worker,
+    `{{ path(to='posts::show', id=post.id) }}` in a view. A renamed handler
+    then fails to compile instead of leaving a dead link. Goes with: routes
+    registered as `.add("/", get(list))` → `.get("/", list)`, so the route is
+    known by its handler.

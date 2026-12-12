@@ -1,0 +1,18 @@
+warning: unused imports: `QueryContext`, `QueryLogs`, `TagName`, and `Tag`
+ --> tests/ui/ql_param_wrong_type.rs:4:28
+  |
+4 | use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};
+  |                            ^^^^^^^^^^^^  ^^^^^^^^^  ^^^  ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> tests/ui/ql_param_wrong_type.rs:15:20
+   |
+15 |     cache.execute((1_i32,), db).await;
+   |                    ^^^^^ expected `String`, found `i32`
+   |
+help: try using a conversion method
+   |
+15 |     cache.execute((1_i32.to_string(),), db).await;
+   |                         ++++++++++++

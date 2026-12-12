@@ -11,6 +11,8 @@
 //! When you run `cargo loco doctor`, any initializers that implement the `check` method
 //! will have their health checks executed and displayed in the output.
 
+mod wiring;
+
 use colored::Colorize;
 use regex::Regex;
 use semver::Version;
@@ -108,6 +110,33 @@ pub enum Resource {
     Deps,
     PublishedLocoVersion,
     Initializer(String),
+    /// Hand-written code that exists but is never reached
+    /// (`cargo loco doctor --wiring`).
+    Wiring,
+    /// Which `.env*` files fed config rendering, and whether they are safe.
+    Dotenv,
+    /// Route conflicts (which stop the boot) and suspicious routes.
+    Routes,
+}
+
+/// The boot-time route check, without booting: every conflict the router
+/// would refuse, and the routes that are probably a mistake.
+#[must_use]
+pub fn check_routes<H: crate::app::Hooks>(app_context: &crate::app::AppContext) -> Check {
+    let entries = crate::boot::list_route_entries::<H>(app_context);
+    let report = crate::controller::route_table::check(&entries);
+    if !report.errors.is_empty() {
+        return Check {
+            status: CheckStatus::NotOk,
+            message: format!("routes: {} conflict(s)", report.errors.len()),
+            description: Some(report.error_message()),
+        };
+    }
+    Check {
+        status: CheckStatus::Ok,
+        message: format!("routes: {} routed, no conflicts", entries.len()),
+        description: (!report.warnings.is_empty()).then(|| report.warning_message()),
+    }
 }
 
 /// Represents the status of a resource check.
@@ -181,12 +210,12 @@ pub async fn run_all<H: crate::app::Hooks>(
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         [(
             Resource::Database,
             check_db(&app_context.config.database).await,
         )],
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_any_db))]
         [],
     );
 
@@ -205,6 +234,10 @@ pub async fn run_all<H: crate::app::Hooks>(
         }
     }
 
+    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
+    checks.insert(Resource::Routes, check_routes::<H>(app_context));
+
     if production {
         checks.insert(
             Resource::ProductionSafety,
@@ -220,6 +253,49 @@ pub async fn run_all<H: crate::app::Hooks>(
     }
 
     Ok(checks)
+}
+
+/// Finds code that exists but is never reached.
+///
+/// That is a file under `src/controllers`,
+/// `workers`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
+/// declare, and a worker, task or controller that the app's hooks
+/// ([`Hooks::connect_workers`](crate::app::Hooks::connect_workers),
+/// [`register_tasks`](crate::app::Hooks::register_tasks),
+/// [`routes`](crate::app::Hooks::routes)) never register. Each problem names
+/// the line to add. This is `cargo loco doctor --wiring`; it is not part of
+/// [`run_all`].
+///
+/// The hooks are called once to see what they register: workers against a
+/// queue with no provider, so nothing connects to Redis or the database.
+///
+/// `root` is the app directory (the one holding `src/`).
+///
+/// # Errors
+/// Reserved for failures that stop the checks from running at all; problems
+/// found in the app are returned as [`Check`]s.
+pub async fn check_wiring<H: crate::app::Hooks>(
+    ctx: &crate::app::AppContext,
+    root: &std::path::Path,
+) -> Result<Vec<Check>> {
+    wiring::check::<H>(ctx, root).await
+}
+
+/// Records, while `check_wiring` runs the app's hooks, that a worker was
+/// registered. Does nothing otherwise.
+pub(crate) fn record_worker(type_name: &str) {
+    wiring::record(|recorded| recorded.workers.push(type_name.to_string()));
+}
+
+/// Records that a task was registered. Does nothing outside `check_wiring`.
+pub(crate) fn record_task(type_name: &str) {
+    wiring::record(|recorded| recorded.tasks.push(type_name.to_string()));
+}
+
+/// Records the source file that built a [`Routes`](crate::controller::Routes).
+/// Does nothing outside `check_wiring`.
+pub(crate) fn record_routes_file(file: &str) {
+    wiring::record(|recorded| recorded.route_files.push(file.to_string()));
 }
 
 /// Flags configuration that is fine in development and harmful in production.
@@ -252,7 +328,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     {
         if config.database.dangerously_truncate {
             problems
@@ -307,6 +383,71 @@ pub fn check_production_safety(config: &Config) -> Check {
             description: Some(problems.join("\n   ")),
         }
     }
+}
+
+/// Reports which `.env*` files config rendering read, and warns when `.env`
+/// exists in production (it is skipped there unless `LOCO_DOTENV=1`) or is
+/// not listed in the app's `.gitignore`.
+///
+/// `dir` is the app directory (where `.env` and `.gitignore` live).
+#[must_use]
+pub fn check_dotenv(dir: &std::path::Path, production: bool) -> Check {
+    let loaded: Vec<String> = crate::env_vars::loaded()
+        .map(|dotenv| {
+            dotenv
+                .files()
+                .iter()
+                .map(|file| {
+                    file.file_name().map_or_else(
+                        || file.display().to_string(),
+                        |n| n.to_string_lossy().into(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut problems = Vec::new();
+    let dotenv_exists = dir.join(".env").is_file();
+    if dotenv_exists && production {
+        problems.push(
+            ".env exists, but production reads only the real environment (set LOCO_DOTENV=1 to \
+             read it anyway). Set these variables on the server instead."
+                .to_string(),
+        );
+    }
+    if dotenv_exists && !gitignores_dotenv(dir) {
+        problems.push(
+            ".env is not in .gitignore; it usually holds secrets. Add `.env` and \
+             `.env.*.local` to .gitignore."
+                .to_string(),
+        );
+    }
+
+    let message = if loaded.is_empty() {
+        ".env files: none loaded".to_string()
+    } else {
+        format!(".env files: loaded {}", loaded.join(", "))
+    };
+    Check {
+        status: if problems.is_empty() {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::NotConfigure
+        },
+        message,
+        description: (!problems.is_empty()).then(|| problems.join("\n   ")),
+    }
+}
+
+/// Whether the app's `.gitignore` has a line that ignores `.env`.
+fn gitignores_dotenv(dir: &std::path::Path) -> bool {
+    std::fs::read_to_string(dir.join(".gitignore")).is_ok_and(|content| {
+        content
+            .lines()
+            .map(str::trim)
+            .any(|line| matches!(line, ".env" | "/.env" | ".env*" | "/.env*" | "*.env"))
+    })
 }
 
 /// Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
@@ -373,6 +514,29 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
                 message: db_connection_failed.to_string(),
                 description: Some(err.to_string()),
             },
+        },
+        Err(err) => Check {
+            status: CheckStatus::NotOk,
+            message: db_connection_failed.to_string(),
+            description: Some(err.to_string()),
+        },
+    }
+}
+
+/// Checks the database connection.
+#[cfg(loco_orm_db)]
+pub async fn check_db(config: &crate::config::Database) -> Check {
+    let db_connection_failed = "DB connection: fails";
+    let db_connection_success = "DB connection: success";
+    let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
+        Ok(db) => db.ping().await.map_err(crate::Error::from),
+        Err(err) => Err(err),
+    };
+    match outcome {
+        Ok(()) => Check {
+            status: CheckStatus::Ok,
+            message: db_connection_success.to_string(),
+            description: None,
         },
         Err(err) => Check {
             status: CheckStatus::NotOk,
@@ -605,5 +769,45 @@ auth:
         let mut cfg = config("");
         cfg.auth = None;
         assert_eq!(check_production_safety(&cfg).status, CheckStatus::NotOk);
+    }
+
+    fn dotenv_dir(name: &str, gitignore: Option<&str>) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("loco-doctor-dotenv-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".env"), "A=1\n").unwrap();
+        match gitignore {
+            Some(content) => std::fs::write(dir.join(".gitignore"), content).unwrap(),
+            None => {
+                let _ = std::fs::remove_file(dir.join(".gitignore"));
+            }
+        }
+        dir
+    }
+
+    #[test]
+    fn dotenv_gitignored_in_development_is_ok() {
+        let dir = dotenv_dir("ok", Some("target/\n.env\n.env.*.local\n"));
+        let check = super::check_dotenv(&dir, false);
+        assert_eq!(check.status, CheckStatus::Ok, "{check}");
+    }
+
+    #[test]
+    fn dotenv_not_gitignored_warns() {
+        let dir = dotenv_dir("not-ignored", Some("target/\n"));
+        let check = super::check_dotenv(&dir, false);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check.description.unwrap_or_default().contains(".gitignore"));
+    }
+
+    #[test]
+    fn dotenv_in_production_warns() {
+        let dir = dotenv_dir("production", Some(".env\n"));
+        let check = super::check_dotenv(&dir, true);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check
+            .description
+            .unwrap_or_default()
+            .contains("LOCO_DOTENV"));
     }
 }

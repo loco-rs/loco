@@ -1,0 +1,333 @@
+{
+  "file": "test/cases/validations/absence_validation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/absence_validation_test.rb::AbsenceValidationTest#test_does_not_call_to_a_on_associations",
+      "class": "AbsenceValidationTest",
+      "name": "test_does_not_call_to_a_on_associations",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/absence_validation_test.rb::AbsenceValidationTest#test_has_many_marked_for_destruction",
+      "class": "AbsenceValidationTest",
+      "name": "test_has_many_marked_for_destruction",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/validations/absence_validation_test.rb::AbsenceValidationTest#test_has_one_marked_for_destruction",
+      "class": "AbsenceValidationTest",
+      "name": "test_has_one_marked_for_destruction",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/validations/absence_validation_test.rb::AbsenceValidationTest#test_non_association",
+      "class": "AbsenceValidationTest",
+      "name": "test_non_association",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/absence_validation_test.rb::AbsenceValidationTest#test_validates_absence_of_virtual_attribute_on_model",
+      "class": "AbsenceValidationTest",
+      "name": "test_validates_absence_of_virtual_attribute_on_model",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 63,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"interests\" (\"topic\") VALUES (?) RETURNING \"id\"",
+              "name": "Interest Create",
+              "binds": [
+                "Thought Leadering"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 63,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

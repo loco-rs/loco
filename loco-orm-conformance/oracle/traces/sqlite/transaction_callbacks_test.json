@@ -1,0 +1,5325 @@
+{
+  "file": "test/cases/transaction_callbacks_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbackOrderTest#test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined",
+      "class": "CallbackOrderTest",
+      "name": "test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined",
+      "line": 695,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 698,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            "prepend 2",
+            "prepend 1",
+            3,
+            4,
+            "save",
+            "create"
+          ],
+          "value": [
+            1,
+            2,
+            "prepend 2",
+            "prepend 1",
+            3,
+            4,
+            "save",
+            "create"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingTrue Create",
+              "binds": [
+                "2026-12-02 17:05:20.048000",
+                "2026-12-02 17:05:20.048000"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 703,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            "prepend 2",
+            "prepend 1",
+            3,
+            4,
+            "save",
+            "update"
+          ],
+          "value": [
+            1,
+            2,
+            "prepend 2",
+            "prepend 1",
+            3,
+            4,
+            "save",
+            "update"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 711,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "rollback1",
+            "rollback2"
+          ],
+          "value": [
+            "rollback1",
+            "rollback2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"approved\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingTrue Update",
+              "binds": [
+                0,
+                "2026-12-02 17:05:20.049236",
+                13
+              ]
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 715,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            "prepend 2",
+            "prepend 1",
+            3,
+            4,
+            "destroy"
+          ],
+          "value": [
+            1,
+            2,
+            "prepend 2",
+            "prepend 1",
+            3,
+            4,
+            "destroy"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingTrue Destroy",
+              "binds": [
+                13
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbackOrderTest#test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined",
+      "class": "CallbackOrderTest",
+      "name": "test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined",
+      "line": 718,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 721,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            "create",
+            "save",
+            4,
+            3,
+            "prepend 1",
+            "prepend 2"
+          ],
+          "value": [
+            1,
+            2,
+            "create",
+            "save",
+            4,
+            3,
+            "prepend 1",
+            "prepend 2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingFalse Create",
+              "binds": [
+                "2026-12-02 17:05:20.057875",
+                "2026-12-02 17:05:20.057875"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 726,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            "update",
+            "save",
+            4,
+            3,
+            "prepend 1",
+            "prepend 2"
+          ],
+          "value": [
+            1,
+            2,
+            "update",
+            "save",
+            4,
+            3,
+            "prepend 1",
+            "prepend 2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 734,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "rollback2",
+            "rollback1"
+          ],
+          "value": [
+            "rollback2",
+            "rollback1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"approved\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingFalse Update",
+              "binds": [
+                0,
+                "2026-12-02 17:05:20.059596",
+                14
+              ]
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 738,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            "destroy",
+            4,
+            3,
+            "prepend 1",
+            "prepend 2"
+          ],
+          "value": [
+            1,
+            2,
+            "destroy",
+            4,
+            3,
+            "prepend 1",
+            "prepend 2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbackOrderTest::TopicWithCallbacksWithSpecificOrderWithSettingFalse Destroy",
+              "binds": [
+                14
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnActionAndConditionTest#test_callback_on_action_with_condition",
+      "class": "CallbacksOnActionAndConditionTest",
+      "name": "test_callback_on_action_with_condition",
+      "line": 883,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 886,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "run_callback?"
+            },
+            {
+              "__sym": "create_or_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "run_callback?"
+            },
+            {
+              "__sym": "create_or_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnActionAndConditionTest::TopicWithCallbacksOnActionAndCondition Create",
+              "binds": [
+                "2026-12-02 17:05:19.766362",
+                "2026-12-02 17:05:19.766362"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 891,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "run_callback?"
+            },
+            {
+              "__sym": "create_or_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "run_callback?"
+            },
+            {
+              "__sym": "create_or_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 895,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnActionAndConditionTest::TopicWithCallbacksOnActionAndCondition Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_rollback_on_multiple_deletions",
+      "class": "CallbacksOnDestroyUpdateActionRaceTest",
+      "name": "test_rollback_on_multiple_deletions",
+      "line": 817,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 834,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "destroyed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                "2026-12-02 17:05:20.039822",
+                "2026-12-02 17:05:20.039822"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"type\" = ? AND \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Load",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                11,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"author_name\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Update",
+              "binds": [
+                "Test Author",
+                "2026-12-02 17:05:20.040825",
+                11
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"author_name\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Update",
+              "binds": [
+                "Test Author Clone",
+                "2026-12-02 17:05:20.041394",
+                11
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                11
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                11
+              ]
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 835,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "destroyed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 836,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "Test Author"
+          ],
+          "value": [
+            null,
+            "Test Author"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 837,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "Test Author Clone"
+          ],
+          "value": [
+            null,
+            "Test Author Clone"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 839,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rollback_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "rollback_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_trigger_on_update_where_row_was_deleted",
+      "class": "CallbacksOnDestroyUpdateActionRaceTest",
+      "name": "test_trigger_on_update_where_row_was_deleted",
+      "line": 842,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 855,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate Create",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate",
+                "2026-12-02 17:05:20.035223",
+                "2026-12-02 17:05:20.035223"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"type\" = ? AND \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate Load",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate",
+                9,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate Destroy",
+              "binds": [
+                9
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"author_name\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnUpdate Update",
+              "binds": [
+                "Test Author",
+                "2026-12-02 17:05:20.037344",
+                9
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_trigger_once_on_multiple_deletion_within_transaction",
+      "class": "CallbacksOnDestroyUpdateActionRaceTest",
+      "name": "test_trigger_once_on_multiple_deletion_within_transaction",
+      "line": 776,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 788,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                "2026-12-02 17:05:20.028800",
+                "2026-12-02 17:05:20.028800"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"type\" = ? AND \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Load",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                8,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                8
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                8
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_trigger_once_on_multiple_deletions",
+      "class": "CallbacksOnDestroyUpdateActionRaceTest",
+      "name": "test_trigger_once_on_multiple_deletions",
+      "line": 791,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 801,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                "2026-12-02 17:05:20.042861",
+                "2026-12-02 17:05:20.042861"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"type\" = ? AND \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Load",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                12,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                12
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                12
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnDestroyUpdateActionRaceTest#test_trigger_once_on_multiple_deletions_in_a_transaction",
+      "class": "CallbacksOnDestroyUpdateActionRaceTest",
+      "name": "test_trigger_once_on_multiple_deletions_in_a_transaction",
+      "line": 804,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 814,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Create",
+              "binds": [
+                "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy",
+                "2026-12-02 17:05:20.038354",
+                "2026-12-02 17:05:20.038354"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnDestroyUpdateActionRaceTest::TopicWithCallbacksOnDestroy Destroy",
+              "binds": [
+                10
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleActionsTest#test_after_commit_on_multiple_actions",
+      "class": "CallbacksOnMultipleActionsTest",
+      "name": "test_after_commit_on_multiple_actions",
+      "line": 614,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 617,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_and_update"
+            },
+            {
+              "__sym": "create_and_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "create_and_update"
+            },
+            {
+              "__sym": "create_and_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Create",
+              "binds": [
+                "2026-12-02 17:05:19.782537",
+                "2026-12-02 17:05:19.782537"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 622,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "update_and_destroy"
+            },
+            {
+              "__sym": "create_and_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "update_and_destroy"
+            },
+            {
+              "__sym": "create_and_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 626,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "update_and_destroy"
+            },
+            {
+              "__sym": "create_and_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "update_and_destroy"
+            },
+            {
+              "__sym": "create_and_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleActionsTest#test_before_commit_actions",
+      "class": "CallbacksOnMultipleActionsTest",
+      "name": "test_before_commit_actions",
+      "line": 629,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 634,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "before_commit"
+            },
+            {
+              "__sym": "create_and_update"
+            },
+            {
+              "__sym": "create_and_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "before_commit"
+            },
+            {
+              "__sym": "create_and_update"
+            },
+            {
+              "__sym": "create_and_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Create",
+              "binds": [
+                "2026-12-02 17:05:19.788088",
+                "2026-12-02 17:05:19.788088"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleActionsTest#test_before_commit_update_in_same_transaction",
+      "class": "CallbacksOnMultipleActionsTest",
+      "name": "test_before_commit_update_in_same_transaction",
+      "line": 637,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 642,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "before commit title",
+          "value": "before commit title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Create",
+              "binds": [
+                "2026-12-02 17:05:19.784979",
+                "2026-12-02 17:05:19.784979"
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Update",
+              "binds": [
+                "before commit title",
+                "2026-12-02 17:05:19.785747",
+                3
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 643,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "before commit title",
+          "value": "before commit title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleActionsTest::TopicWithCallbacksOnMultipleActions Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration",
+      "line": 929,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 938,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 930,
+          "expected": [
+            "Created (title = \"A\")"
+          ],
+          "value": [
+            "Created (title = \"A\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "A",
+                "2026-12-02 17:05:19.856097",
+                "2026-12-02 17:05:19.856097"
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "B",
+                "2026-12-02 17:05:19.857621",
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction",
+      "line": 916,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 925,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 917,
+          "expected": [
+            "Created (title = \"B\")"
+          ],
+          "value": [
+            "Created (title = \"B\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "A",
+                "2026-12-02 17:05:19.847167",
+                "2026-12-02 17:05:19.847167"
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "B",
+                "2026-12-02 17:05:19.848743",
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance",
+      "line": 970,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 980,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 971,
+          "expected": [
+            "Destroyed (title = \"two\")"
+          ],
+          "value": [
+            "Destroyed (title = \"two\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "one",
+                "2026-12-02 17:05:19.833739",
+                "2026-12-02 17:05:19.833739"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "two",
+                "2026-12-02 17:05:19.843489",
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Destroy",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction",
+      "line": 998,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1008,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 999,
+          "expected": [
+            "Destroyed (title = \"one\")"
+          ],
+          "value": [
+            "Destroyed (title = \"one\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "one",
+                "2026-12-02 17:05:19.863610",
+                "2026-12-02 17:05:19.863610"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Destroy",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "two",
+                "2026-12-02 17:05:19.865718",
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration",
+      "line": 1012,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1022,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 1013,
+          "expected": [
+            "Destroyed (title = \"one\")"
+          ],
+          "value": [
+            "Destroyed (title = \"one\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "one",
+                "2026-12-02 17:05:19.859643",
+                "2026-12-02 17:05:19.859643"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Destroy",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "two",
+                "2026-12-02 17:05:19.861922",
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration",
+      "line": 956,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 966,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 957,
+          "expected": [
+            "Updated (title = \"two\")"
+          ],
+          "value": [
+            "Updated (title = \"two\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "one",
+                "2026-12-02 17:05:19.867602",
+                "2026-12-02 17:05:19.867602"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "two",
+                "2026-12-02 17:05:19.869333",
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "three",
+                "2026-12-02 17:05:19.870616",
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration",
+      "line": 984,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 994,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 985,
+          "expected": [
+            "Updated (title = \"two\")"
+          ],
+          "value": [
+            "Updated (title = \"two\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "one",
+                "2026-12-02 17:05:19.851092",
+                "2026-12-02 17:05:19.851092"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "two",
+                "2026-12-02 17:05:19.852846",
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Destroy",
+              "binds": [
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::CallbacksOnMultipleInstancesInATransactionTest#test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction",
+      "class": "CallbacksOnMultipleInstancesInATransactionTest",
+      "name": "test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction",
+      "line": 942,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 952,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 943,
+          "expected": [
+            "Updated (title = \"three\")"
+          ],
+          "value": [
+            "Updated (title = \"three\")"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Create",
+              "binds": [
+                "one",
+                "2026-12-02 17:05:19.805210",
+                "2026-12-02 17:05:19.805210"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "two",
+                "2026-12-02 17:05:19.819931",
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Load",
+              "binds": [
+                5,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "CallbacksOnMultipleInstancesInATransactionTest::TopicWithTitleHistory Update",
+              "binds": [
+                "three",
+                "2026-12-02 17:05:19.823702",
+                5
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::SetCallbackTest#test_set_callback_with_on",
+      "class": "SetCallbackTest",
+      "name": "test_set_callback_with_on",
+      "line": 1069,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 1071,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "SetCallbackTest::TopicWithCallbacksOnUpdate",
+                "2026-12-02 17:05:19.883794",
+                "2026-12-02 17:05:19.883794"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1075,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Update",
+              "binds": [
+                "Updated topic 1",
+                "2026-12-02 17:05:19.884976",
+                5
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1080,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Update",
+              "binds": [
+                "Updated topic 2",
+                "2026-12-02 17:05:19.885848",
+                5
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 1087,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            },
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            },
+            {
+              "__sym": "after_commit_on_update_2"
+            },
+            {
+              "__sym": "after_commit_on_update_1"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"type\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "SetCallbackTest::TopicWithCallbacksOnUpdate",
+                "2026-12-02 17:05:19.886743",
+                "2026-12-02 17:05:19.886743"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "SetCallbackTest::TopicWithCallbacksOnUpdate Update",
+              "binds": [
+                "Updated topic 3",
+                "2026-12-02 17:05:19.887532",
+                6
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionAfterCommitCallbacksWithOptimisticLockingTest#test_after_commit_callbacks_with_optimistic_locking",
+      "class": "TransactionAfterCommitCallbacksWithOptimisticLockingTest",
+      "name": "test_after_commit_callbacks_with_optimistic_locking",
+      "line": 581,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 586,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_create"
+            },
+            {
+              "__sym": "commit_on_update"
+            },
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_create"
+            },
+            {
+              "__sym": "commit_on_update"
+            },
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"people\" (\"first_name\", \"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionAfterCommitCallbacksWithOptimisticLockingTest::PersonWithCallbacks Create",
+              "binds": [
+                "first name",
+                "2026-12-02 17:05:19.895393",
+                "2026-12-02 17:05:19.895393",
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"people\" SET \"first_name\" = ?, \"updated_at\" = ?, \"lock_version\" = ? WHERE \"people\".\"id\" = ? AND \"people\".\"lock_version\" = ?",
+              "name": "TransactionAfterCommitCallbacksWithOptimisticLockingTest::PersonWithCallbacks Update",
+              "binds": [
+                "another name",
+                "2026-12-02 17:05:19.896386",
+                1,
+                1,
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"people\" WHERE \"people\".\"id\" = ? AND \"people\".\"lock_version\" = ?",
+              "name": "TransactionAfterCommitCallbacksWithOptimisticLockingTest::PersonWithCallbacks Destroy",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded",
+      "line": 418,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 428,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:19.997782', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:19.997782', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874'), (2, 'chew', 2, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:19.997874', '2026-12-02 17:05:19.997874');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.997919', '2026-12-02 17:05:19.997919')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3392571f58> Create",
+              "binds": [
+                "foo",
+                "2026-12-02 17:05:20.004143",
+                "2026-12-02 17:05:20.004143"
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": 7,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_commit_callback_should_not_swallow_errors",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_commit_callback_should_not_swallow_errors",
+      "line": 378,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "boom"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_commit_callback_when_raise_should_not_restore_state",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_commit_callback_when_raise_should_not_restore_state",
+      "line": 387,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 396,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "at": 394,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.964843",
+                "2026-12-02 17:05:19.964843"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 398,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "at": 394,
+          "value": 8,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.965419",
+                "2026-12-02 17:05:19.965419"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 402,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": 7,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": 8,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "TransactionCallbacksTest::TopicWithCallbacks",
+            "attributes": {
+              "id": 7,
+              "title": null,
+              "author_name": null,
+              "author_email_address": null,
+              "written_on": null,
+              "bonus_time": null,
+              "last_read": null,
+              "content": null,
+              "important": null,
+              "binary_content": null,
+              "approved": true,
+              "replies_count": 0,
+              "unique_replies_count": 0,
+              "parent_id": null,
+              "parent_title": null,
+              "type": null,
+              "group": null,
+              "created_at": "2026-12-02T17:05:19.964843Z",
+              "updated_at": "2026-12-02T17:05:19.964843Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                7,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.id",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_commit_callbacks_should_validate_on_condition",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_commit_callbacks_should_validate_on_condition",
+      "line": 463,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 464,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":on conditions for after_commit and after_rollback callbacks have to be one of [:create, :destroy, :update]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 465,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":on conditions for after_commit and after_rollback callbacks have to be one of [:create, :destroy, :update]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 466,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": ":on conditions for after_commit and after_rollback callbacks have to be one of \\[:create, :destroy, :update\\]"
+          },
+          "value": ":on conditions for after_commit and after_rollback callbacks have to be one of [:create, :destroy, :update]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_commit_chain_not_called_on_errors",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_commit_chain_not_called_on_errors",
+      "line": 469,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 486,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.961007",
+                "2026-12-02 17:05:19.961007"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.962205",
+                "2026-12-02 17:05:19.962205"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.962874",
+                "2026-12-02 17:05:19.962874"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_commit_does_not_mutate_the_if_options_array",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_commit_does_not_mutate_the_if_options_array",
+      "line": 545,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 554,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise",
+      "line": 407,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 410,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": null
+              }
+            ]
+          },
+          "value": {
+            "__exception": null,
+            "message": "#<Class:0x00007f33924f3e00>"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_rollback_callback_when_raise_should_restore_state",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_rollback_callback_when_raise_should_restore_state",
+      "line": 435,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 446,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "at": 444,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.985201",
+                "2026-12-02 17:05:19.985201"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 448,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "at": 444,
+          "value": 8,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "2026-12-02 17:05:19.985906",
+                "2026-12-02 17:05:19.985906"
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 453,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 454,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_after_rollback_callbacks_should_validate_on_condition",
+      "class": "TransactionCallbacksTest",
+      "name": "test_after_rollback_callbacks_should_validate_on_condition",
+      "line": 457,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 458,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":on conditions for after_commit and after_rollback callbacks have to be one of [:create, :destroy, :update]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 459,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":on conditions for after_commit and after_rollback callbacks have to be one of [:create, :destroy, :update]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 460,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": ":on conditions for after_commit and after_rollback callbacks have to be one of \\[:create, :destroy, :update\\]"
+          },
+          "value": ":on conditions for after_commit and after_rollback callbacks have to be one of [:create, :destroy, :update]",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_before_commit_exception_should_pop_transaction_stack",
+      "class": "TransactionCallbacksTest",
+      "name": "test_before_commit_exception_should_pop_transaction_stack",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 105,
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::RealTransaction"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::RealTransaction"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_call_after_commit_after_transaction_commits",
+      "class": "TransactionCallbacksTest",
+      "name": "test_call_after_commit_after_transaction_commits",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_call_after_rollback_after_transaction_rollsback",
+      "class": "TransactionCallbacksTest",
+      "name": "test_call_after_rollback_after_transaction_rollsback",
+      "line": 254,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_call_after_rollback_when_commit_fails",
+      "class": "TransactionCallbacksTest",
+      "name": "test_call_after_rollback_when_commit_fails",
+      "line": 311,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": ""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_dont_call_after_commit_on_destroy_based_on_previous_transaction",
+      "class": "TransactionCallbacksTest",
+      "name": "test_dont_call_after_commit_on_destroy_based_on_previous_transaction",
+      "line": 157,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "2026-12-02 17:05:19.983141",
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_dont_call_after_commit_on_update_based_on_previous_transaction",
+      "class": "TransactionCallbacksTest",
+      "name": "test_dont_call_after_commit_on_update_based_on_previous_transaction",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 141,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:20.008540', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:20.008540', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617'), (2, 'chew', 2, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:20.008617', '2026-12-02 17:05:20.008617');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:20.012818', '2026-12-02 17:05:20.012818')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record",
+      "line": 121,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_create_after_transaction_commits_for_new_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_create_after_transaction_commits_for_new_record",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_create"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_create"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "2026-12-02 17:05:19.979957",
+                "2026-12-02 17:05:19.979957"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_create_after_transaction_commits_for_new_record_if_create_succeeds_creating_through_association",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_create_after_transaction_commits_for_new_record_if_create_succeeds_creating_through_association",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "2026-12-02 17:05:19.922027",
+                "2026-12-02 17:05:19.922027"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_create_and_doesnt_leaky",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_create_and_doesnt_leaky",
+      "line": 224,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_create"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_create"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"content\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::ReplyWithCallbacks Create",
+              "binds": [
+                "foo",
+                "2026-12-02 17:05:19.977231",
+                "2026-12-02 17:05:19.977231"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"content\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::ReplyWithCallbacks Update",
+              "binds": [
+                "bar",
+                "2026-12-02 17:05:19.978215",
+                7
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_destroy_after_transaction_commits_for_destroyed_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_destroy_after_transaction_commits_for_destroyed_record",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "2026-12-02 17:05:19.935396",
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_save"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_save"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "2026-12-02 17:05:19.972840",
+                "2026-12-02 17:05:19.972840"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_save"
+            },
+            {
+              "__sym": "after_save"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_save"
+            },
+            {
+              "__sym": "after_save"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "Another topic",
+                "2026-12-02 17:05:19.973625",
+                7
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_top_level_transactions",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_top_level_transactions",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 249,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "at": 245,
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "2026-12-02 17:05:19.937413",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch",
+      "line": 234,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "2026-12-02 17:05:19.955105",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record",
+      "line": 299,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 308,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rollback_on_create"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "rollback_on_create"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "2026-12-02 17:05:19.941182",
+                "2026-12-02 17:05:19.941182"
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record",
+      "line": 288,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rollback_on_destroy"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "rollback_on_destroy"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "2026-12-02 17:05:19.943433",
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"topics\" WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint",
+      "line": 329,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 349,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 350,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 351,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 374,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 375,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record",
+      "line": 266,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rollback_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "rollback_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"topics\";\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:19.899639', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:19.899639', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451'), (2, 'chew', 2, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:19.900451', '2026-12-02 17:05:19.900451');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:05:19.901048', '2026-12-02 17:05:19.901048')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch",
+      "class": "TransactionCallbacksTest",
+      "name": "test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch",
+      "line": 277,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rollback_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "rollback_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Update",
+              "binds": [
+                "2026-12-02 17:05:19.975154",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_save_in_after_create_commit_wont_invoke_extra_after_create_commit",
+      "class": "TransactionCallbacksTest",
+      "name": "test_save_in_after_create_commit_wont_invoke_extra_after_create_commit",
+      "line": 215,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 221,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "commit_on_create"
+            },
+            {
+              "__sym": "commit_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "commit_on_create"
+            },
+            {
+              "__sym": "commit_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Create",
+              "binds": [
+                "New topic",
+                "2026-12-02",
+                "2026-12-02 17:05:19.971030",
+                "2026-12-02 17:05:19.971030"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object",
+      "class": "TransactionCallbacksTest",
+      "name": "test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object",
+      "line": 489,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 501,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" ORDER BY \"pets\".\"pet_id\" ASC LIMIT ?",
+              "name": "Pet Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "Fluffy the Third",
+                "2026-12-02 17:05:19.951495",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:19.952255",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_saving_two_records_that_override_object_id_should_run_after_commit_callbacks_for_both",
+      "class": "TransactionCallbacksTest",
+      "name": "test_saving_two_records_that_override_object_id_should_run_after_commit_callbacks_for_both",
+      "line": 504,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 520,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3392e8e118> Create",
+              "binds": [
+                "2026-12-02 17:05:19.916147",
+                "2026-12-02 17:05:19.916147"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3392e8e118> Create",
+              "binds": [
+                "2026-12-02 17:05:19.917101",
+                "2026-12-02 17:05:19.917101"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 521,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_commit"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/transaction_callbacks_test.rb::TransactionCallbacksTest#test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both",
+      "class": "TransactionCallbacksTest",
+      "name": "test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both",
+      "line": 524,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 541,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "TransactionCallbacksTest::TopicWithCallbacks Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3392534ba8> Create",
+              "binds": [
+                "2026-12-02 17:05:19.991737",
+                "2026-12-02 17:05:19.991737"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f3392534ba8> Create",
+              "binds": [
+                "2026-12-02 17:05:19.992544",
+                "2026-12-02 17:05:19.992544"
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 542,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "after_rollback"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

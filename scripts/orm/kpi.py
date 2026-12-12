@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""Compute the KPIs (research/orm-eval/KPIS.md) from recorded outputs.
+
+Joins the manifest with libtest output (pass/fail is never stored in the
+manifest, PLAN §5.2) and reads the other result files listed below. Writes
+state/KPI.md and appends one line to state/kpi-history.jsonl. Anything with no
+data is reported as "not yet measured", never guessed.
+
+Inputs (all optional; missing ones make their KPI "not yet measured"):
+  <verify>/tests-<suite>-<dialect>[-<variant>].txt  libtest output (KPIs 1, 2)
+  <verify>/perturb.txt       libtest output under ORACLE_PERTURB=1 (KPI 4)
+  <verify>/oracle-*.jsonl    ORACLE_REPORT of each conformance run: skip-only tests do not pass
+  <verify>/trybuild.txt      trybuild output (KPI 5)
+  <verify>/banned.txt, api_scan.json, layers.txt   (KPI 6)
+  <verify>/features.json, guide_cov.json, doctests.txt (KPI 7)
+  <verify>/summary.json      keys: mutation{caught,total} (8), repeat_identical (10),
+                             end_state{sea_orm_crates,migration_crate,loco_rs_sqlite,loco_rs_postgres} (11)
+  state/na-audit.json        {sampled, disagreements} (KPI 3)
+  state/eval.json            {tasks, compile_first_try, pass_after_repair} (KPI 9)
+  state/ratchet.json         written by ratchet.py (KPI 10)
+  state/maturity/coverage.json (KPI 12, coverage.py); curve.jsonl (KPI 16, curve.py)
+  <verify>/bench.json        loco-orm-bench --out (KPI 17, D136); <verify>/compile-time.json
+                             loco-orm-bench/compile_time.py --out (KPI 17, optional)
+  state/maturity/round-N/summary.json  {corpus_apps, corpus_apps_agree, corpus_unexplained,
+                             qgen_unexplained, faults_total, faults_passed} (KPIs 13-15)
+
+  kpi.py [--verify DIR] [--date YYYY-MM-DD] [--no-history]
+  kpi.py --self-test
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import curve  # noqa: E402
+import ormlib as O  # noqa: E402
+
+NYM = "not yet measured"
+TRYBUILD_RE = re.compile(r"^test (\S+\.rs)(?: \[[^\]]*\])? \.\.\. (\w+)")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+DOCTEST_RE = re.compile(r"^test (\S+) - (\S+) \(line \d+\) \.\.\. (ok|FAILED|ignored)")
+
+
+def pct(n, d):
+    return None if not d else 100.0 * n / d
+
+
+def fmt(p):
+    return "–" if p is None else f"{p:.1f}%"
+
+
+def verdict(parts):
+    """parts: list of True (met) / False (not met) / None (not measured)."""
+    if any(p is False for p in parts):
+        return "not met"
+    if any(p is None for p in parts) or not parts:
+        return NYM
+    return "met"
+
+
+def area_stats(rows, results):
+    """Per area: counts by status and passes per dialect over applicable rows."""
+    st = {}
+    for r in rows:
+        s = st.setdefault(r["area"], {"total": 0, "untriaged": 0, "na": 0, "port": 0, "compile-fail": 0,
+                                       "deferred": 0, "raw": 0, "pass": {}, "applicable": {}})
+        s["total"] += 1
+        kind = (O.parse_status(r["status"]) or ("untriaged",))[0]
+        s[kind] += 1
+        if kind not in ("port", "compile-fail"):
+            continue
+        s["raw"] += bool(r.get("raw"))
+        for d in r.get("dialects") or O.DIALECTS:
+            s["applicable"][d] = s["applicable"].get(d, 0) + 1
+            if O.passed_on(r["id"], results.get(d, [])):
+                s["pass"][d] = s["pass"].get(d, 0) + 1
+    return st
+
+
+def merge(stats, areas):
+    out = {"total": 0, "untriaged": 0, "na": 0, "port": 0, "compile-fail": 0, "raw": 0, "pass": {}, "applicable": {}}
+    for a in areas:
+        s = stats.get(a)
+        if not s:
+            continue
+        for k in ("total", "untriaged", "na", "port", "compile-fail", "raw"):
+            out[k] += s[k]
+        for k in ("pass", "applicable"):
+            for d, n in s[k].items():
+                out[k][d] = out[k].get(d, 0) + n
+    return out
+
+
+def conformance_kpi(s, results, targets):
+    triaged = pct(s["total"] - s["untriaged"], s["total"])
+    parts, text = [None if triaged is None else triaged >= 100.0], [f"triaged {fmt(triaged)}"]
+    for d, t in targets.items():
+        if not results.get(d) or not s["applicable"].get(d):
+            text.append(f"{d} {NYM}")
+            parts.append(None)
+            continue
+        p = pct(s["pass"].get(d, 0), s["applicable"][d])
+        text.append(f"{d} {s['pass'].get(d, 0)}/{s['applicable'][d]} ({fmt(p)})")
+        parts.append(p >= t)
+    return text, parts
+
+
+def kpi_rows(rows, vdir, state):
+    results = O.load_results(vdir, suite="conformance")
+    stats = area_stats(rows, results)
+    v = lambda f: os.path.join(vdir, f) if vdir else None  # noqa: E731
+    summary = O.read_json(v("summary.json"), {}) or {}
+    ids = {r["id"] for r in rows}
+    out = {}
+
+    # 1. Arel
+    s = merge(stats, ["arel"])
+    text, parts = conformance_kpi(s, results, {"sqlite": 100.0, "postgres": 100.0})
+    ported = s["port"] + s["compile-fail"]
+    raw = pct(s["raw"], ported)
+    text.append(f"raw SQL {fmt(raw)}" if ported else f"raw SQL {NYM}")
+    parts.append(None if raw is None else raw <= 10.0)
+    out[1] = ("; ".join(text), verdict(parts))
+
+    # 2. ActiveRecord, in scope
+    ar = [r["area"] for r in rows if r["scope"] == "in" and r["area"] != "arel"]
+    s = merge(stats, sorted(set(ar)))
+    text, parts = conformance_kpi(s, results, {"sqlite": 98.0, "postgres": 98.0})
+    out[2] = (f"{s['total']} rows; " + "; ".join(text), verdict(parts))
+
+    # 3. n/a audit
+    a = O.read_json(os.path.join(state, "na-audit.json"))
+    if a and a.get("sampled"):
+        p = pct(a["disagreements"], a["sampled"])
+        out[3] = (f"{a['disagreements']}/{a['sampled']} disagree ({fmt(p)})", verdict([p <= 5.0]))
+    else:
+        out[3] = (NYM, NYM)
+
+    # 4. hollow tests under perturbation
+    if v("perturb.txt") and os.path.exists(v("perturb.txt")):
+        res = O.parse_libtest(v("perturb.txt"))
+        skipped = O.oracle_skips(v("oracle-perturb.jsonl"))  # skip-only tests check nothing to corrupt
+        # Only ported rows read the oracle; compile-fail probes (and the probes of na rows) never do,
+        # so perturbing it cannot fail them (D211). KPI 4 is about the ported tests.
+        ported = {r["id"] for r in rows if (O.parse_status(r["status"]) or ("",))[0] == "port"}
+        live = {n for n in res if n in ported}
+        hollow = sorted(n for n in live if res[n] == "ok" and n not in skipped)
+        out[4] = (f"{len(hollow)} of {len(live)} still pass", verdict([not hollow]))
+    else:
+        out[4] = (NYM, NYM)
+
+    # 5. compile-fail cases
+    # trybuild output: a dedicated trybuild.txt, else the ui test inside the sqlite libtest log
+    tb = next((v(f) for f in ("trybuild.txt", "tests-loco-orm-sqlite.txt") if v(f) and os.path.exists(v(f))), None)
+    if tb:
+        cases = {}
+        text = ANSI_RE.sub("", open(tb, encoding="utf-8", errors="replace").read())
+        # libtest's "running for over 60 seconds" notice splits a case's line; rejoin it
+        text = re.sub(r"test \S+ has been running for over \d+ seconds\n", "", text)
+        for line in text.splitlines():
+            m = TRYBUILD_RE.match(line)
+            if m:
+                cases[m.group(1)] = m.group(2)
+        ok = sum(r == "ok" for r in cases.values())
+        out[5] = (f"{ok}/{len(cases)} rejected as expected", verdict([len(cases) >= 40 and ok == len(cases)]))
+    else:
+        out[5] = (NYM, NYM)
+
+    # 6. Ruby idioms / runtime typing
+    parts, text = [], []
+    for name, f, count in (("banned", "banned.txt", lambda p: sum(1 for l in open(p) if l.strip())),
+                           ("layers", "layers.txt", lambda p: sum(1 for l in open(p) if l.strip() and l.strip() != "layers: ok")),
+                           ("api scan", "api_scan.json", lambda p: len(O.read_json(p).get("violations", [])))):
+        if v(f) and os.path.exists(v(f)):
+            n = count(v(f))
+            text.append(f"{name} {n} hits")
+            parts.append(n == 0)
+        else:
+            text.append(f"{name} {NYM}")
+            parts.append(None)
+    out[6] = ("; ".join(text), verdict(parts))
+
+    # 7. features and guide
+    feat, gc = O.read_json(v("features.json")), O.read_json(v("guide_cov.json"))
+    parts, text = [], []
+    if feat:
+        text.append(f"features {feat['complete']}/{feat['total']}")
+        parts.append(feat["complete"] == feat["total"] == 33)
+    else:
+        text.append(f"features {NYM}")
+        parts.append(None)
+    if gc:
+        text.append(f"guide sections {gc['mapped']}/{gc['headings']}")
+        parts.append(gc["mapped"] == gc["headings"] and gc["headings"] > 0 and not gc.get("errors"))
+    else:
+        text.append(f"guide sections {NYM}")
+        parts.append(None)
+    if v("doctests.txt") and os.path.exists(v("doctests.txt")):
+        dt = [m.group(3) for m in map(DOCTEST_RE.match, open(v("doctests.txt"))) if m and "guide" in m.group(2)]
+        text.append(f"guide examples {dt.count('ok')}/{len(dt)}")
+        parts.append(bool(dt) and dt.count("ok") == len(dt))
+    else:
+        text.append(f"guide examples {NYM}")
+        parts.append(None)
+    out[7] = ("; ".join(text), verdict(parts))
+
+    # 8. mutation score
+    m = summary.get("mutation")
+    if m and m.get("total"):
+        p = pct(m["caught"], m["total"])
+        out[8] = (f"{m['caught']}/{m['total']} caught ({fmt(p)}; gate ≥80%, final ≥90%)", verdict([p >= 90.0]))
+    else:
+        out[8] = (NYM, NYM)
+
+    # 9. fresh-agent eval
+    e = O.read_json(os.path.join(state, "eval.json"))
+    if e and e.get("tasks"):
+        c, r = pct(e["compile_first_try"], e["tasks"]), pct(e["pass_after_repair"], e["tasks"])
+        out[9] = (f"compile first try {fmt(c)}; pass after one repair {fmt(r)}", verdict([c >= 70.0, r >= 90.0]))
+    else:
+        out[9] = (NYM, NYM)
+
+    # 10. stable and ratcheted
+    rat = O.read_json(os.path.join(state, "ratchet.json"))
+    rep = summary.get("repeat_identical")
+    text = [f"3x repeat {NYM if rep is None else ('identical' if rep else 'differs')}",
+            f"ratchet {NYM if rat is None else ('ok' if rat.get('ok') else 'FAILED')}"]
+    out[10] = ("; ".join(text), verdict([rep, None if rat is None else bool(rat.get("ok"))]))
+
+    # 11. end state
+    es = summary.get("end_state")
+    if es:
+        parts = [es.get("sea_orm_crates") == 0, es.get("migration_crate") is False,
+                 es.get("loco_rs_sqlite"), es.get("loco_rs_postgres")]
+        out[11] = (f"sea-orm crates {es.get('sea_orm_crates')}; migration crate {es.get('migration_crate')}; "
+                   f"loco-rs sqlite {es.get('loco_rs_sqlite')}, postgres {es.get('loco_rs_postgres')}", verdict(parts))
+    else:
+        out[11] = (NYM, NYM)
+
+    # 12. maturity coverage
+    cov = O.read_json(os.path.join(state, "maturity", "coverage.json"))
+    if cov:
+        lv = cov["levels"]
+        text = [f"{k}-way {lv[k]['covered']}/{lv[k]['applicable']} ({fmt(pct(lv[k]['covered'], lv[k]['applicable']))})"
+                for k in ("1", "2", "3") if k in lv]
+        parts = [lv[k]["covered"] == lv[k]["applicable"] for k in ("1", "2") if k in lv]
+        out[12] = (f"taxonomy v{cov.get('taxonomy_version')}: " + "; ".join(text), verdict(parts or [None]))
+    else:
+        out[12] = (NYM, NYM)
+
+    # 13-15. latest maturity round summaries
+    rounds = round_summaries(state)
+    last = rounds[-1] if rounds else None
+    if last and "corpus_apps" in last:
+        out[13] = (f"{last['corpus_apps_agree']}/{last['corpus_apps']} apps agree; {last.get('corpus_unexplained', 0)} unexplained",
+                   verdict([last["corpus_apps"] == 12 and last["corpus_apps_agree"] == 12 and not last.get("corpus_unexplained")]))
+    else:
+        out[13] = (NYM, NYM)
+    q = [r.get("qgen_unexplained") for r in rounds[-3:] if "qgen_unexplained" in r]
+    if q:
+        out[14] = (f"unexplained per round (last {len(q)}): {q}", verdict([len(q) == 3 and not any(q)] if len(q) == 3 or any(q) else [None]))
+    else:
+        out[14] = (NYM, NYM)
+    if last and last.get("faults_total"):
+        out[15] = (f"{last['faults_passed']}/{last['faults_total']} scenarios pass",
+                   verdict([last["faults_passed"] == last["faults_total"]]))
+    else:
+        out[15] = (NYM, NYM)
+
+    # 16. maturity curve
+    lines = O.read_jsonl(os.path.join(state, "maturity", "curve.jsonl"))
+    if lines:
+        st = curve.stop_status(lines)
+        out[16] = (st["text"], "met" if st["stop"] else "not met")
+    else:
+        out[16] = (NYM, NYM)
+    out[17] = bench_kpi(v("bench.json"), v("compile-time.json"))
+    return out, stats
+
+
+BENCH_OPS = [("b1_find_by_pk", "b1"), ("b2_list_100", "b2"), ("b3_insert", "b3"),
+             ("b4_update_one_column", "b4"), ("b5_eager_100x10", "b5")]
+
+
+def bench_kpi(bench_path, compile_path):
+    """KPI 17 (D136): loco-orm's time per operation as a multiple of raw sqlx's. Measured, no target yet."""
+    b = O.read_json(bench_path) if bench_path else None
+    if b and not b.get("results") and b.get("ratio"):
+        # loco-orm-bench/run.sh's summary (D226, D232): ratios already taken, compile time inline.
+        text = [f"{dialect} loco-orm/sqlx: " + ", ".join(f"{short} {r[k]:.2f}x" for k, short in BENCH_OPS if r.get(k))
+                for dialect, r in sorted(b["ratio"].items()) if r]
+        if not text:
+            return (NYM, NYM)
+        if b.get("compile_time_s") is not None:
+            text.append(f"clean build of 30 models {b['compile_time_s']:.1f}s")
+        return ("; ".join(text), "measured")
+    if not b or not b.get("results"):
+        return (NYM, NYM)
+    text = []
+    for dialect, res in sorted(b["results"].items()):
+        med = res.get("medians", {})
+        loco, base = med.get("loco-orm"), med.get("sqlx")
+        if not loco or not base:
+            continue
+        ratios = [f"{short} {loco[k] / base[k]:.2f}x" for k, short in BENCH_OPS if k in loco and base.get(k)]
+        text.append(f"{dialect} loco-orm/sqlx: " + ", ".join(ratios))
+    if not text:
+        return (NYM, NYM)
+    c = O.read_json(compile_path) if compile_path else None
+    if c and c.get("build_seconds_median") is not None:
+        text.append(f"clean build of {c.get('models')} models {c['build_seconds_median']:.1f}s")
+    return ("; ".join(text), "measured")
+
+
+def round_summaries(state):
+    d = os.path.join(state, "maturity")
+    if not os.path.isdir(d):
+        return []
+    ns = sorted(int(x[6:]) for x in os.listdir(d) if re.match(r"^round-\d+$", x))
+    return [s for s in (O.read_json(os.path.join(d, f"round-{n}", "summary.json")) for n in ns) if s]
+
+
+NAMES = {1: "SQL matches Arel", 2: "Behaviour matches ActiveRecord", 3: '"Not applicable" is honest',
+         4: "No hollow tests", 5: "Mistakes are compile errors", 6: "No Ruby idioms or runtime typing",
+         7: "Features and guide", 8: "Tests catch bugs", 9: "A newcomer can use it", 10: "Stable and ratcheted",
+         11: "End state", 12: "Maturity space covered", 13: "Test apps agree with ActiveRecord",
+         14: "Random queries agree", 15: "Faults and concurrency are handled", 16: "Maturity curve",
+         17: "Performance against raw sqlx"}
+
+
+def render(kpis, stats, vdir, date, state):
+    md = ["# ORM KPIs", "", f"Generated by `scripts/orm/kpi.py`{' on ' + date if date else ''} from "
+          f"`{os.path.relpath(vdir, state) if vdir else 'no verify run'}`. Targets: `research/orm-eval/KPIS.md`.", "",
+          "| # | KPI | Current | Status |", "|---|---|---|---|"]
+    md += [f"| {k} | {NAMES[k]} | {kpis[k][0]} | {kpis[k][1]} |" for k in sorted(kpis)]
+    md += ["", "## Conformance by area", "",
+           "| area | rows | untriaged | n/a | port | compile-fail | sqlite | postgres |", "|---|---|---|---|---|---|---|---|"]
+    for a in O.AREAS:
+        s = stats.get(a)
+        if not s:
+            continue
+        cells = [f"{s['pass'].get(d, 0)}/{s['applicable'].get(d, 0)}" for d in O.DIALECTS]
+        md.append(f"| {a} | {s['total']} | {s['untriaged']} | {s['na']} | {s['port']} | {s['compile-fail']} | " + " | ".join(cells) + " |")
+    lines = O.read_jsonl(os.path.join(state, "maturity", "curve.jsonl"))
+    md += ["", "## Maturity curve", ""] + (curve.table(lines) if lines else [NYM])
+    return "\n".join(md) + "\n"
+
+
+def run(manifest, vdir, state, date, history=True):
+    rows = O.load_manifest(manifest)
+    kpis, stats = kpi_rows(rows, vdir, state)
+    O.write_text(os.path.join(state, "KPI.md"), render(kpis, stats, vdir, date, state))
+    entry = {"date": date, "verify": os.path.basename(vdir) if vdir else None,
+             "kpis": {str(k): {"value": v[0], "status": v[1]} for k, v in sorted(kpis.items())},
+             "pass_counts": {f"{a}/{d}": s["pass"].get(d, 0) for a, s in sorted(stats.items()) for d in O.DIALECTS},
+             "triage": {a: {"total": s["total"], "untriaged": s["untriaged"], "na": s["na"]} for a, s in sorted(stats.items())}}
+    if history:
+        with open(os.path.join(state, "kpi-history.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, sort_keys=True) + "\n")
+    return kpis, entry
+
+
+def self_test():
+    fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "kpi")
+    with tempfile.TemporaryDirectory() as tmp:
+        state = os.path.join(tmp, "state")
+        shutil.copytree(os.path.join(fx, "state"), state)
+        vdir = os.path.join(state, "verify", "1")
+        kpis, entry = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02")
+        md1 = open(os.path.join(state, "KPI.md")).read()
+        run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02")
+        assert md1 == open(os.path.join(state, "KPI.md")).read(), "not deterministic"
+        assert len(kpis) == 17 and len(O.read_jsonl(os.path.join(state, "kpi-history.jsonl"))) == 2
+        # arel: 3 rows, 2 port (one only on postgres), 1 na; sqlite run lacks the sqlite-rev pass of a1
+        assert "sqlite 0/1" in kpis[1][0] and "postgres 2/2" in kpis[1][0], kpis[1]
+        assert kpis[1][1] == "not met"
+        assert "sqlite 1/2 (50.0%)" in kpis[2][0] and kpis[2][1] == "not met", kpis[2]
+        assert kpis[4] == ("1 of 2 still pass", "not met"), kpis[4]
+        assert kpis[3] == (NYM, NYM) and kpis[16][1] == NYM and kpis[17] == (NYM, NYM)
+        bench = {"results": {"sqlite": {"medians": {
+            "loco-orm": {"b1_find_by_pk": 30.0, "b2_list_100": 100.0, "b3_insert": 40.0, "b4_update_one_column": 50.0, "b5_eager_100x10": 3000.0},
+            "sqlx": {"b1_find_by_pk": 20.0, "b2_list_100": 80.0, "b3_insert": 40.0, "b4_update_one_column": 25.0, "b5_eager_100x10": 2000.0}}}}}
+        with open(os.path.join(vdir, "bench.json"), "w") as f:
+            json.dump(bench, f)
+        kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
+        assert kpis[17] == ("sqlite loco-orm/sqlx: b1 1.50x, b2 1.25x, b3 1.00x, b4 2.00x, b5 1.50x", "measured"), kpis[17]
+        with open(os.path.join(vdir, "bench.json"), "w") as f:
+            json.dump({"ratio": {"sqlite": {"b1_find_by_pk": 1.553, "b2_list_100": 0.846}, "postgres": {"b3_insert": 1.068}},
+                       "compile_time_s": 10.71}, f)
+        kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
+        assert kpis[17] == ("postgres loco-orm/sqlx: b3 1.07x; sqlite loco-orm/sqlx: b1 1.55x, b2 0.85x; "
+                            "clean build of 30 models 10.7s", "measured"), kpis[17]
+        assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
+        assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1
+    print("kpi.py self-test: ok")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--manifest", default=O.MANIFEST)
+    ap.add_argument("--state", default=O.STATE)
+    ap.add_argument("--verify", help="verify dir (default: highest state/verify/N)")
+    ap.add_argument("--date", help="date stamp for KPI.md and history (kept out by default for determinism)")
+    ap.add_argument("--no-history", action="store_true", help="do not append to kpi-history.jsonl")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    vdir = a.verify or O.latest_verify(a.state)
+    kpis, _ = run(a.manifest, vdir, a.state, a.date, not a.no_history)
+    for k in sorted(kpis):
+        print(f"{k:2} {kpis[k][1]:17} {kpis[k][0]}")
+
+
+if __name__ == "__main__":
+    main()

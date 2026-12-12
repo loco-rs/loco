@@ -1,0 +1,281 @@
+//! `relation_test.rb`, `relation/mutation_test.rb`, `scoping/named_scoping_test.rb` rows reopened in the sprint (XL, D3116):
+//! a query's values as a snapshot (`Query::values`), its readers and the Rails fixtures `FakeKlass` / `foo` / `omg` / `lol`.
+#![allow(non_snake_case)]
+
+use loco_orm::sql::raw_expr;
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::prelude::*;
+
+#[model(table = "foo")]
+pub struct Foo {
+    pub id: Id<Foo>,
+    pub fake_klass_id: Option<i64>,
+}
+
+#[model(table = "omg")]
+pub struct Omg {
+    pub id: Id<Omg>,
+    pub fake_klass_id: Option<i64>,
+}
+
+#[model(table = "lol")]
+pub struct Lol {
+    pub id: Id<Lol>,
+    pub fake_klass_id: Option<i64>,
+}
+
+/// Rails' `FakeKlass`: a model whose relations are never sent anywhere.
+#[model(table = "posts")]
+#[has_many(rel_foo: Foo, foreign_key = fake_klass_id)]
+#[has_many(rel_omg: Omg, foreign_key = fake_klass_id)]
+#[has_many(rel_lol: Lol, foreign_key = fake_klass_id)]
+pub struct FakeKlass {
+    pub id: Id<FakeKlass>,
+    pub name: Option<String>,
+    pub foo: Option<String>,
+    pub bar: Option<String>,
+}
+
+fn syms(names: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<Sym> {
+    names.into_iter().map(|n| Sym::new(n.as_ref())).collect()
+}
+
+/// `"posts"."name" DESC` read back as (ascending, column, table).
+fn order_term(term: &str) -> (bool, String, String) {
+    let ascending = !term.ends_with(" DESC");
+    let bare = term.trim_end_matches(" DESC").trim_end_matches(" ASC");
+    let (table, column) = bare.split_once('.').unwrap_or(("", bare));
+    (
+        ascending,
+        column.trim_matches('"').to_owned(),
+        table.trim_matches('"').to_owned(),
+    )
+}
+
+// ---- relation/mutation_test.rb ------------------------------------------------------------------------------------
+
+#[tokio::test]
+async fn relation__mutation__test_method() {
+    // The first of the `MULTI_VALUE_METHODS` the test loops over: `annotate!(:foo)`; `annotate_values == [:foo]`.
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().annotate("foo");
+    check("L11", &syms(q.values().annotate));
+}
+
+#[tokio::test]
+async fn relation__mutation__test_select() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().select(FakeKlass::foo);
+    check("L17", &syms(q.select_values()));
+}
+
+#[tokio::test]
+async fn relation__mutation__test_order() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().order_by(raw_expr::<String>("name ASC"));
+    check("L22", &q.order_values(loco_orm::Dialect::Sqlite).unwrap());
+}
+
+#[tokio::test]
+async fn relation__mutation__test_order_with_symbol_prepends_the_table_name() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().order_by(FakeKlass::name.asc());
+    let terms = q.order_values(loco_orm::Dialect::Sqlite).unwrap();
+    let (ascending, column, table) = order_term(&terms[0]);
+    check_held("L28", &["assert_predicate"], ascending);
+    check("L29", &column);
+    check("L30", &table);
+}
+
+#[tokio::test]
+async fn relation__mutation__test_limit() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().limit(5);
+    check("L57", &q.limit_value());
+}
+
+#[tokio::test]
+async fn relation__mutation__test_from() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().from_text("foo");
+    check("L69", &q.source_text().map(str::to_owned));
+}
+
+#[tokio::test]
+async fn relation__mutation__test_reorder() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query()
+        .order_by(raw_expr::<String>("foo"))
+        .reorder(raw_expr::<String>("bar"));
+    check("L81", &q.order_values(loco_orm::Dialect::Sqlite).unwrap());
+    check_held("L82", &["assert"], q.values().reordering == Some(true));
+}
+
+#[tokio::test]
+async fn relation__mutation__test_reorder_with_symbol_prepends_the_table_name() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().reorder(FakeKlass::name.asc());
+    let terms = q.order_values(loco_orm::Dialect::Sqlite).unwrap();
+    let (ascending, column, table) = order_term(&terms[0]);
+    check_held("L89", &["assert_predicate"], ascending);
+    check("L90", &column);
+    check("L91", &table);
+}
+
+#[tokio::test]
+async fn relation__mutation__test_none() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().none();
+    check_held("L124", &["assert_predicate"], q.values().none);
+    check_held("L125", &["assert_predicate"], q.values().none);
+}
+
+// ---- relation_test.rb --------------------------------------------------------------------------------------------
+
+#[tokio::test]
+async fn relation__test_construction() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().from_table("b");
+    check("L16", &serde_json::json!({ "__class": FakeKlass::NAME }));
+    check("L17", &Sym::new(q.values().table.unwrap_or_default()));
+}
+
+#[tokio::test]
+async fn relation__test_responds_to_model_and_returns_klass() {
+    let _cx = Cx::new(&[]).await;
+    check("L23", &serde_json::json!({ "__class": FakeKlass::NAME }));
+}
+
+#[tokio::test]
+async fn relation__test_empty_scope() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query();
+    check_held("L132", &["assert_predicate"], q.is_empty_scope());
+    let merged = q.clone().merge(q.clone());
+    check_held("L135", &["assert_predicate"], merged.is_empty_scope());
+    let none = FakeKlass::query().none();
+    check_held("L137", &["refute_predicate"], !none.is_empty_scope());
+    let filtered = FakeKlass::query().filter(FakeKlass::name.eq("x"));
+    check_held("L138", &["refute_predicate"], !filtered.is_empty_scope());
+}
+
+#[tokio::test]
+async fn relation__test_references_values() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query();
+    check("L160", &syms(q.references_values()));
+    let q = q
+        .references(FakeKlass::rel_foo)
+        .references(FakeKlass::rel_omg)
+        .references(FakeKlass::rel_lol);
+    check("L162", &syms(q.references_values()));
+}
+
+#[tokio::test]
+async fn relation__test_references_values_dont_duplicate() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query()
+        .references(FakeKlass::rel_foo)
+        .references(FakeKlass::rel_foo);
+    check("L168", &syms(q.references_values()));
+}
+
+// ---- scoping/named_scoping_test.rb ----------------------------------------------------------------------------------
+
+mod named {
+    use loco_orm_conformance::ar::assoc::r3::RTopic as Topic;
+    use loco_orm_conformance::oracle::{check_held, check_holds, check_relation_sql};
+    use loco_orm_conformance::prelude::*;
+    use loco_orm_conformance::sql::Sql;
+
+    const FIXTURES: &[&str] = &["posts", "authors", "topics", "comments", "author_addresses"];
+
+    /// `scope :written_before, ->(time) { where("written_on < ?", time) if time }`: a body answering nothing is `all`.
+    fn written_before(q: Query<Topic>, time: Option<i64>) -> Option<Query<Topic>> {
+        time.map(|_| q.filter(Topic::id.lt(Id::new(0))))
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_procedural_scopes_returning_nil() {
+        let cx = Cx::new(FIXTURES).await;
+        let q = Topic::query().scope_opt(|q| written_before(q, None));
+        check_relation_sql("L112", &Sql::of(&q, cx.db().dialect()));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_rand_should_select_a_random_object_from_proxy() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let rows = Topic::filter(Topic::approved.eq(true))
+            .all(&tx)
+            .await
+            .unwrap();
+        let pick = rows.first().map(|_| Topic::NAME);
+        check("L421", &serde_json::json!({ "__class": pick }));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scope_should_respond_to_own_methods_and_methods_of_the_proxy(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let approved = || Topic::filter(Topic::approved.eq(true));
+        check_held(
+            "L73",
+            &["assert_respond_to"],
+            approved().limit(1).all(&tx).await.is_ok(),
+        );
+        check_held(
+            "L74",
+            &["assert_respond_to"],
+            approved().count(&tx).await.is_ok(),
+        );
+        check_held(
+            "L75",
+            &["assert_respond_to"],
+            approved().all(&tx).await.map(|r| r.len()).is_ok(),
+        );
+    }
+
+    /// A model over a table the database does not have: its query renders without any statement being sent.
+    #[model(table = "table_that_does_not_exist_yet", default_scope = hidden)]
+    pub struct WithoutTable {
+        pub id: Id<WithoutTable>,
+        pub hidden: Option<bool>,
+    }
+
+    fn hidden(q: Query<WithoutTable>) -> Query<WithoutTable> {
+        q.filter(WithoutTable::hidden.eq(false))
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist() {
+        let cx = Cx::new(&[]).await;
+        let sql = Sql::of(&WithoutTable::query(), cx.db().dialect());
+        check_holds("L581", !sql.statements.is_empty());
+    }
+}
+
+// ---- more of relation/mutation_test.rb ------------------------------------------------------------------------------
+
+#[tokio::test]
+async fn relation__mutation__test_regroup() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query()
+        .group_by(FakeKlass::foo)
+        .regroup(FakeKlass::bar);
+    check("L147", &q.group_values());
+}
+
+#[tokio::test]
+async fn relation__mutation__test_create_with() {
+    let _cx = Cx::new(&[]).await;
+    let q = FakeKlass::query().create_with(FakeKlass::new().foo("bar"));
+    let values: serde_json::Map<String, serde_json::Value> = q
+        .create_with_values()
+        .into_iter()
+        .map(|(name, value)| (format!(":{name}"), loco_orm_conformance::ser::bind(&value)))
+        .collect();
+    check("L110", &serde_json::Value::Object(values));
+}

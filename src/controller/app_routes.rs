@@ -2,14 +2,29 @@
 //! configuring routes in an Axum application. It allows you to define route
 //! prefixes, add routes, and configure middlewares for the application.
 
-use std::{fmt, sync::OnceLock};
+use std::{
+    fmt,
+    sync::{Arc, OnceLock},
+};
 
-use axum::Router as AXRouter;
+use axum::{
+    extract::{Request, State},
+    middleware::{from_fn_with_state, Next},
+    response::Response,
+    Router as AXRouter,
+};
 use regex::Regex;
 
 use crate::{
     app::{AppContext, Hooks},
-    controller::{middleware::MiddlewareLayer, routes::Routes},
+    clock::Clock,
+    config::Errors,
+    controller::{
+        middleware::MiddlewareLayer,
+        route_table::{self, journal, HandlerId, RouteEntry, RouteTable},
+        routes::Routes,
+        scope,
+    },
     Result,
 };
 
@@ -24,6 +39,32 @@ fn get_normalize_url() -> &'static Regex {
 pub struct AppRoutes {
     prefix: Option<String>,
     routes: Vec<Routes>,
+    /// Which handler each route runs, where known: `handler_ids[i][j]` is for
+    /// `routes[i].handlers[j]`. Claimed from the route journal in
+    /// [`AppRoutes::add_route`].
+    handler_ids: Vec<Vec<Option<HandlerId>>>,
+}
+
+/// The full path of a handler: the controller's prefix and the handler's uri,
+/// joined and normalized.
+fn full_uri(prefix: Option<&String>, uri: &str) -> String {
+    let mut parts = prefix.map_or_else(Vec::new, |prefix| vec![prefix.as_str()]);
+    parts.push(uri);
+    let joined_parts = parts.join("/");
+
+    let normalized = get_normalize_url().replace_all(&joined_parts, "/");
+    let mut uri = if normalized == "/" {
+        normalized.to_string()
+    } else {
+        normalized
+            .strip_suffix('/')
+            .map_or_else(|| normalized.to_string(), ToString::to_string)
+    };
+
+    if !uri.starts_with('/') {
+        uri.insert(0, '/');
+    }
+    uri
 }
 
 #[derive(Debug)]
@@ -59,6 +100,7 @@ impl AppRoutes {
         Self {
             prefix: None,
             routes: vec![],
+            handler_ids: vec![],
         }
     }
 
@@ -67,37 +109,36 @@ impl AppRoutes {
         self.get_routes()
             .iter()
             .flat_map(|controller| {
-                let uri_parts = controller
-                    .prefix
-                    .as_ref()
-                    .map_or_else(Vec::new, |prefix| vec![prefix.clone()]);
-
-                controller.handlers.iter().map(move |handler| {
-                    let mut parts = uri_parts.clone();
-                    parts.push(handler.uri.clone());
-                    let joined_parts = parts.join("/");
-
-                    let normalized = get_normalize_url().replace_all(&joined_parts, "/");
-                    let mut uri = if normalized == "/" {
-                        normalized.to_string()
-                    } else {
-                        normalized
-                            .strip_suffix('/')
-                            .map_or_else(|| normalized.to_string(), ToString::to_string)
-                    };
-
-                    if !uri.starts_with('/') {
-                        uri.insert(0, '/');
-                    }
-
-                    ListRoutes {
-                        uri,
-                        actions: handler.actions.clone(),
-                        method: handler.method.clone(),
-                    }
+                controller.handlers.iter().map(move |handler| ListRoutes {
+                    uri: full_uri(controller.prefix.as_ref(), &handler.uri),
+                    actions: handler.actions.clone(),
+                    method: handler.method.clone(),
                 })
             })
             .collect()
+    }
+
+    /// Every routed `(method, path)` with the handler that answers it, where
+    /// known: the rows of the [`RouteTable`] this app boots with.
+    #[must_use]
+    pub fn route_entries(&self) -> Vec<RouteEntry> {
+        let mut entries = Vec::new();
+        for (controller, ids) in self.routes.iter().zip(&self.handler_ids) {
+            for (handler, id) in controller.handlers.iter().zip(ids) {
+                let uri = full_uri(controller.prefix.as_ref(), &handler.uri);
+                if handler.actions.is_empty() {
+                    // `.add(uri, any(handler))`, or a method router whose
+                    // verbs cannot be read: still a route, and still in the
+                    // conflict check.
+                    entries.push(RouteEntry::new(RouteEntry::any_method(), uri, *id));
+                    continue;
+                }
+                for method in &handler.actions {
+                    entries.push(RouteEntry::new(method.clone(), uri.clone(), *id));
+                }
+            }
+        }
+        entries
     }
 
     /// Get the prefix of the routes.
@@ -245,6 +286,15 @@ impl AppRoutes {
             route = route.prefix(prefix.as_str());
         }
 
+        // The verb methods (`.get(uri, handler)`) left a note of which
+        // handler each route runs; this is where it is picked up.
+        self.handler_ids.push(
+            route
+                .handlers
+                .iter()
+                .map(|handler| journal::claim(&handler.uri, &handler.actions))
+                .collect(),
+        );
         self.routes.push(route);
 
         self
@@ -277,9 +327,28 @@ impl AppRoutes {
     #[allow(clippy::cognitive_complexity)]
     pub fn to_router<H: Hooks>(
         &self,
-        ctx: AppContext,
+        mut ctx: AppContext,
         mut app: AXRouter<AppContext>,
     ) -> Result<AXRouter> {
+        // Every conflict in one error, before the router panics on the first.
+        let entries = self.route_entries();
+        let report = route_table::check(&entries);
+        if !report.errors.is_empty() {
+            return Err(crate::Error::Message(report.error_message()));
+        }
+        route_table::log_report(&report);
+        // `ctx.routes` is shared by every clone of the context, so filling it
+        // here fills it for the whole app. `create_context` has usually filled
+        // it already, from these same routes: then it is kept, so every clone
+        // keeps seeing the table the router serves. A table is filled once,
+        // so a context whose table holds other routes (a test that builds a
+        // second router) gets a table of its own for this one.
+        if let Some(entries) = ctx.routes.fill(entries)
+            && ctx.routes.entries() != entries.as_slice()
+        {
+            ctx.routes = RouteTable::filled(entries);
+        }
+
         // IMPORTANT: middleware ordering in this function is opposite to what you
         // intuitively may think. when using `app.layer` to add individual middleware,
         // the LAST middleware is the FIRST to meet the outside world (a user request
@@ -307,9 +376,58 @@ impl AppRoutes {
             app = mid.apply(app)?;
             tracing::info!(name = mid.name(), "+middleware");
         }
+        // Always on, and around the whole configured stack: every handler,
+        // extractor and middleware (the session store writes after the
+        // handler returns) reads `clock::now()` off the app's clock. Not a
+        // configurable `MiddlewareLayer`, because correctness must not depend
+        // on config.
+        //
+        // The same layer scopes the `errors:` config, which
+        // `IntoResponse for Error` reads to pick the validation response,
+        // and the route table `path()` reads. Boot applies it once more
+        // after `after_routes`, for routes and layers added there.
+        app = scope_requests(app, &ctx);
         let router = app.with_state(ctx);
         Ok(router)
     }
+}
+
+/// Runs every request `router` serves (so far) inside [`scope_request`]
+/// with `ctx`'s clock, `errors:` config and route table. Nesting is harmless:
+/// the innermost scope wins, and it holds the same values.
+pub fn scope_requests<S>(router: AXRouter<S>, ctx: &AppContext) -> AXRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    router.layer(from_fn_with_state(
+        RequestScope {
+            clock: ctx.clock.clone(),
+            errors: Arc::new(ctx.config.errors.clone()),
+            routes: ctx.routes.clone(),
+        },
+        scope_request,
+    ))
+}
+
+/// What every request runs inside of; see [`scope_request`].
+#[derive(Clone)]
+struct RequestScope {
+    clock: Clock,
+    errors: Arc<Errors>,
+    routes: RouteTable,
+}
+
+/// Runs the request with the app's clock as the one [`crate::clock::now`]
+/// reads, the app's `errors:` config as the one error responses follow, and
+/// the app's route table as the one [`path`](route_table::path) reads.
+async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
+    scope
+        .clock
+        .scope(scope::with_routes(
+            scope.routes,
+            scope::with_errors(scope.errors, next.run(req)),
+        ))
+        .await
 }
 
 #[cfg(test)]

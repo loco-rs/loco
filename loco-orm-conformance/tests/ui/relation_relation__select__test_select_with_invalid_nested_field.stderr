@@ -1,0 +1,15 @@
+error[E0277]: the trait bound `&str: Column` is not satisfied
+  --> tests/ui/relation_relation__select__test_select_with_invalid_nested_field.rs:21:19
+   |
+21 |     Post::query().select("UPPER(title)").first(db).await
+   |                   ^^^^^^ the trait `Column` is not implemented for `&str`
+   |
+   = help: the following other types implement trait `Column`:
+             post::author_id
+             post::body
+             post::id
+             post::title
+             topic::id
+             topic::title
+   = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `&str` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`

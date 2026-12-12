@@ -129,6 +129,25 @@ async fn test_something() {
 
 `request`/`boot_test` both boot with `Environment::Test`, so they read `config/test.yaml` — see [configuration precedence](/docs/reference/configuration#loading-precedence) for how the config folder and environment name are resolved.
 
+## 6. Move the clock instead of sleeping
+
+To test an expiry — a reset token, a JWT, a session, a cache entry — travel the app's clock rather than sleeping or back-dating rows. `ctx.clock` is shared by every clone and every request runs inside it, so a jump is seen by the next request:
+
+```rust
+#[tokio::test]
+#[serial]
+async fn reset_tokens_expire() {
+    request::<App, _, _>(|request, ctx| async move {
+        // ... request a reset token ...
+        ctx.clock.travel(chrono::Duration::minutes(16));
+        // ... the reset now fails ...
+    })
+    .await;
+}
+```
+
+`freeze()`, `travel(duration)`, `travel_to(datetime)` and `travel_back()` are available under the `testing` feature. App code must read the time through `ctx.clock.now()` (or `loco_rs::clock::now()` where there is no ctx) for this to reach it. Redis TTLs, queued background jobs and the scheduler run on wall time and do not travel.
+
 ## Verify it
 
 ```sh

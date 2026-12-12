@@ -1,0 +1,42 @@
+{
+  "set": "mixed_case_monkeys",
+  "model_class": "MixedCaseMonkey",
+  "table": "mixed_case_monkeys",
+  "labels": {
+    "first": 1,
+    "second": 2
+  },
+  "tables": [
+    {
+      "table": "mixed_case_monkeys",
+      "primary_key": [
+        "monkeyID"
+      ],
+      "columns": [
+        {
+          "name": "monkeyID",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "fleaCount",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "monkeyID": 1,
+          "fleaCount": 42
+        },
+        {
+          "monkeyID": 2,
+          "fleaCount": 43
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

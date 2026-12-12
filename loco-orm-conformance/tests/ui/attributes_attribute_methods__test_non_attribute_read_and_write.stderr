@@ -1,0 +1,7 @@
+error[E0609]: no field `mumbo` on type `&Topic`
+  --> tests/ui/attributes_attribute_methods__test_non_attribute_read_and_write.rs:13:11
+   |
+13 |     topic.mumbo
+   |           ^^^^^ unknown field
+   |
+   = note: available fields are: `id`, `title`

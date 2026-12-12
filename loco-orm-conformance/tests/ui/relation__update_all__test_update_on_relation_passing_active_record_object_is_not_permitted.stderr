@@ -1,0 +1,26 @@
+error[E0277]: column `loco_orm_conformance::ar::assoc::r4::r4_post::title` is `String` and NOT NULL; it cannot take `loco_orm_conformance::ar::assoc::r4::R4Post`
+ --> tests/ui/relation__update_all__test_update_on_relation_passing_active_record_object_is_not_permitted.rs:9:61
+  |
+9 |     let _ = R4Post::filter(R4Post::id.eq(post.id)).change().title(post).update_all(db).await;
+  |                                                             ^^^^^ expected a `String` value or expression, not an `Option`
+  |
+  = help: the trait `loco_orm::expr::Present<loco_orm_conformance::ar::assoc::r4::r4_post::title, String>` is not implemented for `loco_orm_conformance::ar::assoc::r4::R4Post`
+  = help: the following other types implement trait `loco_orm::expr::Present<X, T>`:
+            `&Id<M, K>` implements `loco_orm::expr::Present<X, T>`
+            `&String` implements `loco_orm::expr::Present<X, T>`
+            `&[&str]` implements `loco_orm::expr::Present<X, Y>`
+            `&[T]` implements `loco_orm::expr::Present<X, Y>`
+            `&[u8]` implements `loco_orm::expr::Present<X, T>`
+            `&str` implements `loco_orm::expr::Present<X, T>`
+            `AsText<U>` implements `loco_orm::expr::Present<X, AsText<U>>`
+            `BookStatus` implements `loco_orm::expr::Present<X, T>`
+          and $N others
+note: required by a bound in `R4PostChanges::<T>::title`
+ --> crates/ar2/src/../../../src/ar/assoc/r4.rs
+  |
+  | #[model(table = "posts")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `R4PostChanges::<T>::title`
+...
+  |     pub title: String,
+  |         ----- required by a bound in this associated function
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

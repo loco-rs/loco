@@ -114,6 +114,21 @@ mailer:
     # hello_name:
 {%- endif %}
 
+{%- if settings.features.default_features or "cache_inmem" in settings.features.names %}
+
+# Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
+cache:
+  kind: InMem
+  # Maximum number of entries (least recently used are evicted). Default 33554432.
+  # max_capacity: 10000
+{%- endif %}
+
+# Error responses. A failed validation answers `422` with
+# `{ error, description, errors: { field: [messages] } }`. Remove this block
+# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+errors:
+  validation_response: unprocessable_entity
+
 # Initializers Configuration
 # initializers:
 #  oauth2:
@@ -174,3 +189,9 @@ auth:
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
 {%- endif %}
+
+# The app's own settings, read as `AppSettings` (src/settings.rs): validated at
+# boot in `Hooks::after_context`, then `Settings(s): Settings<AppSettings>` in a
+# handler or `ctx.settings::<AppSettings>()?` anywhere else.
+settings:
+  support_email: <%= get_env(name="SUPPORT_EMAIL", default="support@example.com") %>

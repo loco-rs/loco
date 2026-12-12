@@ -1,0 +1,2779 @@
+{
+  "file": "test/cases/comment_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_add_column_with_comment_later",
+      "class": "CommentTest",
+      "name": "test_add_column_with_comment_later",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ADD \"rating\" integer",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"rating\" IS 'I am running out of imagination'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "I am running out of imagination",
+          "value": "I am running out of imagination",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_add_comment_to_column",
+      "class": "CommentTest",
+      "name": "test_add_comment_to_column",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ALTER COLUMN \"content\" TYPE character varying",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"content\" IS 'Whoa, content describes itself!'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Whoa, content describes itself!",
+          "value": "Whoa, content describes itself!",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_add_index_with_comment_later",
+      "class": "CommentTest",
+      "name": "test_add_index_with_comment_later",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "We need to see obvious comments",
+          "value": "We need to see obvious comments",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"idx_obvious\" ON \"commenteds\" (\"obvious\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"idx_obvious\" IS 'We need to see obvious comments'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_blank_columns_created_in_block",
+      "class": "CommentTest",
+      "name": "test_blank_columns_created_in_block",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 67,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "at": 67,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 2,
+          "kind": "assert_nil",
+          "at": 67,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 67,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 3,
+          "kind": "assert_nil",
+          "at": 67,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_blank_indexes_created_in_block",
+      "class": "CommentTest",
+      "name": "test_blank_indexes_created_in_block",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 75,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 1,
+          "kind": "assert_nil",
+          "at": 75,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 2,
+          "kind": "assert_nil",
+          "at": 75,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 3,
+          "kind": "assert_nil",
+          "at": 75,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_change_column_comment",
+      "class": "CommentTest",
+      "name": "test_change_column_comment",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Edited column comment",
+          "value": "Edited column comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"id\" IS 'Edited column comment'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_change_column_comment_to_nil",
+      "class": "CommentTest",
+      "name": "test_change_column_comment_to_nil",
+      "line": 184,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_change_table_comment",
+      "class": "CommentTest",
+      "name": "test_change_table_comment",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Edited table comment",
+          "value": "Edited table comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'Edited table comment'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_change_table_comment_to_nil",
+      "class": "CommentTest",
+      "name": "test_change_table_comment_to_nil",
+      "line": 169,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_column_created_in_block",
+      "class": "CommentTest",
+      "name": "test_column_created_in_block",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Comment should help clarify the column purpose",
+          "value": "Comment should help clarify the column purpose",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_comment_on_primary_key",
+      "class": "CommentTest",
+      "name": "test_comment_on_primary_key",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Primary key comment",
+          "value": "Primary key comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Table comment",
+          "value": "Table comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_default_primary_key_comment",
+      "class": "CommentTest",
+      "name": "test_default_primary_key_comment",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_remove_comment_from_column",
+      "class": "CommentTest",
+      "name": "test_remove_comment_from_column",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ALTER COLUMN \"obvious\" TYPE character varying",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_rename_column_preserves_comment",
+      "class": "CommentTest",
+      "name": "test_rename_column_preserves_comment",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ADD \"rating\" character varying",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"rating\" IS 'I am running out of imagination'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" RENAME COLUMN \"rating\" TO \"new_rating\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "I am running out of imagination",
+          "value": "I am running out of imagination",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_schema_dump_omits_blank_comments",
+      "class": "CommentTest",
+      "name": "test_schema_dump_omits_blank_comments",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "create_table \"blank_comments\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "create_table \"blank_comments\",.+comment:"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "create_table \"blank_comments\",.+comment:",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"space_comment\"\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1000
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"space_comment\", comment:\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "t\\.string\\s+\"space_comment\", comment:\\n",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"empty_comment\"\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1029
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"empty_comment\", comment:\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "t\\.string\\s+\"empty_comment\", comment:\\n",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"nil_comment\"\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1058
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"nil_comment\", comment:\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "t\\.string\\s+\"nil_comment\", comment:\\n",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"absent_comment\"\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1085
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"absent_comment\", comment:\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"blank_comments\", force: :cascade do |t|\n    t.string \"space_comment\"\n    t.string \"empty_comment\"\n    t.string \"nil_comment\"\n    t.string \"absent_comment\"\n    t.index [\"absent_comment\"], name: \"index_blank_comments_on_absent_comment\"\n    t.index [\"empty_comment\"], name: \"index_blank_comments_on_empty_comment\"\n    t.index [\"nil_comment\"], name: \"index_blank_comments_on_nil_comment\"\n    t.index [\"space_comment\"], name: \"index_blank_comments_on_space_comment\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "t\\.string\\s+\"absent_comment\", comment:\\n",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_schema_dump_with_comments",
+      "class": "CommentTest",
+      "name": "test_schema_dump_with_comments",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "create_table \"commenteds\",.*\\s+comment: \"A table with comment\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ADD \"rating\" integer",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"rating\" IS 'I am running out of imagination'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ALTER COLUMN \"content\" TYPE character varying",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"content\" IS 'Whoa, content describes itself!'",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ALTER COLUMN \"content\" TYPE character varying",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"commenteds\" ALTER COLUMN \"obvious\" TYPE character varying",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS NULL",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"idx_obvious\" ON \"commenteds\" (\"obvious\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"idx_obvious\" IS 'We need to see obvious comments'",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"name\",\\s+comment: \"Comment should help clarify the column purpose\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1029
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"obvious\"\\n"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1108
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"content\",\\s+comment: \"Whoa, content describes itself!\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1131
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.integer\\s+\"rating\",\\s+comment: \"I am running out of imagination\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1198
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.index\\s+.+\\s+comment: \"\\\\\"Very important\\\\\" index that powers all the performance.\\\\nAnd it's fun!\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1265
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.index\\s+.+\\s+name: \"idx_obvious\",\\s+comment: \"We need to see obvious comments\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"commenteds\", comment: \"A table with comment\", force: :cascade do |t|\n    t.string \"name\", comment: \"Comment should help clarify the column purpose\"\n    t.string \"obvious\"\n    t.string \"content\", comment: \"Whoa, content describes itself!\"\n    t.integer \"rating\", comment: \"I am running out of imagination\"\n    t.index [\"name\"], name: \"index_commenteds_on_name\", comment: \"\\\"Very important\\\" index that powers all the performance.\\nAnd it's fun!\"\n    t.index [\"obvious\"], name: \"idx_obvious\", comment: \"We need to see obvious comments\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1405
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 22
+    },
+    {
+      "id": "test/cases/comment_test.rb::CommentTest#test_schema_dump_with_primary_key_comment",
+      "class": "CommentTest",
+      "name": "test_schema_dump_with_primary_key_comment",
+      "line": 196,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "create_table \"pk_commenteds\", id: { comment: \"Primary key comment\" }.*, comment: \"Table comment\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"pk_commenteds\", id: { comment: \"Primary key comment\" }, comment: \"Table comment\", force: :cascade do |t|\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"commenteds\" (\"id\" bigserial primary key, \"name\" character varying, \"obvious\" boolean, \"content\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_commenteds_on_name\" ON \"commenteds\" (\"name\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_commenteds_on_name\" IS '\"Very important\" index that powers all the performance.\nAnd it''s fun!'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"commenteds\" IS 'A table with comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"name\" IS 'Comment should help clarify the column purpose'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"commenteds\".\"obvious\" IS 'Question is: should you comment obviously named objects?'",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blank_comments\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"blank_comments\" (\"id\" bigserial primary key, \"space_comment\" character varying, \"empty_comment\" character varying, \"nil_comment\" character varying, \"absent_comment\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_space_comment\" ON \"blank_comments\" (\"space_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_space_comment\" IS ' '",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_empty_comment\" ON \"blank_comments\" (\"empty_comment\")",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON INDEX \"index_blank_comments_on_empty_comment\" IS ''",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_nil_comment\" ON \"blank_comments\" (\"nil_comment\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_blank_comments_on_absent_comment\" ON \"blank_comments\" (\"absent_comment\")",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"pk_commenteds\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"pk_commenteds\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON TABLE \"pk_commenteds\" IS 'Table comment'",
+              "name": null
+            },
+            {
+              "sql": "COMMENT ON COLUMN \"pk_commenteds\".\"id\" IS 'Primary key comment'",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 20
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

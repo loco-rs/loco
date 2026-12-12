@@ -1,0 +1,122 @@
+{
+  "count": {
+    "alice@x.test": 3,
+    "bob@x.test": 1
+  },
+  "delete": 3,
+  "eager": {
+    "posts_with_user": [
+      {
+        "email": "alice@x.test",
+        "title": "A1-edited"
+      },
+      {
+        "email": "alice@x.test",
+        "title": "A2"
+      },
+      {
+        "email": "alice@x.test",
+        "title": "A3"
+      },
+      {
+        "email": "bob@x.test",
+        "title": "B1"
+      }
+    ],
+    "users_with_posts": [
+      {
+        "email": "alice@x.test",
+        "posts": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "posts": [
+          "B1"
+        ]
+      }
+    ]
+  },
+  "filter": [
+    "B1",
+    "A2"
+  ],
+  "find": {
+    "by_email": "bob@x.test",
+    "by_pk": "alice@x.test"
+  },
+  "migrate": "ok",
+  "paginate": {
+    "titles": [
+      "A3",
+      "B1"
+    ],
+    "total": 4
+  },
+  "seed": {
+    "posts": 4,
+    "users": 2
+  },
+  "sql": {
+    "count": [
+      "SELECT users.email, COUNT(posts.id) FROM users LEFT JOIN posts ON posts.user_id = users.id GROUP BY users.id ORDER BY users.id"
+    ],
+    "delete": [
+      "DELETE FROM posts WHERE title = ?",
+      "SELECT COUNT(*) FROM posts"
+    ],
+    "eager": [
+      "SELECT * FROM users ORDER BY id",
+      "SELECT * FROM posts WHERE user_id IN (?, ?) ORDER BY title",
+      "SELECT posts.title, users.email FROM posts JOIN users ON users.id = posts.user_id ORDER BY posts.id"
+    ],
+    "filter": [
+      "SELECT * FROM posts WHERE votes > ? AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT ?"
+    ],
+    "find": [
+      "SELECT * FROM users WHERE id = ?",
+      "SELECT * FROM users WHERE email = ?"
+    ],
+    "migrate": [
+      "CREATE TABLE IF NOT EXISTS _sqlx_migrations ( version BIGINT PRIMARY KEY, description TEXT NOT NULL, installed_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, success BOOLEAN NOT NULL, checksum BLOB NOT NULL, execution_time BIGINT NOT NULL );",
+      "SELECT version FROM _sqlx_migrations WHERE success = false ORDER BY version LIMIT 1",
+      "SELECT version, checksum FROM _sqlx_migrations ORDER BY version",
+      "CREATE TABLE users ( id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created_at DATETIME NOT NULL ); CREATE TABLE posts ( id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT NULL, votes INTEGER NOT NULL DEFAULT 0, published_at DATETIME NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL ); CREATE INDEX posts_user_id ON posts(user_id);",
+      "INSERT INTO _sqlx_migrations ( version, description, success, checksum, execution_time ) VALUES ( ?1, ?2, TRUE, ?3, -1 )",
+      "UPDATE _sqlx_migrations SET execution_time = ?1 WHERE version = ?2"
+    ],
+    "paginate": [
+      "SELECT title FROM posts ORDER BY id LIMIT ? OFFSET ?",
+      "SELECT COUNT(*) FROM posts"
+    ],
+    "seed": [
+      "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;",
+      "INSERT INTO users (email, name, created_at) VALUES (?, ?, ?) RETURNING *",
+      "INSERT INTO users (email, name, created_at) VALUES (?, ?, ?) RETURNING *",
+      "INSERT INTO posts (user_id, title, body, votes, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *",
+      "INSERT INTO posts (user_id, title, body, votes, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *",
+      "INSERT INTO posts (user_id, title, body, votes, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *",
+      "INSERT INTO posts (user_id, title, body, votes, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *"
+    ],
+    "txn": [
+      "INSERT INTO users (email, name, created_at) VALUES (?, ?, ?) RETURNING *",
+      "INSERT INTO posts (user_id, title, body, votes, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *",
+      "SELECT COUNT(*) FROM users WHERE email = ?",
+      "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;",
+      "SELECT COUNT(*) FROM posts WHERE title = ?"
+    ],
+    "update": [
+      "SELECT * FROM posts WHERE title = ?",
+      "UPDATE posts SET title = ? WHERE id = ?"
+    ]
+  },
+  "txn": {
+    "c1_rows": 0,
+    "carol_rows": 0,
+    "error": "deliberate failure; tx dropped without commit => rollback"
+  },
+  "update": "A1-edited"
+}

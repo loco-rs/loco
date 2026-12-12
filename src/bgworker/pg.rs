@@ -125,6 +125,22 @@ impl QueueProvider for PgQueue {
         enqueue_batch(&self.pool, &class, jobs, chrono::Utc::now(), tags).await
     }
 
+    async fn enqueue_at(
+        &self,
+        class: String,
+        _queue: Option<String>,
+        args: serde_json::Value,
+        tags: Option<Vec<String>>,
+        priority: Option<i32>,
+        run_at: DateTime<Utc>,
+    ) -> Result<Option<String>> {
+        Ok(Some(
+            enqueue(&self.pool, &class, args, run_at, None, tags, priority)
+                .await
+                .map_err(Box::from)?,
+        ))
+    }
+
     async fn enqueue_unique(
         &self,
         class: String,
@@ -1701,6 +1717,58 @@ mod tests {
 
         let provider = build_provider(&qcfg).await.expect("build provider");
         assert!(provider.run_opts.reaper.is_none());
+    }
+
+    #[tokio::test]
+    async fn enqueue_at_future_job_is_not_dequeued_until_due() {
+        let (pool, _container) = setup_pg_test().await;
+
+        let provider = PgQueue {
+            pool: pool.clone(),
+            registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
+            run_opts: RunOpts {
+                num_workers: 1,
+                poll_interval_sec: 1,
+                reaper: None,
+                retention: None,
+            },
+            token: CancellationToken::new(),
+        };
+
+        let due = Utc::now() + chrono::Duration::seconds(2);
+        provider
+            .enqueue_at(
+                "DelayedJob".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                due,
+            )
+            .await
+            .expect("enqueue_at");
+
+        assert!(
+            dequeue(&pool, &[]).await.expect("dequeue").is_none(),
+            "a job scheduled for the future must not be dequeued early"
+        );
+        let jobs = get_all_jobs(&pool).await;
+        assert_eq!(jobs.len(), 1);
+        assert!((jobs[0].run_at - due).num_seconds().abs() <= 1);
+
+        provider
+            .enqueue_at(
+                "PastJob".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                Utc::now() - chrono::Duration::seconds(1),
+            )
+            .await
+            .expect("enqueue_at in the past");
+        let job = dequeue(&pool, &[]).await.expect("dequeue");
+        assert_eq!(job.map(|j| j.name), Some("PastJob".to_string()));
     }
 
     #[tokio::test]

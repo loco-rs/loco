@@ -1,0 +1,192 @@
+{
+  "file": "test/cases/arel/nodes/bind_param_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/bind_param_test.rb::Arel::Nodes::BindParamTest#test_0001_is equal to other bind params with the same value",
+      "class": "Arel::Nodes::BindParamTest",
+      "name": "test_0001_is equal to other bind params with the same value",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 9,
+          "at": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bind_param_test.rb::Arel::Nodes::BindParamTest#test_0002_is not equal to other nodes",
+      "class": "Arel::Nodes::BindParamTest",
+      "name": "test_0002_is not equal to other nodes",
+      "line": 13,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 14,
+          "at": 14,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__node": "Arel::Nodes::Node",
+            "sql": {
+              "postgresql": {
+                "error": "TypeError",
+                "message": "Cannot visit Arel::Nodes::Node"
+              },
+              "mysql": {
+                "error": "TypeError",
+                "message": "Cannot visit Arel::Nodes::Node"
+              },
+              "sqlite": {
+                "error": "TypeError",
+                "message": "Cannot visit Arel::Nodes::Node"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bind_param_test.rb::Arel::Nodes::BindParamTest#test_0003_is not equal to bind params with different values",
+      "class": "Arel::Nodes::BindParamTest",
+      "name": "test_0003_is not equal to bind params with different values",
+      "line": 17,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 18,
+          "at": 18,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "value": {
+            "__node": "Arel::Nodes::BindParam",
+            "sql": {
+              "postgresql": {
+                "sql": "$1"
+              },
+              "mysql": {
+                "sql": "?"
+              },
+              "sqlite": {
+                "sql": "?"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

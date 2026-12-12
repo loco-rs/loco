@@ -1,0 +1,619 @@
+{
+  "file": "test/cases/connection_management_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_active_connections_are_not_cleared_on_body_close_during_transaction",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_active_connections_are_not_cleared_on_body_close_during_transaction",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 67,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_app_delegation",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_app_delegation",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {}
+          ],
+          "value": [
+            {}
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_body_responds_to_each",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_body_responds_to_each",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hi mom"
+          ],
+          "value": [
+            "hi mom"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_cancel_asynchronous_queries_if_an_exception_is_raised",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_cancel_asynchronous_queries_if_an_exception_is_raised",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NotImplementedError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NotImplementedError",
+            "message": "NotImplementedError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::FutureResult::Canceled"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::FutureResult::Canceled",
+            "message": "ActiveRecord::FutureResult::Canceled"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM does_not_exists",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_connections_are_cleared_after_body_close",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_connections_are_cleared_after_body_close",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_connections_are_cleared_even_if_inside_a_non-joinable_transaction",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_connections_are_cleared_even_if_inside_a_non-joinable_transaction",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_connections_closed_if_exception",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_connections_closed_if_exception",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NotImplementedError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NotImplementedError",
+            "message": "NotImplementedError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_connections_not_closed_if_exception_inside_transaction",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_connections_not_closed_if_exception_inside_transaction",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 82,
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "RuntimeError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 82,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_doesn't_clear_active_connections_when_running_in_a_test_case",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_doesn't_clear_active_connections_when_running_in_a_test_case",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 113,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_doesn't_mutate_the_original_response",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_doesn't_mutate_the_original_response",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "hi",
+          "value": "hi",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_management_test.rb::ActiveRecord::ConnectionAdapters::ConnectionManagementTest#test_proxy_is_polite_to_its_body_and_responds_to_it",
+      "class": "ActiveRecord::ConnectionAdapters::ConnectionManagementTest",
+      "name": "test_proxy_is_polite_to_its_body_and_responds_to_it",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "to_path",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "/path",
+          "value": "/path",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

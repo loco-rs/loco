@@ -1,3 +1,6 @@
+// These cover the deprecated 1.x extractors, which stay until 2.0.
+#![allow(deprecated)]
+
 use loco_rs::{prelude::*, tests_cfg};
 use serde::{Deserialize, Serialize};
 use validator::Validate;

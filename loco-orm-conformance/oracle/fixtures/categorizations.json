@@ -1,0 +1,88 @@
+{
+  "set": "categorizations",
+  "model_class": "Categorization",
+  "table": "categorizations",
+  "labels": {
+    "bob_misc_by_bob_technology": 4,
+    "david_welcome_general": 1,
+    "mary_thinking_general": 3,
+    "mary_thinking_sti": 2
+  },
+  "tables": [
+    {
+      "table": "categorizations",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "category_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "named_category_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "post_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "special",
+          "sql_type": "boolean",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "category_id": 1,
+          "named_category_name": null,
+          "post_id": 1,
+          "author_id": 1,
+          "special": null
+        },
+        {
+          "id": 2,
+          "category_id": 3,
+          "named_category_name": null,
+          "post_id": 2,
+          "author_id": 2,
+          "special": null
+        },
+        {
+          "id": 3,
+          "category_id": 1,
+          "named_category_name": null,
+          "post_id": 2,
+          "author_id": 2,
+          "special": null
+        },
+        {
+          "id": 4,
+          "category_id": 2,
+          "named_category_name": null,
+          "post_id": 8,
+          "author_id": 3,
+          "special": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

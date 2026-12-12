@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/dump.rs b/loco-orm/src/migrate/dump.rs
+index 6b03009ab..4b8bffdb3 100644
+--- a/loco-orm/src/migrate/dump.rs
++++ b/loco-orm/src/migrate/dump.rs
+@@ -546,7 +546,7 @@ impl DumpColumn {
+             DumpType::Integer(None)
+                 if dialect == Dialect::Sqlite
+                     && sole_key
+-                    && self.name == "id"
++                    || self.name == "id"
+                     && self.primary_key
+                     && self.identity =>
+             {

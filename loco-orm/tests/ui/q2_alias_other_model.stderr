@@ -1,0 +1,21 @@
+error[E0271]: type mismatch resolving `<name as Column>::Model == Post`
+ --> tests/ui/q2_alias_other_model.rs:8:26
+  |
+8 |     let _ = Earlier::col(User::name);
+  |             ------------ ^^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Post`
+  |             |
+  |             required by a bound introduced by this call
+  |
+note: expected this to be `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  |            ^^^^
+note: required by a bound in `col`
+ --> src/query/alias.rs
+  |
+  |     fn col<C>(column: C) -> Expr<Self, C::Type, C::Null>
+  |        --- required by a bound in this associated function
+  |     where
+  |         C: Column<Model = Self::Model>,
+  |                   ^^^^^^^^^^^^^^^^^^^ required by this bound in `TableAlias::col`

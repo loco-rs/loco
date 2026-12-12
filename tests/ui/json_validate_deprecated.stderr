@@ -1,0 +1,23 @@
+error: use of deprecated struct `loco_rs::prelude::JsonValidate`: use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md
+  --> tests/ui/json_validate_deprecated.rs:14:41
+   |
+14 | async fn handler(JsonValidate(_params): JsonValidate<Params>) -> Result<Response> {
+   |                                         ^^^^^^^^^^^^
+   |
+note: the lint level is defined here
+  --> tests/ui/json_validate_deprecated.rs:3:9
+   |
+ 3 | #![deny(deprecated)]
+   |         ^^^^^^^^^^
+
+error: use of deprecated tuple struct `loco_rs::prelude::JsonValidate`: use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md
+  --> tests/ui/json_validate_deprecated.rs:14:18
+   |
+14 | async fn handler(JsonValidate(_params): JsonValidate<Params>) -> Result<Response> {
+   |                  ^^^^^^^^^^^^
+
+error: use of deprecated field `loco_rs::prelude::JsonValidate::0`: use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md
+  --> tests/ui/json_validate_deprecated.rs:14:31
+   |
+14 | async fn handler(JsonValidate(_params): JsonValidate<Params>) -> Result<Response> {
+   |                               ^^^^^^^

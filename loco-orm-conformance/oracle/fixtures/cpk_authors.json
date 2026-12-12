@@ -1,0 +1,42 @@
+{
+  "set": "cpk_authors",
+  "model_class": "Cpk::Author",
+  "table": "cpk_authors",
+  "labels": {
+    "cpk_famous_author_first_book": 897359124,
+    "cpk_great_author": 550090038
+  },
+  "tables": [
+    {
+      "table": "cpk_authors",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 550090038,
+          "name": "Alice"
+        },
+        {
+          "id": 897359124,
+          "name": "Bob"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

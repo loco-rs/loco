@@ -1,0 +1,289 @@
+{
+  "set": "mixins",
+  "model_class": null,
+  "table": {
+    "__sym": "mixins"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "mixins"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "parent_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "pos",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "lft",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "rgt",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "root_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 3001,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3002,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3003,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3004,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3005,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3006,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3007,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3008,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3009,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 3010,
+          "parent_id": null,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": null,
+          "rgt": null,
+          "root_id": null,
+          "type": null
+        },
+        {
+          "id": 4001,
+          "parent_id": 0,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 1,
+          "rgt": 20,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4002,
+          "parent_id": 4001,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 2,
+          "rgt": 7,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4003,
+          "parent_id": 4002,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 3,
+          "rgt": 4,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4004,
+          "parent_id": 4002,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 5,
+          "rgt": 6,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4005,
+          "parent_id": 4001,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 14,
+          "rgt": 13,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4006,
+          "parent_id": 4005,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 9,
+          "rgt": 10,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4007,
+          "parent_id": 4005,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 11,
+          "rgt": 12,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4008,
+          "parent_id": 4001,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 8,
+          "rgt": 19,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4009,
+          "parent_id": 4008,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 15,
+          "rgt": 16,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        },
+        {
+          "id": 4010,
+          "parent_id": 4008,
+          "pos": null,
+          "created_at": null,
+          "updated_at": null,
+          "lft": 17,
+          "rgt": 18,
+          "root_id": 42,
+          "type": "NestedSetWithStringScope"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

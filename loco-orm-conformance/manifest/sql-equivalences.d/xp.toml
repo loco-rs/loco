@@ -1,0 +1,833 @@
+# Unit XP (D3500): relations of fixtures_test.rb rows, `.*` against the model's full column list.
+
+[[equivalent]]
+test = "fixtures__test_namespaced_models"
+key = "L1494#0"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "admin_users".* FROM "admin_users" WHERE "admin_users"."account_id" = 330255392'
+loco = 'SELECT "admin_users"."id", "admin_users"."name", "admin_users"."settings", "admin_users"."parent", "admin_users"."spouse", "admin_users"."configs", "admin_users"."preferences", "admin_users"."json_data", "admin_users"."json_data_empty", "admin_users"."params", "admin_users"."account_id", "admin_users"."json_options" FROM "admin_users" WHERE "admin_users"."account_id" = ?'
+
+[[equivalent]]
+test = "fixtures__test_supports_inline_habtm_2"
+key = "L1783#0"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"cpk_tags\".* FROM \"cpk_tags\" INNER JOIN \"cpk_posts_tags\" ON \"cpk_tags\".\"id\" = \"cpk_posts_tags\".\"tag_id\" WHERE \"cpk_posts_tags\".\"post_title\" = 'Welcome to the weblog' AND \"cpk_posts_tags\".\"post_author\" = 'David'"
+loco = 'SELECT "cpk_tags"."id", "cpk_tags"."name" FROM "cpk_tags" INNER JOIN "cpk_posts_tags" ON "cpk_tags"."id" = "cpk_posts_tags"."tag_id" WHERE "cpk_posts_tags"."post_title" = ? AND "cpk_posts_tags"."post_author" = ?'
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_hash"
+key = "L106"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors"'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors"'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_equality_makes_an_equality_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = 'foo = 1'
+loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ?'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_grouped_or_equality_makes_a_grouping_node_with_an_or_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '(foo = 1 OR foo = 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE ((foo) = ? OR (foo) = ?)'
+
+[[equivalent]]
+test = "arel__nodes__sql_literal__test_grouped_and_equality_makes_a_grouping_node_with_an_and_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '(foo = 1 AND foo = 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ? AND (foo) = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_group_takes_a_symbol"
+key = "L43"
+dialect = "all"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" GROUP BY foo'
+loco = 'SELECT "users"."id" FROM "users" GROUP BY (foo)'
+
+[[equivalent]]
+test = "arel__select_manager__test_group_makes_strings_literals"
+key = "L724"
+dialect = "all"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" GROUP BY foo'
+loco = 'SELECT "users"."id" FROM "users" GROUP BY (foo)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals"
+key = "L109"
+dialect = "all"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" HAVING foo'
+loco = 'SELECT "users"."id" FROM "users" HAVING (foo)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
+key = "L134"
+dialect = "sqlite"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON omg'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items"
+key = "L142"
+dialect = "sqlite"
+reason = "empty-projection+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON omg AND 123'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg) AND (123)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
+key = "L134"
+dialect = "postgres"
+reason = "empty-projection+explicit-as+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON omg'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg)'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items"
+key = "L142"
+dialect = "postgres"
+reason = "empty-projection+explicit-as+redundant-parentheses"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON omg AND 123'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON (omg) AND (123)'
+
+[[equivalent]]
+test = "arel__table__test_order_should_take_an_order"
+key = "L140"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" ORDER BY foo'
+loco = 'SELECT "users"."id" FROM "users" ORDER BY foo'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"
+key = "L1157"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = '"foo"."id" = (select 1)'
+loco = 'SELECT "foo"."id" FROM "foo" WHERE "foo"."id" = ((select 1))'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_values"
+key = "L39"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+loco = 'INSERT INTO "users" ("id", "name") VALUES (?, ?), (?, ?), (?, DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_values"
+key = "L39"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+loco = 'INSERT INTO "users" ("id", "name") VALUES ($1, $2), ($3, $4), ($5, DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
+key = "L74"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+loco = 'INSERT INTO "users" ("name") VALUES (?), (?), (DEFAULT)'
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
+key = "L74"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+loco = 'INSERT INTO "users" ("name") VALUES ($1), ($2), (DEFAULT)'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "SUM(*)"
+loco = "SELECT SUM((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MAX(*)"
+loco = "SELECT MAX((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MIN(*)"
+loco = "SELECT MIN((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+result-type-cast"
+rails = "AVG(*)"
+loco = "SELECT CAST(AVG((*)) AS DOUBLE PRECISION)"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "SUM(DISTINCT *)"
+loco = "SELECT SUM(DISTINCT (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MAX(DISTINCT *)"
+loco = "SELECT MAX(DISTINCT (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "MIN(DISTINCT *)"
+loco = "SELECT MIN(DISTINCT (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+result-type-cast"
+rails = "AVG(DISTINCT *)"
+loco = "SELECT CAST((AVG(DISTINCT (*))) AS DOUBLE PRECISION)"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_named_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "omg(*)"
+loco = "SELECT omg((*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_chain_predications_on_named_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "omg(*) = 2"
+loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE omg((*)) = ?"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_handle_nil_with_named_functions"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "omg(*) IS NULL"
+loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE omg((*)) IS NULL"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_works_with_lists"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "omg(*, *)"
+loco = "SELECT omg((*), (*))"
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_not_quote_sql_literals"
+key = "L18"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "\"users\".*"
+loco = "SELECT \"users\".\"id\", \"users\".\"name\", \"users\".\"bool\", \"users\".\"created_at\", \"users\".\"karma\", \"users\".\"income\", \"users\".\"first_name\", \"users\".\"last_name\", \"users\".\"age\", \"users\".\"nickname\", \"users\".\"active\" FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_any_should_create_a_grouping_node"
+key = "L533"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"name\" NOT LIKE '%chunky%' OR \"users\" . \"name\" NOT LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT LIKE ? OR \"users\" . \"name\" NOT LIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_should_create_a_doesnotmatch_node"
+key = "L517"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT LIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_eq_any_should_create_a_grouping_node"
+key = "L421"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" = 1 OR \"users\" . \"id\" = 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" = ? OR \"users\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gt_any_should_create_a_grouping_node"
+key = "L106"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" > 1 OR \"users\" . \"id\" > 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" > ? OR \"users\" . \"id\" > ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gt_should_create_a_greaterthan_node"
+key = "L68"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" > 10"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" > ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gteq_any_should_create_a_grouping_node"
+key = "L165"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" >= 1 OR \"users\" . \"id\" >= 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" >= ? OR \"users\" . \"id\" >= ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gteq_should_create_a_greaterthanorequal_node"
+key = "L138"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 10"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lt_any_should_create_a_grouping_node"
+key = "L224"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" < 1 OR \"users\" . \"id\" < 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" < ? OR \"users\" . \"id\" < ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lt_should_create_a_lessthan_node"
+key = "L197"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" < 10"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lteq_any_should_create_a_grouping_node"
+key = "L283"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" <= 1 OR \"users\" . \"id\" <= 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" <= ? OR \"users\" . \"id\" <= ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lteq_should_create_a_lessthanorequal_node"
+key = "L256"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" <= 10"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_any_should_create_a_grouping_node"
+key = "L485"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"name\" LIKE '%chunky%' OR \"users\" . \"name\" LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" LIKE ? OR \"users\" . \"name\" LIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_should_create_a_matches_node"
+key = "L469"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" LIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_eq_any_should_create_a_grouping_node"
+key = "L36"
+dialect = "all"
+reason = "not-equal-spelling+bind-vs-literal"
+rails = "( \"users\" . \"id\" != 1 OR \"users\" . \"id\" != 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" <> ? OR \"users\" . \"id\" <> ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_eq_should_create_a_notequal_node"
+key = "L11"
+dialect = "all"
+reason = "not-equal-spelling+bind-vs-literal"
+rails = "\"users\" . \"id\" != 10"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_all_should_create_a_grouping_node"
+key = "L549"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"name\" NOT LIKE '%chunky%' AND \"users\" . \"name\" NOT LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? AND \"users\" . \"name\" NOT LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_eq_all_should_create_a_grouping_node"
+key = "L445"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" = 1 AND \"users\" . \"id\" = 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ? AND \"users\" . \"id\" = ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gt_all_should_create_a_grouping_node"
+key = "L122"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" > 1 AND \"users\" . \"id\" > 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" > ? AND \"users\" . \"id\" > ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gteq_all_should_create_a_grouping_node"
+key = "L181"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" >= 1 AND \"users\" . \"id\" >= 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ? AND \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lt_all_should_create_a_grouping_node"
+key = "L240"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" < 1 AND \"users\" . \"id\" < 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ? AND \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lteq_all_should_create_a_grouping_node"
+key = "L299"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" <= 1 AND \"users\" . \"id\" <= 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <= ? AND \"users\" . \"id\" <= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_all_should_create_a_grouping_node"
+key = "L501"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"name\" LIKE '%chunky%' AND \"users\" . \"name\" LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE ? AND \"users\" . \"name\" LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_eq_all_should_create_a_grouping_node"
+key = "L52"
+dialect = "all"
+reason = "not-equal-spelling+redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" != 1 AND \"users\" . \"id\" != 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <> ? AND \"users\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity"
+key = "L610"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" < 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_ending_at_infinity"
+key = "L674"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_starting_from_infinity"
+key = "L590"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" <= 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_ending_at_infinity"
+key = "L634"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity"
+key = "L654"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity"
+key = "L644"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" <= 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_starting_from_infinity"
+key = "L580"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" <= 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" <= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_where_the_begin_and_end_are_equal"
+key = "L714"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" = 1"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_a_standard_range"
+key = "L567"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" BETWEEN 1 AND 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" BETWEEN ? AND ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range"
+key = "L698"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 0 AND \"users\" . \"id\" < 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ? AND \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_implicitly_ending_at_infinity"
+key = "L664"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity"
+key = "L600"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" < 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_eq_all_should_create_a_grouping_node_2"
+key = "L1040"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" = 1 AND \"users\" . \"id\" = 2 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ? AND \"users\" . \"id\" = ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_in_can_be_constructed_with_a_list"
+key = "L737"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" IN ( 1 , 2 , 3 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( ? , ? , ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity"
+key = "L853"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_ending_at_infinity"
+key = "L907"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" < 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_starting_from_infinity"
+key = "L833"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" > 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" > ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_ending_at_infinity"
+key = "L877"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" < 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity"
+key = "L897"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" < 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" < ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity"
+key = "L887"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" > 0"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" > ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_starting_from_infinity"
+key = "L823"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" > 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" > ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_standard_range"
+key = "L805"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" < 1 OR \"users\" . \"id\" > 3 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" < ? OR \"users\" . \"id\" > ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range"
+key = "L931"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" < 0 OR \"users\" . \"id\" >= 3 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" < ? OR \"users\" . \"id\" >= ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity"
+key = "L843"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" >= 3"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" >= ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_list"
+key = "L974"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" NOT IN ( 1 , 2 , 3 )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( ? , ? , ? )"
+
+[[equivalent]]
+test = "arel__select_manager__test_where_chains"
+key = "L1147"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = 1"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_in_all_should_create_a_grouping_node"
+key = "L787"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" IN ( 1 ) AND \"users\" . \"id\" IN ( 2 ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( ? ) AND \"users\" . \"id\" IN ( ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_in_any_should_create_a_grouping_node"
+key = "L771"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" IN ( 1 ) OR \"users\" . \"id\" IN ( 2 ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" IN ( ? ) OR \"users\" . \"id\" IN ( ? ) )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery"
+key = "L730"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "\"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT LIKE '%chunky%' AND \"users\" . \"name\" NOT LIKE '%bacon%' ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? AND \"users\" . \"name\" NOT LIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_all_should_create_a_grouping_node"
+key = "L1024"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" NOT IN ( 1 ) AND \"users\" . \"id\" NOT IN ( 2 ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( ? ) AND \"users\" . \"id\" NOT IN ( ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_any_should_create_a_grouping_node"
+key = "L1008"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "( \"users\" . \"id\" NOT IN ( 1 ) OR \"users\" . \"id\" NOT IN ( 2 ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"id\" NOT IN ( ? ) OR \"users\" . \"id\" NOT IN ( ? ) )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery"
+key = "L955"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "\"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT LIKE '%chunky%' AND \"users\" . \"name\" NOT LIKE '%bacon%' ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? AND \"users\" . \"name\" NOT LIKE ? )"
+
+[[equivalent]]
+test = "arel__factory_methods__test_coalesce"
+key = "L73"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "COALESCE ( \"users\" . \"active\" , 0 )"
+loco = "SELECT COALESCE ( \"users\" . \"active\" , ? ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__factory_methods__test_lower"
+key = "L64"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "LOWER ( 'one' )"
+loco = "SELECT LOWER ( ( 'one' ) )"
+
+[[equivalent]]
+test = "arel__crud__test_insert_should_call_insert_on_the_connection"
+key = "S3"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" ) VALUES ( 'foo' )"
+loco = "INSERT INTO \"users\" ( \"id\" ) VALUES ( ? )"
+
+[[equivalent]]
+test = "arel__table__test_new_should_accept_arel_nodes"
+key = "S1"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "GENERATE_SERIES ( 4 , 2 )"
+loco = "SELECT GENERATE_SERIES ( ( 4 ) , ( 2 ) )"
+
+[[equivalent]]
+test = "arel__crud__test_insert_should_call_insert_on_the_connection"
+key = "L41"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" ) VALUES ( 'foo' )"
+loco = "INSERT INTO \"users\" ( \"id\" ) VALUES ( ? )"
+
+[[equivalent]]
+test = "arel__table__test_new_should_accept_arel_nodes"
+key = "L133"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "GENERATE_SERIES ( 4 , 2 )"
+loco = "SELECT GENERATE_SERIES ( ( 4 ) , ( 2 ) )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_eq_should_return_an_equality_node"
+key = "L396"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" = 1"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_all_should_create_a_grouping_node"
+key = "L549"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) AND ( \"users\" . \"name\" NOT ILIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_any_should_create_a_grouping_node"
+key = "L533"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"name\" NOT ILIKE '%chunky%' OR \"users\" . \"name\" NOT ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( ( \"users\" . \"name\" NOT ILIKE ? ) OR ( \"users\" . \"name\" NOT ILIKE ? ) )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_should_create_a_doesnotmatch_node"
+key = "L517"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT ILIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_all_should_create_a_grouping_node"
+key = "L501"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"name\" ILIKE '%chunky%' AND \"users\" . \"name\" ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE ? ) AND ( \"users\" . \"name\" ILIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_any_should_create_a_grouping_node"
+key = "L485"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"name\" ILIKE '%chunky%' OR \"users\" . \"name\" ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( ( \"users\" . \"name\" ILIKE ? ) OR ( \"users\" . \"name\" ILIKE ? ) )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_should_create_a_matches_node"
+key = "L469"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" ILIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" ILIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery"
+key = "L730"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "\"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) AND ( \"users\" . \"name\" NOT ILIKE ? ) )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery"
+key = "L955"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "\"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' ) )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" NOT IN ( SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) AND ( \"users\" . \"name\" NOT ILIKE ? ) )"
+
+[[equivalent]]
+test = "arel__select_manager__test_joins_joins_itself"
+key = "L677"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT * FROM \"users\" INNER JOIN \"users\" \"users_2\" ON \"users\" . \"id\" = \"users_2\" . \"id\""
+loco = "SELECT \"users\" . \"id\" , \"users\" . \"name\" , \"users\" . \"bool\" , \"users\" . \"created_at\" , \"users\" . \"karma\" , \"users\" . \"income\" , \"users\" . \"first_name\" , \"users\" . \"last_name\" , \"users\" . \"age\" , \"users\" . \"nickname\" , \"users\" . \"active\" , \"users_2\" . \"id\" , \"users_2\" . \"name\" , \"users_2\" . \"bool\" , \"users_2\" . \"created_at\" , \"users_2\" . \"karma\" , \"users_2\" . \"income\" , \"users_2\" . \"first_name\" , \"users_2\" . \"last_name\" , \"users_2\" . \"age\" , \"users_2\" . \"nickname\" , \"users_2\" . \"active\" FROM \"users\" INNER JOIN \"users\" AS \"users_2\" ON \"users\" . \"id\" = \"users_2\" . \"id\""
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
+key = "L98"
+dialect = "postgres"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = "SELECT LOL FROM ( SELECT * FROM \"users\" ) OMG"
+loco = "SELECT \"omg\" . \"lol\" FROM ( SELECT \"users\" . \"id\" , \"users\" . \"name\" , \"users\" . \"bool\" , \"users\" . \"created_at\" , \"users\" . \"karma\" , \"users\" . \"income\" , \"users\" . \"first_name\" , \"users\" . \"last_name\" , \"users\" . \"age\" , \"users\" . \"nickname\" , \"users\" . \"active\" FROM \"users\" ) AS \"omg\""

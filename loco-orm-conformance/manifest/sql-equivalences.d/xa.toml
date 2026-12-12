@@ -1,0 +1,71 @@
+[[equivalent]]
+test = "reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations"
+key = "L431"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "recipes" . * FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = ?'
+loco = 'SELECT "recipes" . "id" , "recipes" . "chef_id" , "recipes" . "hotel_id" FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = ?'
+
+[[equivalent]]
+test = "reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations"
+key = "L431"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "recipes" . * FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = $1'
+loco = 'SELECT "recipes" . "id" , "recipes" . "chef_id" , "recipes" . "hotel_id" FROM "recipes" INNER JOIN "chefs" ON "recipes" . "chef_id" = "chefs" . "id" INNER JOIN "departments" ON "chefs" . "department_id" = "departments" . "id" WHERE "departments" . "hotel_id" = $1'
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
+key = "L49"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"people\" . * FROM \"people\" WHERE \"people\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" WHERE \"people\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
+key = "L49"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"people\" . \"id\" JOIN PEOPLE AGENTS_PEOPLE ON \"agents_people\" . PRIMARY_CONTACT_ID = \"agents_people_2\" . ID AND \"agents_people\" . ID > \"agents_people_2\" . ID"
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"people\" . \"id\" JOIN PEOPLE AGENTS_PEOPLE ON \"agents_people\" . PRIMARY_CONTACT_ID = \"agents_people_2\" . ID AND \"agents_people\" . ID > \"agents_people_2\" . ID"
+
+[[equivalent]]
+test = "associations__extension__test_extension_with_dirty_target"
+key = "L43"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" FROM \"posts\" WHERE \"posts\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "associations__extension__test_extension_with_dirty_target"
+key = "L43"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = ?"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ?"
+
+[[equivalent]]
+test = "associations__extension__test_proxy_association_after_scoped"
+key = "L79"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" FROM \"posts\" WHERE \"posts\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "associations__eager__test_should_work_inverse_of_with_eager_load"
+key = "L67"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . \"id\" AS \"t0_r0\" , \"posts\" . \"author_id\" AS \"t0_r1\" , \"posts\" . \"title\" AS \"t0_r2\" , \"posts\" . \"body\" AS \"t0_r3\" , \"posts\" . \"type\" AS \"t0_r4\" , \"posts\" . \"legacy_comments_count\" AS \"t0_r5\" , \"posts\" . \"taggings_with_delete_all_count\" AS \"t0_r6\" , \"posts\" . \"taggings_with_destroy_count\" AS \"t0_r7\" , \"posts\" . \"tags_count\" AS \"t0_r8\" , \"posts\" . \"indestructible_tags_count\" AS \"t0_r9\" , \"posts\" . \"tags_with_destroy_count\" AS \"t0_r10\" , \"posts\" . \"tags_with_nullify_count\" AS \"t0_r11\" , \"posts\" . \"deleted_at\" AS \"t0_r12\" , \"comments\" . \"id\" AS \"t1_r0\" , \"comments\" . \"post_id\" AS \"t1_r1\" , \"comments\" . \"body\" AS \"t1_r2\" , \"comments\" . \"type\" AS \"t1_r3\" , \"comments\" . \"label\" AS \"t1_r4\" , \"comments\" . \"tags_count\" AS \"t1_r5\" , \"comments\" . \"children_count\" AS \"t1_r6\" , \"comments\" . \"parent_id\" AS \"t1_r7\" , \"comments\" . \"author_type\" AS \"t1_r8\" , \"comments\" . \"author_id\" AS \"t1_r9\" , \"comments\" . \"resource_id\" AS \"t1_r10\" , \"comments\" . \"resource_type\" AS \"t1_r11\" , \"comments\" . \"origin_id\" AS \"t1_r12\" , \"comments\" . \"origin_type\" AS \"t1_r13\" , \"comments\" . \"developer_id\" AS \"t1_r14\" , \"comments\" . \"updated_at\" AS \"t1_r15\" , \"comments\" . \"deleted_at\" AS \"t1_r16\" , \"comments\" . \"comments\" AS \"t1_r17\" , \"comments\" . \"company\" AS \"t1_r18\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" WHERE \"posts\" . \"author_id\" = ? AND \"posts\" . \"id\" = ? ORDER BY \"posts\" . \"id\" ASC"
+loco = "SELECT \"posts\" . \"id\" AS \"t0_r0\" , \"posts\" . \"author_id\" AS \"t0_r1\" , \"posts\" . \"title\" AS \"t0_r2\" , \"posts\" . \"body\" AS \"t0_r3\" , \"posts\" . \"type\" AS \"t0_r4\" , \"posts\" . \"legacy_comments_count\" AS \"t0_r5\" , \"posts\" . \"taggings_with_delete_all_count\" AS \"t0_r6\" , \"posts\" . \"taggings_with_destroy_count\" AS \"t0_r7\" , \"posts\" . \"tags_count\" AS \"t0_r8\" , \"posts\" . \"indestructible_tags_count\" AS \"t0_r9\" , \"posts\" . \"tags_with_destroy_count\" AS \"t0_r10\" , \"posts\" . \"tags_with_nullify_count\" AS \"t0_r11\" , \"posts\" . \"deleted_at\" AS \"t0_r12\" , \"comments\" . \"id\" AS \"t1_r0\" , \"comments\" . \"post_id\" AS \"t1_r1\" , \"comments\" . \"body\" AS \"t1_r2\" , \"comments\" . \"type\" AS \"t1_r3\" , \"comments\" . \"label\" AS \"t1_r4\" , \"comments\" . \"tags_count\" AS \"t1_r5\" , \"comments\" . \"children_count\" AS \"t1_r6\" , \"comments\" . \"parent_id\" AS \"t1_r7\" , \"comments\" . \"author_type\" AS \"t1_r8\" , \"comments\" . \"author_id\" AS \"t1_r9\" , \"comments\" . \"resource_id\" AS \"t1_r10\" , \"comments\" . \"resource_type\" AS \"t1_r11\" , \"comments\" . \"origin_id\" AS \"t1_r12\" , \"comments\" . \"origin_type\" AS \"t1_r13\" , \"comments\" . \"developer_id\" AS \"t1_r14\" , \"comments\" . \"updated_at\" AS \"t1_r15\" , \"comments\" . \"deleted_at\" AS \"t1_r16\" , \"comments\" . \"comments\" AS \"t1_r17\" , \"comments\" . \"company\" AS \"t1_r18\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" WHERE \"posts\" . \"author_id\" = ? AND \"posts\" . \"id\" IN ( ? ) ORDER BY \"posts\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__extension__test_extension_with_dirty_target"
+key = "L43"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = ?"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ?"
+

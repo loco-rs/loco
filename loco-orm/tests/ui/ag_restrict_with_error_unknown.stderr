@@ -1,0 +1,34 @@
+error: `dependent` is `delete` (each row through its own delete), `delete_all` (one DELETE), `nullify`, `restrict`, `restrict_with_error`, `restrict_with_exception` or `destroy_async`
+ --> tests/ui/ag_restrict_with_error_unknown.rs:5:35
+  |
+5 | #[has_many(pets: Pet, dependent = restrict_with_errors)]
+  |                                   ^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: cannot find type `Owner` in this scope
+  --> tests/ui/ag_restrict_with_error_unknown.rs:14:22
+   |
+10 | #[model(table = "pets")]
+   | ------------------------ similarly named struct `owner` defined here
+...
+14 |     pub owner_id: Id<Owner>,
+   |                      ^^^^^
+   |
+help: a struct with a similar name exists (notice the capitalization)
+   |
+14 -     pub owner_id: Id<Owner>,
+14 +     pub owner_id: Id<owner>,
+   |
+
+error[E0425]: cannot find type `Owner` in this scope
+  --> tests/ui/ag_restrict_with_error_unknown.rs:11:21
+   |
+10 | #[model(table = "pets")]
+   | ------------------------ similarly named struct `owner` defined here
+11 | #[belongs_to(owner: Owner)]
+   |                     ^^^^^
+   |
+help: a struct with a similar name exists (notice the capitalization)
+   |
+11 - #[belongs_to(owner: Owner)]
+11 + #[belongs_to(owner: owner)]
+   |

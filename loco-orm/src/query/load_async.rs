@@ -1,0 +1,353 @@
+//! `load_async` (Rails `Relation#load_async`, D130): start a query in the background and
+//! collect it later.
+//!
+//! Rails schedules the query on a thread pool, hands back the relation marked `loaded?`
+//! and `scheduled?`, and blocks on first read. The Rust shape is a handle: [`Loading`].
+//! There is no ambient connection to borrow from a pool, so the executor is an argument:
+//!
+//! - on a [`Db`](crate::Db) pool that can run statements concurrently, the query is spawned
+//!   on the runtime at once (`scheduled?` is true until the rows are taken);
+//! - on a transaction, a savepoint, a connection or a pool of one (an in-memory SQLite
+//!   database), the connection cannot leave its borrow, so the query runs when the handle
+//!   is first read. Rails' null executor is this case.
+//!
+//! Reading is `.get().await` (the rows, kept in the handle: Rails `to_a`), or
+//! `.wait().await` (consume). Two handles read together are `tokio::join!(a.get(), b.get())`.
+
+use std::future::Future;
+use std::pin::Pin;
+
+use tokio::task::JoinHandle;
+
+use crate::error::{Error, Result};
+use crate::exec::Executor;
+use crate::load::LoadSet;
+use crate::model::Model;
+use crate::query::Query;
+
+type Lazy<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+
+enum State<'a, T> {
+    /// Running on the runtime.
+    Running(JoinHandle<Result<T>>),
+    /// Will run on first read, on the caller's connection.
+    Lazy(Lazy<'a, T>),
+    /// Loaded and kept.
+    Ready(T),
+    /// `reset`, or the error was handed out.
+    Reset,
+}
+
+/// A query started with [`Query::load_async`]: its rows are on the way.
+#[must_use = "a Loading does nothing useful unless read with `get` or `wait`"]
+pub struct Loading<'a, T> {
+    state: State<'a, T>,
+    /// Loaded at the call, with no executor (Rails' null executor): `is_async` is false.
+    foreground: bool,
+    /// The executor scope the query was started in ([`Db::with_executor`](crate::Db::with_executor)): once it ends the
+    /// query is cancelled (Rails `FutureResult::Canceled`).
+    session: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+}
+
+impl<T> Loading<'_, T> {
+    /// Whether the rows have not been read yet (Rails `scheduled?`): true from the call to
+    /// `load_async` until `get` or `wait` returns them.
+    pub const fn is_scheduled(&self) -> bool {
+        matches!(self.state, State::Running(_) | State::Lazy(_))
+    }
+
+    /// Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`,
+    /// false after [`reset`](Self::reset).
+    pub const fn is_loaded(&self) -> bool {
+        !matches!(self.state, State::Reset)
+    }
+
+    /// Whether the query was started with `load_async` rather than loaded in the foreground
+    /// with [`Query::load_now`] (Rails' event payload `async`).
+    pub const fn is_async(&self) -> bool {
+        !self.foreground
+    }
+
+    /// Whether the query runs in the background rather than on first read.
+    pub const fn is_background(&self) -> bool {
+        matches!(self.state, State::Running(_))
+    }
+
+    /// Forget the query and any rows (Rails `reset`): a running query is cancelled.
+    pub fn reset(&mut self) {
+        if let State::Running(handle) = &self.state {
+            handle.abort();
+        }
+        self.state = State::Reset;
+    }
+
+    /// The rows, waiting for the query if it has not finished (Rails `to_a`). The rows stay
+    /// in the handle, so a second read sends nothing. An error is returned once; the handle
+    /// is then reset.
+    pub async fn get(&mut self) -> Result<&T> {
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|open| !open.load(std::sync::atomic::Ordering::Relaxed))
+            && !matches!(self.state, State::Ready(_))
+        {
+            if let State::Running(handle) = &self.state {
+                handle.abort();
+            }
+            self.state = State::Reset;
+            return Err(Error::AsyncCanceled);
+        }
+        match std::mem::replace(&mut self.state, State::Reset) {
+            State::Running(handle) => {
+                let result = match handle.await {
+                    Ok(result) => result,
+                    // A panic in the query task is the caller's panic, as with a foreground load.
+                    Err(e) if e.is_panic() => std::panic::resume_unwind(e.into_panic()),
+                    Err(e) => {
+                        return Err(Error::Configuration(format!(
+                            "load_async: the query task was cancelled: {e}"
+                        )));
+                    }
+                };
+                self.state = State::Ready(result?);
+            }
+            State::Lazy(query) => self.state = State::Ready(query.await?),
+            ready @ State::Ready(_) => self.state = ready,
+            State::Reset => {
+                return Err(Error::Configuration(
+                    "load_async: the handle was reset".to_owned(),
+                ));
+            }
+        }
+        match &self.state {
+            State::Ready(rows) => Ok(rows),
+            _ => Err(Error::Configuration(
+                "load_async: nothing loaded".to_owned(),
+            )),
+        }
+    }
+
+    /// The rows, consuming the handle.
+    pub async fn wait(mut self) -> Result<T> {
+        self.get().await?;
+        match std::mem::replace(&mut self.state, State::Reset) {
+            State::Ready(rows) => Ok(rows),
+            _ => Err(Error::Configuration(
+                "load_async: nothing loaded".to_owned(),
+            )),
+        }
+    }
+}
+
+impl<'a, T: Send + 'a> Loading<'a, T> {
+    /// Rails `Promise#then`: a handle for `f` applied to the result once it is there. The query
+    /// keeps running in the background; `f` runs when the new handle is read, and not at all if the
+    /// query failed (the error is what the read returns). Chains: `a.then(f).then(g)`.
+    pub fn then<U: Send + 'a>(self, f: impl FnOnce(T) -> U + Send + 'a) -> Loading<'a, U> {
+        let foreground = self.foreground;
+        Loading {
+            state: State::Lazy(Box::pin(async move { self.wait().await.map(f) })),
+            foreground,
+            session: None,
+        }
+    }
+}
+
+impl<T> Drop for Loading<'_, T> {
+    fn drop(&mut self) {
+        if let State::Running(handle) = &self.state {
+            handle.abort();
+        }
+    }
+}
+
+impl<T: Send + 'static> Loading<'_, Vec<T>> {
+    /// How many rows (Rails `size` on a loaded relation): the query's own, no `COUNT`.
+    pub async fn size(&mut self) -> Result<usize> {
+        Ok(self.get().await?.len())
+    }
+
+    /// Whether there are no rows (Rails `empty?` on a loaded relation).
+    pub async fn is_empty(&mut self) -> Result<bool> {
+        Ok(self.get().await?.is_empty())
+    }
+}
+
+/// Spawn `$body` against an owned pool in the background when `$db` is one that can run
+/// statements concurrently and a Tokio runtime is running; otherwise run it against `$db` on
+/// first read. `$body` is written once, over the executor named `$ex`.
+macro_rules! spawn_or_lazy {
+    ($db:expr, |$ex:ident| $body:expr) => {{
+        let db = $db;
+        match crate::exec::background_pool(db)
+            .filter(|_| tokio::runtime::Handle::try_current().is_ok())
+        {
+            Some($ex) => Loading {
+                state: State::Running(tokio::spawn(async move {
+                    let owned = $ex;
+                    let $ex = &crate::exec::AsyncLoad::over(&owned);
+                    $body
+                })),
+                foreground: false,
+                session: crate::exec::session_of(db),
+            },
+            None => Loading {
+                state: State::Lazy(Box::pin(async move {
+                    let $ex = &crate::exec::AsyncLoad::over(db);
+                    $body
+                })),
+                foreground: false,
+                session: crate::exec::session_of(db),
+            },
+        }
+    }};
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// Start loading the rows in the background (Rails `load_async`); read them with
+    /// [`Loading::get`]. See the [module](self) for how this maps to Rails' promise.
+    pub fn load_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, Vec<L::Output>>
+    where
+        L: LoadSet<M> + Send + 'static,
+        L::Output: Send + 'static,
+        Self: Send + 'static,
+    {
+        spawn_or_lazy!(db, |ex| self.all(ex).await)
+    }
+
+    /// Load the rows now and return them as a handle that is not scheduled: what `load_async`
+    /// is under Rails' null executor (`ActiveRecord.async_query_executor = nil`).
+    pub async fn load_now<E: Executor>(self, db: &E) -> Result<Loading<'static, Vec<L::Output>>>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(Loading {
+            state: State::Ready(self.all(db).await?),
+            foreground: true,
+            session: None,
+        })
+    }
+
+    /// Start counting in the background (Rails `async_count`).
+    pub fn count_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, i64>>
+    where
+        L: LoadSet<M>,
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.count(ex).await))
+    }
+
+    /// Start asking whether any row matches in the background (Rails `async_exists?`).
+    pub fn exists_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, bool>>
+    where
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.exists(ex).await))
+    }
+}
+
+impl<M: Model, S: 'static, L> Query<M, S, L> {
+    /// Start `SUM(expr)` in the background (Rails `async_sum`).
+    pub fn sum_async<'a, X, I, E>(
+        self,
+        expr: X,
+        db: &'a E,
+    ) -> Result<Loading<'a, Option<<X::Type as crate::expr::Summable>::Sum>>>
+    where
+        X: crate::expr::IntoExpr + Send + 'static,
+        X::Type: crate::expr::Summable,
+        <X::Type as crate::expr::Summable>::Sum: Send + 'static,
+        X::Scope: crate::scope::Within<S, I>,
+        I: Send + 'static,
+        E: Executor,
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.sum(expr, ex).await))
+    }
+
+    /// Start `MIN(expr)` in the background (Rails `async_minimum`).
+    pub fn minimum_async<'a, X, I, E>(
+        self,
+        expr: X,
+        db: &'a E,
+    ) -> Result<Loading<'a, Option<X::Type>>>
+    where
+        X: crate::expr::IntoExpr + Send + 'static,
+        X::Type: Send + 'static,
+        X::Scope: crate::scope::Within<S, I>,
+        I: Send + 'static,
+        E: Executor,
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.minimum(expr, ex).await))
+    }
+
+    /// Start `MAX(expr)` in the background (Rails `async_maximum`).
+    pub fn maximum_async<'a, X, I, E>(
+        self,
+        expr: X,
+        db: &'a E,
+    ) -> Result<Loading<'a, Option<X::Type>>>
+    where
+        X: crate::expr::IntoExpr + Send + 'static,
+        X::Type: Send + 'static,
+        X::Scope: crate::scope::Within<S, I>,
+        I: Send + 'static,
+        E: Executor,
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.maximum(expr, ex).await))
+    }
+
+    /// Start `AVG(expr)` in the background (Rails `async_average`).
+    pub fn average_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Result<Loading<'a, Option<f64>>>
+    where
+        X: crate::expr::IntoExpr + Send + 'static,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<S, I>,
+        I: Send + 'static,
+        E: Executor,
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.average(expr, ex).await))
+    }
+}
+
+impl<M: crate::model::Keyed, S, L> Query<M, S, L> {
+    /// Start reading the keys in the background (Rails `async_ids`).
+    pub fn ids_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, Vec<M::Key>>>
+    where
+        L: LoadSet<M>,
+        M::Key: Send + 'static,
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.ids(ex).await))
+    }
+}
+
+impl<S: Send + 'static, T: Send + 'static> crate::query::Select<S, T> {
+    /// Start reading the selected values in the background (Rails `async_pluck`).
+    pub fn load_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, Vec<T>>>
+    where
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.all(ex).await))
+    }
+
+    /// Start reading the first selected row in the background (Rails `async_pick`).
+    pub fn first_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, Option<T>>>
+    where
+        Self: Send + 'static,
+    {
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.first(ex).await))
+    }
+}

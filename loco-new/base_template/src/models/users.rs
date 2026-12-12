@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use chrono::{offset::Local, Duration};
+use chrono::Duration;
 use loco_rs::{auth::jwt, hash, prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
@@ -125,7 +125,7 @@ impl Model {
 
         let user = user.ok_or_else(|| ModelError::EntityNotFound)?;
         if let Some(expired_at) = user.magic_link_expiration {
-            if expired_at >= Local::now() {
+            if expired_at >= loco_rs::clock::now() {
                 Ok(user)
             } else {
                 tracing::debug!(
@@ -161,7 +161,7 @@ impl Model {
 
         let user = user.ok_or_else(|| ModelError::EntityNotFound)?;
         if let Some(sent_at) = user.reset_sent_at {
-            if sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= Local::now() {
+            if sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= loco_rs::clock::now() {
                 Ok(user)
             } else {
                 tracing::debug!(
@@ -291,7 +291,7 @@ impl ActiveModel {
         mut self,
         db: &DatabaseConnection,
     ) -> ModelResult<Model> {
-        self.email_verification_sent_at = ActiveValue::set(Some(Local::now().into()));
+        self.email_verification_sent_at = ActiveValue::set(Some(loco_rs::clock::now().into()));
         self.email_verification_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
         self.update(db).await.map_err(ModelError::from)
     }
@@ -309,7 +309,7 @@ impl ActiveModel {
     ///
     /// when has DB query error
     pub async fn set_forgot_password_sent(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.reset_sent_at = ActiveValue::set(Some(Local::now().into()));
+        self.reset_sent_at = ActiveValue::set(Some(loco_rs::clock::now().into()));
         self.reset_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
         self.update(db).await.map_err(ModelError::from)
     }
@@ -324,7 +324,7 @@ impl ActiveModel {
     ///
     /// when has DB query error
     pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.email_verified_at = ActiveValue::set(Some(Local::now().into()));
+        self.email_verified_at = ActiveValue::set(Some(loco_rs::clock::now().into()));
         // Invalidate the verification token so it cannot be replayed after use.
         self.email_verification_token = ActiveValue::Set(None);
         self.update(db).await.map_err(ModelError::from)
@@ -360,7 +360,7 @@ impl ActiveModel {
     /// - Returns an error if database update fails
     pub async fn create_magic_link(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
         let random_str = hash::random_string(MAGIC_LINK_LENGTH as usize);
-        let expired = Local::now() + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
+        let expired = loco_rs::clock::now() + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
 
         self.magic_link_token = ActiveValue::set(Some(random_str));
         self.magic_link_expiration = ActiveValue::set(Some(expired.into()));

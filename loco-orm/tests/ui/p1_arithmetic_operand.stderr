@@ -1,0 +1,32 @@
+error[E0277]: `post::votes` cannot be combined with `&str` in arithmetic
+ --> tests/ui/p1_arithmetic_operand.rs:5:25
+  |
+5 |     let _ = Post::votes + "1";
+  |                         ^ expected a number of the same type, or a decimal, `f64` or integer to promote
+  |
+  = help: the trait `loco_orm::expr::ArithRhs<post::votes>` is not implemented for `&str`
+help: the trait `loco_orm::expr::ArithRhs<X>` is conditionally implemented for `&str`
+ --> src/expr.rs
+  |
+  |               impl<X: IntoExpr<Type = $t>> ArithRhs<X> for $v {
+  |               ^^^^^^^^^^^^^^^^^---------^^^^^^^^^^^^^^^^^^^^^
+  |                                |
+  |                                unsatisfied requirement introduced here: `<post::votes as loco_orm::expr::IntoExpr>::Type == std::string::String`
+...
+  | / arith_values! {
+  | |     bool => [bool];
+  | |     i16 => [i16];
+  | |     i32 => [i32];
+... |
+  | |     Uuid => [Uuid];
+  | | }
+  | |_- in this macro invocation
+note: required for `post::votes` to implement `Add<&str>`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ unsatisfied trait bound introduced here
+...
+  |     pub votes: i32,
+  |         ^^^^^
+  = note: this error originates in the macro `arith_values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+  --> tests/ui/relation_finder__test_finder_with_offset_string.rs:11:27
+   |
+11 |     Topic::query().offset("3")
+   |                    ------ ^^^ expected `u64`, found `&str`
+   |                    |
+   |                    arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub const fn offset(mut self, n: u64) -> Self {
+   |                  ^^^^^^

@@ -64,6 +64,11 @@ impl ModelError {
     }
 }
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Authenticable`",
+    label = "the user model used for authentication must implement `Authenticable`",
+    note = "implement `find_by_api_key` and `find_by_claims_key` on your user model (see `src/models/users.rs` in the saas starter)"
+)]
 pub trait Authenticable: Clone {
     async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self>;
     async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self>;

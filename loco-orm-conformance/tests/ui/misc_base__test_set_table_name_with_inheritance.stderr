@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `table_name_with_super` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_set_table_name_with_inheritance.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `table_name_with_super` not found for this struct
+...
+13 |     Topic::table_name_with_super();
+   |            ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

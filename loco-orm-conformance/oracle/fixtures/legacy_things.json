@@ -1,0 +1,43 @@
+{
+  "set": "legacy_things",
+  "model_class": "LegacyThing",
+  "table": "legacy_things",
+  "labels": {
+    "obtuse": 1
+  },
+  "tables": [
+    {
+      "table": "legacy_things",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "tps_report_number",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "version",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "tps_report_number": 500,
+          "version": 0
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

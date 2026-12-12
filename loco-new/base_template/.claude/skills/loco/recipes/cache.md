@@ -5,24 +5,32 @@ Loco already wraps them.
 
 ---
 
-## The trap: the default cache is a black hole
+## The trap: a `Null` cache stores nothing
 
-`CacheConfig` defaults to **`Null`**. A `Null` cache accepts every write, stores
-nothing, and returns `None` from every read. Your code compiles, your tests
-pass, and nothing is ever cached.
+`CacheConfig` defaults to **`Null`**, which applies to any app without a
+`cache:` block. A `Null` cache returns `None` from every read, and every other operation
+(`insert`, `insert_with_expiry`, `remove`, `clear`, `contains_key`, `ping`)
+**returns an error** saying `cache.kind is Null`. So read-through helpers such as
+`get_or_insert_with_expiry` fail on every miss, and code that discards the
+write (`let _ = ctx.cache.insert(..)`) silently caches nothing. The first failing
+write (`insert`, `insert_with_expiry`, `remove`, `clear`) per process also logs a `warn`.
 
-**`loco new` does not write a `cache:` block**, so a fresh app has a `Null`
-cache until you add one — to **every** environment you care about, including
-`config/test.yaml`:
+**`loco new` writes the block for you**: `kind: InMem` in
+`config/development.yaml` and `config/test.yaml`, and in `config/production.yaml`
+`kind: Database` when the app has a database (`kind: InMem` otherwise). An older
+app, or one whose features were trimmed, may lack it; add it to **every**
+environment you care about, including `config/test.yaml`:
 
 ```yaml
 cache:
   kind: InMem
-  max_capacity: 33554432      # bytes; optional, defaults to 32 MiB
+  max_capacity: 33554432      # entries (not bytes); optional, defaults to 33554432
 ```
 
+`max_capacity` counts **entries**; the least recently used are evicted first.
 If a cache "isn't working," check that this block exists before debugging your
-keys.
+keys. (Rails' test env uses a null store that computes through; Loco's `Null`
+driver errors on writes, so keep a real cache in `test.yaml`.)
 
 `cache_inmem` is already in loco-rs's **default features** — `InMem` needs no
 change to `Cargo.toml`. Redis does:
@@ -74,6 +82,11 @@ All of it is on `ctx.cache`, all `async`.
 | `remove(key)` | invalidate one entry |
 | `clear()` | invalidate everything |
 | `ping()` | driver health |
+| `increment(key, delta)` / `decrement(key, delta)` | atomic counter; returns the new value, a missing key counts as 0 |
+| `increment_with_expiry(key, delta, ttl)` | the same; the TTL starts when the counter is created and does not move |
+| `lock(key, ttl)` | try to take a lock without waiting; `Ok(None)` when it is held |
+| `with_lock(key, ttl, \|\| async { .. })` | run a closure under the lock; `Ok(None)` when it is held |
+| `get_or_refresh(key, Refresh, \|\| async { .. })` | stale-while-revalidate read-through |
 
 Values are serialized, so `T` needs `Serialize` + `DeserializeOwned`. An entity
 `Model` satisfies both.
@@ -107,8 +120,132 @@ The closure passed to `get_or_insert*` is a **future**, and its `Output` must be
 the same `Result` type the call returns. A mismatch here produces a long,
 unhelpful trait-bound error — see `errors.md`.
 
+## Counters and rate limits
+
+`increment` adds to an integer and returns the new value in one atomic step.
+Never write it as `get` then `insert`: two requests that run at once both read
+the same number and one update is lost.
+
+```rust
+use std::time::Duration;
+
+// "5 login attempts per 10 minutes": the window opens at the first attempt
+// and later attempts do not extend it.
+let key = format!("login-attempts:{email}");
+let attempts = ctx
+    .cache
+    .increment_with_expiry(&key, 1, Duration::from_secs(600))
+    .await?;
+if attempts > 5 {
+    return Err(Error::Message("too many attempts, try again later".to_string()));
+}
+```
+
+- A missing or expired key counts as `0`, so there is nothing to initialize.
+- `decrement(key, n)` is `increment(key, -n)`; the result can go below zero.
+- A counter is a plain integer: read it with `get::<i64>(key)`, reset it with
+  `remove(key)`.
+- `increment` on a key that holds something else, or past the `i64` range, is
+  `CacheError::NotAnInteger`.
+
+## Locks
+
+`lock` is a non-blocking try: it returns a guard, or `None` when someone else
+holds the lock. Every lock has a TTL, so a process that dies frees it.
+
+```rust
+use std::time::Duration;
+
+// Closure form: released on `Ok` and on `Err`. `None` means it was held.
+let rebuilt = ctx
+    .cache
+    .with_lock("rebuild:report", Duration::from_secs(30), || async {
+        Report::rebuild(&ctx).await
+    })
+    .await?;
+if rebuilt.is_none() {
+    tracing::info!("another worker is already rebuilding the report");
+}
+```
+
+```rust
+use std::time::Duration;
+
+// Guard form, for work that needs to renew the lock as it goes.
+if let Some(lock) = ctx.cache.lock("import:users", Duration::from_secs(30)).await? {
+    for batch in batches {
+        import(&ctx, batch).await?;
+        if !lock.extend(Duration::from_secs(30)).await? {
+            break; // the TTL ran out and someone else may hold it now
+        }
+    }
+    lock.release().await?;
+}
+```
+
+- Give the lock a TTL longer than the work normally takes, and `extend` it in
+  long loops. When the TTL runs out mid-work, a second holder can start.
+- `release` and `extend` return `false` when the guard no longer owns the lock.
+  They never touch a lock that someone else has taken over.
+- A guard dropped without `release` (an early `?`, for example) keeps the lock
+  until its TTL; prefer `with_lock`, which releases on both paths.
+- Not reentrant: the holder calling `lock` again gets `None`.
+- A lock named `x` and a cached value named `x` do not collide (the lock is
+  stored under `loco:lock:x`).
+- It is an **efficiency lock**: it stops two workers doing the same job. What
+  must never happen twice (a charge, a unique row) still needs a database
+  constraint or a transaction.
+
+## Stale-while-revalidate
+
+A plain `get_or_insert_with_expiry` on a hot key stampedes: the moment the
+entry expires, every request recomputes it at once. `get_or_refresh` keeps the
+old value around for a stale window and lets exactly one caller recompute.
+
+```rust
+use std::time::Duration;
+use loco_rs::cache::Refresh;
+
+// Fresh for 60 s. For 10 minutes after that, one caller rebuilds the feed
+// while everyone else is served the previous one immediately.
+let policy = Refresh::fresh(Duration::from_secs(60)).stale(Duration::from_secs(600));
+let feed: Feed = ctx
+    .cache
+    .get_or_refresh("feed:home", policy, || async { Feed::build(&ctx.db).await })
+    .await?;
+```
+
+- The refresh runs inline in the request that won; nothing is spawned.
+- If the rebuild fails, that caller gets the error and the others keep getting
+  the old value until the stale window ends.
+- A cold key (nothing cached at all) has nothing stale to serve, so concurrent
+  first readers all compute. Warm it at boot or in a task if that matters.
+- The key stores an envelope, not a bare `T`. Read it only through
+  `get_or_refresh`; `get::<T>` on it is a deserialization error.
+- The argument is a closure returning a future (`|| async { .. }`), unlike
+  `get_or_insert`, which takes the future itself.
+
+## What each driver guarantees
+
+| | `InMem` | `Redis` | `Database` |
+|---|---|---|---|
+| `increment` | atomic under the store mutex | atomic: one Lua script (`INCRBY`, `PEXPIRE` on create) | atomic: one `INSERT .. ON CONFLICT DO UPDATE .. RETURNING` |
+| `lock` | atomic, **this process only** | `SET key token NX PX ttl`: atomic on one node; not Redlock, a failover can lose it | one `INSERT .. ON CONFLICT DO UPDATE .. WHERE expired`; exclusive across all processes on that database |
+| `release` / `extend` | compare under the mutex | Lua compare-and-`DEL` / compare-and-`PEXPIRE` | one `DELETE` / `UPDATE` matching the token |
+| TTL clock | `ctx.clock` | the Redis server | `ctx.clock` |
+| `Null` | every one of these returns `CacheError::Unsupported` | | |
+
+- With more than one web or worker process, an `InMem` lock or counter is per
+  process and excludes nobody else. Use `Database` or `Redis`.
+- In tests, `ctx.clock.travel(..)` expires `InMem` and `Database` counters,
+  locks and fresh windows. Redis keeps its own time and does not follow it.
+- On `Redis`, `insert_with_expiry` (and so the lifetime of a `get_or_refresh`
+  entry) is in whole seconds; lock and counter TTLs are in milliseconds.
+
 ## Rules
 
+- **Count with `increment`, never `get` + `insert`.** The second form loses
+  updates under load and passes every single-request test.
 - **Cache in the model, not the handler.** The handler asks for a link; whether
   that came from cache is the model's business. A handler that builds cache keys
   is a fat controller.

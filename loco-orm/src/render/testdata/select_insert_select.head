@@ -1,0 +1,200 @@
+0 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+0 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+1 Sqlite OK INSERT INTO "s.t" ("c""d") SELECT "posts"."n" FROM "posts" INTERSECT SELECT "posts"."n" FROM "posts" | [] | [] false
+1 Postgres OK INSERT INTO "s.t" ("c""d") SELECT "posts"."n" FROM "posts" INTERSECT (SELECT "posts"."n" FROM "posts") | [] | [] false
+2 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+2 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+3 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+3 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
+4 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+4 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+5 Sqlite OK INSERT INTO "posts" ("c""d") SELECT "users"."title" FROM "t" GROUP BY ("a"."b.c"."title" OVER (ORDER BY ? DESC NULLS FIRST, ? DESC)) * "users"."id" /* (x) */ /* a "b" 'c' */ LIMIT ? | [F32(1.5), Time(10:05:06), I64(9223372036854775807)] | [] false
+5 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+6 Sqlite ERR configuration Configuration("function called without an argument")
+6 Postgres ERR configuration Configuration("function called without an argument")
+7 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+7 Postgres ERR configuration Configuration("nope")
+8 Sqlite ERR configuration Configuration("function called without an argument")
+8 Postgres ERR configuration Configuration("function called without an argument")
+9 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+9 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+10 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+10 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+11 Sqlite ERR configuration Configuration("nope")
+11 Postgres ERR configuration Configuration("nope")
+12 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+12 Postgres ERR configuration Configuration("function called without an argument")
+13 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+13 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+14 Sqlite OK INSERT INTO "posts" ("c""d", "n") SELECT "we""ird"."n" - "t"."c""d" AS "title", "posts"."c""d" IS NOT NULL AS "title" FROM "users" GROUP BY ("s"."t"."n" >= ?) >> (substr(?, ? - length(?)) = ?), (? | (FALSE)) - (? & (FALSE)) LIKE RANK() ESCAPE ? HAVING MAX((~?) IS NULL) /* ** //foo// ** */ LIMIT ? OFFSET ? | [I64(9), I64(1), I32(0), Text("50%_"), Text("50%_"), I64(6), I64(6), Text("\""), I64(5), I64(9223372036854775807), I64(9223372036854775807)] | [] false
+14 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+15 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+15 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+16 Sqlite OK INSERT INTO "we""ird" ("title") SELECT "a"."b.c"."n" FROM "a"."b.c" EXCEPT SELECT "a"."b.c"."n" FROM "a"."b.c" INTERSECT SELECT "a"."b.c"."n" FROM "a"."b.c" | [] | [] false
+16 Postgres OK INSERT INTO "we""ird" ("title") SELECT "a"."b.c"."n" FROM "a"."b.c" EXCEPT (SELECT "a"."b.c"."n" FROM "a"."b.c") INTERSECT (SELECT "a"."b.c"."n" FROM "a"."b.c") | [] | [] false
+17 Sqlite ERR configuration Configuration("function called without an argument")
+17 Postgres ERR configuration Configuration("function called without an argument")
+18 Sqlite ERR configuration Configuration("nope")
+18 Postgres ERR configuration Configuration("nope")
+19 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+19 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+20 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+20 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+21 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+21 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+22 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+22 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+23 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+23 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+24 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+24 Postgres ERR configuration Configuration("nope")
+25 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+25 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+26 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+26 Postgres ERR configuration Configuration("function called without an argument")
+27 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+27 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+28 Sqlite ERR configuration Configuration("function called without an argument")
+28 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
+29 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+29 Postgres OK INSERT INTO "t" ("id") SELECT (TRUE) >> ((FALSE) NOT ILIKE "__k105" ESCAPE $1) FROM "we""ird" INNER JOIN "s"."t" ON $2 NOT IN (strpos("total" # "total", $3) > $4) WHERE LAG($5) ORDER BY SUM($6 IN (CAST($7 AS bigint[]))) ASC NULLS FIRST LIMIT $8 OFFSET $9 | [Text("!"), NaiveDateTime(2027-07-28T17:21:53.000000005), Text("a"), I32(0), Json(Object {"a": Array [Number(1), Number(2)]}), Timestamp(1996-06-23T06:31:45Z), Null(Text), I64(9223372036854775807), I64(25)] | [] false
+30 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+30 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+31 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+31 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 1 != 3")
+32 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+32 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+33 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+33 Postgres OK INSERT INTO "posts" ("n") SELECT 1 FROM "a"."b.c" INNER JOIN "users" ON (NOT $1 FILTER (WHERE "we""ird"."title" IS NOT DISTINCT FROM "__k94")) IN (SELECT ("s"."t"."n" || "s"."t"."n") IS NULL, (TRUE) IN ($2 BETWEEN (*) AND $3) AS "id" FROM "we""ird" INNER JOIN "posts" ON (ABS($4) IS NOT NULL) BETWEEN ($5 OVER (PARTITION BY "users"."title" ORDER BY "we""ird"."c""d" DESC NULLS LAST, "users"."c""d" ASC NULLS LAST)) AND ($6 & $7 FILTER (WHERE (CASE WHEN (CAST($8 AS text[])) THEN $9 END))) INNER JOIN "posts" ON "total" GROUP BY "we""ird"."id" HAVING $10 ORDER BY ("a"."b.c"."title" | "we""ird"."id") IS NULL DESC NULLS LAST, FALSE DESC NULLS FIRST LIMIT $11) LEFT OUTER JOIN "a"."b.c" ON "users"."title" AND (NOT EXISTS(SELECT left("users"."title", length($12)) = $13 OVER (PARTITION BY $14 ORDER BY (left("t"."c""d", length($15)) = $16) DESC NULLS LAST, ($17 >> "we""ird"."n") DESC) FROM "t" WHERE ("a"."b.c"."n" # $18) IS NULL ORDER BY COALESCE("__k80" IS NOT NULL, "posts"."c""d" << "posts"."title") DESC NULLS FIRST)) WHERE "__k8" FILTER (WHERE (CASE WHEN ("a"."b.c"."title") THEN "users"."title" ELSE "users"."c""d" END) FILTER (WHERE $19 IS NULL)) GROUP BY UPPER($20) IS NOT NULL, ($21 < $22) < ($23 NOT ILIKE "we""ird"."c""d" ESCAPE $24) | [Uuid(00000000-0000-0000-9d2a-bdc8a8b6d3c2), Bytes([1, 2, 3]), I64(-6854808518186412237), Date(2020-02-29), F32(1.5), I64(1), Bool(true), Text("{\"a\\\"b\\\\c\",\"d\"}"), NaiveDateTime(1979-12-14T09:15:29.000000005), I64(2), I64(1), Text("ü🦀"), Text("ü🦀"), I64(3), Text("ü🦀"), Text("ü🦀"), I64(8), Bytes([1, 2, 3]), Uuid(00000000-0000-0000-40cd-a5345f20e0ac), I16(16747), I16(-14942), Bytes([1, 2, 3]), Decimal(-801.09), Text("\"")] | [] false
+34 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+34 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+35 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+35 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+36 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+36 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+37 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+37 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+38 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+38 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+39 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+39 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+40 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+40 Postgres ERR configuration Configuration("nope")
+41 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+41 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+42 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+42 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
+43 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+43 Postgres ERR configuration Configuration("nope")
+44 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+44 Postgres ERR configuration Configuration("function called without an argument")
+45 Sqlite OK INSERT INTO "users" ("c""d", "title") SELECT ?, ((TRUE FILTER (WHERE FALSE)) | ("s"."t"."c""d" IN (TRUE, ?, "posts"."c""d"))) - ((TRUE FILTER (WHERE FALSE)) & ("s"."t"."c""d" IN (TRUE, ?, "posts"."c""d"))) AS "__k4" FROM "s"."t" WHERE CAST(CAST((substr(COUNT(*), ?, length(?)) = ?) AS TEXT) AS BIGINT) GROUP BY ? IS NOT (substr("t"."n", ?, length(?)) = ?) | [Bool(false), Date(2020-02-29), Date(2020-02-29), I32(1), Text("it's"), Text("it's"), F64(-2.25), I32(1), Text("it's"), Text("it's")] | [] false
+45 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+46 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+46 Postgres ERR configuration Configuration("function called without an argument")
+47 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+47 Postgres ERR configuration Configuration("function called without an argument")
+48 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+48 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+49 Sqlite OK INSERT INTO "posts" ("n") SELECT 1 FROM "s"."t" INNER JOIN "a"."b.c" ON MIN(? IS NOT NULL) WHERE "s"."t"."title" GROUP BY ? LIMIT ? OFFSET ? | [I64(0), Timestamp(1995-11-29T05:16:52Z), I64(9223372036854775807), I64(25)] | [] false
+49 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+50 Sqlite ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+50 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+51 Sqlite ERR configuration Configuration("function called without an argument")
+51 Postgres ERR configuration Configuration("function called without an argument")
+52 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+52 Postgres ERR configuration Configuration("nope")
+53 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+53 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+54 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+54 Postgres ERR configuration Configuration("function called without an argument")
+55 Sqlite ERR configuration Configuration("nope")
+55 Postgres ERR configuration Configuration("nope")
+56 Sqlite ERR configuration Configuration("nope")
+56 Postgres ERR configuration Configuration("nope")
+57 Sqlite ERR configuration Configuration("bad")
+57 Postgres ERR configuration Configuration("bad")
+58 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+58 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+59 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+59 Postgres ERR configuration Configuration("function called without an argument")
+60 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+60 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+61 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+61 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+62 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+62 Postgres OK INSERT INTO "we""ird" ("n") SELECT 1 FROM "users" WHERE ($1 BETWEEN "a"."b.c"."n" AND (FALSE)) LIKE (CAST($2 AS bigint[]) >= (COUNT(*))) GROUP BY ((*) >= "s"."t"."n") BETWEEN (TRUE) AND $3, (CASE WHEN (FALSE) THEN $4 END) < ($5 LIKE $6) ORDER BY (CASE WHEN (left($7, length($8)) = $9) THEN ~$10 WHEN (~$11) THEN CASE "posts"."title" WHEN (TRUE) THEN "a"."b.c"."c""d" WHEN "we""ird"."c""d" THEN $12 ELSE $13 END ELSE "users"."title" = ANY("we""ird"."n") END) DESC, ("a"."b.c"."id" OVER (PARTITION BY $14, $15 ORDER BY (COUNT(*)) DESC NULLS FIRST ROWS 2 PRECEDING)) << ((TRUE) LIKE (TRUE)) ASC NULLS FIRST LIMIT $16 | [I64(9), Null(Text), Uuid(00000000-0000-0000-5d2f-ed5884b28afd), NaiveDateTime(2001-02-05T08:10:37.000000005), Null(Text), I32(1754869537), I64(5), Text("a"), Text("a"), F64(-2.25), Decimal(238.77), I64(3), Text("50%_"), I32(-398002680), I64(0), I64(25)] | [] false
+63 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+63 Postgres OK INSERT INTO "t" ("title") SELECT 1 FROM "users" WHERE (right(CAST($1 AS text[]), length($2)) = $3) / (($4 @> CAST($5 AS integer[])) OR ($6 FILTER (WHERE "t"."title"))) AND (strpos("users"."title" OVER () FILTER (WHERE $7 FILTER (WHERE $8)), $9) > $10 AND (NOT ($11 IS NOT DISTINCT FROM "a"."b.c"."n")) LIKE (CASE WHEN ("t"."n") THEN $12 ELSE strpos($13, $14) > $15 END)) GROUP BY (NOT "__k91") <> ($16 IS NOT DISTINCT FROM (FALSE)) ORDER BY "users"."n" IN ($17, $18, $19) ASC NULLS LAST, DENSE_RANK() ASC LIMIT $20 | [Null(Text), Text("ü🦀"), Text("ü🦀"), I64(5), Null(Text), I64(8), I64(1), I64(9), Text("it's"), I32(0), Bytes([1, 2, 3]), Uuid(00000000-0000-0000-cde8-af25ed341606), I32(-294518582), Text("it's"), I32(0), I64(6), NaiveDateTime(2017-08-24T09:41:15.000000005), I64(7), Null(Integer), I64(9223372036854775807)] | [] false
+64 Sqlite OK INSERT INTO "a.b.c" ("id") SELECT LOWER(CAST(? AS INTEGER)) NOT LIKE LOWER("s"."t"."id" IS NULL) FROM "a"."b.c" INNER JOIN "s"."t" AS "id" ON (AVG(DISTINCT ?)) >> (TRUE) LEFT OUTER JOIN "we""ird" AS "title" ON "__k49" AND (*) ORDER BY substr("we""ird"."title" BETWEEN "t"."id" AND (*), ? - length(?)) = ? DESC NULLS LAST | [Bool(false), Text(""), I32(0), Text("a"), Text("a")] | [] false
+64 Postgres OK INSERT INTO "a.b.c" ("id") SELECT CAST($1 AS INTEGER) NOT ILIKE ("s"."t"."id" IS NULL) FROM "a"."b.c" INNER JOIN "s"."t" AS "id" ON (AVG(DISTINCT $2)) >> (TRUE) LEFT OUTER JOIN "we""ird" AS "title" ON "__k49" AND (*) ORDER BY right("we""ird"."title" BETWEEN "t"."id" AND (*), length($3)) = $4 DESC NULLS LAST | [Bool(false), Text(""), Text("a"), Text("a")] | [] false
+65 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+65 Postgres ERR configuration Configuration("function called without an argument")
+66 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+66 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+67 Sqlite OK INSERT INTO "s.t" ("id", "c""d") SELECT "a"."b.c"."c""d", "a"."b.c"."id" FROM (SELECT "a"."b.c"."c""d", "a"."b.c"."id" FROM "a"."b.c" UNION ALL SELECT "a"."b.c"."c""d", "a"."b.c"."id" FROM "a"."b.c" UNION ALL SELECT "a"."b.c"."c""d", "a"."b.c"."id" FROM "a"."b.c") AS "a.b.c" | [] | [] false
+67 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+68 Sqlite OK INSERT INTO "a.b.c" ("n", "n") SELECT ? AS "al", (instr("s"."t"."n", ?) > ?) IS NULL FROM "s"."t" WHERE ((COUNT(*)) = CAST("posts"."c""d" AS DOUBLE PRECISION)) IS NULL GROUP BY TRUE LIMIT ? OFFSET ? | [I64(4), Text("50%_"), I32(0), I64(9223372036854775807), I64(1)] | [] false
+68 Postgres OK INSERT INTO "a.b.c" ("n", "n") SELECT $1 AS "al", (strpos("s"."t"."n", $2) > $3) IS NULL FROM "s"."t" WHERE ((COUNT(*)) = CAST("posts"."c""d" AS DOUBLE PRECISION)) IS NULL GROUP BY TRUE OFFSET $4 | [I64(4), Text("50%_"), I32(0), I64(1)] | [] false
+69 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+69 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
+70 Sqlite ERR configuration Configuration("function called without an argument")
+70 Postgres ERR configuration Configuration("function called without an argument")
+71 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+71 Postgres ERR configuration Configuration("function called without an argument")
+72 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+72 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+73 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+73 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 2")
+74 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+74 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+75 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+75 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+76 Sqlite ERR configuration Configuration("nope")
+76 Postgres ERR configuration Configuration("nope")
+77 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+77 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
+78 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+78 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+79 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+79 Postgres ERR configuration Configuration("function called without an argument")
+80 Sqlite OK INSERT INTO "posts" ("id") SELECT LAG("posts"."id") AS "__k0" FROM "t" GROUP BY (? IS NOT NULL) + "users"."n" /* wrapped */ /* (x) */ LIMIT ? OFFSET ? | [Json(Object {"a": Array [Number(1), Number(2)]}), I64(9223372036854775807), I64(25)] | [] false
+80 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+81 Sqlite ERR configuration Configuration("bad")
+81 Postgres ERR configuration Configuration("bad")
+82 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+82 Postgres ERR unsupported Unsupported { feature: "row lock on a compound select", dialect: Postgres }
+83 Sqlite OK INSERT INTO "we""ird" ("id", "n") SELECT "posts"."n", "posts"."title" FROM (SELECT "posts"."n", "posts"."title" FROM "posts" INTERSECT SELECT "posts"."n", "posts"."title" FROM "posts" WHERE ("posts"."title" = (FALSE)) * ("users"."c""d" IS NULL) EXCEPT SELECT "posts"."n", "posts"."title" FROM "posts") AS "posts" | [] | [] false
+83 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+84 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+84 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+85 Sqlite ERR configuration Configuration("nope")
+85 Postgres ERR configuration Configuration("nope")
+86 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+86 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+87 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+87 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+88 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+88 Postgres ERR configuration Configuration("nope")
+89 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+89 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+90 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+90 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
+91 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+91 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+92 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+92 Postgres ERR unsupported Unsupported { feature: "row lock on a derived, distinct or grouped select", dialect: Postgres }
+93 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+93 Postgres ERR configuration Configuration("function called without an argument")
+94 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+94 Postgres OK INSERT INTO "we""ird" ("title") SELECT $1 & CAST($2 AS double precision[]) AS "title" FROM "a"."b.c" GROUP BY ($3 FILTER (WHERE CAST($4 AS integer[]))) IS NULL ORDER BY $5 IS NOT NULL FILTER (WHERE "posts"."title") DESC NULLS FIRST, ~(~(TRUE)) DESC NULLS FIRST LIMIT $6 | [I64(2), Null(Text), F32(1.5), Text("{1,2}"), Date(2020-02-29), I64(9223372036854775807)] | [] false
+95 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+95 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+96 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+96 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+97 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+97 Postgres ERR configuration Configuration("function called without an argument")
+98 Sqlite OK INSERT INTO "we""ird" ("n") SELECT "posts"."c""d" FROM "posts" INTERSECT SELECT "posts"."c""d" FROM "posts" | [] | [] false
+98 Postgres OK INSERT INTO "we""ird" ("n") SELECT "posts"."c""d" FROM "posts" INTERSECT (SELECT "posts"."c""d" FROM "posts") | [] | [] false
+99 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+99 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")

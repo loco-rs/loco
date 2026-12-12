@@ -1,0 +1,1104 @@
+//! `associations/has_one_through_associations_test.rb`.
+//!
+//! `has_one … through` is `related(..).first(..)`; `includes` is `.with(..)`. Rails counts a
+//! through preload as three statements (owners, join rows, targets); loco-orm loads one
+//! relation in one statement joined back along the links (D95), so the
+//! `assert_queries_count(3)` half of the eager rows is not compared. `assert_no_queries`
+//! reading a preloaded relation is the accessor on the loaded row, which cannot send one.
+//!
+//! The rows that go through `current_membership` (`has_one :current_membership` is an STI
+//! subclass, `type = 1`) or carry a lambda on the association (`favorite_club`, `hairy_club`,
+//! `general_club`) need a condition on the relation itself: GAPS-PP `association-scope`.
+use loco_orm_conformance::ar::assoc::t1::Member as TMember;
+use loco_orm_conformance::ar::assoc::t1::{
+    Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
+};
+use loco_orm_conformance::ar::assoc::t4::{Category, Owner};
+use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::kq::KqBookWithOrderAgreements;
+use loco_orm_conformance::ar::na::{
+    Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
+};
+use loco_orm_conformance::fixtures::{clubs, memberships};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
+/// :minivans, :dashboards, :speedometers, :authors, :author_addresses, :posts, :comments,
+/// :categories, :essays, :owners` (`has_one_through_associations_test.rb:27`).
+const FIXTURES: &[&str] = &[
+    "member_types",
+    "members",
+    "clubs",
+    "memberships",
+    "sponsors",
+    "organizations",
+    "minivans",
+    "dashboards",
+    "speedometers",
+    "authors",
+    "author_addresses",
+    "posts",
+    "comments",
+    "categories",
+    "essays",
+    "owners",
+];
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_with_has_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    check("L38", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_executes_limited_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    let (club, sql) = capture(member.related(Na::general_club).first(&tx)).await;
+    check("L43/0:assert_equal", &club.unwrap());
+    check_match("L43", &sql.statements.join("\n"), "LIMIT");
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_polymorphic() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Member::find(1, &tx).await.unwrap();
+    let club = member
+        .related(Member::sponsor_club)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L166", &club);
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_eager_loading() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let members = Na::query()
+        .filter(Na::name.eq("Groucho Marx"))
+        .with(Na::club)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L173", &members.len());
+    check("L174#1", &members[0].club());
+    // `assert_queries_count(3)` (L170) is Rails' preload plan; loco-orm reads the relation in
+    // one statement (D95), so the count is waived.
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_eager_loading_through_polymorphic(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let members = Member::query()
+        .filter(Member::name.eq("Groucho Marx"))
+        .with(Member::sponsor_club)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L181", &members.len());
+    check("L182#1", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // conditions on the through table
+    let groucho = Na::find(1, &tx).await.unwrap().id;
+    let favorite = |tx| async move {
+        let member = Na::query()
+            .filter(Na::id.eq(groucho))
+            .with(Na::favorite_club)
+            .first(tx)
+            .await
+            .unwrap()
+            .unwrap();
+        member.favorite_club().cloned()
+    };
+    check("L187", &favorite(&tx).await);
+    NaMembership::find(memberships::MEMBERSHIP_OF_FAVORITE_CLUB, &tx)
+        .await
+        .unwrap()
+        .change()
+        .favorite(false)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L189", &favorite(&tx).await);
+
+    // conditions on the source table
+    let hairy = |tx| async move {
+        let member = Na::query()
+            .filter(Na::id.eq(groucho))
+            .with(Na::hairy_club)
+            .first(tx)
+            .await
+            .unwrap()
+            .unwrap();
+        member.hairy_club().cloned()
+    };
+    check("L192", &hairy(&tx).await);
+    NaClub::find(clubs::MOUSTACHE_CLUB, &tx)
+        .await
+        .unwrap()
+        .change()
+        .name("Association of Clean-Shaven Persons")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L194", &hairy(&tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_polymorphic_with_source_type(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = Club::find(828_473_226, &tx).await.unwrap();
+    let member = club
+        .related(Club::sponsored_member)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L198", &member);
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_eager_has_one_through_polymorphic_with_source_type(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let clubs = Club::query()
+        .filter(Club::name.eq("Moustache and Eyebrow Fancier Club"))
+        .with(Club::sponsored_member)
+        .all(&tx)
+        .await
+        .unwrap();
+    // Only the eyebrow fanciers club has a sponsored_member.
+    check("L204#1", &clubs[0].sponsored_member());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_preloading_has_one_through_on_belongs_to()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    MemberDetail::query()
+        .all_rows()
+        .delete_all(&tx)
+        .await
+        .unwrap();
+    let member = Member::find(1, &tx).await.unwrap();
+    let member_type = member
+        .related(Member::member_type)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L292", &member_type);
+    let nsa = Organization::query()
+        .filter(Organization::name.eq("No Such Agency"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `@member.member_detail = MemberDetail.new` and `@member.organization = nsa`.
+    MemberDetail::new()
+        .member_id(member.id)
+        .organization_id(nsa.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // The `assert_queries_count(3)` is not compared (see the file header).
+    let details = MemberDetail::query()
+        .with(MemberDetail::member_type)
+        .all(&tx)
+        .await
+        .unwrap();
+    let loaded: Option<&MemberType> = details[0].member_type();
+    check("L301", &loaded.is_some());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_value_is_properly_quoted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let dashboard: Option<Dashboard> = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L343", &dashboard);
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let general = Category::query()
+        .filter(Category::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L349",
+        &david
+            .related(NaAuthor::essay_category)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    let by_category = NaAuthor::query()
+        .join(NaAuthor::essay_category)
+        .filter(Category::id.eq(general.id))
+        .order_by(NaAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L352", &by_category);
+    check(
+        "L354",
+        &david
+            .related(NaAuthor::essay_owner)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    let by_owner = NaAuthor::query()
+        .join(NaAuthor::essay_owner)
+        .filter(Owner::name.eq("blackbeard"))
+        .order_by(NaAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L357", &by_owner);
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_with_primary_key_option()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let general = Category::query()
+        .filter(Category::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L361",
+        &david
+            .related(NaAuthor::essay_category_2)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    let by_category = NaAuthor::query()
+        .join(NaAuthor::essay_category_2)
+        .filter(Category::id.eq(general.id))
+        .order_by(NaAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L364", &by_category);
+}
+
+// ---- through writers (W2, D122) ---------------------------------------------------------------
+// `member.organization = org` is `member.assoc(MemberRow::organization).set(..)`: the join row
+// (`member_details`) is retargeted, so its other columns stay. `assert_difference` and
+// `assert_includes @organization.members` record a count and a relation with its SQL text, so
+// they have no key and are not asserted here.
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_assigning_to_has_one_through_preserves_decorated_join_record(
+) {
+    use loco_orm_conformance::ar::assoc::w2::*;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = MemberRow::find(1, &tx).await.unwrap();
+    let nsa = OrgRow::query()
+        .filter(OrgRow::name.eq("No Such Agency"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    member
+        .assoc(MemberRow::member_detail)
+        .create(DetailRow::new().extra_data("Extra"), &tx)
+        .await
+        .unwrap();
+    member
+        .assoc(MemberRow::organization)
+        .set(&nsa, &tx)
+        .await
+        .unwrap();
+    check(
+        "L262",
+        &member
+            .assoc(MemberRow::organization)
+            .reload(&tx)
+            .await
+            .unwrap(),
+    );
+    let detail = member
+        .related(MemberRow::member_detail)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L264", &detail.and_then(|d| d.extra_data));
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_reassigning_has_one_through() {
+    use loco_orm_conformance::ar::assoc::w2::*;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = MemberRow::find(1, &tx).await.unwrap();
+    let nsa = OrgRow::query()
+        .filter(OrgRow::name.eq("No Such Agency"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let discordians = OrgRow::query()
+        .filter(OrgRow::name.eq("Discordians"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    member
+        .assoc(MemberRow::member_detail)
+        .create(DetailRow::new().extra_data("Extra"), &tx)
+        .await
+        .unwrap();
+    member
+        .assoc(MemberRow::organization)
+        .set(&nsa, &tx)
+        .await
+        .unwrap();
+    check(
+        "L276",
+        &member
+            .assoc(MemberRow::organization)
+            .reload(&tx)
+            .await
+            .unwrap(),
+    );
+    let detail = member
+        .related(MemberRow::member_detail)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L277", &detail.and_then(|d| d.extra_data));
+
+    member
+        .assoc(MemberRow::organization)
+        .set(&discordians, &tx)
+        .await
+        .unwrap();
+    check(
+        "L284",
+        &member
+            .assoc(MemberRow::organization)
+            .reload(&tx)
+            .await
+            .unwrap(),
+    );
+    let detail = member
+        .related(MemberRow::member_detail)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L285", &detail.and_then(|d| d.extra_data));
+}
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_creates_through_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    let club = NaClub::new().name("LRUG").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    check(
+        "L51",
+        &member
+            .related(Na::current_membership)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L52", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_replace_target_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    let marx = NaClub::new().name("Marx Bros").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&marx, &tx).await.unwrap();
+    let member = Na::find(1, &tx).await.unwrap();
+    check("L140", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_replacing_target_record_deletes_old_association(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    let before = NaMembership::query().count(&tx).await.unwrap();
+    let bananarama = NaClub::new().name("Bananarama").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&bananarama, &tx).await.unwrap();
+    let after = NaMembership::query().count(&tx).await.unwrap();
+    check("L144", &(after - before));
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_set_record_to_nil_should_delete_association(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    member.assoc(Na::club).clear(&tx).await.unwrap();
+    let member = Na::find(1, &tx).await.unwrap();
+    check(
+        "L154",
+        &member
+            .related(Na::current_membership)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L155", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_set_record_after_delete_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    member.assoc(Na::club).clear(&tx).await.unwrap();
+    let moustache = NaClub::find(clubs::MOUSTACHE_CLUB, &tx).await.unwrap();
+    member.assoc(Na::club).set(&moustache, &tx).await.unwrap();
+    let member = Na::find(1, &tx).await.unwrap();
+    check("L162", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_assigning_association_correctly_assigns_target(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    let club = NaClub::new().name("LRUG").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    check("L240", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member_type = MemberType::new().create(&tx).await.unwrap();
+    let member = TMember::new().create(&tx).await.unwrap();
+    // `MemberDetail.create!(member_type: member_type)` creates the member it goes through.
+    let one = Graph::create(MemberDetail::new())
+        .belongs_to(
+            MemberDetail::member,
+            TMember::new().member_type_id(member_type.id),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L117",
+        &one.related(MemberDetail::member)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_some(),
+    );
+    // `MemberDetail.create!(member_type: member_type, admittable: member)`.
+    let two = Graph::create(MemberDetail::new())
+        .belongs_to(
+            MemberDetail::member,
+            TMember::new()
+                .member_type_id(member_type.id)
+                .admittable_type("Member")
+                .admittable_id(*member.id.get()),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L119",
+        &two.related(MemberDetail::member)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_some(),
+    );
+}
+
+// ---- unit DT (D235): `includes` that Rails reads through the JOIN ("force fallback") -----------
+//
+// `order: "clubs.name"` names the joined table, so Rails drops the preload for one JOINed
+// statement. The typed spelling is `eager_load` plus an `order_by` on the joined column.
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (members, sql) = capture(
+        Na::query()
+            .filter(Na::name.eq("Groucho Marx"))
+            .eager_load(Na::club)
+            .order_by(NaClub::name)
+            .all(&tx),
+    )
+    .await;
+    check("L208", &sql.statements.len());
+    let members = members.unwrap();
+    check("L211", &members.len());
+    check("L212#1", &members[0].club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (members, sql) = capture(
+        Member::query()
+            .filter(Member::name.eq("Groucho Marx"))
+            .eager_load(Member::sponsor_club)
+            .order_by(Club::name)
+            .all(&tx),
+    )
+    .await;
+    check("L216", &sql.statements.len());
+    let members = members.unwrap();
+    check("L219", &members.len());
+    check("L220#1", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = Member::query()
+        .filter(Member::name.eq("Groucho Marx"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    loco_orm_conformance::ar::assoc::t1::Sponsor::new()
+        .club_id(Id::new(clubs::OUTRAGEOUS_CLUB))
+        .sponsorable(groucho.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let (members, sql) = capture(
+        Member::query()
+            .filter(Member::name.eq("Groucho Marx"))
+            .eager_load(Member::sponsor_club)
+            .order_by(Club::name.desc())
+            .all(&tx),
+    )
+    .await;
+    check("L225", &sql.statements.len());
+    let members = members.unwrap();
+    check("L228", &members.len());
+    check("L229#1", &members[0].sponsor_club());
+    check("L230", &members[0].sponsor_club());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner(
+) {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(1).create(&tx).await.unwrap();
+    // `Cpk::BookWithOrderAgreements.new(id: [1, 2], order: order)`
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .set(KqBookWithOrderAgreements::order, &order);
+    CrOrderAgreement::new()
+        .id(Id::new(1))
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert_equal(order_agreement, book.order_agreement)`: the has_one reads the first agreement.
+    let held = book
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L467", &held);
+}
+
+// ---- unit XI (D2808): `member.club = club` on a member that is not saved ---------------------------------------------
+
+/// `member.club = Club.new(name: "Da Club")`, then `save!`: the member, the club and the `current_membership` that links them
+/// are written in one save, and the join row holds both keys (`:122`). `current_membership` is a `type = 1` membership: the join
+/// row is given what its scope would give it.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_sets_both_parent_ids_for_new(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Graph::create(Na::new().name("Sean Griffin"))
+        .through_one(
+            Na::club,
+            NaClub::new().name("Da Club"),
+            NaMembership::new().type_(Some(1)),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let club = NaClub::query()
+        .filter(NaClub::name.eq("Da Club"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held("L130", &["assert"], member.id.get() > &0);
+    check_held("L131", &["assert"], club.id.get() > &0);
+    check_held("L132", &["assert_equal"], join.member_id == Some(member.id));
+    check_held("L133", &["assert_equal"], join.club_id == Some(club.id));
+}
+
+/// `new_member.club = clubs(:moustache_club)`, then `save`: the club stays the one fixture, the join row is made (`:86`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_builds_through_record_for_new(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let moustache = NaClub::find(Id::new(clubs::MOUSTACHE_CLUB), &tx)
+        .await
+        .unwrap();
+    let member = Graph::create(Na::new().name("Jane"))
+        .through_one(
+            Na::club,
+            Graph::update(moustache.clone().change()),
+            NaMembership::new().type_(Some(1)),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L89", &["assert"], join.is_some());
+    let club = member.related(Na::club).first(&tx).await.unwrap();
+    check_held(
+        "L90",
+        &["assert_equal"],
+        join.and_then(|j| j.club_id) == Some(moustache.id),
+    );
+    check_held("L91", &["assert_equal"], club.as_ref() == Some(&moustache));
+    check_held("L92", &["assert"], member.id.get() > &0);
+    check_held("L93", &["assert_equal"], club.as_ref() == Some(&moustache));
+}
+
+/// `new_member.create_club` (a stored member): the club and the `current_membership` between them both exist afterwards (`:55`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    member
+        .assoc(Na::club)
+        .create(NaClub::new(), &tx)
+        .await
+        .unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap();
+    let club = member.related(Na::club).first(&tx).await.unwrap();
+    check_held("L58", &["refute_nil"], join.is_some());
+    check_held("L59", &["refute_nil"], club.is_some());
+}
+
+/// `new_member.build_club` / `association(:club).build`, then `save`: the club is built with its join row, neither saved until the
+/// member is, then both are (`:62`, `:74`). The built pair is a graph; nothing is stored before `save`.
+async fn built_club_then_saved(first: u32) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    let graph =
+        Graph::of(&member).through_one(Na::club, NaClub::new(), NaMembership::new().type_(Some(1)));
+    let before = member.related(Na::club).first(&tx).await.unwrap();
+    check_held(
+        &format!("L{first}"),
+        &["assert"],
+        graph.attached(Na::club) == 1,
+    );
+    check_held(
+        &format!("L{}", first + 1),
+        &["assert_equal"],
+        graph.attached(Na::club) == 1,
+    );
+    check_held(
+        &format!("L{}", first + 2),
+        &["assert_predicate"],
+        before.is_none(),
+    );
+    check_held(
+        &format!("L{}", first + 3),
+        &["assert_predicate"],
+        before.is_none(),
+    );
+    graph.save(&tx).await.unwrap();
+    let join = member
+        .related(Na::current_membership)
+        .first(&tx)
+        .await
+        .unwrap();
+    let club = member.related(Na::club).first(&tx).await.unwrap();
+    check_held(
+        &format!("L{}", first + 4),
+        &["assert"],
+        join.is_some() && club.is_some(),
+    );
+    check_held(
+        &format!("L{}", first + 5),
+        &["assert_predicate"],
+        club.is_some(),
+    );
+    check_held(
+        &format!("L{}", first + 6),
+        &["assert_predicate"],
+        join.is_some(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_association_builds_through_record(
+) {
+    built_club_then_saved(65).await;
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_association_build_constructor_builds_through_record(
+) {
+    built_club_then_saved(77).await;
+}
+
+/// `minivan.dashboard = dashboard` on a new minivan (a `has_one :dashboard, through: :speedometer` over a `belongs_to`): the minivan gets
+/// a speedometer that belongs to the dashboard, so both read back the dashboard (`:410`, unit XI, D2808). The through record is a node of the graph:
+/// the dashboard is first, then the speedometer with its key, then the minivan with the speedometer's.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner(
+) {
+    use loco_orm_conformance::ar::assoc::t1::Speedometer;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dashboard = Dashboard::find("d1", &tx).await.unwrap();
+    let minivan = Graph::create(Minivan::new().minivan_id("mnew"))
+        .belongs_to(
+            Minivan::speedometer,
+            Graph::create(Speedometer::new().speedometer_id("snew")).belongs_to(
+                Speedometer::dashboard,
+                Graph::update(dashboard.clone().change()),
+            ),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let through = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L416", &through);
+    let speedometer = minivan
+        .related(Minivan::speedometer)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let via_speedometer = speedometer
+        .related(Speedometer::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L417", &via_speedometer);
+}
+
+// ---- unit XI (D2811): the next read after the through key changes ------------------------------------------
+
+/// `minivan.dashboard`, then `speedometer_id = s2`: the loaded target is stale and the next read is the other dashboard (`:389`-`:395`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes(
+) {
+    use loco_orm_conformance::ar::assoc::t1::Speedometer;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let read = || minivan.related(Minivan::dashboard).first(&tx);
+    let loaded = read().await.unwrap();
+    check_held(
+        "L389",
+        &["refute_predicate"],
+        read().await.unwrap() == loaded,
+    );
+    check("L390", &loaded);
+    Minivan::filter(Minivan::minivan_id.eq("m1"))
+        .change()
+        .speedometer_id(Some("s2".to_owned()))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let minivan = Minivan::find("m1", &tx).await.unwrap();
+    let again = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L394", &["assert_predicate"], again != loaded);
+    check("L395", &again);
+}
+
+/// A minivan with no speedometer has no dashboard; once `speedometer_id` is set, the next read finds it (`:406`, `:407`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let minivan = Minivan::new().minivan_id("mnew").create(&tx).await.unwrap();
+    let nil = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    Minivan::filter(Minivan::minivan_id.eq("mnew"))
+        .change()
+        .speedometer_id(Some("s2".to_owned()))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let minivan = Minivan::find("mnew", &tx).await.unwrap();
+    let again = minivan
+        .related(Minivan::dashboard)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held("L406", &["assert_predicate"], again != nil);
+    check("L407", &again);
+}
+
+/// `book.order_agreement`, then `book.order = Cpk::Order.new`: the through key changed, so the loaded target is stale (`:478`);
+/// the next read finds no agreement.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_cpk_stale_target() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).create(&tx).await.unwrap();
+    CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = KqBookWithOrderAgreements::new()
+        .author_id(1)
+        .id(2)
+        .set(KqBookWithOrderAgreements::order, &order);
+    let before = book
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    // `book.order = Cpk::Order.new`: the new order has no key yet, so the book's order key is nil.
+    let reassigned = KqBookWithOrderAgreements::new().author_id(1).id(2);
+    let after = reassigned
+        .related(KqBookWithOrderAgreements::order_agreement)
+        .first(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L478",
+        &["assert_predicate"],
+        before.is_some() && after.is_none(),
+    );
+}
+
+/// `member_detail.member_type` after the detail is destroyed still reads (one statement) while the member exists, and is nil
+/// once the member is destroyed too (`:327`, `:329`, `:335`). The detail value keeps the keys it was read with.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_through_belongs_to_after_destroy() {
+    use loco_orm_conformance::fixtures::members::GROUCHO;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Member::find(GROUCHO, &tx).await.unwrap();
+    let detail = MemberDetail::new()
+        .member_id(member.id)
+        .extra_data("Extra")
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L327",
+        &detail
+            .related(MemberDetail::member_type)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    detail.clone().delete(&tx).await.unwrap();
+    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
+    // `assert_not_nil` inside the block: a miss counts as a statement count that cannot match.
+    check(
+        "L329",
+        &if reread.unwrap().is_some() {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        },
+    );
+    member.clone().delete(&tx).await.unwrap();
+    let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
+    check(
+        "L335",
+        &if reread.unwrap().is_none() {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        },
+    );
+}
+
+/// `member.create_current_membership!`, then `member.build_club`: `member.club` is the club built through the join row (`:110`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_building_works_with_has_one_through_belongs_to(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Joe").create(&tx).await.unwrap();
+    member
+        .assoc(Na::current_membership)
+        .create(NaMembership::new(), &tx)
+        .await
+        .unwrap();
+    let club = NaClub::new().create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    check("L110", &member.related(Na::club).first(&tx).await.unwrap());
+}
+
+/// The through reader is not cached when the join model has a default scope that reads state: the second account's carrier
+/// is its own, whatever the current customer was before (`:444`, `:457`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{
+        set_current_customer, XiCarrier, XiCustomer, XiCustomerCarrier, XiShopAccount,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let customer = XiCustomer::new().create(&tx).await.unwrap();
+    let carrier = XiCarrier::new().create(&tx).await.unwrap();
+    let join = XiCustomerCarrier::new()
+        .customer_id(*customer.id.get())
+        .carrier_id(carrier.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let account = XiShopAccount::new()
+        .customer_carrier_id(join.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    set_current_customer(Some(*customer.id.get()));
+    check(
+        "L444",
+        &account
+            .related(XiShopAccount::carrier)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    set_current_customer(None);
+    let other_carrier = XiCarrier::new().create(&tx).await.unwrap();
+    let other_customer = XiCustomer::new().create(&tx).await.unwrap();
+    let other_join = XiCustomerCarrier::new()
+        .customer_id(*other_customer.id.get())
+        .carrier_id(other_carrier.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let other_account = XiShopAccount::new()
+        .customer_carrier_id(other_join.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L457",
+        &other_account
+            .related(XiShopAccount::carrier)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    set_current_customer(None);
+}
+
+/// `MemberDetail.new(member_type: member_type)`: the detail's `member` is a new record, the through record built with the
+/// assignment (`:100`, `:102`).
+#[tokio::test]
+async fn associations__has_one_through_associations__test_building_multiple_associations_builds_through_record(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XiMemberDetail, XiMemberType};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member_type = XiMemberType::new().create(&tx).await.unwrap();
+    let build = || {
+        Graph::create(XiMemberDetail::new())
+            .through_parent(XiMemberDetail::member_type, Graph::of(&member_type))
+    };
+    let one = build();
+    let through = one.targets(XiMemberDetail::member);
+    check_held(
+        "L100",
+        &["assert_predicate"],
+        through.len() == 1 && through[0].key_text().is_none(),
+    );
+    let two = build();
+    let through = two.targets(XiMemberDetail::member);
+    check_held(
+        "L102",
+        &["assert_predicate"],
+        through.len() == 1 && through[0].key_text().is_none(),
+    );
+}

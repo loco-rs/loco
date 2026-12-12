@@ -1,0 +1,5 @@
+error[E0433]: cannot find `rack` in `loco_orm`
+ --> tests/ui/adapters_connection_management__test_proxy_is_polite_to_its_body_and_responds_to_it.rs:5:23
+  |
+5 |     let _ = loco_orm::rack::ConnectionManagement::new();
+  |                       ^^^^ could not find `rack` in `loco_orm`

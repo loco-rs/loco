@@ -1,0 +1,21 @@
+error[E0277]: `belongs_to(post: ..)`: foreign key column `blog_id` is `i32`, but component 0 of the key of the target is `Option<i32>`
+  --> tests/ui/kq_nullable_component_fk.rs:12:41
+   |
+12 | #[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
+   |                                         ^^^^^^^ `blog_id` cannot hold `Option<i32>`
+   |
+   = help: the trait `loco_orm::load::KeyField<Option<i32>>` is not implemented for `i32`
+help: the following other types implement trait `loco_orm::load::KeyField<K>`
+  --> src/load.rs
+   |
+   | impl<K: Clone> KeyField<K> for Option<K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<K>` implements `loco_orm::load::KeyField<K>`
+...
+   | impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<std::string::String>` implements `loco_orm::load::KeyField<loco_orm::Id<M>>`
+note: required for `i32` to implement `<comment::post as Relation>::source_key::{closure#0}::__Component<Option<i32>>`
+  --> tests/ui/kq_nullable_component_fk.rs:11:1
+   |
+11 | #[model(table = "ui_comments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

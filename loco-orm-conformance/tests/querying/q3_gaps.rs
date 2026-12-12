@@ -1,0 +1,112 @@
+//! Unit Q3 (D162): rows whose Rails behaviour loco-orm cannot yet express. Each is a `known_gap`
+//! with a GAPS-PP.md row; the KPIs count it as not passing.
+
+use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
+use loco_orm_conformance::ar::inc::{
+    InReader, PostWithIncludesDefaultScope, PostWithPreloadDefaultScope,
+};
+use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn relations__test_preloading_with_associations_default_scopes_and_merges() {
+    let cx = Cx::new(&["authors", "author_addresses", "topics", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `post = Post.create! title: "Uhuu", body: "body"`, `reader = Reader.create! post_id:, person_id: 1`.
+    let post = PostWithPreloadDefaultScope::new()
+        .title("Uhuu")
+        .body("body")
+        .create(&tx)
+        .await
+        .unwrap();
+    let reader = InReader::new()
+        .post_id(i32::try_from(*post.id.get()).unwrap())
+        .person_id(1)
+        .create(&tx)
+        .await
+        .unwrap();
+
+    // `PostWithPreloadDefaultScope.all.merge(preload(:readers).joins(:readers).where(title: "Uhuu"))`.
+    let rel = PostWithPreloadDefaultScope::query()
+        .join(PostWithPreloadDefaultScope::readers)
+        .filter(PostWithPreloadDefaultScope::title.eq("Uhuu"))
+        // Rails' `preload_values` is a set: `preload(:readers)` over the default `preload(:readers)`
+        // is one load. A typed list names each relation once, so the receiver's list is the one.
+        .unscope_loads();
+    let result = PostWithPreloadDefaultScope::query()
+        .merge(rel)
+        .all(&tx)
+        .await
+        .unwrap();
+    // `assert_no_queries { assert_equal [reader], result_post.readers.to_a }`: `readers()` is
+    // there only because the load list carried through the merge.
+    check("L744/0:assert_equal", &result[0].readers().to_vec());
+    let _ = &reader;
+
+    // `PostWithIncludesDefaultScope.all.merge(includes(:readers).where(title: "Uhuu"))`.
+    let rel = PostWithIncludesDefaultScope::query()
+        .filter(PostWithIncludesDefaultScope::title.eq("Uhuu"))
+        .unscope_loads();
+    let result = PostWithIncludesDefaultScope::query()
+        .merge(rel)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L751/0:assert_equal", &result[0].readers().to_vec());
+}
+
+#[tokio::test]
+async fn relations__test_create_with_nested_attributes() {
+    // `Developer.where(name: "Aaron").create_with(projects_attributes: [{ name: "p1" }]).create!`.
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let before = CwProject::query().count(&tx).await.unwrap();
+    let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
+    CwDeveloper::query()
+        .filter(CwDeveloper::name.eq("Aaron"))
+        .create_with_nested(CwDeveloper::projects, params)
+        .create(CwDeveloper::new(), &tx)
+        .await
+        .unwrap();
+    let after = CwProject::query().count(&tx).await.unwrap();
+    check("L1755/1:assert_equal", &(after - before));
+}
+
+#[tokio::test]
+async fn relations__test_find_or_initialize_by_with_cpk_association() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `order1 = Cpk::Order.create!(id: [1, 1])`, `order2 = Cpk::Order.create!(id: [1, 2])`.
+    let order1 = KqOrder::new()
+        .shop_id(Some(1))
+        .id(1)
+        .create(&tx)
+        .await
+        .unwrap();
+    let order2 = KqOrder::new()
+        .shop_id(Some(1))
+        .id(2)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Cpk::Book.create!(id: [2, 1], order: order1)`.
+    order1
+        .assoc(KqOrder::books)
+        .create(KqBook::new().author_id(2).id(1), &tx)
+        .await
+        .unwrap();
+    // `Cpk::Book.find_or_initialize_by(order: order2)`: no book of order2, so one is built from the
+    // order's composite key; `book.order` reads it back through `(shop_id, order_id)`.
+    let by_order = || order2.related(KqOrder::books);
+    by_order().first(&tx).await.unwrap();
+    let book = by_order().build(KqBook::new());
+    let loaded = KqOrder::find(
+        (
+            book.get(KqBook::shop_id),
+            book.get(KqBook::order_id).unwrap(),
+        ),
+        &tx,
+    )
+    .await;
+    check("L1743", &loaded);
+}

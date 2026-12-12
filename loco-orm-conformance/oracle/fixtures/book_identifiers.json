@@ -1,0 +1,56 @@
+{
+  "set": "book_identifiers",
+  "model_class": "BookIdentifier",
+  "table": "book_identifiers",
+  "labels": {
+    "awdr_asin": 2,
+    "awdr_isbn13": 1
+  },
+  "tables": [
+    {
+      "table": "book_identifiers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "book_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "id_type",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "id_value",
+          "sql_type": "varchar",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "book_id": 1,
+          "id_type": "ISBN-13",
+          "id_value": "979-8888651346"
+        },
+        {
+          "id": 2,
+          "book_id": 1,
+          "id_type": "ASIN",
+          "id_value": "B0DXPFFXD9"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

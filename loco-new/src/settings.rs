@@ -210,7 +210,8 @@ impl Default for Features {
 impl Features {
     /// Disables default features, keeping the ones every generated app uses:
     /// the `cargo loco` CLI, `cargo loco generate`, and the `compression`
-    /// middleware with the same codecs the default feature set ships.
+    /// middleware with the same codecs the default feature set ships, and the
+    /// zero-dependency in-memory cache that `config/*.yaml` selects.
     #[must_use]
     pub fn disable_features() -> Self {
         Self {
@@ -219,6 +220,7 @@ impl Features {
                 "cli".to_string(),
                 "generators".to_string(),
                 "compression".to_string(),
+                "cache_inmem".to_string(),
             ],
         }
     }

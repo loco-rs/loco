@@ -11,7 +11,7 @@ since they restate the trait's own API.
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`ActiveModelBehavior`, `ActiveModelTrait`, `ActiveValue`, `AppContext`, `Authenticable`, `BackgroundWorker`, `ColumnTrait`, `Condition`, `ConnectionTrait`, `CsrfToken`, `CurrentUser`, `DatabaseConnection`, `Date`, `DateTime`, `DateTimeUtc`, `DateTimeWithTimeZone`, `DbErr`, `Decimal`, `Dir`, `EncryptedCookies`, `EntityTrait`, `Error`, `Expr`, `Form`, `Format`, `Identity`, `Initializer`, `IntoActiveModel`, `IntoResponse`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStackExt`, `ModelError`, `ModelResult`, `ModelTrait`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `Order`, `Pager`, `PagerMeta`, `PaginatorTrait`, `Path`, `Query`, `QueryFilter`, `QueryOrder`, `QuerySelect`, `Queue`, `RemoteIP`, `RespondTo`, `Response`, `Result`, `Routes`, `Session`, `SessionUser`, `Set`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `Task`, `TaskInfo`, `TenantActiveModelExt`, `TenantEntity`, `TenantQueryExt`, `TeraView`, `TransactionTrait`, `Uuid`, `Validatable`, `Validate`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `patch`, `post`, `prelude`, `put`, `query`, `task`, `trace`, `unauthorized`, `validation`
+`ActiveModelBehavior`, `ActiveModelTrait`, `ActiveValue`, `AppContext`, `Authenticable`, `BackgroundWorker`, `Clock`, `ColumnTrait`, `Condition`, `ConnectionTrait`, `CsrfToken`, `CurrentUser`, `DatabaseConnection`, `Date`, `DateTime`, `DateTimeUtc`, `DateTimeWithTimeZone`, `Db`, `DbErr`, `Decimal`, `Dir`, `EncryptedCookies`, `EntityTrait`, `Error`, `Expr`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Initializer`, `IntoActiveModel`, `IntoResponse`, `Invalid`, `Json`, `JsonValidate`, `JsonValidateWithMessage`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStackExt`, `ModelError`, `ModelResult`, `ModelTrait`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Order`, `Pager`, `PagerMeta`, `PaginatorTrait`, `Path`, `PathParams`, `Query`, `QueryFilter`, `QueryOrder`, `QuerySelect`, `Queue`, `RemoteIP`, `RespondTo`, `Response`, `Result`, `Routes`, `Rules`, `Service`, `Session`, `SessionUser`, `Set`, `Settings`, `SharedStore`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantActiveModelExt`, `TenantEntity`, `TenantQueryExt`, `TeraView`, `TransactionTrait`, `Uuid`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `auth`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `patch`, `path`, `post`, `prelude`, `put`, `query`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -30,7 +30,7 @@ since they restate the trait's own API.
 - `variant` **LockfileError**
 ## `app`
 
-- `struct` **AppContext**` { environment: Environment, db: DatabaseConnection, queue_provider: Option<Arc<Queue>>, config: Config, mailer: Option<EmailSender>, storage: Arc<Storage>, cache: Arc<Cache>, shared_store: Arc<SharedStore> }` — Represents the application context for a web server
+- `struct` **AppContext**` { environment: Environment, db: DatabaseConnection, queue_provider: Option<Arc<Queue>>, config: Config, mailer: Option<EmailSender>, storage: Arc<Storage>, cache: Arc<Cache>, shared_store: Arc<SharedStore>, clock: Clock, routes: RouteTable }` — Represents the application context for a web server
 - `struct` **AppContextBuilder** — Builder for [`AppContext`]
 - `trait` **Hooks** — A trait that defines hooks for customizing and extending the behavior of a
 - `trait` **Initializer** — An initializer
@@ -42,13 +42,19 @@ since they restate the trait's own API.
 
 - `fn` **builder**`(environment: Environment, db: DatabaseConnection, config: Config) -> AppContextBuilder` — Start building an [`AppContext`]. (with-db)
 - `fn` **into_builder**`(self: Self) -> AppContextBuilder` — Turn an existing context back into a builder, carrying **every**
+- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The path of the route `handler` answers, with its `{params}` filled:
+- `field` **routes** — Every route of the app and the handler that answers it, filled at
+- `fn` **settings**`(self: &Self) -> Result<Arc<T>> where T: DeserializeOwned + Send + Sync` — The config's `settings:` block as `T`, parsed once per process and
+- `fn` **url_for**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, Self>` — The absolute URL of the route `handler` answers: `server.host`, `:`,
 
 ### `AppContextBuilder`
 
 - `fn` **build**`(self: Self) -> AppContext` — Finalize the [`AppContext`], filling any unset optional component with a
 - `fn` **cache**`(self: Self, cache: Arc<Cache>) -> Self` — Set the cache (default: null cache)
+- `fn` **clock**`(self: Self, clock: Clock) -> Self` — Set the clock (default: the system clock)
 - `fn` **mailer**`(self: Self, mailer: EmailSender) -> Self` — Set the email sender (default: none)
 - `fn` **queue_provider**`(self: Self, queue_provider: Arc<Queue>) -> Self` — Set the background-queue provider (default: none)
+- `fn` **routes**`(self: Self, routes: RouteTable) -> Self` — Set the route table (default: an empty one, which the router fills
 - `fn` **shared_store**`(self: Self, shared_store: Arc<SharedStore>) -> Self` — Set the shared store (default: empty)
 - `fn` **storage**`(self: Self, storage: Arc<Storage>) -> Self` — Set the storage (default: single null driver)
 
@@ -231,6 +237,7 @@ since they restate the trait's own API.
 
 - `struct` **CurrentUser** — The signed-in user; rejects signed-out requests
 - `const` **DEFAULT_RETURN_TO_PARAM** — The default query parameter carrying the path back to the page that
+- `struct` **Flash** — The flash a previous request left for this one: messages, field errors and
 - `struct` **MaybeCurrentUser** — The signed-in user, or `None`. Never rejects for being signed out
 - `struct` **Session** — The session. See the [module docs](self)
 - `trait` **SessionUser** — How [`CurrentUser`] loads the signed-in user from the id in the session
@@ -241,10 +248,21 @@ since they restate the trait's own API.
 - `fn` **sign_in_cookies**`(ctx: &AppContext, user_id: impl Trait) -> Result<Vec<Cookie>>` — The cookies of a fresh session signed in as `user_id`
 - `fn` **signed_out**`(parts: &Parts, ctx: &AppContext) -> Response` — The answer to a signed-out request, like Devise's failure app
 
+### `Flash`
+
+- `fn` **errors**`(self: &Self, field: &str) -> &[String]` — The validation messages flashed for `field`
+- `fn` **get**`(self: &Self, key: &str) -> Option<&str>` — The message flashed under `key`
+- `fn` **is_empty**`(self: &Self) -> bool` — Whether nothing was flashed
+- `fn` **iter**`(self: &Self) -> impl Trait` — Every flashed message as `(key, message)`, ordered by key
+- `fn` **old**`(self: &Self, field: &str) -> Option<&Value>` — The submitted value of `field`, as flashed by [`Session::flash_input`]
+
 ### `Session`
 
 - `fn` **clear**`(self: Self) -> Self` — Ends the session: empties it and deletes its cookie. On a server-side
 - `fn` **cookie_name**`(ctx: &AppContext) -> String` — The session cookie name configured for `ctx`
+- `fn` **flash**`(self: Self, key: &str, msg: impl Trait) -> Result<Self>` — Carries `msg` across the next redirect under `key` (`"notice"`,
+- `fn` **flash_errors**`(self: Self, errors: &ModelValidationErrors) -> Result<Self>` — Carries validation errors across the next redirect, read in templates
+- `fn` **flash_input**`(self: Self, input: &T) -> Result<Self>` — Carries the submitted form across the next redirect, read in
 - `fn` **from_jar**`(jar: SignedCookies, name: impl Trait) -> Self` — Reads a cookie-store session from a signed jar
 - `fn` **from_parts**`(parts: &Parts, ctx: &AppContext) -> Result<Self>` — The session for a request, outside an extractor
 - `fn` **get**`(self: &Self, key: &str) -> Option<T>` — The value at `key`, if present and of type `T`
@@ -308,6 +326,8 @@ since they restate the trait's own API.
 - `fn` **perform**`(self: &Self, args: A) -> Pin<Box<dyn Future + Send>>`
 - `fn` **perform_all_later**`(ctx: &AppContext, args_list: Vec<A>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) multiple jobs at once at the default priority and
 - `fn` **perform_all_later_with_priority**`(ctx: &AppContext, jobs: Vec<(A, Option<i32>)>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) multiple jobs at once, each with its own priority,
+- `fn` **perform_at**`(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue the job to run at `run_at` and return its ID. A `run_at` in
+- `fn` **perform_in**`(ctx: &AppContext, args: A, delay: Duration) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue the job to run after `delay` and return its ID
 - `fn` **perform_later**`(ctx: &AppContext, args: A) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) the job at the default priority and return its ID
 - `fn` **perform_later_unique**`(ctx: &AppContext, args: A, key: String) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue the job unless one with the same `key` is already waiting, and
 - `fn` **perform_later_with_priority**`(ctx: &AppContext, args: A, priority: Option<i32>) -> Pin<Box<dyn Future + Send>> where Self: Sized` — Enqueue (or run) the job with an explicit priority and return its ID
@@ -351,6 +371,7 @@ since they restate the trait's own API.
 - `fn` **dump**`(self: &Self, path: &Path, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Result<PathBuf>` — Dumps the list of jobs to a YAML-compatible JSON file at the specified path
 - `fn` **empty**`() -> Self` — A [`Queue`] with no configured provider. Replaces the old
 - `fn` **enqueue**`(self: &Self, class: String, queue: Option<String>, args: A, tags: Option<Vec<String>>, priority: Option<i32>) -> Result<Option<String>>` — Add a job to the queue
+- `fn` **enqueue_at**`(self: &Self, class: String, queue: Option<String>, args: A, tags: Option<Vec<String>>, priority: Option<i32>, run_at: DateTime<Utc>) -> Result<Option<String>>` — Add a job that becomes eligible to run at `run_at`
 - `fn` **enqueue_batch**`(self: &Self, class: String, queue: Option<String>, jobs: Vec<(A, Option<i32>)>, tags: Option<Vec<String>>) -> Result<Vec<JobId>>` — Add multiple jobs to the queue in a single batch operation, returning
 - `fn` **enqueue_unique**`(self: &Self, class: String, queue: Option<String>, args: A, tags: Option<Vec<String>>, priority: Option<i32>, key: String) -> Result<Option<String>>` — Add a job unless one with the same `class` and `key` is already
 - `fn` **from_provider**`(provider: Arc<dyn QueueProvider>) -> Self` — Wraps a third-party (or built-in) [`QueueProvider`] as a [`Queue`]
@@ -372,6 +393,7 @@ since they restate the trait's own API.
 - `fn` **clear_jobs_older_than**`(self: &Self, age_days: i64, status: Option<&Vec<JobStatus>>) -> Pin<Box<dyn Future + Send>>` — Clears jobs older than `age_days`, optionally filtered by status
 - `fn` **describe**`(self: &Self) -> String` — A short, human-readable description of this provider
 - `fn` **enqueue**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>) -> Pin<Box<dyn Future + Send>>` — Add a job to the queue. See [`Queue::enqueue`] for the full contract
+- `fn` **enqueue_at**`(self: &Self, class: String, queue: Option<String>, args: JsonValue, tags: Option<Vec<String>>, priority: Option<i32>, run_at: DateTime<Utc>) -> Pin<Box<dyn Future + Send>>` — Add a job that becomes eligible to run at `run_at`. See
 - `fn` **enqueue_batch**`(self: &Self, class: String, queue: Option<String>, jobs: Vec<(JsonValue, Option<i32>)>, tags: Option<Vec<String>>) -> Pin<Box<dyn Future + Send>>` — Add multiple jobs to the queue in one batch. See [`Queue::enqueue_batch`]
 - `fn` **enqueue_unique**`(self: &Self, class: String, _queue: Option<String>, _args: JsonValue, _tags: Option<Vec<String>>, _priority: Option<i32>, _key: String) -> Pin<Box<dyn Future + Send>>` — Adds a job unless a queued job with the same `class` and `key` already
 - `fn` **get_jobs**`(self: &Self, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Pin<Box<dyn Future + Send>>` — Retrieves jobs from this provider, optionally filtered
@@ -461,6 +483,7 @@ since they restate the trait's own API.
 - `fn` **create_context**`(environment: &Environment, config: Config) -> Result<AppContext>` — Initializes the application context by loading configuration and
 - `fn` **list_endpoints**`(ctx: &AppContext) -> Vec<ListRoutes>`
 - `fn` **list_middlewares**`(ctx: &AppContext) -> Vec<MiddlewareInfo>`
+- `fn` **list_route_entries**`(ctx: &AppContext) -> Vec<RouteEntry>` — Every route of the app with the handler that answers it, as the
 - `fn` **run_app**`(mode: &StartMode, app_context: AppContext) -> Result<BootResult>` — Run the application with the  given mode
 - `fn` **run_db**`(app_context: &AppContext, cmd: RunDbCommand) -> Result<()>` — Handles database commands
 - `fn` **run_scheduler**`(app_context: &AppContext, config: Option<&PathBuf>, name: Option<String>, tag: Option<String>, list: bool) -> Result<()>` — Runs the scheduler with the given configuration and context. in case if list
@@ -491,7 +514,9 @@ since they restate the trait's own API.
 
 - `struct` **Cache**` { driver: Box<dyn CacheDriver> }` — Represents a cache instance
 - `enum` **CacheError** — Errors related to cache operations
+- `struct` **CacheLock** — A held lock, returned by [`Cache::lock`]. It carries the owner token, so
 - `type` **CacheResult**
+- `struct` **Refresh**` { fresh: Duration, stale: Duration }` — How long [`Cache::get_or_refresh`] treats a value as fresh, and for how
 - `fn` **create_cache_provider**`(config: &Config) -> Result<Arc<Cache>>` — Create a provider
 - `fn` **create_cache_provider_with_db**`(config: &Config, db: &DatabaseConnection) -> Result<Arc<Cache>>` — Create a provider, giving the database cache the app's connection
 
@@ -499,23 +524,44 @@ since they restate the trait's own API.
 
 - `fn` **clear**`(self: &Self) -> CacheResult<()>` — Clears all key-value pairs from the cache
 - `fn` **contains_key**`(self: &Self, key: &str) -> CacheResult<bool>` — Checks if a key exists in the cache
+- `fn` **decrement**`(self: &Self, key: &str, delta: i64) -> CacheResult<i64>` — Subtracts `delta` from the counter under `key` and returns the new
+- `fn` **decrement_with_expiry**`(self: &Self, key: &str, delta: i64, ttl: Duration) -> CacheResult<i64>` — Like [`decrement`](Self::decrement), and the counter expires `ttl`
 - `fn` **get**`(self: &Self, key: &str) -> CacheResult<Option<T>>` — Retrieves a value from the cache based on the provided key and deserializes it
 - `fn` **get_or_insert**`(self: &Self, key: &str, f: F) -> LocoResult<T> where T: Serialize + DeserializeOwned + Send + Sync, F: Future<Output = LocoResult<T>> + Send` — Retrieves and deserializes the value associated with the given key from the cache,
 - `fn` **get_or_insert_with_expiry**`(self: &Self, key: &str, duration: Duration, f: F) -> LocoResult<T> where T: Serialize + DeserializeOwned + Send + Sync, F: Future<Output = LocoResult<T>> + Send` — Retrieves and deserializes the value associated with the given key from the cache,
+- `fn` **get_or_refresh**`(self: &Self, key: &str, refresh: Refresh, f: F) -> Result<T, E> where T: Serialize + DeserializeOwned + Send + Sync, F: FnOnce + Send, Fut: Future<Output = Result<T, E>> + Send, E: From<CacheError> + Send` — Stale-while-revalidate (Rails: `fetch(race_condition_ttl:)`). Returns
+- `fn` **increment**`(self: &Self, key: &str, delta: i64) -> CacheResult<i64>` — Adds `delta` to the counter under `key` and returns the new value. A
+- `fn` **increment_with_expiry**`(self: &Self, key: &str, delta: i64, ttl: Duration) -> CacheResult<i64>` — Like [`increment`](Self::increment), and the counter expires `ttl`
 - `fn` **insert**`(self: &Self, key: &str, value: &T) -> CacheResult<()>` — Inserts a serializable value into the cache with the provided key
 - `fn` **insert_with_expiry**`(self: &Self, key: &str, value: &T, duration: Duration) -> CacheResult<()>` — Inserts a serializable value into the cache with the provided key and expiry duration
+- `fn` **lock**`(self: &Self, key: &str, ttl: Duration) -> CacheResult<Option<CacheLock>>` — Tries to take the lock named `key` for at most `ttl`, without
 - `fn` **new**`(driver: Box<dyn CacheDriver>) -> Self` — Creates a new cache instance with the specified cache driver
 - `fn` **ping**`(self: &Self) -> CacheResult<()>` — Pings the cache to check if it is reachable
 - `fn` **remove**`(self: &Self, key: &str) -> CacheResult<()>` — Removes a key-value pair from the cache
+- `fn` **with_lock**`(self: &Self, key: &str, ttl: Duration, f: F) -> Result<Option<T>, E> where F: FnOnce + Send, Fut: Future<Output = Result<T, E>> + Send, T: Send, E: From<CacheError> + Send` — Runs `f` while holding the lock named `key`, and releases the lock
 
 ### `CacheError`
 
 - `variant` **Any**
 - `variant` **Database**
 - `variant` **Deserialization**
+- `variant` **NotAnInteger** — `increment` or `decrement` on a key that holds something other than
 - `variant` **Redis**
 - `variant` **RedisConnectionError**
 - `variant` **Serialization**
+- `variant` **Unsupported** — The driver does not implement the operation. The `Null` cache
+
+### `CacheLock`
+
+- `fn` **extend**`(self: &Self, ttl: Duration) -> CacheResult<bool>` — Gives the lock a new TTL of `ttl` from now. Returns `false`, changing
+- `fn` **key**`(self: &Self) -> &str` — The name the lock was taken under
+- `fn` **release**`(self: Self) -> CacheResult<bool>` — Releases the lock. Returns `false`, deleting nothing, when this guard
+- `fn` **token**`(self: &Self) -> &str` — The owner token stored in the cache for this lock
+
+### `Refresh`
+
+- `fn` **fresh**`(fresh: Duration) -> Self` — A value that is fresh for `fresh` and has no stale window: once it is
+- `fn` **stale**`(self: Self, stale: Duration) -> Self` — Keeps the value for `stale` after it stops being fresh. During that
 ## `cache::drivers`
 
 - `trait` **CacheDriver** — Trait representing a cache driver
@@ -524,11 +570,15 @@ since they restate the trait's own API.
 
 - `fn` **clear**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Clears all key-value pairs from the cache
 - `fn` **contains_key**`(self: &Self, key: &str) -> Pin<Box<dyn Future + Send>>` — Checks if a key exists in the cache
+- `fn` **extend_lock**`(self: &Self, key: &str, token: &str, ttl: Duration) -> Pin<Box<dyn Future + Send>>` — Gives the lock `key` a new `ttl`, only if it is live and still holds
 - `fn` **get**`(self: &Self, key: &str) -> Pin<Box<dyn Future + Send>>` — Retrieves a value from the cache based on the provided key
+- `fn` **increment**`(self: &Self, key: &str, delta: i64, ttl_on_create: Option<Duration>) -> Pin<Box<dyn Future + Send>>` — Adds `delta` to the integer stored under `key` and returns the new
 - `fn` **insert**`(self: &Self, key: &str, value: &str) -> Pin<Box<dyn Future + Send>>` — Inserts a key-value pair into the cache
 - `fn` **insert_with_expiry**`(self: &Self, key: &str, value: &str, duration: Duration) -> Pin<Box<dyn Future + Send>>` — Inserts a key-value pair into the cache that expires after the
 - `fn` **ping**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Pings the cache to check if it is reachable
 - `fn` **remove**`(self: &Self, key: &str) -> Pin<Box<dyn Future + Send>>` — Removes a key-value pair from the cache
+- `fn` **try_lock**`(self: &Self, key: &str, token: &str, ttl: Duration) -> Pin<Box<dyn Future + Send>>` — Stores `token` under the lock `key` for `ttl` unless a live lock is
+- `fn` **unlock**`(self: &Self, key: &str, token: &str) -> Pin<Box<dyn Future + Send>>` — Removes the lock `key`, only if it is live and still holds `token`
 ## `cache::drivers::db`
 
 - `struct` **Database** — Represents the database cache driver
@@ -539,6 +589,7 @@ since they restate the trait's own API.
 
 - `fn` **new**`(db: DatabaseConnection, sweep_every: u64, sweep_batch: u64) -> Self` — Constructs the driver. `sweep_every` is the number of writes between
 - `fn` **sweep**`(self: &Self) -> CacheResult<u64>` — Deletes up to `sweep_batch` expired rows and returns how many went
+- `fn` **with_clock**`(self: Self, clock: Clock) -> Self` — Reads expiry off `clock` instead of the system clock. Pass
 ## `cache::drivers::inmem`
 
 - `struct` **Inmem** — Represents the in-memory cache driver
@@ -547,6 +598,7 @@ since they restate the trait's own API.
 ### `Inmem`
 
 - `fn` **new**`(max_capacity: u64) -> Self` — Constructs an empty cache that holds at most `max_capacity` entries
+- `fn` **with_clock**`(self: Self, clock: Clock) -> Self` — Reads expiry off `clock` instead of the system clock. Pass
 ## `cache::drivers::null`
 
 - `struct` **Null** — Represents the in-memory cache driver
@@ -580,17 +632,34 @@ since they restate the trait's own API.
 - `variant` **Docker**
 - `variant` **Lambda**
 - `variant` **Nginx**
+## `clock`
+
+- `struct` **Clock** — A source of the current time that tests can stop and move
+- `fn` **now**`() -> DateTime<Utc>` — The current time on the clock of the request (or [`Clock::scope`]) being
+
+### `Clock`
+
+- `fn` **freeze**`(self: &Self)` — Stops the clock at the current time (Rails: `freeze_time`). A frozen
+- `fn` **instant**`(self: &Self) -> Instant` — A monotonic instant on this clock, for measuring TTLs. While the clock
+- `fn` **now**`(self: &Self) -> DateTime<Utc>` — The current time on this clock
+- `fn` **scope**`(self: &Self, future: F) -> F::Output` — Runs `future` with this clock as the one [`now`] reads
+- `fn` **system**`() -> Self` — The system clock
+- `fn` **timestamp**`(self: &Self) -> i64` — The current time on this clock, as Unix seconds
+- `fn` **travel**`(self: &Self, by: Duration)` — Moves the clock by `by` (negative goes back) and stops it there
+- `fn` **travel_back**`(self: &Self)` — Returns to the system clock (Rails: `travel_back`)
+- `fn` **travel_to**`(self: &Self, to: DateTime<Utc>)` — Moves the clock to `to` and stops it there (Rails: `travel_to`)
 ## `config`
 
 - `struct` **Auth**` { jwt: Option<JWT>, session: Option<SessionConfig>, oauth: Option<OAuthConfig> }` — User authentication configuration
 - `struct` **AwsStorageConfig**` { bucket: String, region: String, endpoint: Option<String>, access_key_id: Option<String>, secret_access_key: Option<String>, session_token: Option<String> }`
 - `struct` **AzureStorageConfig**` { container: String, account_name: String, access_key: String, endpoint: String }`
 - `enum` **CacheConfig** — Cache configurations for the application
-- `struct` **Config**` { logger: Logger, server: Server, database: Database, cache: CacheConfig, storage: StorageConfig, queue: Option<QueueConfig>, auth: Option<Auth>, workers: Workers, mailer: Option<Mailer>, notifications: Option<Notifications>, webhooks: BTreeMap<String, Webhook>, initializers: Option<Initializers>, settings: Option<Value>, scheduler: Option<Config> }` — Main application configuration structure
+- `struct` **Config**` { logger: Logger, server: Server, database: Database, cache: CacheConfig, storage: StorageConfig, queue: Option<QueueConfig>, auth: Option<Auth>, workers: Workers, mailer: Option<Mailer>, notifications: Option<Notifications>, webhooks: BTreeMap<String, Webhook>, initializers: Option<Initializers>, settings: Option<Value>, scheduler: Option<Config>, errors: Errors }` — Main application configuration structure
 - `const` **DEV_SESSION_SECRET** — The secret every signed cookie is keyed off when `auth.session.secret` is
 - `struct` **Database**` { uri: String, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig }` — Database configuration
 - `struct` **DatabaseCacheConfig**` { sweep_every: u64, sweep_batch: u64 }` — Settings of the database cache (`cache.kind: Database`). Both fields have
 - `struct` **EmailNotifications**` { to: Vec<String>, from: Option<String> }` — Default email destination
+- `struct` **Errors**` { validation_response: ValidationResponse, pages: bool }` — How errors are turned into responses
 - `struct` **GcpStorageConfig**` { bucket: String, credential_path: String }`
 - `struct` **InMemCacheConfig**` { max_capacity: u64 }`
 - `type` **Initializers** — Initializers configuration
@@ -623,6 +692,7 @@ since they restate the trait's own API.
 - `struct` **SqliteConfig**` { pragmas: BTreeMap<String, String> }` — `SQLite` settings shared by the database and the `SQLite` queue
 - `struct` **SqliteQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
 - `enum` **StorageConfig** — Storage configuration for the application
+- `enum` **ValidationResponse** — The response to a failed validation: an
 - `struct` **Webhook**` { secret: String, scheme: WebhookScheme, header: Option<String>, prefix: Option<String>, encoding: SignatureEncoding, tolerance_secs: u64 }` — An incoming webhook source whose requests are signed with a shared secret,
 - `struct` **WebhookNotifications**` { url: String, secret: Option<String>, headers: BTreeMap<String, String> }` — Default webhook destination
 - `enum` **WebhookScheme** — The signature layouts `SignedWebhook` understands
@@ -724,6 +794,11 @@ since they restate the trait's own API.
 - `variant` **Local** — Local filesystem storage
 - `variant` **Null** — Null storage: every operation errors. The default when no `storage:`
 
+### `ValidationResponse`
+
+- `variant` **Legacy** — `400` with `{"errors": {field: [{code, message, params}]}}`. The
+- `variant` **UnprocessableEntity** — `422` with
+
 ### `WebhookScheme`
 
 - `variant` **Hmac** — `HMAC-SHA256(secret, body)` in one header, after an optional prefix
@@ -739,12 +814,18 @@ since they restate the trait's own API.
 
 - `struct` **AppRoutes** — Represents the routes of the application
 - `struct` **ErrorDetail**` { error: Option<String>, description: Option<String>, errors: Option<Value> }` — Structure representing details about an error
-- `struct` **Handler**` { uri: String, method: MethodRouter<AppContext>, actions: Vec<Method> }`
+- `struct` **ErrorInfo**` { status: StatusCode, code: String, description: Option<String> }` — What an error response is, attached to it as a response extension by
+- `struct` **Handler**` { uri: String, method: MethodRouter<AppContext>, actions: Vec<Method> }` — One route of a [`Routes`]: its path, its axum method router, and the
 - `struct` **Json**
 - `struct` **ListRoutes**` { uri: String, actions: Vec<Method>, method: MethodRouter<AppContext> }`
+- `struct` **PathArgs** — The values that fill a route's `{params}`; build one with
+- `trait` **PathParams** — What [`path`] accepts as a route's parameters:
+- `struct` **RouteEntry**` { method: Method, uri: String, handler: Option<&str> }` — One routed `(method, path)` pair
+- `struct` **RouteTable** — Every route of the running app, and the URL builders over it
 - `struct` **Routes**` { prefix: Option<String>, handlers: Vec<Handler> }`
 - `fn` **bad_request**`(msg: T) -> Result<U>` — Return a bad request with a message
 - `fn` **not_found**`() -> Result<T>` — return not found status code
+- `fn` **path**`(handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, with its `{params}` filled
 - `fn` **unauthorized**`(msg: T) -> Result<U>` — Create an unauthorized error with a specified message
 
 ### `AppRoutes`
@@ -760,6 +841,7 @@ since they restate the trait's own API.
 - `fn` **nest_route**`(self: Self, prefix: &str, route: Routes) -> Self` — Set a nested route with a prefix. This route will be added with the specified prefix
 - `fn` **nest_routes**`(self: Self, prefix: &str, routes: Vec<Routes>) -> Self` — Set multiple nested routes with a prefix. These routes will be added with the specified prefix
 - `fn` **prefix**`(self: Self, prefix: &str) -> Self` — Set a prefix for the routes. this prefix will be a prefix for all the
+- `fn` **route_entries**`(self: &Self) -> Vec<RouteEntry>` — Every routed `(method, path)` with the handler that answers it, where
 - `fn` **to_router**`(self: &Self, ctx: AppContext, app: AXRouter<AppContext>) -> Result<AXRouter>` — Add the routes to an existing Axum Router, and set a list of middlewares
 - `fn` **with_default_routes**`() -> Self` — Create a new instance with the default routes
 
@@ -767,6 +849,33 @@ since they restate the trait's own API.
 
 - `fn` **new**`(error: T1, description: T2) -> Self` — Create a new `ErrorDetail` with the specified error and description
 - `fn` **with_reason**`(error: T) -> Self` — Create an `ErrorDetail` with only an error reason and no description
+
+### `ErrorInfo`
+
+- `fn` **from_status**`(status: StatusCode) -> Self` — The info for a bare status with no body to describe it, such as the
+
+### `PathArgs`
+
+- `fn` **named**`(pairs: impl Trait) -> Self where K: Into<String>, V: Display` — `(name, value)` pairs, one per `{param}`
+- `fn` **none**`() -> Self` — No values: for a route without `{params}`
+- `fn` **positional**`(value: impl Trait) -> Self` — One value, for a route with exactly one `{param}`
+
+### `PathParams`
+
+- `fn` **into_path_args**`(self: Self) -> PathArgs` — The values, positional or named
+
+### `RouteEntry`
+
+- `fn` **any_method**`() -> Method` — The method of an entry routed for every method: `ANY`, which is no
+- `field` **uri** — The full path pattern, prefixes applied: `/api/posts/{id}`
+
+### `RouteTable`
+
+- `fn` **entries**`(self: &Self) -> &[RouteEntry]` — Every routed `(method, path)`, in registration order
+- `fn` **is_ready**`(self: &Self) -> bool` — Whether the router was built, so the table has its routes
+- `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: Handler<T, AppContext>` — The path of the route `handler` answers, its `{params}` filled:
+- `fn` **path_at**`(self: &Self, uri: &str, params: impl Trait) -> Result<String>` — The route pattern `uri` (as [`RouteEntry::uri`] spells it) with its
+- `fn` **path_by_name**`(self: &Self, name: &str, params: &BTreeMap<String, String>) -> Result<String>` — Like [`RouteTable::path`], with the handler given by name: the full
 
 ### `Routes`
 
@@ -786,6 +895,11 @@ since they restate the trait's own API.
 - `fn` **prefix**`(self: Self, uri: &str) -> Self` — Set a prefix for the routes. this prefix will be a prefix for all the
 - `fn` **put**`(self: Self, uri: &str, handler: H) -> Self where H: Handler<T, AppContext>` — Adding a PUT route
 - `fn` **trace**`(self: Self, uri: &str, handler: H) -> Self where H: Handler<T, AppContext>` — Adding a TRACE route
+## `controller::extractor::app`
+
+- `struct` **Db** — The database connection, named: `Db(db): Db`
+- `struct` **Service** — A service the app registered in `ctx.shared_store`, usually in
+- `struct` **Settings** — The config's `settings:` block as `T`, parsed once per process (see
 ## `controller::extractor::auth`
 
 - `struct` **ApiToken**` { user: T }`
@@ -800,6 +914,42 @@ since they restate the trait's own API.
 ## `controller::extractor::shared_store`
 
 - `struct` **SharedStore** — An extractor that streamlines the process of getting static Data from the `DiContainer`
+## `controller::extractor::valid`
+
+- `enum` **Invalid** — Why [`Valid`] or [`ValidWith`] rejected a request
+- `struct` **Rules** — Collects the failures of database-backed rules
+- `trait` **Sealed**
+- `struct` **Valid** — Extracts `E` (`Json<T>`, `Form<T>` or `Query<T>`) and runs `T`'s
+- `trait` **ValidPayload** — An extractor [`Valid`] and [`ValidWith`] can wrap: `Json<T>`, `Form<T>` or
+- `struct` **ValidWith** — [`Valid`], plus the database-backed rules of [`ValidateWith`]
+- `trait` **ValidateWith** — Rules that need the database: "this slug is taken", "that category
+
+### `Invalid`
+
+- `variant` **Body** — The input could not be read or parsed: a malformed body, a missing
+- `variant` **Failed** — A [`ValidateWith`] rule could not be checked, for example because the
+- `variant` **Fields** — The input parsed, and one or more rules failed
+- `fn` **errors**`(self: &Self) -> Option<&ModelValidationErrors>` — The failed rules, when the input parsed and failed them
+- `fn` **flash**`(self: Self, session: Session) -> Result<Session>` — Flashes the errors and the submitted input for the next page, where
+
+### `Rules`
+
+- `fn` **add**`(self: &mut Self, field: &str, error: ValidationError)` — Records a failure on `field`, for a custom check
+- `fn` **db**`(self: &Self) -> &DatabaseConnection` — The connection, for a check the built-in rules do not cover. Record
+- `fn` **exists**`(self: &mut Self, field: &str, column: C, value: impl Trait) -> Result<()> where C: ColumnTrait + Send` — Fails `field` with "does not exist" when no row has `value` in
+- `fn` **finish**`(self: Self) -> Result<(), ModelValidationErrors>` — The outcome: `Ok` when every rule passed, the failures otherwise. In
+- `fn` **is_empty**`(self: &Self) -> bool` — `true` when no rule has failed so far
+- `fn` **new**`(db: &DatabaseConnection) -> Self` — An empty set of failures, checking against `db`
+- `fn` **unique**`(self: &mut Self, field: &str, column: C, value: impl Trait) -> Result<()> where C: ColumnTrait + Send` — Fails `field` with "has already been taken" when a row already has
+- `fn` **unique_except**`(self: &mut Self, field: &str, column: C, value: impl Trait, pk_column: C, pk: impl Trait) -> Result<()> where C: ColumnTrait + Send` — [`unique`](Self::unique) for an update: the row whose `pk_column` is
+
+### `ValidPayload`
+
+- `fn` **inner**`(self: &Self) -> &Self::Inner` — The extracted params
+
+### `ValidateWith`
+
+- `fn` **validate_with**`(self: &Self, rules: &mut Rules) -> impl Trait` — Checks the rules, recording each failure on `rules`
 ## `controller::extractor::validate`
 
 - `struct` **FormValidate** — Axum middleware for validating form data with simplified error handling
@@ -917,6 +1067,14 @@ since they restate the trait's own API.
 ### `Cors`
 
 - `fn` **cors**`(self: &Self) -> Result<CorsLayer>` — Creates cors layer
+## `controller::middleware::error_pages`
+
+- `struct` **ErrorPages** — The error pages middleware; see the [module docs](self)
+- `fn` **error_pages_middleware**`(req: Request, next: Next) -> Response` — Renders `errors/<status>.html` for a browser's error response
+
+### `ErrorPages`
+
+- `fn` **new**`(ctx: &AppContext) -> Self` — On unless `errors.pages: false` is set
 ## `controller::middleware::etag`
 
 - `struct` **Etag**` { enable: bool }`
@@ -924,6 +1082,13 @@ since they restate the trait's own API.
 
 - `struct` **Fallback**` { enable: bool, code: StatusCode, file: Option<String>, not_found: Option<String> }`
 - `struct` **StatusCodeWrapper**
+## `controller::middleware::flash`
+
+- `struct` **FlashMessages**` { enable: bool }` — The `flash` middleware
+
+### `FlashMessages`
+
+- `fn` **new**`(ctx: &AppContext) -> Self` — Enabled when `auth.session` is configured
 ## `controller::middleware::forgery_protection`
 
 - `struct` **CsrfToken** — The request's authenticity token (`mode: token`)
@@ -1115,6 +1280,7 @@ since they restate the trait's own API.
 - `fn` **build**`() -> Result<Self>` — Create a Tera view engine
 - `fn` **build_with_post_process**`(post_process: impl Trait) -> Result<Self>` — Create a Tera view engine with a post-processing function, used to
 - `fn` **from_embedded_templates**`() -> Result<Self>` — Load and initialize templates from embedded assets
+- `fn` **has_template**`(self: &Self, key: &str) -> bool` — Whether a template named `key` (`"errors/404.html"`) is embedded
 - `fn` **post_process**`(self: Self, post_process: impl Trait) -> Result<Self>` — Attach the Tera view engine with a post-processing function for subsequent instantiation
 - `fn` **render_component**`(self: &Self, component: &str, data: S, body: Option<&str>) -> Result<String>` — Render one Tera 2 component by name, autoescaped like [`ViewRenderer::render`]
 ## `controller::views::helpers`
@@ -1198,10 +1364,13 @@ since they restate the trait's own API.
 - `fn` **check_cratesio_version**`(crate_name: &str, current_version: &str) -> Result<Option<String>>` — Check latest crate version in crates.io
 - `fn` **check_db**`(config: &Database) -> Check` — Checks the database connection
 - `fn` **check_deps**`() -> Result<Check>` — Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
+- `fn` **check_dotenv**`(dir: &Path, production: bool) -> Check` — Reports which `.env*` files config rendering read, and warns when `.env`
 - `fn` **check_production_safety**`(config: &Config) -> Check` — Flags configuration that is fine in development and harmful in production
 - `fn` **check_published_loco_version**`() -> Result<Check>` — Check for the latest Loco version
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
+- `fn` **check_routes**`(app_context: &AppContext) -> Check` — The boot-time route check, without booting: every conflict the router
 - `fn` **check_seaorm_cli**`() -> Result<Check>` — Checks the presence and version of `SeaORM` CLI
+- `fn` **check_wiring**`(ctx: &AppContext, root: &Path) -> Result<Vec<Check>>` — Finds code that exists but is never reached
 - `fn` **run_all**`(app_context: &AppContext, production: bool) -> Result<BTreeMap<Resource, Check>>` — Runs checks for all configured resources
 
 ### `Check`
@@ -1219,16 +1388,19 @@ since they restate the trait's own API.
 
 - `variant` **Database**
 - `variant` **Deps**
+- `variant` **Dotenv** — Which `.env*` files fed config rendering, and whether they are safe
 - `variant` **Initializer**
 - `variant` **ProductionSafety** — Settings that are safe in development and dangerous in production
 - `variant` **PublishedLocoVersion**
 - `variant` **Queue**
+- `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
 - `variant` **SeaOrmCLI**
+- `variant` **Wiring** — Hand-written code that exists but is never reached
 ## `environment`
 
 - `const` **DEFAULT_ENVIRONMENT**
 - `enum` **Environment** — Application environment
-- `fn` **resolve_from_env**`() -> String`
+- `fn` **resolve_from_env**`() -> String` — The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`
 
 ### `Environment`
 
@@ -1241,7 +1413,10 @@ since they restate the trait's own API.
 ## `errors`
 
 - `enum` **Error** — Application-wide error type
+- `trait` **HttpError** — An error that knows which HTTP status it is
 - `trait` **OrErr** — Turn a foreign `Result` or `Option` into a [`crate::Result`] with a message
+- `trait` **OrNotFound** — Turn "nothing found" into [`Error::NotFound`], a `404`, so a lookup is
+- `fn` **canonical_code**`(status: StatusCode) -> &str` — The `snake_case` code a status answers with when nothing more specific is given
 
 ### `Error`
 
@@ -1254,6 +1429,7 @@ since they restate the trait's own API.
 - `variant` **DB**
 - `variant` **EmailSender**
 - `variant` **Generators**
+- `variant` **Http** — An app error that knows its own status: anything implementing
 - `variant` **IO**
 - `variant` **InternalServerError**
 - `variant` **InvalidHeaderName**
@@ -1262,6 +1438,7 @@ since they restate the trait's own API.
 - `variant` **JSON**
 - `variant` **JsonRejection**
 - `variant` **Message**
+- `variant` **MissingEnvVars** — A config file uses `get_env` for variables that are not set and have
 - `variant` **Model**
 - `variant` **NotFound**
 - `variant` **ParseAddress**
@@ -1285,10 +1462,20 @@ since they restate the trait's own API.
 - `fn` **string**`(s: &str) -> Self`
 - `fn` **wrap**`(err: impl Trait) -> Self`
 
+### `HttpError`
+
+- `fn` **code**`(self: &Self) -> &str` — The `"error"` field of the response body. Defaults to
+- `fn` **description**`(self: &Self) -> Option<String>` — The `"description"` field of the response body: what the client is
+- `fn` **status**`(self: &Self) -> StatusCode` — The response status
+
 ### `OrErr`
 
 - `fn` **or_err**`(self: Self, msg: impl Trait) -> Result<T>` — # Errors
 - `fn` **or_err_with**`(self: Self, f: impl Trait) -> Result<T>` — Like [`OrErr::or_err`], but the message is built only on failure
+
+### `OrNotFound`
+
+- `fn` **or_404**`(self: Self) -> Result<T>` — # Errors
 ## `hash`
 
 - `fn` **hash_password**`(pass: &str) -> Result<String>` — Hashes a plain text password and returns the hashed result
@@ -2084,12 +2271,19 @@ since they restate the trait's own API.
 - `fn` **sign_in**`(server: &mut TestServer, ctx: &AppContext, user_id: impl Trait) -> Result<()>` — Signs `server` in as the user whose session id is `user_id`
 ## `validation`
 
+- `const` **BASE_FIELD** — The key [`ModelValidationErrors::messages`] reports errors that belong to
 - `struct` **ModelValidationErrors**` { errors: BTreeMap<String, Vec<ValidationError>> }`
 - `struct` **ModelValidationMessage**` { code: String, message: Option<String> }`
 - `trait` **Validatable** — Implement `Validatable` for `ActiveModel` when you want it to have a
 - `struct` **ValidationError**` { code: String, message: Option<String>, params: HashMap<String, Value> }` — `DbErr` conversion hack
-- `trait` **ValidatorTrait** — Implement `Validatable` for `ActiveModel` when you want it to have a
+- `trait` **ValidatorTrait** — A type that can be validated with a normalized error type
 - `fn` **into_db_error**`(errors: &ModelValidationErrors) -> DbErr`
+- `fn` **not_blank**`(value: &str) -> Result<(), ValidationError>` — A `validator` custom rule: fails a string that is empty or only whitespace
+
+### `ModelValidationErrors`
+
+- `fn` **is_empty**`(self: &Self) -> bool` — `true` when no rule failed
+- `fn` **messages**`(self: &Self) -> BTreeMap<String, Vec<String>>` — The errors as display strings, per field: each error's `message`, or
 
 ### `Validatable`
 

@@ -1,0 +1,172 @@
+error[E0277]: the `source` of a `through` relation is not a relation of `Membership`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+   |
+   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
+help: the trait `RelOf<1399853747771162797>` is not implemented for `Membership`
+      but trait `RelOf<10136940416427017539>` is implemented for it
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `membership::club` is not a relation
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `membership::club`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `membership::member`
+...
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `member::membership`
+   | `member::premium_club`
+note: required by a bound in `loco_orm::load::association_primary_key_of`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
+   |                                      ^^^^^^^^ required by this bound in `association_primary_key_of`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `membership::club` is not a relation
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `membership::club`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `membership::member`
+...
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `member::membership`
+   | `member::premium_club`
+note: required by a bound in `chain_of`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
+   |                    ^^^^^^^^ required by this bound in `chain_of`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `membership::club` is not a relation
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `membership::club`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `membership::member`
+...
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `member::membership`
+   | `member::premium_club`
+note: required by a bound in `loco_orm::load::hops_of`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn hops_of<R: Relation>(_relation: R) -> Vec<Hop> {
+   |                   ^^^^^^^^ required by this bound in `hops_of`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `membership::club` is not a relation
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `membership::club`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `membership::member`
+...
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `member::membership`
+   | `member::premium_club`
+note: required by a bound in `loco_orm::load::uses_inside`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn uses_inside<R: Relation>(
+   |                       ^^^^^^^^ required by this bound in `uses_inside`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `membership::club` is not a relation
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `membership::club`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `membership::member`
+...
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `member::membership`
+   | `member::premium_club`
+note: required by a bound in `loco_orm::load::check_through`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn check_through<D, A, B>(_through: A, _source: B)
+   |        ------------- required by a bound in this function
+...
+   |     B: Relation<Source = A::Target, Target = D>,
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `check_through`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

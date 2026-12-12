@@ -1,0 +1,83 @@
+{
+  "set": "cpk_books",
+  "model_class": "Cpk::Book",
+  "table": "cpk_books",
+  "tables": [
+    {
+      "table": "cpk_books",
+      "primary_key": [
+        "author_id",
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "revision",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "order_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "shop_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "author_id": 550090038,
+          "id": 342015473,
+          "title": "The first book",
+          "revision": 1,
+          "order_id": null,
+          "shop_id": null
+        },
+        {
+          "author_id": 550090038,
+          "id": 385957113,
+          "title": "The second book",
+          "revision": 1,
+          "order_id": null,
+          "shop_id": null
+        },
+        {
+          "author_id": 737290635,
+          "id": 400839447,
+          "title": "Generated author's book",
+          "revision": 1,
+          "order_id": null,
+          "shop_id": null
+        },
+        {
+          "author_id": 1022722978,
+          "id": 720976425,
+          "title": "Ruby on Rails",
+          "revision": 1,
+          "order_id": 75294940,
+          "shop_id": 37647470
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

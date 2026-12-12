@@ -1,0 +1,1798 @@
+{
+  "file": "test/cases/multi_db_migrator_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_finds_migrations",
+      "class": "MultiDbMigratorTest",
+      "name": "test_finds_migrations",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": "ValidPeopleHaveLastNames",
+          "value": "ValidPeopleHaveLastNames",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": "WeNeedReminders",
+          "value": "WeNeedReminders",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": "InnocentJointable",
+          "value": "InnocentJointable",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": "PeopleHaveHobbies",
+          "value": "PeopleHaveHobbies",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": "PeopleHaveDescriptions",
+          "value": "PeopleHaveDescriptions",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_finds_pending_migrations",
+      "class": "MultiDbMigratorTest",
+      "name": "test_finds_pending_migrations",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Migration"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Migration"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"ar_internal_metadata\" (\"key\" character varying NOT NULL PRIMARY KEY, \"value\" character varying, \"created_at\" timestamp(6) NOT NULL, \"updated_at\" timestamp(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Migration"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Migration"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_get_all_versions",
+      "class": "MultiDbMigratorTest",
+      "name": "test_get_all_versions",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            3
+          ],
+          "value": [
+            1,
+            2,
+            3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:09:26.005227' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('3') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\" WHERE \"schema_migrations\".\"version\" = '3'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\" WHERE \"schema_migrations\".\"version\" = '2'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\" WHERE \"schema_migrations\".\"version\" = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\" WHERE \"schema_migrations\".\"version\" = '2'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\" WHERE \"schema_migrations\".\"version\" = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 50
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_internal_metadata_stores_environment",
+      "class": "MultiDbMigratorTest",
+      "name": "test_internal_metadata_stores_environment",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "arunit",
+          "value": "arunit",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"ar_internal_metadata\" (\"key\" character varying NOT NULL PRIMARY KEY, \"value\" character varying, \"created_at\" timestamp(6) NOT NULL, \"updated_at\" timestamp(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-02 17:09:26.227350', '2026-12-02 17:09:26.227354') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"people\" ADD \"last_name\" character varying",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"reminders\" (\"id\" bigserial primary key, \"content\" text, \"remind_at\" timestamp(6))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"people_reminders\" (\"reminder_id\" integer, \"person_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('3') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 18,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_migrations_status",
+      "class": "MultiDbMigratorTest",
+      "name": "test_migrations_status",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "down",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "down",
+              "003",
+              "Innocent jointable"
+            ],
+            [
+              "up",
+              "010",
+              "********** NO FILE **********"
+            ]
+          ],
+          "value": [
+            [
+              "down",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "down",
+              "003",
+              "Innocent jointable"
+            ],
+            [
+              "up",
+              "010",
+              "********** NO FILE **********"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES (2) RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES (10) RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "down",
+              "001",
+              "People have hobbies"
+            ],
+            [
+              "down",
+              "002",
+              "People have descriptions"
+            ],
+            [
+              "up",
+              "004",
+              "********** NO FILE **********"
+            ]
+          ],
+          "value": [
+            [
+              "down",
+              "001",
+              "People have hobbies"
+            ],
+            [
+              "down",
+              "002",
+              "People have descriptions"
+            ],
+            [
+              "up",
+              "004",
+              "********** NO FILE **********"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES (4) RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_migrator_db_has_no_schema_migrations_table",
+      "class": "MultiDbMigratorTest",
+      "name": "test_migrator_db_has_no_schema_migrations_table",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"schema_migrations\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:09:26.266874' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"schema_migrations\" WHERE \"schema_migrations\".\"version\" = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"schema_migrations\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"ar_internal_metadata\" (\"key\" character varying NOT NULL PRIMARY KEY, \"value\" character varying, \"created_at\" timestamp(6) NOT NULL, \"updated_at\" timestamp(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-02 17:09:26.280106', '2026-12-02 17:09:26.280108') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 10,
+      "schema_queries": 30
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_migrator_forward",
+      "class": "MultiDbMigratorTest",
+      "name": "test_migrator_forward",
+      "line": 175,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "UPDATE \"ar_internal_metadata\" SET \"value\" = 'arunit', \"updated_at\" = '2026-12-02 17:09:26.136914' WHERE \"ar_internal_metadata\".\"key\" = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('3') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"ar_internal_metadata\" (\"key\" character varying NOT NULL PRIMARY KEY, \"value\" character varying, \"created_at\" timestamp(6) NOT NULL, \"updated_at\" timestamp(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'arunit', '2026-12-02 17:09:26.173714', '2026-12-02 17:09:26.173717') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('3') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = $1 ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(8557973396189518245)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 46
+    },
+    {
+      "id": "test/cases/multi_db_migrator_test.rb::MultiDbMigratorTest#test_schema_migration_is_different_for_different_connections",
+      "class": "MultiDbMigratorTest",
+      "name": "test_schema_migration_is_different_for_different_connections",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::SchemaMigration"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::SchemaMigration"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"schema_migrations\" (\"version\" character varying NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ActiveRecord::Base",
+          "value": "ActiveRecord::Base",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "ARUnit2Model",
+          "value": "ARUnit2Model",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

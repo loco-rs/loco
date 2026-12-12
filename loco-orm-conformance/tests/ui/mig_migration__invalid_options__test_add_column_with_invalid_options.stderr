@@ -1,0 +1,17 @@
+error[E0599]: no method named `preccision` found for mutable reference `&mut ColumnBuilder` in the current scope
+  --> tests/ui/mig_migration__invalid_options__test_add_column_with_invalid_options.rs:11:20
+   |
+11 |         c.string().preccision(true);
+   |                    ^^^^^^^^^^
+   |
+help: there is a method `precision` with a similar name
+   |
+11 -         c.string().preccision(true);
+11 +         c.string().precision(true);
+   |
+
+error[E0599]: no method named `nema` found for mutable reference `&mut ColumnBuilder` in the current scope
+  --> tests/ui/mig_migration__invalid_options__test_add_column_with_invalid_options.rs:14:40
+   |
+14 |         t.string("first_name").index().nema("test");
+   |                                        ^^^^ method not found in `&mut ColumnBuilder`

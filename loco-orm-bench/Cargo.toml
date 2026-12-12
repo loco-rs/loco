@@ -1,0 +1,26 @@
+[package]
+name = "loco-orm-bench"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Performance benchmark of loco-orm against raw sqlx, Sea-ORM and Diesel (D136)"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = []
+# A counting global allocator and the `--allocs` report (D142.S8). Off for timing runs.
+alloc-count = []
+# Diesel on PostgreSQL needs libpq (`pg_config` on the PATH). Off by default so the
+# bench builds on a machine without it; the Diesel PostgreSQL row is then skipped.
+diesel-postgres = ["diesel/postgres"]
+
+[dependencies]
+loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "derive"] }
+# The Sea-ORM version the Loco workspace uses (root Cargo.toml: `sea-orm = "2.0"`).
+sea-orm = { version = "2.0", features = ["runtime-tokio-rustls", "macros", "sqlx-sqlite", "sqlx-postgres"] }
+diesel = { version = "2", default-features = false, features = ["sqlite", "returning_clauses_for_sqlite_3_35"] }
+libsqlite3-sys = { version = "*", features = ["bundled"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+serde_json = "1.0.154"

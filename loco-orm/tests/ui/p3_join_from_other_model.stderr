@@ -1,0 +1,45 @@
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_join_from_other_model.rs:5:27
+  |
+5 |     let _ = Post::query().join(User::posts);
+  |                           ^^^^ this condition or expression reads `User`, which the query does not
+  |
+help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::query::JoinArg<S, ()>` is implemented for `()`
+ --> src/query.rs
+  |
+  | impl<S> JoinArg<S, ()> for () {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: required for `user::posts` to implement `loco_orm::query::JoinArg<Post, loco_orm::query::JoinRel<_>>`
+
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_join_from_other_model.rs:5:32
+  |
+5 |     let _ = Post::query().join(User::posts);
+  |                           ---- ^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::query::JoinArg<S, ()>` is implemented for `()`
+ --> src/query.rs
+  |
+  | impl<S> JoinArg<S, ()> for () {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: required for `user::posts` to implement `loco_orm::query::JoinArg<Post, loco_orm::query::JoinRel<_>>`
+note: required by a bound in `Query::<M, S, L>::join`
+ --> src/query.rs
+  |
+  |     pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
+  |            ---- required by a bound in this associated function
+  |     where
+  |         J: JoinArg<S, I>,
+  |            ^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::join`

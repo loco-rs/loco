@@ -1,0 +1,20 @@
+error[E0599]: the method `assoc` exists for struct `NewPost<()>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_through_associations__test_create_on_new_record.rs:29:17
+   |
+21 | #[model(table = "posts")]
+   | ------------------------- method `assoc` not found for this struct because it doesn't satisfy `NewPost<()>: Keyed` or `NewPost<()>: Record`
+...
+29 |     Post::new().assoc(Post::people).create(Person::new().first_name("mew"), db).await
+   |                 ^^^^^ method cannot be called on `NewPost<()>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `NewPost<()>: Keyed`
+           which is required by `NewPost<()>: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `assoc`, perhaps you need to implement it:
+           candidate #1: `Record`

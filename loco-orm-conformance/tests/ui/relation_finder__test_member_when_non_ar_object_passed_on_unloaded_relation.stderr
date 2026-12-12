@@ -1,0 +1,13 @@
+error[E0277]: column `topic::id` is `Id<Topic>`; it cannot be compared with `&str`
+  --> tests/ui/relation_finder__test_member_when_non_ar_object_passed_on_unloaded_relation.rs:21:62
+   |
+21 |     Topic::filter(Topic::title.eq("David")).filter(Topic::id.eq("I'm not an AR object")).exists(db).await
+   |                                                              ^^ expected `Id<Topic>` or an expression of that type
+   |
+   = help: the trait `topic::__id_ordered<_, _>` is not implemented for `&str`
+note: required by a bound in `topic::id::eq`
+  --> tests/ui/relation_finder__test_member_when_non_ar_object_passed_on_unloaded_relation.rs:14:1
+   |
+14 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `id::eq`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,88 @@
+{
+  "set": "treasures",
+  "model_class": "Treasure",
+  "table": "treasures",
+  "labels": {
+    "diamond": 307951437,
+    "emerald": 1,
+    "ruby": 207281424,
+    "sapphire": 25772709
+  },
+  "tables": [
+    {
+      "table": "treasures",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "looter_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "looter_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "ship_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "emerald",
+          "type": null,
+          "looter_type": null,
+          "looter_id": null,
+          "ship_id": null
+        },
+        {
+          "id": 25772709,
+          "name": "sapphire",
+          "type": null,
+          "looter_type": "Pirate",
+          "looter_id": 812997556,
+          "ship_id": null
+        },
+        {
+          "id": 207281424,
+          "name": "ruby",
+          "type": null,
+          "looter_type": "Parrot",
+          "looter_id": 380424410,
+          "ship_id": null
+        },
+        {
+          "id": 307951437,
+          "name": "diamond",
+          "type": null,
+          "looter_type": null,
+          "looter_id": null,
+          "ship_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1391 @@
+//! Database tasks (SPEC §10.10): what Rails' `db:*` tasks do, as typed calls. Nothing
+//! reads the environment: Rails' `ENV["VERSION"]`, `ENV["SCOPE"]`, `ENV["VERBOSE"]` and
+//! `ENV["SCHEMA"]` are arguments here, and the output a task would print is returned.
+
+use std::path::{Component, Path, PathBuf};
+
+use super::{DumpOptions, Migrations, Migrator};
+use crate::error::{Dialect, Error, Result};
+use crate::exec::{Cached, Db, Executor};
+use crate::migrate::runner::Applied;
+
+/// Where a database's schema is dumped (Rails `schema_dump:` in `database.yml`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SchemaFile {
+    /// `schema.rs`, or `<name>_schema.rs` for a database that is not `primary`.
+    #[default]
+    Default,
+    /// `schema_dump: false`.
+    Disabled,
+    /// A file name under the database directory, or a path that already includes it.
+    Named(String),
+}
+
+/// Rails `query_cache:` of a database config: `false`, a size, or a word (`forever`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QueryCacheSetting {
+    /// `query_cache: false`.
+    Off,
+    /// `query_cache: 42`.
+    Size(u64),
+    /// Any other word.
+    Named(String),
+}
+
+/// What a schema file holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SchemaFormat {
+    /// Loco migration source, `schema.rs` (Rails `:ruby`, `schema.rb`).
+    Source,
+    /// The database's own DDL, `structure.sql`. Dumping it needs the database's client
+    /// tools, which loco-orm does not drive: the path is named, the dump is `Unsupported`.
+    Sql,
+}
+
+/// One configured database.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbConfig {
+    /// `primary`, or the name of another database.
+    pub name: String,
+    /// `sqlite://…` or `postgres://…`.
+    pub url: String,
+    pub schema_dump: SchemaFile,
+    /// Where the schema cache is dumped (Rails `schema_cache_path`); the default beside the schema dump.
+    pub schema_cache_path: Option<String>,
+    /// Rails `database_tasks:`; `false` leaves this database out of the `db:*` tasks. Default `true`.
+    pub database_tasks: bool,
+    /// Rails `seeds:`; `None` is the default, which seeds the `primary` database only.
+    pub seeds: Option<bool>,
+    /// Rails `replica:`; `None` when the URL does not say.
+    pub replica: Option<bool>,
+    /// Rails `query_cache:`; `None` leaves the default.
+    pub query_cache: Option<QueryCacheSetting>,
+    /// Rails `use_metadata_table:`; default `true`.
+    pub use_metadata_table: bool,
+    /// The directory a relative SQLite file is under (Rails' `root` argument to
+    /// `create` / `drop`); `None` leaves the path as written.
+    pub root: Option<PathBuf>,
+}
+
+/// What a create or drop task reports (the text Rails prints).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskMessage {
+    /// `Created database 'name'` (Rails writes it to stdout).
+    Created(String),
+    /// `Database 'name' already exists` (stderr).
+    AlreadyExists(String),
+    /// `Dropped database 'name'` (stdout).
+    Dropped(String),
+}
+
+impl TaskMessage {
+    /// Rails writes this one to stderr.
+    #[must_use]
+    pub fn is_error(&self) -> bool {
+        matches!(self, Self::AlreadyExists(_))
+    }
+}
+
+impl std::fmt::Display for TaskMessage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Created(name) => write!(f, "Created database '{name}'"),
+            Self::AlreadyExists(name) => write!(f, "Database '{name}' already exists"),
+            Self::Dropped(name) => write!(f, "Dropped database '{name}'"),
+        }
+    }
+}
+
+impl DbConfig {
+    /// The primary database at `url`.
+    #[must_use]
+    pub fn primary(url: &str) -> Self {
+        Self::named("primary", url)
+    }
+
+    /// A database called `name` at `url`.
+    #[must_use]
+    pub fn named(name: &str, url: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            url: url.to_owned(),
+            schema_dump: SchemaFile::Default,
+            schema_cache_path: None,
+            database_tasks: true,
+            seeds: None,
+            replica: None,
+            query_cache: None,
+            use_metadata_table: true,
+            root: None,
+        }
+    }
+
+    /// A database at `url` whose query string carries the Rails config keys (`UrlConfig`, D2136):
+    /// `schema_dump` (`false` disables the dump, another value names the file), `query_cache`
+    /// (`false`, a count, or a word), `replica` (`false` is `false`, any other value `true`),
+    /// `database_tasks` and `use_metadata_table` (`false` is `false`, anything else `true`) and `seeds`
+    /// (`false` / `true`).
+    #[must_use]
+    pub fn from_url(name: &str, url: &str) -> Self {
+        let mut config = Self::named(name, url);
+        let Some(query) = url.split_once('?').map(|(_, q)| q) else {
+            return config;
+        };
+        for (key, value) in query.split('&').filter_map(|pair| pair.split_once('=')) {
+            match key {
+                "schema_dump" => {
+                    config.schema_dump = if value == "false" {
+                        SchemaFile::Disabled
+                    } else {
+                        SchemaFile::Named(value.to_owned())
+                    };
+                }
+                "query_cache" => {
+                    config.query_cache = Some(match value {
+                        "false" => QueryCacheSetting::Off,
+                        other => other.parse::<u64>().map_or_else(
+                            |_| QueryCacheSetting::Named(other.to_owned()),
+                            QueryCacheSetting::Size,
+                        ),
+                    });
+                }
+                "replica" => config.replica = Some(value != "false"),
+                "database_tasks" => config.database_tasks = value != "false",
+                "seeds" => config.seeds = Some(value != "false"),
+                "use_metadata_table" => config.use_metadata_table = value != "false",
+                _ => {}
+            }
+        }
+        config
+    }
+
+    /// Resolve a relative SQLite file under `root` (Rails `File.join(root, database)`).
+    #[must_use]
+    pub fn root(mut self, root: impl Into<PathBuf>) -> Self {
+        self.root = Some(root.into());
+        self
+    }
+
+    /// The SQLite file: an absolute path as written, a relative one under [`root`](Self::root).
+    /// `None` for PostgreSQL and for an in-memory database.
+    #[must_use]
+    pub fn sqlite_path(&self) -> Option<PathBuf> {
+        if !self.url.starts_with("sqlite") {
+            return None;
+        }
+        let file = self.database();
+        if file == ":memory:" || file.is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(&file);
+        Some(match &self.root {
+            Some(root) if path.is_relative() => root.join(path),
+            _ => path,
+        })
+    }
+
+    /// Where the dump goes.
+    #[must_use]
+    pub fn schema_file(mut self, file: SchemaFile) -> Self {
+        self.schema_dump = file;
+        self
+    }
+
+    /// Where the schema cache is dumped.
+    #[must_use]
+    pub fn schema_cache_path(mut self, path: &str) -> Self {
+        self.schema_cache_path = Some(path.to_owned());
+        self
+    }
+
+    /// Rails `database_tasks:` (`false` leaves the database out of `db:*`).
+    #[must_use]
+    pub fn with_database_tasks(mut self, on: bool) -> Self {
+        self.database_tasks = on;
+        self
+    }
+
+    /// Rails `seeds:`.
+    #[must_use]
+    pub fn with_seeds(mut self, on: bool) -> Self {
+        self.seeds = Some(on);
+        self
+    }
+
+    /// Rails `seeds?`: the `seeds:` setting, else whether this is the `primary` database.
+    #[must_use]
+    pub fn seeds(&self) -> bool {
+        self.seeds.unwrap_or(self.name == "primary")
+    }
+
+    /// Rails `database_tasks?`.
+    #[must_use]
+    pub const fn database_tasks(&self) -> bool {
+        self.database_tasks
+    }
+
+    /// The host of a `postgres://` URL; `None` for SQLite and for a URL without one.
+    #[must_use]
+    pub fn host(&self) -> Option<String> {
+        let rest = self.url.split_once("://")?.1;
+        if self.url.starts_with("sqlite") {
+            return None;
+        }
+        let authority = rest.split(['/', '?']).next()?;
+        let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+        let host = host.strip_prefix('[').map_or_else(
+            || host.split(':').next().unwrap_or(host),
+            |h| h.split(']').next().unwrap_or(h),
+        );
+        (!host.is_empty()).then(|| host.to_owned())
+    }
+
+    /// The database's name: the last path segment of a `postgres://` URL, the file of a
+    /// `sqlite://` one.
+    #[must_use]
+    pub fn database(&self) -> String {
+        let rest = self
+            .url
+            .split_once("://")
+            .map_or(self.url.as_str(), |s| s.1);
+        let rest = rest.split('?').next().unwrap_or(rest);
+        if self.url.starts_with("sqlite") {
+            return rest.to_owned();
+        }
+        rest.rsplit('/').next().unwrap_or(rest).to_owned()
+    }
+
+    /// The task may change it: SQLite files and servers on this machine.
+    #[must_use]
+    pub fn is_local(&self) -> bool {
+        self.host().is_none_or(|h| {
+            matches!(h.as_str(), "localhost" | "127.0.0.1" | "::1" | "0.0.0.0")
+                || h.starts_with('/')
+        })
+    }
+}
+
+/// What `migrate` runs and prints.
+#[derive(Clone, Debug, Default)]
+pub struct MigrateOptions {
+    /// Rails `VERSION`: the number, or the file name (`1_001`, `001_name.rb`).
+    pub version: Option<String>,
+    /// Rails `SCOPE`: only migrations of this scope; empty or `None`, the unscoped ones.
+    pub scope: Option<String>,
+    /// Rails `VERBOSE`: collect the progress lines.
+    pub verbose: bool,
+}
+
+/// What `migrate` did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MigrateOutcome {
+    pub applied: Vec<Applied>,
+    /// The text Rails would have printed: empty unless `verbose`.
+    pub output: String,
+}
+
+/// What `create_all` / `drop_all` did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CreateReport {
+    /// Databases that were created or dropped, by name.
+    pub done: Vec<String>,
+    /// What Rails writes to stderr for a database on a remote host.
+    pub warnings: Vec<String>,
+}
+
+/// The databases of each environment (Rails `configurations`): `development` holds its `primary`
+/// and `secondary` ([`DbConfig`]s), `test` its own.
+#[derive(Clone, Debug, Default)]
+pub struct EnvConfigs {
+    envs: Vec<(String, Vec<DbConfig>)>,
+}
+
+impl EnvConfigs {
+    /// No environment yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The databases of environment `name`.
+    #[must_use]
+    pub fn env(mut self, name: &str, databases: Vec<DbConfig>) -> Self {
+        self.envs.retain(|(n, _)| n != name);
+        self.envs.push((name.to_owned(), databases));
+        self
+    }
+
+    /// The databases of `name` that take part in `db:*` tasks (`database_tasks?`), optionally only
+    /// the one called `database`.
+    #[must_use]
+    pub fn for_env(&self, name: &str, database: Option<&str>) -> Vec<&DbConfig> {
+        self.envs
+            .iter()
+            .filter(|(n, _)| n == name)
+            .flat_map(|(_, dbs)| dbs)
+            .filter(|c| c.database_tasks() && database.is_none_or(|d| c.name == d))
+            .collect()
+    }
+}
+
+/// The database tasks of one app: its `db` directory, and the calls that use it.
+#[derive(Clone, Debug)]
+pub struct DatabaseTasks {
+    db_dir: PathBuf,
+    protected: Vec<String>,
+    adapters: Vec<(String, std::sync::Arc<dyn AdapterTask>)>,
+    version_check: Option<fn(Option<&str>) -> Result<()>>,
+}
+
+/// The boxed future an [`AdapterTask`] method returns.
+pub type TaskFuture<'a, T> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<T>> + Send + 'a>>;
+
+/// Rails `ActiveRecord::Tasks::*DatabaseTasks`: what one adapter does for the database tasks.
+/// [`DatabaseTasks::register_task`] adds one for a URL scheme, as Rails' `register_task(pattern,
+/// klass)` does for an adapter name; a task registered later wins over an earlier one and over
+/// the built-in SQLite and PostgreSQL tasks. A method a task does not override is
+/// `Error::Configuration` (Rails' `DatabaseNotSupported`).
+pub trait AdapterTask: Send + Sync + std::fmt::Debug {
+    /// Rails `create`.
+    fn create<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("create", config)) })
+    }
+    /// Rails `drop` (named `drop_db`: `drop` is `Drop`'s method).
+    fn drop_db<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("drop", config)) })
+    }
+    /// Rails `purge`.
+    fn purge<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("purge", config)) })
+    }
+    /// Rails `charset`.
+    fn charset<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, String> {
+        Box::pin(async move { Err(not_supported("charset", config)) })
+    }
+    /// Rails `collation`.
+    fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
+        Box::pin(async move { Err(not_supported("collation", config)) })
+    }
+    /// Rails `structure_dump(filename, extra_flags)`.
+    fn structure_dump<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        _filename: &'a str,
+        _extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("structure_dump", config)) })
+    }
+    /// Rails `structure_load(filename, extra_flags)`.
+    fn structure_load<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        _filename: &'a str,
+        _extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        Box::pin(async move { Err(not_supported("structure_load", config)) })
+    }
+}
+
+fn not_supported(task: &str, config: &DbConfig) -> Error {
+    Error::Configuration(format!(
+        "Rails couldn't infer how to {task} {}: database tasks are not supported for the '{}' adapter",
+        config.database(),
+        adapter_name(config)
+    ))
+}
+
+/// The adapter a configuration names: its URL scheme (`postgres`, `sqlite`, ..).
+fn adapter_name(config: &DbConfig) -> &str {
+    config.url.split_once(':').map_or("", |(scheme, _)| scheme)
+}
+
+/// The tasks loco-orm has built in: SQLite and PostgreSQL, over the functions on
+/// [`DatabaseTasks`]. They have no `structure_dump` or `structure_load`: those shell out to the
+/// database's own client in Rails, and loco-orm dumps `schema.rs` instead.
+#[derive(Debug)]
+struct BuiltinTask;
+
+impl AdapterTask for BuiltinTask {
+    fn create<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(DatabaseTasks::create(config))
+    }
+    fn drop_db<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(DatabaseTasks::drop(config))
+    }
+    fn purge<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, ()> {
+        Box::pin(DatabaseTasks::purge(config))
+    }
+    fn charset<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, String> {
+        Box::pin(DatabaseTasks::charset(config))
+    }
+    fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
+        Box::pin(DatabaseTasks::collation(config))
+    }
+}
+
+/// `(\d)(_?\d)*`, optionally followed by `_name.rb`.
+fn valid_version_format(text: &str) -> bool {
+    let stem = match text.strip_suffix(".rb") {
+        Some(without) => {
+            // `001_name.rb`: a name after the number.
+            let mut at = None;
+            for (i, c) in without.char_indices() {
+                if c == '_' && without[i + 1..].starts_with(|n: char| n.is_ascii_alphabetic()) {
+                    at = Some(i);
+                    break;
+                }
+            }
+            match at {
+                Some(i) => &without[..i],
+                None => return false,
+            }
+        }
+        None => text,
+    };
+    let mut prev_underscore = true;
+    if stem.is_empty() {
+        return false;
+    }
+    for c in stem.chars() {
+        match c {
+            '0'..='9' => prev_underscore = false,
+            '_' if !prev_underscore => prev_underscore = true,
+            _ => return false,
+        }
+    }
+    !prev_underscore
+}
+
+impl DatabaseTasks {
+    /// Tasks whose files live in `db_dir` (Rails `db/`).
+    #[must_use]
+    pub fn new(db_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            db_dir: db_dir.into(),
+            protected: vec!["production".to_owned()],
+            adapters: Vec::new(),
+            version_check: None,
+        }
+    }
+
+    /// Rails `register_task(pattern, klass)`: `task` handles the databases whose URL scheme
+    /// contains `pattern`. A later registration wins over an earlier one and over the built-in
+    /// tasks.
+    #[must_use]
+    pub fn register_task(mut self, pattern: &str, task: std::sync::Arc<dyn AdapterTask>) -> Self {
+        self.adapters.push((pattern.to_owned(), task));
+        self
+    }
+
+    /// Replace the check [`migrate`](Self::migrate) makes of `options.version` (Rails stubs
+    /// `check_target_version`); the default is [`check_target_version`](Self::check_target_version).
+    #[must_use]
+    pub fn version_check(mut self, check: fn(Option<&str>) -> Result<()>) -> Self {
+        self.version_check = Some(check);
+        self
+    }
+
+    /// The task for `config`'s adapter: the latest registered one whose pattern the scheme
+    /// contains, else the built-in SQLite or PostgreSQL task.
+    fn adapter_task(&self, config: &DbConfig) -> Result<std::sync::Arc<dyn AdapterTask>> {
+        let name = adapter_name(config);
+        if let Some((_, task)) = self
+            .adapters
+            .iter()
+            .rev()
+            .find(|(pattern, _)| name.contains(pattern.as_str()))
+        {
+            return Ok(task.clone());
+        }
+        if name.contains("sqlite") || name.contains("postgres") {
+            return Ok(std::sync::Arc::new(BuiltinTask));
+        }
+        Err(Error::Configuration(format!(
+            "database tasks are not supported for the '{name}' adapter"
+        )))
+    }
+
+    /// Rails `DatabaseTasks.create(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// The task's, or `Error::Configuration` for an adapter with none.
+    pub async fn create_with(&self, config: &DbConfig) -> Result<()> {
+        self.adapter_task(config)?.create(config).await
+    }
+
+    /// Rails `DatabaseTasks.drop(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn drop_with(&self, config: &DbConfig) -> Result<()> {
+        self.adapter_task(config)?.drop_db(config).await
+    }
+
+    /// Rails `DatabaseTasks.purge(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn purge_with(&self, config: &DbConfig) -> Result<()> {
+        self.adapter_task(config)?.purge(config).await
+    }
+
+    /// Rails `DatabaseTasks.charset(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn charset_with(&self, config: &DbConfig) -> Result<String> {
+        self.adapter_task(config)?.charset(config).await
+    }
+
+    /// Rails `DatabaseTasks.collation(config)`, through the adapter's task.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn collation_with(&self, config: &DbConfig) -> Result<Option<String>> {
+        self.adapter_task(config)?.collation(config).await
+    }
+
+    /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn structure_dump(
+        &self,
+        config: &DbConfig,
+        filename: &str,
+        extra_flags: Option<&str>,
+    ) -> Result<()> {
+        self.adapter_task(config)?
+            .structure_dump(config, filename, extra_flags)
+            .await
+    }
+
+    /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
+    ///
+    /// # Errors
+    /// As [`create_with`](Self::create_with).
+    pub async fn structure_load(
+        &self,
+        config: &DbConfig,
+        filename: &str,
+        extra_flags: Option<&str>,
+    ) -> Result<()> {
+        self.adapter_task(config)?
+            .structure_load(config, filename, extra_flags)
+            .await
+    }
+
+    /// The environments a destructive task refuses to touch (Rails `protected_environments`,
+    /// default `["production"]`).
+    #[must_use]
+    pub fn protected_environments(mut self, names: &[&str]) -> Self {
+        self.protected = names.iter().map(|n| (*n).to_owned()).collect();
+        self
+    }
+
+    /// The environments a destructive task refuses to touch.
+    #[must_use]
+    pub fn protected_environment_names(&self) -> &[String] {
+        &self.protected
+    }
+
+    /// Rails `check_protected_environments!` for one database: read the environment stored in
+    /// `ar_internal_metadata` and refuse when it is protected
+    /// (`Error::ProtectedEnvironment`) or is not `current`
+    /// (`Error::EnvironmentMismatch`). A database with no migrations has no stored
+    /// environment and passes; one that has migrations but no stored environment is
+    /// `Error::NoEnvironmentInSchema`.
+    ///
+    /// # Errors
+    /// The three above, or the database error.
+    pub async fn check_protected_environments(&self, db: &Db, current: &str) -> Result<()> {
+        let metadata = super::InternalMetadata::new();
+        if !metadata.is_enabled() {
+            return Ok(());
+        }
+        let applied = Migrator::new(db, Migrations::new())
+            .current_version()
+            .await?;
+        if applied.is_none_or(|v| v == 0) {
+            return Ok(());
+        }
+        if !metadata.table_exists(db).await? {
+            return Err(Error::NoEnvironmentInSchema);
+        }
+        let Some(stored) = metadata.get(db, "environment").await? else {
+            return Err(Error::NoEnvironmentInSchema);
+        };
+        if self.protected.contains(&stored) {
+            return Err(Error::ProtectedEnvironment {
+                environment: stored,
+            });
+        }
+        if stored != current {
+            return Err(Error::EnvironmentMismatch {
+                current: current.to_owned(),
+                stored,
+            });
+        }
+        Ok(())
+    }
+
+    /// The check against the database `config` names. A database that does not exist yet has
+    /// nothing to protect (Rails rescues `NoDatabaseError`).
+    async fn check_config(&self, config: &DbConfig, current: &str) -> Result<()> {
+        if config.url.starts_with("sqlite:") {
+            let file = config.database();
+            if file != ":memory:" && !file.is_empty() && !Path::new(&file).exists() {
+                return Ok(());
+            }
+        }
+        let db = match Db::connect_with(
+            crate::exec::ConnectOptions::new(config.url.clone()).max_connections(1),
+        )
+        .await
+        {
+            Ok(db) => db,
+            Err(e) if e.to_string().contains("does not exist") => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        self.check_protected_environments(&db, current).await
+    }
+
+    /// `db:drop`: the protected-environment check, then [`drop`](Self::drop).
+    ///
+    /// # Errors
+    /// The check's errors, or the database error.
+    pub async fn drop_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
+        self.check_config(config, current).await?;
+        Self::drop(config).await
+    }
+
+    /// `db:purge`: the protected-environment check, then [`purge`](Self::purge).
+    ///
+    /// # Errors
+    /// The check's errors, or the database error.
+    pub async fn purge_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
+        self.check_config(config, current).await?;
+        Self::purge(config).await
+    }
+
+    /// The database directory.
+    #[must_use]
+    pub fn db_dir(&self) -> &Path {
+        &self.db_dir
+    }
+
+    /// Rails `target_version`: `VERSION` as a number (`042` is 42, `2000_01_01_000042`
+    /// is 20000101000042); `None` when it is unset, empty, or too large for a version
+    /// (`check_target_version` rejects that).
+    #[must_use]
+    pub fn target_version(version: Option<&str>) -> Option<i64> {
+        let text = version.filter(|v| !v.is_empty())?;
+        let digits: String = text
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '_')
+            .filter(char::is_ascii_digit)
+            .collect();
+        digits.parse().ok()
+    }
+
+    /// Rails `check_target_version`: a `VERSION` that is not a number or a migration
+    /// file name is `Error::Configuration`.
+    pub fn check_target_version(version: Option<&str>) -> Result<()> {
+        match version.filter(|v| !v.is_empty()) {
+            Some(v) if !valid_version_format(v) || Self::target_version(Some(v)).is_none() => Err(
+                Error::Configuration(format!("Invalid format of target version: `VERSION={v}`")),
+            ),
+            _ => Ok(()),
+        }
+    }
+
+    /// Rails `schema_dump_path`: where `config`'s schema is dumped; `schema_override`
+    /// (Rails `ENV["SCHEMA"]`) wins and is used as given. `None` when the dump is off.
+    #[must_use]
+    pub fn schema_dump_path(
+        &self,
+        config: &DbConfig,
+        format: SchemaFormat,
+        schema_override: Option<&str>,
+    ) -> Option<PathBuf> {
+        if let Some(path) = schema_override.filter(|p| !p.is_empty()) {
+            return Some(PathBuf::from(path));
+        }
+        let file = match &config.schema_dump {
+            SchemaFile::Disabled => return None,
+            SchemaFile::Named(name) => {
+                let path = Path::new(name);
+                return Some(if path.is_absolute() || path.starts_with(&self.db_dir) {
+                    path.to_path_buf()
+                } else {
+                    self.db_dir.join(path)
+                });
+            }
+            SchemaFile::Default => {
+                let stem = match format {
+                    SchemaFormat::Source => "schema.rs",
+                    SchemaFormat::Sql => "structure.sql",
+                };
+                if config.name == "primary" {
+                    stem.to_owned()
+                } else {
+                    format!("{}_{stem}", config.name)
+                }
+            }
+        };
+        Some(self.db_dir.join(file))
+    }
+
+    /// Rails `cache_dump_filename`: `schema_cache_path` (the argument) wins over the config's own,
+    /// which wins over `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` for another
+    /// database than `primary`).
+    #[must_use]
+    pub fn cache_dump_filename(
+        &self,
+        config: &DbConfig,
+        schema_cache_path: Option<&str>,
+    ) -> PathBuf {
+        if let Some(path) = schema_cache_path.or(config.schema_cache_path.as_deref()) {
+            return PathBuf::from(path);
+        }
+        self.db_dir.join(if config.name == "primary" {
+            "schema_cache.yml".to_owned()
+        } else {
+            format!("{}_schema_cache.yml", config.name)
+        })
+    }
+
+    /// Rails `dump_schema_cache`: write what `db` knows of its tables (columns, types, primary
+    /// keys, indexes) to `path` as YAML, creating the directory.
+    pub async fn dump_schema_cache(&self, db: &Db, path: &Path) -> Result<()> {
+        use super::reflect::Reflect as _;
+        let mut text = String::from("---\nversion: 1\ntables:\n");
+        for table in db.schema().all_tables().await? {
+            let key: Vec<String> = table.key_order.iter().map(|c| format!("{c:?}")).collect();
+            text.push_str(&format!(
+                "  {:?}:\n    primary_key: [{}]\n    columns:\n",
+                table.name,
+                key.join(", ")
+            ));
+            for column in &table.columns {
+                text.push_str(&format!(
+                    "    - name: {:?}\n      type: {:?}\n      null: {}\n",
+                    column.name, column.sql_type, column.null
+                ));
+            }
+            let indexes: Vec<String> = table
+                .indexes
+                .iter()
+                .map(|i| format!("{:?}", i.name))
+                .collect();
+            text.push_str(&format!("    indexes: [{}]\n", indexes.join(", ")));
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| super::files::io(dir, &e))?;
+        }
+        std::fs::write(path, text).map_err(|e| super::files::io(path, &e))
+    }
+
+    /// Rails `clear_schema_cache`: delete the dumped file; a file that is not there is fine.
+    pub fn clear_schema_cache(path: &Path) -> Result<()> {
+        match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(super::files::io(path, &e)),
+        }
+    }
+
+    /// Rails `dump_schema`: write `db`'s schema to its file, creating the directory.
+    /// `None` when `config` has the dump turned off.
+    pub async fn dump_schema(
+        &self,
+        db: &Db,
+        config: &DbConfig,
+        format: SchemaFormat,
+        options: &DumpOptions,
+    ) -> Result<Option<PathBuf>> {
+        let Some(path) = self.schema_dump_path(config, format, None) else {
+            return Ok(None);
+        };
+        if format == SchemaFormat::Sql {
+            return Err(Error::Unsupported {
+                feature: "structure.sql dump",
+                dialect: db.dialect(),
+            });
+        }
+        let text = db.dump_schema(options).await?.render();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| super::files::io(dir, &e))?;
+        }
+        std::fs::write(&path, text).map_err(|e| super::files::io(&path, &e))?;
+        Ok(Some(path))
+    }
+
+    /// Rails `dump_all`: dump every database, writing a file that two databases share once.
+    pub async fn dump_all(
+        &self,
+        targets: &[(&Db, &DbConfig)],
+        format: SchemaFormat,
+    ) -> Result<Vec<PathBuf>> {
+        let mut written: Vec<PathBuf> = Vec::new();
+        for (db, config) in targets {
+            let Some(path) = self.schema_dump_path(config, format, None) else {
+                continue;
+            };
+            let path = normalize(&path);
+            if written.contains(&path) {
+                continue;
+            }
+            if self
+                .dump_schema(db, config, format, &DumpOptions::new())
+                .await?
+                .is_some()
+            {
+                written.push(path);
+            }
+        }
+        Ok(written)
+    }
+
+    /// Rails `migrate`: migrate to `options.version` (down when it is below the current
+    /// version, up otherwise), or to the latest. A scope selects the migrations of that
+    /// scope; an unscoped run skips the scoped ones. With `verbose`, the output has the
+    /// progress lines, and `No migrations ran. (using <scope> scope)` when a scope found nothing.
+    pub async fn migrate(
+        &self,
+        db: &Db,
+        migrations: &Migrations,
+        options: &MigrateOptions,
+    ) -> Result<MigrateOutcome> {
+        match self.version_check {
+            Some(check) => check(options.version.as_deref())?,
+            None => Self::check_target_version(options.version.as_deref())?,
+        }
+        let scope = options.scope.as_deref().filter(|s| !s.is_empty());
+        let runnable = migrations.in_scope(scope);
+        let migrator = Migrator::new(db, runnable.clone()).verbose(options.verbose);
+        let target = Self::target_version(options.version.as_deref());
+        let current = migrator.current_version().await?.unwrap_or(0);
+        let applied = match target {
+            Some(target) if target < current => {
+                // The highest migration at or below the target stays applied.
+                let keep = runnable
+                    .list()
+                    .into_iter()
+                    .map(|m| m.0)
+                    .filter(|v| *v <= target)
+                    .max()
+                    .unwrap_or(0);
+                migrator.down_to(keep).await?
+            }
+            Some(target) => match runnable
+                .list()
+                .into_iter()
+                .map(|m| m.0)
+                .filter(|v| *v <= target)
+                .max()
+            {
+                Some(upto) => migrator.up_to(upto).await?,
+                None => Vec::new(),
+            },
+            None => migrator.up().await?,
+        };
+        let mut lines = migrator.take_messages();
+        if options.verbose
+            && applied.is_empty()
+            && let Some(scope) = scope
+        {
+            lines.push(format!("No migrations ran. (using {scope} scope)"));
+        }
+        let output = if lines.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n", lines.join("\n"))
+        };
+        // Rails: `ActiveRecord::Base.schema_cache.clear!` after the migrations ran.
+        db.clear_schema_cache();
+        Ok(MigrateOutcome { applied, output })
+    }
+
+    /// Rails `migrate_status`: the table `db:migrate:status` prints.
+    pub async fn migrate_status(db: &Db, migrations: &Migrations) -> Result<String> {
+        let table = Migrator::new(db, migrations.clone()).status_table().await?;
+        let database = match db.dialect() {
+            Dialect::Postgres => {
+                let rows = db
+                    .__fetch(crate::ast::Statement {
+                        locked: false,
+                        local: false,
+                        sql: "SELECT current_database()::text".into(),
+                        binds: vec![],
+                        skip_cache: true,
+                        asynchronous: false,
+                        internal: false,
+                        label: None,
+                        reports: Vec::new(),
+                    })
+                    .await?;
+                rows.first()
+                    .and_then(|r| r.get_string(0).ok().flatten())
+                    .unwrap_or_default()
+            }
+            _ => {
+                let rows = db
+                    .__fetch(crate::ast::Statement {
+                        locked: false,
+                        local: false,
+                        sql: "PRAGMA database_list".into(),
+                        binds: vec![],
+                        skip_cache: true,
+                        asynchronous: false,
+                        internal: false,
+                        label: None,
+                        reports: Vec::new(),
+                    })
+                    .await?;
+                let main = rows
+                    .iter()
+                    .find(|r| r.get_string(1).ok().flatten().as_deref() == Some("main"));
+                match main.and_then(|r| r.get_string(2).ok().flatten()) {
+                    Some(file) if !file.is_empty() => file,
+                    _ => ":memory:".to_owned(),
+                }
+            }
+        };
+        let mut out = format!("\ndatabase: {database}\n\n{table}");
+        out.push('\n');
+        Ok(out)
+    }
+
+    /// Rails `truncate_all`: empty every table except `schema_migrations`. The names of
+    /// the tables emptied, in name order. SQLite runs with foreign keys off for the run
+    /// and resets its `AUTOINCREMENT` counters; PostgreSQL does it in one
+    /// `TRUNCATE .. RESTART IDENTITY CASCADE`.
+    pub async fn truncate_all(db: &Db) -> Result<Vec<String>> {
+        let names: Vec<String> = db
+            .table_names()
+            .await?
+            .into_iter()
+            .filter(|n| n != "schema_migrations" && n != "ar_internal_metadata")
+            .collect();
+        Self::truncate_names(db, names).await
+    }
+
+    /// Rails `truncate(table)`: empty one table and reset its identity counter.
+    pub async fn truncate(db: &Db, table: &str) -> Result<()> {
+        Self::truncate_names(db, vec![table.to_owned()])
+            .await
+            .map(drop)
+    }
+
+    /// Rails `truncate_tables(a, b, c)`: empty the named tables together (PostgreSQL in one
+    /// statement, so tables that reference each other do not need an order).
+    pub async fn truncate_tables(db: &Db, tables: &[&str]) -> Result<()> {
+        let names = tables.iter().map(|t| (*t).to_owned()).collect();
+        Self::truncate_names(db, names).await.map(drop)
+    }
+
+    /// The typed form of `truncate(table)`: the model's own table.
+    pub async fn truncate_model<M: crate::model::Model>(db: &Db) -> Result<()> {
+        Self::truncate(db, M::TABLE).await
+    }
+
+    async fn truncate_names(db: &Db, names: Vec<String>) -> Result<Vec<String>> {
+        if names.is_empty() {
+            return Ok(names);
+        }
+        let quote = |n: &String| format!("\"{}\"", n.replace('"', "\"\""));
+        let run = |sql: String| crate::ast::Statement {
+            locked: false,
+            local: false,
+            sql: sql.into(),
+            binds: vec![],
+            skip_cache: true,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            reports: Vec::new(),
+        };
+        match db.dialect() {
+            Dialect::Postgres => {
+                let all: Vec<String> = names.iter().map(quote).collect();
+                db.__execute(run(format!(
+                    "TRUNCATE TABLE {} RESTART IDENTITY CASCADE",
+                    all.join(", ")
+                )))
+                .await?;
+            }
+            _ => {
+                // The pragma belongs to one connection, so the whole run uses one.
+                let conn = db.acquire().await?;
+                conn.__execute(run("PRAGMA foreign_keys = OFF".to_owned()))
+                    .await?;
+                let mut result = Ok(());
+                for name in &names {
+                    result = conn
+                        .__execute(run(format!("DELETE FROM {}", quote(name))))
+                        .await
+                        .map(drop);
+                    if result.is_err() {
+                        break;
+                    }
+                }
+                if result.is_ok() {
+                    // No `AUTOINCREMENT` table, no `sqlite_sequence`.
+                    let _ = conn
+                        .__execute(run("DELETE FROM sqlite_sequence".to_owned()))
+                        .await;
+                }
+                conn.__execute(run("PRAGMA foreign_keys = ON".to_owned()))
+                    .await?;
+                result?;
+            }
+        }
+        Ok(names)
+    }
+
+    /// Rails `each_current_configuration`: the environments a task for `environment` covers. In
+    /// `development` the `test` databases come too, unless `skip_test_database` (Rails'
+    /// `SKIP_TEST_DATABASE` or a `DATABASE_URL`) is set.
+    #[must_use]
+    pub fn current_environments(environment: &str, skip_test_database: bool) -> Vec<String> {
+        let mut envs = vec![environment.to_owned()];
+        if environment == "development" && !skip_test_database {
+            envs.push("test".to_owned());
+        }
+        envs
+    }
+
+    /// Rails `create_current(environment)`: create the databases of the current environments.
+    pub async fn create_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<CreateReport> {
+        Self::each_current(configs, environment, skip_test_database, true).await
+    }
+
+    /// Rails `drop_current(environment)`.
+    pub async fn drop_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<CreateReport> {
+        Self::each_current(configs, environment, skip_test_database, false).await
+    }
+
+    async fn each_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+        create: bool,
+    ) -> Result<CreateReport> {
+        let mut all = CreateReport::default();
+        for env in Self::current_environments(environment, skip_test_database) {
+            let dbs: Vec<DbConfig> = configs.for_env(&env, None).into_iter().cloned().collect();
+            let report = Self::each_local(&dbs, create).await?;
+            all.done.extend(report.done);
+            all.warnings.extend(report.warnings);
+        }
+        Ok(all)
+    }
+
+    /// Rails `purge_current(environment)`: drop and create the databases of the current environments.
+    pub async fn purge_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<()> {
+        for env in Self::current_environments(environment, skip_test_database) {
+            for config in configs.for_env(&env, None) {
+                Self::purge(config).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `purge_all`: purge every local database of every environment.
+    pub async fn purge_all(all: &[&DbConfig]) -> Result<()> {
+        for config in all {
+            if config.database_tasks() && config.is_local() {
+                Self::purge(config).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `truncate_all(environment)`: empty every table of each database of the current
+    /// environment. The tables emptied, by database name.
+    pub async fn truncate_current(
+        configs: &EnvConfigs,
+        environment: &str,
+    ) -> Result<Vec<(String, Vec<String>)>> {
+        let mut out = Vec::new();
+        for config in configs.for_env(environment, None) {
+            let db = Db::connect(&config.url).await?;
+            let names = Self::truncate_all(&db).await;
+            db.close().await;
+            out.push((config.name.clone(), names?));
+        }
+        Ok(out)
+    }
+
+    /// Rails `charset(config)`: the database's character set.
+    pub async fn charset(config: &DbConfig) -> Result<String> {
+        let db = Db::connect(&config.url).await?;
+        let out = db.charset().await;
+        db.close().await;
+        out
+    }
+
+    /// Rails `collation(config)`: the database's collation (`None` where it has none).
+    pub async fn collation(config: &DbConfig) -> Result<Option<String>> {
+        let db = Db::connect(&config.url).await?;
+        let out = db.collation().await;
+        db.close().await;
+        out
+    }
+
+    /// Rails `DatabaseTasks.collation(config)` as the adapter's own tasks object answers it: SQLite's has no
+    /// `collation` (Rails raises `NoMethodError`), so it is `Error::Unsupported`.
+    ///
+    /// # Errors
+    /// `Error::Unsupported` on SQLite; otherwise as [`DatabaseTasks::collation`].
+    pub async fn adapter_collation(config: &DbConfig) -> Result<Option<String>> {
+        let db = Db::connect(&config.url).await?;
+        let dialect = db.dialect();
+        db.close().await;
+        if dialect == crate::error::Dialect::Sqlite {
+            return Err(Error::Unsupported {
+                feature: "collation",
+                dialect,
+            });
+        }
+        Self::collation(config).await
+    }
+
+    /// Rails `check_schema_file(file)`: a schema file that is not there is an error that says what to do.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming `file` when it does not exist.
+    pub fn check_schema_file(file: &Path) -> Result<()> {
+        if file.exists() {
+            Ok(())
+        } else {
+            Err(Error::Configuration(format!(
+                "{} doesn't exist yet. Run `cargo loco db migrate` to create it, then try again.",
+                file.display()
+            )))
+        }
+    }
+
+    /// Rails `create_all`: create each local database; one on a remote host is left
+    /// alone and named in a warning.
+    pub async fn create_all(configs: &[DbConfig]) -> Result<CreateReport> {
+        Self::each_local(configs, true).await
+    }
+
+    /// Rails `drop_all`: drop each local database; one on a remote host is left alone
+    /// and named in a warning.
+    pub async fn drop_all(configs: &[DbConfig]) -> Result<CreateReport> {
+        Self::each_local(configs, false).await
+    }
+
+    async fn each_local(configs: &[DbConfig], create: bool) -> Result<CreateReport> {
+        let mut report = CreateReport::default();
+        for config in configs {
+            // Rails: a configuration without a database is left alone (`create_all` / `drop_all`).
+            if config.database().is_empty() {
+                continue;
+            }
+            if config.is_local() {
+                if create {
+                    Self::create(config).await?;
+                } else {
+                    Self::drop(config).await?;
+                }
+                report.done.push(config.name.clone());
+            } else {
+                report.warnings.push(format!(
+                    "This task only modifies local databases. {} is on a remote host.",
+                    config.database()
+                ));
+            }
+        }
+        Ok(report)
+    }
+
+    /// Rails `create`: a SQLite file, or a PostgreSQL database made through the server's
+    /// `postgres` database. An existing database is `Error::Configuration`.
+    pub async fn create(config: &DbConfig) -> Result<()> {
+        Self::admin(config, true).await
+    }
+
+    /// Rails `drop`: remove the SQLite file, or drop the PostgreSQL database.
+    pub async fn drop(config: &DbConfig) -> Result<()> {
+        Self::admin(config, false).await
+    }
+
+    /// Rails `purge`: drop, then create, an empty database.
+    pub async fn purge(config: &DbConfig) -> Result<()> {
+        Self::admin_with(config, false, true).await?;
+        Self::admin(config, true).await
+    }
+
+    /// Rails `create` as the task runs it: [`create`](Self::create), but a database that is
+    /// already there is the message Rails prints to stderr, not an error. A failure to
+    /// reach the server is `Couldn't create 'name' database. Please check your
+    /// configuration.`
+    ///
+    /// # Errors
+    /// `Error::Configuration` with that text.
+    pub async fn create_reported(config: &DbConfig) -> Result<TaskMessage> {
+        let name = config.database();
+        let url = admin_target(config);
+        match Db::create_database(&url, None).await {
+            Ok(true) => Ok(TaskMessage::Created(name)),
+            Ok(false) => Ok(TaskMessage::AlreadyExists(name)),
+            Err(_) => Err(Error::Configuration(format!(
+                "Couldn't create '{name}' database. Please check your configuration."
+            ))),
+        }
+    }
+
+    /// Rails `drop` as the task runs it: remove the database and say so
+    /// (`Dropped database 'name'`). A relative SQLite file is under the config's
+    /// [`root`](DbConfig::root); its `-shm` and `-wal` files go with it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when there was no such database, or the server refuses.
+    pub async fn drop_reported(config: &DbConfig) -> Result<TaskMessage> {
+        let name = config.database();
+        if Db::drop_database(&admin_target(config)).await? {
+            Ok(TaskMessage::Dropped(name))
+        } else {
+            Err(Error::Configuration(format!(
+                "Database '{name}' does not exist"
+            )))
+        }
+    }
+
+    async fn admin(config: &DbConfig, create: bool) -> Result<()> {
+        Self::admin_with(config, create, false).await
+    }
+
+    async fn admin_with(config: &DbConfig, create: bool, force: bool) -> Result<()> {
+        let url = &config.url;
+        if url.starts_with("sqlite:") {
+            let Some(resolved) = config.sqlite_path() else {
+                return Ok(());
+            };
+            let file = resolved.display().to_string();
+            let path = resolved.as_path();
+            return if create {
+                if path.exists() {
+                    return Err(Error::Configuration(format!(
+                        "Database '{file}' already exists"
+                    )));
+                }
+                if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                    std::fs::create_dir_all(dir)
+                        .map_err(|e| Error::Configuration(e.to_string()))?;
+                }
+                std::fs::File::create(path)
+                    .map(drop)
+                    .map_err(|e| Error::Configuration(e.to_string()))
+            } else {
+                for suffix in ["", "-wal", "-shm", "-journal"] {
+                    let _ = std::fs::remove_file(format!("{file}{suffix}"));
+                }
+                Ok(())
+            };
+        }
+        let name = config.database();
+        let admin_url = match url.rsplit_once('/') {
+            Some((head, tail)) => {
+                let query = tail
+                    .split_once('?')
+                    .map_or(String::new(), |(_, q)| format!("?{q}"));
+                format!("{head}/postgres{query}")
+            }
+            None => return Err(Error::Configuration(format!("bad database URL: {url}"))),
+        };
+        let admin =
+            Db::connect_with(crate::exec::ConnectOptions::new(admin_url).max_connections(1))
+                .await?;
+        let quoted = format!("\"{}\"", name.replace('"', "\"\""));
+        let sql = if create {
+            format!("CREATE DATABASE {quoted}")
+        } else {
+            format!(
+                "DROP DATABASE IF EXISTS {quoted}{}",
+                if force { " WITH (FORCE)" } else { "" }
+            )
+        };
+        let r = admin
+            .__execute(crate::ast::Statement {
+                locked: false,
+                local: false,
+                sql: sql.into(),
+                binds: vec![],
+                skip_cache: true,
+                asynchronous: false,
+                internal: false,
+                label: None,
+                reports: Vec::new(),
+            })
+            .await;
+        admin.close().await;
+        r.map(drop)
+    }
+}
+
+/// The URL a create / drop acts on: a SQLite file resolved under the config's root.
+fn admin_target(config: &DbConfig) -> String {
+    match config.sqlite_path() {
+        Some(path) => format!("sqlite://{}", path.display()),
+        None => config.url.clone(),
+    }
+}
+
+/// A path without `.` components and `a/..` pairs, to compare two spellings of one file.
+fn normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push("..");
+                }
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
+/// Rails' `truncate` and `truncate_tables` on a connection with the query cache on: the write
+/// empties the cache, so the next read sees the empty table.
+impl Cached<'_, Db> {
+    /// [`DatabaseTasks::truncate`] through the cached handle, then the cache is cleared.
+    ///
+    /// # Errors
+    /// The database's.
+    pub async fn truncate(&self, table: &str) -> Result<()> {
+        let done = DatabaseTasks::truncate(self.inner(), table).await;
+        self.clear();
+        done
+    }
+
+    /// [`DatabaseTasks::truncate_tables`] through the cached handle, then the cache is cleared.
+    ///
+    /// # Errors
+    /// The database's.
+    pub async fn truncate_tables(&self, tables: &[&str]) -> Result<()> {
+        let done = DatabaseTasks::truncate_tables(self.inner(), tables).await;
+        self.clear();
+        done
+    }
+}

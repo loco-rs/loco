@@ -1,0 +1,5 @@
+error[E0599]: no method named `update_columns` found for struct `Readonly<T>` in the current scope
+  --> tests/ui/readonly__test_cant_update_columns_readonly_record.rs:25:17
+   |
+25 |     let _ = dev.update_columns(db).await;
+   |                 ^^^^^^^^^^^^^^ method not found in `Readonly<Developer>`

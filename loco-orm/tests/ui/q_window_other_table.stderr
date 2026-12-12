@@ -1,0 +1,32 @@
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/q_window_other_table.rs:6:74
+  |
+6 |     let _ = Post::query().select(count().over(Window::new().partition_by(User::id)));
+  |                                                             ------------ ^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |                                                             |
+  |                                                             required by a bound introduced by this call
+  |
+help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+  = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
+            `()` implements `loco_orm::query::Projection<S, ()>`
+            `(P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7, I8, I9, I10, I11, I12, I13, I14, I15, I16)>`
+            `(P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I10, I11, I12, I13, I14, I15, I16)>`
+            `(P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I11, I12, I13, I14, I15, I16)>`
+            `(P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I12, I13, I14, I15, I16)>`
+            `(P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I13, I14, I15, I16)>`
+            `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
+            `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
+          and $N others
+  = note: required for `user::id` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Window::<S>::partition_by`
+ --> src/expr.rs
+  |
+  |     pub fn partition_by<X, I>(mut self, exprs: X) -> Self
+  |            ------------ required by a bound in this associated function
+  |     where
+  |         X: crate::query::Projection<S, I>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Window::<S>::partition_by`

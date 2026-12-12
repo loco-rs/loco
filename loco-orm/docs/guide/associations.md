@@ -1,0 +1,1021 @@
+# Associations
+
+Maps to the Rails guide *Active Record Associations*. Contract: `../../SPEC.md` §5,
+§6.6. Examples use the bookstore models of `basics.md` §3.
+
+## 1. Overview
+
+A relation is declared once, as an attribute on the model struct, and becomes a
+typed constant (`Author::books`). It is used in four ways:
+
+| Use | Form | SQL |
+|---|---|---|
+| query one record's related rows | `author.related(Author::books)` | `SELECT … WHERE author_id = ?` |
+| load it for many records | `.with(Author::books)` | one extra statement |
+| filter by it | `Author::books.any(cond)`, `.exists()`, `.missing()` | `EXISTS (…)` |
+| join it | `.join(Author::books)`, `.left_join(..)` | `JOIN … ON …` |
+
+What Rails does and Loco does not: a relation is never a field or a method that
+loads on first touch. `author.books` in Rails may or may not hit the database;
+in Loco every database call ends in `.await` with an executor.
+
+Without relations, deleting an author and their books means writing the key
+equality by hand each time:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Author) -> Result<()> {
+db.transaction(async |tx| {
+    Book::filter(Book::author_id.eq(author.id)).delete_all(tx).await?;
+    author.delete(tx).await?;
+    Ok(())
+}).await?;
+# Ok(()) }
+```
+
+With them the key lives in one place — and usually the database does the cascade
+(§7.3).
+
+## 2. Types of relations
+
+### 2.1 `belongs_to`
+
+The model holds the foreign key.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::Author;
+
+#[model]
+#[belongs_to(author: Author)]                 // uses the field `author_id`
+pub struct Essay {
+    pub id: Id<Essay>,
+    pub author_id: Id<Author>,
+    pub title: String,
+}
+```
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, book: Book) -> Result<()> {
+let author: Author = book.related(Book::author).one(db).await?;
+// or simply, since the key is a typed id:
+let author: Author = Author::find(book.author_id, db).await?;
+# let _ = author;
+# Ok(()) }
+```
+
+The relation is required when the key field is `Id<Author>` and optional when it is
+`Option<Id<Author>>`; there is no separate `optional: true`. A nullable key can still demand
+a parent that exists, as Rails' `belongs_to` does by default: `required` adds "Author must exist" to a
+save whose key is `NULL` or names no row. The parent is looked up by one `SELECT` when the key is new
+or changed, and not when it did not move; `required = always` looks every time
+(`belongs_to_required_validates_foreign_key`). A composite foreign key works the same way. A polymorphic reference takes the same option, `#[morph_to(Post, Page, required)]`: the lookup goes to the table the type column names, and a change of the type column re-checks too.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::Author;
+
+#[model]
+#[belongs_to(author: Author, foreign_key = author_id, required)]
+pub struct Draft {
+    pub id: Id<Draft>,
+    pub author_id: Option<Id<Author>>,
+    pub title: String,
+}
+```
+
+`default = path` (Rails `belongs_to :x, default: -> { .. }`) names an async fn that picks the parent when the key is NULL, before validation (see querying §154).
+
+Migration:
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+pub struct Migration;
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("essays", |t| {
+            t.id();
+            t.references("author_id", "authors");     // bigint NOT NULL + index + foreign key
+            t.string("title");
+        });
+    }
+}
+```
+
+Assigning the parent is setting the key: `essay.change().author_id(other.id).update(db)`.
+Rails `build_author` / `create_author` are `Author::new()…create(db)` followed by
+that.
+
+### 2.2 `has_one`
+
+The other model holds the key; at most one row. Put a unique index on the key.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, supplier: Supplier) -> Result<()> {
+let account: Option<Account> = supplier.related(Supplier::account).first(db).await?;
+
+let account = Account::new()
+    .supplier_id(supplier.id)
+    .account_number("ACC-1001")
+    .create(db).await?;
+# let _ = account;
+# Ok(()) }
+```
+
+### 2.3 `has_many`
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Author, supplier: Supplier) -> Result<()> {
+// `related` gives a Query<Book>; everything from the querying chapter applies.
+let recent: Vec<Book> = author.related(Author::books)
+    .filter(Book::year_published.ge(2020))
+    .order_by(Book::created_at.desc())
+    .all(db).await?;
+let n: i64 = author.related(Author::books).count(db).await?;
+let any: bool = author.related(Author::books).exists(db).await?;
+let ids: Vec<Id<Book>> = author.related(Author::books).ids(db).await?;
+
+// Creating a child is an ordinary create with the key set.
+let book = Book::new()
+    .author_id(author.id)
+    .supplier_id(supplier.id)
+    .title("A New Book")
+    .year_published(2026)
+    .isbn("978-0000000001")
+    .price(Decimal::new(1999, 2))
+    .create(db).await?;
+
+// Removing children.
+let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(true)).delete_all(db).await?;
+# let _ = (recent, n, any, ids, book, removed);
+# Ok(()) }
+```
+
+| Rails collection method | Loco |
+|---|---|
+| `author.books` | `author.related(Author::books).all(db)` |
+| `author.books << book`, `books.create`, `books.build` | `Book::new().author_id(author.id)…create(db)` |
+| `books.delete(book)`, `books.destroy(book)` | `book.delete(db)` or `book.change().author_id(..)` |
+| `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all(db)` |
+| `books.empty?`, `books.exists?`, `books.size` | `.exists(db)`, `.count(db)` |
+| `books.find(id)`, `books.where(..)` | `.find(id, db)`, `.filter(..)` |
+| `book_ids`, `book_ids = [..]` | `.ids(db)`; `author.assoc(Author::books).set_ids(ids, db)` for the assignment (querying.md §49) |
+| `books.reload` | run the query again |
+
+### 2.4 `has_many … through`
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, order: Order, book: Book) -> Result<()> {
+// The join model is an ordinary model, with its own columns.
+LineItem::new().order_id(order.id).book_id(book.id).quantity(2).create(db).await?;
+# Ok(()) }
+```
+
+> `through` is built (D95; a compiled example is querying.md §40). The habtm writers are
+> built too: `record.assoc(rel)` gives `push`, `delete`, `replace`, `set_ids` (querying.md §49).
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, order: Order, book: Book, tag: Tag) -> Result<()> {
+// Order → line_items → book
+let books: Vec<Book> = order.related(Order::books).order_by(Book::title).all(db).await?;
+
+// When the join model is nothing but the two keys, `push` and `delete` do the insert and delete.
+book.assoc(Book::tags).push(&tag, db).await?;
+let removed: u64 = book.assoc(Book::tags).delete(&tag, db).await?;
+# let _ = (books, removed);
+# Ok(()) }
+```
+
+`#[has_many(books: Book, through = line_items)]` on `Order` says: follow my relation
+`line_items`, then the relation named `book` on `LineItem`. When the second relation
+has a different name, add `source = that_name`. `through` can chain through another
+`through`. Without `source`, a `has_many` looks for the singular of its own name on the
+join model (`tags` reads `tag`); when the join model's relation is plural, say so:
+`#[has_many(comments: Comment, through = posts, source = comments)]`. One statement
+loads the whole chain, and a record reached twice comes back twice, as in Rails.
+`dependent` and `foreign_key` belong on the relation `through` names, not on the
+`through` relation.
+
+### 2.5 `has_one … through`
+
+`has_one … through` is built (D95): both links must reach at most one row, and the
+compiler rejects a `has_many` link.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model]
+#[has_one(account: BillingAccount)]
+#[has_one(history: AccountHistory, through = account)]
+pub struct Vendor {
+    pub id: Id<Vendor>,
+    pub name: String,
+}
+
+#[model]
+#[belongs_to(vendor: Vendor)]
+#[has_one(history: AccountHistory)]
+pub struct BillingAccount {
+    pub id: Id<BillingAccount>,
+    pub vendor_id: Id<Vendor>,
+}
+
+#[model]
+#[belongs_to(billing_account: BillingAccount)]
+pub struct AccountHistory {
+    pub id: Id<AccountHistory>,
+    pub billing_account_id: Id<BillingAccount>,
+    pub credit_rating: i32,
+}
+
+pub async fn rating(vendor: &Vendor, db: &Db) -> Result<Option<i32>> {
+    vendor.related(Vendor::history).select(AccountHistory::credit_rating).first(db).await
+}
+```
+
+### 2.6 `has_and_belongs_to_many`
+
+A relation over a join table that has no model of its own is built:
+`#[has_and_belongs_to_many(courses: Course, join_table = "courses_students")]` on both
+sides. `push`, `delete`, `replace` and `set_ids` on `student.assoc(Student::courses)` write the join
+rows, and deleting a record deletes its own (querying.md §43, `tests/hb_features.rs`).
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "students")]
+#[has_and_belongs_to_many(courses: Course, join_table = "courses_students")]
+pub struct Student { pub id: Id<Student>, pub name: String }
+
+#[model(table = "courses")]
+#[has_and_belongs_to_many(students: Student, join_table = "courses_students")]
+pub struct Course { pub id: Id<Course>, pub title: String }
+
+pub async fn enrol(db: &Db, ann: &Student, math: &Course) -> Result<Vec<Course>> {
+    ann.assoc(Student::courses).push(math, db).await?;
+    ann.related(Student::courses).all(db).await
+}
+```
+
+Declare the join table as a model of its own and use `has_many … through`, as
+`Book` ⇄ `Tag` does with `Tagging`, when the join row carries a column of its own:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, tag: Tag) -> Result<()> {
+let books: Vec<Book> = tag.related(Tag::books).all(db).await?;
+# let _ = books;
+# Ok(()) }
+```
+
+The join table of the bookstore:
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+pub struct Migration;
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("taggings", |t| {
+            t.references("book_id", "books").on_delete(OnDelete::Cascade);
+            t.references("tag_id", "tags").on_delete(OnDelete::Cascade);
+            t.primary_key(["book_id", "tag_id"]);
+        });
+    }
+}
+```
+
+A `through` join model has one advantage worth knowing: when the join table later needs a
+column (a position, a timestamp, who added it), nothing has to be migrated.
+
+### 2.7 What `record.assoc(Rel)` answers
+
+`author.assoc(Author::books)` is the writer for a relation, and what it answers depends on the
+kind: `HasManyOf` for a `has_many`, `HasOneOf` for a `has_one` over one link, `BelongsToOf` for a
+`belongs_to`, `HabtmOf` for `has_and_belongs_to_many` and `ThroughOneOf` for a `has_one … through`
+over one plain link. The rows in memory are `as_slice()` (empty when not loaded). Beyond `push`,
+`create` and `clear`, each has the batch forms Rails gives its collection proxy:
+
+- `HasManyOf::delete_many(&children, db)` takes the given children out and answers how many rows
+  it removed (for `dependent: :delete_all` it is one `DELETE`, not a statement per child);
+  `replace_with(children, db)` makes the collection exactly these, removing the leavers and adding
+  the new ones in one transaction.
+- `HabtmOf::push_all(&targets, db)` is `developer.projects.concat(a, b)`: one join row each, one
+  statement; `delete_all_of(&targets, db)` unlinks every one of them.
+- `HasOneOf::set_counted(&target, db)` replaces the target of a `has_one` that has a counter cache,
+  moving the counters of the old and the new owner.
+
+Counters on the rows themselves (`update_counters`, `increment_counter`, `decrement_counter`,
+`reset_counters`) belong to the `CounterCache` trait, which every keyed model has, and
+`reset_counters` takes a `CounterReset`: a has-many relation that names its column with
+`counter_cache = col`, or a tuple of them.
+
+Rails' `update_counters`, `increment_counter` and `decrement_counter` are one builder here:
+`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
+`.reset(relation)` is `reset_counters`.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+# #[model]
+# #[has_many(replies: Reply, counter_cache = replies_count)]
+# pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
+# #[model]
+# #[belongs_to(topic: Topic, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub topic_id: Option<Id<Topic>> }
+# #[model]
+# #[has_and_belongs_to_many(projects: Project, join_table = "dev_projects")]
+# pub struct Dev { pub id: Id<Dev>, pub name: String }
+# #[model]
+# #[has_and_belongs_to_many(devs: Dev, join_table = "dev_projects")]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = &memory_db().await;
+# create_table::<Topic>(db).await?;
+# create_table::<Reply>(db).await?;
+# create_table::<Dev>(db).await?;
+# create_table::<Project>(db).await?;
+# loco_orm::raw::execute("CREATE TABLE dev_projects (dev_id INTEGER NOT NULL, project_id INTEGER NOT NULL)").run(db).await?;
+# let topic = Topic::new().create(db).await?;
+# let dev = Dev::new().name("d").create(db).await?;
+# let a = Project::new().name("a").create(db).await?;
+# let b = Project::new().name("b").create(db).await?;
+# let replies = vec![Reply::new().topic_id(topic.id).create(db).await?];
+// `Topic.increment_counter` / `decrement_counter` / `update_counters`:
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;
+// `Topic.reset_counters(id, :replies)`: set the column to the live row count.
+Topic::counters([topic.id]).reset(Topic::replies).update(db).await?;
+
+// `developer.projects.concat(a, b)`, then unlink both again.
+let projects = dev.assoc(Dev::projects);
+projects.push_all(&[a.clone(), b.clone()], db).await?;
+let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
+
+// A has_many collection: take some children out, or make it exactly these.
+let owned = topic.assoc(Topic::replies);
+let removed: u64 = owned.delete_many(&replies, db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new().topic_id(topic.id)], db).await?;
+# let _ = (unlinked, removed, now); Ok(()) }
+```
+
+`set_counted` is `set` for an owner whose has-one target keeps a counter on it: it also answers the
+owner as it is held afterwards, with the in-memory counter moved by the one the new link adds.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_one(badge: Badge)]
+# pub struct Member { pub id: Id<Member>, #[column(default)] pub badges_count: i32 }
+# #[model]
+# #[belongs_to(member: Member, counter_cache = badges_count)]
+# pub struct Badge { pub id: Id<Badge>, pub member_id: Id<Member> }
+# async fn demo(db: &Db, member: Member, badge: Badge) -> Result<()> {
+let (stored, member): (Badge, Member) = member.assoc(Member::badge).set_counted(&badge, db).await?;
+# let _ = (stored, member); Ok(()) }
+```
+
+A child that fails validation is reported to its owner as a `NestedError`
+(`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
+child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
+
+## 3. Choosing a relation
+
+### 3.1 `belongs_to` or `has_one`
+
+The foreign key decides. The table that has the `<other>_id` column gets
+`belongs_to`; the other side gets `has_one` or `has_many`. `Account` has
+`supplier_id`, so `Account` belongs to `Supplier` and `Supplier` has one `Account`.
+
+### 3.2 `through` or a plain join table
+
+`has_and_belongs_to_many` (§2.6) is for join tables that will never carry a column of
+their own; `through` is the form for every other join table.
+
+### 3.3 Database constraints or `dependent`
+
+Prefer the database: `on_delete(OnDelete::Cascade)` in the migration is atomic, runs
+for every writer, and costs no round trip. Use the relation option
+`dependent = delete | nullify | restrict` only when the schema is not yours (§7.3).
+`dependent = delete` loads each child and destroys it, so the child model's hooks run;
+`dependent = delete_all` is one `DELETE` for all children and runs no hooks (§8.1).
+
+## 4. Advanced relations
+
+### 4.1 Polymorphic relations
+
+The attribute goes on the reference field of the model that holds it, and names the targets:
+`#[morph_to(Author, Book)] pub imageable: Imageable`. The type column and the id column are generated
+from it; `Imageable` is the generated enum.
+
+A polymorphic target whose row is gone is `Error::NotFound` for the whole `with(Picture::imageable)` (loco-orm is strict where Rails answers `nil`); `.with(Picture::imageable.optional())` is Rails' behaviour and the accessor then answers an `Option`.
+
+A picture belongs to an author **or** a book. The reference is one field whose type
+is an enum generated from the list of targets:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Author, book: Book) -> Result<()> {
+// `Imageable` is generated by #[morph_to(Author, Book)]:
+//     pub enum Imageable { Author(Id<Author>), Book(Id<Book>) }
+let cover = Picture::new().imageable(book.id).name("cover.png").create(db).await?;
+let portrait = Picture::new().imageable(Imageable::Author(author.id)).name("portrait.jpg").create(db).await?;
+
+match cover.imageable {
+    Imageable::Author(id) => println!("picture of author {id}"),
+    Imageable::Book(id) => println!("picture of book {id}"),
+}
+
+// Filtering.
+let of_books: i64 = Picture::filter(Picture::imageable.is_a::<Book>()).count(db).await?;
+let of_this: Vec<Picture> = Picture::filter(Picture::imageable.eq(Imageable::Book(book.id))).all(db).await?;
+
+// Loading the targets: one statement per target type.
+let loaded = Picture::query().with(Picture::imageable).all(db).await?;
+for picture in &loaded {
+    match picture.imageable() {
+        ImageableRecord::Author(a) => println!("{}: {}", picture.name, a.last_name),
+        ImageableRecord::Book(b) => println!("{}: {}", picture.name, b.title),
+    }
+}
+# let _ = (portrait, of_books, of_this);
+# Ok(()) }
+```
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Author, book: Book) -> Result<()> {
+// From the owning side it is an ordinary has_many / has_one.
+let pictures = book.related(Book::pictures).all(db).await?;
+let portrait_again = author.related(Author::picture).first(db).await?;
+# let _ = (pictures, portrait_again);
+# Ok(()) }
+```
+
+The columns are `imageable_type` and `imageable_id`, as in Rails:
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+pub struct Migration;
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("pictures", |t| {
+            t.id();
+            t.morph("imageable");          // imageable_type, imageable_id, and an index on both
+            t.string("name");
+        });
+    }
+}
+```
+
+In Rails `imageable_type` may hold any class name and is turned into a class at run
+time. In Loco the set is closed: `match` is exhaustive, adding a target is a change
+to the attribute that the compiler then walks you through, and an unknown stored
+type is `Error::Decode`.
+
+### 4.2 Composite primary keys
+
+A foreign key of several columns is a tuple, in the key's order (Rails `foreign_key: [:shop_id, :invoice_number]`).
+On a `belongs_to` the fields are the model's own and map onto the target's key; on a `has_many` / `has_one` they are
+columns of the target and map onto this model's key. The number of fields must equal the width of the key and each
+field must have the key component's type, or the model does not compile. A nullable component makes the relation
+optional, and a row with any NULL component belongs to nobody.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(key = (shop_id, number))]
+#[has_many(lines: InvoiceLine, foreign_key = (shop_id, invoice_number))]
+pub struct Invoice {
+    pub shop_id: i32,
+    pub number: i32,
+    #[column(decimal(12, 2))]
+    pub total: Decimal,
+}
+
+#[model]
+#[belongs_to(invoice: Invoice, foreign_key = (shop_id, invoice_number))]
+pub struct InvoiceLine {
+    pub id: Id<InvoiceLine>,
+    pub shop_id: i32,
+    pub invoice_number: i32,
+    pub description: String,
+}
+
+pub async fn lines(db: &Db) -> Result<()> {
+    let invoice = Invoice::find((3, 1042), db).await?;
+    let lines = invoice.related(Invoice::lines).all(db).await?;
+    let both = Invoice::query().with(Invoice::lines).all(db).await?;
+    let owner = InvoiceLine::query().join(InvoiceLine::invoice).all(db).await?;
+    let _ = (lines, both, owner);
+    Ok(())
+}
+```
+
+Find, preload, join, `exists` and `in_list` on key tuples all work with composite keys. A composite key is never
+compared as a row value (`(a, b) IN (..)`): a join is `ON t.a = o.a AND t.b = o.b`, a preload is
+`(a = ? AND b = ?) OR (..)` in chunks, so SQLite and PostgreSQL send the same text. `querying.md` §108 lists the
+writers, `primary_key = (a, b)`, `touch` and `counter_cache` over a composite link.
+
+### 4.3 Self joins
+
+An alias names the second occurrence of the table; `join_alias` joins it along a
+relation, so the key equality is written once, on the relation (D95):
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# fn main() {}
+alias!(pub Manager = Employee as "managers");
+# fn named() {
+let named = Employee::query()
+    .join_alias::<Manager, _, _>(Employee::manager)
+    .select((Employee::name, Manager::col(Employee::name)));
+// INNER JOIN "employees" AS "managers" ON "managers"."id" = "employees"."manager_id"
+# let _ = named; }
+```
+
+A habtm or `through` join from a table read under `from_alias` names its join
+table `<join_table>_<parent>_join`, as Rails does (D582):
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "categories")]
+# pub struct Category { pub id: Id<Category>, pub name: String }
+# #[model(table = "posts")]
+# #[has_and_belongs_to_many(categories: Category, join_table = "categories_posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+alias!(pub CategoriesPosts = Post as "categories_posts");
+# async fn first(db: &Db) -> Result<Option<Post>> {
+let post = Post::query()
+    .from_alias::<CategoriesPosts>()
+    .join(Post::categories)
+    .first(db).await?;
+// INNER JOIN "categories_posts" "categories_posts_categories_posts_join" ON ...
+# Ok(post) }
+```
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, employee: Employee) -> Result<()> {
+let manager: Option<Employee> = employee.related(Employee::manager).first(db).await?;
+let reports: Vec<Employee> = employee.related(Employee::subordinates).all(db).await?;
+
+// Two levels down, in three statements.
+let tree = Employee::filter(Employee::manager_id.is_null())
+    .with(Employee::subordinates.with(Employee::subordinates))
+    .all(db).await?;
+# let _ = (manager, reports, tree);
+# Ok(()) }
+```
+
+A recursive walk is a query of its own, not a relation method: `descendants_of(key, parent, root)`
+is the row with key `root` and every row below it, `ancestors_of` walks up (one `WITH RECURSIVE`
+statement, SQLite and PostgreSQL; querying.md §189). The self-join is the explicit form below.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+alias!(pub Boss = Employee as "bosses");
+
+# async fn run(db: &Db, employee: Employee) -> Result<()> {
+// The whole chain upwards, and everything below, each in one recursive statement.
+let chain: Vec<Employee> = Query::<Employee>::ancestors_of(Employee::id, Employee::manager_id, employee.id).all(db).await?;
+let below: i64 = Query::<Employee>::descendants_of(Employee::id, Employee::manager_id, employee.id).count(db).await?;
+
+// A self-join needs an alias for the second occurrence of the table.
+let named: Vec<(String, String)> = Employee::query()
+    .join_as::<Boss, _, _>(Employee::manager_id.eq(Boss::col(Employee::id)))
+    .select((Employee::name, Boss::col(Employee::name)))
+    .all(db).await?;
+# let _ = (chain, below, named);
+# Ok(()) }
+```
+
+## 5. Single table inheritance
+
+One table mapped to several models, chosen by the discriminator column, is built
+(querying.md §53, `tests/t2_features.rs`). The class names Rails stores in `type` are a closed
+`#[db_enum]`; each subtype is a model over the same table that names its kinds, so its every
+query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
+base row is.
+
+One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+`inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
+declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
+`sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
+condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
+
+```rust,no_run
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[db_enum]
+pub enum Kind {
+    #[stored("Painting")]
+    Painting,
+    #[stored("Sculpture")]
+    Sculpture,
+}
+
+#[model(table = "artworks", sti(column = kind))]
+pub struct Artwork {
+    pub id: Id<Artwork>,
+    pub title: String,
+    pub kind: Option<Kind>, // NULL is a base row
+}
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+pub struct Painting {
+    pub id: Id<Painting>,
+    pub title: String,
+    pub kind: Kind,
+}
+```
+
+## 6. Delegated types
+
+Built as a declaration of its own (querying.md §128, `tests/dj_features.rs`):
+`#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
+`#[morph_to(Message, Comment)] pub entryable` field is the polymorphic reference of §4.1.
+It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
+`entry.message(db)` and `Entry::build_entryable(..)`; `.with(Entry::entryable)` loads the
+concrete rows.
+
+## 7. Tips and warnings
+
+### 7.1 Caching
+
+Rails caches the result of `author.books` on the object and offers `reload` to
+refresh it. Loco has no such cache: `related(..)` is a query, and a loaded value
+(`author::With<(author::books,)>`) is an immutable snapshot of what the statement returned. To see new
+data, run the query again.
+
+### 7.2 Name collisions
+
+A relation name shares the struct's namespace with column names and model verbs.
+`#[has_many(filter: Filter)]` is rejected by the macro with a message naming the
+collision; rename the relation (`filters`).
+
+### 7.3 The schema is yours
+
+Declaring a relation creates nothing in the database. The migration adds the key
+column, its index and, normally, the foreign key:
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+pub struct Migration;
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.add_reference("books", "author_id", "authors").on_delete(OnDelete::Restrict);
+        s.add_reference("reviews", "book_id", "books").on_delete(OnDelete::Cascade);
+        s.add_reference("employees", "manager_id", "employees").null().on_delete(OnDelete::SetNull);
+    }
+}
+```
+
+With `Restrict`, deleting an author who still has books fails:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Author) -> Result<()> {
+match author.delete(db).await {
+    Err(Error::ForeignKeyViolation(v)) => println!("still referenced ({:?})", v.constraint),
+    other => other?,
+}
+# Ok(()) }
+```
+
+### 7.4 Scoping what a relation returns
+
+Rails attaches a lambda to the association (`has_many :books, -> { where(out_of_print: false) }`).
+Loco puts refinements at the call site, where the reader sees them, and shares them
+as scope functions:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Author) -> Result<()> {
+fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
+
+let one = author.related(Author::books).filter(in_print()).all(db).await?;
+let many = Author::query().with(Author::books.filter(in_print()).order_by(Book::title)).all(db).await?;
+# let _ = (one, many);
+# Ok(()) }
+```
+
+A refinement declared on the relation itself is the `scope` option (Rails
+`has_many :books, -> { where(..).order(:title) }`): a typed function from the target's
+query to a query, `#[has_many(books: Book, scope = |q| q.order_by(Book::title))]`
+(querying.md §57). There is no separate `order_by =` option.
+
+### 7.5 Bi-directional relations
+
+Rails needs `inverse_of` so that `author.books.first.author` is the same object as
+`author`, and so that reading it sends no query. `inverse_of = other` is built (D110): name the
+relation of the target that points back, on both sides, and a row loaded through a relation
+carries the row it was loaded through in the other side's slot. Reading it sends no statement.
+The compiler checks that `other` goes from the target back to the source. A relation without
+the option has no inverse (`has_inverse(Post::plain)` is false: Rails' `inverse_of: false`).
+Rails also finds an inverse for a plain `has_many`/`has_one` by itself, when the other model names the
+relation after this one and there is no scope or `foreign_key`; a macro cannot read the other model, so
+loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
+`with(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
+(a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
+row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
+Corpus app `inverses` (D1913).
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::{has_inverse, inverse_of};
+# #[model]
+# #[has_many(comments: Comment, inverse_of = post)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model]
+# #[belongs_to(post: Post, inverse_of = comments)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn demo(db: &Db) -> Result<()> {
+let posts = Post::query().with(Post::comments).all(db).await?;
+for post in &posts {
+    for comment in post.comments() {
+        // The parent comes from memory: no `Comment::post` query.
+        assert_eq!(comment.post().title, post.title);
+    }
+}
+assert!(has_inverse(Post::comments));
+assert!(inverse_of(Post::comments).is_some()); // the reflection of `Comment::post`
+# Ok(()) }
+```
+
+### 7.4 Records that are not stored yet
+
+Rails lets a new record hold a collection (`author.books << book`, `author.book_ids = [1, 2]`)
+and answers reads without touching the database. Loco splits that in two, and neither sends a
+statement until the save:
+
+- **Reading a relation of a create shape.** `Author::new().name("David").related(Author::books)`
+  is the relation the database holds for the values the shape sets: one statement when the
+  link's key is set, and none when it is not (the null relation, `WHERE key IS NULL AND (1=0)`;
+  `.all`, `.count`, `.pluck`, `.sum` answer `[]`, `0`, `[]`, `0`, and `.first` answers `None`).
+  A `belongs_to` of a shape whose foreign key is unset is `None`, also with no statement.
+- **Holding records for the save.** A [`Graph`] keeps what is attached. `.has_many(..)`,
+  `.belongs_to(..)` and `.set_ids(..)` add, `.detach(..)` takes a record back, and
+  `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
+  `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::{prelude::*, Graph};
+# #[model]
+# #[has_many(contracts: Contract)]
+# pub struct Company { pub id: Id<Company>, pub name: String }
+# #[model]
+# #[belongs_to(company: Company)]
+# pub struct Contract { pub id: Id<Contract>, pub company_id: Option<Id<Company>> }
+# async fn run(db: &Db, a: Contract, b: Contract) -> Result<()> {
+let graph = Graph::create(Company::new().name("Some Company"))
+    .set_ids(Company::contracts, [a.id, b.id]);
+assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
+let company = graph.save(db).await?; // links both contracts to the new company
+# let _ = company;
+# Ok(()) }
+```
+
+`ids(rel)` answers the keys `set_ids` was given, in order, and `[]` when none was. Rails' `loaded?`
+has no counterpart: a relation is a query, not a cached collection (§7.1).
+
+## 8. Reference
+
+### 8.1 Options
+
+| Option | On | Meaning | Rails |
+|---|---|---|---|
+| `foreign_key = field` | all | the key field; a tuple for composite keys | `foreign_key:` |
+| `primary_key = field` | all | the referenced field when it is not the primary key | `primary_key:` |
+| `through = relation` | `has_one`, `has_many` | go through another relation of this model | `through:` |
+| `source = relation` | with `through` | the relation on the join model | `source:` |
+| `source_type = Model` | with `through` | pick one target of a polymorphic `source` | `source_type:` |
+| `as = field` | `has_one`, `has_many` | the target's `#[morph_to]` field | `as:` |
+| `dependent = delete \| delete_all \| nullify \| restrict` | `has_one`, `has_many` | what `delete` does to the children: each destroyed, one `DELETE`, one `UPDATE .. SET NULL`, or refuse | `dependent:` (`:destroy`, `:delete_all`, `:nullify`, `:restrict_with_error`) |
+| `counter_cache = field` | `belongs_to` | keep a count on the parent | `counter_cache:` |
+| `touch` | `belongs_to` | bump the parent's `updated_at` on write | `touch:` |
+| `scope = function` | all | a typed refinement of the target's query, for example a default order | scope lambda |
+
+Also built: `autosave`, `validate` and the association callbacks `before_add` / `after_add`
+(querying.md §51, §110), `readonly` on a relation (§119), `size(min, max)` (§120), and `scope`.
+Already covered by the type system, so there is no option: `class_name` (the type is
+written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
+`#[morph_to]` field).
+
+`strict_loading` is built as a mark on the query or the row, as a call-site form on an
+association, `with(Book::reviews.strict_loading())`, and as a declaration:
+`#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
+querying.md §353. The `n_plus_one_only` mode and
+propagation into nested includes are querying.md §358. Not built: a
+The association callbacks are plain functions. A hook has the type `CollectionHook<Source, Target>`
+(`loco_orm::load::CollectionHook`), `fn(Owner<'_, Source>, Member<'_, Target>) -> Result<()>`;
+one that returns `Err` aborts the write and the transaction around it:
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::{Member, Owner};
+fn veto_spam(_: Owner<'_, Post>, member: Member<'_, Comment>) -> Result<()> {
+    match member {
+        Member::New(values) if values.get(Comment::body) == Some("spam".to_owned()) => {
+            Err(Error::aborted::<Post>(Op::Create))
+        }
+        _ => Ok(()),
+    }
+}
+# #[model]
+# #[has_many(comments: Comment, before_add = veto_spam)]
+# pub struct Post { pub id: Id<Post> }
+# #[model]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+```
+
+`has_and_belongs_to_many` relations (the `loco_orm::load::Habtm` marker) take the same callbacks and
+are the only relations `Graph::habtm` accepts.
+
+Not built: a `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
+querying.md §118, so there is no option).
+
+Every option is checked by the compiler: it expands to a reference to the named
+field or relation, so a typo is an "no associated item" error at the attribute.
+
+### 8.2 Counter caches, `touch`, `dependent` — and transactions
+
+These options are built (D95; `tests/a1_features.rs`).
+```rust
+use loco_orm::prelude::*;
+# fn main() {}
+
+#[model]
+#[has_many(replies: Reply, dependent = delete)]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: String,
+    #[column(default)]
+    pub replies_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(topic: Topic, counter_cache = replies_count, touch)]
+pub struct Reply {
+    pub id: Id<Reply>,
+    pub topic_id: Id<Topic>,
+    pub body: String,
+}
+
+pub async fn reply(db: &Db, topic: &Topic, body: &str) -> Result<Reply> {
+    db.transaction(async |tx| {
+        Reply::new().topic_id(topic.id).body(body).create(tx).await
+    }).await
+}
+```
+
+Creating a `Reply` is now two statements (the insert and
+`UPDATE topics SET replies_count = replies_count + 1, updated_at = …`). Rails wraps
+every save in a transaction to keep them together; so does Loco, but only where the
+write has more than one statement (D87): `Reply::new()…create(db)` on the pool opens
+one, and on a transaction it joins yours. Deleting a `Topic` destroys each reply
+first, inside the same transaction. A `Connection`, which cannot begin one, is
+refused at compile time. Bulk operations (`insert_many`,
+`update_all`, `delete_all`) do not maintain counters, as in Rails.
+
+### 8.3 Loaded relations
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+// A function that needs the author and the reviews says so in its signature.
+fn summary(book: &book::With<(book::author, book::reviews)>) -> String {
+    format!("{} by {} ({} reviews)", book.title, book.author().last_name, book.reviews().len())
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query().with(Book::author).with(Book::reviews).all(db).await?;
+let lines: Vec<String> = books.iter().map(summary).collect();
+
+// Taking ownership of the plain row.
+if let Some(first) = books.into_iter().next() {
+    let book: Book = first.into_model();
+}
+# let _ = lines;
+# Ok(()) }
+```
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, first: book::With<(book::author,)>) -> Result<()> {
+let (book, (author, ())) = first.into_parts();   // the Book, and what was loaded, in the order loaded
+# let _: (Book, Author) = (book, author);
+# Ok(()) }
+```
+
+| Relation | Accessor returns |
+|---|---|
+| `belongs_to` with a non-null key | `&Author` |
+| `belongs_to` with an `Option` key, `has_one` | `Option<&Account>` |
+| `has_many` | `&[Review]` |
+| nested (`Book::reviews.with(Review::customer)`) | `&[review::With<(review::customer,)>]` |
+| `#[morph_to]` | `&ImageableRecord` |
+
+### `strict_loading`: refusing the lazy read
+
+Rails' `strict_loading` raises when a record reads an association it did not preload. Here the
+mark makes an explicit `related(..)` on that row return `Error::StrictLoading` and send no
+statement; an association loaded with `with(..)` reads as usual.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+// the whole query's rows are strict; the preloaded author is still readable
+let books = Book::query().with(Book::author).strict_loading().all(db).await?;
+let book = &books[0];
+assert!(book.is_strict_loading());
+assert!(matches!(
+    book.related(Book::reviews).all(db).await,
+    Err(Error::StrictLoading { .. })
+));
+
+// one association only: the loaded authors are strict, the books are not
+let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+assert!(!books[0].is_strict_loading());
+# Ok(()) }
+```
+
+Declared on the model, every row it loads is strict; declared on one relation (Rails `has_many :books,
+strict_loading: true`), the lazy read of that relation is refused and the rows a preload reads are not marked
+(querying.md §353). These two only declare, so they compile and are not run here:
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(strict_loading_by_default)]
+#[has_many(posts: Post)]
+pub struct Blog { pub id: Id<Blog>, pub name: String }
+
+#[model]
+#[belongs_to(blog: Blog)]
+pub struct Post { pub id: Id<Post>, pub blog_id: Id<Blog>, pub title: String }
+
+#[model]
+#[has_many(entries: Entry, strict_loading)]
+pub struct Journal { pub id: Id<Journal> }
+
+#[model]
+#[belongs_to(journal: Journal)]
+pub struct Entry { pub id: Id<Entry>, pub journal_id: Id<Journal> }
+```
+
+The `n_plus_one_only` mode and propagation into nested includes are querying.md §358.
+
+### 8.4 Relation methods
+
+| Method | Result |
+|---|---|
+| `record.related(R)` | `Query<Target>` scoped to the record |
+| `query.with(R)` | load for every row |
+| `R.with(nested)` | nested load |
+| `R.filter(c)`, `R.order_by(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `with` loads |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
+| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
+| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
+| `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
+| `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
+| `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |
+| `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
+
+### 8.3 `restrict_with_error` and `restrict_with_exception` (XC, D1859)
+
+`dependent = restrict_with_error` refuses the delete and files a `base` error ("Cannot delete record because
+dependent locks exist"): `delete` returns it as `Error::Validation`, and `try_delete` answers `Ok(false)` as
+Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error::DeleteRestricted`
+(label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
+`try_delete` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
+
+### 8.4 `dependent = destroy_async` (XC, D1859)
+
+Rails' `dependent: :destroy_async`: destroying the owner does not destroy its children in the same transaction.
+Once that transaction commits, a `DestroyJob` (the children's model, table and keys; `job.run(&db)` destroys them,
+each through its own `delete`) goes to the pool's `AsyncDestroyer`. An app registers one with
+`ConnectOptions::async_destroyer(Arc<dyn AsyncDestroyer>)` and puts the job on its background queue; with none, the job
+runs at once, in process, after the commit (Rails with the `:inline` adapter). A rolled back owner enqueues nothing.

@@ -1,0 +1,55 @@
+{
+  "set": "ratings",
+  "model_class": "Rating",
+  "table": "ratings",
+  "labels": {
+    "normal_comment_rating": 1,
+    "special_comment_rating": 2,
+    "sub_special_comment_rating": 3
+  },
+  "tables": [
+    {
+      "table": "ratings",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "comment_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "value",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "comment_id": 8,
+          "value": 1
+        },
+        {
+          "id": 2,
+          "comment_id": 6,
+          "value": 1
+        },
+        {
+          "id": 3,
+          "comment_id": 12,
+          "value": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

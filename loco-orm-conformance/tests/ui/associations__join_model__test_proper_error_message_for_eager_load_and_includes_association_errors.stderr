@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `nonexistent_relation` found for struct `Post` in the current scope
+  --> tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors.rs:12:36
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `nonexistent_relation` not found for this struct
+...
+12 |     Post::query().eager_load(Post::nonexistent_relation).find(Id::new(1), db).await
+   |                                    ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Post`

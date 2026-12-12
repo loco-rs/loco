@@ -1,0 +1,102 @@
+//! `inheritance_test.rb`, rows that were `na` (SPRINT, XD): a discriminator column with a custom
+//! type (`omg_<path>`) is the stored name of each kind.
+use loco_orm_conformance::ar::assoc::xd::{
+    XdEmpire, XdOmgCompany, XdOmgKind, XdOmgSponsor, XdOmgSponsorable, XdStartup,
+};
+use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::prelude::*;
+
+/// The class name Rails shows for a kind (`InheritanceAttributeMappingTest::Startup`).
+fn class_name(kind: Option<XdOmgKind>) -> Option<&'static str> {
+    kind.map(|kind| match kind {
+        XdOmgKind::Startup => "InheritanceAttributeMappingTest::Startup",
+        XdOmgKind::Empire => "InheritanceAttributeMappingTest::Empire",
+    })
+}
+
+async fn stored_rows(tx: &Transaction<'_>) -> Vec<(String, String)> {
+    let mut rows = loco_orm::raw::query::<(String, String)>("SELECT name, type FROM companies")
+        .all(tx)
+        .await
+        .unwrap();
+    rows.sort();
+    rows
+}
+
+async fn class_rows(tx: &Transaction<'_>) -> Vec<(String, String)> {
+    let mut rows: Vec<(String, String)> = XdOmgCompany::query()
+        .all(tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|company| {
+            (
+                company.name.unwrap_or_default(),
+                class_name(company.type_).unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[tokio::test]
+async fn inheritance__test_sti_with_custom_type() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    XdStartup::new()
+        .name("a Startup")
+        .type_(XdOmgKind::Startup)
+        .create(&tx)
+        .await
+        .unwrap();
+    XdEmpire::new()
+        .name("an Empire")
+        .type_(XdOmgKind::Empire)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L648", &stored_rows(&tx).await);
+    check("L650", &class_rows(&tx).await);
+    // `startup.becomes! Empire; startup.save!`
+    let startup = XdStartup::query().first(&tx).await.unwrap().unwrap();
+    startup
+        .becomes_as_changes::<XdEmpire>()
+        .unwrap()
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L657", &stored_rows(&tx).await);
+    check("L660", &class_rows(&tx).await);
+}
+
+#[tokio::test]
+async fn inheritance__test_polymorphic_associations_custom_type() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let startup = XdStartup::new()
+        .name("a Startup")
+        .type_(XdOmgKind::Startup)
+        .create(&tx)
+        .await
+        .unwrap();
+    let sponsor = XdOmgSponsor::new()
+        .sponsorable(XdOmgSponsorable::XdStartup(startup.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let types = loco_orm::raw::query::<(String,)>("SELECT sponsorable_type FROM sponsors")
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L668", &types.into_iter().map(|(t,)| t).collect::<Vec<_>>());
+    let loaded = XdOmgSponsor::query()
+        .with(XdOmgSponsor::sponsorable)
+        .filter(XdOmgSponsor::id.eq(sponsor.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let found = loaded.sponsorable().is_some();
+    check_held("L671", &["assert_equal"], found);
+}

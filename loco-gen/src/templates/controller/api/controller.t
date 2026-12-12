@@ -32,8 +32,8 @@ pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}State(_ct
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/{{file_name | plural}}/")
-        .add("/", get(index))
+        .get("/", index)
         {%- for action in actions %}
-        .add("{{action.name}}", {{action.verb}}({{action.name}}))
+        .{{action.verb}}("{{action.name}}", {{action.name}})
         {%- endfor %}
 }

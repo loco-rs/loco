@@ -204,7 +204,7 @@ struct Sealed<T> {
 /// When `value` does not serialize.
 pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
     let ttl = i64::try_from(ttl_seconds).unwrap_or(i64::MAX);
-    let exp = chrono::Utc::now().timestamp().saturating_add(ttl);
+    let exp = crate::clock::now().timestamp().saturating_add(ttl);
     let json = serde_json::to_vec(&Sealed { exp, v: value })?;
     Ok(URL_SAFE_NO_PAD.encode(json))
 }
@@ -213,10 +213,10 @@ pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
 /// expired.
 #[must_use]
 pub fn unseal<T: DeserializeOwned>(text: &str) -> Option<T> {
-    unseal_at(text, chrono::Utc::now().timestamp())
+    unseal_at(text, crate::clock::now().timestamp())
 }
 
-fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
+pub(crate) fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
     let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
     let sealed: Sealed<T> = serde_json::from_slice(&bytes).ok()?;
     (sealed.exp > now).then_some(sealed.v)
@@ -230,6 +230,8 @@ fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
 #[derive(Debug, Clone)]
 pub struct SignedCookies {
     jar: SignedCookieJar,
+    /// Kept for values Loco encrypts itself (the flash cookie).
+    key: Key,
     options: CookieOptions,
 }
 
@@ -238,7 +240,8 @@ impl SignedCookies {
     #[must_use]
     pub fn from_headers(headers: &axum::http::HeaderMap, key: Key, options: CookieOptions) -> Self {
         Self {
-            jar: SignedCookieJar::from_headers(headers, key),
+            jar: SignedCookieJar::from_headers(headers, key.clone()),
+            key,
             options,
         }
     }
@@ -271,6 +274,11 @@ impl SignedCookies {
         &self.options
     }
 
+    /// The key this jar signs with.
+    pub(crate) const fn key(&self) -> &Key {
+        &self.key
+    }
+
     /// The underlying axum-extra jar.
     pub fn into_inner(self) -> SignedCookieJar {
         self.jar
@@ -285,7 +293,6 @@ where
     type Rejection = Error;
 
     // Header and config inspection only; the shape is axum's.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = AppContext::from_ref(state);
         Ok(Self::from_headers(
@@ -365,7 +372,6 @@ where
 {
     type Rejection = Error;
 
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = AppContext::from_ref(state);
         Ok(Self::from_headers(
@@ -485,6 +491,21 @@ pub(crate) mod tests {
         assert_eq!(unseal_at::<String>(&text, now + 61), None);
         assert_eq!(unseal::<String>("not base64 !!"), None);
         assert_eq!(unseal::<String>(&URL_SAFE_NO_PAD.encode("{}")), None);
+    }
+
+    #[tokio::test]
+    async fn sealed_values_expire_when_the_clock_travels() {
+        let clock = crate::clock::Clock::system();
+        clock.freeze();
+        clock
+            .scope(async {
+                let text = seal(&"payload", 60).unwrap();
+                clock.travel(chrono::Duration::seconds(59));
+                assert_eq!(unseal::<String>(&text).as_deref(), Some("payload"));
+                clock.travel(chrono::Duration::seconds(2));
+                assert_eq!(unseal::<String>(&text), None);
+            })
+            .await;
     }
 
     #[test]

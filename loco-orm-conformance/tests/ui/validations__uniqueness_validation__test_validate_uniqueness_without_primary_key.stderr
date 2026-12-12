@@ -1,0 +1,21 @@
+error[E0599]: the method `change` exists for struct `Dashboard`, but its trait bounds were not satisfied
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_without_primary_key.rs:15:9
+   |
+ 9 | pub struct Dashboard {
+   | -------------------- method `change` not found for this struct because it doesn't satisfy `Dashboard: Keyed` or `Dashboard: Record`
+...
+15 |     abc.change().dashboard_id("def").update(db).await
+   |         ^^^^^^ method cannot be called on `Dashboard` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Dashboard: Keyed`
+           which is required by `Dashboard: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `change`, perhaps you need to implement one of them:
+           candidate #1: `Change`
+           candidate #2: `Record`

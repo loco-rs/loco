@@ -1,0 +1,1985 @@
+{
+  "file": "test/cases/instrumentation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_no_instantiation_notification_when_no_records",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_no_instantiation_notification_when_no_records",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"id\", \"name\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                100,
+                "David"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = $1",
+              "name": "Author Load",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"author_id\" = $1",
+              "name": "Book Load",
+              "binds": [
+                100
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_affected_rows",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_affected_rows",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\",\"created_at\",\"updated_at\",\"updated_on\") VALUES ('One', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('Two', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('Three', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP), ('Four', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+              "name": "Book Bulk Insert"
+            },
+            {
+              "sql": "SELECT \"books\".\"id\" FROM \"books\" WHERE \"books\".\"name\" IN ($1, $2, $3)",
+              "name": "Book Pluck",
+              "binds": [
+                "One",
+                "Two",
+                "Three"
+              ]
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"status\" = $1 WHERE \"books\".\"name\" IN ($2, $3, $4)",
+              "name": "Book Update All",
+              "binds": [
+                2,
+                "One",
+                "Two",
+                "Three"
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"name\" IN ($1, $2)",
+              "name": "Book Delete All",
+              "binds": [
+                "Three",
+                "Four"
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"name\" IN ($1, $2)",
+              "name": "Book Delete All",
+              "binds": [
+                "Three",
+                "Four"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 4,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_affected_rows_cascade",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_affected_rows_cascade",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 203,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"lessons\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Lesson Create",
+              "binds": [
+                "Algebra"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"students\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Student Create",
+              "binds": [
+                "Jim"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"lessons_students\" (\"lesson_id\", \"student_id\") VALUES ($1, $2)",
+              "name": "Lesson::HABTM_Students Create",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"students\"",
+              "name": "Student Delete All"
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_connection_with_query_cache_disabled",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_connection_with_query_cache_disabled",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": [
+            {
+              "__opaque": "ActiveSupport::Notifications::Event"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" ORDER BY \"books\".\"id\" ASC LIMIT $1",
+              "name": "Book Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 139,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__opaque": "ActiveSupport::Notifications::Event"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_connection_with_query_cache_enabled",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_connection_with_query_cache_enabled",
+      "line": 142,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" ORDER BY \"books\".\"id\" ASC LIMIT $1",
+              "name": "Book Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" ORDER BY \"books\".\"id\" ASC LIMIT $1",
+              "name": "Book Load",
+              "binds": [
+                1
+              ],
+              "cached": true
+            }
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_count",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_count",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Count",
+          "value": "Book Count",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "Book Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_create",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_create",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Create",
+          "value": "Book Create",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "test book",
+                "2026-12-08 04:39:10.029026",
+                "2026-12-08 04:39:10.029026",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_delete_all",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_delete_all",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Delete All",
+          "value": "Book Delete All",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"books\"",
+              "name": "Book Delete All"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_destroy",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_destroy",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Destroy",
+          "value": "Book Destroy",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "test book",
+                "2026-12-08 04:39:10.981318",
+                "2026-12-08 04:39:10.981318",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"books\" WHERE \"books\".\"id\" = $1",
+              "name": "Book Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_eager_load",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_eager_load",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Eager Load",
+          "value": "Book Eager Load",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".\"id\" AS t0_r0, \"books\".\"author_id\" AS t0_r1, \"books\".\"format\" AS t0_r2, \"books\".\"format_record_id\" AS t0_r3, \"books\".\"format_record_type\" AS t0_r4, \"books\".\"name\" AS t0_r5, \"books\".\"status\" AS t0_r6, \"books\".\"last_read\" AS t0_r7, \"books\".\"nullable_status\" AS t0_r8, \"books\".\"language\" AS t0_r9, \"books\".\"author_visibility\" AS t0_r10, \"books\".\"illustrator_visibility\" AS t0_r11, \"books\".\"font_size\" AS t0_r12, \"books\".\"difficulty\" AS t0_r13, \"books\".\"rating\" AS t0_r14, \"books\".\"cover\" AS t0_r15, \"books\".\"symbol_status\" AS t0_r16, \"books\".\"isbn\" AS t0_r17, \"books\".\"external_id\" AS t0_r18, \"books\".\"original_name\" AS t0_r19, \"books\".\"published_on\" AS t0_r20, \"books\".\"boolean_status\" AS t0_r21, \"books\".\"tags_count\" AS t0_r22, \"books\".\"created_at\" AS t0_r23, \"books\".\"updated_at\" AS t0_r24, \"books\".\"updated_on\" AS t0_r25, \"authors\".\"id\" AS t1_r0, \"authors\".\"name\" AS t1_r1, \"authors\".\"author_address_id\" AS t1_r2, \"authors\".\"author_address_extra_id\" AS t1_r3, \"authors\".\"organization_id\" AS t1_r4, \"authors\".\"owned_essay_id\" AS t1_r5, \"authors\".\"published_author_id\" AS t1_r6 FROM \"books\" LEFT OUTER JOIN \"authors\" ON \"authors\".\"id\" = \"books\".\"author_id\"",
+              "name": "Book Eager Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_grouped_count",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_grouped_count",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Count",
+          "value": "Book Count",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS \"count_all\", \"books\".\"status\" AS \"books_status\" FROM \"books\" GROUP BY \"books\".\"status\"",
+              "name": "Book Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_load",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_load",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Load",
+          "value": "Book Load",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "test book",
+                "2026-12-08 04:39:11.115456",
+                "2026-12-08 04:39:11.115456",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" ORDER BY \"books\".\"id\" ASC LIMIT $1",
+              "name": "Book Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_pluck",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_pluck",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Pluck",
+          "value": "Book Pluck",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".\"name\" FROM \"books\"",
+              "name": "Book Pluck"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_update",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_update",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Update",
+          "value": "Book Update",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"format\", \"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "paperback",
+                "test book",
+                "2026-12-08 04:39:10.596846",
+                "2026-12-08 04:39:10.596846",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"format\" = $1, \"updated_at\" = $2 WHERE \"books\".\"id\" = $3",
+              "name": "Book Update",
+              "binds": [
+                "ebook",
+                "2026-12-08 04:39:10.598800",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_name_on_update_all",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_name_on_update_all",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Book Update All",
+          "value": "Book Update All",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"books\" SET \"format\" = $1",
+              "name": "Book Update All",
+              "binds": [
+                "ebook"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_row_count_on_cache",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_row_count_on_cache",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book",
+                "2026-12-08 04:39:09.933228",
+                "2026-12-08 04:39:09.933228",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" ORDER BY \"books\".\"id\" ASC LIMIT $1",
+              "name": "Book Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" ORDER BY \"books\".\"id\" ASC LIMIT $1",
+              "name": "Book Load",
+              "binds": [
+                1
+              ],
+              "cached": true
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_row_count_on_pluck",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_row_count_on_pluck",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.368604",
+                "2026-12-08 04:39:10.368604",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.370117",
+                "2026-12-08 04:39:10.370117",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.371216",
+                "2026-12-08 04:39:10.371216",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.372201",
+                "2026-12-08 04:39:10.372201",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.373173",
+                "2026-12-08 04:39:10.373173",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.374209",
+                "2026-12-08 04:39:10.374209",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.375154",
+                "2026-12-08 04:39:10.375154",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.376047",
+                "2026-12-08 04:39:10.376047",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.376930",
+                "2026-12-08 04:39:10.376930",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 2",
+                "2026-12-08 04:39:10.377876",
+                "2026-12-08 04:39:10.377876",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".\"name\" FROM \"books\" WHERE \"books\".\"name\" = $1",
+              "name": "Book Pluck",
+              "binds": [
+                "row count book 2"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_row_count_on_raw_sql",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_row_count_on_raw_sql",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.832000",
+                "2026-12-08 04:39:10.832000",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.834005",
+                "2026-12-08 04:39:10.834005",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.835159",
+                "2026-12-08 04:39:10.835159",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.836210",
+                "2026-12-08 04:39:10.836210",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.837408",
+                "2026-12-08 04:39:10.837408",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.838769",
+                "2026-12-08 04:39:10.838769",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.839924",
+                "2026-12-08 04:39:10.839924",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.841093",
+                "2026-12-08 04:39:10.841093",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.842277",
+                "2026-12-08 04:39:10.842277",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 3",
+                "2026-12-08 04:39:10.843391",
+                "2026-12-08 04:39:10.843391",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT * FROM books WHERE name='row count book 3';",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::InstrumentationTest#test_payload_row_count_on_select_all",
+      "class": "ActiveRecord::InstrumentationTest",
+      "name": "test_payload_row_count_on_select_all",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.749540",
+                "2026-12-08 04:39:10.749540",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.751692",
+                "2026-12-08 04:39:10.751692",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.753528",
+                "2026-12-08 04:39:10.753528",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.755107",
+                "2026-12-08 04:39:10.755107",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.756543",
+                "2026-12-08 04:39:10.756543",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.757974",
+                "2026-12-08 04:39:10.757974",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.759317",
+                "2026-12-08 04:39:10.759317",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.760761",
+                "2026-12-08 04:39:10.760761",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.761988",
+                "2026-12-08 04:39:10.761988",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"books\" (\"name\", \"created_at\", \"updated_at\", \"updated_on\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Book Create",
+              "binds": [
+                "row count book 1",
+                "2026-12-08 04:39:10.763535",
+                "2026-12-08 04:39:10.763535",
+                "2026-12-08"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"name\" = $1",
+              "name": "Book Load",
+              "binds": [
+                "row count book 1"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::TransactionInSqlActiveRecordPayloadNonTransactionalTest#test_payload_with_an_open_transaction",
+      "class": "ActiveRecord::TransactionInSqlActiveRecordPayloadNonTransactionalTest",
+      "name": "test_payload_with_an_open_transaction",
+      "line": 235,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "at": 246,
+          "expected": {
+            "__opaque": "ActiveRecord::Transaction"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Transaction"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "Book Count"
+            }
+          ]
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::TransactionInSqlActiveRecordPayloadNonTransactionalTest#test_payload_without_an_open_transaction",
+      "class": "ActiveRecord::TransactionInSqlActiveRecordPayloadNonTransactionalTest",
+      "name": "test_payload_without_an_open_transaction",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 228,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "Book Count"
+            }
+          ]
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::TransactionInSqlActiveRecordPayloadTest#test_payload_with_an_open_transaction",
+      "class": "ActiveRecord::TransactionInSqlActiveRecordPayloadTest",
+      "name": "test_payload_with_an_open_transaction",
+      "line": 235,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "at": 246,
+          "expected": {
+            "__opaque": "ActiveRecord::Transaction"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Transaction"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "Book Count"
+            }
+          ]
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/instrumentation_test.rb::ActiveRecord::TransactionInSqlActiveRecordPayloadTest#test_payload_without_an_open_transaction",
+      "class": "ActiveRecord::TransactionInSqlActiveRecordPayloadTest",
+      "name": "test_payload_without_an_open_transaction",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 228,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"books\"",
+              "name": "Book Count"
+            }
+          ]
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

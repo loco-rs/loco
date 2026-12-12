@@ -1,0 +1,200 @@
+0 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+0 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+1 Sqlite OK INSERT INTO "we""ird" DEFAULT VALUES RETURNING (~"posts"."c""d") IN ("posts"."title" IS "a"."b.c"."c""d", "t"."title" FILTER (WHERE "users"."id"), MAX("a"."b.c"."title")), (? BETWEEN "we""ird" AND "posts"."n") = ? | [I64(2), NaiveDateTime(1992-12-17T03:08:53.000000005)] | [] false
+1 Postgres OK INSERT INTO "we""ird" DEFAULT VALUES RETURNING (~"posts"."c""d") IN ("posts"."title" IS NOT DISTINCT FROM "a"."b.c"."c""d", "t"."title" FILTER (WHERE "users"."id"), MAX("a"."b.c"."title")), ($1 BETWEEN "we""ird" AND "posts"."n") = $2 | [I64(2), NaiveDateTime(1992-12-17T03:08:53.000000005)] | [] false
+2 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+2 Postgres OK INSERT INTO "s"."t" ("n") VALUES (CAST($1 AS text[])), ($2), ($3), (CAST($4 AS integer[])) ON CONFLICT ("n", "c""d", $5 IS DISTINCT FROM "s"."t"."title", (FALSE) @> (CAST($6 AS integer[]) IS NULL)) DO UPDATE SET "n" = ("we""ird"."title" AND "posts"."n") IS NOT NULL RETURNING "c""d", "id" | [Null(Text), Timestamp(1980-06-28T07:07:03Z), Decimal(-498.88), Text("{1,2}"), Text("50%_"), Text("{1,2}")] | [] false
+3 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+3 Postgres ERR configuration Configuration("cannot build INSERT: columns and values length mismatch")
+4 Sqlite OK INSERT INTO "users" ("id", "id", "id", "id") | [] | [] false
+4 Postgres OK INSERT INTO "users" ("id", "id", "id", "id") | [] | [] false
+5 Sqlite ERR configuration Configuration("nope")
+5 Postgres ERR configuration Configuration("nope")
+6 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+6 Postgres OK INSERT INTO "posts" ("n", "c""d", "n", "id") ON CONFLICT ("title", "title", (FALSE OVER (PARTITION BY $1, $2 ORDER BY "s"."t"."title" DESC)) OR (CAST($3 AS text[]) NOT ILIKE "__k86" ESCAPE $4)) DO UPDATE SET  WHERE $5 RETURNING "id", "n" | [Text("50%_"), Timestamp(2007-12-21T07:35:25Z), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("!"), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+7 Sqlite OK INSERT INTO "users" DEFAULT VALUES RETURNING ROUND(substr("a"."b.c"."n", ?, length(?)) = ?, ? BETWEEN "users"."title" AND "t"."id"), TRUE | [I32(1), Text("it's"), Text("it's"), Uuid(00000000-0000-0000-f3a0-b2f67311dddd)] | [] false
+7 Postgres OK INSERT INTO "users" DEFAULT VALUES RETURNING ROUND(left("a"."b.c"."n", length($1)) = $2, $3 BETWEEN "users"."title" AND "t"."id"), TRUE | [Text("it's"), Text("it's"), Uuid(00000000-0000-0000-f3a0-b2f67311dddd)] | [] false
+8 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+8 Postgres ERR configuration Configuration("nope")
+9 Sqlite ERR configuration Configuration("nope")
+9 Postgres ERR configuration Configuration("nope")
+10 Sqlite OK INSERT INTO "we""ird" ("n", "title", "n", "n") ON CONFLICT  DO NOTHING RETURNING "id", "n", substr("we""ird"."n", ? - length(?)) = ?, SUM(?) NOT LIKE "a"."b.c"."n" | [I32(0), Text("ü🦀"), Text("ü🦀"), Decimal(934.28)] | [] false
+10 Postgres OK INSERT INTO "we""ird" ("n", "title", "n", "n") ON CONFLICT  DO NOTHING RETURNING "id", "n", right("we""ird"."n", length($1)) = $2, SUM($3) NOT LIKE "a"."b.c"."n" | [Text("ü🦀"), Text("ü🦀"), Decimal(934.28)] | [] false
+11 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+11 Postgres OK INSERT INTO "s"."t" ("id", "c""d", "c""d", "id") VALUES ($1, $2, $3, $4) ON CONFLICT ("title", "title", (strpos($5, $6) > $7) IN (CAST($8 AS text[]) <> "posts"."c""d"), NOT ("posts"."n" = ANY($9))) DO NOTHING RETURNING "title" | [Date(2020-02-29), Text("50%_"), Uuid(00000000-0000-0000-fb4e-abe10f7b28c4), Bytes([1, 2, 3]), Bytes([1, 2, 3]), Text("50%_"), I32(0), Text("{\"a\\\"b\\\\c\",\"d\"}"), I64(5)] | [] false
+12 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+12 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+13 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+13 Postgres ERR configuration Configuration("nope")
+14 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+14 Postgres OK INSERT INTO "s"."t" ("n", "title", "id") VALUES (CAST($1 AS boolean[]), $2, $3), ($4, $5, $6), ($7, $8, CAST($9 AS bigint[])) ON CONFLICT  WHERE "__k107" DO NOTHING RETURNING "id", left("a"."b.c"."c""d" + $10, length($11)) = $12 | [Null(Text), Text("it's"), F32(1.5), I64(-3705208074124068733), Json(Object {"a": Array [Number(1), Number(2)]}), I64(7798799398297194651), I64(5076603160352914694), Json(Object {"a": Array [Number(1), Number(2)]}), Null(Text), Text("50%_"), Text("a"), Text("a")] | [] false
+15 Sqlite ERR configuration Configuration("nope")
+15 Postgres ERR configuration Configuration("nope")
+16 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+16 Postgres OK INSERT INTO "we""ird" ("title") VALUES ($1) RETURNING "n", $2 IS NULL AND MIN("__k86"), CAST($3 AS text[]) | [Timestamp(2030-02-16T11:18:32Z), Date(2020-02-29), Null(Text)] | [] false
+17 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+17 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+18 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+18 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+19 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+19 Postgres OK INSERT INTO "t" ("c""d", "c""d", "n", "c""d") VALUES ($1, $2, CAST($3 AS boolean[]), $4), ($5, CAST($6 AS integer[]), $7, $8) RETURNING "c""d", "n", ($9 BETWEEN $10 AND $11) && (NOT $12), NOT "t"."id" | [Timestamp(2020-03-28T23:36:34Z), Text("ü🦀"), Text("{}"), Json(Object {"a": Array [Number(1), Number(2)]}), Null(Text), Text("{1,2}"), Bool(false), Decimal(113.38), I64(1), I64(1), I64(3), Time(12:05:06)] | [] false
+20 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+20 Postgres OK INSERT INTO "a"."b.c" ("id", "id", "title") ON CONFLICT ("n", (FALSE) + (TRUE)) DO UPDATE SET "title" = (CASE WHEN (TRUE) THEN TRUE WHEN ("total" OVER (PARTITION BY $1)) THEN FALSE OVER (PARTITION BY $2, "we""ird"."title" ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) END), "title" = (*) IS NULL AND ((TRUE) @> ("posts"."id" >> "__k110")) RETURNING "n", "title" | [I64(9), I64(2)] | [] false
+21 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+21 Postgres OK INSERT INTO "posts" ("id") VALUES ($1), ($2), ($3), (CAST($4 AS smallint[])) ON CONFLICT  DO NOTHING | [Date(2020-02-29), Time(06:05:06), Timestamp(1992-04-22T10:02:55Z), Null(Text)] | [] false
+22 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+22 Postgres OK INSERT INTO "posts" DEFAULT VALUES ON CONFLICT ("title", "id", (CASE WHEN ($1 AND (COUNT(*))) THEN 1=1 WHEN ($2) THEN "we""ird"."n" FILTER (WHERE $3) ELSE CAST($4 AS integer[]) IS NOT NULL END), ((TRUE) ILIKE (TRUE) ESCAPE $5) & ("t"."title" @> "total")) DO NOTHING RETURNING "id", (TRUE) NOT ILIKE ROW_NUMBER() | [Decimal(-755.19), Bool(false), Uuid(00000000-0000-0000-24a1-3889bcb33da9), Text("{1,2}"), Text("!")] | [] false
+23 Sqlite ERR configuration Configuration("cannot build INSERT: columns and values length mismatch")
+23 Postgres ERR configuration Configuration("cannot build INSERT: columns and values length mismatch")
+24 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+24 Postgres ERR configuration Configuration("nope")
+25 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+25 Postgres OK INSERT INTO "a"."b.c" ("title", "c""d", "c""d", "n") VALUES ($1, $2, $3, $4), ($5, $6, $7, CAST($8 AS text[])) RETURNING "id" | [NaiveDateTime(2014-02-05T21:13:11.000000005), Time(01:05:06), Bool(true), Uuid(00000000-0000-0000-b4e9-c4bd73678a2b), Decimal(951.68), I16(-11920), Bool(true), Null(Text)] | [] false
+26 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+26 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+27 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+27 Postgres OK INSERT INTO "a"."b.c" ("id") ON CONFLICT ("c""d", "c""d", ("s"."t"."id" < "posts"."c""d") << ("a"."b.c"."id" OVER (PARTITION BY "t"."n" ORDER BY "t"."c""d" DESC, (TRUE) ASC NULLS LAST)), ("t"."c""d" > $1) && ($2 OVER (ORDER BY $3 DESC NULLS LAST, $4 DESC NULLS LAST))) DO NOTHING RETURNING "id" | [F64(NaN), I64(2), I64(1), I64(0)] | [] false
+28 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+28 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+29 Sqlite OK INSERT INTO "users" ("c""d") RETURNING "id", "id", TRUE, (TRUE) NOT LIKE ("s"."t"."n" || "t"."c""d") | [] | [] false
+29 Postgres OK INSERT INTO "users" ("c""d") RETURNING "id", "id", TRUE, (TRUE) NOT LIKE ("s"."t"."n" || "t"."c""d") | [] | [] false
+30 Sqlite OK INSERT INTO "a"."b.c" ("n", "id") VALUES (?, ?), (?, ?), (?, ?), (?, ?) ON CONFLICT  DO NOTHING RETURNING MAX(? * (TRUE)), substr(substr(?, ? - length(?)) = ?, ? - length(?)) = ? | [F64(NaN), I16(-9577), Text("it's"), Bool(true), Text("it's"), F64(-2.25), Uuid(00000000-0000-0000-3352-b31cd8660ec5), I32(-914830155), I64(7), Json(Object {"a": Array [Number(1), Number(2)]}), I32(0), Text("a"), Text("a"), I32(0), Text("50%_"), Text("50%_")] | [] false
+30 Postgres OK INSERT INTO "a"."b.c" ("n", "id") VALUES ($1, $2), ($3, $4), ($5, $6), ($7, $8) ON CONFLICT  DO NOTHING RETURNING MAX($9 * (TRUE)), right(right($10, length($11)) = $12, length($13)) = $14 | [F64(NaN), I16(-9577), Text("it's"), Bool(true), Text("it's"), F64(-2.25), Uuid(00000000-0000-0000-3352-b31cd8660ec5), I32(-914830155), I64(7), Json(Object {"a": Array [Number(1), Number(2)]}), Text("a"), Text("a"), Text("50%_"), Text("50%_")] | [] false
+31 Sqlite OK INSERT INTO "we""ird" ("title") VALUES (?), (?), (?), (?) | [Date(2020-02-29), Null(Text), Timestamp(2032-09-28T15:16:50Z), F64(-2.25)] | [] false
+31 Postgres OK INSERT INTO "we""ird" ("title") VALUES ($1), ($2), ($3), ($4) | [Date(2020-02-29), Null(Text), Timestamp(2032-09-28T15:16:50Z), F64(-2.25)] | [] false
+32 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+32 Postgres OK INSERT INTO "s"."t" ("c""d") ON CONFLICT ("c""d", "title", ("posts"."c""d" IS NULL) ILIKE ("s"."t"."id" FILTER (WHERE COUNT(*))), TRUE) WHERE right("a"."b.c"."title" && "we""ird"."title", length($1)) = $2 DO UPDATE SET  RETURNING CAST("users"."n" AS BIGINT) OR (FALSE), ((FALSE) OR "total") << (left($3, length($4)) = $5) | [Text("50%_"), Text("50%_"), Decimal(356.26), Text("a"), Text("a")] | [] false
+33 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+33 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+34 Sqlite OK INSERT INTO "users" ("id") VALUES (?), (?), (?) ON CONFLICT ("c""d", "c""d", ?) DO UPDATE SET "title" = (("t"."title" < ?) IS NOT NULL) IS NOT NULL, "title" = CASE SUM(?) WHEN ROW_NUMBER() THEN COALESCE(instr(FALSE, ?) > ?) WHEN (? - ? NOT IN (? NOT LIKE ? ESCAPE ?, ? || "users"."n", substr("we""ird"."c""d", ? - length(?)) = ?)) THEN (NOT substr("a"."b.c"."title", ?, length(?)) = ?) END RETURNING 1=0 | [Uuid(00000000-0000-0000-08d5-750d0f596489), Time(14:05:06), Null(Text), I32(-168961085), I32(-930691940), F64(-2.25), Text("ü🦀"), I32(0), I64(-183908337444777062), I64(3), I64(3), I16(-32396), Text("\""), F32(1.5), I32(0), Text("50%_"), Text("50%_"), I32(1), Text("50%_"), Text("50%_")] | [] false
+34 Postgres OK INSERT INTO "users" ("id") VALUES ($1), ($2), ($3) ON CONFLICT ("c""d", "c""d", $4) DO UPDATE SET "title" = (("t"."title" < $5) IS NOT NULL) IS NOT NULL, "title" = CASE SUM($6) WHEN ROW_NUMBER() THEN COALESCE(strpos(FALSE, $7) > $8) WHEN ($9 - $10 NOT IN ($11 NOT LIKE $12 ESCAPE $13, $14 || "users"."n", right("we""ird"."c""d", length($15)) = $16)) THEN (NOT left("a"."b.c"."title", length($17)) = $18) END RETURNING 1=0 | [Uuid(00000000-0000-0000-08d5-750d0f596489), Time(14:05:06), Null(Text), I32(-168961085), I32(-930691940), F64(-2.25), Text("ü🦀"), I32(0), I64(-183908337444777062), I64(3), I64(3), I16(-32396), Text("\""), F32(1.5), Text("50%_"), Text("50%_"), Text("50%_"), Text("50%_")] | [] false
+35 Sqlite ERR configuration Configuration("nope")
+35 Postgres ERR configuration Configuration("nope")
+36 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+36 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+37 Sqlite ERR configuration Configuration("nope")
+37 Postgres ERR configuration Configuration("nope")
+38 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+38 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+39 Sqlite ERR configuration Configuration("nope")
+39 Postgres ERR configuration Configuration("nope")
+40 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+40 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+41 Sqlite OK INSERT INTO "t" DEFAULT VALUES RETURNING "id", ? IS NOT NULL FILTER (WHERE SUM("we""ird"."n")), (TRUE) > ("posts"."title" <> "users"."n") | [I64(7)] | [] false
+41 Postgres OK INSERT INTO "t" DEFAULT VALUES RETURNING "id", $1 IS NOT NULL FILTER (WHERE SUM("we""ird"."n")), (TRUE) > ("posts"."title" <> "users"."n") | [I64(7)] | [] false
+42 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+42 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+43 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+43 Postgres ERR configuration Configuration("nope")
+44 Sqlite OK INSERT INTO "t" ("title", "title", "c""d", "title") VALUES (?, ?, ?, ?) ON CONFLICT (substr("total", ? - length(?)) = ?) WHERE instr(substr(?, ? - length(?)) = ?, ?) > ? DO UPDATE SET  RETURNING "n", ? < "s"."t"."n" - ? | [Date(2020-02-29), NaiveDateTime(2022-07-10T03:03:32.000000005), Text("a"), I64(6641095674582280495), I32(0), Text("it's"), Text("it's"), Text("50%_"), I32(0), Text("50%_"), Text("50%_"), Text("a"), I32(0), I64(7), I64(2)] | [] false
+44 Postgres OK INSERT INTO "t" ("title", "title", "c""d", "title") VALUES ($1, $2, $3, $4) ON CONFLICT (right("total", length($5)) = $6) WHERE strpos(right($7, length($8)) = $9, $10) > $11 DO UPDATE SET  RETURNING "n", $12 < "s"."t"."n" - $13 | [Date(2020-02-29), NaiveDateTime(2022-07-10T03:03:32.000000005), Text("a"), I64(6641095674582280495), Text("it's"), Text("it's"), Text("50%_"), Text("50%_"), Text("50%_"), Text("a"), I32(0), I64(7), I64(2)] | [] false
+45 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+45 Postgres OK INSERT INTO "we""ird" ("id") VALUES ($1), ($2) RETURNING (right($3, length($4)) = $5) BETWEEN $6 AND "a"."b.c"."id", ($7 >> "t"."c""d") @> ("s"."t"."title" <= $8) | [I32(-1119723043), Decimal(-419.77), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), Text("50%_"), F64(-2.25), Bytes([1, 2, 3]), Time(07:05:06)] | [] false
+46 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+46 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+47 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+47 Postgres ERR configuration Configuration("nope")
+48 Sqlite OK INSERT INTO "a"."b.c" ("n", "n", "c""d") RETURNING CAST("s"."t"."id" AS DOUBLE PRECISION) IS (? >> ?) | [Null(Integer), Text("it's")] | [] false
+48 Postgres OK INSERT INTO "a"."b.c" ("n", "n", "c""d") RETURNING CAST("s"."t"."id" AS DOUBLE PRECISION) IS NOT DISTINCT FROM ($1 >> $2) | [Null(Integer), Text("it's")] | [] false
+49 Sqlite OK INSERT INTO "t" ("n") VALUES (?), (?) ON CONFLICT ("title", NOT substr("t"."c""d", ?, length(?)) = ?) DO UPDATE SET  WHERE ? RETURNING "title", "id" | [I32(1787537914), Json(Object {"a": Array [Number(1), Number(2)]}), I32(1), Text("50%_"), Text("50%_"), Decimal(813.82)] | [] false
+49 Postgres OK INSERT INTO "t" ("n") VALUES ($1), ($2) ON CONFLICT ("title", NOT left("t"."c""d", length($3)) = $4) DO UPDATE SET  WHERE $5 RETURNING "title", "id" | [I32(1787537914), Json(Object {"a": Array [Number(1), Number(2)]}), Text("50%_"), Text("50%_"), Decimal(813.82)] | [] false
+50 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+50 Postgres OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT ("id", (CASE WHEN ("t"."id") THEN "s"."t"."c""d" WHEN ("t"."n") THEN "t"."id" END) FILTER (WHERE left($1, length($2)) = $3), TRUE) WHERE $4 AND CAST("a"."b.c"."n" AS DOUBLE PRECISION) < (TRUE) - "t"."c""d" DO NOTHING RETURNING "n", NOT ($5 IS DISTINCT FROM "s"."t"."title"), ((TRUE) LIKE CAST($6 AS integer[]) ESCAPE $7) = ANY(TRUE) | [I64(4), Text("it's"), Text("it's"), Null(Text), I64(5), Text("{1,2}"), Text("\"")] | [] false
+51 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+51 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+52 Sqlite ERR configuration Configuration("nope")
+52 Postgres ERR configuration Configuration("nope")
+53 Sqlite OK INSERT INTO "we""ird" ("n", "c""d") RETURNING "n", "id" | [] | [] false
+53 Postgres OK INSERT INTO "we""ird" ("n", "c""d") RETURNING "n", "id" | [] | [] false
+54 Sqlite OK INSERT INTO "users" ("c""d") VALUES (?), (?) ON CONFLICT ("id", "t"."c""d") DO NOTHING RETURNING "n", "title", "a"."b.c"."id" | [Bool(true), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+54 Postgres OK INSERT INTO "users" ("c""d") VALUES ($1), ($2) ON CONFLICT ("id", "t"."c""d") DO NOTHING RETURNING "n", "title", "a"."b.c"."id" | [Bool(true), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+55 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+55 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+56 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+56 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+57 Sqlite OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT (~("we""ird"."n" IS NULL), ("we""ird"."title" OVER (PARTITION BY ?, ? ORDER BY "users"."id" DESC)) & ("a"."b.c"."id" BETWEEN "users"."c""d" AND ?)) DO UPDATE SET "id" = "we""ird"."n" >= ((TRUE) - ? LIKE (substr(?, ?, length(?)) = ?) ESCAPE ?), "id" = instr((instr(?, ?) > ?) NOT IN (CASE (FALSE) WHEN "t"."title" THEN "posts"."c""d" WHEN "__k5" THEN (COUNT(*)) ELSE "we""ird"."id" END, ?), ?) > ? RETURNING "c""d", "title", ? | [I64(0), I64(4), Null(Text), I64(9), Decimal(429.05), I32(1), Text("50%_"), Text("50%_"), Text("\""), NaiveDateTime(2019-06-22T03:44:46.000000005), Text("it's"), I32(0), Date(2020-02-29), Text("50%_"), I32(0), Null(Text)] | [] false
+57 Postgres OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT (~("we""ird"."n" IS NULL), ("we""ird"."title" OVER (PARTITION BY $1, $2 ORDER BY "users"."id" DESC)) & ("a"."b.c"."id" BETWEEN "users"."c""d" AND $3)) DO UPDATE SET "id" = "we""ird"."n" >= ((TRUE) - $4 LIKE (left($5, length($6)) = $7) ESCAPE $8), "id" = strpos((strpos($9, $10) > $11) NOT IN (CASE (FALSE) WHEN "t"."title" THEN "posts"."c""d" WHEN "__k5" THEN (COUNT(*)) ELSE "we""ird"."id" END, $12), $13) > $14 RETURNING "c""d", "title", $15 | [I64(0), I64(4), Null(Text), I64(9), Decimal(429.05), Text("50%_"), Text("50%_"), Text("\""), NaiveDateTime(2019-06-22T03:44:46.000000005), Text("it's"), I32(0), Date(2020-02-29), Text("50%_"), I32(0), Null(Text)] | [] false
+58 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+58 Postgres OK INSERT INTO "posts" ("title", "n", "n", "title") VALUES (CAST($1 AS text[]), $2, $3, $4) RETURNING "n", ((COUNT(*)) # "t"."n") IS DISTINCT FROM ($5 BETWEEN "posts"."title" AND "t"."n") | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Null(Integer), Text(""), Time(07:05:06), Text("it's")] | [] false
+59 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+59 Postgres OK INSERT INTO "we""ird" ("id") VALUES (CAST($1 AS boolean[])) ON CONFLICT (ROW_NUMBER(), ("s"."t"."id" OVER (PARTITION BY CAST($2 AS boolean[]) ORDER BY (FALSE) DESC, "t"."n" DESC NULLS LAST)) >= ((COUNT(*)) BETWEEN (*) AND "a"."b.c"."n")) DO NOTHING RETURNING "n", "id", FALSE | [Null(Text), Text("{}")] | [] false
+60 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+60 Postgres ERR configuration Configuration("cannot build INSERT: columns and values length mismatch")
+61 Sqlite OK INSERT INTO "s"."t" DEFAULT VALUES RETURNING "c""d", "id", FALSE, ~("s"."t"."n" FILTER (WHERE ?)) | [I32(-1445664348)] | [] false
+61 Postgres OK INSERT INTO "s"."t" DEFAULT VALUES RETURNING "c""d", "id", FALSE, ~("s"."t"."n" FILTER (WHERE $1)) | [I32(-1445664348)] | [] false
+62 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+62 Postgres OK INSERT INTO "users" DEFAULT VALUES ON CONFLICT ("a"."b.c"."title" BETWEEN (CASE (*) WHEN "a"."b.c"."id" THEN "users"."title" END) AND ((TRUE) @> $1), ($2 OVER (ORDER BY "t"."n" DESC)) NOT ILIKE (strpos("posts"."n", $3) > $4)) DO NOTHING | [Null(Integer), I64(6), Text("ü🦀"), I32(0)] | [] false
+63 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+63 Postgres OK INSERT INTO "posts" ("id", "title", "c""d") VALUES ($1, CAST($2 AS text[]), CAST($3 AS integer[])), ($4, $5, $6), ($7, CAST($8 AS integer[]), $9), (CAST($10 AS boolean[]), $11, $12) | [Bytes([1, 2, 3]), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("{1,2}"), I32(2000623731), Text("ü🦀"), Bytes([1, 2, 3]), Text("ü🦀"), Text("{1,2}"), I64(-5510243426393798270), Text("{}"), Null(Text), Time(22:05:06)] | [] false
+64 Sqlite OK INSERT INTO "a"."b.c" DEFAULT VALUES ON CONFLICT ("we""ird"."id" IS NOT NULL) DO NOTHING RETURNING ("users"."id" NOT IN (?, "__k82", "t"."c""d")) - (TRUE), "t"."n" | [I64(7226546368153183935)] | [] false
+64 Postgres OK INSERT INTO "a"."b.c" DEFAULT VALUES ON CONFLICT ("we""ird"."id" IS NOT NULL) DO NOTHING RETURNING ("users"."id" NOT IN ($1, "__k82", "t"."c""d")) - (TRUE), "t"."n" | [I64(7226546368153183935)] | [] false
+65 Sqlite ERR configuration Configuration("nope")
+65 Postgres ERR configuration Configuration("nope")
+66 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+66 Postgres OK INSERT INTO "posts" ("id") VALUES ($1), ($2), ($3) ON CONFLICT ("users"."id" << "posts"."c""d", (COUNT(*)) - ("s"."t"."c""d" IS NULL)) DO NOTHING RETURNING "a"."b.c"."id" @> "a"."b.c"."n" | [NaiveDateTime(2024-11-10T03:56:31.000000005), Timestamp(2018-11-23T21:32:43Z), Text("ü🦀")] | [] false
+67 Sqlite OK INSERT INTO "s"."t" ("c""d", "c""d") ON CONFLICT (MAX(COUNT(*)), (LOWER(?) LIKE LOWER("t"."n")) IS CAST(? AS TEXT)) DO UPDATE SET  RETURNING substr(TRUE, ?, length(?)) = ?, "users"."title" IS NOT NULL | [Text("a"), I64(9), I32(1), Text("a"), Text("a")] | [] false
+67 Postgres OK INSERT INTO "s"."t" ("c""d", "c""d") ON CONFLICT (MAX(COUNT(*)), ($1 ILIKE "t"."n") IS NOT DISTINCT FROM CAST($2 AS TEXT)) DO UPDATE SET  RETURNING left(TRUE, length($3)) = $4, "users"."title" IS NOT NULL | [Text("a"), I64(9), Text("a"), Text("a")] | [] false
+68 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+68 Postgres OK INSERT INTO "t" ("c""d") VALUES ($1), ($2), (CAST($3 AS boolean[])) ON CONFLICT ("title", "title") DO NOTHING RETURNING "title", "id", "we""ird"."title" >> ("t"."n" BETWEEN "we""ird"."title" AND $4) | [I32(1393801954), F32(1.5), Text("{}"), I64(3)] | [] false
+69 Sqlite ERR configuration Configuration("nope")
+69 Postgres ERR configuration Configuration("nope")
+70 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+70 Postgres ERR configuration Configuration("nope")
+71 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+71 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+72 Sqlite OK INSERT INTO "t" ("id", "title") RETURNING "c""d", "n" | [] | [] false
+72 Postgres OK INSERT INTO "t" ("id", "title") RETURNING "c""d", "n" | [] | [] false
+73 Sqlite OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT  DO NOTHING RETURNING "id", NOT CAST(? AS DOUBLE PRECISION), LOWER(?) NOT LIKE LOWER(?) ESCAPE ? | [Uuid(00000000-0000-0000-f646-d6e85ddf8a45), I64(936295037003024253), I64(8), Text("\\")] | [] false
+73 Postgres OK INSERT INTO "we""ird" DEFAULT VALUES ON CONFLICT  DO NOTHING RETURNING "id", NOT CAST($1 AS DOUBLE PRECISION), $2 NOT ILIKE $3 ESCAPE $4 | [Uuid(00000000-0000-0000-f646-d6e85ddf8a45), I64(936295037003024253), I64(8), Text("\\")] | [] false
+74 Sqlite ERR configuration Configuration("nope")
+74 Postgres ERR configuration Configuration("nope")
+75 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+75 Postgres OK INSERT INTO "a"."b.c" ("id", "c""d", "n", "id") VALUES ($1, CAST($2 AS boolean[]), $3, $4) RETURNING "n", "id" | [Uuid(00000000-0000-0000-1c94-67c3a49cee77), Null(Text), Time(15:05:06), Timestamp(2018-10-22T01:04:14Z)] | [] false
+76 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+76 Postgres ERR configuration Configuration("cannot build INSERT: columns and values length mismatch")
+77 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+77 Postgres OK INSERT INTO "a"."b.c" DEFAULT VALUES ON CONFLICT (right("t"."id", length($1)) = $2) WHERE right((~$3) && MIN($4), length($5)) = $6 DO NOTHING RETURNING "id", "title", ("__k27" AND $7) * $8 | [Text("it's"), Text("it's"), I64(4), F64(NaN), Text("ü🦀"), Text("ü🦀"), Null(Integer), I64(5)] | [] false
+78 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+78 Postgres ERR configuration Configuration("nope")
+79 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+79 Postgres ERR configuration Configuration("nope")
+80 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+80 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+81 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+81 Postgres OK INSERT INTO "posts" ("title", "c""d") VALUES ($1, $2), ($3, CAST($4 AS integer[])) RETURNING "n" | [Time(04:05:06), I16(-30217), I32(1804331129), Text("{1,2}")] | [] false
+82 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+82 Postgres OK INSERT INTO "posts" ("n", "c""d", "id", "c""d") VALUES ($1, $2, $3, $4) RETURNING "id", CAST($5 AS integer[]), $6 & (FALSE) | [Null(Text), Text("a"), Null(Integer), Text("ü🦀"), Text("{1,2}"), Null(Text)] | [] false
+83 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+83 Postgres ERR configuration Configuration("nope")
+84 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+84 Postgres OK INSERT INTO "t" ("title") VALUES (CAST($1 AS integer[])), ($2), ($3), ($4) ON CONFLICT ("title", "c""d", ("we""ird" NOT LIKE CAST($5 AS text[])) IS NOT NULL) DO NOTHING RETURNING "n", "title" | [Text("{1,2}"), F64(NaN), Text("ü🦀"), Bool(false), Null(Text)] | [] false
+85 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+85 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+86 Sqlite OK INSERT INTO "users" ("title") VALUES (?) ON CONFLICT (1=1 OVER ()) DO NOTHING RETURNING "n", CAST((NOT "__k86") AS INTEGER) | [F64(NaN)] | [] false
+86 Postgres OK INSERT INTO "users" ("title") VALUES ($1) ON CONFLICT (1=1 OVER ()) DO NOTHING RETURNING "n", CAST((NOT "__k86") AS INTEGER) | [F64(NaN)] | [] false
+87 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+87 Postgres OK INSERT INTO "a"."b.c" ("n", "title", "c""d", "title") VALUES ($1, $2, CAST($3 AS boolean[]), $4), ($5, $6, CAST($7 AS smallint[]), $8) RETURNING "title", "c""d" | [NaiveDateTime(1988-09-12T19:58:48.000000005), Json(Object {"a": Array [Number(1), Number(2)]}), Text("{}"), I64(2146447120760734995), Json(Object {"a": Array [Number(1), Number(2)]}), I64(3855847546900271185), Null(Text), Timestamp(2001-07-04T09:53:38Z)] | [] false
+88 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+88 Postgres OK INSERT INTO "we""ird" ("title") VALUES ($1), ($2), ($3), (CAST($4 AS integer[])) RETURNING "s"."t"."title" && "s"."t"."n" | [I16(10477), Json(Object {"a": Array [Number(1), Number(2)]}), I64(3336526482150210938), Text("{1,2}")] | [] false
+89 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+89 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+90 Sqlite ERR configuration Configuration("function called without an argument")
+90 Postgres ERR configuration Configuration("function called without an argument")
+91 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+91 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+92 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+92 Postgres ERR configuration Configuration("nope")
+93 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+93 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
+94 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+94 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+95 Sqlite OK INSERT INTO "users" ("title") VALUES (?), (?) ON CONFLICT (~"__k103", SUM(DISTINCT ?) OVER (PARTITION BY (? * "users"."n"))) DO UPDATE SET "title" = LOWER((TRUE) = (~"s"."t"."n")) WHERE substr(?, ?, length(?)) = ? RETURNING "id" | [I64(6148534772507097082), I64(6555474026007341551), F64(-2.25), F64(NaN), Time(08:05:06), I32(1), Text("a"), Text("a")] | [] false
+95 Postgres OK INSERT INTO "users" ("title") VALUES ($1), ($2) ON CONFLICT (~"__k103", SUM(DISTINCT $3) OVER (PARTITION BY ($4 * "users"."n"))) DO UPDATE SET "title" = LOWER((TRUE) = (~"s"."t"."n")) WHERE left($5, length($6)) = $7 RETURNING "id" | [I64(6148534772507097082), I64(6555474026007341551), F64(-2.25), F64(NaN), Time(08:05:06), Text("a"), Text("a")] | [] false
+96 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+96 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+97 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+97 Postgres OK INSERT INTO "users" ("title") VALUES ($1) ON CONFLICT (LEAD("users"."title") * ("t"."c""d" NOT IN (CAST($2 AS integer[]), FALSE)), (CASE WHEN ($3) THEN "t"."title" ELSE $4 END) || (CASE WHEN (CAST($5 AS boolean[])) THEN $6 WHEN (TRUE) THEN TRUE END)) DO NOTHING RETURNING "title", LEAD(length("users"."id")) | [I16(15694), Text("{1,2}"), I64(2182996789141420000), Bool(true), Text("{}"), Time(02:05:06)] | [] false
+98 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+98 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+99 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+99 Postgres OK INSERT INTO "users" DEFAULT VALUES ON CONFLICT ("c""d", "title", (NOT $1) = ANY("users"."id" IN ("we""ird", "we""ird"."n"))) DO UPDATE SET "c""d" = $2 FILTER (WHERE ($3 @> $4) + ("users"."title" << (TRUE))) WHERE CAST((($5 / "s"."t"."n") @> ("t"."id" NOT LIKE $6)) AS BIGINT) RETURNING "a"."b.c"."id", CAST(CAST($7 AS DOUBLE PRECISION) AS DOUBLE PRECISION) | [I64(2), Bytes([1, 2, 3]), F32(1.5), I64(6), I16(7106), Bytes([1, 2, 3]), I64(1999580138430843932)] | [] false

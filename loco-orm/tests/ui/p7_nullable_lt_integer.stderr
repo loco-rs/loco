@@ -1,0 +1,13 @@
+error[E0277]: column `post::published_at` is `DateTime<Utc>`; it cannot be compared with `{integer}`
+ --> tests/ui/p7_nullable_lt_integer.rs:5:32
+  |
+5 |     let _ = Post::published_at.lt(0);
+  |                                ^^ expected `DateTime<Utc>` or an expression of that type
+  |
+  = help: the trait `__published_at_ordered<_, _>` is not implemented for `{integer}`
+note: required by a bound in `post::published_at::lt`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `published_at::lt`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

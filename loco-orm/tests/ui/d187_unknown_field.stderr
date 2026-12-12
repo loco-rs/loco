@@ -1,0 +1,5 @@
+error: `key = (..)` names `nope`, which is not a field of this struct
+ --> tests/ui/d187_unknown_field.rs:3:27
+  |
+3 | #[model(key = (author_id, nope))]
+  |                           ^^^^

@@ -1,0 +1,178 @@
+//! `relation/update_all_test.rb` (unit R2, D171).
+
+use loco_orm_conformance::models::{Comment, Post, WarehouseThing};
+use loco_orm_conformance::oracle::{check_instants, Instants};
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_non_standard_table_name() {
+    let cx = Cx::new(&["warehouse-things"]).await;
+    let tx = cx.tx().await;
+    // `update_all(["value = ?", 0])` is `change().value(0)`.
+    let n = WarehouseThing::filter(WarehouseThing::id.eq(Id::new(1)))
+        .change()
+        .value(0)
+        .update_all(&tx)
+        .await;
+    check("L46", &n.map(|n| i64::try_from(n).unwrap()));
+    let thing = WarehouseThing::find(Id::new(1), &tx).await.unwrap();
+    check("L47", &thing.value);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_blank_argument() {
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    // `Comment.update_all({})`: an empty list of attributes to change.
+    let r = Comment::query().all_rows().change().update_all(&tx).await;
+    check_err("L51", &r);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_order_and_limit_updates_subset_only() {
+    let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
+    let tx = cx.tx().await;
+    // `author.posts_sorted_by_id_limited`: `has_many :posts, -> { order("posts.id").limit(1) }`.
+    let limited = || {
+        Post::filter(Post::author_id.eq(1))
+            .order_by(Post::id.asc())
+            .limit(1)
+    };
+    check(
+        "L511",
+        &limited().size(&tx).await.map(|n| i64::try_from(n).unwrap()),
+    );
+    check(
+        "L512",
+        &limited()
+            .limit(2)
+            .size(&tx)
+            .await
+            .map(|n| i64::try_from(n).unwrap()),
+    );
+    let n = limited()
+        .change()
+        .body("bulk update!")
+        .update_all(&tx)
+        .await;
+    check("L513", &n.map(|n| i64::try_from(n).unwrap()));
+    let welcome = Post::find(Id::new(1), &tx).await.unwrap();
+    check("L514", &welcome.body);
+    let thinking = Post::find(Id::new(2), &tx).await.unwrap();
+    check("L515", &thinking.body);
+}
+
+// ---- touch_all (Rails `Developer.where(name: "David").touch_all(..)`) ---------------------
+
+use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
+
+const DEVELOPERS: &[&str] = &["developers"];
+
+fn david() -> Query<TouchDeveloper> {
+    TouchDeveloper::filter(TouchDeveloper::name.eq("David"))
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_with_given_time() {
+    let cx = Cx::new(DEVELOPERS).await;
+    let tx = cx.tx().await;
+    let _before = david().first(&tx).await.unwrap().unwrap();
+    // `Time.utc(2015, 2, 16, 4, 54, 0)`.
+    let new_time = loco_orm::Timestamp::from_timestamp(1_424_062_440, 0).unwrap_or_default();
+    david()
+        .change()
+        .touch_all_columns(TouchDeveloper::legacy_created_at, Some(new_time), &tx)
+        .await
+        .unwrap();
+    let after = david().first(&tx).await.unwrap().unwrap();
+    // `refute_equal previously, developer.created_at` records the new value.
+    check("L317", &after.legacy_created_at);
+    check("L318", &after.legacy_updated_at);
+    check("L319", &after.legacy_created_at);
+    check("L320", &after.legacy_updated_at);
+}
+
+// The clock stands at `now` (`Cx::at`), so the stamps a touch writes are known; Rails records the
+// compared values as volatile, so the relation they hold is what `check_instants` asserts.
+fn now() -> loco_orm::Timestamp {
+    loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()
+}
+
+fn jamis() -> Query<TouchDeveloper> {
+    TouchDeveloper::filter(TouchDeveloper::name.eq("Jamis"))
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_updates_records_timestamps() {
+    let cx = Cx::at(DEVELOPERS, now()).await;
+    let tx = cx.tx().await;
+    let david_before = david().first(&tx).await.unwrap().unwrap();
+    let jamis_before = jamis().first(&tx).await.unwrap().unwrap();
+    david().change().touch_all(None, &tx).await.unwrap();
+    let david_after = david().first(&tx).await.unwrap().unwrap();
+    let jamis_after = jamis().first(&tx).await.unwrap().unwrap();
+    check_instants(
+        "L281",
+        Instants::NotEqual,
+        david_before.legacy_updated_at.unwrap(),
+        david_after.legacy_updated_at.unwrap(),
+    );
+    check_instants(
+        "L282",
+        Instants::Equal,
+        jamis_before.legacy_updated_at.unwrap(),
+        jamis_after.legacy_updated_at.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_with_custom_timestamp() {
+    let cx = Cx::at(DEVELOPERS, now()).await;
+    let tx = cx.tx().await;
+    let before = david().first(&tx).await.unwrap().unwrap();
+    david()
+        .change()
+        .touch_all_columns(TouchDeveloper::legacy_created_at, None, &tx)
+        .await
+        .unwrap();
+    let after = david().first(&tx).await.unwrap().unwrap();
+    check_instants(
+        "L292",
+        Instants::NotEqual,
+        before.legacy_created_at.unwrap(),
+        after.legacy_created_at.unwrap(),
+    );
+    check_instants(
+        "L293",
+        Instants::NotEqual,
+        before.legacy_updated_at.unwrap(),
+        after.legacy_updated_at.unwrap(),
+    );
+}
+
+/// `Developer.attribute_aliases.key?("updated_at")` (L297) is Rails reflection; the alias is
+/// the managed `legacy_updated_at` column, which `touch_all` writes.
+#[tokio::test]
+async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
+    let cx = Cx::at(DEVELOPERS, now()).await;
+    let tx = cx.tx().await;
+    let before = david().first(&tx).await.unwrap().unwrap();
+    david()
+        .change()
+        .touch_all_columns(TouchDeveloper::legacy_updated_at, None, &tx)
+        .await
+        .unwrap();
+    let after = david().first(&tx).await.unwrap().unwrap();
+    check_instants(
+        "L305",
+        Instants::Equal,
+        before.legacy_created_at.unwrap(),
+        after.legacy_created_at.unwrap(),
+    );
+    check_instants(
+        "L306",
+        Instants::NotEqual,
+        before.legacy_updated_at.unwrap(),
+        after.legacy_updated_at.unwrap(),
+    );
+}

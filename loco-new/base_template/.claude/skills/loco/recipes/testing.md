@@ -99,6 +99,58 @@ async fn can_create_user() {
 }
 ```
 
+## Time travel
+
+Expiry rules — a reset token older than 15 minutes, a trial that ends after 30
+days — are tested by moving the app's clock, not by sleeping or back-dating
+rows. Read the time through `ctx.clock.now()` (or `loco_rs::clock::now()` in a
+model method that has no ctx) and the test controls it:
+
+```rust
+#[tokio::test]
+#[serial]
+async fn reset_tokens_expire() {
+    request::<App, _, _>(|request, ctx| async move {
+        // ... request a reset token ...
+
+        ctx.clock.travel(chrono::Duration::minutes(16));
+
+        // ... the reset now fails ...
+    })
+    .await;
+}
+```
+
+| Call | Effect |
+|---|---|
+| `ctx.clock.freeze()` | stop the clock at the current time |
+| `ctx.clock.travel(duration)` | jump forward (or back, with a negative duration) and stay frozen there |
+| `ctx.clock.travel_to(datetime)` | jump to a fixed `DateTime<Utc>` and stay frozen there |
+| `ctx.clock.travel_back()` | return to wall time |
+| `ctx.clock.scope(fut).await` | run `fut` with `loco_rs::clock::now()` reading this clock |
+
+Every clone of `ctx.clock` shares one state, and every request runs inside its
+scope, so JWT expiry, sessions, sealed cookies, webhook timestamps and the
+in-memory and database caches all follow it. A model method called directly
+from a test (not through a request) reads the travelled time through
+`ctx.clock.now()`; if it uses `loco_rs::clock::now()`, wrap the call in
+`ctx.clock.scope(..)`. The mutators exist only under the `testing-core`
+feature (which `testing` includes). The scope also covers routes and layers
+added in `Hooks::after_routes` and `Initializer::after_routes`.
+
+Not travelled — these read the wall clock:
+
+- Redis TTLs (the cache and session store expire server-side);
+- background jobs that run in a queue worker, including `BackgroundAsync`
+  jobs enqueued from a request (they run on their own task, outside the
+  request's scope);
+- anything a handler starts with `tokio::spawn` (another reason not to);
+- a streamed body (SSE, Turbo Streams) produced after the handler returned:
+  the response stream is polled outside the request scope;
+- the scheduler's cron timing.
+
+Wrap such code in `ctx.clock.scope(..)` if a test needs it on the test clock.
+
 ## Test configuration
 
 `config/test.yaml` is what makes tests deterministic:

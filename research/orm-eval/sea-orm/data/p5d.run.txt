@@ -1,0 +1,4 @@
+p5d post.user (not loaded): Unloaded
+p5d post.user.as_ref(): None
+p5d user.posts (not loaded): Unloaded is_loaded=false
+p5d user.posts.len() = 0

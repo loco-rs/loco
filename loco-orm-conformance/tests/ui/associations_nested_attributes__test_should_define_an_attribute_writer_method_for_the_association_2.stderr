@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_nested_attributes__test_should_define_an_attribute_writer_method_for_the_association_2.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `pirate_attributes` found for reference `&loco_orm_conformance::ar::assoc::n2::Ship` in the current scope
+ --> tests/ui/associations_nested_attributes__test_should_define_an_attribute_writer_method_for_the_association_2.rs:8:16
+  |
+8 |         record.pirate_attributes(Default::default());
+  |                ^^^^^^^^^^^^^^^^^ method not found in `&loco_orm_conformance::ar::assoc::n2::Ship`

@@ -1,0 +1,78 @@
+error[E0277]: `Replica` cannot run this write
+ --> tests/ui/replica_update_all.rs:5:74
+  |
+5 |     let _ = Post::filter(Post::votes.gt(1)).change().votes(0).update_all(&db.replica()).await;
+  |                                                               ---------- ^^^^^^^^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+  |                                                               |
+  |                                                               required by a bound introduced by this call
+  |
+  = help: the trait `Primary` is not implemented for `Replica`
+  = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
+  = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
+  = help: the following other types implement trait `Primary`:
+            Cached<'_, E>
+            Connection
+            NoTouch<'_, E>
+            PreventWrites<'_, E>
+            Routed
+            loco_orm::Db
+            loco_orm::Savepoint<'_>
+            loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
+note: required by a bound in `PostChanges::<ManyRows>::update_all`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<ManyRows>::update_all`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+ --> tests/ui/replica_update_all.rs:5:13
+  |
+5 |     let _ = Post::filter(Post::votes.gt(1)).change().votes(0).update_all(&db.replica()).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor cannot write
+  |
+  = help: the trait `Primary` is not implemented for `Replica`
+  = help: the following other types implement trait `Primary`:
+            Cached<'_, E>
+            Connection
+            NoTouch<'_, E>
+            PreventWrites<'_, E>
+            Routed
+            loco_orm::Db
+            loco_orm::Savepoint<'_>
+            loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
+note: required by a bound in `PostChanges::<ManyRows>::update_all`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<ManyRows>::update_all`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+ --> tests/ui/replica_update_all.rs:5:89
+  |
+5 |     let _ = Post::filter(Post::votes.gt(1)).change().votes(0).update_all(&db.replica()).await;
+  |                                                                                         ^^^^^ this executor cannot write
+  |
+  = help: the trait `Primary` is not implemented for `Replica`
+  = help: the following other types implement trait `Primary`:
+            Cached<'_, E>
+            Connection
+            NoTouch<'_, E>
+            PreventWrites<'_, E>
+            Routed
+            loco_orm::Db
+            loco_orm::Savepoint<'_>
+            loco_orm::Suppressed<'_, E>
+            loco_orm::Transaction<'_>
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
+note: required by a bound in `PostChanges::<ManyRows>::update_all`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<ManyRows>::update_all`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

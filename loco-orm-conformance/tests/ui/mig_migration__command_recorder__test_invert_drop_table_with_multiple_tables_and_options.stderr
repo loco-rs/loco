@@ -1,0 +1,18 @@
+error[E0061]: this method takes 1 argument but 3 arguments were supplied
+ --> tests/ui/mig_migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options.rs:8:7
+  |
+8 |     s.drop_table("musics", "artists", true);
+  |       ^^^^^^^^^^           ---------  ---- unexpected argument #3 of type `bool`
+  |                            |
+  |                            unexpected argument #2 of type `&'static str`
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+  |
+  |     pub fn drop_table(&mut self, name: &str) {
+  |            ^^^^^^^^^^
+help: remove the extra arguments
+  |
+8 -     s.drop_table("musics", "artists", true);
+8 +     s.drop_table("musics");
+  |

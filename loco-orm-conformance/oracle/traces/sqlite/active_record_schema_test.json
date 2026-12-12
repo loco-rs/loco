@@ -1,0 +1,870 @@
+{
+  "file": "test/cases/active_record_schema_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_has_primary_key",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_has_primary_key",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "version",
+          "value": "version",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@schema_migration.count",
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"schema_migrations\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES (12) RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"schema_migrations\"",
+              "name": "ActiveRecord::SchemaMigration Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_normalize_version",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_normalize_version",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "118",
+          "value": "118",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "002",
+          "value": "002",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "017",
+          "value": "017",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "20131219224947",
+          "value": "20131219224947",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_define",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_define",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__result": {
+              "columns": [
+                "id",
+                "color",
+                "fruit_size",
+                "texture",
+                "flavor"
+              ],
+              "rows": [
+
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"fruits\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"color\" varchar, \"fruit_size\" varchar, \"texture\" varchar, \"flavor\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (version) VALUES (7)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM fruits",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__result": {
+              "columns": [
+                "version"
+              ],
+              "rows": [
+                [
+                  "7"
+                ]
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM schema_migrations",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_define_with_table_name_prefix",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_define_with_table_name_prefix",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"nep_fruits\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"color\" varchar, \"fruit_size\" varchar, \"texture\" varchar, \"flavor\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"nep_schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"nep_schema_migrations\".\"version\" FROM \"nep_schema_migrations\" ORDER BY \"nep_schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO \"nep_schema_migrations\" (version) VALUES (7)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"nep_ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"nep_ar_internal_metadata\" WHERE \"nep_ar_internal_metadata\".\"key\" = ? ORDER BY \"nep_ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"nep_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:01:54.423197', '2026-12-02 17:01:54.423201') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT \"nep_schema_migrations\".\"version\" FROM \"nep_schema_migrations\" ORDER BY \"nep_schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_load_with_multiple_indexes_for_column_of_different_names",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_load_with_multiple_indexes_for_column_of_different_names",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"multiple_indexes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"foo\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"multiple_indexes_foo_1\" ON \"multiple_indexes\" (\"foo\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"multiple_indexes_foo_2\" ON \"multiple_indexes\" (\"foo\")",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "multiple_indexes_foo_1",
+            "multiple_indexes_foo_2"
+          ],
+          "value": [
+            "multiple_indexes_foo_1",
+            "multiple_indexes_foo_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_raises_an_error_for_invalid_column_type",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_raises_an_error_for_invalid_column_type",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `unknown' for an instance of ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_subclass",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_subclass",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__result": {
+              "columns": [
+                "id"
+              ],
+              "rows": [
+
+              ]
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"fruits\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (version) VALUES (9)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "SELECT * FROM fruits",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_version_accessor",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_version_accessor",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_schema_without_version_is_the_current_version_schema",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_schema_without_version_is_the_current_version_schema",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_timestamps_with_implicit_default_on_add_timestamps",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_timestamps_with_implicit_default_on_add_timestamps",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"ahas_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"ahas_timestamps\" (\"id\")\n                     SELECT \"id\" FROM \"has_timestamps\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"has_timestamps\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.468823' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.468823' NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"has_timestamps\" (\"id\")\n                     SELECT \"id\" FROM \"ahas_timestamps\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"ahas_timestamps\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_timestamps_with_implicit_default_on_change_table",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_timestamps_with_implicit_default_on_change_table",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"ahas_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"ahas_timestamps\" (\"id\")\n                     SELECT \"id\" FROM \"has_timestamps\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"has_timestamps\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.433367' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.433367' NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"has_timestamps\" (\"id\")\n                     SELECT \"id\" FROM \"ahas_timestamps\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"ahas_timestamps\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/active_record_schema_test.rb::ActiveRecordSchemaTest#test_timestamps_with_implicit_default_on_create_table",
+      "class": "ActiveRecordSchemaTest",
+      "name": "test_timestamps_with_implicit_default_on_create_table",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 6
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,8 @@
+error[E0599]: no method named `hello` found for struct `NewTopic<State>` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror.rs:14:26
+   |
+ 7 | #[model(table = "topics")]
+   | -------------------------- method `hello` not found for this struct
+...
+14 |     let _ = Topic::new().hello("world");
+   |                          ^^^^^ method not found in `NewTopic<()>`

@@ -8,6 +8,10 @@
 #![doc = include_str!("../README.md")]
 
 pub use self::errors::Error;
+/// `#[derive(HttpError)]`: implements [`errors::HttpError`] from
+/// `#[http(status = 409, code = "...")]` attributes.
+#[cfg(feature = "macros")]
+pub use loco_macros::HttpError;
 
 mod banner;
 pub mod bgworker;
@@ -23,6 +27,17 @@ pub mod doctor;
 pub mod db;
 #[cfg(feature = "with-db")]
 pub mod model;
+// Under `orm` the database modules keep their paths (`loco_rs::db`, `loco_rs::model`), so the
+// final switch renames nothing in apps.
+#[cfg(loco_orm_db)]
+#[path = "orm/db.rs"]
+pub mod db;
+#[cfg(loco_orm_db)]
+#[path = "orm/model.rs"]
+pub mod model;
+/// loco-orm, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
+#[cfg(feature = "orm")]
+pub use loco_orm as orm;
 #[cfg(feature = "with-db")]
 pub mod schema;
 #[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]
@@ -35,6 +50,7 @@ pub mod boot;
 pub mod cache;
 #[cfg(feature = "cli")]
 pub mod cli;
+pub mod clock;
 pub mod config;
 pub mod controller;
 mod env_vars;

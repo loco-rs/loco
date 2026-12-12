@@ -1,0 +1,24 @@
+error[E0277]: relation `comment::post` is not loaded; add `.with(Comment::post)` to the query
+ --> tests/ui/p5_nested_not_loaded.rs:8:29
+  |
+8 |             let _ = comment.post();
+  |                             ^^^^ `post` was not asked for with `.with(..)`
+  |
+  = help: the trait `__has_post<loco_orm::load::There<_>>` is not implemented for `(Include<comment::author>, ())`
+help: the following other types implement trait `__has_post<I>`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+  | |
+  | `(Include<comment::post, N>, T)`
+  | `(loco_orm::load::JoinedNested<Include<comment::post, N>>, T)`
+  | `(loco_orm::load::Seeded<comment::post>, T)`
+note: required by a bound in `LoadedComment::<L>::post`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `LoadedComment::<L>::post`
+  | #[belongs_to(post: Post)]
+  |              ---- required by a bound in this associated function
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

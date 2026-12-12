@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..103a2df8b 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -992,7 +992,7 @@ impl TableSet {
+                 let sql = format!("INSERT INTO \"{join}\" ({names}) VALUES ({marks})");
+                 out.push(Statement {
+                     reports: Vec::new(),
+-                    skip_cache: false,
++                    skip_cache: true,
+                     asynchronous: false,
+                     internal: false,
+                     label: None,

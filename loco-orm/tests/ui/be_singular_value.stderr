@@ -1,0 +1,5 @@
+error: unknown `#[model]` option; expected `table = ".."`, `table_prefix = ".."`, `table_suffix = ".."`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `key = none`
+ --> tests/ui/be_singular_value.rs:4:9
+  |
+4 | #[model(singular = "x")]
+  |         ^^^^^^^^

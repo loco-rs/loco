@@ -1,0 +1,85 @@
+{
+  "set": "categories_posts",
+  "model_class": "Post::CategoryPost",
+  "table": "categories_posts",
+  "labels": {
+    "cooking_misc_by_bob": 125928616,
+    "general_hello": 981562825,
+    "general_misc_by_bob": 813908934,
+    "general_sti_habtm": 505726964,
+    "general_thinking": 671642312,
+    "general_welcome": 116116680,
+    "sti_test_sti_habtm": 55898198,
+    "technology_welcome": 914695174
+  },
+  "tables": [
+    {
+      "table": "categories_posts",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "category_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "post_id",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 55898198,
+          "category_id": 3,
+          "post_id": 6
+        },
+        {
+          "id": 116116680,
+          "category_id": 1,
+          "post_id": 1
+        },
+        {
+          "id": 125928616,
+          "category_id": 4,
+          "post_id": 8
+        },
+        {
+          "id": 505726964,
+          "category_id": 1,
+          "post_id": 6
+        },
+        {
+          "id": 671642312,
+          "category_id": 1,
+          "post_id": 2
+        },
+        {
+          "id": 813908934,
+          "category_id": 1,
+          "post_id": 8
+        },
+        {
+          "id": 914695174,
+          "category_id": 2,
+          "post_id": 1
+        },
+        {
+          "id": 981562825,
+          "category_id": 1,
+          "post_id": 4
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

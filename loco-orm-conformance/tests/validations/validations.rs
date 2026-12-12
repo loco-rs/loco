@@ -1,0 +1,315 @@
+//! `validations_test.rb`.
+//!
+//! `WrongReply.create!` is `WrongReply::new().create(&tx)`: a create whose
+//! `#[validate]` rules fail answers `Error::Validation` and sends no statement.
+//! `save(validate: false)` is `.skip_validation()` on the create shape.
+
+use loco_orm::error::ValidationErrors;
+use loco_orm_conformance::ar::assoc::v1::{ContextReply, ContextReplyContext};
+use loco_orm_conformance::ar::WrongReply;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["topics", "developers"];
+
+#[tokio::test]
+async fn validations__test_invalid_record_exception() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `WrongReply.create!`, `WrongReply.new.save!`, and `r.save!` for a held `r`.
+    check_err("L80", &WrongReply::new().create(&tx).await);
+    check_err("L81", &WrongReply::new().create(&tx).await);
+    let result = WrongReply::new().create(&tx).await;
+    check_err("L84", &result);
+    // L87 (`invalid.record == r`) compares the unsaved object; a failed create keeps
+    // none (the shape is consumed), so L87 is not asserted.
+}
+
+#[tokio::test]
+async fn validations__test_validate_with_bang() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `validate!` raises `RecordInvalid`: `validate()` answers the failures as `Err`.
+    let invalid = WrongReply::new().validate().map_err(Error::Validation);
+    check_err("L91", &invalid);
+}
+
+#[tokio::test]
+async fn validations__test_exception_on_create_bang_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = [
+        WrongReply::new().title("OK"),
+        WrongReply::new().title("Wrong Create"),
+    ];
+    check_err("L105", &WrongReply::insert_many(rows).run(&tx).await);
+}
+
+#[tokio::test]
+async fn validations__test_exception_on_create_bang_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The block sets `content = nil`: the column stays unset.
+    check_err("L111", &WrongReply::new().title("OK").create(&tx).await);
+}
+
+#[tokio::test]
+async fn validations__test_exception_on_create_bang_many_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = [
+        WrongReply::new().title("OK"),
+        WrongReply::new().title("Wrong Create"),
+    ];
+    check_err("L119", &WrongReply::insert_many(rows).run(&tx).await);
+}
+
+#[tokio::test]
+async fn validations__test_save_without_validation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L128", &WrongReply::new().create(&tx).await.is_ok());
+    check(
+        "L129",
+        &WrongReply::new()
+            .skip_validation()
+            .create(&tx)
+            .await
+            .is_ok(),
+    );
+}
+
+/// The failures of `validate()`, empty when it passed.
+fn errors<T>(result: std::result::Result<T, ValidationErrors>) -> ValidationErrors {
+    result.err().unwrap_or_default()
+}
+
+fn on(errors: &ValidationErrors, column: impl loco_orm::error::ErrorKey) -> Vec<String> {
+    errors.on(column).map(str::to_owned).collect()
+}
+
+// `WrongReply`'s `on: :create`, `on: :update` and `on: :special_case` rules are
+// `ContextReply` (unit V1, D102): `valid?(:name)` is `.context(..)`, and `valid?` on a new
+// record is the create context, on a stored one the update context.
+
+#[tokio::test]
+async fn validations__test_valid_uses_create_context_when_new() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let errors = errors(ContextReply::new().title("Wrong Create").validate());
+    check("L22", &!errors.is_empty());
+    check("L23", &!on(&errors, ContextReply::title).is_empty());
+    check("L24", &on(&errors, ContextReply::title));
+}
+
+#[tokio::test]
+async fn validations__test_valid_uses_update_context_when_persisted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let saved = ContextReply::new()
+        .title("Bad")
+        .content("Good")
+        .create(&tx)
+        .await;
+    check("L31", &saved.is_ok());
+    let r = saved.unwrap();
+    let checked = r.change().title("Wrong Update").validate();
+    check("L34", &checked.is_ok());
+    let errors = errors(checked);
+    check("L36", &!on(&errors, ContextReply::title).is_empty());
+    check("L37", &on(&errors, ContextReply::title));
+}
+
+#[tokio::test]
+async fn validations__test_valid_using_special_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let special = ContextReplyContext::SpecialCase;
+    let r = ContextReply::new()
+        .title("Valid title")
+        .context(special)
+        .validate();
+    check("L42", &r.is_ok());
+    check("L43", &on(&errors(r), ContextReply::author_name).join(""));
+
+    let r = ContextReply::new()
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L47", &r.is_ok());
+
+    let r = ContextReply::new()
+        .title("Valid title")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L50", &r.is_ok());
+    check("L51", &on(&errors(r), ContextReply::author_name).join(""));
+
+    let r = ContextReply::new()
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L54", &r.is_ok());
+}
+
+#[tokio::test]
+async fn validations__test_invalid_using_multiple_contexts() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let r = ContextReply::new()
+        .title("Wrong Create")
+        .context(ContextReplyContext::SpecialCase)
+        .context(ContextReplyContext::Create)
+        .validate();
+    check("L59", &r.is_err());
+    let errors = errors(r);
+    check("L60", &on(&errors, ContextReply::author_name).join(""));
+    check("L61", &on(&errors, ContextReply::title).join(""));
+}
+
+#[tokio::test]
+async fn validations__test_validate() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let special = ContextReplyContext::SpecialCase;
+    // `r.validate` (the create context) leaves `author_name` alone.
+    check(
+        "L68",
+        &on(
+            &errors(ContextReply::new().validate()),
+            ContextReply::author_name,
+        ),
+    );
+    check(
+        "L71",
+        &on(
+            &errors(ContextReply::new().context(special).validate()),
+            ContextReply::author_name,
+        ),
+    );
+    check(
+        "L76",
+        &on(
+            &errors(
+                ContextReply::new()
+                    .author_name("secret")
+                    .context(special)
+                    .validate(),
+            ),
+            ContextReply::author_name,
+        ),
+    );
+}
+
+#[tokio::test]
+async fn validations__test_validate_with_bang_and_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let special = ContextReplyContext::SpecialCase;
+    let invalid = ContextReply::new()
+        .context(special)
+        .validate()
+        .map_err(Error::Validation);
+    check_err("L97", &invalid);
+    let r = ContextReply::new()
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L101", &r.is_ok());
+}
+
+#[tokio::test]
+async fn validations__test_validators() {
+    use loco_orm_conformance::ar::va::{VaCompany, VaParrot};
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    // `Parrot.validators` / `validators_on(:name)`: the one `validates_presence_of :name`.
+    check("L163", &VaParrot::validators().len());
+    check("L164", &VaCompany::validators().len());
+    check("L165", &VaParrot::validators_on(VaParrot::name).len());
+    check("L166", &VaCompany::validators_on(VaCompany::name).len());
+}
+
+// The rows that were `na(R04)` (unit XN, D3302): text assigned to a typed attribute is cast, and
+// the validator reads the cast value.
+
+#[tokio::test]
+async fn validations__test_throw_away_typing() {
+    use loco_orm::types::cast;
+    use loco_orm_conformance::ar::ValidDeveloper;
+    let _cx = Cx::new(FIXTURES).await;
+    // `Developer.new("name" => "David", "salary" => "100,000")`: the salary is the text read as
+    // a number (`100`), which the salary range refuses.
+    let salary = cast::integer("100,000").and_then(|n| i32::try_from(n).ok());
+    let d = ValidDeveloper::new().name("David").salary(salary);
+    check("L142", &d.validate().is_err());
+    check("L143", &salary);
+}
+
+#[tokio::test]
+async fn validations__test_numericality_validation_checks_against_raw_value() {
+    use loco_orm::validate::DecimalInput;
+    use loco_orm_conformance::ar::assoc::xn::XnWibble;
+    let _cx = Cx::new(FIXTURES).await;
+    let raws = |text: &str, float: f64, exact: Decimal| {
+        [
+            DecimalInput::from(text),
+            DecimalInput::from(float),
+            DecimalInput::from(exact),
+        ]
+    };
+    for raw in raws("97.179", 97.179, Decimal::new(97_179, 3)) {
+        let subject = XnWibble::new().wibble(raw);
+        check("L192", &subject.attribute(XnWibble::wibble).unwrap());
+        check("L193", &subject.validate().is_ok());
+    }
+    for raw in raws("97.174", 97.174, Decimal::new(97_174, 3)) {
+        let subject = XnWibble::new().wibble(raw);
+        check("L198", &subject.attribute(XnWibble::wibble).unwrap());
+        check("L199", &subject.validate().is_err());
+    }
+}
+
+// ---- numericality and a custom getter (unit XB, sprint) ---------------------------------------------------
+
+/// `PriceEstimate`: `validates_numericality_of :price`, and a getter that formats it.
+#[model(table = "price_estimates")]
+pub struct XbPriceEstimate {
+    pub id: Id<XbPriceEstimate>,
+    #[validate(numericality)]
+    pub price: Option<i32>,
+}
+loco_orm_conformance::ser_model!(XbPriceEstimate);
+
+impl XbPriceEstimate {
+    /// `def price; number_to_currency super; end`: a method of its own, never what the validation reads.
+    fn price_formatted(price: Option<i32>) -> Option<String> {
+        price.map(|p| format!("${p}.00"))
+    }
+}
+
+#[tokio::test]
+async fn validations__test_numericality_validator_wont_be_affected_by_custom_getter() {
+    use loco_orm::types::cast::Casted;
+    let cx = Cx::new(&["price_estimates"]).await;
+    let tx = cx.tx().await;
+    // `PriceEstimate.new(price: 50)`: the user's `50`, kept with the text it came from.
+    let typed = Casted::from_user("50", |s| s.parse::<i32>().ok());
+    check("L206", &XbPriceEstimate::price_formatted(*typed.value()));
+    check("L207", &typed.before_type_cast().parse::<i64>().ok());
+    check("L208", &typed.value().map(i64::from));
+    check("L210", &typed.came_from_user());
+    let draft = XbPriceEstimate::new().price(*typed.value());
+    check("L211", &draft.validate().is_ok());
+    let saved = draft.create(&tx).await.unwrap();
+    // After the save the value comes from the database.
+    let stored = Casted::from_database(saved.price.unwrap_or_default().to_string(), saved.price);
+    check("L215", &!stored.came_from_user());
+    check("L216", &saved.change().validate().is_ok());
+}

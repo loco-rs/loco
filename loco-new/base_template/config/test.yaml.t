@@ -35,6 +35,10 @@ server:
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
+    # Off, as in production, so an unmatched URL gets `errors/404.html`
+    # (the fallback middleware would answer it with its own page).
+    fallback:
+      enable: false
   {%- elif settings.asset.kind == "client" %} 
     fallback:
       enable: false
@@ -103,6 +107,21 @@ mailer:
     #   password:
 {%- endif %}
 
+{%- if settings.features.default_features or "cache_inmem" in settings.features.names %}
+
+# Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
+cache:
+  kind: InMem
+  # Maximum number of entries (least recently used are evicted). Default 33554432.
+  # max_capacity: 10000
+{%- endif %}
+
+# Error responses. A failed validation answers `422` with
+# `{ error, description, errors: { field: [messages] } }`. Remove this block
+# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+errors:
+  validation_response: unprocessable_entity
+
 # Initializers Configuration
 # initializers:
 #  oauth2:
@@ -153,3 +172,7 @@ auth:
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 {%- endif %}
+
+# The app's own settings, read as `AppSettings` (src/settings.rs).
+settings:
+  support_email: support@example.com

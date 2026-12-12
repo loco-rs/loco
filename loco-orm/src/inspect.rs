@@ -1,0 +1,574 @@
+//! Rails' `inspect` text of a record (`ActiveRecord::Core#inspect`, `attribute_for_inspect`):
+//! `#<Topic id: 1, title: "The First Topic", last_read: "2004-04-15", important: nil>`.
+//!
+//! Values are written as Ruby writes them: `String#inspect` escapes, `nil`, `BigDecimal` as
+//! `0.3415e2`, a time as `"2003-07-16 14:28:11.223300000 +0000"` (`to_fs(:inspect)`), a date as
+//! `"2004-04-15"`. A string longer than 50 characters is cut to 50 and `...` (`format_for_inspect`);
+//! a column a `filter_attributes` entry matches reads `[FILTERED]`.
+
+use std::any::TypeId;
+use std::fmt::Write as _;
+use std::marker::PhantomData;
+use std::sync::{Arc, RwLock};
+
+use crate::error::Result;
+use crate::exec::Executor;
+use crate::filter::Active;
+use crate::migrate::reflect::{DbColumn, Reflect};
+use crate::model::{Column, Model};
+use crate::types::Bind;
+use crate::write::dirty::ColumnRef;
+
+/// Ruby's `String#inspect` of `text`.
+#[must_use]
+pub fn string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '\u{1b}' => out.push_str("\\e"),
+            '\u{7}' => out.push_str("\\a"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\u{b}' => out.push_str("\\v"),
+            '#' if matches!(chars.peek(), Some('{' | '$' | '@')) => out.push_str("\\#"),
+            '\u{7f}' => out.push_str("\\x7F"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04X}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Ruby's `Float#inspect`.
+#[must_use]
+pub fn float(v: f64) -> String {
+    if v.is_nan() {
+        return "NaN".to_owned();
+    }
+    if v.is_infinite() {
+        return if v > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    let a = v.abs();
+    if a == 0.0 || (1e-4..1e16).contains(&a) {
+        let s = format!("{v}");
+        return if s.contains('.') { s } else { format!("{s}.0") };
+    }
+    let s = format!("{v:e}");
+    let (mantissa, exp) = s.split_once('e').unwrap_or((&s, "0"));
+    let mantissa = if mantissa.contains('.') {
+        mantissa.to_owned()
+    } else {
+        format!("{mantissa}.0")
+    };
+    let exp: i32 = exp.parse().unwrap_or(0);
+    format!(
+        "{mantissa}e{}{:02}",
+        if exp < 0 { '-' } else { '+' },
+        exp.abs()
+    )
+}
+
+/// Ruby's `BigDecimal#inspect` of a decimal written as text (`34.15` is `0.3415e2`).
+#[must_use]
+pub fn big_decimal(text: &str) -> String {
+    let (neg, body) = text.strip_prefix('-').map_or((false, text), |b| (true, b));
+    let (int, frac) = body.split_once('.').unwrap_or((body, ""));
+    let digits: String = format!("{int}{frac}");
+    let lead = digits.len() - digits.trim_start_matches('0').len();
+    let significant = digits.trim_start_matches('0').trim_end_matches('0');
+    if significant.is_empty() {
+        return if neg { "-0.0" } else { "0.0" }.to_owned();
+    }
+    let exp = i64::try_from(int.len()).unwrap_or(0) - i64::try_from(lead).unwrap_or(0);
+    format!("{}0.{significant}e{exp}", if neg { "-" } else { "" })
+}
+
+fn bytes(b: &[u8]) -> String {
+    let mut out = String::from("\"");
+    for &x in b {
+        match x {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\t' => out.push_str("\\t"),
+            b'\r' => out.push_str("\\r"),
+            0x20..=0x7e => out.push(char::from(x)),
+            _ => {
+                let _ = write!(out, "\\x{x:02X}");
+            }
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn json(v: &serde_json::Value) -> String {
+    use serde_json::Value;
+    match v {
+        Value::Null => "nil".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => string(s),
+        Value::Array(a) => format!("[{}]", a.iter().map(json).collect::<Vec<_>>().join(", ")),
+        Value::Object(o) if o.is_empty() => "{}".to_owned(),
+        Value::Object(o) => format!(
+            "{{{}}}",
+            o.iter()
+                .map(|(k, v)| format!("{} => {}", string(k), json(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+/// `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)`
+/// text.
+#[must_use]
+pub fn literal(bind: &Bind) -> String {
+    match bind {
+        Bind::Null(_) => "nil".to_owned(),
+        Bind::Bool(b) => b.to_string(),
+        Bind::I16(n) => n.to_string(),
+        Bind::I32(n) => n.to_string(),
+        Bind::I64(n) => n.to_string(),
+        Bind::F32(f) => float(f.to_string().parse().unwrap_or_else(|_| f64::from(*f))),
+        Bind::F64(f) => float(*f),
+        Bind::Text(t) => string(t),
+        Bind::Bytes(b) => bytes(b),
+        Bind::Timestamp(t) => format!("\"{}\"", t.format("%Y-%m-%d %H:%M:%S%.9f +0000")),
+        Bind::NaiveDateTime(t) => format!("\"{}\"", t.format("%Y-%m-%d %H:%M:%S%.9f +0000")),
+        Bind::Date(d) => format!("\"{}\"", d.format("%Y-%m-%d")),
+        Bind::Time(t) => format!("\"2000-01-01 {} +0000\"", t.format("%H:%M:%S%.9f")),
+        Bind::Uuid(u) => string(&u.to_string()),
+        Bind::Decimal(d) => big_decimal(&d.to_string()),
+        Bind::Numeric(n) => big_decimal(n),
+        Bind::Json(v) => json(v),
+        Bind::Array(_, items) => {
+            format!(
+                "[{}]",
+                items.iter().map(literal).collect::<Vec<_>>().join(", ")
+            )
+        }
+        Bind::Pg(_, held) => string(held.message()),
+        Bind::Enum(_, label) => string(label),
+        other => format!("{other:?}"),
+    }
+}
+
+/// Rails' `format_for_inspect`: a string longer than 50 characters is cut to 50 and `...`; a
+/// NULL is `nil`; a filtered column is `[FILTERED]`.
+#[must_use]
+pub fn attribute<M: Model>(field: &str, bind: &Bind) -> String {
+    if matches!(bind, Bind::Null(_)) {
+        return "nil".to_owned();
+    }
+    if Active::<M>::of().shown(field, &()).is_some() {
+        return "[FILTERED]".to_owned();
+    }
+    let decoded = M::COLUMNS
+        .iter()
+        .find(|c| c.field == field)
+        .and_then(|c| c.inspect)
+        .and_then(|f| (f.0)(bind));
+    let bind = decoded.as_ref().unwrap_or(bind);
+    if matches!(bind, Bind::Null(_)) {
+        return "nil".to_owned();
+    }
+    match bind {
+        Bind::Text(t) if t.chars().count() > 50 => {
+            let cut: String = t.chars().take(50).collect();
+            string(&format!("{cut}..."))
+        }
+        other => literal(other),
+    }
+}
+
+/// Rails' `inspect` of a record: `#<Topic id: 1, title: "..">`, the columns
+/// [`Model::attributes_for_inspect`] lists (every column in table order by default).
+#[must_use]
+pub fn record<M: Model>(binds: &[Bind]) -> String {
+    text::<M>(&lines::<M>(
+        binds,
+        &[],
+        listed::<M>().as_deref(),
+        &|_, shown| shown,
+    ))
+}
+
+// ---- attributes_for_inspect (Rails `Model.attributes_for_inspect`, D3601) ---------------------
+
+type Listed = Vec<(TypeId, Arc<[&'static str]>)>;
+static LISTED: RwLock<Listed> = RwLock::new(Vec::new());
+
+/// The column names `M`'s `attributes_for_inspect` lists, `None` for `:all`.
+#[doc(hidden)]
+#[must_use]
+pub fn listed<M: Model>() -> Option<Arc<[&'static str]>> {
+    LISTED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .find(|(t, _)| *t == TypeId::of::<M>())
+        .map(|(_, names)| names.clone())
+}
+
+fn store<M: Model>(names: Option<Arc<[&'static str]>>) -> Option<Arc<[&'static str]>> {
+    let mut all = LISTED
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let at = all.iter().position(|(t, _)| *t == TypeId::of::<M>());
+    let previous = at.map(|i| all.remove(i).1);
+    if let Some(names) = names {
+        all.push((TypeId::of::<M>(), names));
+    }
+    previous
+}
+
+/// The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that
+/// was set before.
+#[must_use = "dropping the guard restores the previous list; call `keep` to leave it set"]
+pub struct InspectList<M: Model> {
+    previous: Option<Option<Arc<[&'static str]>>>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> InspectList<M> {
+    pub(crate) fn set(names: Option<Vec<&'static str>>) -> Self {
+        let previous = store::<M>(names.map(Into::into));
+        Self {
+            previous: Some(previous),
+            _model: PhantomData,
+        }
+    }
+
+    /// Leave the list set for the rest of the process.
+    pub fn keep(mut self) {
+        self.previous = None;
+    }
+}
+
+impl<M: Model> Drop for InspectList<M> {
+    fn drop(&mut self) {
+        if let Some(previous) = self.previous.take() {
+            store::<M>(previous);
+        }
+    }
+}
+
+/// A column, or a tuple of columns, of `M`: what [`Model::set_attributes_for_inspect`] takes.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a list of columns of `{M}`",
+    label = "`set_attributes_for_inspect` takes one column, or a tuple of columns, of `{M}`"
+)]
+#[doc(hidden)]
+pub trait InspectColumns<M: Model> {
+    #[doc(hidden)]
+    fn __names(&self) -> Vec<&'static str>;
+}
+
+impl<M: Model, C: Column<Model = M>> InspectColumns<M> for C {
+    fn __names(&self) -> Vec<&'static str> {
+        vec![C::NAME]
+    }
+}
+
+macro_rules! inspect_tuples {
+    ($(($($c:ident),+)),+ $(,)?) => {$(
+        impl<M: Model, $($c: Column<Model = M>),+> InspectColumns<M> for ($($c,)+) {
+            fn __names(&self) -> Vec<&'static str> {
+                vec![$($c::NAME),+]
+            }
+        }
+    )+};
+}
+inspect_tuples!(
+    (A),
+    (A, B),
+    (A, B, C),
+    (A, B, C, D),
+    (A, B, C, D, E),
+    (A, B, C, D, E, F),
+    (A, B, C, D, E, F, G),
+    (A, B, C, D, E, F, G, H)
+);
+
+// ---- the overridable parts (Rails overriding `attribute_for_inspect` / `inspect`) -------------
+
+/// What a model changes in its `inspect` text. `#[model(inspect)]` says the application writes
+/// `impl Inspect for Model`; every other model uses the defaults.
+///
+/// ```ignore
+/// #[model(table = "topics", inspect)]
+/// pub struct Topic { /* .. */ }
+///
+/// impl Inspect for Topic {
+///     // Rails: `def attribute_for_inspect(name) = name == "title" ? title.upcase.inspect : super`
+///     fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
+///         if column.is(Topic::title) {
+///             loco_orm::inspect::string(&self.title.clone().unwrap_or_default().to_uppercase())
+///         } else {
+///             shown
+///         }
+///     }
+/// }
+/// ```
+pub trait Inspect: Model {
+    /// The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails
+    /// `attribute_for_inspect`); `shown` is the default text.
+    fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
+        let _ = column;
+        shown
+    }
+
+    /// A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print`
+    /// then prints it as it is. `None` keeps the default.
+    fn inspect_override(&self) -> Option<String> {
+        None
+    }
+}
+
+/// One `name: value` pair per attribute listed (`only`, else every column then every
+/// `#[transient]` attribute in `extra`), skipping a name the record does not hold (Rails
+/// `_has_attribute?`).
+#[doc(hidden)]
+pub fn lines<M: Model>(
+    binds: &[Bind],
+    extra: &[(&'static str, Bind)],
+    only: Option<&[&'static str]>,
+    hook: &dyn Fn(ColumnRef<M>, String) -> String,
+) -> Vec<(&'static str, String)> {
+    let one = |name: &str| -> Option<(&'static str, String)> {
+        let (name, shown) = if let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) {
+            let c = &M::COLUMNS[at];
+            let shown = binds
+                .get(at)
+                .map_or_else(|| "nil".to_owned(), |b| attribute::<M>(c.field, b));
+            (c.name, shown)
+        } else {
+            let (n, b) = extra.iter().find(|(n, _)| *n == name)?;
+            (*n, attribute::<M>(n, b))
+        };
+        Some((name, hook(ColumnRef::named(name), shown)))
+    };
+    match only {
+        None => M::COLUMNS
+            .iter()
+            .take(binds.len())
+            .map(|c| c.name)
+            .chain(extra.iter().map(|(n, _)| *n))
+            .filter_map(one)
+            .collect(),
+        Some(names) => names.iter().filter_map(|n| one(n)).collect(),
+    }
+}
+
+/// `#<Topic id: 1, title: "..">`.
+#[doc(hidden)]
+#[must_use]
+pub fn text<M: Model>(lines: &[(&'static str, String)]) -> String {
+    let list: Vec<String> = lines.iter().map(|(n, v)| format!("{n}: {v}")).collect();
+    format!("#<{} {}>", M::NAME, list.join(", "))
+}
+
+/// Ruby's `PP.pp(record)` output (`pretty_print`, width 79): `#<Topic:0x… id: 1>` on one line when
+/// it fits, else one attribute per line, each indented by one space; a value too long for its
+/// line moves to the next one, indented by two.
+#[doc(hidden)]
+#[must_use]
+pub fn pretty<M: Model>(address: usize, lines: &[(&'static str, String)]) -> String {
+    let mut out = pretty_at::<M>(address, lines, 0);
+    out.push('\n');
+    out
+}
+
+const WIDTH: usize = 79;
+
+/// [`pretty`] starting at column `indent` (an element of a list), without the final newline.
+#[doc(hidden)]
+#[must_use]
+pub fn pretty_at<M: Model>(
+    address: usize,
+    lines: &[(&'static str, String)],
+    indent: usize,
+) -> String {
+    let head = format!("#<{}:0x{address:016x}", M::NAME);
+    let flat: String = lines.iter().map(|(n, v)| format!(" {n}: {v},")).collect();
+    let flat = format!("{head}{}>", flat.strip_suffix(',').unwrap_or(&flat));
+    if indent + flat.chars().count() <= WIDTH {
+        return flat;
+    }
+    let pad = " ".repeat(indent);
+    let mut out = head;
+    for (i, (name, value)) in lines.iter().enumerate() {
+        let tail = if i + 1 == lines.len() { ">" } else { "," };
+        let line = format!(" {name}: {value}{tail}");
+        if indent + line.chars().count() <= WIDTH {
+            let _ = write!(out, "\n{pad}{line}");
+        } else {
+            let _ = write!(out, "\n{pad} {name}:\n{pad}  {value}{tail}");
+        }
+    }
+    if lines.is_empty() {
+        out.push('>');
+    }
+    out
+}
+
+/// An element of a relation's inspect: a record, or Rails' `"..."` for the rows past ten.
+#[doc(hidden)]
+pub enum Entry {
+    Record(String),
+    More,
+}
+
+/// The rows a relation's `inspect` / `pretty_print` reads: `min(limit, 11)` (Rails'
+/// `take([limit_value, 11].compact.min)`).
+#[doc(hidden)]
+#[must_use]
+pub fn take_for_inspect(limit: Option<u64>) -> u64 {
+    limit.map_or(11, |l| l.min(11))
+}
+
+/// Rails' `Relation#inspect` of the rows read: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ...]>`,
+/// the eleventh row written as `...`.
+#[doc(hidden)]
+#[must_use]
+pub fn relation_text(mut entries: Vec<String>) -> String {
+    if entries.len() == 11 {
+        entries[10] = "...".to_owned();
+    }
+    format!("#<ActiveRecord::Relation [{}]>", entries.join(", "))
+}
+
+/// Rails' `Relation#pretty_print` of the rows read (`PP.pp(entries)`): each element's pretty
+/// text, the eleventh row written as `"..."`, and a newline at the end.
+#[doc(hidden)]
+#[must_use]
+pub fn relation_pretty(mut entries: Vec<Entry>) -> String {
+    if entries.len() == 11 {
+        entries[10] = Entry::More;
+    }
+    let items: Vec<String> = entries
+        .into_iter()
+        .map(|e| match e {
+            Entry::Record(text) => text,
+            Entry::More => "\"...\"".to_owned(),
+        })
+        .collect();
+    let flat = format!("[{}]", items.join(", "));
+    let out = if !flat.contains('\n') && flat.chars().count() <= WIDTH {
+        flat
+    } else {
+        format!("[{}]", items.join(",\n "))
+    };
+    format!("{out}\n")
+}
+
+/// The loaded records of a relation, as Rails' `inspect` of a loaded relation writes them (no
+/// query).
+#[must_use]
+pub fn relation<M: Model>(records: &[M]) -> String {
+    relation_text(records.iter().take(11).map(Model::inspect).collect())
+}
+
+/// The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no
+/// query).
+#[must_use]
+pub fn relation_pretty_print<M: Model>(records: &[M]) -> String {
+    relation_pretty(
+        records
+            .iter()
+            .take(11)
+            .map(|r| Entry::Record(r.__pretty_at(1)))
+            .collect(),
+    )
+}
+
+// ---- Model.inspect (the class) -----------------------------------------------------------------
+
+/// Rails' `type.type` of a live column: `integer`, `string`, `text`, `datetime`, ...
+fn type_symbol(column: &DbColumn) -> String {
+    use crate::migrate::reflect::DbColumnType as T;
+    match column.ty {
+        T::SmallInt | T::Integer | T::BigInt => "integer".to_owned(),
+        T::Real | T::Double => "float".to_owned(),
+        T::Numeric => "decimal".to_owned(),
+        T::Varchar => "string".to_owned(),
+        T::LongText => "text".to_owned(),
+        T::Boolean => "boolean".to_owned(),
+        T::Day => "date".to_owned(),
+        T::TimeOfDay => "time".to_owned(),
+        T::Moment => "datetime".to_owned(),
+        T::MomentTz => "timestamptz".to_owned(),
+        T::Blob => "binary".to_owned(),
+        T::Guid => "uuid".to_owned(),
+        T::JsonPlain => "json".to_owned(),
+        T::JsonBinary => "jsonb".to_owned(),
+        T::Other => column
+            .sql_type
+            .split(['(', ' '])
+            .next()
+            .unwrap_or_default()
+            .to_lowercase(),
+    }
+}
+
+/// Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or
+/// `Topic(Table doesn't exist)`.
+///
+/// # Errors
+/// A failed catalog query.
+pub async fn class<M: Model, E: Executor>(db: &E) -> Result<String> {
+    let schema = db.schema();
+    let exists = match schema.data_source_exists(M::TABLE).await {
+        Ok(exists) => exists,
+        // A database that cannot be reached (Rails `Bird.inspect` on a model whose connection is invalid).
+        Err(e) if matches!(e.label(), "connection_lost" | "no_database") => {
+            return Ok(format!(
+                "{name} (call '{name}.load_schema' to load schema informations)",
+                name = M::NAME
+            ));
+        }
+        Err(e) => return Err(e),
+    };
+    if !exists {
+        return Ok(format!("{}(Table doesn't exist)", M::NAME));
+    }
+    let columns = schema.columns(M::TABLE).await?;
+    let list: Vec<String> = columns
+        .iter()
+        .map(|c| format!("{}: {}", c.name, type_symbol(c)))
+        .collect();
+    Ok(format!("{}({})", M::NAME, list.join(", ")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ruby_literals() {
+        assert_eq!(
+            string("a\nb \"q\" #{x} \u{1}"),
+            "\"a\\nb \\\"q\\\" \\#{x} \\u0001\""
+        );
+        assert_eq!(float(1.0), "1.0");
+        assert_eq!(float(1.5), "1.5");
+        assert_eq!(float(1e20), "1.0e+20");
+        assert_eq!(float(0.00001), "1.0e-05");
+        assert_eq!(big_decimal("34.15"), "0.3415e2");
+        assert_eq!(big_decimal("0.05"), "0.5e-1");
+        assert_eq!(big_decimal("-100"), "-0.1e3");
+        assert_eq!(big_decimal("0.00"), "0.0");
+    }
+}

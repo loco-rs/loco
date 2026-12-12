@@ -1,0 +1,2 @@
+encryption__encryptable_record_api__test_encrypt_will_honor_forced_encoding_for_deterministic_attributes | Rust String has no encoding tag (always UTF-8); `forced_encoding_for_deterministic_encryption` has nothing to force
+encryption__encryptable_record_api__test_encrypt_won_t_force_encoding_for_deterministic_attributes_when_option_is_nil | same: no US-ASCII-tagged strings exist in Rust, so "keeps US-ASCII" is not expressible

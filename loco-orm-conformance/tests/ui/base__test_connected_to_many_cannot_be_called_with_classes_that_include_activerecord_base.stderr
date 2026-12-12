@@ -1,0 +1,13 @@
+warning: unused imports: `Base`, `Registry`, and `ShardKey`
+ --> tests/ui/base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base.rs:4:16
+  |
+4 | use loco_orm::{Base, Registry, Scope, ShardKey};
+  |                ^^^^  ^^^^^^^^         ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> tests/ui/base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base.rs:12:31
+   |
+12 |     let _ = Scope::new().on(&[bird]).role(loco_orm::Role::Writing);
+   |                               ^^^^ expected `Base`, found `Bird`

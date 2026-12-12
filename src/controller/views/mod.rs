@@ -15,9 +15,14 @@ pub mod helpers;
 pub mod tera_builtins;
 use crate::Result;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 pub mod pagination;
 
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `ViewRenderer`",
+    label = "this type must implement `ViewRenderer`",
+    note = "implement `render` on your view engine type and insert it in an initializer (see `src/initializers/view_engine.rs`)"
+)]
 pub trait ViewRenderer {
     /// Render a view template located by `key`
     ///
@@ -57,7 +62,7 @@ pub fn template<S>(template: &str, data: S) -> Result<String>
 where
     S: Serialize,
 {
-    let tera = crate::tera::instance();
+    let tera = crate::tera::view_instance();
     // Not autoescaped: this renders an arbitrary caller-supplied string with no
     // filename to infer a content type from, matching what Tera 1 did here (its
     // `render_str` named the template `__tera_one_off`, which matched no

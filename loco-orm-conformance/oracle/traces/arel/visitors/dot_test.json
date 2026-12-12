@@ -1,0 +1,1663 @@
+{
+  "file": "test/cases/arel/visitors/dot_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_ActiveModel_Attribute",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_ActiveModel_Attribute",
+      "line": 101,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 104,
+          "at": 104,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>ActiveModel::Attribute::WithCastValue\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4180 [label=\"<f0>ActiveModel::Attribute::WithCastValue\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4180 -> 3 [label=\"value_before_type_cast\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_And",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_And",
+      "line": 88,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 91,
+          "at": 91,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_As",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_As",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Assignment",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Assignment",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Avg",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Avg",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Between",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Between",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_BindParam",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_BindParam",
+      "line": 95,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 98,
+          "at": 98,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::BindParam\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3940 [label=\"<f0>Arel::Nodes::BindParam\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3940 -> 3 [label=\"value\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Case_and_friends",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Case_and_friends",
+      "line": 119,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 127,
+          "at": 127,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::Case\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 128,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"case\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 129,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"conditions\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 130,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"default\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 131,
+          "at": 131,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::When\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 132,
+          "at": 132,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::Else\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 133,
+          "at": 133,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::Else\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3960 [label=\"<f0>Arel::Nodes::Case\"];\n3980 [label=\"<f0>Arel::Nodes::Quoted\"];\n4000 [label=\"<f0>String|<f1>foo\"];\n4020 [label=\"<f0>Array\"];\n4040 [label=\"<f0>Arel::Nodes::When\"];\n4060 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n4080 [label=\"<f0>Arel::Nodes::Else\"];\n4100 [label=\"<f0>Arel::Nodes::Quoted\"];\n1 [label=\"<f0>Integer|<f1>0\"];\n3960 -> 3980 [label=\"case\"];\n3980 -> 4000 [label=\"expr\"];\n3960 -> 4020 [label=\"conditions\"];\n4020 -> 4040 [label=\"0\"];\n4040 -> 3980 [label=\"left\"];\n4040 -> 4060 [label=\"right\"];\n4060 -> 3 [label=\"expr\"];\n3960 -> 4080 [label=\"default\"];\n4080 -> 4100 [label=\"expr\"];\n4100 -> 1 [label=\"expr\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Casted",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Casted",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_CurrentRow",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_CurrentRow",
+      "line": 107,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 110,
+          "at": 110,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::CurrentRow\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4260 [label=\"<f0>Arel::Nodes::CurrentRow\"];\n\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_DeleteStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_DeleteStatement",
+      "line": 250,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 255,
+          "at": 255,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::DeleteStatement\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 256,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"relation\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 257,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"wheres\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 258,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"orders\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 259,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"limit\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 260,
+          "occurrence": 4,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"offset\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 261,
+          "occurrence": 5,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"key\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3560 [label=\"<f0>Arel::Nodes::DeleteStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3580 [label=\"<f0>Array\"];\n3600 [label=\"<f0>Array\"];\n3560 -> 4 [label=\"relation\"];\n3560 -> 3580 [label=\"wheres\"];\n3560 -> 3600 [label=\"orders\"];\n3560 -> 4 [label=\"limit\"];\n3560 -> 4 [label=\"offset\"];\n3560 -> 4 [label=\"comment\"];\n3560 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Distinct",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Distinct",
+      "line": 113,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 116,
+          "at": 116,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::Distinct\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4240 [label=\"<f0>Arel::Nodes::Distinct\"];\n\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_DoesNotMatch",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_DoesNotMatch",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Equality",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Equality",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Exists",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Exists",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_GreaterThan",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_GreaterThan",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_GreaterThanOrEqual",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_GreaterThanOrEqual",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Group",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Group",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Grouping",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Grouping",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_In",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_In",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_InfixOperation",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_InfixOperation",
+      "line": 136,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 141,
+          "at": 141,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::InfixOperation\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3840 [label=\"<f0>Arel::Nodes::InfixOperation\"];\n3860 [label=\"<f0>String|<f1>&&\"];\n3880 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3900 [label=\"<f0>Arel::Nodes::Quoted\"];\n5 [label=\"<f0>Integer|<f1>2\"];\n3840 -> 3860 [label=\"operator\"];\n3840 -> 3880 [label=\"left\"];\n3880 -> 3 [label=\"expr\"];\n3840 -> 3900 [label=\"right\"];\n3900 -> 5 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 142,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"operator\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3840 [label=\"<f0>Arel::Nodes::InfixOperation\"];\n3860 [label=\"<f0>String|<f1>&&\"];\n3880 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3900 [label=\"<f0>Arel::Nodes::Quoted\"];\n5 [label=\"<f0>Integer|<f1>2\"];\n3840 -> 3860 [label=\"operator\"];\n3840 -> 3880 [label=\"left\"];\n3880 -> 3 [label=\"expr\"];\n3840 -> 3900 [label=\"right\"];\n3900 -> 5 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 143,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"left\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3840 [label=\"<f0>Arel::Nodes::InfixOperation\"];\n3860 [label=\"<f0>String|<f1>&&\"];\n3880 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3900 [label=\"<f0>Arel::Nodes::Quoted\"];\n5 [label=\"<f0>Integer|<f1>2\"];\n3840 -> 3860 [label=\"operator\"];\n3840 -> 3880 [label=\"left\"];\n3880 -> 3 [label=\"expr\"];\n3840 -> 3900 [label=\"right\"];\n3900 -> 5 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 144,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"right\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3840 [label=\"<f0>Arel::Nodes::InfixOperation\"];\n3860 [label=\"<f0>String|<f1>&&\"];\n3880 [label=\"<f0>Arel::Nodes::Quoted\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3900 [label=\"<f0>Arel::Nodes::Quoted\"];\n5 [label=\"<f0>Integer|<f1>2\"];\n3840 -> 3860 [label=\"operator\"];\n3840 -> 3880 [label=\"left\"];\n3880 -> 3 [label=\"expr\"];\n3840 -> 3900 [label=\"right\"];\n3900 -> 5 [label=\"expr\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_InsertStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_InsertStatement",
+      "line": 223,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 228,
+          "at": 228,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::InsertStatement\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3000 [label=\"<f0>Arel::Nodes::InsertStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3020 [label=\"<f0>Array\"];\n3000 -> 4 [label=\"relation\"];\n3000 -> 3020 [label=\"columns\"];\n3000 -> 4 [label=\"values\"];\n3000 -> 4 [label=\"select\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 229,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"relation\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3000 [label=\"<f0>Arel::Nodes::InsertStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3020 [label=\"<f0>Array\"];\n3000 -> 4 [label=\"relation\"];\n3000 -> 3020 [label=\"columns\"];\n3000 -> 4 [label=\"values\"];\n3000 -> 4 [label=\"select\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 230,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"columns\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3000 [label=\"<f0>Arel::Nodes::InsertStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3020 [label=\"<f0>Array\"];\n3000 -> 4 [label=\"relation\"];\n3000 -> 3020 [label=\"columns\"];\n3000 -> 4 [label=\"values\"];\n3000 -> 4 [label=\"select\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 231,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"values\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3000 [label=\"<f0>Arel::Nodes::InsertStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3020 [label=\"<f0>Array\"];\n3000 -> 4 [label=\"relation\"];\n3000 -> 3020 [label=\"columns\"];\n3000 -> 4 [label=\"values\"];\n3000 -> 4 [label=\"select\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 232,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"select\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3000 [label=\"<f0>Arel::Nodes::InsertStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3020 [label=\"<f0>Array\"];\n3000 -> 4 [label=\"relation\"];\n3000 -> 3020 [label=\"columns\"];\n3000 -> 4 [label=\"values\"];\n3000 -> 4 [label=\"select\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_JoinSource",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_JoinSource",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_LessThan",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_LessThan",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_LessThanOrEqual",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_LessThanOrEqual",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Limit",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Limit",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Matches",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Matches",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Max",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Max",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Min",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Min",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Not",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Not",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_NotEqual",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_NotEqual",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_NotIn",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_NotIn",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_NotRegExp",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_NotRegExp",
+      "line": 159,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 165,
+          "at": 165,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::NotRegexp\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3640 [label=\"<f0>Arel::Nodes::NotRegexp\"];\n3660 [label=\"<f0>Arel::Attributes::Attribute\"];\n3680 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n3740 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n3640 -> 3660 [label=\"left\"];\n3660 -> 3680 [label=\"relation\"];\n3680 -> 3700 [label=\"name\"];\n3660 -> 3720 [label=\"name\"];\n3640 -> 3740 [label=\"right\"];\n3740 -> 3760 [label=\"expr\"];\n3640 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 166,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"left\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3640 [label=\"<f0>Arel::Nodes::NotRegexp\"];\n3660 [label=\"<f0>Arel::Attributes::Attribute\"];\n3680 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n3740 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n3640 -> 3660 [label=\"left\"];\n3660 -> 3680 [label=\"relation\"];\n3680 -> 3700 [label=\"name\"];\n3660 -> 3720 [label=\"name\"];\n3640 -> 3740 [label=\"right\"];\n3740 -> 3760 [label=\"expr\"];\n3640 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 167,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"right\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3640 [label=\"<f0>Arel::Nodes::NotRegexp\"];\n3660 [label=\"<f0>Arel::Attributes::Attribute\"];\n3680 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n3740 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n3640 -> 3660 [label=\"left\"];\n3660 -> 3680 [label=\"relation\"];\n3680 -> 3700 [label=\"name\"];\n3660 -> 3720 [label=\"name\"];\n3640 -> 3740 [label=\"right\"];\n3740 -> 3760 [label=\"expr\"];\n3640 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 168,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"case_sensitive\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3640 [label=\"<f0>Arel::Nodes::NotRegexp\"];\n3660 [label=\"<f0>Arel::Attributes::Attribute\"];\n3680 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n3740 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n3640 -> 3660 [label=\"left\"];\n3660 -> 3680 [label=\"relation\"];\n3680 -> 3700 [label=\"name\"];\n3660 -> 3720 [label=\"name\"];\n3640 -> 3740 [label=\"right\"];\n3740 -> 3760 [label=\"expr\"];\n3640 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Offset",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Offset",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_On",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_On",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Or",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Or",
+      "line": 88,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 91,
+          "at": 91,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Ordering",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Ordering",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_RegExp",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_RegExp",
+      "line": 147,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 153,
+          "at": 153,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::Regexp\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4340 [label=\"<f0>Arel::Nodes::Regexp\"];\n4360 [label=\"<f0>Arel::Attributes::Attribute\"];\n4380 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n4400 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n4340 -> 4360 [label=\"left\"];\n4360 -> 4380 [label=\"relation\"];\n4380 -> 3700 [label=\"name\"];\n4360 -> 3720 [label=\"name\"];\n4340 -> 4400 [label=\"right\"];\n4400 -> 3760 [label=\"expr\"];\n4340 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 154,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"left\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4340 [label=\"<f0>Arel::Nodes::Regexp\"];\n4360 [label=\"<f0>Arel::Attributes::Attribute\"];\n4380 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n4400 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n4340 -> 4360 [label=\"left\"];\n4360 -> 4380 [label=\"relation\"];\n4380 -> 3700 [label=\"name\"];\n4360 -> 3720 [label=\"name\"];\n4340 -> 4400 [label=\"right\"];\n4400 -> 3760 [label=\"expr\"];\n4340 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 155,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"right\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4340 [label=\"<f0>Arel::Nodes::Regexp\"];\n4360 [label=\"<f0>Arel::Attributes::Attribute\"];\n4380 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n4400 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n4340 -> 4360 [label=\"left\"];\n4360 -> 4380 [label=\"relation\"];\n4380 -> 3700 [label=\"name\"];\n4360 -> 3720 [label=\"name\"];\n4340 -> 4400 [label=\"right\"];\n4400 -> 3760 [label=\"expr\"];\n4340 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 156,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"case_sensitive\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n4340 [label=\"<f0>Arel::Nodes::Regexp\"];\n4360 [label=\"<f0>Arel::Attributes::Attribute\"];\n4380 [label=\"<f0>Arel::Table\"];\n3700 [label=\"<f0>String|<f1>users\"];\n3720 [label=\"<f0>String|<f1>name\"];\n4400 [label=\"<f0>Arel::Nodes::Quoted\"];\n3760 [label=\"<f0>String|<f1>foo%\"];\n20 [label=\"<f0>TrueClass|<f1>true\"];\n4340 -> 4360 [label=\"left\"];\n4360 -> 4380 [label=\"relation\"];\n4380 -> 3700 [label=\"name\"];\n4360 -> 3720 [label=\"name\"];\n4340 -> 4400 [label=\"right\"];\n4400 -> 3760 [label=\"expr\"];\n4340 -> 20 [label=\"case_sensitive\"];\n}",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_SelectCore",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_SelectCore",
+      "line": 192,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 197,
+          "at": 197,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::SelectCore\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 198,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"source\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 199,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"projections\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 200,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"wheres\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 201,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"windows\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 202,
+          "occurrence": 4,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"groups\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 203,
+          "occurrence": 5,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"comment\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 204,
+          "occurrence": 6,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"havings\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 205,
+          "occurrence": 7,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"set_quantifier\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 206,
+          "occurrence": 8,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"optimizer_hints\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2580 [label=\"<f0>Arel::Nodes::SelectCore\"];\n2600 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2620 [label=\"<f0>Array\"];\n2640 [label=\"<f0>Array\"];\n2660 [label=\"<f0>Array\"];\n2680 [label=\"<f0>Array\"];\n2700 [label=\"<f0>Array\"];\n2720 [label=\"<f0>Array\"];\n2580 -> 2600 [label=\"source\"];\n2600 -> 4 [label=\"left\"];\n2600 -> 2620 [label=\"right\"];\n2580 -> 2640 [label=\"projections\"];\n2580 -> 2660 [label=\"wheres\"];\n2580 -> 2680 [label=\"windows\"];\n2580 -> 2700 [label=\"groups\"];\n2580 -> 4 [label=\"comment\"];\n2580 -> 2720 [label=\"havings\"];\n2580 -> 4 [label=\"set_quantifier\"];\n2580 -> 4 [label=\"optimizer_hints\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_SelectStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_SelectStatement",
+      "line": 209,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 214,
+          "at": 214,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::SelectStatement\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 215,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"cores\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 216,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"limit\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 217,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"orders\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 218,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"offset\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 219,
+          "occurrence": 4,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"lock\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 220,
+          "occurrence": 5,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"with\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3180 [label=\"<f0>Arel::Nodes::SelectStatement\"];\n3200 [label=\"<f0>Array\"];\n3220 [label=\"<f0>Arel::Nodes::SelectCore\"];\n3240 [label=\"<f0>Arel::Nodes::JoinSource\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n3260 [label=\"<f0>Array\"];\n3280 [label=\"<f0>Array\"];\n3300 [label=\"<f0>Array\"];\n3320 [label=\"<f0>Array\"];\n3340 [label=\"<f0>Array\"];\n3360 [label=\"<f0>Array\"];\n3380 [label=\"<f0>Array\"];\n3180 -> 3200 [label=\"cores\"];\n3200 -> 3220 [label=\"0\"];\n3220 -> 3240 [label=\"source\"];\n3240 -> 4 [label=\"left\"];\n3240 -> 3260 [label=\"right\"];\n3220 -> 3280 [label=\"projections\"];\n3220 -> 3300 [label=\"wheres\"];\n3220 -> 3320 [label=\"windows\"];\n3220 -> 3340 [label=\"groups\"];\n3220 -> 4 [label=\"comment\"];\n3220 -> 3360 [label=\"havings\"];\n3220 -> 4 [label=\"set_quantifier\"];\n3220 -> 4 [label=\"optimizer_hints\"];\n3180 -> 4 [label=\"limit\"];\n3180 -> 3380 [label=\"orders\"];\n3180 -> 4 [label=\"offset\"];\n3180 -> 4 [label=\"lock\"];\n3180 -> 4 [label=\"with\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Sum",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Sum",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 28,
+          "at": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_TableAlias",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_TableAlias",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_UnaryOperation",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_UnaryOperation",
+      "line": 171,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 176,
+          "at": 176,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::UnaryOperation\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3620 [label=\"<f0>Arel::Nodes::UnaryOperation\"];\n908 [label=\"<f0>Symbol|<f1>-\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3620 -> 908 [label=\"operator\"];\n3620 -> 3 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 177,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"operator\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3620 [label=\"<f0>Arel::Nodes::UnaryOperation\"];\n908 [label=\"<f0>Symbol|<f1>-\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3620 -> 908 [label=\"operator\"];\n3620 -> 3 [label=\"expr\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 178,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"expr\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3620 [label=\"<f0>Arel::Nodes::UnaryOperation\"];\n908 [label=\"<f0>Symbol|<f1>-\"];\n3 [label=\"<f0>Integer|<f1>1\"];\n3620 -> 908 [label=\"operator\"];\n3620 -> 3 [label=\"expr\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_UnqualifiedColumn",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_UnqualifiedColumn",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_UpdateStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_UpdateStatement",
+      "line": 235,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 240,
+          "at": 240,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::UpdateStatement\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 241,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"relation\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 242,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"wheres\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 243,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"values\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 244,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"orders\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 245,
+          "occurrence": 4,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"limit\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 246,
+          "occurrence": 5,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"offset\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 247,
+          "occurrence": 6,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"key\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n2840 [label=\"<f0>Arel::Nodes::UpdateStatement\"];\n4 [label=\"<f0>NilClass|<f1>\"];\n2860 [label=\"<f0>Array\"];\n2880 [label=\"<f0>Array\"];\n2900 [label=\"<f0>Array\"];\n2840 -> 4 [label=\"relation\"];\n2840 -> 2860 [label=\"wheres\"];\n2840 -> 2880 [label=\"values\"];\n2840 -> 2900 [label=\"orders\"];\n2840 -> 4 [label=\"limit\"];\n2840 -> 4 [label=\"offset\"];\n2840 -> 4 [label=\"comment\"];\n2840 -> 4 [label=\"key\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_ValuesList",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_ValuesList",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 53,
+          "at": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_With",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_With",
+      "line": 181,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 186,
+          "at": 186,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "[label=\"<f0>Arel::Nodes::With\"]",
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3420 [label=\"<f0>Arel::Nodes::With\"];\n3440 [label=\"<f0>String|<f1>query1\"];\n3460 [label=\"<f0>String|<f1>query2\"];\n3480 [label=\"<f0>String|<f1>query3\"];\n3420 -> 3440 [label=\"0\"];\n3420 -> 3460 [label=\"1\"];\n3420 -> 3480 [label=\"2\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 187,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"0\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3420 [label=\"<f0>Arel::Nodes::With\"];\n3440 [label=\"<f0>String|<f1>query1\"];\n3460 [label=\"<f0>String|<f1>query2\"];\n3480 [label=\"<f0>String|<f1>query3\"];\n3420 -> 3440 [label=\"0\"];\n3420 -> 3460 [label=\"1\"];\n3420 -> 3480 [label=\"2\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 188,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"1\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3420 [label=\"<f0>Arel::Nodes::With\"];\n3440 [label=\"<f0>String|<f1>query1\"];\n3460 [label=\"<f0>String|<f1>query2\"];\n3480 [label=\"<f0>String|<f1>query3\"];\n3420 -> 3440 [label=\"0\"];\n3420 -> 3460 [label=\"1\"];\n3420 -> 3480 [label=\"2\"];\n}",
+          "passed": true
+        },
+        {
+          "line": 14,
+          "at": 189,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "->.*label=\"2\"",
+            "options": 0
+          },
+          "value": "digraph \"Arel\" {\nnode [width=0.375,height=0.25,shape=record];\n3420 [label=\"<f0>Arel::Nodes::With\"];\n3440 [label=\"<f0>String|<f1>query1\"];\n3460 [label=\"<f0>String|<f1>query2\"];\n3480 [label=\"<f0>String|<f1>query3\"];\n3420 -> 3440 [label=\"0\"];\n3420 -> 3460 [label=\"1\"];\n3420 -> 3480 [label=\"2\"];\n}",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_named_function",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_named_function",
+      "line": 32,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 35,
+          "at": 35,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

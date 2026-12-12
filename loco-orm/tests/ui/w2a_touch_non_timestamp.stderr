@@ -1,0 +1,65 @@
+error[E0277]: the trait bound `std::string::String: loco_orm::write::Stamped` is not satisfied
+  --> tests/ui/w2a_touch_non_timestamp.rs:11:10
+   |
+11 |     post.touch_columns(Post::title, db).await
+   |          ^^^^^^^^^^^^^ the trait `loco_orm::write::Stamped` is not implemented for `std::string::String`
+   |
+help: the following other types implement trait `loco_orm::write::Stamped`
+  --> src/write.rs
+   |
+   | impl Stamped for Timestamp {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `chrono::datetime::DateTime<chrono::offset::utc::Utc>`
+   | impl Stamped for crate::types::NaiveDateTime {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
+   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
+note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
+  --> src/model.rs
+   |
+   |         C: crate::write::StampColumns<Self> + Send,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns::{anon_assoc#0}`
+
+error[E0277]: the trait bound `std::string::String: loco_orm::write::Stamped` is not satisfied
+  --> tests/ui/w2a_touch_non_timestamp.rs:11:5
+   |
+11 |     post.touch_columns(Post::title, db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::write::Stamped` is not implemented for `std::string::String`
+   |
+help: the following other types implement trait `loco_orm::write::Stamped`
+  --> src/write.rs
+   |
+   | impl Stamped for Timestamp {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `chrono::datetime::DateTime<chrono::offset::utc::Utc>`
+   | impl Stamped for crate::types::NaiveDateTime {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
+   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
+note: required by a bound in `touch_columns`
+  --> src/model.rs
+   |
+   |     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+   |        ------------- required by a bound in this associated function
+...
+   |         C: crate::write::StampColumns<Self> + Send,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
+
+error[E0277]: the trait bound `std::string::String: loco_orm::write::Stamped` is not satisfied
+  --> tests/ui/w2a_touch_non_timestamp.rs:11:41
+   |
+11 |     post.touch_columns(Post::title, db).await
+   |                                         ^^^^^ the trait `loco_orm::write::Stamped` is not implemented for `std::string::String`
+   |
+help: the following other types implement trait `loco_orm::write::Stamped`
+  --> src/write.rs
+   |
+   | impl Stamped for Timestamp {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `chrono::datetime::DateTime<chrono::offset::utc::Utc>`
+   | impl Stamped for crate::types::NaiveDateTime {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
+   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
+note: required by a bound in `touch_columns`
+  --> src/model.rs
+   |
+   |     fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+   |        ------------- required by a bound in this associated function
+...
+   |         C: crate::write::StampColumns<Self> + Send,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`

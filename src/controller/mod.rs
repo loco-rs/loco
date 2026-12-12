@@ -65,6 +65,7 @@
 //! }
 //! ```
 
+pub(crate) use app_routes::scope_requests;
 pub use app_routes::{AppRoutes, ListRoutes};
 use axum::{
     extract::FromRequest,
@@ -72,12 +73,13 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use colored::Colorize;
+pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 use serde::Serialize;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 use crate::model::ModelError;
-use crate::{errors::Error, Result};
+use crate::{config::ValidationResponse, errors::Error, Result};
 
 mod app_routes;
 mod backtrace;
@@ -86,7 +88,9 @@ pub mod extractor;
 pub mod format;
 pub mod middleware;
 pub mod monitoring;
+pub(crate) mod route_table;
 mod routes;
+pub(crate) mod scope;
 pub mod turbo;
 pub mod views;
 
@@ -170,6 +174,59 @@ impl ErrorDetail {
     }
 }
 
+/// What an error response is, attached to it as a response extension by
+/// `IntoResponse for Error`.
+///
+/// The body stays JSON; this lets middleware see that a response is an error
+/// and answer it differently without parsing the body. The
+/// [`error_pages`](middleware::error_pages) middleware reads it to render
+/// `views/errors/<status>.html` for a browser; an app's own middleware can
+/// read it the same way:
+///
+/// ```rust
+/// use loco_rs::controller::ErrorInfo;
+/// # fn f(res: &axum::response::Response) {
+/// if let Some(info) = res.extensions().get::<ErrorInfo>() {
+///     tracing::info!(code = %info.code, "answered with an error");
+/// }
+/// # }
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ErrorInfo {
+    /// The response status.
+    pub status: StatusCode,
+    /// The `"error"` field of the body (`"not_found"`, `"conflict"`, ...),
+    /// or the canonical code of the status when the body has none.
+    pub code: String,
+    /// The `"description"` field of the body, if any.
+    pub description: Option<String>,
+}
+
+impl ErrorInfo {
+    /// The info for a bare status with no body to describe it, such as the
+    /// router's own empty `404`/`405`.
+    #[must_use]
+    pub fn from_status(status: StatusCode) -> Self {
+        Self {
+            status,
+            code: crate::errors::canonical_code(status).to_string(),
+            description: None,
+        }
+    }
+
+    fn from_detail(status: StatusCode, detail: &ErrorDetail) -> Self {
+        Self {
+            status,
+            code: detail
+                .error
+                .clone()
+                .unwrap_or_else(|| crate::errors::canonical_code(status).to_string()),
+            description: detail.description.clone(),
+        }
+    }
+}
+
 #[derive(Debug, FromRequest)]
 #[from_request(via(axum::Json), rejection(Error))]
 pub struct Json<T>(pub T);
@@ -183,17 +240,77 @@ impl<T: Serialize> IntoResponse for Json<T> {
 /// Build the `(StatusCode, ErrorDetail)` pair for a validation error, shared
 /// by [`Error::Validation`] and <code>[Error::Model]([ModelError::Validation])</code>
 /// so both report the same shape.
+///
+/// The shape follows `errors.validation_response` of the app serving the
+/// request (see [`crate::config::ValidationResponse`]); outside a request it
+/// is the legacy one.
 fn validation_error_response(
     errors: &crate::validation::ModelValidationErrors,
 ) -> (StatusCode, ErrorDetail) {
-    (
-        StatusCode::BAD_REQUEST,
-        ErrorDetail {
-            error: None,
-            description: None,
-            errors: Some(serde_json::to_value(&errors.errors).unwrap_or_default()),
-        },
-    )
+    match scope::validation_response() {
+        ValidationResponse::Legacy => (
+            StatusCode::BAD_REQUEST,
+            ErrorDetail {
+                error: None,
+                description: None,
+                errors: Some(serde_json::to_value(&errors.errors).unwrap_or_default()),
+            },
+        ),
+        ValidationResponse::UnprocessableEntity => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorDetail {
+                error: Some("unprocessable_entity".to_string()),
+                description: Some("Validation failed".to_string()),
+                errors: Some(serde_json::to_value(errors.messages()).unwrap_or_default()),
+            },
+        ),
+    }
+}
+
+/// The response for a loco-orm error (SPEC §8): the rows the caller asked for that
+/// are not there are `404`, a unique violation or a stale write `409`, a refused
+/// write or a failed validation `422` (validation follows `errors.validation_response`,
+/// like every other validation failure), and anything else a generic `500`.
+#[cfg(loco_orm_db)]
+fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
+    use loco_orm::Error as E;
+    match err {
+        E::NotFound { .. } => (
+            StatusCode::NOT_FOUND,
+            ErrorDetail::new("not_found", "Resource was not found"),
+        ),
+        E::Validation(errors) => {
+            validation_error_response(&crate::validation::ModelValidationErrors::from(errors))
+        }
+        E::UniqueViolation(_) => (
+            StatusCode::CONFLICT,
+            ErrorDetail::new("conflict", "Resource already exists"),
+        ),
+        E::Stale { .. } => (
+            StatusCode::CONFLICT,
+            ErrorDetail::new("stale", "Resource was changed by someone else"),
+        ),
+        E::Aborted { .. } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorDetail::new("aborted", "The change was refused"),
+        ),
+        _ => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorDetail::new("internal_server_error", "Internal Server Error"),
+        ),
+    }
+}
+
+/// The `Display` of every `source()` below `err`, outermost first, joined
+/// with `": "`; `None` when it has no source.
+fn source_chain(err: &dyn std::error::Error) -> Option<String> {
+    let mut causes = Vec::new();
+    let mut next = err.source();
+    while let Some(cause) = next {
+        causes.push(cause.to_string());
+        next = cause.source();
+    }
+    (!causes.is_empty()).then(|| causes.join(": "))
 }
 
 impl IntoResponse for Error {
@@ -209,6 +326,19 @@ impl IntoResponse for Error {
                 error.msg = %inner,
                 error.details = ?inner,
                 "controller_error"
+                );
+            }
+            // An app's `HttpError` usually wraps the real failure (`#[from]
+            // DbErr`); its `Display` is only the outer message, so the
+            // chain of sources goes in a field of its own.
+            Self::Http(inner) => {
+                let err: &dyn std::error::Error = inner.as_ref();
+                let causes = source_chain(err);
+                tracing::error!(
+                    error.msg = %err,
+                    error.details = ?err,
+                    error.causes = causes.as_deref(),
+                    "controller_error"
                 );
             }
             err => {
@@ -236,6 +366,16 @@ impl IntoResponse for Error {
                 )
             }
             Self::CustomError(status_code, data) => (status_code, data),
+            // Logged above at `error!` like every error, with its source
+            // chain in `error.causes`.
+            Self::Http(err) => (
+                err.status(),
+                ErrorDetail {
+                    error: Some(err.code().to_string()),
+                    description: crate::errors::HttpError::description(err.as_ref()),
+                    errors: None,
+                },
+            ),
             Self::WithBacktrace { inner, backtrace } => {
                 println!("\n{}", inner.to_string().red().underline());
                 backtrace::print_backtrace(&backtrace).unwrap();
@@ -259,12 +399,12 @@ impl IntoResponse for Error {
 
             Self::Validation(ref errors) => validation_error_response(errors),
 
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             Self::Model(ModelError::EntityNotFound) => (
                 StatusCode::NOT_FOUND,
                 ErrorDetail::new("not_found", "Resource was not found"),
             ),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             Self::Model(ModelError::EntityAlreadyExists) => (
                 StatusCode::CONFLICT,
                 ErrorDetail::new("conflict", "Resource already exists"),
@@ -274,7 +414,7 @@ impl IntoResponse for Error {
                 StatusCode::BAD_REQUEST,
                 ErrorDetail::new("tenant_mismatch", "Model belongs to a different tenant"),
             ),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             Self::Model(ModelError::Validation(ref errors)) => validation_error_response(errors),
 
             // --- Internal / infrastructure errors: deliberately no `_` arm.
@@ -298,6 +438,7 @@ impl IntoResponse for Error {
             | Self::JSON(_)
             | Self::YAMLFile(_, _)
             | Self::YAML(_)
+            | Self::MissingEnvVars { .. }
             | Self::Worker(_)
             | Self::IO(_)
             | Self::InvalidHeaderValue(_)
@@ -323,6 +464,11 @@ impl IntoResponse for Error {
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
 
+            #[cfg(loco_orm_db)]
+            Self::Orm(ref err) => orm_error_response(err),
+            #[cfg(loco_orm_db)]
+            Self::Model(ModelError::Orm(ref err)) => orm_error_response(err),
+
             // Other `ModelError` variants are internal/infrastructure errors
             // (DB, generic `Any`, free-form `Message`, and, when `auth`
             // is enabled, `Jwt`) and are collapsed to 500 like their
@@ -332,7 +478,12 @@ impl IntoResponse for Error {
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
-            #[cfg(all(feature = "with-db", feature = "auth"))]
+            #[cfg(loco_orm_db)]
+            Self::Model(ModelError::Any(_) | ModelError::Message(_)) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorDetail::new("internal_server_error", "Internal Server Error"),
+            ),
+            #[cfg(all(loco_any_db, feature = "auth"))]
             Self::Model(ModelError::Jwt(_)) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
@@ -357,7 +508,11 @@ impl IntoResponse for Error {
             ),
         };
 
-        (public_facing_error.0, Json(public_facing_error.1)).into_response()
+        let (status, detail) = public_facing_error;
+        let info = ErrorInfo::from_detail(status, &detail);
+        let mut response = (status, Json(detail)).into_response();
+        response.extensions_mut().insert(info);
+        response
     }
 }
 
@@ -378,7 +533,7 @@ mod tests {
         (status, json)
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     #[tokio::test]
     async fn model_entity_not_found_maps_to_404() {
         let (status, json) = response_json(Error::Model(ModelError::EntityNotFound)).await;
@@ -525,5 +680,226 @@ mod tests {
                 "description": "x"
             })
         );
+    }
+
+    /// The JSON body and status of every variant that has its own mapping,
+    /// as they were before `Error::Http` and `ErrorInfo` were added. The
+    /// JSON a client gets must never change with them.
+    #[tokio::test]
+    async fn json_error_bodies_unchanged() {
+        let internal = serde_json::json!({
+            "error": "internal_server_error",
+            "description": "Internal Server Error"
+        });
+        #[allow(unused_mut)]
+        let mut cases: Vec<(Error, StatusCode, serde_json::Value)> = vec![
+            (
+                Error::NotFound,
+                StatusCode::NOT_FOUND,
+                serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
+            ),
+            (
+                Error::Unauthorized("secret reason".to_string()),
+                StatusCode::UNAUTHORIZED,
+                serde_json::json!({
+                    "error": "unauthorized",
+                    "description": "You do not have permission to access this resource"
+                }),
+            ),
+            (
+                Error::BadRequest("x".to_string()),
+                StatusCode::BAD_REQUEST,
+                serde_json::json!({"error": "Bad Request", "description": "x"}),
+            ),
+            (
+                Error::CustomError(StatusCode::IM_A_TEAPOT, ErrorDetail::new("teapot", "short")),
+                StatusCode::IM_A_TEAPOT,
+                serde_json::json!({"error": "teapot", "description": "short"}),
+            ),
+            (
+                Error::CustomError(StatusCode::GONE, ErrorDetail::with_reason("gone")),
+                StatusCode::GONE,
+                serde_json::json!({"error": "gone"}),
+            ),
+            (
+                Error::Validation(crate::validation::ModelValidationErrors {
+                    errors: std::collections::BTreeMap::new(),
+                }),
+                StatusCode::BAD_REQUEST,
+                serde_json::json!({"errors": {}}),
+            ),
+            (
+                Error::Message("boom".to_string()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::InternalServerError,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::IO(std::io::Error::other("disk")),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::TaskNotFound("t".to_string()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::Any("x".into()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::NotFound.bt(),
+                StatusCode::NOT_FOUND,
+                serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
+            ),
+        ];
+        #[cfg(feature = "with-db")]
+        cases.extend([
+            (
+                Error::Model(ModelError::EntityNotFound),
+                StatusCode::NOT_FOUND,
+                serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
+            ),
+            (
+                Error::Model(ModelError::EntityAlreadyExists),
+                StatusCode::CONFLICT,
+                serde_json::json!({"error": "conflict", "description": "Resource already exists"}),
+            ),
+            (
+                Error::DB(sea_orm::DbErr::Custom("db".to_string())),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+        ]);
+
+        for (err, status, body) in cases {
+            let label = format!("{err:?}");
+            let (got_status, got_body) = response_json(err).await;
+            assert_eq!(got_status, status, "{label}");
+            assert_eq!(got_body, body, "{label}");
+        }
+    }
+
+    #[derive(Debug, thiserror::Error)]
+    enum OrderError {
+        #[error("order {0} already shipped")]
+        Shipped(i32),
+        #[error("ledger at 10.0.0.7 refused")]
+        Ledger,
+    }
+
+    impl crate::errors::HttpError for OrderError {
+        fn status(&self) -> StatusCode {
+            match self {
+                Self::Shipped(_) => StatusCode::CONFLICT,
+                Self::Ledger => StatusCode::BAD_GATEWAY,
+            }
+        }
+
+        fn code(&self) -> &str {
+            match self {
+                Self::Shipped(_) => "order_shipped",
+                Self::Ledger => "ledger_unavailable",
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn http_error_maps_status_and_code() {
+        let (status, json) = response_json(OrderError::Shipped(7).into()).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "error": "order_shipped",
+                "description": "order 7 already shipped"
+            })
+        );
+
+        // A 5xx keeps its code but not its text.
+        let (status, json) = response_json(OrderError::Ledger.into()).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert_eq!(json, serde_json::json!({ "error": "ledger_unavailable" }));
+    }
+
+    #[tokio::test]
+    async fn every_error_response_carries_error_info() {
+        let cases = [
+            (
+                Error::NotFound,
+                ErrorInfo {
+                    status: StatusCode::NOT_FOUND,
+                    code: "not_found".to_string(),
+                    description: Some("Resource was not found".to_string()),
+                },
+            ),
+            (
+                Error::Message("boom".to_string()),
+                ErrorInfo {
+                    status: StatusCode::INTERNAL_SERVER_ERROR,
+                    code: "internal_server_error".to_string(),
+                    description: Some("Internal Server Error".to_string()),
+                },
+            ),
+            (
+                Error::Validation(crate::validation::ModelValidationErrors {
+                    errors: std::collections::BTreeMap::new(),
+                }),
+                ErrorInfo::from_status(StatusCode::BAD_REQUEST),
+            ),
+            (
+                OrderError::Shipped(1).into(),
+                ErrorInfo {
+                    status: StatusCode::CONFLICT,
+                    code: "order_shipped".to_string(),
+                    description: Some("order 1 already shipped".to_string()),
+                },
+            ),
+            (
+                OrderError::Ledger.into(),
+                ErrorInfo {
+                    status: StatusCode::BAD_GATEWAY,
+                    code: "ledger_unavailable".to_string(),
+                    description: None,
+                },
+            ),
+            (
+                Error::NotFound.bt(),
+                ErrorInfo {
+                    status: StatusCode::NOT_FOUND,
+                    code: "not_found".to_string(),
+                    description: Some("Resource was not found".to_string()),
+                },
+            ),
+        ];
+        for (err, expected) in cases {
+            let response = err.into_response();
+            assert_eq!(response.extensions().get::<ErrorInfo>(), Some(&expected));
+        }
+    }
+
+    #[test]
+    fn source_chain_lists_every_cause() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("disk full")]
+        struct Disk;
+        #[derive(Debug, thiserror::Error)]
+        #[error("write failed")]
+        struct Write(#[source] Disk);
+        #[derive(Debug, thiserror::Error)]
+        #[error("order not saved")]
+        struct Order(#[source] Write);
+
+        assert_eq!(
+            source_chain(&Order(Write(Disk))).as_deref(),
+            Some("write failed: disk full")
+        );
+        assert_eq!(source_chain(&Disk), None);
     }
 }

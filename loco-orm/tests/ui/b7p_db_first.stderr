@@ -1,0 +1,18 @@
+error[E0308]: arguments to this method are incorrect
+  --> tests/ui/b7p_db_first.rs:18:33
+   |
+18 |     author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
+   |                                 ^^^^^^^^^^ --  ------------------ expected `&_`, found `loco_orm::Dependent`
+   |                                            |
+   |                                            expected `loco_orm::Dependent`, found `&loco_orm::Db`
+   |
+note: method defined here
+  --> src/write/assoc.rs
+   |
+   |     pub async fn delete_all<E>(&self, how: Dependent, db: &E) -> Result<u64>
+   |                  ^^^^^^^^^^
+help: swap these arguments
+   |
+18 -     author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
+18 +     author.assoc(Author::books).delete_all(Dependent::Nullify, db).await?;
+   |

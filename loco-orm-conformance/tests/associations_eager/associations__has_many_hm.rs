@@ -1,0 +1,1626 @@
+//! `associations/has_many_associations_test.rb`: the rows of unit HM (D201).
+//!
+//! `has_many :all_bulbs, -> { unscope(where: :name) }` is a relation `scope` whose `unscope`
+//! acts on the default scope under it (D201); `includes` is `.with(..)` (D61); `post.comments`
+//! is `post.related(..)`. A relation read whose statement Rails writes with the scope before
+//! the owner key (`WHERE bulbs.name = ? AND bulbs.car_id = ?`) is checked by value (D195 note
+//! on term order).
+use crate::common::relation;
+use loco_orm::has_inverse;
+use loco_orm::sql::sum;
+use loco_orm::validate::{Valid, ValidationContext};
+use loco_orm_conformance::ar::ab::CountedTaggedPost;
+use loco_orm_conformance::ar::assoc::cw::{CwBulb, CwCar};
+use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
+use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
+use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
+use loco_orm_conformance::ar::assoc::mg::{MgDeveloper, MgFirm};
+use loco_orm_conformance::ar::assoc::nq::NqPost;
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
+use loco_orm_conformance::ar::assoc::AsRails;
+use loco_orm_conformance::ar::au::{
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm,
+    AuTire,
+};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
+use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
+use loco_orm_conformance::ar::rr::{ReadonlyP, RrAuthor};
+use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
+use loco_orm_conformance::ar::vi::{
+    ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext,
+};
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::c::Comment as SComment;
+use loco_orm_conformance::schema::e::Essay;
+use loco_orm_conformance::sql::Sql;
+use std::sync::atomic::Ordering;
+
+/// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
+/// fixture file here, and `essays` (loaded by an earlier test class in the Rails run).
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "categories",
+    "companies",
+    "developers",
+    "projects",
+    "developers_projects",
+    "topics",
+    "authors",
+    "author_addresses",
+    "comments",
+    "posts",
+    "readers",
+    "taggings",
+    "cars",
+    "tags",
+    "categorizations",
+    "zines",
+    "interests",
+    "humans",
+    "essays",
+    "people",
+];
+
+/// `Car.create!` and its two bulbs `Bulb.create! name: "defaulty", car: car` / `name: other`.
+///
+/// The harness resets every integer key's sequence per test (`RESET_SEQUENCES`), `"ID"` of
+/// `bulbs` included. Rails' recorder did not reset it, and the recorded keys of one test are
+/// stable (`ID: 18`, not volatile), so that test seeds the sequence where the recorder had it.
+async fn car_with_bulbs(tx: &Transaction<'_>, other: &str) -> (HmCar, HmBulb, HmBulb) {
+    car_with_bulbs_from(tx, other, None).await
+}
+
+async fn car_with_bulbs_from(
+    tx: &Transaction<'_>,
+    other: &str,
+    pg_first: Option<i64>,
+) -> (HmCar, HmBulb, HmBulb) {
+    let on_postgres = loco_orm_conformance::oracle::Dialect::current()
+        == loco_orm_conformance::oracle::Dialect::Postgres;
+    if let (Some(first), true) = (pg_first, on_postgres) {
+        loco_orm::raw::execute(&format!(
+            "SELECT setval(pg_get_serial_sequence('bulbs', 'ID'), {first}, false)"
+        ))
+        .run(tx)
+        .await
+        .unwrap();
+    }
+    let car = HmCar::new().create(tx).await.unwrap();
+    let bulb1 = HmBulb::new()
+        .car_id(car.id)
+        .name("defaulty")
+        .create(tx)
+        .await
+        .unwrap();
+    let bulb2 = HmBulb::new()
+        .car_id(car.id)
+        .name(other)
+        .create(tx)
+        .await
+        .unwrap();
+    (car, bulb1, bulb2)
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_custom_primary_key() {
+    // `Author#essays` is `has_many :essays, primary_key: :name, as: :writer`: `essays.writer_id`
+    // is the author's name, and the `writer_type` test is the relation's own filter.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HmAuthor::query()
+        .filter(HmAuthor::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let essays = david
+        .related(HmAuthor::essays)
+        .order_by(Essay::id)
+        .all(&tx)
+        .await;
+    check("L88", &relation("Essay", &essays));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_ignores_include_option() {
+    // `readers_with_person_ids` of `has_many :readers_with_person, -> { includes(:person) }`:
+    // the include is a `.with(..)`, which the id read never carries.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = F1Post::query()
+        .filter(F1Post::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let ids = welcome
+        .related(F1Post::readers)
+        .order_by(F1Reader::id)
+        .ids(&tx)
+        .await
+        .map(|ids| ids.iter().map(|id| *id.get()).collect::<Vec<_>>());
+    check("L2184", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys(
+) {
+    let cx = Cx::new(&["speedometers", "minivans"]).await;
+    let tx = cx.tx().await;
+    let speedometer = HSpeedometer::new()
+        .speedometer_id("4")
+        .create(&tx)
+        .await
+        .unwrap();
+    speedometer
+        .related(HSpeedometer::minivans)
+        .create(
+            HMinivan::new()
+                .minivan_id("a-van-red")
+                .name("a van")
+                .color("red"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let vans = speedometer
+        .related(HSpeedometer::minivans)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2841", &vans.len());
+    let again = HSpeedometer::find("4".to_owned(), &tx).await.unwrap();
+    let vans = again
+        .related(HSpeedometer::minivans)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2842", &vans.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_can_unscope_the_default_scope_of_the_associated_model(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs_from(&tx, "other", Some(18)).await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2850", &relation("Bulb", &bulbs));
+    let all = car
+        .related(HmCar::all_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2851", &all);
+    let included = HmCar::query()
+        .with(HmCar::all_bulbs)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2852", &sorted(included.all_bulbs()));
+    let eager = HmCar::query()
+        .eager_load(HmCar::all_bulbs)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2853", &sorted(eager.all_bulbs()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_can_unscope_and_where_the_default_scope_of_the_associated_model(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2861", &relation("Bulb", &bulbs));
+    let other = car
+        .related(HmCar::other_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2862", &relation("Bulb", &other));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_can_rewhere_the_default_scope_of_the_associated_model(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old").await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2870", &relation("Bulb", &bulbs));
+    let old = car
+        .related(HmCar::old_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2871", &relation("Bulb", &old));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_unscopes_the_default_scope_of_associated_model_when_used_with_include(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let included = HmCar::query()
+        .with(HmCar::all_bulbs2)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2879", &sorted(included.all_bulbs2()));
+    let eager = HmCar::query()
+        .eager_load(HmCar::all_bulbs2)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2880", &sorted(eager.all_bulbs2()));
+}
+
+/// `.sort_by(&:id)`.
+fn sorted(bulbs: &[HmBulb]) -> Vec<HmBulb> {
+    let mut bulbs = bulbs.to_vec();
+    bulbs.sort_by_key(|b| *b.id.get());
+    bulbs
+}
+
+/// `post.reload.comments_count` (the counter column `legacy_comments_count`).
+async fn counted(tx: &Transaction<'_>, id: Id<HmPost>) -> i32 {
+    HmPost::find(id, tx)
+        .await
+        .unwrap()
+        .legacy_comments_count
+        .unwrap()
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1522", &has_inverse(HmPost::comments));
+    let posts = HmPost::query()
+        .order_by(HmPost::id)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (post1, post2) = (&posts[0], &posts[1]);
+
+    let first = post1
+        .related(HmPost::comments)
+        .order_by(HmComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    first.change().post_id(post2.id).update(&tx).await.unwrap();
+    check("L1531", &counted(&tx, post1.id).await);
+    check("L1532", &counted(&tx, post2.id).await);
+
+    let back = post2
+        .related(HmPost::comments)
+        .order_by(HmComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    back.change().post_id(post1.id).update(&tx).await.unwrap();
+    check("L1535", &counted(&tx, post1.id).await);
+    check("L1536", &counted(&tx, post2.id).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_three_levels_of_dependence() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic#author_email_address` defaults to `test@test.com` (`topic.rb`).
+    let new = |title: &str| {
+        HmTopic::new()
+            .title(title)
+            .author_email_address(TOPIC_EMAIL)
+            .written_on(topic_written_on())
+    };
+    let topic = new("neat and simple").create(&tx).await.unwrap();
+    let reply = topic
+        .assoc(HmTopic::replies)
+        .create(
+            new("neat and simple")
+                .content("still digging it")
+                .type_("Reply"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    reply
+        .assoc(HmTopic::replies)
+        .create(
+            new("neat and simple")
+                .content("ain't complaining")
+                .type_("Reply"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    // The topic as Rails holds it after the counter cache moved `replies_count`.
+    let stored = HmTopic::find(topic.id, &tx).await.unwrap();
+    let destroyed = stored.clone().delete(&tx).await.map(|()| stored);
+    check("L1934", &destroyed);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HmFirm::query()
+        .filter(HmFirm::type_.eq("Firm"))
+        .order_by(HmFirm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let clients = firm.related(HmFirm::clients).all(&tx).await.unwrap();
+    check("L1940", &clients.len());
+    // `clients.last.instance_eval { def overwrite_to_raise() raise "Trigger rollback" end }`
+    RAISING_CLIENT.store(*clients.last().unwrap().id.get(), Ordering::SeqCst);
+    // `firm.destroy rescue "do nothing"`: the destroy of the last client raises, and the
+    // deletes of the first two go back with the owner's.
+    let destroyed = firm.clone().delete(&tx).await;
+    RAISING_CLIENT.store(0, Ordering::SeqCst);
+    let failure = destroyed.unwrap_err();
+    if !matches!(
+        failure,
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        } | Error::NotDestroyed { .. }
+    ) {
+        panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
+    }
+    let left = HmClient::query()
+        .filter(HmClient::firm_id.eq(firm.id))
+        .filter(HmClient::type_.eq("Client"))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1945", &left.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_default_select() {
+    // `posts(:welcome).comments.first.attributes.keys.sort`: a record read through the
+    // relation carries every column of the table.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = HmWelcomePost::query()
+        .filter(HmWelcomePost::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first = welcome
+        .related(HmWelcomePost::comments)
+        .order_by(SComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut keys: Vec<String> = loco_orm_conformance::ser::record(&first)["attributes"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    keys.sort();
+    check("L1002", &keys);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_all_with_include_and_conditions() {
+    // `Developer.all.merge!(joins: :audit_logs, where: { "audit_logs.message" => nil, name: "Smith" })`
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = HmDeveloper::query()
+        .join(HmDeveloper::audit_logs)
+        .filter(HmAuditLog::message.is_null())
+        .filter(HmDeveloper::name.eq("Smith"))
+        .all(&tx)
+        .await;
+    check("L972", &found);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause(
+) {
+    // `Category.joins(:human_writers_of_typed_essays).count` after
+    // `TypedEssay.create! category: category, writer: writer`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let writer = HmHuman::query()
+        .filter(HmHuman::name.eq("Gordon"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let category = HmCategory::query()
+        .filter(HmCategory::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    HmEssay::new()
+        .type_("TypedEssay")
+        .category_id(category.name.clone())
+        .writer_id(writer.name.clone().unwrap())
+        .writer_type("Human")
+        .create(&tx)
+        .await
+        .unwrap();
+    let joined = HmCategory::query()
+        .join(HmCategory::human_writers_of_typed_essays)
+        .count(&tx)
+        .await;
+    check("L2651", &joined);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_has_many_null_relationship(
+) {
+    // Rails builds on an unsaved `Car` and reads the name the `where` gave; the owner is stored
+    // here and the row `first_or_create` makes reads it back.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = HmCar::new().name("honda").create(&tx).await.unwrap();
+    let (bulb, _) = car
+        .related(HmCar::all_bulbs)
+        .filter(HmBulb::name.eq("headlight"))
+        .first_or_create(HmBulb::new(), &tx)
+        .await
+        .unwrap();
+    check("L2687", &bulb.name.clone().unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship(
+) {
+    // As above on a stored `Post`: `post.taggings.where(tag: tag).first_or_initialize`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = HmTaggedPost::new()
+        .title("title")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let tag = loco_orm_conformance::schema::t::Tag::new()
+        .name("foo")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (tagging, _) = post
+        .related(HmTaggedPost::taggings)
+        .filter(HmTagging::tag_id.eq(*tag.id.get() as i32))
+        .first_or_create(HmTagging::new(), &tx)
+        .await
+        .unwrap();
+    check("L2696", &tagging.tag_id.unwrap());
+    check(
+        "L2697",
+        &loco_orm_conformance::ser::record(&tagging)["attributes"]["taggable_type"],
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id(
+) {
+    // The shape of a tagging has no `taggable_id` / `taggable_type` to override (a morph
+    // field is the pair); the row made through the relation carries the owner's.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = HmTaggedPost::query()
+        .filter(HmTaggedPost::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let tagging = welcome
+        .assoc(HmTaggedPost::taggings)
+        .create(HmTagging::new(), &tx)
+        .await
+        .unwrap();
+    let stored =
+        loco_orm_conformance::ser::record(&HmTagging::find(tagging.id, &tx).await.unwrap());
+    check("L2658", &stored["attributes"]["taggable_id"]);
+    check("L2659", &stored["attributes"]["taggable_type"]);
+}
+
+// ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
+    // Rails L287: a new row built through the association starts from the link's scope. Rails
+    // builds from `Author.new`; an association handle needs a stored owner, and the scope's
+    // default does not depend on it.
+    let cx = Cx::new(&["authors", "posts"]).await;
+    let tx = cx.tx().await;
+    let author = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let post = author
+        .assoc(ScAuthor::thinking_posts)
+        .build(PlainPost::new());
+    check("L291", &post.get(PlainPost::title));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
+{
+    // Rails L505: a record built or created through `foo_bulbs` runs `after_initialize` under the
+    // class scope (`name = 'defaulty'`), not under the association's scope.
+    let cx = Cx::new(&["cars", "bulbs"]).await;
+    let tx = cx.tx().await;
+    let car = CwCar::find(Id::new(1), &tx).await.unwrap();
+    let at_init = |q: loco_orm::Query<CwBulb>| serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) });
+    check("L510", &at_init(CwBulb::query()));
+    let _ = car
+        .assoc(CwCar::foo_bulbs)
+        .build(CwBulb::new())
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L513", &at_init(CwBulb::query()));
+    check("L516", &at_init(CwBulb::query()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
+) {
+    // Rails L519: `Car.create(name: "honda")`, `bulbs = Car.first.bulbs; bulbs.to_a`, then `first` ..
+    // `last` on the loaded collection each under `assert_no_queries`: here a loaded accessor is a
+    // slice, and the recorded value is the statement count of each read.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    HmCar::new().name("honda").create(&tx).await.unwrap();
+    let car = HmCar::query()
+        .order_by(HmCar::id)
+        .with(HmCar::bulbs)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let bulbs = car.bulbs();
+    let (_, sql) = capture(async { bulbs.first().map(|b| b.id) }).await;
+    check("L524/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(1).map(|b| b.id) }).await;
+    check("L528/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(2).map(|b| b.id) }).await;
+    check("L532/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(3).map(|b| b.id) }).await;
+    check("L536/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(4).map(|b| b.id) }).await;
+    check("L540/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.get(41).map(|b| b.id) }).await;
+    check("L544/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.iter().rev().nth(2).map(|b| b.id) }).await;
+    check("L548/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.iter().rev().nth(1).map(|b| b.id) }).await;
+    check("L552/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async { bulbs.last().map(|b| b.id) }).await;
+    check("L556/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_cant_save_has_many_readonly_association() {
+    // `authors(:david).readonly_comments`: a `has_many :through` declared `readonly` loads
+    // `Readonly<Comment>` rows, which have no write API (`tests/ui/rr_readonly_relation.rs`), so
+    // the `save!` raise of L735 is a compile error and `readonly?` of L736 is the row's type.
+    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let david = RrAuthor::query()
+        .filter(RrAuthor::id.eq(Id::new(1)))
+        .with(RrAuthor::readonly_comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    for (index, comment) in david.readonly_comments().iter().enumerate() {
+        check(&format!("L736#{index}"), &comment.readonly_p());
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_scoped_grouped() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = MsFirm::find(1, &tx).await.unwrap();
+    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. Rails `size` on a
+    // grouped relation loads the target (the trace shows the grouped SELECT, not a COUNT), so both
+    // are the number of groups; here `size` is `Select::count` over the grouped select (a COUNT of
+    // the groups) and `length` loads them.
+    let by_firm = || {
+        firm.related(MsFirm::clients)
+            .group_by(MsClient::firm_id)
+            .select(MsClient::firm_id)
+    };
+    check("L990", &by_firm().count(&tx).await.unwrap());
+    check("L991", &by_firm().all(&tx).await.unwrap().len());
+    let by_name = || {
+        firm.related(MsFirm::clients)
+            .group_by(MsClient::name)
+            .select(MsClient::name)
+    };
+    check("L992", &by_name().count(&tx).await.unwrap());
+    check("L993", &by_name().all(&tx).await.unwrap().len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_scoped_grouped_having() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `popular_grouped_posts`: `group("type").having("SUM(legacy_comments_count) > 1").select("type")`.
+    let popular = |author: MsAuthor| {
+        author
+            .related(MsAuthor::posts)
+            .group_by(MsPost::type_)
+            .having(sum(MsPost::legacy_comments_count).gt(1_i64))
+            .select(MsPost::type_)
+    };
+    let david = MsAuthor::find(1, &tx).await.unwrap();
+    check("L997", &popular(david).all(&tx).await.unwrap().len());
+    let mary = MsAuthor::find(2, &tx).await.unwrap();
+    check("L998", &popular(mary).all(&tx).await.unwrap().len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_select_query_method() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = MsPost::find(1, &tx).await.unwrap();
+    // `posts(:welcome).comments.select(:id, :body).first.attributes.keys`
+    let first = welcome
+        .related(MsPost::comments)
+        .order_by(MsComment::id.asc())
+        .select_partial((MsComment::id, MsComment::body))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1006", &first.attribute_names());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_adding_to_persisted() {
+    // `clients_of_firm.concat(good, bad)` saves the new records in one transaction; `bad`
+    // raises, so `good` is rolled back with it. The unsaved pair goes through a graph save.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
+    let good = AuRaiseClient::new().type_("Client").name("Good");
+    let bad = AuRaiseClient::new().type_("Client").name("Bad");
+    let saved = Graph::of(&firm)
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(good))
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(bad))
+        .save(&tx)
+        .await;
+    saved.unwrap_err();
+    let rows = firm
+        .related(AuRaiseFirm::clients_of_firm)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
+    check("L1106", &relation("Client", &Ok(rows)));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_replacing_on_persisted() {
+    // `clients_of_firm = [good]`, then `= [bad]` where `bad` raises on save: the second
+    // replacement is undone as a whole, so the collection still reads `[good]`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
+    let clients = firm.assoc(AuRaiseFirm::clients_of_firm);
+    let none: [AuRaiseClient; 0] = [];
+    clients
+        .replace_with(
+            &none,
+            [AuRaiseClient::new().type_("Client").name("Good")],
+            &tx,
+        )
+        .await
+        .unwrap();
+    // The harness's transaction is not joinable (Rails' fixture transaction), so `replace` runs in
+    // a savepoint of its own and the failed second replacement takes its leavers back.
+    let failed = clients
+        .replace_with(
+            &none,
+            [AuRaiseClient::new().type_("Client").name("Bad")],
+            &tx,
+        )
+        .await;
+    failed.unwrap_err();
+    let rows = firm
+        .related(AuRaiseFirm::clients_of_firm)
+        .all(&tx)
+        .await
+        .unwrap();
+    let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
+    check("L2133", &relation("Client", &Ok(rows)));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_models_with_composite_keys() {
+    // `Cpk::Author#books` is `has_many :books, dependent: :delete_all` over a model keyed by
+    // `(author_id, id)`.
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let author = CrAuthor::query()
+        .filter(CrAuthor::name.eq("Alice"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let books = author
+        .related(CrAuthor::books)
+        .order_by(CrBook::author_id)
+        .order_by(CrBook::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1300",
+        &author.related(CrAuthor::books).count(&tx).await.unwrap(),
+    );
+    author
+        .assoc(CrAuthor::books)
+        .delete(&books[0], &tx)
+        .await
+        .unwrap();
+    check(
+        "L1305",
+        &author.related(CrAuthor::books).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_sharded_deleting_models() {
+    // Rails L1308: `blog_post.delete_comments.delete(first, second)` over the `(blog_id, blog_post_id)` key.
+    const BLOG: i32 = 969_142_904;
+    const POST: i64 = 357_271_355;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((BLOG, POST), &tx).await.unwrap();
+    check(
+        "L1312",
+        &blog_post
+            .related(ShBlogPost::delete_comments)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    let comments = blog_post
+        .related(ShBlogPost::delete_comments)
+        .order_by(ShComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(
+        blog_post
+            .assoc(ShBlogPost::delete_comments)
+            .delete_many(&comments[..2], &tx),
+    )
+    .await;
+    let delete = sql
+        .statements
+        .iter()
+        .find(|s| s.starts_with("DELETE"))
+        .unwrap();
+    // Rails' pattern, with the redundant parentheses (`redundant-parentheses`) around each key term optional.
+    check_match(
+        "L1326",
+        delete,
+        r#"DELETE.*WHERE.* \(\(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)? OR \(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)?\)"#,
+    );
+    check(
+        "L1330",
+        &blog_post
+            .related(ShBlogPost::delete_comments)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
+) {
+    // `post.update_columns(taggings_with_delete_all_count: post.tags_count)`, then
+    // `assert_difference "post.reload.taggings_with_delete_all_count", -1 { post.taggings_with_delete_all.delete(first) }`:
+    // the has_many names its own counter (the child's belongs_to moves `tags_count`, not this
+    // column), so the delete moves it by the number of rows taken out.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let post = post
+        .clone()
+        .change()
+        .taggings_with_delete_all_count(post.tags_count)
+        .update(&tx)
+        .await
+        .unwrap();
+    let first = post
+        .related(CountedTaggedPost::taggings_with_delete_all)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let before = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_delete_all_count;
+    post.assoc(CountedTaggedPost::taggings_with_delete_all)
+        .delete(&first, &tx)
+        .await
+        .unwrap();
+    let after = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_delete_all_count;
+    check("L1461", &(after.unwrap_or(0) - before.unwrap_or(0)));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_destroy(
+) {
+    // `post.update_columns(taggings_with_destroy_count: post.tags_count)`, then
+    // `assert_difference "post.reload.taggings_with_destroy_count", -1 { post.taggings_with_destroy.delete(first) }`:
+    // the has_many names its own counter (the child's belongs_to moves `tags_count`, not this
+    // column), so the delete moves it by the number of rows taken out.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let post = post
+        .clone()
+        .change()
+        .taggings_with_destroy_count(post.tags_count)
+        .update(&tx)
+        .await
+        .unwrap();
+    let first = post
+        .related(CountedTaggedPost::taggings_with_destroy)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let before = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_destroy_count;
+    post.assoc(CountedTaggedPost::taggings_with_destroy)
+        .delete(&first, &tx)
+        .await
+        .unwrap();
+    let after = CountedTaggedPost::find(1, &tx)
+        .await
+        .unwrap()
+        .taggings_with_destroy_count;
+    check("L1470", &(after.unwrap_or(0) - before.unwrap_or(0)));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` on the unloaded
+    // association: with a counter cache, `empty?` is the owner's counter, no statement.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = NqPost::find(1, &tx).await.unwrap();
+    let (size, sql) = capture(post.assoc(NqPost::comments).size(&tx)).await;
+    check("L1477/1:assert", &(size.unwrap() > 0));
+    check("L1477/5:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_restrict_with_error() {
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorMany as Firm;
+    use loco_orm_conformance::ar::assoc::f2::RestrictedChild;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    firm.assoc(Firm::companies)
+        .create(RestrictedChild::new().name("child"), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1998/0:assert",
+        &firm.related(Firm::companies).exists(&tx).await.unwrap(),
+    );
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = destroyed
+        .as_ref()
+        .err()
+        .and_then(Error::validation)
+        .unwrap();
+    check("L2002/0:assert", &!errors.full_messages().is_empty());
+    check("L2004", &errors.full_messages().first());
+    check(
+        "L2005",
+        &Firm::query()
+            .filter(Firm::name.eq("restrict"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L2006",
+        &firm
+            .related(Firm::companies)
+            .filter(RestrictedChild::name.eq("child"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_restrict_with_error_with_locale() {
+    use loco_orm::messages::Messages;
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorMany as Firm;
+    use loco_orm_conformance::ar::assoc::f2::RestrictedChild;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `activerecord.attributes.restricted_with_error_firm.companies: "client companies"`
+    let messages = Messages::new().relation_name(Firm::companies, "client companies");
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    firm.assoc(Firm::companies)
+        .create(RestrictedChild::new().name("child"), &tx)
+        .await
+        .unwrap();
+    check(
+        "L2015/0:assert",
+        &firm.related(Firm::companies).exists(&tx).await.unwrap(),
+    );
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = messages.translate::<Firm>(
+        destroyed
+            .as_ref()
+            .err()
+            .and_then(Error::validation)
+            .unwrap(),
+    );
+    check("L2019/0:assert", &!errors.full_messages().is_empty());
+    check("L2021", &errors.full_messages().first());
+    check(
+        "L2022",
+        &Firm::query()
+            .filter(Firm::name.eq("restrict"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L2023",
+        &firm
+            .related(Firm::companies)
+            .filter(RestrictedChild::name.eq("child"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_included_in_collection_for_composite_keys() {
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let author = CrAuthor::query()
+        .filter(CrAuthor::name.eq("Alice"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let book = author
+        .related(CrAuthor::books)
+        .order_by(CrBook::author_id)
+        .order_by(CrBook::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let included = author
+        .assoc(CrAuthor::books)
+        .contains(&book, &tx)
+        .await
+        .unwrap();
+    check("L2036", &included);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
+) {
+    // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let relation = CrBook::new()
+        .author_id(Id::new(1))
+        .related(CrBook::chapters);
+    let text = relation.to_sql_inline(cx.db().dialect()).unwrap();
+    let sql = Sql {
+        statements: vec![text],
+        binds: vec![Vec::new()],
+    };
+    check_relation_sql("L2057", &sql);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_replace_failure() {
+    // `firm.accounts = [Account.new]` where the account is invalid: the old member is nullified
+    // first, the new one fails to save, and the whole replacement goes back with the
+    // `RecordNotSaved` that names the association (`replace_with`, unit AG).
+    // Not asserted: the SAVEPOINT / ROLLBACK TO SAVEPOINT statements of the Rails trace. The
+    // engine's savepoint is lazy (sent only once the parent has written), so they are not
+    // comparable; the values, the error and its text are.
+    use loco_orm_conformance::ar::assoc::a5;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = a5::Firm::find(1, &tx).await.unwrap();
+    let orig = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
+    check(
+        "L2099",
+        &Graph::create(a5::Account::new()).validate().is_err(),
+    );
+    check("L2100", &orig);
+    let result = firm
+        .assoc(a5::Firm::accounts)
+        .replace_with(&orig, [a5::Account::new()], &tx)
+        .await;
+    check_err("L2101", &result);
+    let after = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
+    check("L2105", &Relation("Account", after));
+    check("L2106", &result.unwrap_err().to_string());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
+    // Rails L2147: `company.clients.reload`, then `client_ids` twice under `assert_no_queries`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = HmFirm::find(1, &tx).await.unwrap();
+    let company = HmFirm::query()
+        .filter(HmFirm::id.eq(company.id))
+        .with(HmFirm::clients)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_, sql) = capture(async {
+        let first: Vec<_> = company.clients().iter().map(|c| c.id).collect();
+        let second: Vec<_> = company.clients().iter().map(|c| c.id).collect();
+        (first, second)
+    })
+    .await;
+    check("L2150/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
+) {
+    use loco_orm_conformance::ar::hc;
+    use loco_orm_conformance::ser::Ser;
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let post = hc::ImagePost::new()
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let image = hc::Image::new().create(&tx).await.unwrap();
+    // `post.images << image`: the image takes the post's key and kind in the columns the
+    // reference names (`imageable_identifier`, `imageable_class`).
+    post.assoc(hc::ImagePost::images)
+        .push(&image, &tx)
+        .await
+        .unwrap();
+    let held = post
+        .related(hc::ImagePost::images)
+        .order_by(hc::Image::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2642",
+        &serde_json::json!({ "__relation": "Image", "records": crate::common::models_of(held).ser() }),
+    );
+    let image = hc::Image::query()
+        .with(hc::Image::imageable)
+        .filter(hc::Image::id.eq(image.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    match image.imageable() {
+        Some(hc::img::ImageableRecord::Post(owner)) => check("L2643", owner),
+        None => check("L2643", &Option::<i64>::None),
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
+    // `firm.contracts.create!`: the contract's `before_save` and `after_save` run once each.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuFirm::find(1, &tx).await.expect("ok");
+    take_log();
+    firm.assoc(AuFirm::contracts)
+        .create(AuContract::new(), &tx)
+        .await
+        .expect("ok");
+    let ran = take_log();
+    check("L2673", &count_of(&ran, "hi"));
+    check("L2674", &count_of(&ran, "bye"));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records(
+) {
+    // `post.taggings_with_delete_all.delete_all` on an unloaded collection: one DELETE and one
+    // counter UPDATE, the members never read (Rails: `assert_queries_count(2)`).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let n = post
+        .related(CountedTaggedPost::taggings_with_delete_all)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L2775", &(n > 0));
+    let (out, sql) = capture(async {
+        post.assoc(CountedTaggedPost::taggings_with_delete_all)
+            .delete_all(Dependent::DeleteAll, &tx)
+            .await
+    })
+    .await;
+    out.unwrap();
+    check_sql("L2779", &sql);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_extend_option() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = ExtPost::find(1, &tx).await.unwrap();
+    let comments = post.assoc(ExtPost::comments_with_extend);
+    check("L2803", &comments.author());
+    check("L2804", &comments.greeting());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions(
+) {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = ExtPost::find(1, &tx).await.unwrap();
+    let comments = post.assoc(ExtPost::comments_with_extend_2);
+    check("L2809", &comments.author());
+    check("L2810", &comments.greeting());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_extend_option_affects_per_association() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = ExtPost::find(1, &tx).await.unwrap();
+    let extend = post.assoc(ExtPost::comments_with_extend);
+    let extend_2 = post.assoc(ExtPost::comments_with_extend_2);
+    check("L2815", &extend.author());
+    check("L2816", &extend_2.author());
+    check("L2817", &extend.greeting());
+    check("L2818", &extend_2.greeting());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_record_with_complex_joins() {
+    // Rails L2821: a default scope that joins `categorizations` and filters on `special`, and the
+    // test assigns `[]` through it.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let post = PlainPost::filter(PlainPost::author_id.eq(david.id))
+        .order_by(PlainPost::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post_key = i32::try_from(*post.id.get()).unwrap();
+    post.change()
+        .type_(Some("PostWithSpecialCategorization".to_owned()))
+        .update(&tx)
+        .await
+        .unwrap();
+    let categorization = PostCategorization::filter(PostCategorization::category_id.eq(post_key))
+        .order_by(PostCategorization::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    categorization
+        .change()
+        .special(Some(true))
+        .update(&tx)
+        .await
+        .unwrap();
+    let before = david
+        .related(ScAuthor::posts_with_special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2832", &Relation("PostWithSpecialCategorization", before));
+    david
+        .assoc(ScAuthor::posts_with_special_categorizations)
+        .replace(&[], &tx)
+        .await
+        .unwrap();
+    let after = david
+        .related(ScAuthor::posts_with_special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2834", &Relation("PostWithSpecialCategorization", after));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_raises_recordnotdestroyed_when_replaced_child_can_t_be_destroyed(
+) {
+    // `car.failed_bulbs = [FailedBulb.create!]` while the car's own `FailedBulb` stops its
+    // destroy: `RecordNotDestroyed` naming the row, and the car keeps its child.
+    // Not asserted: the SAVEPOINT statements of the Rails trace (the engine's savepoint is lazy).
+    // The class prefix `Hy` of the fixture model is dropped from the produced message on this
+    // side only; the recorded text is untouched.
+    use loco_orm_conformance::ar::assoc::hy::{HyFailedBulb, HyFailedCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = HyFailedCar::new().create(&tx).await.unwrap();
+    let original = HyFailedBulb::new()
+        .car_id(car.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let other = HyFailedBulb::new().create(&tx).await.unwrap();
+    let result = car
+        .assoc(HyFailedCar::failed_bulbs)
+        .replace(&[other], &tx)
+        .await;
+    check_err("L2887", &result);
+    let car = HyFailedCar::find(car.id, &tx).await.unwrap();
+    let kept = car
+        .related(HyFailedCar::failed_bulbs)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2891", &Relation("FailedBulb", kept));
+    check(
+        "L2892",
+        &result
+            .unwrap_err()
+            .to_string()
+            .replace("HyFailedBulb", "FailedBulb"),
+    );
+    drop(original);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given(
+) {
+    // `DefaultRejectedTopic.create approved: true`, then `topic.approved_replies.create!` moves
+    // the topic's `replies_count` by one although its default scope hides approved topics.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = HmRejectedTopic::new()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap();
+    let before = HmRejectedTopic::unscoped()
+        .find(*topic.id.get(), &tx)
+        .await
+        .unwrap()
+        .replies_count;
+    let (out, _sql) = capture(async {
+        topic
+            .assoc(HmRejectedTopic::approved_replies)
+            .create(HmApprovedReply::new(), &tx)
+            .await
+    })
+    .await;
+    out.unwrap();
+    let after = HmRejectedTopic::unscoped()
+        .find(*topic.id.get(), &tx)
+        .await
+        .unwrap()
+        .replies_count;
+    check(
+        "L2898/1:assert_equal",
+        &(after.unwrap_or(0) - before.unwrap_or(0)),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_passes_custom_context_validation_to_validate_children(
+) {
+    let _cx = Cx::new(&[]).await;
+    // `pirate.famous_ships << ship = FamousShip.new`: unsaved, the ship has no name
+    let pirate = ViFamousPirate::new();
+    let held = [ViFamousShip::new()];
+    let ships = || ViFamousPirate::famous_ships.holding(&held);
+    check("L2917", &pirate.validate_children(ships()).is_ok());
+    let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
+    check("L2918", &conference.is_ok());
+    // `ship.errors[:name].first`: the ship was validated in the owner's context
+    let ship_errors = Valid::check_in(
+        &held[0],
+        Some(ViFamousShipContext::Conference.context_name()),
+    )
+    .unwrap_err();
+    check("L2919", &ship_errors.on(ViFamousShip::name).next());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_associations_autosaves_when_object_is_already_persisted(
+) {
+    // `Car.create!(name: "honda") { |c| c.bulbs << bulb; c.tires << tire }`: stored records
+    // attached to a new owner are linked and saved by the one save (D209).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let bulb = HmBulb::new()
+        .name("defaulty")
+        .create(&tx)
+        .await
+        .expect("ok");
+    let tire = AuTire::new().create(&tx).await.expect("ok");
+    let car = Graph::create(AuCar::new().name("honda"))
+        .has_many(AuCar::bulbs, Graph::of(&bulb))
+        .has_many(AuCar::tires, Graph::of(&tire))
+        .save_saved(&tx)
+        .await
+        .expect("ok");
+    check("L2941", &car.saved_change_to(AuCar::name));
+    check(
+        "L2943",
+        &car.related(AuCar::bulbs).count(&tx).await.unwrap(),
+    );
+    check(
+        "L2944",
+        &car.related(AuCar::tires).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Firm.has_many :developers_with_select, -> { select("id, name, first_name") }`: `size`
+    // counts the rows without reading them.
+    let firm = MgFirm::new().name("Firm").create(&tx).await.unwrap();
+    for _ in 0..5 {
+        MgDeveloper::new()
+            .name("Developer")
+            .firm_id(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    let same_firm = MgFirm::find(firm.id, &tx).await.unwrap();
+    check(
+        "L3033",
+        &(same_firm
+            .related(MgFirm::developers_with_select)
+            .size(&tx)
+            .await
+            .unwrap() as i64),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
+) {
+    // The bulb's `after_save` hook reads the car's bulbs (`record.car.bulbs.load`) inside the
+    // write; the bulb is inserted once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = AuCar::new().create(&tx).await.expect("car");
+    car.assoc(AuCar::callback_bulbs)
+        .create(AuCallbackBulb::new(), &tx)
+        .await
+        .expect("bulb");
+    check(
+        "L3043",
+        &car.related(AuCar::callback_bulbs)
+            .count(&tx)
+            .await
+            .expect("count"),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_prevent_double_firing_the_before_save_callback_of_new_object_when_the_parent_association_saved_in_the_callback(
+) {
+    // The bulb's hook saves its car; `car.bulbs.create!` runs the hook once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = AuCar::new().create(&tx).await.expect("car");
+    take_log();
+    car.assoc(AuCar::callback_bulbs)
+        .create(AuCallbackBulb::new(), &tx)
+        .await
+        .expect("bulb");
+    check("L3055", &count_of(&take_log(), "bulb saved the car"));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy(
+) {
+    // `assert_not author.destroy`: the post's `before_destroy` halts, so the destroy answers
+    // an error (the observable of Rails' `false`, D407) and no author row goes.
+    use loco_orm_conformance::ar::assoc::f2::AuthorWithErrorDestroyingAssociation as Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = Author::query().count(&tx).await.unwrap();
+    let author = Author::query().first(&tx).await.unwrap().unwrap();
+    author.delete(&tx).await.unwrap_err();
+    check(
+        "L3138",
+        &(Author::query().count(&tx).await.unwrap() - before),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key(
+) {
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let author = CrAuthor::query()
+        .filter(CrAuthor::name.eq("Alice"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let preloaded = CrAuthor::query()
+        .with(CrAuthor::books.order_by(CrBook::id))
+        .find(author.id, &tx)
+        .await
+        .unwrap();
+    let ids: Vec<Vec<i64>> = preloaded
+        .books()
+        .iter()
+        .map(|book| vec![(*book.author_id.get()), i64::from(book.id)])
+        .collect();
+    check("L3268", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids(
+) {
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `cpk_authors(:cpk_great_author)`.
+    let author = CrAuthor::find(550_090_038_i64, &tx).await.unwrap();
+    let ids_of = |books: &[CrBook]| -> Vec<(i64, i32)> {
+        let mut ids: Vec<(i64, i32)> = books
+            .iter()
+            .map(|book| (*book.author_id.get(), book.id))
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    let before = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
+    // Ids from params, URLs or JSON are strings: a key is its Rust type, so the caller parses
+    // them into `(author_id, id)`, which is where Rails coerces them.
+    let strings: Vec<[String; 2]> = before
+        .iter()
+        .map(|(author_id, id)| [author_id.to_string(), id.to_string()])
+        .collect();
+    let parsed: Vec<(Id<CrAuthor>, i32)> = strings
+        .iter()
+        .map(|pair| (Id::new(pair[0].parse().unwrap()), pair[1].parse().unwrap()))
+        .collect();
+    author
+        .assoc(CrAuthor::books)
+        .set_ids(parsed, &tx)
+        .await
+        .unwrap();
+    let author = author.reload(&tx).await.unwrap();
+    let after = ids_of(&author.related(CrAuthor::books).all(&tx).await.unwrap());
+    check(
+        "L3278",
+        &after
+            .iter()
+            .map(|(a, i)| vec![*a, i64::from(*i)])
+            .collect::<Vec<_>>(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_async_load_has_many() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    // `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`: the statements that
+    // read the clients, and whether each ran for a `load_async` handle.
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
+        {
+            list.push(event.is_async());
+        }
+    });
+    // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
+    let mut loading = EgClient::query()
+        .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
+        .order_by(EgClient::id)
+        .load_async(db);
+    loading.get().await.unwrap();
+    // `assert_equal 3, firm.clients.size`, then `assert_no_queries { firm.clients[2] }`.
+    let (rows, sql) = capture(async { loading.get().await.cloned() }).await;
+    let rows = rows.unwrap();
+    check("L3307", &rows.len());
+    check("L3310", &sql.statements.len());
+    check("L3310/0:refute_nil", &rows.get(2).map(AsRails));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L3314", &seen.len());
+    check("L3315", &seen.first().copied());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_build_with_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let college = SdCollege::new().name("UFMT").create(&tx).await.unwrap();
+    SdStudent::new()
+        .active(true)
+        .college_id(college.id)
+        .name("Sarah")
+        .create(&tx)
+        .await
+        .unwrap();
+    let through_college = college
+        .related(SdCollege::students)
+        .order_by(SdStudent::id)
+        .all(&tx)
+        .await;
+    let by_where = SdStudent::query()
+        .filter(SdStudent::active.eq(true))
+        .filter(SdStudent::college_id.eq(college.id))
+        .order_by(SdStudent::id)
+        .all(&tx)
+        .await;
+    // Rails L185: `assert_equal college.students, Student.where(active: true, college_id: ..)`
+    check("L185#0", &relation("Student", &through_college));
+    check("L185#0", &relation("Student", &by_where));
+}

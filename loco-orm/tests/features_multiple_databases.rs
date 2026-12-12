@@ -1,0 +1,107 @@
+//! Feature `multiple_databases` (KPI 7): every call names its database, so two `Db`
+//! handles hold two databases with the same model in each, and neither sees the
+//! other's rows or transactions. Guide: `basics.md` §14.
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "fmd_notes")]
+pub struct Note {
+    pub id: Id<Note>,
+    pub body: String,
+}
+
+async fn bodies(db: &Db) -> Result<Vec<String>> {
+    Note::query()
+        .order_by(Note::id)
+        .select(Note::body)
+        .all(db)
+        .await
+}
+
+async fn every_check(a: &Db, b: &Db) -> Result<()> {
+    Note::new().body("in a").create(a).await?;
+    assert_eq!(bodies(a).await?, ["in a"]);
+    assert!(bodies(b).await?.is_empty());
+
+    // A model read from one database is written to the other by naming it.
+    let moved = Note::find_by(Note::body.eq("in a"), a).await?.unwrap();
+    Note::new().body(moved.body.clone()).create(b).await?;
+    assert_eq!(bodies(b).await?, ["in a"]);
+
+    // Transactions are per database: commit one, roll the other back.
+    a.transaction(async |tx| -> Result<()> {
+        Note::new().body("a committed").create(tx).await?;
+        Ok(())
+    })
+    .await?;
+    let undone: Result<()> = b
+        .transaction(async |tx| -> Result<()> {
+            Note::new().body("b undone").create(tx).await?;
+            Err(Error::aborted::<Note>(Op::Create))
+        })
+        .await;
+    assert!(undone.is_err());
+    assert_eq!(bodies(a).await?, ["in a", "a committed"]);
+    assert_eq!(bodies(b).await?, ["in a"]);
+
+    // A bulk write on one database does not touch the other.
+    assert_eq!(Note::filter(Note::body.eq("in a")).delete_all(a).await?, 1);
+    assert_eq!(Note::count(a).await?, 1);
+    assert_eq!(Note::count(b).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn two_databases_stay_apart() -> Result<()> {
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    let paths = ["a", "b"].map(|n| dir.join(format!("loco-orm-fmd-{n}-{pid}.db")));
+    for p in &paths {
+        let _ = std::fs::remove_file(p);
+    }
+    let a = Db::connect(&format!("sqlite://{}", paths[0].display())).await?;
+    let b = Db::connect(&format!("sqlite://{}", paths[1].display())).await?;
+    for db in [&a, &b] {
+        raw::execute(
+            "CREATE TABLE fmd_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
+        )
+        .run(db)
+        .await?;
+    }
+    let result = every_check(&a, &b).await;
+    a.close().await;
+    b.close().await;
+    for p in &paths {
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", p.display()));
+        }
+    }
+    result?;
+
+    if let Ok(url) = std::env::var("ORM_PG_URL") {
+        // Two PostgreSQL databases would do; two schemas on separate pools behave the same.
+        let joiner = if url.contains('?') { '&' } else { '?' };
+        let a = Db::connect(&url).await?;
+        raw::execute("DROP SCHEMA IF EXISTS fmd_b CASCADE")
+            .run(&a)
+            .await?;
+        raw::execute("CREATE SCHEMA fmd_b").run(&a).await?;
+        let b = Db::connect(&format!("{url}{joiner}options=-c%20search_path%3Dfmd_b")).await?;
+        raw::execute("DROP TABLE IF EXISTS fmd_notes")
+            .run(&a)
+            .await?;
+        for db in [&a, &b] {
+            raw::execute("CREATE TABLE fmd_notes (id bigserial PRIMARY KEY, body text NOT NULL)")
+                .run(db)
+                .await?;
+        }
+        let result = every_check(&a, &b).await;
+        raw::execute("DROP TABLE fmd_notes").run(&a).await?;
+        raw::execute("DROP SCHEMA fmd_b CASCADE").run(&a).await?;
+        result?;
+    }
+    Ok(())
+}

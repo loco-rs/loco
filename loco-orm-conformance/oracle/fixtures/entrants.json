@@ -1,0 +1,55 @@
+{
+  "set": "entrants",
+  "model_class": "Entrant",
+  "table": "entrants",
+  "labels": {
+    "first": 1,
+    "second": 2,
+    "third": 3
+  },
+  "tables": [
+    {
+      "table": "entrants",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "course_id",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Ruby Developer",
+          "course_id": 1
+        },
+        {
+          "id": 2,
+          "name": "Ruby Guru",
+          "course_id": 1
+        },
+        {
+          "id": 3,
+          "name": "Java Lover",
+          "course_id": 2
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

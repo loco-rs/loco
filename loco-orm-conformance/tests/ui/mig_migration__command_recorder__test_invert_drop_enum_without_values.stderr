@@ -1,0 +1,15 @@
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+ --> tests/ui/mig_migration__command_recorder__test_invert_drop_enum_without_values.rs:8:7
+  |
+8 |     s.drop_enum("color");
+  |       ^^^^^^^^^--------- argument #2 is missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+  |
+  |     pub fn drop_enum<I>(&mut self, name: &str, values: I)
+  |            ^^^^^^^^^
+help: provide the argument
+  |
+8 |     s.drop_enum("color", /* values */);
+  |                        ++++++++++++++

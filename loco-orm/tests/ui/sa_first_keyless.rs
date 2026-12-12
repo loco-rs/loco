@@ -1,0 +1,17 @@
+// finder_test.rb `test_first_without_order_columns`: Rails raises `MissingRequiredOrderError`
+// for `Edge.all.first` (no key, no implicit order column). The model is not `Ordered`.
+
+use loco_orm::prelude::*;
+
+#[model(table = "sa_edges", key = none)]
+pub struct Edge {
+    pub source_id: i64,
+    pub sink_id: i64,
+}
+
+#[allow(dead_code)]
+async fn case(db: &Db) {
+    let _ = Edge::query().first(db).await;
+}
+
+fn main() {}

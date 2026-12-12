@@ -1,0 +1,2363 @@
+{
+  "file": "test/cases/migration/change_schema_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_not_null_with_default",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_not_null_with_default",
+      "line": 249,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into testings (\"id\", \"foo\") values (1, 'hello')",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ADD \"bar\" character varying DEFAULT 'default' NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NotNullViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::NotNullViolation",
+            "message": "PG::NotNullViolation: ERROR:  null value in column \"bar\" of relation \"testings\" violates not-null constraint\nDETAIL:  Failing row contains (2, hello, null).\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "insert into testings (\"id\", \"foo\", \"bar\") values (2, 'hello', NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_not_null_without_default",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_not_null_without_default",
+      "line": 237,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NotNullViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::NotNullViolation",
+            "message": "PG::NotNullViolation: ERROR:  null value in column \"bar\" of relation \"testings\" violates not-null constraint\nDETAIL:  Failing row contains (1, hello, null).\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ADD \"bar\" character varying NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "insert into testings (foo, bar) values ('hello', NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_with_array",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_with_array",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ADD \"foo\" character varying[]",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_with_datetime_in_timestamptz_mode",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_with_datetime_in_timestamptz_mode",
+      "line": 304,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 305,
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" timestamptz(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 313,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 305,
+          "expected": "timestamp(6) with time zone",
+          "value": "timestamp(6) with time zone",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_with_postgresql_datetime_type",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_with_postgresql_datetime_type",
+      "line": 285,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 292,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" timestamp(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "timestamp(6) without time zone",
+          "value": "timestamp(6) without time zone",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_with_primary_key_attribute",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_with_primary_key_attribute",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 29,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"foo\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ADD \"id\" bigserial primary key",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_add_column_with_timestamp_type",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_add_column_with_timestamp_type",
+      "line": 267,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" timestamp)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "timestamp without time zone",
+          "value": "timestamp without time zone",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_change_column_null",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_change_column_null",
+      "line": 397,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 406,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 398,
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"foo\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"foo\" SET NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 408,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 398,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"foo\" DROP NOT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_change_column_quotes_column_names",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_change_column_quotes_column_names",
+      "line": 338,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"select\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"select\" TYPE character varying(10)",
+              "name": null
+            },
+            {
+              "sql": "insert into testings (\"select\") values ('7 chars')",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM testings",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_change_column_with_timestamp_type",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_change_column_with_timestamp_type",
+      "line": 318,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "datetime"
+          },
+          "value": {
+            "__sym": "datetime"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" timestamp(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"foo\" TYPE timestamp",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "timestamp without time zone",
+          "value": "timestamp without time zone",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_column_exists",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_column_exists",
+      "line": 413,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 418,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 419,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_column_exists_on_table_with_no_options_parameter_supplied",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_column_exists_on_table_with_no_options_parameter_supplied",
+      "line": 453,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 458,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 457,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 459,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 457,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_column_exists_with_definition",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_column_exists_with_definition",
+      "line": 435,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 443,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying(100), \"bar\" decimal(8,2), \"taggable_id\" integer NOT NULL, \"taggable_type\" character varying DEFAULT 'Photo')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 444,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 445,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 446,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 448,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 449,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 450,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_column_exists_with_type",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_column_exists_with_type",
+      "line": 422,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 428,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying, \"bar\" decimal(8,2))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 431,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 432,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_adds_id",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_adds_id",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "foo"
+          ],
+          "value": [
+            "id",
+            "foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_raises_when_defining_existing_column",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_raises_when_defining_existing_column",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "you can't define an already defined column 'testing_column' on 'testings'."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "you can't define an already defined column 'testing_column' on 'testings'.",
+          "value": "you can't define an already defined column 'testing_column' on 'testings'.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_raises_when_redefining_custom_primary_key_column",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_raises_when_redefining_custom_primary_key_column",
+      "line": 182,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "you can't redefine the primary key column 'testing_id' on 'testings'. To define a custom primary key, pass { id: false } to create_table."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "you can't redefine the primary key column 'testing_id' on 'testings'. To define a custom primary key, pass { id: false } to create_table.",
+          "value": "you can't redefine the primary key column 'testing_id' on 'testings'. To define a custom primary key, pass { id: false } to create_table.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_raises_when_redefining_primary_key_column",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_raises_when_redefining_primary_key_column",
+      "line": 172,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "you can't redefine the primary key column 'id' on 'testings'. To define a custom primary key, pass { id: false } to create_table."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "you can't redefine the primary key column 'id' on 'testings'. To define a custom primary key, pass { id: false } to create_table.",
+          "value": "you can't redefine the primary key column 'id' on 'testings'. To define a custom primary key, pass { id: false } to create_table.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_array_column",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_array_column",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying[])",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_bigint",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_bigint",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"eight_int\" bigint)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 8,
+          "value": 8,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_defaults",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_defaults",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "hello",
+          "value": "hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"one\" character varying DEFAULT 'hello', \"two\" boolean DEFAULT TRUE, \"three\" boolean DEFAULT FALSE, \"four\" integer DEFAULT 1, \"five\" text DEFAULT 'hello')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "hello",
+          "value": "hello",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_limits",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_limits",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 255,
+          "value": 255,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying(255), \"default_int\" integer, \"one_int\" smallint, \"four_int\" integer, \"eight_int\" bigint)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "integer",
+          "value": "integer",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "smallint",
+          "value": "smallint",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "integer",
+          "value": "integer",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bigint",
+          "value": "bigint",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_not_null_column",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_not_null_column",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NotNullViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::NotNullViolation",
+            "message": "PG::NotNullViolation: ERROR:  null value in column \"foo\" of relation \"testings\" violates not-null constraint\nDETAIL:  Failing row contains (1, null).\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"foo\" character varying NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "insert into testings (foo) values (NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_primary_key_prefix_as_table_name",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_primary_key_prefix_as_table_name",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "testingid",
+            "foo"
+          ],
+          "value": [
+            "testingid",
+            "foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"testingid\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_primary_key_prefix_as_table_name_with_underscore",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_primary_key_prefix_as_table_name_with_underscore",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "testing_id",
+            "foo"
+          ],
+          "value": [
+            "testing_id",
+            "foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"testing_id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_timestamps_should_create_datetime_columns",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_timestamps_should_create_datetime_columns",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"created_at\" timestamp(6) NOT NULL, \"updated_at\" timestamp(6) NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_with_timestamps_should_create_datetime_columns_with_options",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_with_timestamps_should_create_datetime_columns_with_options",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"created_at\" timestamp(6), \"updated_at\" timestamp(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 226,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_without_a_block",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_without_a_block",
+      "line": 229,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_create_table_without_id",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_create_table_without_id",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 23,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"foo\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_drop_table_if_exists",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_drop_table_if_exists",
+      "line": 463,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 465,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 467,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"testings\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_drop_table_if_exists_nothing_raised",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_drop_table_if_exists_nothing_raised",
+      "line": 480,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 481,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "typed": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"nonexistent\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_drop_tables_if_exists",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_drop_tables_if_exists",
+      "line": 470,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 473,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sobrinho\" (\"id\" bigserial primary key)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 474,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 476,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"testings\", \"sobrinho\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 477,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_drop_tables_if_exists_nothing_raised",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_drop_tables_if_exists_nothing_raised",
+      "line": 484,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 485,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "typed": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"nonexistent\", \"nonexistent_sobrinho\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaTest#test_keeping_default_and_notnull_constraints_on_change",
+      "class": "ActiveRecord::Migration::ChangeSchemaTest",
+      "name": "test_keeping_default_and_notnull_constraints_on_change",
+      "line": 350,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 99,
+          "value": 99,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"testings\" (\"id\" bigserial primary key, \"title\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ADD \"wealth\" integer DEFAULT 99 NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 360,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "PG::Result"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "insert into testings (title) values ('tester')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 366,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 100,
+          "value": 100,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"wealth\" SET DEFAULT 100",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 367,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"testings\" RENAME COLUMN \"wealth\" TO \"money\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 373,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 100,
+          "value": 100,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 374,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 379,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1000,
+          "value": 1000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"money\" TYPE integer, ALTER COLUMN \"money\" SET DEFAULT 1000, ALTER COLUMN \"money\" SET NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"money\" TYPE integer, ALTER COLUMN \"money\" DROP DEFAULT, ALTER COLUMN \"money\" DROP NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 386,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE testings SET money = NULL",
+              "name": null
+            },
+            {
+              "sql": "UPDATE \"testings\" SET \"money\"=2000 WHERE \"money\" IS NULL",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"testings\" ALTER COLUMN \"money\" SET NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 393,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2000,
+          "value": 2000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT money FROM testings",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/migration/change_schema_test.rb::ActiveRecord::Migration::ChangeSchemaWithDependentObjectsTest#test_create_table_with_force_cascade_drops_dependent_objects",
+      "class": "ActiveRecord::Migration::ChangeSchemaWithDependentObjectsTest",
+      "name": "test_create_table_with_force_cascade_drops_dependent_objects",
+      "line": 515,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "PG::DependentObjectsStillExist: ERROR:  cannot drop table trains because other objects depend on it\nDETAIL:  constraint fk_rails_f797e7a562 on table wagons depends on table trains\nHINT:  Use DROP ... CASCADE to drop the dependent objects too.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE UNLOGGED TABLE \"trains\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"wagons\" (\"id\" bigserial primary key, \"train_id\" bigint)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_wagons_on_train_id\" ON \"wagons\" (\"train_id\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"wagons\" ADD CONSTRAINT \"fk_rails_f797e7a562\"\nFOREIGN KEY (\"train_id\")\n  REFERENCES \"trains\" (\"id\")\n",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"trains\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 528,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"trains\" CASCADE",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"trains\" (\"id\" bigserial primary key)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

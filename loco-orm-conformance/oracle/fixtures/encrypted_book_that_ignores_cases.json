@@ -1,0 +1,80 @@
+{
+  "set": "encrypted_book_that_ignores_cases",
+  "model_class": "EncryptedBookThatIgnoresCase",
+  "table": "encrypted_books",
+  "labels": {
+    "rfr": 630765853
+  },
+  "tables": [
+    {
+      "table": "encrypted_books",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "format",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "original_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "logo",
+          "sql_type": "BLOB",
+          "null": true
+        },
+        {
+          "name": "metadata",
+          "sql_type": "json",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 630765853,
+          "author_id": 1,
+          "format": "ebook",
+          "name": "Ruby for Rails",
+          "original_name": null,
+          "logo": null,
+          "metadata": null,
+          "created_at": "2026-12-02T17:01:03.762041Z",
+          "updated_at": "2026-12-02T17:01:03.762041Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

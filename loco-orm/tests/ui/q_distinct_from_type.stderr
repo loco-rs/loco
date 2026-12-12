@@ -1,0 +1,23 @@
+error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
+ --> tests/ui/q_distinct_from_type.rs:5:25
+  |
+5 |     let _ = Post::votes.is_distinct_from("ten");
+  |                         ^^^^^^^^^^^^^^^^ expected `i32` or an expression of that type
+  |
+  = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `&str`
+  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented for `&str`
+ --> src/expr.rs
+  |
+  |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+  | / values! {
+  | |     bool => [bool];
+  | |     i16 => [i16];
+  | |     i32 => [i32];
+... |
+  | |     serde_json::Value => [serde_json::Value];
+  | | }
+  | |_- in this macro invocation
+  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

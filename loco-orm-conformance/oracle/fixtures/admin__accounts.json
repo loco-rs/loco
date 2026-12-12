@@ -1,0 +1,37 @@
+{
+  "set": "admin/accounts",
+  "model_class": "Admin::Account",
+  "table": "admin_accounts",
+  "labels": {
+    "signals37": 330255392
+  },
+  "tables": [
+    {
+      "table": "admin_accounts",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 330255392,
+          "name": "37signals"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

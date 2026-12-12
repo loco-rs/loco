@@ -1,0 +1,13 @@
+error[E0277]: column `topic::title` is `String`; it cannot be compared with `Duration`
+  --> tests/ui/misc_quoting__test_quote_duration.rs:14:40
+   |
+14 |     Topic::query().filter(Topic::title.eq(thirty_minutes)).all(db).await
+   |                                        ^^ expected `String` or an expression of that type
+   |
+   = help: the trait `__title_ordered<_, _>` is not implemented for `Duration`
+note: required by a bound in `topic::title::eq`
+  --> tests/ui/misc_quoting__test_quote_duration.rs:6:1
+   |
+ 6 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `title::eq`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

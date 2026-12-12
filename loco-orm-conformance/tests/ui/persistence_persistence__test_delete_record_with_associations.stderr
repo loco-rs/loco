@@ -1,0 +1,19 @@
+error[E0382]: borrow of moved value: `client`
+  --> tests/ui/persistence_persistence__test_delete_record_with_associations.rs:14:5
+   |
+12 | async fn after(client: Client, db: &Db) -> Result<()> {
+   |                ------ move occurs because `client` has type `Client`, which does not implement the `Copy` trait
+13 |     client.delete(db).await?;
+   |            ---------- `client` moved due to this method call
+14 |     client.change().name(Some("something else".to_owned())).update(db).await?;
+   |     ^^^^^^ value borrowed here after move
+   |
+note: `delete` takes ownership of the receiver `self`, which moves `client`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+   |                  ^^^^
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+   |
+13 |     client.clone().delete(db).await?;
+   |           ++++++++

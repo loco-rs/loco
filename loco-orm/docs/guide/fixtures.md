@@ -1,0 +1,268 @@
+# Loco ORM fixtures
+
+Maps to the Rails guide *Testing Rails Applications*, section "Fixtures" (and
+`ActiveRecord::FixtureSet`). Everything is in `loco_orm::fixtures`. The behaviour
+below is run on SQLite and PostgreSQL by `loco-orm/tests/fixtures_features.rs`; the
+Rust blocks are compiled, over small models declared in each block, with the YAML given as
+strings where a real suite uses `include_str!` on a file.
+
+## 1. A file per table
+
+A fixture file is YAML: a map of *label* to a map of column to value. Add each file
+for its model, in the order the rows must be written:
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# fn main() {}
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
+# #[model(table = "posts")]
+# #[belongs_to(author: Author)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+# fn build() -> Result<Fixtures> {
+let fx = Fixtures::new()
+    .table::<Author>("david:\n  name: David\n  active: true\n")?   // include_str!("fixtures/authors.yml"), or .table_in::<Author>("tests/fixtures")?
+    .table::<Post>("welcome:\n  title: Welcome\n  author: david\n")?
+    .refer(Post::author);
+# Ok(fx) }
+```
+
+```yaml
+# authors.yml
+DEFAULTS: &DEFAULTS  # ignored as a row; rows merge it with `<<: *DEFAULTS` (Rails)
+  active: true
+david:
+  <<: *DEFAULTS
+  name: David
+mary:
+  <<: *DEFAULTS
+  name: Mary
+  active: false
+```
+
+Values are read as their column's type (booleans, numbers, dates, timestamps, UUIDs,
+JSON maps and lists, PostgreSQL arrays), so a wrong one is an `Error::Configuration`
+naming the table, label and column before anything is written. So is a key that is
+not a column, and `NULL` for a `NOT NULL` column.
+
+## 2. Ids and label references
+
+A row with no `id` gets `identify(label)`, Rails' `crc32(label) % (2^30 - 1)`, so
+files can refer to each other without numbers. `refer(Post::author)` makes the key
+`author` a label reference: `author: david` writes `author_id` as `identify("david")`.
+
+```yaml
+# posts.yml
+welcome:
+  title: $LABEL from $LABEL     # `$LABEL` is the row's label
+  author: david
+```
+
+`habtm(Post::tags)` makes the key `tags` a list of labels of the target: `tags: [rust, orm]`
+writes one join row per label.
+
+`refer_morph("commentable", Comment::commentable)` makes the key a polymorphic reference
+written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
+`identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
+without the parenthesised type is an error.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# #[model] pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model] pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model]
+# pub struct Comment {
+#     pub id: Id<Comment>,
+#     pub body: String,
+#     #[morph_to(Post, Author)]
+#     pub commentable: Commentable,
+# }
+# fn fixtures() -> Result<Fixtures> {
+Fixtures::new()
+    .table::<Post>("welcome:\n  title: Hello\n")?
+    .table::<Author>("david:\n  name: David\n")?
+    .table::<Comment>("first:\n  body: Nice\n  commentable: welcome (Post)\nsecond:\n  body: Hi\n  commentable: david (Author)\n")
+    .map(|f| f.refer_morph("commentable", Comment::commentable))
+# }
+```
+
+Integer enums: `enum_names(Ticket::status, &[("draft", Status::Draft), ("live",
+Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
+string enum needs nothing, since its stored text is the YAML value.
+
+A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
+`model_class:` must name the model passed to `table` (the type, not the file, picks the
+model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
+subdirectory. `table_dir::<Tag>("fixtures/tags")` reads every `*.yml` under a directory, at
+any depth and under any file name, as one table (a label in two files keeps its first
+position and its last row; no file is an error). A malformed file is named by path, as in
+Rails (`fixture is not a hash: <path>`, `fixture key is not a hash: <path>, keys: ["two"]`),
+and a file with keys that are no column fails the load with one error naming all of them
+(`table "parrots" has no columns named "arrr", "foobar".`) before anything is written.
+
+ERB is replaced by `Fixtures::with_template(hook)`: every `<%= expression %>` tag of a file
+added afterwards is replaced by what the Rust closure returns for the expression text, and
+the result is read as YAML (so a tag can expand to one value or to whole rows). There is no
+scripting: a `<% .. %>` tag without `=` is an error rather than text.
+
+A join table with no model has a file too (Rails' `categories_posts.yml`), named by the
+`has_and_belongs_to_many` relation that uses it: `join_table(Post::cats, yaml)` (or
+`join_table_in(Post::cats, dir)`) reads label -> columns, and every scalar is written as its YAML
+type. `join_source_ref(Post::cats, "post")` makes the key `post` a label for the column that points at
+the relation's own model (`post_id`), and `join_target_ref(Post::cats, "cat")` does the same for the
+column that points at the target (`cat_id`); each writes `identify(label)`, so `post: welcome` points at
+the `welcome` fixture of the posts table. The table's own `created_at` / `updated_at` /
+`created_on` / `updated_on` columns are filled with the load time unless the row gives them. Join
+rows are written after every model table and removed by `clear` before them. The columns are not
+typed against a model, so a non-scalar value is an error at load.
+
+`created_at` and `updated_at` (every managed timestamp column) default to the
+connection's clock; `Fixtures::at(ts)` fixes the time.
+
+## 3. Loading and reading back
+
+`load` writes the rows through the connection it is given, one multi-row `INSERT` per table
+as Rails' bulk insert does, and returns how many rows it wrote (join rows included). A label
+that names no row fails the load with Rails' message, `Error::Configuration` ("Foreign key
+violations found in your fixture data. ..."), naming the table. `get::<Model>(label, db)` reads a row back by label (`Model::find(identify(label))`),
+and `labels::<Model>()` lists a table's labels.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# fn main() {}
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# async fn run(db: &Db, fx: Fixtures) -> Result<()> {
+let tx = db.begin().await?;     // dropped without commit = rolled back
+fx.load(&tx).await?;
+let david: Author = fx.get("david", &tx).await?;
+# let _ = david;
+# Ok(()) }
+```
+
+## 4. Rollback per test
+
+Load inside a transaction and drop it: the fixtures disappear with it, so every test
+starts from the same rows without truncating tables. `commit` keeps them (a seed).
+
+## 5. Not covered
+
+A fixture file for a join table with no model of its own is built (D1552): see below. A join
+table with columns of its own is a model and a file.
+
+Built, although an earlier version of this page listed them: `!omap` ordering and `!binary`
+(base64) values, with a file's bytes arriving through `with_template`; and resetting sequences
+after loading explicit ids (on PostgreSQL each serial sequence moves to the largest loaded id,
+Rails `reset_pk_sequence!`).
+
+A model with a composite primary key gets its ids from `composite_identify(label, width)` (a `Vec<i64>`):
+the i-th key column is `(identify(label) << i) % MAX_ID`, as in Rails.
+
+```rust
+use loco_orm::fixtures::{composite_identify, identify, identify_uuid};
+let ids = composite_identify("david", 2);
+assert_eq!(ids[0], identify("david"));
+assert_eq!(ids.len(), 2);
+// Stable across runs, as Rails' `ActiveRecord::FixtureSet.identify(:david, :uuid)`.
+assert_eq!(identify_uuid("david"), identify_uuid("david"));
+assert_ne!(identify_uuid("david"), identify_uuid("mary"));
+```
+
+## Loading in one transaction, chunking, caching, several databases
+
+`load_atomic(&db)` loads every table inside one transaction and fires the `after_commit` hooks once;
+a failed load rolls back everything. `load_in(&tx)` does the same inside your transaction, and the
+hooks run when it commits. `load_each(&[("main", &db_a), ("shard", &db_b)])` loads one set into
+several handles, atomic per database, and returns `(name, rows)` per handle. `FixtureSets`
+holds one `Fixtures` per named database: `FixtureSets::new().on("primary", fixtures)`.
+
+Consecutive rows of one table that fill the same columns share a multi-row `INSERT` (Rails'
+`insert_fixtures_set`), at most 32766 binds each. `chunk_rows(n)` and `chunk_bytes(n)` set a
+`Chunking` (`max_rows`, `max_bytes`) that stops a statement growing at the first limit reached.
+
+Rails' other fixture entry points: `table_named::<M>(root, "categories")` reads a set the way
+`fixtures :categories` does (`categories/**/*.yml`, then `categories.yml`); `table_rows::<M>(now)`
+shows the rows a set writes, as `FixtureSet#table_rows`; `insert_fixtures_set(db, &[("aircraft",
+rows)], &["aircraft"])` writes rows as given, with no labels or generated keys;
+`fixtures::binary(path)` is the ERB helper for a binary column. `habtm(rel)` takes a
+`has_many :through` one join model as well as a `has_and_belongs_to_many`, with a composite owner
+key too. A list or map in a plain text column is written as its YAML (Rails' `with_yaml_fallback`).
+
+```rust,ignore
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# #[model(table = "cats")]
+# pub struct Cat { pub id: Id<Cat>, pub name: String }
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# async fn load(db_a: &Db, db_b: &Db) -> Result<()> {
+# let build = || -> Result<Fixtures> {
+Ok(Fixtures::new()
+    // `<%= expression %>` tags go through this hook (Rails' ERB).
+    .with_template(|expr| Ok(expr.trim().to_uppercase()))
+    .table::<Cat>("tom:\n  name: <%= tom %>\n")?
+    .table::<Post>("one:\n  title: First\n")?
+    // A habtm join table: label -> label.
+    .join_table("cats_posts", "- cat: tom\n  post: one\n")?
+    .chunk_rows(500)
+    .chunk_bytes(64 * 1024))
+# };
+let fx = build()?;
+// Every table in one transaction; the after_commit hooks fire once.
+let rows: usize = fx.load_atomic(db_a).await?;
+// Inside your own transaction (hooks run when it commits).
+let tx = db_a.begin().await?;
+fx.load_in(&tx).await?;
+tx.commit().await?;
+// One set into several databases, atomic per database.
+let per_db: Vec<(&str, usize)> = fx.load_each(&[("main", db_a), ("shard", db_b)]).await?;
+# let _ = (rows, per_db); Ok(()) }
+```
+
+`fingerprint()` hashes everything a load writes. A `FixtureCache` uses it to skip a set that is
+already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model, _>(&["david", "steve"], &db)`
+returns several labelled rows in the order given, and `identify_uuid(label)` is Rails' uuid for a
+fixture label on a uuid primary key.
+
+## 571. Asserting on the statements a block sends: `assert_queries_count` (D2702)
+
+Rails' `assert_queries_count`, `assert_no_queries`, `assert_queries_match` and `assert_no_queries_match` are in
+`loco_orm::query_assertions`. Each takes the pool and the block as a future, runs the block and panics, with Rails'
+message, when the statements do not fit: `1 instead of 2 queries were executed.` Query-cache answers and introspection
+(`SCHEMA`) statements are not counted. A `&str` pattern matches as a substring; a closure `|sql: &str| bool` matches
+anything. The `check_*` forms return the failure as a `String` instead of panicking, for a test of the assertion itself.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*, query_assertions::*};
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?;
+// A read sends one statement.
+assert_queries_count(&db, 1, async { let _ = Book::query().first(&db).await; }).await;
+// Rails `assert_no_queries { .. }`: nothing was sent.
+assert_no_queries(&db, async {}).await;
+// Only the matching statements count.
+assert_queries_match(&db, "SELECT", Some(1), async { let _ = Book::query().first(&db).await; }).await;
+assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().first(&db).await; }).await;
+# Ok(()) }
+```
+
+## 583. The model a fixture file is loaded as: `table_as` (XB, D2137)
+
+`Fixtures::table::<M>(yaml)` rejects a file whose `_fixture: model_class:` names another model. `Fixtures::table_as::<M>(yaml)` loads the file as `M` whatever it names, the way Rails' `set_fixture_class bad_posts: Post` prevails over the file's own `model_class`. An unquoted all-zero scalar (`000`, which Psych reads as the octal integer 0) is the integer 0 in an integer column.
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# fn main() {}
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# fn f() -> loco_orm::Result<()> {
+let fx = Fixtures::new().table_as::<Post>("_fixture:\n  model_class: BadPostModel\n\nwelcome:\n  title: Welcome\n")?;
+# Ok(()) }
+```

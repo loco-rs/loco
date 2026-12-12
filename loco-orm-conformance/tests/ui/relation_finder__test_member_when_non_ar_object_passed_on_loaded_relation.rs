@@ -1,0 +1,24 @@
+// finder_test.rb:474 `customers.member?("I'm not an AR object")` on a loaded relation answers false. A loaded relation is a `Vec<Topic>`:
+// asking it for a string is a type error.
+
+use loco_orm::prelude::*;
+
+#[model(table = "posts")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub author_id: Option<i64>,
+}
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
+}
+
+fn include(customers: Vec<Topic>) -> bool {
+    customers.contains(&"I'm not an AR object")
+}
+
+fn main() {}

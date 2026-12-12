@@ -1,0 +1,71 @@
+error[E0080]: index out of bounds: the length is 2 but the index is 2
+ --> tests/ui/cr_arity.rs:3:1
+  |
+3 | #[model(table = "ui_orders", key = (shop_id, id))]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<order::items as loco_orm::Relation>::hops::REST` failed here
+  |
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: `items`: the foreign key names 3 fields, but this model has a different number of key columns
+ --> tests/ui/cr_arity.rs:3:1
+  |
+3 | #[model(table = "ui_orders", key = (shop_id, id))]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `order::__check_relations::_` failed here
+
+error[E0080]: index out of bounds: the length is 2 but the index is 2
+  --> tests/ui/cr_arity.rs:10:1
+   |
+10 | #[model(table = "ui_items")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<item::order as loco_orm::Relation>::hops::REST` failed here
+   |
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: loco_orm::load::KeyComponent<2>` is not satisfied
+  --> tests/ui/cr_arity.rs:11:62
+   |
+11 | #[belongs_to(order: Order, foreign_key = (shop_id, order_id, extra))]
+   |                                                              ^^^^^ the trait `loco_orm::load::KeyComponent<2>` is not implemented for `CompositeKey<(i64, i64)>`
+   |
+help: the following other types implement trait `loco_orm::load::KeyComponent<I>`
+  --> src/load.rs
+   |
+   | impl<A, B, C> KeyComponent<2> for CompositeKey<(A, B, C)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C)>`
+...
+   | impl<A, B, C, D> KeyComponent<2> for CompositeKey<(A, B, C, D)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C, D)>`
+
+error[E0308]: mismatched types
+  --> tests/ui/cr_arity.rs:10:1
+   |
+10 | #[model(table = "ui_items")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | expected a tuple with 2 elements, found one with 3 elements
+   | expected `Option<CompositeKey<(i64, i64)>>` because of return type
+   |
+   = note: expected enum `Option<CompositeKey<(i64, i64)>>`
+              found enum `Option<CompositeKey<(i64, i64, i64)>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: `order`: the foreign key names 3 fields, but the target has a different number of key columns
+  --> tests/ui/cr_arity.rs:10:1
+   |
+10 | #[model(table = "ui_items")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `item::__check_relations::_` failed here
+
+note: erroneous constant encountered
+ --> tests/ui/cr_arity.rs:3:1
+  |
+3 | #[model(table = "ui_orders", key = (shop_id, id))]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: erroneous constant encountered
+  --> tests/ui/cr_arity.rs:10:1
+   |
+10 | #[model(table = "ui_items")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this note originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

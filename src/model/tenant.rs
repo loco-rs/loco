@@ -45,6 +45,11 @@ use super::{ModelError, ModelResult};
 /// # assert_eq!(note.tenant_id, Set(42));
 /// # Ok::<(), ModelError>(())
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `TenantEntity`",
+    label = "this entity must implement `TenantEntity`",
+    note = "implement `TenantEntity` for the entity, naming its tenant column and `TenantId` type"
+)]
 pub trait TenantEntity: EntityTrait {
     /// The value type stored in the entity's tenant column.
     type TenantId: Into<Value>;

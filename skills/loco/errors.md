@@ -219,6 +219,12 @@ the registration by hand — it is to check why the generator did not run.
 The same failure shape applies to workers (never registered in `connect_workers`,
 so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
 
+`cargo loco doctor --wiring` finds all of these at once: a file under
+`src/controllers`, `src/workers` or `src/tasks` that is not declared in its
+`mod.rs`, or a worker, task or controller that is declared but never registered
+in `src/app.rs`. Each finding prints the line to add. Run it from the project
+root.
+
 ## 10. Raw SQL: "expected `&_`, found `Statement`" (E0308), then "`Statement: StatementBuilder` is not satisfied" (E0277)
 
 ```
@@ -247,6 +253,67 @@ let row = db.query_one_raw(stmt).await?;     // not query_one(stmt)
 guessing a second time.
 
 ---
+
+## 11. "`X` does not implement `Trait`" with a Loco message
+
+Loco annotates the traits an app type is expected to implement, so the
+compiler's message already names the fix. The message and the fix agree with
+this table:
+
+| Compiler says | Fix |
+|---|---|
+| `X` does not implement `Hooks` | one `impl Hooks for App` in `src/app.rs`; pass that type to `create_app` |
+| `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
+| `X` is not a `BackgroundWorker<Args>` | `cargo loco generate worker <name>`; args are `Serialize + DeserializeOwned + Send + Sync + 'static` |
+| the trait bound `Args: Serialize` is not satisfied (on a `BackgroundWorker<Args>` impl) | `#[derive(Serialize, Deserialize)]` on the args type |
+| `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::register_tasks` |
+| `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
+| `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
+| the trait bound `X: Validate` is not satisfied (inside `Valid<..>`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
+| `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
+| use of deprecated `JsonValidate` / `FormValidate` / `QueryValidate` (a warning) | `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| `X` does not implement `Validatable` | implement `validator()` returning a boxed `Validate` value |
+| `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantEntity` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
+
+The axum "handler does not implement `Handler`" family cannot be annotated by
+Loco (the trait is foreign): put `#[debug_handler]` on the handler, see section 3.
+
+## 12. Boot fails: "config/<env>.yaml references environment variables that are not set"
+
+`Error::MissingEnvVars`. Every `get_env(name="X")` without a `default=` whose
+variable is unset is listed, all at once. Do not chase them one by one and do
+not add `std::env::var` fallbacks: export them, add them to `.env` /
+`.env.<env>.local` (not read in production unless `LOCO_DOTENV=1`), or give the
+`get_env` a `default=`. `cargo loco doctor` shows which `.env` files were loaded.
+
+## 13. "conflicting implementations of trait `From<MyError>` for type `loco_rs::Error`" (E0119)
+
+`MyError` implements `HttpError` **and** you also wrote
+`impl From<MyError> for loco_rs::Error`. `HttpError` already provides that
+conversion (it is what makes `?` work). Delete the hand-written `From` impl
+and put the status in `HttpError::status` (and the word in `code`) instead.
+If the error is not yours to change, wrap it in a local enum.
+
+## 14. `path(..)` / `url_for(..)` returns an error, or the boot fails with "route conflicts"
+
+All of these are runtime `Err`s (or one boot error) with the cause in the text:
+
+| Message | Cause and fix |
+|---|---|
+| `no route for handler ...` | The handler is routed with `.add(uri, get(handler))`, which erases it, or it is not routed at all. Register it with a verb method: `.get(uri, handler)`. `cargo loco routes` shows `-` for routes it cannot name. |
+| `handler ... is routed at N paths` | The same handler answers several paths. Use `ctx.routes.path_at("<pattern>", params)`. |
+| `no route handler named ...` / `names N handlers` (Tera) | `to=` matched nothing, or more than one handler. Write more of the path: `to='admin::posts::show'`. |
+| `route ... has N parameters` / `has no ... parameter` / `needs a value for ...` / `the value for ... is empty` | The params do not match the `{..}` of the route. With several params pass `[(name, value), ..]`. An empty value (an unset `Option` unwrapped to `""`) is refused rather than linked. |
+| `the route table is empty: it is filled at boot` | The context was not booted: it was made with `AppContext::builder` (set `.routes(..)`), or the call is inside `Hooks::routes` / `Hooks::after_context`, which run before the table is filled. Every booted process (server, worker, task, seed, scheduler) has a filled table. |
+| `path() reads the route table of the request being served` | The free `path()` ran outside a request (a worker, a task, a mailer): use `ctx.path` / `ctx.url_for`. |
+| `` has an empty, `.` or `..` path segment `` | A param value of `.` or `..` (or such a segment inside a `{*rest}` value) would be resolved away by the browser and link to another route. Validate the value before linking to it. |
+| boot: `route conflicts (N): ...` | Every conflict is listed. Two controllers route the same method and path, two patterns overlap (`/{id}` vs `/{slug}`), or a segment uses the axum 0.7 syntax (`/:id`, `/*rest`; write `/{id}`, `/{*rest}`). Fix them all in one pass; `cargo loco routes` prints the same list without booting. |
+
+A *compile* error at a `path(posts::show, ..)` call is the feature working:
+the handler was renamed, removed, or is private to its module (make it
+`pub`). "the trait `PathParams` is not implemented" means the params value is
+not one of the accepted shapes (see `recipes/endpoint.md`, "Building URLs").
 
 ## Failures that are not your code
 

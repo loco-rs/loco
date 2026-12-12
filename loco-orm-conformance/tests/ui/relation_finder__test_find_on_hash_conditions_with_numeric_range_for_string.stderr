@@ -1,0 +1,47 @@
+error[E0277]: column `topic::title` is `std::string::String` and NOT NULL; it cannot take `{integer}`
+  --> tests/ui/relation_finder__test_find_on_hash_conditions_with_numeric_range_for_string.rs:21:40
+   |
+21 |     Topic::filter(Topic::title.between(10, 2)).all(db).await
+   |                                ------- ^^ expected a `std::string::String` value
+   |                                |
+   |                                required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::expr::Value<topic::title, std::string::String>` is not implemented for `{integer}`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `f32` implements `loco_orm::expr::Value<X, f32>`
+             `f64` implements `loco_orm::expr::Value<X, f64>`
+             `i16` implements `loco_orm::expr::Value<X, i16>`
+             `i32` implements `loco_orm::expr::Value<X, i32>`
+             `i64` implements `loco_orm::expr::Value<X, i64>`
+note: required by a bound in `between`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
+   |        ------- required by a bound in this associated function
+   |     where
+   |         A: Value<Self, Self::Type>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::between`
+
+error[E0277]: column `topic::title` is `std::string::String` and NOT NULL; it cannot take `{integer}`
+  --> tests/ui/relation_finder__test_find_on_hash_conditions_with_numeric_range_for_string.rs:21:44
+   |
+21 |     Topic::filter(Topic::title.between(10, 2)).all(db).await
+   |                                -------     ^ expected a `std::string::String` value
+   |                                |
+   |                                required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::expr::Value<topic::title, std::string::String>` is not implemented for `{integer}`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `f32` implements `loco_orm::expr::Value<X, f32>`
+             `f64` implements `loco_orm::expr::Value<X, f64>`
+             `i16` implements `loco_orm::expr::Value<X, i16>`
+             `i32` implements `loco_orm::expr::Value<X, i32>`
+             `i64` implements `loco_orm::expr::Value<X, i64>`
+note: required by a bound in `between`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
+   |        ------- required by a bound in this associated function
+...
+   |         B: Value<Self, Self::Type>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::between`

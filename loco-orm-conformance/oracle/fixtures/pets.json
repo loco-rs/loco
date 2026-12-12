@@ -1,0 +1,89 @@
+{
+  "set": "pets",
+  "model_class": "Pet",
+  "table": "pets",
+  "labels": {
+    "bulbul": 4,
+    "chew": 2,
+    "mochi": 3,
+    "parrot": 1
+  },
+  "tables": [
+    {
+      "table": "pets",
+      "primary_key": [
+        "pet_id"
+      ],
+      "columns": [
+        {
+          "name": "pet_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "owner_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "integer",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "pet_id": 1,
+          "name": "parrot",
+          "owner_id": 1,
+          "integer": null,
+          "created_at": "2026-12-02T17:01:03.900109Z",
+          "updated_at": "2026-12-02T17:01:03.900109Z"
+        },
+        {
+          "pet_id": 2,
+          "name": "chew",
+          "owner_id": 2,
+          "integer": null,
+          "created_at": "2026-12-02T17:01:03.900109Z",
+          "updated_at": "2026-12-02T17:01:03.900109Z"
+        },
+        {
+          "pet_id": 3,
+          "name": "mochi",
+          "owner_id": 2,
+          "integer": null,
+          "created_at": "2026-12-02T17:01:03.900109Z",
+          "updated_at": "2026-12-02T17:01:03.900109Z"
+        },
+        {
+          "pet_id": 4,
+          "name": "bulbul",
+          "owner_id": 1,
+          "integer": null,
+          "created_at": "2026-12-02T17:01:03.900109Z",
+          "updated_at": "2026-12-02T17:01:03.900109Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

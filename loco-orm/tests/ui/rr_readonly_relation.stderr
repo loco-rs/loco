@@ -1,0 +1,14 @@
+error[E0599]: the method `change` exists for struct `Readonly<Toy>`, but its trait bounds were not satisfied
+  --> tests/ui/rr_readonly_relation.rs:20:26
+   |
+20 |     pet.frozen_toys()[0].change().name("x").update(db).await?;
+   |                          ^^^^^^ method cannot be called on `Readonly<Toy>` due to unsatisfied trait bounds
+   |
+  ::: src/query/readonly.rs
+   |
+   | pub struct Readonly<T>(T);
+   | ---------------------- doesn't satisfy `Readonly<Toy>: Keyed` or `Readonly<Toy>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Readonly<Toy>: Keyed`
+           which is required by `Readonly<Toy>: Record`

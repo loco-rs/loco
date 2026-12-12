@@ -1,0 +1,340 @@
+enum loco_orm::error::Dialect
+enum loco_orm::error::Error
+enum loco_orm::error::Phase
+enum loco_orm::error::TimeoutSource
+fn loco_orm::error::Error::constraint(self: &Self) -> Option<&str>
+fn loco_orm::error::Error::is_retryable(self: &Self) -> bool
+fn loco_orm::error::Error::label(self: &Self) -> &str
+fn loco_orm::error::Error::outcome_unknown(self: &Self) -> bool
+fn loco_orm::error::ValidationErrors::add(self: &mut Self, column: C, message: impl Trait) -> ()
+fn loco_orm::error::ValidationErrors::add_base(self: &mut Self, name: impl Trait, message: impl Trait) -> ()
+fn loco_orm::error::ValidationErrors::is_empty(self: &Self) -> bool
+fn loco_orm::error::ValidationErrors::iter(self: &Self) -> impl Trait
+fn loco_orm::error::ValidationErrors::new() -> Self
+fn loco_orm::error::ValidationErrors::on(self: &Self, column: C) -> impl Trait
+fn loco_orm::exec::Clock::now(self: &Self) -> Timestamp
+fn loco_orm::exec::ConnectOptions::acquire_timeout(self: Self, d: Duration) -> Self
+fn loco_orm::exec::ConnectOptions::clock(self: Self, clock: impl Trait) -> Self
+fn loco_orm::exec::ConnectOptions::idle_timeout(self: Self, d: Option<Duration>) -> Self
+fn loco_orm::exec::ConnectOptions::lock_timeout(self: Self, d: Option<Duration>) -> Self
+fn loco_orm::exec::ConnectOptions::max_connections(self: Self, n: u32) -> Self
+fn loco_orm::exec::ConnectOptions::max_lifetime(self: Self, d: Option<Duration>) -> Self
+fn loco_orm::exec::ConnectOptions::min_connections(self: Self, n: u32) -> Self
+fn loco_orm::exec::ConnectOptions::new(url: impl Trait) -> Self
+fn loco_orm::exec::ConnectOptions::replica_url(self: Self, url: impl Trait) -> Self
+fn loco_orm::exec::Db::acquire(self: &Self) -> Result<Connection>
+fn loco_orm::exec::Db::begin(self: &Self) -> Result<Transaction>
+fn loco_orm::exec::Db::close(self: &Self) -> ()
+fn loco_orm::exec::Db::connect(url: &str) -> Result<Self>
+fn loco_orm::exec::Db::connect_with(options: ConnectOptions) -> Result<Self>
+fn loco_orm::exec::Db::dialect(self: &Self) -> Dialect
+fn loco_orm::exec::Db::now(self: &Self) -> Timestamp
+fn loco_orm::exec::Db::ping(self: &Self) -> Result<()>
+fn loco_orm::exec::Db::pool_status(self: &Self) -> PoolStatus
+fn loco_orm::exec::Db::replica(self: &Self) -> Replica
+fn loco_orm::exec::Db::transaction(self: &Self, f: F) -> Result<T>
+fn loco_orm::exec::Db::transaction_as(self: &Self, f: F) -> Result<T, Er>
+fn loco_orm::exec::Executor::dialect(self: &Self) -> Dialect
+fn loco_orm::exec::Executor::now(self: &Self) -> Timestamp
+fn loco_orm::exec::Savepoint::after_commit(self: &Self, f: F) -> ()
+fn loco_orm::exec::Savepoint::begin_savepoint(self: &Self) -> Result<Savepoint>
+fn loco_orm::exec::Savepoint::commit(self: Self) -> Result<()>
+fn loco_orm::exec::Savepoint::rollback(self: Self) -> Result<()>
+fn loco_orm::exec::Savepoint::set_rollback_only(self: &Self) -> ()
+fn loco_orm::exec::Savepoint::transaction(self: &Self, f: F) -> Result<T>
+fn loco_orm::exec::Savepoint::transaction_as(self: &Self, f: F) -> Result<T, Er>
+fn loco_orm::exec::Transact::transaction(self: &Self, f: F) -> impl Trait
+fn loco_orm::exec::Transaction::after_commit(self: &Self, f: F) -> ()
+fn loco_orm::exec::Transaction::begin_savepoint(self: &Self) -> Result<Savepoint>
+fn loco_orm::exec::Transaction::commit(self: Self) -> Result<()>
+fn loco_orm::exec::Transaction::rollback(self: Self) -> Result<()>
+fn loco_orm::exec::Transaction::set_rollback_only(self: &Self) -> ()
+fn loco_orm::exec::Transaction::transaction(self: &Self, f: F) -> Result<T>
+fn loco_orm::exec::Transaction::transaction_as(self: &Self, f: F) -> Result<T, Er>
+fn loco_orm::expr::Compare::asc(self: Self) -> Sort<Self::Scope>
+fn loco_orm::expr::Compare::between(self: Self, low: A, high: B) -> Cond<Self::Scope>
+fn loco_orm::expr::Compare::desc(self: Self) -> Sort<Self::Scope>
+fn loco_orm::expr::Compare::eq(self: Self, v: V) -> Cond<V::Out>
+fn loco_orm::expr::Compare::ge(self: Self, v: V) -> Cond<V::Out>
+fn loco_orm::expr::Compare::gt(self: Self, v: V) -> Cond<V::Out>
+fn loco_orm::expr::Compare::in_list(self: Self, values: L) -> Cond<Self::Scope>
+fn loco_orm::expr::Compare::is_not_null(self: Self) -> Cond<Self::Scope>
+fn loco_orm::expr::Compare::is_null(self: Self) -> Cond<Self::Scope>
+fn loco_orm::expr::Compare::le(self: Self, v: V) -> Cond<V::Out>
+fn loco_orm::expr::Compare::lt(self: Self, v: V) -> Cond<V::Out>
+fn loco_orm::expr::Compare::ne(self: Self, v: V) -> Cond<V::Out>
+fn loco_orm::expr::Compare::not_in_list(self: Self, values: L) -> Cond<Self::Scope>
+fn loco_orm::expr::Cond::always() -> Self
+fn loco_orm::expr::Cond::never() -> Self
+fn loco_orm::expr::Sort::nulls_first(self: Self) -> Self
+fn loco_orm::expr::Sort::nulls_last(self: Self) -> Self
+fn loco_orm::expr::Text::contains(self: Self, literal: impl Trait) -> Cond<Self::Scope>
+fn loco_orm::expr::Text::ends_with(self: Self, literal: impl Trait) -> Cond<Self::Scope>
+fn loco_orm::expr::Text::ilike(self: Self, pattern: impl Trait) -> Cond<Self::Scope>
+fn loco_orm::expr::Text::like(self: Self, pattern: impl Trait) -> Cond<Self::Scope>
+fn loco_orm::expr::Text::not_like(self: Self, pattern: impl Trait) -> Cond<Self::Scope>
+fn loco_orm::expr::Text::starts_with(self: Self, literal: impl Trait) -> Cond<Self::Scope>
+fn loco_orm::expr::avg(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable>
+fn loco_orm::expr::coalesce(expr: X, fallback: V) -> Expr<X::Scope, X::Type, NotNull>
+fn loco_orm::expr::count() -> Expr<(), i64, NotNull>
+fn loco_orm::expr::count_distinct(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull>
+fn loco_orm::expr::count_of(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull>
+fn loco_orm::expr::length(expr: X) -> Expr<X::Scope, i64, X::Null>
+fn loco_orm::expr::lower(expr: X) -> Expr<X::Scope, String, X::Null>
+fn loco_orm::expr::max(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable>
+fn loco_orm::expr::min(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable>
+fn loco_orm::expr::sum(expr: X) -> Expr<Agg<X::Scope>, X::Type::Sum, Nullable>
+fn loco_orm::expr::upper(expr: X) -> Expr<X::Scope, String, X::Null>
+fn loco_orm::expr::val(value: T) -> Expr<(), T, NotNull>
+fn loco_orm::load::Include::filter(self: Self, condition: C) -> Self
+fn loco_orm::load::Include::order_by(self: Self, order: O) -> Self
+fn loco_orm::load::Include::with(self: Self, preload: P) -> Include<R, (P::Spec, N)>
+fn loco_orm::load::RelationOps::any(self: Self, condition: C) -> Cond<Self::Source>
+fn loco_orm::load::RelationOps::exists(self: Self) -> Cond<Self::Source>
+fn loco_orm::load::RelationOps::filter(self: Self, condition: C) -> Include<Self, ()>
+fn loco_orm::load::RelationOps::missing(self: Self) -> Cond<Self::Source>
+fn loco_orm::load::RelationOps::order_by(self: Self, order: O) -> Include<Self, ()>
+fn loco_orm::load::RelationOps::with(self: Self, preload: P) -> Include<Self, (P::Spec, ())>
+fn loco_orm::model::Keyed::find(key: impl Trait, db: &E) -> impl Trait
+fn loco_orm::model::Keyed::find_many(keys: impl Trait, db: &E) -> impl Trait
+fn loco_orm::model::Keyed::ids(db: &E) -> impl Trait
+fn loco_orm::model::Keyed::key(self: &Self) -> Self::Key
+fn loco_orm::model::Model::all(db: &E) -> impl Trait
+fn loco_orm::model::Model::count(db: &E) -> impl Trait
+fn loco_orm::model::Model::exists(db: &E) -> impl Trait
+fn loco_orm::model::Model::filter(condition: C) -> Query<Self>
+fn loco_orm::model::Model::find_by(condition: C, db: &E) -> impl Trait
+fn loco_orm::model::Model::first(db: &E) -> impl Trait
+fn loco_orm::model::Model::last(db: &E) -> impl Trait
+fn loco_orm::model::Model::none() -> Query<Self>
+fn loco_orm::model::Model::one(db: &E) -> impl Trait
+fn loco_orm::model::Model::paginate(page: u64, per_page: u64, db: &E) -> impl Trait
+fn loco_orm::model::Model::query() -> Query<Self>
+fn loco_orm::model::Record::change(self: Self) -> Self::Changes
+fn loco_orm::model::Record::delete(self: Self, db: &E) -> impl Trait
+fn loco_orm::model::Record::related(self: &Self, _relation: R) -> Query<R::Target>
+fn loco_orm::model::Record::reload(self: &Self, db: &E) -> impl Trait
+fn loco_orm::model::Required::required(self: Self) -> Result<M>
+fn loco_orm::query::Grouped::having(self: Self, condition: C) -> Self
+fn loco_orm::query::Grouped::select(self: Self, projection: P) -> Select<S, P::Output>
+fn loco_orm::query::Query::all(self: Self, db: &E) -> Result<Vec<L::Output>>
+fn loco_orm::query::Query::all_rows(self: Self) -> Self
+fn loco_orm::query::Query::change(self: Self) -> M::Changes
+fn loco_orm::query::Query::count(self: Self, db: &E) -> Result<i64>
+fn loco_orm::query::Query::delete_all(self: Self, db: &E) -> Result<u64>
+fn loco_orm::query::Query::distinct(self: Self) -> Self
+fn loco_orm::query::Query::exists(self: Self, db: &E) -> Result<bool>
+fn loco_orm::query::Query::filter(self: Self, condition: C) -> Self
+fn loco_orm::query::Query::find(self: Self, key: impl Trait, db: &E) -> Result<L::Output>
+fn loco_orm::query::Query::find_by(self: Self, condition: C, db: &E) -> Result<Option<L::Output>>
+fn loco_orm::query::Query::first(self: Self, db: &E) -> Result<Option<L::Output>>
+fn loco_orm::query::Query::group_by(self: Self, keys: G) -> Grouped<S>
+fn loco_orm::query::Query::ids(self: Self, db: &E) -> Result<Vec<M::Key>>
+fn loco_orm::query::Query::join(self: Self, _relation: R) -> Query<M, S::Plus, L>
+fn loco_orm::query::Query::join_on(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>
+fn loco_orm::query::Query::last(self: Self, db: &E) -> Result<Option<L::Output>>
+fn loco_orm::query::Query::left_join(self: Self, _relation: R) -> Query<M, S::Plus, L>
+fn loco_orm::query::Query::left_join_on(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>
+fn loco_orm::query::Query::limit(self: Self, n: u64) -> Self
+fn loco_orm::query::Query::new() -> Self
+fn loco_orm::query::Query::none(self: Self) -> Self
+fn loco_orm::query::Query::offset(self: Self, n: u64) -> Self
+fn loco_orm::query::Query::one(self: Self, db: &E) -> Result<L::Output>
+fn loco_orm::query::Query::order_by(self: Self, order: O) -> Self
+fn loco_orm::query::Query::paginate(self: Self, page: u64, per_page: u64, db: &E) -> Result<Page<L::Output>>
+fn loco_orm::query::Query::reorder(self: Self, order: O) -> Self
+fn loco_orm::query::Query::select(self: Self, projection: P) -> Select<S, P::Output>
+fn loco_orm::query::Query::with(self: Self, preload: P) -> Query<M, S, (P::Spec, L)>
+fn loco_orm::query::Select::all(self: Self, db: &E) -> Result<Vec<T>>
+fn loco_orm::query::Select::count(self: Self, db: &E) -> Result<i64>
+fn loco_orm::query::Select::distinct(self: Self) -> Self
+fn loco_orm::query::Select::filter(self: Self, condition: C) -> Self
+fn loco_orm::query::Select::first(self: Self, db: &E) -> Result<Option<T>>
+fn loco_orm::query::Select::limit(self: Self, n: u64) -> Self
+fn loco_orm::query::Select::offset(self: Self, n: u64) -> Self
+fn loco_orm::query::Select::one(self: Self, db: &E) -> Result<T>
+fn loco_orm::query::Select::order_by(self: Self, order: O) -> Self
+fn loco_orm::raw::RawExecute::bind(self: Self, value: T) -> Self
+fn loco_orm::raw::RawExecute::bind_null(self: Self) -> Self
+fn loco_orm::raw::RawExecute::run(self: Self, db: &E) -> Result<u64>
+fn loco_orm::raw::RawQuery::all(self: Self, db: &E) -> Result<Vec<T>>
+fn loco_orm::raw::RawQuery::bind(self: Self, value: V) -> Self
+fn loco_orm::raw::RawQuery::bind_null(self: Self) -> Self
+fn loco_orm::raw::RawQuery::first(self: Self, db: &E) -> Result<Option<T>>
+fn loco_orm::raw::RawQuery::one(self: Self, db: &E) -> Result<T>
+fn loco_orm::raw::execute(text: &str) -> RawExecute
+fn loco_orm::raw::query(text: &str) -> RawQuery<T>
+fn loco_orm::types::DbEnum::as_db(self: &Self) -> &str
+fn loco_orm::types::DbEnum::from_db(value: &str) -> Option<Self>
+fn loco_orm::types::Id::get(self: &Self) -> &K
+fn loco_orm::types::Id::into_inner(self: Self) -> K
+fn loco_orm::types::Id::new(key: K) -> Self
+impl Add for loco_orm::expr::Expr
+impl BitAnd for loco_orm::expr::Cond
+impl BitOr for loco_orm::expr::Cond
+impl Clock for loco_orm::exec::FixedClock
+impl Clock for loco_orm::exec::SystemClock
+impl Clone for loco_orm::error::DatabaseError
+impl Clone for loco_orm::error::Dialect
+impl Clone for loco_orm::error::Phase
+impl Clone for loco_orm::error::TimeoutSource
+impl Clone for loco_orm::error::ValidationErrors
+impl Clone for loco_orm::error::Violation
+impl Clone for loco_orm::exec::ConnectOptions
+impl Clone for loco_orm::exec::Db
+impl Clone for loco_orm::exec::FixedClock
+impl Clone for loco_orm::exec::PoolStatus
+impl Clone for loco_orm::exec::Replica
+impl Clone for loco_orm::exec::SystemClock
+impl Clone for loco_orm::expr::Cond
+impl Clone for loco_orm::expr::Expr
+impl Clone for loco_orm::expr::Sort
+impl Clone for loco_orm::query::Page
+impl Clone for loco_orm::query::Query
+impl Clone for loco_orm::query::Select
+impl Clone for loco_orm::raw::RawExecute
+impl Clone for loco_orm::types::Id
+impl Clone for loco_orm::types::Json
+impl Clone for loco_orm::types::NotNull
+impl Clone for loco_orm::types::Nullable
+impl Copy for loco_orm::error::Dialect
+impl Copy for loco_orm::error::Phase
+impl Copy for loco_orm::error::TimeoutSource
+impl Copy for loco_orm::exec::FixedClock
+impl Copy for loco_orm::exec::PoolStatus
+impl Copy for loco_orm::exec::SystemClock
+impl Copy for loco_orm::types::Id
+impl Copy for loco_orm::types::NotNull
+impl Copy for loco_orm::types::Nullable
+impl Debug for loco_orm::error::DatabaseError
+impl Debug for loco_orm::error::Dialect
+impl Debug for loco_orm::error::Error
+impl Debug for loco_orm::error::Phase
+impl Debug for loco_orm::error::TimeoutSource
+impl Debug for loco_orm::error::ValidationErrors
+impl Debug for loco_orm::error::Violation
+impl Debug for loco_orm::exec::FixedClock
+impl Debug for loco_orm::exec::PoolStatus
+impl Debug for loco_orm::exec::SystemClock
+impl Debug for loco_orm::query::Page
+impl Debug for loco_orm::raw::RawExecute
+impl Debug for loco_orm::types::Id
+impl Debug for loco_orm::types::Json
+impl Debug for loco_orm::types::NotNull
+impl Debug for loco_orm::types::Nullable
+impl Default for loco_orm::error::ValidationErrors
+impl Default for loco_orm::error::Violation
+impl Default for loco_orm::exec::SystemClock
+impl Default for loco_orm::query::Query
+impl Default for loco_orm::types::Json
+impl Deserialize for loco_orm::types::Id
+impl Display for loco_orm::error::Error
+impl Display for loco_orm::error::ValidationErrors
+impl Display for loco_orm::types::Id
+impl Div for loco_orm::expr::Expr
+impl Drop for loco_orm::exec::Savepoint
+impl Eq for loco_orm::error::DatabaseError
+impl Eq for loco_orm::error::Dialect
+impl Eq for loco_orm::error::Phase
+impl Eq for loco_orm::error::TimeoutSource
+impl Eq for loco_orm::error::ValidationErrors
+impl Eq for loco_orm::error::Violation
+impl Eq for loco_orm::exec::PoolStatus
+impl Eq for loco_orm::query::Page
+impl Eq for loco_orm::types::Id
+impl Eq for loco_orm::types::Json
+impl Error for loco_orm::error::Error
+impl Executor for loco_orm::exec::Connection
+impl Executor for loco_orm::exec::Db
+impl Executor for loco_orm::exec::Replica
+impl Executor for loco_orm::exec::Savepoint
+impl Executor for loco_orm::exec::Transaction
+impl From for loco_orm::types::Id
+impl FromStr for loco_orm::types::Id
+impl Hash for loco_orm::error::Dialect
+impl Hash for loco_orm::types::Id
+impl InTransaction for loco_orm::exec::Savepoint
+impl InTransaction for loco_orm::exec::Transaction
+impl Mul for loco_orm::expr::Expr
+impl Not for loco_orm::expr::Cond
+impl Ord for loco_orm::types::Id
+impl PartialEq for loco_orm::error::DatabaseError
+impl PartialEq for loco_orm::error::Dialect
+impl PartialEq for loco_orm::error::Phase
+impl PartialEq for loco_orm::error::TimeoutSource
+impl PartialEq for loco_orm::error::ValidationErrors
+impl PartialEq for loco_orm::error::Violation
+impl PartialEq for loco_orm::exec::PoolStatus
+impl PartialEq for loco_orm::query::Page
+impl PartialEq for loco_orm::types::Id
+impl PartialEq for loco_orm::types::Json
+impl PartialOrd for loco_orm::types::Id
+impl Primary for loco_orm::exec::Connection
+impl Primary for loco_orm::exec::Db
+impl Primary for loco_orm::exec::Savepoint
+impl Primary for loco_orm::exec::Transaction
+impl Serialize for loco_orm::types::Id
+impl SqlType for loco_orm::types::Id
+impl SqlType for loco_orm::types::Json
+impl StructuralPartialEq for loco_orm::error::DatabaseError
+impl StructuralPartialEq for loco_orm::error::Dialect
+impl StructuralPartialEq for loco_orm::error::Phase
+impl StructuralPartialEq for loco_orm::error::TimeoutSource
+impl StructuralPartialEq for loco_orm::error::ValidationErrors
+impl StructuralPartialEq for loco_orm::error::Violation
+impl StructuralPartialEq for loco_orm::exec::PoolStatus
+impl StructuralPartialEq for loco_orm::query::Page
+impl StructuralPartialEq for loco_orm::types::Json
+impl Sub for loco_orm::expr::Expr
+impl Transact for loco_orm::exec::Db
+impl Transact for loco_orm::exec::Savepoint
+impl Transact for loco_orm::exec::Transaction
+struct loco_orm::error::DatabaseError
+struct loco_orm::error::ValidationErrors
+struct loco_orm::error::Violation
+struct loco_orm::exec::ConnectOptions
+struct loco_orm::exec::Connection
+struct loco_orm::exec::Db
+struct loco_orm::exec::FixedClock
+struct loco_orm::exec::PoolStatus
+struct loco_orm::exec::Replica
+struct loco_orm::exec::Savepoint
+struct loco_orm::exec::SystemClock
+struct loco_orm::exec::Transaction
+struct loco_orm::expr::Cond
+struct loco_orm::expr::Expr
+struct loco_orm::expr::Sort
+struct loco_orm::load::Include
+struct loco_orm::query::Grouped
+struct loco_orm::query::Page
+struct loco_orm::query::Query
+struct loco_orm::query::Select
+struct loco_orm::raw::RawExecute
+struct loco_orm::raw::RawQuery
+struct loco_orm::types::Id
+struct loco_orm::types::Json
+struct loco_orm::types::NotNull
+struct loco_orm::types::Nullable
+struct loco_orm::write::ManyRows
+struct loco_orm::write::OneRow
+trait loco_orm::exec::Clock
+trait loco_orm::exec::Executor
+trait loco_orm::exec::InTransaction
+trait loco_orm::exec::Primary
+trait loco_orm::exec::Transact
+trait loco_orm::expr::Compare
+trait loco_orm::expr::Text
+trait loco_orm::load::Relation
+trait loco_orm::load::RelationOps
+trait loco_orm::model::Column
+trait loco_orm::model::Keyed
+trait loco_orm::model::Model
+trait loco_orm::model::Record
+trait loco_orm::model::Required
+trait loco_orm::model::Writable
+trait loco_orm::types::DbEnum
+trait loco_orm::types::SqlType
+type_alias loco_orm::error::Result: Result<T, E>
+type_alias loco_orm::types::Date: NaiveDate
+type_alias loco_orm::types::Time: NaiveTime
+type_alias loco_orm::types::Timestamp: DateTime<Utc>

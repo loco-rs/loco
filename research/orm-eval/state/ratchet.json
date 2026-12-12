@@ -1,0 +1,22 @@
+{
+ "ok": false,
+ "failures": [
+  "n/a grew without a decision: arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor deferred(bitwise-ops) -> na(R17)",
+  "n/a grew without a decision: associations__deprecation__test_report_warns_in_warn_mode deferred(deprecated-associations) -> na(R13)",
+  "n/a grew without a decision: associations__deprecation__test_report_warns_in_warn_mode_2 deferred(deprecated-associations) -> na(R13)",
+  "n/a grew without a decision: associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works deferred(autosave) -> na(R17)",
+  "n/a grew without a decision: bind_parameter__test_too_many_binds_with_query_cache port -> na(R17)",
+  "n/a grew without a decision: dirty__test_changed_attributes_should_be_preserved_if_save_failure deferred(dirty-tracking) -> na(R17)",
+  "n/a grew without a decision: migration__test_create_table_with_force_true_does_not_drop_nonexisting_table deferred(ddl-if-exists) -> na(R07)",
+  "n/a grew without a decision: primary_keys__test_primary_key_update_with_custom_key_name port -> na(R17)",
+  "n/a grew without a decision: schema_loading__test_basic_model_is_loaded_once deferred(schema-reflection) -> na(R10)",
+  "n/a grew without a decision: schema_loading__test_model_with_changed_custom_lock_is_loaded_twice deferred(schema-reflection) -> na(R10)",
+  "n/a grew without a decision: schema_loading__test_model_with_custom_lock_is_loaded_once deferred(schema-reflection) -> na(R10)",
+  "n/a grew without a decision: schema_loading__test_schema_loading_doesnt_query_when_schema_cache_is_loaded deferred(schema-reflection) -> na(R10)",
+  "n/a grew without a decision: scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist deferred(schema-reflection) -> na(R10)",
+  "n/a grew without a decision: touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records deferred(nested-attributes) -> na(R17)",
+  "n/a grew without a decision: validations__i18n_validation__test_validates_associated_on_generated_message_name deferred(i18n-messages) -> na(R14)",
+  "n/a grew without a decision: validations__i18n_validation__test_validates_uniqueness_of_on_generated_message_name deferred(i18n-messages) -> na(R14)",
+  "scripts/orm/precheck.sh added without a new decision mentioning `precheck.sh`"
+ ]
+}

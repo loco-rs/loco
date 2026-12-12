@@ -1,0 +1,552 @@
+//! Migrations-area harness: a scratch database per test.
+//!
+//! Also cumulative migration steps, and the projections that put loco-orm's
+//! recorded operations into the shape Rails' command recorder and migrator record.
+//!
+//! A migrations test changes the schema, so it cannot share [`Cx`]'s database or
+//! roll back inside its transaction (DDL autocommits on SQLite's rebuilds, and
+//! the runner commits its own `schema_migrations` rows):
+//!
+//! - **SQLite**: a scratch *file* (`<tmp>/loco-orm-mig-<pid>.db`), recreated per
+//!   test and removed when the test ends. A file, not `sqlite::memory:`, because
+//!   the catalog reads in [`crate::catalog`] use their own raw sqlx connection.
+//! - **PostgreSQL**: a scratch *schema* `mig_p<pid>` in the `ORM_PG_URL`
+//!   database, dropped and recreated per test; both connections pin
+//!   `search_path` to it. A schema is far cheaper than a template clone, and
+//!   `schema_migrations` lands in it too. Schemas left by dead processes are
+//!   dropped on the next run.
+//!
+//! Tests in one process are serialised by [`Cx`]'s lock, so one scratch name per
+//! process is enough.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use loco_orm::migrate::{Applied, Change, Direction, Event, Migrations, Migrator, Schema};
+use loco_orm::{raw, ConnectOptions, Db};
+use serde_json::{json, Value};
+use sqlx::{Connection as _, Executor as _};
+
+use crate::catalog::Catalog;
+use crate::db::Cx;
+use crate::oracle::Dialect;
+use crate::ser::Ser;
+
+type Body = Arc<dyn Fn(&mut Schema) + Send + Sync>;
+
+/// One migration whose `change` is a closure: Rails' `Class.new(Migration) { def
+/// change … end }`.
+#[derive(Clone)]
+pub struct Step(Body);
+
+impl Step {
+    /// A migration recording what `f` records.
+    pub fn new(f: impl Fn(&mut Schema) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(f))
+    }
+}
+
+impl Change for Step {
+    fn change(&self, s: &mut Schema) {
+        (self.0)(s);
+    }
+}
+
+/// A migrations test: the oracle (through [`Cx`]), a scratch database, and a raw
+/// catalog connection to it.
+pub struct Mig {
+    db: Db,
+    catalog: Catalog,
+    steps: Vec<Step>,
+    file: Option<std::path::PathBuf>,
+    // Dropped last: ends the oracle and hands back the test lock. A second database of the
+    // same test (`Mig::secondary`) has none: the first one holds it.
+    /// Held so the connection pool outlives the migration run.
+    _cx: Option<Cx>,
+    dialect: Dialect,
+}
+
+impl std::fmt::Debug for Mig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Mig")
+            .field("steps", &self.steps.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Drop for Mig {
+    fn drop(&mut self) {
+        if let Some(f) = &self.file {
+            for suffix in ["", "-wal", "-shm", "-journal"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", f.display()));
+            }
+        }
+    }
+}
+
+impl Mig {
+    /// Start a migrations test on an empty scratch database.
+    ///
+    /// # Panics
+    /// When the scratch database cannot be set up or the test has no trace.
+    pub async fn new() -> Self {
+        let cx = Cx::new(&[]).await;
+        let dialect = cx.dialect();
+        Self::open(Some(cx), dialect, "").await
+    }
+
+    /// A second scratch database of the same test: Rails' `:secondary` connection next to
+    /// the primary one this `Mig` is. It shares the primary's oracle and test lock.
+    ///
+    /// # Panics
+    /// When the scratch database cannot be set up.
+    pub async fn secondary(&self) -> Self {
+        Self::open(None, self.dialect, "_b").await
+    }
+
+    async fn open(cx: Option<Cx>, dialect: Dialect, suffix: &'static str) -> Self {
+        let (db, catalog, file) = match dialect {
+            Dialect::Sqlite => {
+                let path = std::env::temp_dir()
+                    .join(format!("loco-orm-mig-{}{suffix}.db", std::process::id()));
+                for suffix in ["", "-wal", "-shm", "-journal"] {
+                    let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+                }
+                let url = format!("sqlite://{}?mode=rwc", path.display());
+                let db = Db::connect_with(ConnectOptions::new(url.clone()).max_connections(1))
+                    .await
+                    .unwrap_or_else(|e| panic!("mig: cannot open {url}: {e}"));
+                let conn = sqlx::SqliteConnection::connect(&url)
+                    .await
+                    .unwrap_or_else(|e| panic!("mig: catalog connection: {e}"));
+                (db, Catalog::Sqlite(conn), Some(path))
+            }
+            Dialect::Postgres => {
+                let schema = pg_scratch(suffix)
+                    .await
+                    .unwrap_or_else(|e| panic!("mig: scratch schema: {e}"));
+                let url = pg_url_with_path(&schema);
+                let db = Db::connect_with(ConnectOptions::new(url.clone()).max_connections(2))
+                    .await
+                    .unwrap_or_else(|e| panic!("mig: cannot open {schema}: {e}"));
+                let conn = sqlx::PgConnection::connect(&url)
+                    .await
+                    .unwrap_or_else(|e| panic!("mig: catalog connection: {e}"));
+                (db, Catalog::Postgres(conn), None)
+            }
+        };
+        Self {
+            db,
+            catalog,
+            steps: Vec::new(),
+            file,
+            _cx: cx,
+            dialect,
+        }
+    }
+
+    /// The dialect of this run.
+    #[must_use]
+    pub const fn dialect(&self) -> Dialect {
+        self.dialect
+    }
+
+    /// The scratch database.
+    #[must_use]
+    pub const fn db(&self) -> &Db {
+        &self.db
+    }
+
+    /// The raw catalog of the scratch database (harness reads, D66.1).
+    pub const fn catalog(&mut self) -> &mut Catalog {
+        &mut self.catalog
+    }
+
+    /// Run `f` as the next migration: Rails' `connection.<op>` outside a migration
+    /// class. The runner is given every step so far (versions 1..=n), because the
+    /// SQLite rebuild replays the earlier migrations' recorded operations.
+    ///
+    /// # Errors
+    /// What the runner returns.
+    pub async fn apply(
+        &mut self,
+        f: impl Fn(&mut Schema) + Send + Sync + 'static,
+    ) -> loco_orm::Result<Vec<Applied>> {
+        self.steps.push(Step::new(f));
+        let result = Migrator::new(&self.db, self.migrations()).up().await;
+        if result.is_err() {
+            // A `connection.<op>` that raised changed nothing; the failed step must
+            // not run again with the next one (D229).
+            self.steps.pop();
+        }
+        result
+    }
+
+    /// [`Mig::apply`], returning how many statements each of the step's operations
+    /// sent (`Event::OperationFinished`): Rails' `assert_queries_count` around a
+    /// `connection.<op>` call. `schema_migrations` bookkeeping is not counted.
+    ///
+    /// # Errors
+    /// What the runner returns.
+    pub async fn apply_counted(
+        &mut self,
+        f: impl Fn(&mut Schema) + Send + Sync + 'static,
+    ) -> loco_orm::Result<Vec<u32>> {
+        self.steps.push(Step::new(f));
+        let version = i64::try_from(self.steps.len()).unwrap_or(i64::MAX);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        Migrator::new(&self.db, self.migrations())
+            .on_event(move |e| {
+                if let Event::OperationFinished {
+                    version: v,
+                    statements,
+                    ..
+                } = e
+                    && *v == version
+                {
+                    log.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(*statements);
+                }
+            })
+            .up()
+            .await?;
+        let counts = std::mem::take(&mut *seen.lock().unwrap_or_else(PoisonError::into_inner));
+        Ok(counts)
+    }
+
+    /// [`Mig::revert_last`], returning how many statements each of the step's operations
+    /// sent: Rails' `assert_queries_count` around `migration.migrate(:down)`.
+    ///
+    /// # Errors
+    /// What the runner returns.
+    pub async fn revert_counted(&self) -> loco_orm::Result<Vec<u32>> {
+        let version = i64::try_from(self.steps.len()).unwrap_or(i64::MAX);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        Migrator::new(&self.db, self.migrations())
+            .on_event(move |e| {
+                if let Event::OperationFinished {
+                    version: v,
+                    statements,
+                    ..
+                } = e
+                    && *v == version
+                {
+                    log.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(*statements);
+                }
+            })
+            .down(1)
+            .await?;
+        let counts = std::mem::take(&mut *seen.lock().unwrap_or_else(PoisonError::into_inner));
+        Ok(counts)
+    }
+
+    /// Roll back the last applied step.
+    ///
+    /// # Errors
+    /// What the runner returns.
+    pub async fn revert_last(&self) -> loco_orm::Result<Vec<Applied>> {
+        Migrator::new(&self.db, self.migrations()).down(1).await
+    }
+
+    fn migrations(&self) -> Migrations {
+        self.steps
+            .iter()
+            .zip(1_i64..)
+            .fold(Migrations::new(), |m, (s, v)| {
+                m.add(v, &format!("step_{v}"), s.clone())
+            })
+    }
+
+    /// Rails' migration helper setup: `create_table :test_models { t.timestamps
+    /// null: true }` (an `id` primary key and two nullable timestamps).
+    ///
+    /// # Panics
+    /// When the table cannot be created.
+    pub async fn test_models(&mut self) {
+        self.apply(|s| {
+            s.create_table("test_models", |t| {
+                t.id();
+                t.timestamp("created_at").null();
+                t.timestamp("updated_at").null();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("mig: test_models setup: {e}"));
+    }
+
+    /// `connection.execute(sql)` on the scratch database, through loco-orm.
+    ///
+    /// # Errors
+    /// The database error.
+    pub async fn execute(&self, sql: &str) -> loco_orm::Result<()> {
+        raw::execute(sql).run(&self.db).await.map(|_| ())
+    }
+}
+
+/// `migrator.current_version`: the highest applied version, 0 when none.
+///
+/// # Errors
+/// What `Migrator::current_version` returns.
+pub async fn current_version(m: &Migrator<'_>) -> loco_orm::Result<i64> {
+    Ok(m.current_version().await?.unwrap_or(0))
+}
+
+/// The migrator's `calls` log of Rails' `sensors`: `[[:up, 1], …]` per migration
+/// run, from what the runner reports it applied.
+#[must_use]
+pub fn calls(applied: &[Applied]) -> Value {
+    Value::Array(
+        applied
+            .iter()
+            .map(|a| {
+                let dir = match a.direction {
+                    Direction::Up => "up",
+                    Direction::Down => "down",
+                };
+                json!([Sym::new(dir).ser(), a.version])
+            })
+            .collect(),
+    )
+}
+
+/// `Migrations::check_reversible` for one migration recording `f`: Rails'
+/// `recorder.revert { … }` / `recorder.inverse_of`, which raises
+/// `IrreversibleMigration` while recording.
+///
+/// # Errors
+/// `Error::Irreversible` for the first operation without an inverse.
+pub fn check_reversible(f: impl Fn(&mut Schema) + Send + Sync + 'static) -> loco_orm::Result<()> {
+    Migrations::new()
+        .add(1, "recorded", Step::new(f))
+        .check_reversible()
+}
+
+/// What `f` records when reverted, one description per operation.
+#[must_use]
+pub fn reverted(f: impl FnOnce(&mut Schema)) -> Vec<String> {
+    let mut s = Schema::new();
+    s.revert(f);
+    s.operations()
+}
+
+/// A Ruby symbol (`{"__sym": …}` in the trace).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sym(String);
+
+impl Sym {
+    /// The symbol `:name`.
+    #[must_use]
+    pub fn new(name: &str) -> Self {
+        Self(name.to_owned())
+    }
+}
+
+impl Ser for Sym {
+    fn ser(&self) -> Value {
+        json!({ "__sym": self.0 })
+    }
+}
+
+/// A recorded operation as Rails' recorder lists it: `[:verb, [args…], block]`.
+///
+/// loco-orm describes an operation as `"verb table"` or `"verb table.column"`; the
+/// target's parts become the symbol arguments. loco-orm records no block, so the
+/// block slot is `nil`.
+#[must_use]
+pub fn command(description: &str) -> Value {
+    let (verb, target) = description.split_once(' ').unwrap_or((description, ""));
+    let args: Vec<Value> = target
+        .split('.')
+        .filter(|p| !p.is_empty())
+        .map(|p| Sym::new(p).ser())
+        .collect();
+    json!([Sym::new(verb).ser(), args, Value::Null])
+}
+
+/// Rails' `Minitest::Mock` for `change_table` (D66 addendum).
+///
+/// Each `expect :verb, nil, [:table, :name…]` is the operation loco-orm records for it, and
+/// `verify` is true when the recorded list is exactly the expected one.
+#[derive(Debug, Default)]
+pub struct Mock {
+    expected: Vec<String>,
+}
+
+impl Mock {
+    /// No expectations yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `expect :add_column, nil, [:table, :name, :type]` and the like: loco-orm's
+    /// description of that call (`add_column table.name`). Rails' `remove_columns`
+    /// is loco-orm's `remove_column`; an index is named by its index name.
+    pub fn expect(&mut self, verb: &str, table: &str, name: &str) -> &mut Self {
+        let verb = match verb {
+            "remove_columns" => "remove_column",
+            v => v,
+        };
+        self.expected.push(format!("{verb} {table}.{name}"));
+        self
+    }
+
+    /// `@connection.verify`.
+    #[must_use]
+    pub fn verify(&self, recorded: &[String]) -> bool {
+        recorded == self.expected.as_slice()
+    }
+}
+
+/// What `change_table(table, f)` records.
+#[must_use]
+pub fn change_table(
+    table: &str,
+    f: impl FnOnce(&mut loco_orm::migrate::TableBuilder),
+) -> Vec<String> {
+    let mut s = Schema::new();
+    s.change_table(table, f);
+    s.operations()
+}
+
+// ---- PostgreSQL scratch schema ------------------------------------------------------
+
+fn pg_admin_url() -> String {
+    std::env::var("ORM_PG_URL")
+        .unwrap_or_else(|_| panic!("mig: ORM_DIALECT=postgres needs ORM_PG_URL"))
+}
+
+fn pg_url_with_path(schema: &str) -> String {
+    let url = pg_admin_url();
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{sep}options=-c%20search_path%3D{schema}")
+}
+
+async fn pg_scratch(suffix: &str) -> Result<String, sqlx::Error> {
+    let name = format!("mig_p{}{suffix}", std::process::id());
+    let mut admin = sqlx::PgConnection::connect(&pg_admin_url()).await?;
+    let schemas: Vec<(String,)> =
+        sqlx::query_as("SELECT nspname::text FROM pg_namespace WHERE nspname LIKE 'mig\\_p%'")
+            .fetch_all(&mut admin)
+            .await?;
+    for (s,) in schemas {
+        let stale = s.strip_prefix("mig_p").is_some_and(|pid| {
+            pid.trim_end_matches("_b")
+                .parse::<u32>()
+                .is_ok_and(|p| !std::path::Path::new(&format!("/proc/{p}")).exists())
+        });
+        if stale || s == name {
+            admin
+                .execute(sqlx::AssertSqlSafe(format!(
+                    "DROP SCHEMA IF EXISTS \"{s}\" CASCADE"
+                )))
+                .await?;
+        }
+    }
+    admin
+        .execute(sqlx::AssertSqlSafe(format!("CREATE SCHEMA \"{name}\"")))
+        .await?;
+    admin.close().await?;
+    Ok(name)
+}
+
+/// What an `assert_nothing_raised { .. }` block records, given that the effect the Rails
+/// test relies on holds in the scratch database (D229): the block's own return value
+/// when it does, a marker no recording equals when it does not. Rails' return value is
+/// the adapter's (`nil`, a `PG::Result`, a list of table names), so a port reads the
+/// effect from the database and states the value Rails returns for it.
+#[must_use]
+pub fn returned(effect_held: bool, value: Value) -> Value {
+    if effect_held {
+        value
+    } else {
+        json!({ "__effect_missing": true })
+    }
+}
+
+/// What SQLite's `alter_table` returns for an `ALTER` it did by rebuilding `table`: the
+/// copy's name, `a<table>`. PostgreSQL's value is a `PG::Result` or `nil`.
+#[must_use]
+pub fn altered(dialect: Dialect, table: &str) -> Value {
+    match dialect {
+        Dialect::Sqlite => json!([format!("a{table}")]),
+        Dialect::Postgres => Value::Null,
+    }
+}
+
+/// What an `assert_nothing_raised { add_index(..) }` returns on SQLite: `[]`. (PostgreSQL's
+/// is a `PG::Result`, which the trace marks opaque.)
+#[must_use]
+pub fn created(dialect: Dialect) -> Value {
+    match dialect {
+        Dialect::Sqlite => json!([]),
+        Dialect::Postgres => Value::Null,
+    }
+}
+
+/// Rails' `test/migrations` fixture tree (`MIGRATIONS_ROOT`), copied into the crate.
+#[must_use]
+pub fn migrations_root() -> std::path::PathBuf {
+    crate::oracle::root().join("fixtures/migrations")
+}
+
+/// A scratch copy of some of Rails' migration fixture directories, deleted on drop: the
+/// copy tests write into their destination, so each test gets its own tree.
+pub struct FixtureTree {
+    root: std::path::PathBuf,
+}
+
+impl FixtureTree {
+    /// Copy the fixture directories `names` (`"valid"`, `"to_copy"`, ...) into a new directory.
+    #[must_use]
+    pub fn new(names: &[&str]) -> Self {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "loco-orm-migrations-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&root).unwrap_or_else(|e| panic!("scratch dir: {e}"));
+        for name in names {
+            copy_tree(&migrations_root().join(name), &root.join(name));
+        }
+        Self { root }
+    }
+
+    /// The scratch directory that holds the copied fixture folders.
+    #[must_use]
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
+    /// `<scratch>/<name>`.
+    #[must_use]
+    pub fn path(&self, name: &str) -> std::path::PathBuf {
+        self.root.join(name)
+    }
+}
+
+impl Drop for FixtureTree {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.root).unwrap_or_default();
+    }
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap_or_else(|e| panic!("mkdir {}: {e}", to.display()));
+    for entry in std::fs::read_dir(from).unwrap_or_else(|e| panic!("read {}: {e}", from.display()))
+    {
+        let path = entry.unwrap_or_else(|e| panic!("entry: {e}")).path();
+        let target = to.join(path.file_name().unwrap_or_default());
+        if path.is_dir() {
+            copy_tree(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap_or_else(|e| panic!("copy: {e}"));
+        }
+    }
+}

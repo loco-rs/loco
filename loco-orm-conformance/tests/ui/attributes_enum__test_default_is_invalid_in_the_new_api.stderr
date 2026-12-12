@@ -1,0 +1,13 @@
+error[E0599]: no variant, associated function, or constant named `default` found for enum `BStatus` in the current scope
+  --> tests/ui/attributes_enum__test_default_is_invalid_in_the_new_api.rs:14:22
+   |
+ 7 | pub enum BStatus {
+   | ---------------- variant, associated function, or constant `default` not found for this enum
+...
+14 |     let _ = BStatus::default();
+   |                      ^^^^^^^ variant, associated function, or constant not found in `BStatus`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `default`, perhaps you need to implement one of them:
+           candidate #1: `std::default::Default`
+           candidate #2: `tinyvec::array::Array`

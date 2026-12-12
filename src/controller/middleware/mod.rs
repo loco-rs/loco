@@ -11,8 +11,11 @@ pub mod auth_session;
 pub mod catch_panic;
 pub mod compression;
 pub mod cors;
+pub mod error_pages;
 pub mod etag;
 pub mod fallback;
+#[cfg(feature = "auth_session")]
+pub mod flash;
 pub mod forgery_protection;
 pub mod format;
 pub mod limit_payload;
@@ -179,6 +182,10 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
                     .clone()
                     .unwrap_or_else(|| request_id::RequestId { enable: true }),
             ),
+            // HTML error pages for browsers (`views/errors/<status>.html`),
+            // unless `errors.pages: false`. Just inside `fallback`, so an
+            // unmatched route still gets the fallback page.
+            Box::new(error_pages::ErrorPages::new(ctx)),
             // Fallback middleware with a default if none
             Box::new(
                 middlewares
@@ -202,6 +209,10 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
     // active with `auth.session.store: database | redis`.
     #[cfg(feature = "auth_session")]
     stack.insert(1, Box::new(auth_session::AuthSession::new(ctx)));
+    // Hands the flash cookie to extractors and Tera functions, and removes it
+    // once a page could have shown it; active when `auth.session` is set.
+    #[cfg(feature = "auth_session")]
+    stack.insert(2, Box::new(flash::FlashMessages::new(ctx)));
     stack
 }
 

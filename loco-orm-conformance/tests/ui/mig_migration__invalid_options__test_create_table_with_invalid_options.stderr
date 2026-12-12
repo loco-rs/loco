@@ -1,0 +1,31 @@
+error[E0277]: expected an `FnOnce(&mut TableBuilder)` closure, found `bool`
+  --> tests/ui/mig_migration__invalid_options__test_create_table_with_invalid_options.rs:10:32
+   |
+10 |     s.create_table("my_table", false, |_t| {});
+   |       ------------             ^^^^^ expected an `FnOnce(&mut TableBuilder)` closure, found `bool`
+   |       |
+   |       required by a bound introduced by this call
+   |
+   = help: the trait `for<'a> FnOnce(&'a mut TableBuilder)` is not implemented for `bool`
+note: required by a bound in `Schema::create_table`
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn create_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+   |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Schema::create_table`
+
+error[E0061]: this method takes 2 arguments but 3 arguments were supplied
+  --> tests/ui/mig_migration__invalid_options__test_create_table_with_invalid_options.rs:10:7
+   |
+10 |     s.create_table("my_table", false, |_t| {});
+   |       ^^^^^^^^^^^^                    ------- unexpected argument #3 of type `{closure@$DIR/tests/ui/mig_migration__invalid_options__test_create_table_with_invalid_options.rs:10:39: 10:43}`
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn create_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+   |            ^^^^^^^^^^^^
+help: remove the extra argument
+   |
+10 -     s.create_table("my_table", false, |_t| {});
+10 +     s.create_table("my_table", false);
+   |

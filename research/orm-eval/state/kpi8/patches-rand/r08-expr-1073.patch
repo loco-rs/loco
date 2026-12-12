@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/render/expr.rs b/loco-orm/src/render/expr.rs
+index e1e94512d..040d99a26 100644
+--- a/loco-orm/src/render/expr.rs
++++ b/loco-orm/src/render/expr.rs
+@@ -1070,7 +1070,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
+         },
+         Func::Least => match D::DIALECT {
+             Dialect::Sqlite => ("MIN", false, usize::MAX),
+-            Dialect::Postgres => ("LEAST", false, usize::MAX),
++            Dialect::Postgres => ("LEAST", true, usize::MAX),
+         },
+     };
+     let used = used.min(args.len());

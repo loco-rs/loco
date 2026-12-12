@@ -34,6 +34,7 @@ use tracing::info;
 mod auth;
 mod cache;
 mod database;
+mod errors;
 mod logger;
 mod mailer;
 mod notifications;
@@ -46,6 +47,7 @@ mod webhooks;
 pub use auth::*;
 pub use cache::*;
 pub use database::*;
+pub use errors::*;
 pub use logger::*;
 pub use mailer::*;
 pub use notifications::*;
@@ -70,7 +72,7 @@ fn get_default_folder() -> &'static PathBuf {
 pub struct Config {
     pub logger: Logger,
     pub server: Server,
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     pub database: Database,
     #[serde(default)]
     pub cache: CacheConfig,
@@ -105,6 +107,11 @@ pub struct Config {
     pub settings: Option<serde_json::Value>,
 
     pub scheduler: Option<scheduler::Config>,
+
+    /// How errors are answered, such as `validation_response`; see
+    /// [`Errors`].
+    #[serde(default)]
+    pub errors: Errors,
 }
 
 /// Initializers configuration
@@ -187,6 +194,10 @@ impl Config {
     /// let config = Config::from_folder(&Environment::Development, Path::new("config"))?;
     /// ```
     pub fn from_folder(env: &Environment, path: &Path) -> Result<Self> {
+        // `.env*` files feed `get_env` below. Every entry point (CLI,
+        // playground, `boot_test`) loads config through here.
+        crate::env_vars::load_dotenv(&env.to_string());
+
         // `{env}.yaml` is the base configuration, `{env}.local.yaml` is an
         // optional, git-ignorable override layered on top of it. When both
         // exist they are deep-merged (local wins), rather than one file
@@ -245,7 +256,7 @@ impl Config {
     /// or parsed as YAML.
     fn load_yaml_value(path: &Path) -> Result<serde_yaml::Value> {
         let content = fs::read_to_string(path)?;
-        let rendered = template::render(&content)?;
+        let rendered = template::render_file(&content, path)?;
 
         serde_yaml::from_str(&rendered)
             .map_err(|err| Error::YAMLFile(err, path.to_string_lossy().to_string()))
@@ -341,9 +352,14 @@ mod tests {
         let err = with_settings(Some(serde_json::json!({"page_size": "twenty"})))
             .settings::<AppSettings>()
             .expect_err("a malformed block must not read as absent");
+        // `Error::bt()` wraps the error when RUST_BACKTRACE is set; look through it.
+        let inner = match err {
+            Error::WithBacktrace { inner, .. } => *inner,
+            other => other,
+        };
         assert!(
-            matches!(err, Error::JSON(_)),
-            "expected the deserialization error to surface, got: {err:?}"
+            matches!(inner, Error::JSON(_)),
+            "expected the deserialization error to surface, got: {inner:?}"
         );
     }
 

@@ -84,10 +84,63 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      - run: cargo hack check --each-feature
+      # `orm` is left out of the sweep: it selects the loco-orm database layer and
+      # needs one of the `db-*` drivers, which the `orm-seam` job below builds.
+      - run: cargo hack check --each-feature --exclude-features orm
       # Pairs that --each-feature cannot see: the Redis session store needs
       # cache_redis alone to bring in everything it compiles against.
       - run: cargo check --lib --no-default-features --features auth_session,cache_redis
+
+  # loco-rs on loco-orm (feature `orm`, D140): the seam compiles without Sea-ORM, and
+  # the seam tests boot an app, migrate and serve requests on SQLite and PostgreSQL.
+  orm-seam:
+    needs: [check]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: orm
+          POSTGRES_PASSWORD: orm
+          POSTGRES_DB: orm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ORM_FEATURES: orm,auth,cli,worker,mailer,db-sqlite,db-postgres,testing-core
+      ORM_LIB_FEATURES: orm,auth,cli,worker,mailer,db-sqlite,db-postgres,testing-core,cache_inmem
+      ORM_PG_URL: postgres://orm:orm@localhost:5432/orm_test
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+      - name: Check the loco-orm build
+        run: cargo check -p loco-rs --no-default-features --features "$ORM_FEATURES" --tests
+      - name: Test the seam on SQLite and PostgreSQL
+        run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --test orm_seam
+      # Docker-backed tests (PostgreSQL containers) are skipped: the service above stands in.
+      - name: Test the library under loco-orm
+        run: >-
+          cargo test -p loco-rs --no-default-features --features "$ORM_LIB_FEATURES" --lib
+          -- --skip bgworker:: --skip postgres_test_support --skip redis
+      - name: Clippy the loco-orm build
+        run: cargo clippy -p loco-rs --no-deps --no-default-features --features "$ORM_LIB_FEATURES" --lib --test orm_seam -- -D warnings
+      - name: Test the prelude guard
+        run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --doc orm_prelude_guard
 
   build:
     needs: [check]

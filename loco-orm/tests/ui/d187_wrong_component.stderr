@@ -1,0 +1,67 @@
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<({integer}, &str)>` is not satisfied
+  --> tests/ui/d187_wrong_component.rs:12:24
+   |
+12 |     let _ = Book::find((1, "two"), db).await?;
+   |             ---------- ^^^^^^^^^^ the trait `From<({integer}, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+   |             |
+   |             required by a bound introduced by this call
+   |
+help: the trait `From<({integer}, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `&str`
+   = note: required for `({integer}, &str)` to implement `Into<CompositeKey<(i64, i64)>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
+
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<({integer}, &str)>` is not satisfied
+  --> tests/ui/d187_wrong_component.rs:12:13
+   |
+12 |     let _ = Book::find((1, "two"), db).await?;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<({integer}, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+   |
+help: the trait `From<({integer}, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `&str`
+   = note: required for `({integer}, &str)` to implement `Into<CompositeKey<(i64, i64)>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
+
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<({integer}, &str)>` is not satisfied
+  --> tests/ui/d187_wrong_component.rs:12:40
+   |
+12 |     let _ = Book::find((1, "two"), db).await?;
+   |                                        ^^^^^ the trait `From<({integer}, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+   |
+help: the trait `From<({integer}, &str)>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `&str`
+   = note: required for `({integer}, &str)` to implement `Into<CompositeKey<(i64, i64)>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`

@@ -1,0 +1,90 @@
+//! `persistence_test.rb` rows left at na(R03) (unit XP, D3506): `update_all(col: Arel.sql(..))` is a
+//! typed changeset whose value is `sql::raw_expr`.
+
+use loco_orm::sql::raw_expr;
+use loco_orm_conformance::models::People;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn persistence__test_update_all_with_custom_sql_as_value() {
+    let cx = Cx::new(&["people", "cars"]).await;
+    let tx = cx.tx().await;
+    let michael = People::query()
+        .filter(People::first_name.eq("Michael"))
+        .take(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    michael
+        .clone()
+        .change()
+        .cars_count(0)
+        .update(&tx)
+        .await
+        .unwrap();
+    // `Person.update_all(cars_count: Arel.sql("select count(*) from cars where cars.person_id = people.id"))`
+    People::query()
+        .all_rows()
+        .change()
+        .cars_count(raw_expr::<i32>(
+            "select count(*) from cars where cars.person_id = people.id",
+        ))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let reloaded = People::find(michael.id, &tx).await.unwrap();
+    check("L998", &reloaded.cars_count);
+}
+
+// ---- D3506 coordinator rulings --------------------------------------------------------------
+
+use loco_orm::Partial;
+use loco_orm_conformance::models::Post;
+
+#[tokio::test]
+async fn persistence__test_instantiate_creates_a_new_instance() {
+    let _cx = Cx::new(&[]).await;
+    // `Post.instantiate("title" => "appropriate documentation", "type" => "SpecialPost")`: a
+    // record from a typed row, no query; it carries only the two columns.
+    let post: Partial<Post> = Partial::instantiate(
+        Post::new()
+            .title("appropriate documentation")
+            .type_(Some("SpecialPost".to_owned())),
+    );
+    check("L1593", &post.get(Post::title).ok());
+    // `assert_instance_of SpecialPost, post`: the STI class the `type` value names.
+    let class = post.get(Post::type_).ok().flatten().unwrap_or_default();
+    check("L1594", &serde_json::json!({ "__class": class }));
+    // `body` was not initialized: `MissingAttributeError`.
+    check_err("L1597", &post.get(Post::body));
+}
+
+/// `Post.select("posts.*, 1 as wibble")`, read as its own shape.
+#[loco_orm::projection(Post)]
+pub struct WithWibble {
+    pub id: Id<Post>,
+    pub title: String,
+    #[select(raw_expr::<i64>("1"))]
+    pub wibble: Option<i64>,
+}
+
+#[tokio::test]
+async fn persistence__test_reload_removes_custom_selects() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let post = Post::query()
+        .order_by(Post::id.desc())
+        .select_as::<WithWibble>()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1605", &post.wibble);
+    // `post.reload[:wibble]` is nil: the reload is the model, whose columns hold no `wibble`.
+    let reloaded = Post::find(post.id, &tx).await.unwrap();
+    let wibble = <Post as loco_orm::model::Model>::COLUMNS
+        .iter()
+        .find(|c| c.name == "wibble")
+        .map(|_| reloaded.id);
+    check("L1606", &wibble);
+}

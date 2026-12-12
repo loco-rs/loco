@@ -1,0 +1,5 @@
+error[E0599]: no method named `execute` found for mutable reference `&mut loco_orm::migrate::Reversible` in the current scope
+ --> tests/ui/r2_reversible_without_direction.rs:7:13
+  |
+7 |         dir.execute("UPDATE horses SET name = 'x'");
+  |             ^^^^^^^ method not found in `&mut loco_orm::migrate::Reversible`

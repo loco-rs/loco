@@ -1,0 +1,62 @@
+{
+  "set": "products",
+  "model_class": null,
+  "table": {
+    "__sym": "products"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "products"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "collection_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "type_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "price",
+          "sql_type": "decimal",
+          "null": true
+        },
+        {
+          "name": "discounted_price",
+          "sql_type": "decimal",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "collection_id": 1,
+          "type_id": null,
+          "name": "Product",
+          "price": null,
+          "discounted_price": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

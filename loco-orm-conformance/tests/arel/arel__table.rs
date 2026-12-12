@@ -1,0 +1,206 @@
+//! `arel/table_test.rb`. Most rows project nothing (`SELECT FROM`): na(R12), D66.
+
+use loco_orm_conformance::arel::{User, Users2};
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn arel__table__test_take_should_add_a_limit() {
+    let cx = Cx::arel().await;
+    // `SELECT *` (D74 `star-vs-columns`); the limit is bound.
+    let (rows, sql) = capture(User::query().limit(1).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L148", &sql);
+}
+
+#[tokio::test]
+async fn arel__table__test_skip_should_add_an_offset() {
+    let cx = Cx::arel().await;
+    // Rails projects nothing and `OFFSET 2` stands alone; loco selects a column.
+    let q = User::query().offset(2).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L42", &sql);
+}
+
+#[tokio::test]
+async fn arel__table__test_having_adds_a_having_clause() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .having(User::id.eq(Id::<User>::new(10)))
+        .select(User::id);
+    // Rails only compiles this; SQLite refuses a bare HAVING at run time, so only the SQL is judged.
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L49", &sql);
+}
+
+#[tokio::test]
+async fn arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L74", &sql);
+}
+
+#[tokio::test]
+async fn arel__table__test_backwards_compat_join_creates_an_outer_join() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .left_join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L88", &sql);
+}
+
+#[tokio::test]
+async fn arel__table__test_group_should_create_a_group() {
+    let cx = Cx::arel().await;
+    let q = User::query().group_by(User::id).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L100", &sql);
+}
+
+#[tokio::test]
+async fn arel__table__test_where_returns_a_tree_manager() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .filter(User::id.eq(Id::<User>::new(1)))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L169", &sql);
+}
+
+// ---- SQL-literal arguments (unit XP, D3513): compiled, not run (`foo` names nothing). ----
+
+fn compiled(
+    cx: &Cx,
+    q: &impl loco_orm_conformance::sql::Renders,
+) -> loco_orm_conformance::sql::Sql {
+    loco_orm_conformance::sql::Sql::of(q, cx.db().dialect())
+}
+
+#[tokio::test]
+async fn arel__table__test_order_should_take_an_order() {
+    let cx = Cx::arel().await;
+    // `@relation.order "foo"` (Rails projects nothing; the port selects the id).
+    let q = User::query()
+        .order_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .select(User::id);
+    check_sql("L140", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_project_can_project() {
+    let cx = Cx::arel().await;
+    // `@relation.project SqlLiteral.new "*"`
+    let q = User::query().select(loco_orm::sql::raw_expr::<i64>("*"));
+    check_sql("L155", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_project_takes_multiple_parameters() {
+    let cx = Cx::arel().await;
+    // `@relation.project SqlLiteral.new("*"), SqlLiteral.new("*")`
+    let q = User::query().select((
+        loco_orm::sql::raw_expr::<i64>("*"),
+        loco_orm::sql::raw_expr::<i64>("*"),
+    ));
+    check_sql("L160", &compiled(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_backwards_compat_join_raises_emptyjoinerror_on_empty() {
+    let _cx = Cx::arel().await;
+    // `@relation.join ""`
+    let r = User::query().join_text("").map(|_| ());
+    check_raises("L64", &r);
+}
+
+#[tokio::test]
+async fn arel__table__test_new_should_accept_literal_sql() {
+    let _cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`; `rel.name` is the literal.
+    let rel = User::query().from_raw("generate_series(4, 2)");
+    check("L127", &rel.source_text().map(str::to_owned));
+}
+
+#[tokio::test]
+async fn arel__table__test_should_have_a_name() {
+    let _cx = Cx::arel().await;
+    // `@relation.name`
+    check("L178", &<User as loco_orm::Model>::TABLE.to_owned());
+}
+
+#[tokio::test]
+async fn arel__table__test_when_given_a_symbol_manufactures_an_attribute_if_the_symbol_names_an_attribute_within_the_relation(
+) {
+    let _cx = Cx::arel().await;
+    // `@relation[:id].name`
+    fn column_name<C: loco_orm::Column>(_: C) -> &'static str {
+        C::NAME
+    }
+    check("L185", &column_name(User::id).to_owned());
+}
+
+#[tokio::test]
+async fn arel__table__test_new_should_accept_a_hash() {
+    let cx = Cx::arel().await;
+    // `Table.new :users, as: "foo"`: `table_alias` is `foo`
+    let alias = "foo";
+    let table = loco_orm_conformance::sql::SqlText(format!(
+        "{} {}",
+        loco_orm::raw::quoting::quote_table_name("users"),
+        loco_orm::raw::quoting::quote_column_name(alias)
+    ));
+    check_subject_sql(1, &Sql::of(&table, cx.db().dialect()));
+    check("L117", &alias.to_owned());
+}
+
+#[tokio::test]
+async fn arel__table__test_new_ignores_as_if_it_equals_name() {
+    let cx = Cx::arel().await;
+    // `Table.new :users, as: "users"`: an alias equal to the name is no alias
+    let alias = "users";
+    let effective_alias = (alias != "users").then(|| alias.to_owned());
+    let table =
+        loco_orm_conformance::sql::SqlText(loco_orm::raw::quoting::quote_table_name("users"));
+    check_subject_sql(1, &Sql::of(&table, cx.db().dialect()));
+    check("L122", &effective_alias);
+}
+
+#[tokio::test]
+async fn arel__table__test_new_should_accept_arel_nodes() {
+    let cx = Cx::arel().await;
+    // `Table.new NamedFunction.new("generate_series", [4, 2])`
+    let q = loco_orm::sql::select(loco_orm::sql::function(
+        "generate_series",
+        [
+            loco_orm::sql::raw_expr::<i64>("4"),
+            loco_orm::sql::raw_expr::<i64>("2"),
+        ],
+    ));
+    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
+    check_node_sql("L133", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__table__test_alias_should_create_a_node_that_proxies_to_a_table() {
+    let cx = Cx::arel().await;
+    // `@relation.alias`: the alias is `users_2`, its `id` is `"users_2"."id"`
+    let alias = "users_2";
+    let attribute = loco_orm_conformance::sql::SqlText(format!(
+        "{}.{}",
+        loco_orm::raw::quoting::quote_column_name(alias),
+        loco_orm::raw::quoting::quote_column_name("id")
+    ));
+    check_subject_sql(
+        1,
+        &loco_orm_conformance::sql::Sql::of(&attribute, cx.db().dialect()),
+    );
+    check("L109", &alias.to_owned());
+}

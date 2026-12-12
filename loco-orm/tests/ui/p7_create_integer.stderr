@@ -1,0 +1,24 @@
+error[E0277]: column `post::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
+ --> tests/ui/p7_create_integer.rs:5:36
+  |
+5 |     let _ = Post::new().created_at(5);
+  |                         ---------- ^ expected a `chrono::datetime::DateTime<chrono::offset::utc::Utc>` value
+  |                         |
+  |                         required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::expr::Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+            `f32` implements `loco_orm::expr::Value<X, f32>`
+            `f64` implements `loco_orm::expr::Value<X, f64>`
+            `i16` implements `loco_orm::expr::Value<X, i16>`
+            `i32` implements `loco_orm::expr::Value<X, i32>`
+            `i64` implements `loco_orm::expr::Value<X, i64>`
+note: required by a bound in `NewPost::<State>::created_at`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `NewPost::<State>::created_at`
+...
+  |     pub created_at: Timestamp,
+  |         ---------- required by a bound in this associated function
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

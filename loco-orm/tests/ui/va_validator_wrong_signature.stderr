@@ -1,0 +1,15 @@
+error[E0631]: type mismatch in function arguments
+  --> tests/ui/va_validator_wrong_signature.rs:4:40
+   |
+ 4 | #[model(table = "va_notes", validate = check)]
+   | ---------------------------------------^^^^^--
+   | |                                      |
+   | |                                      expected due to this
+   | required by a bound introduced by this call
+...
+10 | fn check(_: &String) {}
+   | -------------------- found signature defined here
+   |
+   = note: expected function signature `for<'a, 'b> fn(&'a Validator<'b, Note>) -> _`
+              found function signature `fn(&std::string::String) -> _`
+   = note: required for `for<'a> fn(&'a std::string::String) {check}` to implement `loco_orm::validate::ModelValidator<Note>`

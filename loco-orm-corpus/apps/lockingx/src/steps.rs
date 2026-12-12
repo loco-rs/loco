@@ -1,0 +1,223 @@
+//! Workload steps. Each returns the JSON `value` the SPEC defines.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Mutex, Once};
+
+use loco_orm::prelude::*;
+use loco_orm::{Dialect, TxOptions};
+use serde_json::{json, Value};
+
+use crate::schema::*;
+
+pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
+
+pub const ALL: &[(&str, Step)] = &[
+    ("L01", |db| Box::pin(l01(db))),
+    ("L02", |db| Box::pin(l02(db))),
+    ("L03", |db| Box::pin(l03(db))),
+    ("L04", |db| Box::pin(l04(db))),
+    ("L05", |db| Box::pin(l05(db))),
+    ("L06", |db| Box::pin(l06(db))),
+    ("L07", |db| Box::pin(l07(db))),
+    ("L08", |db| Box::pin(l08(db))),
+];
+
+fn iid(n: i64) -> Id<Item> {
+    Id::new(n)
+}
+
+/// The lock clause a statement ends with.
+fn clause(sql: &str) -> Option<String> {
+    let at = sql.rfind(" FOR ")?;
+    let tail = &sql[at + 1..];
+    tail.chars()
+        .all(|c| c.is_ascii_uppercase() || c == ' ')
+        .then(|| tail.to_owned())
+}
+
+/// L01 the lock clause per adapter.
+async fn l01(db: &Db) -> Value {
+    let d = db.dialect();
+    let base = || Item::query().filter(Item::id.eq(iid(1)));
+    json!({
+        "update": clause(&base().for_update().to_sql(d).unwrap()),
+        "skip_locked": clause(&base().for_update().skip_locked().to_sql(d).unwrap()),
+        "nowait": clause(&base().for_update().nowait().to_sql(d).unwrap()),
+        "no_key": clause(&base().for_no_key_update().to_sql(d).unwrap()),
+        "key_share": clause(&base().for_key_share().to_sql(d).unwrap()),
+        "share": clause(&base().for_share().to_sql(d).unwrap()),
+        "off": clause(&base().to_sql(d).unwrap()),
+    })
+}
+
+/// L02 SKIP LOCKED while another connection holds row 1.
+async fn l02(db: &Db) -> Value {
+    if db.dialect() == Dialect::Sqlite {
+        return json!({"unsupported": true});
+    }
+    let ids = db
+        .transaction(async |tx| {
+            Item::query()
+                .filter(Item::id.eq(iid(1)))
+                .for_update()
+                .all(tx)
+                .await?;
+            let rows: Vec<Item> = Item::query()
+                .order_by(Item::id)
+                .for_update()
+                .skip_locked()
+                .all(db)
+                .await?;
+            Ok::<_, Error>(rows.into_iter().map(|r| r.id).collect::<Vec<_>>())
+        })
+        .await
+        .unwrap();
+    json!({"skipped": ids.into_iter().map(|i| i64::from(*i.get())).collect::<Vec<_>>()})
+}
+
+/// L03 NOWAIT while another connection holds row 1.
+async fn l03(db: &Db) -> Value {
+    if db.dialect() == Dialect::Sqlite {
+        return json!({"unsupported": true});
+    }
+    let label = db
+        .transaction(async |tx| {
+            Item::query()
+                .filter(Item::id.eq(iid(1)))
+                .for_update()
+                .all(tx)
+                .await?;
+            let held = db
+                .transaction(async |inner| {
+                    Item::query()
+                        .filter(Item::id.eq(iid(1)))
+                        .for_update()
+                        .nowait()
+                        .all(inner)
+                        .await
+                })
+                .await;
+            Ok::<_, Error>(held.err().map(|e| e.label().to_owned()))
+        })
+        .await
+        .unwrap();
+    json!({"label": label})
+}
+
+static SQL: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static HOOK: Once = Once::new();
+
+/// L04 nested `with_lock`.
+async fn l04(db: &Db) -> Value {
+    HOOK.call_once(|| {
+        db.on_statement(|e| {
+            let sql = e.sql();
+            // The first word: `BEGIN IMMEDIATE` and `BEGIN` are one statement kind here.
+            let head = sql.split_whitespace().next().unwrap_or("").to_owned();
+            SQL.lock().unwrap().push(head);
+        });
+    });
+    let item = Item::find(2, db).await.unwrap();
+    SQL.lock().unwrap().clear();
+    db.with_lock(&item, TxOptions::new(), async |tx, outer: Item| {
+        tx.with_lock(&outer, TxOptions::new(), async |tx2, inner: Item| {
+            let balance = inner.balance + 1;
+            inner.change().balance(balance).update(tx2).await?;
+            Ok::<_, Error>(())
+        })
+        .await
+    })
+    .await
+    .unwrap();
+    let seen: Vec<String> = std::mem::take(&mut *SQL.lock().unwrap());
+    let stored = Item::find(2, db).await.unwrap();
+    json!({"statements": seen, "balance": stored.balance})
+}
+
+/// L05 a custom locking column.
+async fn l05(db: &Db) -> Value {
+    let a = Item::find(3, db).await.unwrap();
+    let b = a.clone();
+    let after = a.change().balance(31).update(db).await.unwrap();
+    let stale = b.clone().change().balance(32).update(db).await;
+    let del = b.delete(db).await;
+    let stored = Item::find(3, db).await.unwrap();
+    json!({"rev": after.rev, "update": stale.err().map(|e| e.label().to_owned()),
+           "delete": del.err().map(|e| e.label().to_owned()),
+           "stored": {"balance": stored.balance, "rev": stored.rev}})
+}
+
+/// L06 the stale-object message text, for an update and a delete.
+async fn l06(db: &Db) -> Value {
+    let a = Item::new().name("f").create(db).await.unwrap();
+    let b = a.clone();
+    a.clone().change().balance(1).update(db).await.unwrap();
+    let update = b.clone().change().balance(2).update(db).await;
+    let delete = b.delete(db).await;
+    json!({"update": update.err().map(|e| e.to_string()), "delete": delete.err().map(|e| e.to_string())})
+}
+
+/// L07 `update_columns` and `update_all` against the locking column: no bump, a stale copy still writes.
+async fn l07(db: &Db) -> Value {
+    let a = Item::new().name("g").create(db).await.unwrap();
+    let id = a.id;
+    let cols = a
+        .clone()
+        .change()
+        .balance(5)
+        .update_columns(db)
+        .await
+        .unwrap();
+    let after_cols = Item::find(id, db).await.unwrap();
+    // The copy `a` still holds rev 0: `update_columns` did not bump, so the optimistic write is fresh.
+    let fresh = a.clone().change().balance(6).update(db).await.unwrap();
+    let after_update = Item::find(id, db).await.unwrap();
+    let all = Item::filter(Item::id.eq(id))
+        .change()
+        .balance(7)
+        .update_all(db)
+        .await
+        .unwrap();
+    let after_all = Item::find(id, db).await.unwrap();
+    // `a` is now stale (rev 0 against 1).
+    let stale = a.change().balance(8).update(db).await;
+    json!({
+        "cols": [cols.balance, cols.rev, after_cols.rev],
+        "update": [fresh.rev, after_update.rev],
+        "all": [all, after_all.balance, after_all.rev],
+        "stale": stale.err().map(|e| e.label().to_owned()),
+    })
+}
+
+/// L08 locking across `reload`: a reload refreshes the version, the stale copy stays stale.
+async fn l08(db: &Db) -> Value {
+    let a = Item::new().name("h").create(db).await.unwrap();
+    let id = a.id;
+    let other = Item::find(id, db).await.unwrap();
+    other.change().balance(11).update(db).await.unwrap();
+    let stale = a
+        .clone()
+        .change()
+        .balance(12)
+        .update(db)
+        .await
+        .err()
+        .map(|e| e.label().to_owned());
+    let fresh = a.reload(db).await.unwrap();
+    let now = fresh.clone().change().balance(13).update(db).await.unwrap();
+    let again = fresh
+        .clone()
+        .change()
+        .balance(14)
+        .update(db)
+        .await
+        .err()
+        .map(|e| e.label().to_owned());
+    let stored = Item::find(id, db).await.unwrap();
+    json!({"stale": stale, "reloaded": [fresh_rev(&now), now.balance], "again": again, "stored": [stored.balance, stored.rev]})
+}
+
+fn fresh_rev(item: &Item) -> i32 {
+    item.rev
+}

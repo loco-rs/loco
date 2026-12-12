@@ -1,0 +1,22 @@
+# Closed n/a reason list, PLAN.md §5.2. Adding or changing a reason needs a
+# decision-log entry (state/DECISIONS.md); ratchet.py enforces it.
+
+R01 = "lazy loading"
+R02 = "dynamic finder / method_missing"
+R03 = "string or hash condition is the subject of the test"
+R04 = "runtime coercion with no single expression to make fail"
+R05 = "STI"
+R06 = "default_scope / unscoped"
+R07 = "ambient connection handling"
+R08 = "implicit transaction around save"
+R09 = "Ruby object protocol (dup, freeze, inspect, marshal, ractor)"
+R10 = "runtime schema reflection"
+R11 = "dynamic attribute API / serialized coders / store"
+R12 = "Arel node internals"
+R13 = "instrumentation, explain, query cache, async load"
+R14 = "Rails framework coupling (I18n, GlobalID, signed ids, encryption)"
+R15 = "adapter feature outside the supported set"
+R16 = "deprecated Rails behaviour"
+R17 = "intentional divergence (needs a decision id)"
+R18 = "object-graph autosave / nested attributes"
+R19 = "duplicate run of a shared module"

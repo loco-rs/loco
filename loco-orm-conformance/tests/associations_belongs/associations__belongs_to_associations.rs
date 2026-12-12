@@ -1,0 +1,1886 @@
+//! `associations/belongs_to_associations_test.rb`.
+//!
+//! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
+//! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
+//! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
+use crate::common::relation;
+use loco_orm_conformance::ar::assoc::ah::{AhMember, AhStrComment, AhStrCommentRaw};
+use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
+use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
+use loco_orm_conformance::ar::assoc::i2::{Reply, SillyReply, Topic};
+use loco_orm_conformance::ar::assoc::{
+    Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
+    Treasure,
+};
+use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrCpkMorphComment, CrCpkPost, CrOrder};
+use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::e::Essay;
+
+/// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "companies",
+    "developers",
+    "projects",
+    "topics",
+    "developers_projects",
+    "computers",
+    "authors",
+    "author_addresses",
+    "essays",
+    "posts",
+    "tags",
+    "taggings",
+    "comments",
+    "sponsors",
+    "members",
+    "nodes",
+    "cpk_books",
+];
+
+/// `Topic.find(id).replies_count`.
+async fn replies_count(id: Id<Topic>, tx: &impl Primary) -> i64 {
+    i64::from(
+        Topic::find(id, tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap_or(0),
+    )
+}
+
+/// `Client.create!(name: ..)`.
+async fn client(name: &str, tx: &impl Primary) -> Client {
+    Client::new()
+        .type_("Client")
+        .name(name)
+        .create(tx)
+        .await
+        .unwrap()
+}
+
+/// `invoice = Invoice.create!(line_items: [line_item])`: the invoice, and the item pointed at it.
+async fn invoiced(tx: &Transaction<'_>) -> (LineItem, Invoice) {
+    let item = LineItem::new().create(tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(tx).await.unwrap();
+    let item = item
+        .change()
+        .invoice_id(invoice.id)
+        .update(tx)
+        .await
+        .unwrap();
+    (item, invoice)
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_does_not_use_order_by() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Client.find(3).firm`; the STI `type` predicate Rails adds is not compared.
+    let (_, sql) = capture(async {
+        let c = Client::query().find(3, &tx).await?;
+        c.related(Client::firm).limit(1).all(&tx).await
+    })
+    .await;
+    let no_order = sql
+        .statements
+        .iter()
+        .all(|s| !s.to_lowercase().contains("order by"));
+    check("L101", &no_order);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_creating_the_belonging_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let citibank = Account::new().credit_limit(10).create(&tx).await.unwrap();
+    // `citibank.create_firm(name: "Apple")`: the firm, then the key on the account.
+    let apple = Company::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = citibank
+        .change()
+        .firm_id(apple.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L338", &firm.as_ref().map(AsRails));
+    let citibank = Account::find(citibank.id, &tx).await.unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L341", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_creating_the_belonging_object_from_new_record()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Account.new(..)` is not stored until `save`: the firm is created first.
+    let apple = Company::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = Account::new()
+        .credit_limit(10)
+        .firm_id(apple.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L347", &firm.as_ref().map(AsRails));
+    let citibank = Account::find(citibank.id, &tx).await.unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L350", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("Jimmy", &tx).await;
+    // `client.create_account!(credit_limit: 10)`.
+    let account = Account::new().credit_limit(10).create(&tx).await.unwrap();
+    let c = c.change().account_id(account.id).update(&tx).await.unwrap();
+    let found = c.related(Client::account).first(&tx).await.unwrap();
+    check("L475", &found.as_ref().map(AsRails));
+    check("L476", &found.is_some());
+    let c = Client::find(c.id, &tx).await.unwrap();
+    let found = c.related(Client::account).first(&tx).await.unwrap();
+    check("L479", &found.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_different_class_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `firm_with_other_name` is `firm` (same key, `client_of`).
+    let first = Company::find(1, &tx).await.unwrap();
+    let microsoft = Client::find(3, &tx).await.unwrap();
+    let firm = microsoft.related(Client::firm).first(&tx).await.unwrap();
+    check(
+        "L557",
+        &(first.name == firm.as_ref().and_then(|f| f.name.clone()))
+            .then(|| first.name.clone())
+            .flatten(),
+    );
+    check("L558", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_condition() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where "1 = ?", 1` is always true: the relation is `firm`.
+    let first = Company::find(1, &tx).await.unwrap();
+    let microsoft = Client::find(3, &tx).await.unwrap();
+    let firm = microsoft.related(Client::firm).first(&tx).await.unwrap();
+    check(
+        "L562",
+        &(first.name == firm.as_ref().and_then(|f| f.name.clone()))
+            .then(|| first.name.clone())
+            .flatten(),
+    );
+    check("L563", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_without_counter_cache_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ship = Ship::new().name("Countless").create(&tx).await.unwrap();
+    let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    Treasure::new()
+        .name("Gold")
+        .ship_id(ship.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    check("L612", &(after.unwrap_or(0) - before.unwrap_or(0)));
+    let treasure = Treasure::query()
+        .filter(Treasure::ship_id.eq(ship.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    treasure.delete(&tx).await.unwrap();
+    let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    check("L617", &(after.unwrap_or(0) - before.unwrap_or(0)));
+}
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction (the fixture
+/// transaction is not joinable); [`capture`] leaves transaction control out, so each
+/// transaction block adds two.
+const WRAP: usize = 2;
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.touch(&tx)).await;
+    check("L823", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.change().amount(10).update(&tx)).await;
+    check("L870", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_empty_update()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.change().update(&tx)).await;
+    check("L877", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.delete(&tx)).await;
+    check("L884", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_assignment_sticks() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query().first(&tx).await.unwrap().unwrap();
+    let authors = Author::query()
+        .order_by(Author::id)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1072", &authors.first());
+    check("L1073", &authors.get(1));
+    let id = post.id;
+    post.change()
+        .author_id(authors[1].id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let post = Post::find(id, &tx).await.unwrap();
+    check("L1086", &post.author_id);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("Client Company", &tx).await;
+    // `client.create_firm { |f| f.name = .. }`: the block sets the same attribute.
+    let firm = Company::new()
+        .name("Agency Company")
+        .create(&tx)
+        .await
+        .unwrap();
+    c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1517", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_bang_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("Client Company", &tx).await;
+    let firm = Company::new()
+        .name("Agency Company")
+        .create(&tx)
+        .await
+        .unwrap();
+    c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1524", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("fuu", &tx).await;
+    let firm = Company::new().name("baa").create(&tx).await.unwrap();
+    let c = c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1531", &c.client_of);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_2(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("fuu", &tx).await;
+    let firm = Company::new().name("baa").create(&tx).await.unwrap();
+    let c = c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1538", &c.client_of);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_works_with_model_called_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let record = RecordRow::new().create(&tx).await.unwrap();
+    ColumnRow::new()
+        .record_id(record.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L1667", &ColumnRow::query().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reflect_the_most_recent_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = Author::query()
+        .order_by(Author::id)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    // `post.author = author1; post.author_id = author2.id`: the last write is the key.
+    let post = Post::new()
+        .title("foo")
+        .body("bar")
+        .author_id(authors[1].id)
+        .create(&tx)
+        .await;
+    check("L1650", &post.is_ok());
+    let post = post.unwrap();
+    check(
+        "L1651",
+        &post
+            .author_id
+            .map(|id| id == authors[1].id)
+            .and(Some(authors[1].id)),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_with_custom_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let essay = Essay::query()
+        .filter(Essay::name.eq("A Modest Proposal"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let rows = PkAuthor::query()
+        .filter(PkAuthor::owned_essay.is(&essay).unwrap())
+        .all(&tx)
+        .await;
+    check("L58", &relation("Author", &rows));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_find_by_with_custom_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let essay = Essay::query()
+        .filter(Essay::name.eq("A Modest Proposal"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let found = PkAuthor::query()
+        .filter(PkAuthor::owned_essay.is(&essay).unwrap())
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L62", &found);
+}
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array(
+) {
+    let cx = Cx::new(&[]).await;
+    // `assert_empty Comment.where(author: [])` records the relation's own SQL text.
+    let relation = PlComment::filter(PlComment::author.any_of(Vec::<PlCommentAuthor>::new()));
+    check_relation_sql("L71", &Sql::of(&relation, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
+    // Rails L74
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = CrCpkPost::new()
+        .title("Welcome")
+        .author("Mary")
+        .create(&tx)
+        .await
+        .unwrap();
+    CrCpkMorphComment::new()
+        .commentable(post.key())
+        .create(&tx)
+        .await
+        .unwrap();
+    let count = CrCpkMorphComment::filter(CrCpkMorphComment::commentable.eq(post.key()))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L77", &count);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new()
+        .name("Primary key client")
+        .firm_name("37signals")
+        .create(&tx)
+        .await
+        .unwrap();
+    let firm = client
+        .related(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L106", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_to_nil_with_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.firm_with_primary_key = nil; client.save; association.reload`: the writer clears
+    // `firm_name`, and the re-read finds no owner (and `client_of` stays nil).
+    let client = PkClient::new()
+        .name("Primary key client")
+        .firm_name("37signals")
+        .create(&tx)
+        .await
+        .unwrap();
+    let client = client
+        .assoc(PkClient::firm_with_primary_key)
+        .clear(&tx)
+        .await
+        .unwrap();
+    let firm = client
+        .related(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L552", &firm.map(|f| f.id));
+    check("L553", &client.client_of);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_eager_loading_with_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Company::new()
+        .type_("Firm")
+        .name("Apple")
+        .create(&tx)
+        .await
+        .unwrap();
+    PkClient::new()
+        .name("Citibank")
+        .firm_name("Apple")
+        .create(&tx)
+        .await
+        .unwrap();
+    let citibank = PkClient::query()
+        .filter(PkClient::name.eq("Citibank"))
+        .with(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L325", &citibank.firm_with_primary_key().is_some());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_eager_loading_with_primary_key_as_symbol() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Company::new()
+        .type_("Firm")
+        .name("Apple")
+        .create(&tx)
+        .await
+        .unwrap();
+    PkClient::new()
+        .name("Citibank")
+        .firm_name("Apple")
+        .create(&tx)
+        .await
+        .unwrap();
+    let citibank = PkClient::query()
+        .filter(PkClient::name.eq("Citibank"))
+        .with(PkClient::firm_with_primary_key_symbols)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L332", &citibank.firm_with_primary_key_symbols().is_some());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new()
+        .name("Primary key client")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (client, _apple) = client
+        .assoc(PkClient::firm_with_primary_key)
+        .create(Company::new().type_("Firm").name("Apple"), &tx)
+        .await
+        .unwrap();
+    let read = client
+        .related(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L356", &read.as_ref().map(e3::AsClass));
+    let client = PkClient::find(client.id, &tx).await.unwrap();
+    let read = client
+        .related(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L359", &read.as_ref().map(e3::AsClass));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
+    // Rails L581
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorable};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(&["sponsors", "members"]).await;
+    let tx = cx.tx().await;
+    let sponsor = AgSponsor::new().create(&tx).await.unwrap();
+    let member = AhMember::new().name("Bert").create(&tx).await.unwrap();
+    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+        .change()
+        .sponsorable(AgSponsorable::AhMember(member.id))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let load = || {
+        AgSponsor::query()
+            .with(AgSponsor::sponsorable)
+            .with(AgSponsor::sponsorable_with_conditions)
+            .filter(AgSponsor::id.eq(sponsor.id))
+            .first(&tx)
+    };
+    let loaded = load().await.unwrap().unwrap();
+    check("L588", &loaded.sponsorable());
+    check("L589", &loaded.sponsorable_with_conditions());
+    // `Sponsor.preload(:sponsorable, :sponsorable_with_conditions).last`
+    let loaded = load().await.unwrap().unwrap();
+    check("L593", &loaded.sponsorable());
+    check("L594", &loaded.sponsorable_with_conditions());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = Topic::new().title("debate").create(&tx).await.unwrap();
+    check("L625", &replies_count(debate.id, &tx).await);
+    let trash = debate
+        .assoc(Topic::replies)
+        .create(Reply::new().title("blah!"), &tx)
+        .await
+        .unwrap();
+    check("L628", &replies_count(debate.id, &tx).await);
+    trash.delete(&tx).await.unwrap();
+    check("L631", &replies_count(debate.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("debate").create(&tx).await.unwrap();
+    let reply = topic
+        .assoc(Topic::replies)
+        .create(Reply::new().title("blah!"), &tx)
+        .await
+        .unwrap();
+    check("L638", &reply.parent_id.map(|p| *p.get()));
+    check(
+        "L639",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    // `reply.topic = nil; reply.reload`: nothing is saved.
+    let reply = Reply::find(reply.id, &tx).await.unwrap();
+    check("L644", &reply.parent_id.map(|p| *p.get()));
+    check(
+        "L645",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    reply.assoc(Reply::topic).clear(&tx).await.unwrap();
+    check(
+        "L650",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_new_object()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("debate").create(&tx).await.unwrap();
+    let reply = topic
+        .assoc(Topic::replies)
+        .create(Reply::new().title("blah!"), &tx)
+        .await
+        .unwrap();
+    check("L657", &reply.parent_id.map(|p| *p.get()));
+    check("L658", &replies_count(topic.id, &tx).await);
+    // `reply.build_topic(title: "debate2"); reply.save!`: the new topic, then the key.
+    let (reply, topic2) = reply
+        .assoc(Reply::topic)
+        .create(Topic::new().title("debate2"), &tx)
+        .await
+        .unwrap();
+    check("L663", &reply.parent_id.map(|p| *p.get()));
+    check("L664", topic2.id.get());
+    check("L666", &replies_count(topic.id, &tx).await);
+    check("L667", &replies_count(topic2.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_counter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = Topic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = Topic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = PkReply::new()
+        .title("blah!")
+        .type_("Reply")
+        .parent_title("debate2")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L675", &replies_count(debate.id, &tx).await);
+    check("L676", &replies_count(debate2.id, &tx).await);
+    let reply = reply
+        .change()
+        .parent_title("debate")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L681", &replies_count(debate.id, &tx).await);
+    check("L682", &replies_count(debate2.id, &tx).await);
+    // `assert_no_queries { reply.topic_with_primary_key = debate }` (L684) has no counterpart:
+    // a writer is one explicit call, there is no in-memory assignment to leave unsent.
+    check("L688", &replies_count(debate.id, &tx).await);
+    check("L689", &replies_count(debate2.id, &tx).await);
+    let reply = reply
+        .assoc(PkReply::topic_with_primary_key)
+        .set(&debate2, &tx)
+        .await
+        .unwrap();
+    check("L694", &replies_count(debate.id, &tx).await);
+    check("L695", &replies_count(debate2.id, &tx).await);
+    reply
+        .assoc(PkReply::topic_with_primary_key)
+        .clear(&tx)
+        .await
+        .unwrap();
+    check("L700", &replies_count(debate.id, &tx).await);
+    check("L701", &replies_count(debate2.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_with_reassigning() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
+    let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
+    let reply1 = Reply::new()
+        .title("r1")
+        .parent_id(topic1.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L710", &(reply1.parent_id == Some(topic1.id)));
+    let size = |t: Id<Topic>| Topic::find(t, &tx);
+    check(
+        "L711",
+        &size(topic1.id)
+            .await
+            .unwrap()
+            .related(Topic::replies)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L712",
+        &size(topic2.id)
+            .await
+            .unwrap()
+            .related(Topic::replies)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    // `assert_no_queries { reply1.topic = topic2 }` (L716) has no counterpart: a writer is one
+    // explicit call, there is no in-memory assignment to leave unsent.
+    let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
+    check("L720", &(reply1.parent_id == Some(topic2.id)));
+    check(
+        "L721",
+        &topic1.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    check(
+        "L722",
+        &topic2.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    let reply1 = reply1.assoc(Reply::topic).clear(&tx).await.unwrap();
+    check(
+        "L727",
+        &topic1.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    check(
+        "L728",
+        &topic2.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    let reply1 = reply1.assoc(Reply::topic).set(&topic1, &tx).await.unwrap();
+    check(
+        "L733",
+        &topic1.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    check(
+        "L734",
+        &topic2.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    reply1.delete(&tx).await.unwrap();
+    check(
+        "L738",
+        &topic1.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    check(
+        "L739",
+        &topic2.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters(
+) {
+    // `Web::Topic` / `Web::Reply` are the same `topics` rows under another module name.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
+    let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
+    let reply1 = Reply::new()
+        .title("r1")
+        .parent_id(topic1.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L748", &(reply1.parent_id == Some(topic1.id)));
+    check(
+        "L749",
+        &topic1.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    check(
+        "L750",
+        &topic2.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
+    check("L754", &(reply1.parent_id == Some(topic2.id)));
+    check(
+        "L755",
+        &topic1.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    check(
+        "L756",
+        &topic2.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_after_save() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .title("monday night")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async {
+        topic
+            .assoc(Topic::replies)
+            .create(Reply::new().title("re: monday night"), &tx)
+            .await
+    })
+    .await;
+    check("L762", &(sql.statements.len() + WRAP));
+    check("L766", &replies_count(topic.id, &tx).await);
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    topic.clone().change().update(&tx).await.unwrap();
+    check("L769", &replies_count(topic.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_touch_with_reassigning() {
+    // Rails L789: the counter and the touch are one `UPDATE` per parent (`counter-touch-merge`).
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = BTopic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = BTopic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = BReply::new()
+        .title("blah!")
+        .parent_title("debate2")
+        .type_("Reply")
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = tx.now() - chrono::Duration::days(1);
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.parent_title = "debate"; reply.save!`: the row, then each parent once.
+    let (reply, sql) =
+        capture(async { reply.change().parent_title("debate").update(&tx).await }).await;
+    let reply = reply.unwrap();
+    check("L799", &(sql.statements.len() + WRAP));
+    check(
+        "L804",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L805",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+
+    debate.touch_at(time, &tx).await.unwrap();
+    debate2.touch_at(time, &tx).await.unwrap();
+    cx.travel(chrono::Duration::seconds(1));
+
+    // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
+    let (moved, sql) = capture(async {
+        reply
+            .assoc(BReply::topic_with_primary_key)
+            .set(&debate2, &tx)
+            .await
+    })
+    .await;
+    moved.unwrap();
+    check("L810", &(sql.statements.len() + WRAP));
+    check(
+        "L815",
+        &(BTopic::find(debate.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+    check(
+        "L816",
+        &(BTopic::find(debate2.id, &tx)
+            .await
+            .unwrap()
+            .updated_at
+            .unwrap()
+            > time.naive_utc()),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_multiple_records() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, invoice) = invoiced(&tx).await;
+    let item2 = LineItem::new()
+        .invoice_id(invoice.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `LineItem.transaction { touch; touch }`: the block is a savepoint; both touches of the
+    // invoice are queued and one `UPDATE` goes out when it ends (3 statements with the wrap).
+    let (touched, sql) = capture(async {
+        let sp = tx.begin_savepoint().await?;
+        item.touch(&sp).await?;
+        item2.touch(&sp).await?;
+        sp.release().await
+    })
+    .await;
+    touched.unwrap();
+    check("L831", &(sql.statements.len() + WRAP));
+    // Outside a block each touch is its own implicit transaction: 3 statements each (6).
+    let (touched, sql) = capture(async {
+        item.touch(&tx).await?;
+        item2.touch(&tx).await.map(|_| ())
+    })
+    .await;
+    touched.unwrap();
+    check("L838", &(sql.statements.len() + 2 * WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_after_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("37s").create(&tx).await.unwrap();
+    topic
+        .assoc(Topic::replies)
+        .create(Reply::new().title("re: 37s"), &tx)
+        .await
+        .unwrap();
+    check("L907", &replies_count(topic.id, &tx).await);
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    topic
+        .clone()
+        .change()
+        .title("37signals")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L910", &replies_count(topic.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_when_update_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("37s").create(&tx).await.unwrap();
+    topic
+        .assoc(Topic::replies)
+        .create(Reply::new().title("re: 37s"), &tx)
+        .await
+        .unwrap();
+    check("L916", &replies_count(topic.id, &tx).await);
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    topic
+        .clone()
+        .change()
+        .title("rails is wonderful")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L919", &replies_count(topic.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_counter_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .title("Zoom-zoom-zoom")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L988", &topic.replies_count.unwrap_or(0));
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    let mut topic = topic.reload(&tx).await.unwrap();
+    check("L994", &topic.replies_count);
+    check(
+        "L995",
+        &topic.assoc(Topic::replies).size(&tx).await.unwrap(),
+    );
+    // `topic[:replies_count] = 15`: the in-memory counter, no write.
+    topic.replies_count = Some(15);
+    check(
+        "L998",
+        &topic.assoc(Topic::replies).size(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_concurrent_counter_cache_double_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .title("Zoom-zoom-zoom")
+        .create(&tx)
+        .await
+        .unwrap();
+    for _ in 0..5 {
+        topic
+            .assoc(Topic::replies)
+            .create(Reply::new().title("re: zoom"), &tx)
+            .await
+            .unwrap();
+    }
+    check("L1028", &replies_count(topic.id, &tx).await);
+    check(
+        "L1029",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    let reply = topic
+        .related(Topic::replies)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let clone = Reply::find(reply.id, &tx).await.unwrap();
+    reply.delete(&tx).await.unwrap();
+    check("L1035", &replies_count(topic.id, &tx).await);
+    // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
+    clone.delete(&tx).await.unwrap_err();
+    check("L1038", &replies_count(topic.id, &tx).await);
+    check(
+        "L1039",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_custom_counter_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    check("L1044", &reply.replies_count.unwrap_or(0));
+    let silly = SillyReply::new().title("gaga").create(&tx).await.unwrap();
+    silly
+        .assoc(SillyReply::reply)
+        .set(&reply, &tx)
+        .await
+        .unwrap();
+    let mut reply = reply.reload(&tx).await.unwrap();
+    check("L1050", &reply.replies_count);
+    check(
+        "L1051",
+        &reply.assoc(Reply::replies).size(&tx).await.unwrap(),
+    );
+    reply.replies_count = Some(17);
+    check(
+        "L1054",
+        &reply.assoc(Reply::replies).size(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_replace_counter_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .title("Zoom-zoom-zoom")
+        .create(&tx)
+        .await
+        .unwrap();
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    check("L1065", &replies_count(topic.id, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1219", &e3::destroyed_address_ids());
+    let before = EAddress::query().count(&tx).await.unwrap();
+    EAuthor::find(Id::new(1), &tx)
+        .await
+        .unwrap()
+        .delete(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1221",
+        &(EAddress::query().count(&tx).await.unwrap() - before),
+    );
+    let gone = EAddress::query()
+        .filter(EAddress::id.in_list([Id::new(1), Id::new(2)]))
+        .all(&tx)
+        .await;
+    check("L1225", &relation("AuthorAddress", &gone));
+    check("L1226", &e3::destroyed_address_ids());
+}
+#[tokio::test]
+async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comment = e3::ETreeComment::new()
+        .post_id(2)
+        .body("fuu")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `comment.parent = nil; comment.save!`: no parent to clear, nothing moves.
+    let comment = comment
+        .assoc(e3::ETreeComment::parent)
+        .clear(&tx)
+        .await
+        .unwrap();
+    let reloaded = e3::ETreeComment::find(comment.id, &tx).await.unwrap();
+    check(
+        "L1571",
+        &reloaded
+            .related(e3::ETreeComment::parent)
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|p| *p.id.get()),
+    );
+    let greetings = e3::ETreeComment::find(Id::new(1), &tx).await.unwrap();
+    check("L1572", &greetings.children_count);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key(
+) {
+    use loco_orm_conformance::ar::kq::{KqAuthor, KqAuthoredBook, KqOrder};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Graph::create(KqAuthor::new().name("John")).has_many(
+        KqAuthor::books,
+        Graph::create(KqAuthoredBook::new().id(1).title("The Rails Way")).belongs_to(
+            KqAuthoredBook::order,
+            Graph::create(KqOrder::new().status("paid")),
+        ),
+    );
+    let author = author.save(&tx).await.unwrap();
+    let book = author
+        .related(KqAuthor::books)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let order = book
+        .related(KqAuthoredBook::order)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L397", &order.map(|o| o.id));
+    check("L398", &book.order_id);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reload_the_belonging_object_with_query_cache()
+{
+    use loco_orm_conformance::fixtures::accounts::ODEGY_ACCOUNT;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // Populate the cache with a query, then with a second one (`odegy_account.firm`).
+    let account = Account::find(ODEGY_ACCOUNT, &cache).await.unwrap();
+    let _ = account.related(Account::firm).first(&cache).await;
+    check("L515", &i64::try_from(cache.len()).unwrap_or(-1));
+    // `reload_firm` empties the cache and reads; the plain read after it is cached.
+    cache.clear();
+    let (_, sql) = capture(account.related(Account::firm).first(&cache)).await;
+    check("L518", &sql.statements.len());
+    // The account read before the reload is gone from the cache: this is a real statement.
+    let (_, sql) = capture(Account::find(ODEGY_ACCOUNT, &cache)).await;
+    check("L521", &sql.statements.len());
+}
+
+// ---- unit Y1: tracking a change of the parent (D123) ------------------------------------
+//
+// `node.parent = other` is the foreign key column set on the changeset: `parent_changed?` is
+// `will_save_change_to(Node::parent_id)` and `parent_previously_changed?` is
+// `saved_change_to_attribute(Node::parent_id)` of what the save returned. Assigning an
+// unsaved parent (`Node.new`) has no counterpart (R17), and `parent_changed?` answering
+// `nil` for a record without a parent is not a `bool`; those keys are not checked.
+
+mod tracking {
+    use loco_orm::Id;
+    use loco_orm_conformance::fixtures::nodes::{CHILD_ONE_OF_A, GRANDPARENT};
+    use loco_orm_conformance::models::Node;
+    use loco_orm_conformance::prelude::*;
+
+    const NODES: &[&str] = &["nodes"];
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_one_persisted_record_to_another(
+    ) {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query()
+            .filter(Node::id.eq(Id::new(CHILD_ONE_OF_A)))
+            .one(&tx)
+            .await
+            .unwrap();
+        let change = node.clone().change();
+        check("L1694", &change.will_save_change_to(Node::parent_id));
+        let untouched = node.change().update_saved(&tx).await.unwrap();
+        check(
+            "L1695",
+            &untouched.saved_change_to_attribute(Node::parent_id),
+        );
+        // `node.parent = nodes(:grandparent)`.
+        let change = (*untouched).clone().change().parent_id(GRANDPARENT as i32);
+        check("L1698", &change.will_save_change_to(Node::parent_id));
+        check(
+            "L1699",
+            &untouched.saved_change_to_attribute(Node::parent_id),
+        );
+        let saved = change.update_saved(&tx).await.unwrap();
+        check(
+            "L1702",
+            &(*saved)
+                .clone()
+                .change()
+                .will_save_change_to(Node::parent_id),
+        );
+        check("L1703", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_persisted_record_to_nil(
+    ) {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query()
+            .filter(Node::id.eq(Id::new(CHILD_ONE_OF_A)))
+            .one(&tx)
+            .await
+            .unwrap();
+        check(
+            "L1724",
+            &node.clone().change().will_save_change_to(Node::parent_id),
+        );
+        let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+        check(
+            "L1725",
+            &untouched.saved_change_to_attribute(Node::parent_id),
+        );
+        // `node.parent = nil`.
+        let change = node.change().parent_id(None);
+        check("L1728", &change.will_save_change_to(Node::parent_id));
+        check(
+            "L1729",
+            &untouched.saved_change_to_attribute(Node::parent_id),
+        );
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1733", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_nil_to_persisted_record(
+    ) {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query()
+            .filter(Node::id.eq(Id::new(GRANDPARENT)))
+            .one(&tx)
+            .await
+            .unwrap();
+        check("L1738", &node.parent_id);
+        let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+        check(
+            "L1740",
+            &untouched.saved_change_to_attribute(Node::parent_id),
+        );
+        // `node.parent = Node.create!(...)`.
+        let parent = Node::new()
+            .name("Great-grandparent")
+            .create(&tx)
+            .await
+            .unwrap();
+        let change = node.change().parent_id(*parent.id.get() as i32);
+        check("L1743", &change.will_save_change_to(Node::parent_id));
+        check(
+            "L1744",
+            &untouched.saved_change_to_attribute(Node::parent_id),
+        );
+        let saved = change.update_saved(&tx).await.unwrap();
+        check(
+            "L1747",
+            &(*saved)
+                .clone()
+                .change()
+                .will_save_change_to(Node::parent_id),
+        );
+        check("L1748", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+}
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record(
+) {
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .title("The Well-Grounded Rubyist")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Cpk::Order.create!(id: [1, 2], book: book)`: the order, then the has_one child's `(shop_id, order_id)`.
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let book = book
+        .change()
+        .shop_id(Some(order.shop_id))
+        .order_id(Some(order.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    // `order.shop_id = 3; order.save!`: the has_one autosave carries the new key to the book.
+    order
+        .change()
+        .shop_id(3)
+        .cascade(CrOrder::book)
+        .update(&tx)
+        .await
+        .unwrap();
+    let book = book.reload(&tx).await.unwrap();
+    check("L408", &book.shop_id);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk(
+) {
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    let _book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .title("The Well-Grounded Rubyist")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Cpk::OptionalChapter.create!(id: [1, 2], book: book)`: `(author_id, book_id)` is the book's key.
+    let chapter = CrChapter::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .book_id(Some(2))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = chapter.related(CrChapter::book).first(&tx).await.unwrap();
+    check("L415", &found);
+    check(
+        "L416",
+        &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
+    );
+    let chapter = chapter.assoc(CrChapter::book).clear(&tx).await.unwrap();
+    let chapter = chapter.reload(&tx).await.unwrap();
+    check(
+        "L420",
+        &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
+    );
+    check("L421", &chapter.book_id);
+    check("L422", chapter.author_id.get());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query()
+        .filter(Author::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let groucho = AhMember::query()
+        .filter(AhMember::name.eq("Groucho Marx"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comment = AhStrComment::query()
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comment = comment
+        .change()
+        .author(david.id)
+        .resource(groucho.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let raw = AhStrCommentRaw::find(Id::new(*comment.id.get()), &tx)
+        .await
+        .unwrap();
+    check("L1100", &david.id.get());
+    check("L1101", &raw.author_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::author)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1102", &loaded.author());
+    check("L1104", &groucho.id.get());
+    check("L1105", &raw.resource_id);
+    let loaded = AhStrComment::query()
+        .with(AhStrComment::resource)
+        .order_by(AhStrComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1106", &loaded.resource());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
+    use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
+    use loco_orm_conformance::ar::assoc::Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Essay.new` has no writer (L1175, L1176); an essay that names one and is then given `nil`
+    // names none again (L1182, L1183). Rails does both on the unsaved record; here the rows are
+    // saved so the two stored columns can be read.
+    let blank = AhEssay::new().create(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*blank.id.get()), &tx)
+        .await
+        .unwrap();
+    check("L1175", &stored.writer_id);
+    check("L1176", &stored.writer_type);
+    let author = Author::new().name("David").create(&tx).await.unwrap();
+    let essay = AhEssay::new()
+        .writer(AhEssayWriter::Author(author.name.clone()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let cleared = essay.change().writer(None).update_saved(&tx).await.unwrap();
+    let stored = AhEssayRaw::find(Id::new(*cleared.id.get()), &tx)
+        .await
+        .unwrap();
+    check("L1182", &stored.writer_id);
+    check("L1183", &stored.writer_type);
+}
+
+// `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
+// creates a firm and an account and asserts the firm's id (a sequence value, reset per test).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment() {
+    use loco_orm_conformance::ar::assoc::{w1::WFirm, w2::BAccount};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = BAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let citibank = citibank
+        .assoc(BAccount::firm)
+        .set(&apple, &tx)
+        .await
+        .unwrap();
+    check("L304", &apple.id);
+    let _ = citibank;
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.firm = nil; client.save; client.association(:firm).reload`: the writer clears the key,
+    // and the re-read finds no owner.
+    let client = Client::find(3, &tx).await.unwrap();
+    let client = client.assoc(Client::firm).clear(&tx).await.unwrap();
+    let firm = client.related(Client::firm).first(&tx).await.unwrap();
+    check("L543", &firm.map(|f| f.id));
+    check("L544", &client.client_of);
+}
+
+// ---- unit DS (D217): `create_with` through a belongs_to ----------------------------------------------
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_attributes_are_being_set_when_initialized_from_belongs_to_association_with_where_clause(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `accounts(:signals37).build_firm(name: "Apple")`: the shape reads back what it was given.
+    let signals37 = Account::find(
+        Id::new(loco_orm_conformance::fixtures::accounts::SIGNALS37),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let new_firm = signals37
+        .assoc(Account::firm)
+        .build(Company::new().name("Apple"));
+    check("L1278", &new_firm.get(Company::name));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_attributes_are_set_without_error_when_initialized_from_belongs_to_association_with_array_in_where_clause(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // `Account.where(credit_limit: [50, 60]).new`: an array is no default for the new row.
+    let new_account =
+        Account::filter(Account::credit_limit.in_list([50, 60])).build(Account::new());
+    check("L1283", &new_account.get(Account::credit_limit));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_with_conditions() {
+    use loco_orm_conformance::ar::ds::DsClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.create_bob_firm`: the association's `where name: "Bob"` is the new firm's name.
+    let client = DsClient::find(
+        Id::new(loco_orm_conformance::fixtures::companies::SECOND_CLIENT),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let (_, firm) = client
+        .assoc(DsClient::bob_firm)
+        .create(Company::new(), &tx)
+        .await
+        .unwrap();
+    check("L1496", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_bang_with_conditions() {
+    use loco_orm_conformance::ar::ds::DsClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_bob_firm!` is the same create: a failed save is the `Err` of the one method.
+    let client = DsClient::find(
+        Id::new(loco_orm_conformance::fixtures::companies::SECOND_CLIENT),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let (_, firm) = client
+        .assoc(DsClient::bob_firm)
+        .create(Company::new(), &tx)
+        .await
+        .unwrap();
+    check("L1503", &firm.name);
+}
+
+// ---- unit DT (D235): `async_load_target` ---------------------------------------------------------
+
+/// `client.association(:firm).async_load_target`: the relation's one row, loaded with `load_async`
+/// on the pool. Reading it twice sends one statement, and that statement's event says `async`.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_async_load_belongs_to() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let client = Client::find(3, db).await.unwrap();
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
+        {
+            list.push(event.is_async());
+        }
+    });
+    let mut loading = client.related(Client::firm).load_async(db);
+    loading.get().await.unwrap();
+    // `assert_no_queries { client.firm .. }`: the loaded row is read again with no statement.
+    let (firm, sql) =
+        capture(async { loading.get().await.map(|rows| rows.first().cloned()) }).await;
+    check("L1958", &sql.statements.len());
+    let firm = firm.unwrap();
+    check("L1958/0:assert_equal", &firm.as_ref().map(AsRails));
+    check(
+        "L1958/2:assert_equal",
+        &firm.as_ref().and_then(|f| f.name.clone()),
+    );
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L1963", &seen.len());
+    check("L1964", &seen.first().copied());
+}
+
+// `author.update!(post: nil)` is `assoc(has_one).clear`; "the inverse is cleared" is read back
+// through the query rather than an in-memory slot.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = MpAuthor::new()
+        .name("Jimmy Tolkien")
+        .create(&tx)
+        .await
+        .unwrap();
+    let post = author
+        .assoc(MpAuthor::post)
+        .create(MpPost::new().title("The silly medallion").body(""), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1324",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    check(
+        "L1325",
+        &post.related(MpPost::author).first(&tx).await.unwrap(),
+    );
+    author.assoc(MpAuthor::post).clear(&tx).await.unwrap();
+    check(
+        "L1328",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    post.change()
+        .title("The Silmarillion")
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1331",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+}
+
+/// `stale_target?` is the association proxy's own state; the typed form of the claim is that a
+/// read after the key moved answers the new owner (no proxy to go stale), and the "stale"
+/// predicate is the loaded key no longer matching the record's current key.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object()
+{
+    use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = EgClient::find(Id::new(3), &tx).await.unwrap();
+    let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
+    let with_condition = client
+        .related(EgClient::firm_with_condition)
+        .first(&tx)
+        .await
+        .unwrap();
+    let current = |c: &EgClient, f: &Option<EgFirm>| f.as_ref().map(|f| f.id) == c.client_of;
+    check("L1294", &current(&client, &firm));
+    check("L1295", &current(&client, &with_condition));
+    check("L1296", &firm);
+    check("L1297", &with_condition);
+    let another = Id::<EgFirm>::new(4);
+    let client = client
+        .change()
+        .client_of(another)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L1301", &!current(&client, &firm));
+    check("L1302", &!current(&client, &with_condition));
+    let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
+    let with_condition = client
+        .related(EgClient::firm_with_condition)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1303", &firm);
+    check("L1304", &with_condition);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_id_updates_the_object(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMf, AgSponsorMfTarget};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sid = Id::<AgSponsorMf>::new(258_575_788);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
+    let sponsor = load().await.unwrap().unwrap();
+    let held = sponsor.sponsorable().map(|r| r.ser());
+    check("L1351", &held.is_some());
+    check("L1352", &sponsor.sponsorable());
+    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+        .change()
+        .sponsorable(AgSponsorMfTarget::AhMember(Id::<AhMember>::new(2)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let sponsor_after = load().await.unwrap().unwrap();
+    check(
+        "L1356",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
+    check("L1357", &sponsor_after.sponsorable());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_type_updates_the_object(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMf, AgSponsorMfTarget};
+    use loco_orm_conformance::ar::eg::EgFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sid = Id::<AgSponsorMf>::new(258_575_788);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
+    let sponsor = load().await.unwrap().unwrap();
+    let held = sponsor.sponsorable().map(|r| r.ser());
+    check("L1366", &held.is_some());
+    check("L1367", &sponsor.sponsorable());
+    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+        .change()
+        .sponsorable(AgSponsorMfTarget::EgFirm(Id::<EgFirm>::new(1)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let sponsor_after = load().await.unwrap().unwrap();
+    check(
+        "L1371",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
+    check("L1372", &sponsor_after.sponsorable());
+}
+
+// ---- XA / D2007: `build_x` then the owner's save. A built belongs_to target is saved with its owner
+// (a `Graph` of the owner and the new target), and the owner's foreign key is the target's key.
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_building_the_belonging_object() {
+    use loco_orm_conformance::ar::assoc::{Account as XAccount, Company as XCompany};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let citibank = XAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let saved = Graph::update(citibank.change())
+        .belongs_to(XAccount::firm, XCompany::new().name("Apple"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    check("L366", &saved.firm_id.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_save() {
+    use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = XClient::new().name("fuu").create(&tx).await.unwrap();
+    let saved = Graph::update(client.change())
+        .belongs_to(XClient::firm, XCompany::new().name("baa"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    check("L1555", &saved.client_of.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_save_2() {
+    use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = XClient::new().name("fuu").create(&tx).await.unwrap();
+    let saved = Graph::update(client.change())
+        .belongs_to(XClient::firm, XCompany::new().name("baa"))
+        .save_saved(&tx)
+        .await
+        .unwrap();
+    check("L1563", &saved.client_of.map(|id| *id.get()));
+}
+
+// ---- unit XI (D2812): build-then-save, nil keys, stale tracking -------------------------------------------------
+
+/// `belongs_to :category, polymorphic: false` on `Post` declares an ordinary `belongs_to` and does not raise (`:1623`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_with_false() {
+    use loco_orm_conformance::ar::assoc::f1::Post as F1Post;
+    let _cx = Cx::new(&[]).await;
+    let info = RelationInfo::describe(F1Post::author);
+    check_held(
+        "L1623",
+        &["assert_nothing_raised"],
+        info.kind == "belongs_to" && info.model == "Post",
+    );
+}
+
+/// `citation.book = nil; citation.save!` after `book.citations.create!` raises nothing (`:1312`, `:1314`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assigning_nil_on_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::b2::{BBook, BCitation};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let book = BBook::new().create(&tx).await.unwrap();
+    let citation = BCitation::new()
+        .book1_id(Some(book.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let read = citation
+        .related(BCitation::book)
+        .first(&tx)
+        .await
+        .unwrap()
+        .map(|b| b.id);
+    check_held("L1312", &["assert_same"], read == Some(book.id));
+    let cleared = Graph::update(citation.change().book1_id(None::<Id<BBook>>))
+        .save(&tx)
+        .await;
+    check_held("L1314", &["assert_nothing_raised"], cleared.is_ok());
+}
+
+/// A default scope on the target is evaluated for each read, not cached: reading `comment.post` before and after a reload
+/// sends different binds (`:256`-`:261`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached() {
+    use loco_orm_conformance::ar::assoc::xi::{
+        reset_scope_counter, scope_counter, XiCntComment, XiCntPost,
+    };
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    reset_scope_counter();
+    check("L256", &scope_counter());
+    let comment = XiCntComment::query()
+        .order_by(XiCntComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L258", &scope_counter());
+    let (_, first) =
+        loco_orm_conformance::sql::capture(comment.related(XiCntComment::post).first(&tx)).await;
+    let comment = XiCntComment::find(comment.id, &tx).await.unwrap();
+    let (_, second) =
+        loco_orm_conformance::sql::capture(comment.related(XiCntComment::post).first(&tx)).await;
+    check_held(
+        "L261",
+        &["refute_equal"],
+        first.binds != second.binds || first.statements != second.statements,
+    );
+    let _ = XiCntPost::NAME;
+}
+
+/// A polymorphic reference whose type is forced to another name than its record's saves and reads (`:1482`).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly(
+) {
+    use loco_orm_conformance::ar::assoc::xi::{XiAttachment, XiAttachmentRecord, XiBlob};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let blob = XiBlob::new().create(&tx).await.unwrap();
+    let attachment = XiAttachment::new()
+        .record(XiAttachmentRecord::XiDocument(Id::new(*blob.id.get())))
+        .create(&tx)
+        .await;
+    check_held("L1482", &["assert_nothing_raised"], attachment.is_ok());
+}

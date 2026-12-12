@@ -1,0 +1,70 @@
+error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+ --> tests/ui/w1_lock_on_replica.rs:6:46
+  |
+6 |     let _ = Post::query().for_update().first(&db.replica()).await;
+  |                                        ----- ^^^^^^^^^^^^^ this executor reads a replica
+  |                                        |
+  |                                        required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::Lockable` is not implemented for `Replica`
+  = help: the following other types implement trait `loco_orm::Lockable`:
+            Cached<'_, E>
+            Connection
+            PreventWrites<'_, E>
+            loco_orm::Db
+            loco_orm::Savepoint<'_>
+            loco_orm::Transaction<'_>
+note: required by a bound in `Locked::<M, S, L>::first`
+ --> src/query/compose.rs
+  |
+  |     pub async fn first<E>(self, db: &E) -> Result<Option<L::Output>>
+  |                  ----- required by a bound in this associated function
+  |     where
+  |         E: Lockable,
+  |            ^^^^^^^^ required by this bound in `Locked::<M, S, L>::first`
+
+error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+ --> tests/ui/w1_lock_on_replica.rs:6:13
+  |
+6 |     let _ = Post::query().for_update().first(&db.replica()).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor reads a replica
+  |
+  = help: the trait `loco_orm::Lockable` is not implemented for `Replica`
+  = help: the following other types implement trait `loco_orm::Lockable`:
+            Cached<'_, E>
+            Connection
+            PreventWrites<'_, E>
+            loco_orm::Db
+            loco_orm::Savepoint<'_>
+            loco_orm::Transaction<'_>
+note: required by a bound in `Locked::<M, S, L>::first`
+ --> src/query/compose.rs
+  |
+  |     pub async fn first<E>(self, db: &E) -> Result<Option<L::Output>>
+  |                  ----- required by a bound in this associated function
+  |     where
+  |         E: Lockable,
+  |            ^^^^^^^^ required by this bound in `Locked::<M, S, L>::first`
+
+error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+ --> tests/ui/w1_lock_on_replica.rs:6:61
+  |
+6 |     let _ = Post::query().for_update().first(&db.replica()).await;
+  |                                                             ^^^^^ this executor reads a replica
+  |
+  = help: the trait `loco_orm::Lockable` is not implemented for `Replica`
+  = help: the following other types implement trait `loco_orm::Lockable`:
+            Cached<'_, E>
+            Connection
+            PreventWrites<'_, E>
+            loco_orm::Db
+            loco_orm::Savepoint<'_>
+            loco_orm::Transaction<'_>
+note: required by a bound in `Locked::<M, S, L>::first`
+ --> src/query/compose.rs
+  |
+  |     pub async fn first<E>(self, db: &E) -> Result<Option<L::Output>>
+  |                  ----- required by a bound in this associated function
+  |     where
+  |         E: Lockable,
+  |            ^^^^^^^^ required by this bound in `Locked::<M, S, L>::first`

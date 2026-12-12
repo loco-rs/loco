@@ -1,0 +1,5 @@
+error: relation `becomes` collides with a field or a model verb
+ --> tests/ui/sa_relation_name_becomes.rs:7:12
+  |
+7 | #[has_many(becomes: Thing)]
+  |            ^^^^^^^

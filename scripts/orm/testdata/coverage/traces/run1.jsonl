@@ -1,0 +1,4 @@
+{"run": "r1", "step": 1, "F": ["find"], "D": "sqlite", "S": ["one", "empty"], "C": ["c1"], "E": "none", "A": "saas", "outcome": "pass"}
+{"run": "r1", "step": 2, "F": ["upsert"], "D": "postgres", "S": ["one"], "C": ["c1"], "E": "none", "A": "saas", "outcome": "pass"}
+{"run": "r1", "step": 3, "F": ["find"], "D": "postgres", "S": ["one"], "C": ["c1"], "E": "none", "A": "saas", "outcome": "fail"}
+{"run": "r1", "step": 4, "F": ["find"], "D": "postgres", "S": ["emoji"], "C": ["c1"], "E": "none", "A": "saas", "outcome": "pass"}

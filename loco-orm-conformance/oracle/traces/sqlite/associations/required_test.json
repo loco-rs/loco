@@ -1,0 +1,574 @@
+{
+  "file": "test/cases/associations/required_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_belongs_to_associations_can_be_optional_by_default",
+      "class": "RequiredAssociationsTest",
+      "name": "test_belongs_to_associations_can_be_optional_by_default",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"children\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f56563d2e40> Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "RequiredAssociationsTest::Parent Create"
+            },
+            {
+              "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f56563d2e40> Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_belongs_to_associations_can_be_required_by_default",
+      "class": "RequiredAssociationsTest",
+      "name": "test_belongs_to_associations_can_be_required_by_default",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Parent must exist"
+          ],
+          "value": [
+            "Parent must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "RequiredAssociationsTest::Parent Create"
+            },
+            {
+              "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f56562f4258> Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_has_one_associations_are_not_required_by_default",
+      "class": "RequiredAssociationsTest",
+      "name": "test_has_one_associations_are_not_required_by_default",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f565629e9c0> Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f565629e9c0> Create"
+            },
+            {
+              "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
+              "name": "RequiredAssociationsTest::Child Create",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_belongs_to_associations_have_a_correct_error_message",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_belongs_to_associations_have_a_correct_error_message",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Parent must exist"
+          ],
+          "value": [
+            "Parent must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_belongs_to_associations_have_presence_validated",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_belongs_to_associations_have_presence_validated",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Parent must exist"
+          ],
+          "value": [
+            "Parent must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "RequiredAssociationsTest::Parent Create"
+            },
+            {
+              "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f565625ff18> Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_has_one_associations_have_a_correct_error_message",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_has_one_associations_have_a_correct_error_message",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Child must exist"
+          ],
+          "value": [
+            "Child must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/associations/required_test.rb::RequiredAssociationsTest#test_required_has_one_associations_have_presence_validated",
+      "class": "RequiredAssociationsTest",
+      "name": "test_required_has_one_associations_have_presence_validated",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"parents\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"parents\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"children\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"children\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"parent_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_children_on_parent_id\" ON \"children\" (\"parent_id\")",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Child must exist"
+          ],
+          "value": [
+            "Child must exist"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f5656a5e6b0> Create"
+            },
+            {
+              "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES (?) RETURNING \"id\"",
+              "name": "RequiredAssociationsTest::Child Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

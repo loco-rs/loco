@@ -1,0 +1,3333 @@
+{
+  "file": "test/cases/signed_id_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_can_get_a_signed_ID_in_an_after_create",
+      "class": "SignedIdTest",
+      "name": "test_can_get_a_signed_ID_in_an_after_create",
+      "line": 286,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBEQT09IiwiZXhwIjpudWxsLCJwdXIiOiJzaWduZWRfaWRfdGVzdC9nZXRfc2lnbmVkX2lkX2luX2NhbGxiYWNrIn19--b365aac583d488b8259c5ff9ced3fd9369c5441d",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"accounts\" (\"updated_at\") VALUES (?) RETURNING \"id\"",
+              "name": "SignedIdTest::GetSignedIDInCallback Create",
+              "binds": [
+                "2026-12-02 17:05:06.251015"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_cannot_get_a_signed_ID_for_a_new_record",
+      "class": "SignedIdTest",
+      "name": "test_cannot_get_a_signed_ID_for_a_new_record",
+      "line": 280,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ],
+            "match": {
+              "__regexp": "Cannot get a signed_id for a new record",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Cannot get a signed_id for a new record"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_deprecation_warning_for_setting_signed_id_verifier_secret",
+      "class": "SignedIdTest",
+      "name": "test_deprecation_warning_for_setting_signed_id_verifier_secret",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"companies\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"toys\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 17:05:06.085576'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 17:05:06.085576'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 17:05:06.085576'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 17:05:06.085576'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 17:05:06.085576'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 17:05:06.085576');\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:05:06.088807', '2026-12-02 17:05:06.088807');\nINSERT INTO \"toys\" (\"toy_id\", \"name\", \"pet_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'Bone', 1, NULL, '2026-12-02 17:05:06.089317', '2026-12-02 17:05:06.089317'), (2, 'Doll', 2, NULL, '2026-12-02 17:05:06.089317', '2026-12-02 17:05:06.089317'), (3, 'Bulbuli', 4, NULL, '2026-12-02 17:05:06.089317', '2026-12-02 17:05:06.089317')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_find_record_from_broken_signed_id",
+      "class": "SignedIdTest",
+      "name": "test_fail_to_find_record_from_broken_signed_id",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_find_record_from_that_has_since_been_destroyed",
+      "class": "SignedIdTest",
+      "name": "test_fail_to_find_record_from_that_has_since_been_destroyed",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"accounts\" WHERE \"accounts\".\"id\" = ?",
+              "name": "Account Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_find_signed_record_with_purpose",
+      "class": "SignedIdTest",
+      "name": "test_fail_to_find_signed_record_with_purpose",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_find_signed_record_within_expiration_duration",
+      "class": "SignedIdTest",
+      "name": "test_fail_to_find_signed_record_within_expiration_duration",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_find_signed_record_within_expiration_time",
+      "class": "SignedIdTest",
+      "name": "test_fail_to_find_signed_record_within_expiration_time",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil",
+      "class": "SignedIdTest",
+      "name": "test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil",
+      "line": 188,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "You must set ActiveRecord::Base.signed_id_verifier_secret to use signed IDs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_for_single_table_inheritance_(STI_Models)",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_for_single_table_inheritance_(STI_Models)",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Firm",
+            "attributes": {
+              "id": 1,
+              "type": "Firm",
+              "firm_id": 1,
+              "firm_name": null,
+              "name": "37signals",
+              "client_of": null,
+              "rating": 1,
+              "account_id": null,
+              "description": "",
+              "status": "active",
+              "metadata": null
+            }
+          },
+          "value": {
+            "__record": "Firm",
+            "attributes": {
+              "id": 1,
+              "type": "Firm",
+              "firm_id": 1,
+              "firm_name": null,
+              "name": "37signals",
+              "client_of": null,
+              "rating": 1,
+              "account_id": null,
+              "description": "",
+              "status": "active",
+              "metadata": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" ORDER BY \"companies\".\"id\" ASC LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" ORDER BY \"companies\".\"id\" ASC LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_on_relation",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_on_relation",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE (1=1) AND \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE (1=0) AND \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_on_relation_with_composite_primary_key",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_on_relation_with_composite_primary_key",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Cpk::Order",
+            "attributes": {
+              "id": 75294940,
+              "shop_id": 37647470,
+              "status": "paid",
+              "books_count": 1,
+              "created_at": "2026-12-02T17:05:06.088807Z",
+              "updated_at": "2026-12-02T17:05:06.088807Z"
+            }
+          },
+          "value": {
+            "__record": "Cpk::Order",
+            "attributes": {
+              "id": 75294940,
+              "shop_id": 37647470,
+              "status": "paid",
+              "books_count": 1,
+              "created_at": "2026-12-02T17:05:06.088807Z",
+              "updated_at": "2026-12-02T17:05:06.088807Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE (1=1) AND \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                37647470,
+                75294940,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE (1=0) AND \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                37647470,
+                75294940,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_raises_UnknownPrimaryKey_when_a_model_has_no_primary_key",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_raises_UnknownPrimaryKey_when_a_model_has_no_primary_key",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownPrimaryKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownPrimaryKey",
+            "message": "Unknown primary key for table mateys in model Matey."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Unknown primary key for table mateys in model Matey.",
+          "value": "Unknown primary key for table mateys in model Matey.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_a_bang",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_a_bang",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_a_bang_for_single_table_inheritance_(STI_Models)",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_a_bang_for_single_table_inheritance_(STI_Models)",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Firm",
+            "attributes": {
+              "id": 1,
+              "type": "Firm",
+              "firm_id": 1,
+              "firm_name": null,
+              "name": "37signals",
+              "client_of": null,
+              "rating": 1,
+              "account_id": null,
+              "description": "",
+              "status": "active",
+              "metadata": null
+            }
+          },
+          "value": {
+            "__record": "Firm",
+            "attributes": {
+              "id": 1,
+              "type": "Firm",
+              "firm_id": 1,
+              "firm_name": null,
+              "name": "37signals",
+              "client_of": null,
+              "rating": 1,
+              "account_id": null,
+              "description": "",
+              "status": "active",
+              "metadata": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" ORDER BY \"companies\".\"id\" ASC LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" ORDER BY \"companies\".\"id\" ASC LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_a_bang_on_relation",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_a_bang_on_relation",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE (1=1) AND \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find Account with 'id'=1 [WHERE (1=0)]"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE (1=0) AND \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_a_bang_with_composite_primary_key",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_a_bang_with_composite_primary_key",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Cpk::Order",
+            "attributes": {
+              "id": 75294940,
+              "shop_id": 37647470,
+              "status": "paid",
+              "books_count": 1,
+              "created_at": "2026-12-02T17:05:06.088807Z",
+              "updated_at": "2026-12-02T17:05:06.088807Z"
+            }
+          },
+          "value": {
+            "__record": "Cpk::Order",
+            "attributes": {
+              "id": 75294940,
+              "shop_id": 37647470,
+              "status": "paid",
+              "books_count": 1,
+              "created_at": "2026-12-02T17:05:06.088807Z",
+              "updated_at": "2026-12-02T17:05:06.088807Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                37647470,
+                75294940,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_a_bang_with_custom_primary_key",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_a_bang_with_custom_primary_key",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Toy",
+            "attributes": {
+              "toy_id": 1,
+              "name": "Bone",
+              "pet_id": 1,
+              "integer": null,
+              "created_at": "2026-12-02T17:05:06.089317Z",
+              "updated_at": "2026-12-02T17:05:06.089317Z"
+            }
+          },
+          "value": {
+            "__record": "Toy",
+            "attributes": {
+              "toy_id": 1,
+              "name": "Bone",
+              "pet_id": 1,
+              "integer": null,
+              "created_at": "2026-12-02T17:05:06.089317Z",
+              "updated_at": "2026-12-02T17:05:06.089317Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_a_bang_within_expiration_duration",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_a_bang_within_expiration_duration",
+      "line": 142,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_bang_with_purpose",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_bang_with_purpose",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_bang_with_purpose_raises",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_bang_with_purpose_raises",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "mismatched purpose"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "mismatched purpose"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_composite_primary_key",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_composite_primary_key",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Cpk::Order",
+            "attributes": {
+              "id": 75294940,
+              "shop_id": 37647470,
+              "status": "paid",
+              "books_count": 1,
+              "created_at": "2026-12-02T17:05:06.088807Z",
+              "updated_at": "2026-12-02T17:05:06.088807Z"
+            }
+          },
+          "value": {
+            "__record": "Cpk::Order",
+            "attributes": {
+              "id": 75294940,
+              "shop_id": 37647470,
+              "status": "paid",
+              "books_count": 1,
+              "created_at": "2026-12-02T17:05:06.088807Z",
+              "updated_at": "2026-12-02T17:05:06.088807Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ? LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                37647470,
+                75294940,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_custom_primary_key",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_custom_primary_key",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Toy",
+            "attributes": {
+              "toy_id": 1,
+              "name": "Bone",
+              "pet_id": 1,
+              "integer": null,
+              "created_at": "2026-12-02T17:05:06.089317Z",
+              "updated_at": "2026-12-02T17:05:06.089317Z"
+            }
+          },
+          "value": {
+            "__record": "Toy",
+            "attributes": {
+              "toy_id": 1,
+              "name": "Bone",
+              "pet_id": 1,
+              "integer": null,
+              "created_at": "2026-12-02T17:05:06.089317Z",
+              "updated_at": "2026-12-02T17:05:06.089317Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" WHERE \"toys\".\"toy_id\" = ? LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.created_at",
+            "expected.attributes.updated_at",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_with_purpose",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_with_purpose",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_within_expiration_duration",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_within_expiration_duration",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_find_signed_record_within_expiration_time",
+      "class": "SignedIdTest",
+      "name": "test_find_signed_record_within_expiration_time",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": "Account",
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_finding_record_from_broken_signed_id_raises_on_the_bang",
+      "class": "SignedIdTest",
+      "name": "test_finding_record_from_broken_signed_id_raises_on_the_bang",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "mismatched digest"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_finding_signed_record_outside_expiration_duration_raises_on_the_bang",
+      "class": "SignedIdTest",
+      "name": "test_finding_signed_record_outside_expiration_duration_raises_on_the_bang",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveSupport::MessageVerifier::InvalidSignature"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveSupport::MessageVerifier::InvalidSignature",
+            "message": "expired"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_finding_signed_record_that_has_been_destroyed_raises_on_the_bang",
+      "class": "SignedIdTest",
+      "name": "test_finding_signed_record_that_has_been_destroyed_raises_on_the_bang",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotFound",
+            "message": "Couldn't find Account with 'id'=1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"id\" = ? LIMIT ?",
+              "name": "Company Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"accounts\" WHERE \"accounts\".\"id\" = ?",
+              "name": "Account Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_on_rotation_callback_using_custom_verifier",
+      "class": "SignedIdTest",
+      "name": "test_on_rotation_callback_using_custom_verifier",
+      "line": 252,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_on_rotation_callback_using_find_signed_&_find_signed!",
+      "class": "SignedIdTest",
+      "name": "test_on_rotation_callback_using_find_signed_&_find_signed!",
+      "line": 264,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_signed_id_raises_when_ActiveRecord.message_verifiers_has_not_been_set",
+      "class": "SignedIdTest",
+      "name": "test_signed_id_raises_when_ActiveRecord.message_verifiers_has_not_been_set",
+      "line": 208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+
+            ],
+            "match": {
+              "__regexp": "to use signed IDs",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "You must set ActiveRecord.message_verifiers to use signed IDs"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 44
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_signed_id_verifier_behaves_as_class_attribute",
+      "class": "SignedIdTest",
+      "name": "test_signed_id_verifier_behaves_as_class_attribute",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 222,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 227,
+          "occurrence": 0,
+          "kind": "refute_same",
+          "expected": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_signed_id_verifier_is_ActiveRecord.message_verifiers['active_record/signed_id']_by_default",
+      "class": "SignedIdTest",
+      "name": "test_signed_id_verifier_is_ActiveRecord.message_verifiers['active_record/signed_id']_by_default",
+      "line": 204,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "value": {
+            "__opaque": "ActiveSupport::MessageVerifier"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_using_custom_signed_id_verifier",
+      "class": "SignedIdTest",
+      "name": "test_using_custom_signed_id_verifier",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1,
+              "firm_id": 1,
+              "firm_name": "37signals",
+              "credit_limit": 50,
+              "status": "active",
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+              "updated_at": "2026-12-02T17:05:06.085576Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_behaves_as_singleton_instance_variable",
+      "class": "SignedIdTest",
+      "name": "test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_behaves_as_singleton_instance_variable",
+      "line": 231,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 236,
+          "occurrence": 0,
+          "kind": "assert_no_changes",
+          "expected": {
+            "args": [
+              {
+                "__proc": 236
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": [
+                {
+                  "__opaque": "ActiveSupport::MessageVerifier"
+                },
+                {
+                  "__opaque": "ActiveSupport::MessageVerifier"
+                }
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/signed_id_test.rb::SignedIdTest#test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_uses_legacy_options_by_default",
+      "class": "SignedIdTest",
+      "name": "test_when_signed_id_verifier_secret_is_set,_signed_id_verifier_uses_legacy_options_by_default",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 248,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "message",
+          "value": "message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" ORDER BY \"accounts\".\"id\" ASC LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"toys\".* FROM \"toys\" ORDER BY \"toys\".\"toy_id\" ASC LIMIT ?",
+              "name": "Toy Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"cpk_orders\".* FROM \"cpk_orders\" ORDER BY \"cpk_orders\".\"shop_id\" ASC, \"cpk_orders\".\"id\" ASC LIMIT ?",
+              "name": "Cpk::Order Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 249,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "message",
+          "value": "message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

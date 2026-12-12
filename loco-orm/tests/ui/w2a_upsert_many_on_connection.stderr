@@ -1,0 +1,78 @@
+error[E0277]: `Connection` cannot run this write
+  --> tests/ui/w2a_upsert_many_on_connection.rs:15:14
+   |
+15 |         .run(db)
+   |          --- ^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
+   |          |
+   |          required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
+   = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
+   = note: a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)
+   = help: the following other types implement trait `loco_orm::InTransaction`:
+             Cached<'_, E>
+             NoTouch<'_, E>
+             PreventWrites<'_, E>
+             loco_orm::Savepoint<'_>
+             loco_orm::Suppressed<'_, E>
+             loco_orm::Transaction<'_>
+   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
+note: required by a bound in `UpsertOn::<M, S, Bulk>::run`
+  --> src/upsert.rs
+   |
+   |     pub async fn run<E>(self, db: &E) -> Result<u64>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         E: Executor + Suits<MultiStatement>,
+   |                       ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `UpsertOn::<M, S, Bulk>::run`
+
+error[E0277]: `Connection` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
+  --> tests/ui/w2a_upsert_many_on_connection.rs:12:5
+   |
+12 | /     Book::upsert_many([Book::new().isbn("1")])
+13 | |         .on_conflict(Book::isbn)
+14 | |         .ignore()
+15 | |         .run(db)
+   | |________________^ run this inside `db.transaction(..)`
+   |
+   = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
+   = help: the following other types implement trait `loco_orm::InTransaction`:
+             Cached<'_, E>
+             NoTouch<'_, E>
+             PreventWrites<'_, E>
+             loco_orm::Savepoint<'_>
+             loco_orm::Suppressed<'_, E>
+             loco_orm::Transaction<'_>
+   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
+note: required by a bound in `UpsertOn::<M, S, Bulk>::run`
+  --> src/upsert.rs
+   |
+   |     pub async fn run<E>(self, db: &E) -> Result<u64>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         E: Executor + Suits<MultiStatement>,
+   |                       ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `UpsertOn::<M, S, Bulk>::run`
+
+error[E0277]: `Connection` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
+  --> tests/ui/w2a_upsert_many_on_connection.rs:16:10
+   |
+16 |         .await
+   |          ^^^^^ run this inside `db.transaction(..)`
+   |
+   = help: the trait `loco_orm::InTransaction` is not implemented for `Connection`
+   = help: the following other types implement trait `loco_orm::InTransaction`:
+             Cached<'_, E>
+             NoTouch<'_, E>
+             PreventWrites<'_, E>
+             loco_orm::Savepoint<'_>
+             loco_orm::Suppressed<'_, E>
+             loco_orm::Transaction<'_>
+   = note: required for `Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
+note: required by a bound in `UpsertOn::<M, S, Bulk>::run`
+  --> src/upsert.rs
+   |
+   |     pub async fn run<E>(self, db: &E) -> Result<u64>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         E: Executor + Suits<MultiStatement>,
+   |                       ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `UpsertOn::<M, S, Bulk>::run`

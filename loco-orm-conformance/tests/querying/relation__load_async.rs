@@ -1,0 +1,728 @@
+//! `relation/load_async_test.rb` (unit L1, D130): `Query::load_async` and `Loading`.
+//!
+//! `Post.where(author_id: 1).load_async` is `Post::filter(..).load_async(&tx)`: the handle
+//! reads with `get().await` (Rails `to_a`). `scheduled?` is `is_scheduled()` (true until the
+//! rows are read), `loaded?` is `is_loaded()`, and the `async:` flag of the SQL event is
+//! `is_async()`. The fixture transaction holds the only connection, so the query runs on
+//! first read (`Loading` in `load_async.rs`); `LoadAsyncNullExecutorTest` is `load_now`,
+//! the foreground load Rails does when the executor is `nil`.
+#![allow(clippy::too_many_lines)]
+
+use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
+use loco_orm_conformance::ar::assoc::q2;
+use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
+
+/// `fixtures :posts, :comments, :categories, :categories_posts` (`load_async_test.rb:12`).
+const FIXTURES: &[&str] = &["posts", "comments", "categories", "categories_posts"];
+
+/// `Post.where(author_id: 1)`.
+///
+/// Rails reads in the table's order; PostgreSQL gives no order without `ORDER BY`, so the
+/// port asks for the key order Rails' rows came back in.
+fn by_author() -> Query<Post> {
+    Post::filter(Post::author_id.eq(1)).order_by(Post::id)
+}
+
+/// Rows as the whole records Rails compares (`Post`, `SpecialPost`, ..).
+fn records(rows: &[Post]) -> Vec<AnyPost> {
+    rows.iter()
+        .cloned()
+        .map(|p| AnyPost::from_base(p).unwrap())
+        .collect()
+}
+
+/// A relation as `refute_nil relation` records it.
+struct Rel(Vec<AnyPost>);
+impl Ser for Rel {
+    fn ser(&self) -> Value {
+        json!({ "__relation": "Post", "records": self.0.ser() })
+    }
+}
+
+// ---- LoadAsyncTest -------------------------------------------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L21", &posts.is_scheduled());
+    check("L23", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L25", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_null_scheduled() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = Post::query().none().load_async(&tx);
+    check("L33", &posts.is_scheduled());
+    check("L35", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L37", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_reset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L45", &posts.is_scheduled());
+    posts.reset();
+    check("L48", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_has_many_association() {
+    // The recorded `["Comment Load", true]` is Rails' instrumentation event name (gap
+    // `async-event-names`); the scheduling of the association load is what is checked.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = q2::Post::query()
+        .order_by(q2::Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut deferred = post.related(q2::Post::comments).load_async(&tx);
+    check("L56", &deferred.is_scheduled());
+    deferred.get().await.unwrap();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_has_many_through_association() {
+    // The recorded `["Category Load", true]` is Rails' instrumentation event name (gap
+    // `async-event-names`); the scheduling of the association load is what is checked.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = q2::Post::query()
+        .order_by(q2::Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut deferred = post.related(q2::Post::categories).load_async(&tx);
+    check("L76", &deferred.is_scheduled());
+    deferred.get().await.unwrap();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let rows = records(posts.get().await.unwrap());
+    check("L137", &rows);
+    check("L138", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_from_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The block reads the handle before it rolls back: Rails runs the query on the open
+    // transaction as soon as it is scheduled, here it runs on first read.
+    let (scheduled, loaded, posts) = tx
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            by_author()
+                .change()
+                .title("In Transaction")
+                .update_all(sp)
+                .await?;
+            let posts = by_author().load_async(sp);
+            let scheduled = posts.is_scheduled();
+            let loaded = posts.is_loaded();
+            let rows = posts.wait().await?;
+            sp.set_rollback_only();
+            Ok((scheduled, loaded, rows))
+        })
+        .await
+        .unwrap();
+    check("L151", &scheduled);
+    check("L153", &loaded);
+    let rows = records(posts.as_slice());
+    let mut titles: Vec<String> = rows
+        .iter()
+        .map(|p| match p {
+            AnyPost::Base(p) => p.title.clone(),
+            AnyPost::Post(p) => p.title.clone(),
+            AnyPost::SpecialPost(p) => p.title.clone(),
+            AnyPost::StiPost(p) => p.title.clone(),
+        })
+        .collect();
+    titles.dedup();
+    check("L157", &Rel(rows));
+    check("L158", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_eager_loading_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
+    // reading them afterwards sends nothing.
+    let mut posts = by_author().eager_load(Post::comments).load_async(&tx);
+    check("L248", &posts.is_scheduled());
+    let rows = posts.get().await.unwrap();
+    let loaded = rows
+        .iter()
+        .map(|p| AnyPost::from_base((**p).clone()).unwrap())
+        .collect::<Vec<_>>();
+    check("L251", &loaded);
+    let (_, sql) = capture(async {
+        for post in rows {
+            let _ = post.comments();
+        }
+    })
+    .await;
+    check("L252", &sql.statements.len());
+    check("L255", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_contradiction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let none: [Id<Post>; 0] = [];
+        Post::filter(Post::id.in_list(none))
+            .load_async(&tx)
+            .wait()
+            .await
+    })
+    .await;
+    check("L261", &sql.statements.len());
+    rows.unwrap();
+    let mut none = Post::filter(Post::id.in_list([] as [Id<Post>; 0])).load_async(&tx);
+    none.reset();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let titles: Vec<String> = posts
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.title.clone())
+        .collect();
+    check("L270", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = by_author().count_async(&tx).unwrap().wait().await;
+    check("L275", &count);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_size() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L283", &posts.size().await);
+    check("L284", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_empty() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L290", &posts.is_empty().await);
+    check("L291", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_pluck_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.cache { .. }`: the handle reads through the cache wrapper.
+    let titles = tx
+        .cached(async |cache| {
+            let mut posts = by_author().load_async(cache);
+            posts.get().await.map(|rows| {
+                rows.iter()
+                    .map(|p| p.title.clone())
+                    .collect::<Vec<String>>()
+            })
+        })
+        .await;
+    check("L297", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_count_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = tx
+        .cached(async |cache| by_author().count_async(cache).unwrap().wait().await)
+        .await;
+    check("L304", &count);
+}
+
+// ---- LoadAsyncNullExecutorTest: `load_now` --------------------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L324", &!posts.is_scheduled());
+    check("L325", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L327", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_reset_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L332", &!posts.is_scheduled());
+    posts.reset();
+    check("L334", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let rows = records(posts.get().await.unwrap());
+    check("L351", &rows);
+    check("L352", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_from_transaction_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (scheduled, loaded, posts) = tx
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            by_author()
+                .change()
+                .title("In Transaction")
+                .update_all(sp)
+                .await?;
+            let posts = by_author().load_now(sp).await?;
+            let scheduled = posts.is_scheduled();
+            let loaded = posts.is_loaded();
+            sp.set_rollback_only();
+            Ok((scheduled, loaded, posts))
+        })
+        .await
+        .unwrap();
+    check("L362", &!scheduled);
+    check("L363", &loaded);
+    let rows = records(posts.wait().await.unwrap().as_slice());
+    let mut titles: Vec<String> = rows
+        .iter()
+        .map(|p| match p {
+            AnyPost::Base(p) => p.title.clone(),
+            AnyPost::Post(p) => p.title.clone(),
+            AnyPost::SpecialPost(p) => p.title.clone(),
+            AnyPost::StiPost(p) => p.title.clone(),
+        })
+        .collect();
+    titles.dedup();
+    check("L367", &Rel(rows));
+    check("L368", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_eager_loading_query_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
+    // reading them afterwards sends nothing.
+    let mut posts = by_author()
+        .eager_load(Post::comments)
+        .load_now(&tx)
+        .await
+        .unwrap();
+    check("L385", &!posts.is_scheduled());
+    let rows = posts.get().await.unwrap();
+    let loaded = rows
+        .iter()
+        .map(|p| AnyPost::from_base((**p).clone()).unwrap())
+        .collect::<Vec<_>>();
+    check("L387", &loaded);
+    let (_, sql) = capture(async {
+        for post in rows {
+            let _ = post.comments();
+        }
+    })
+    .await;
+    check("L388", &sql.statements.len());
+    // L392/L393 read the `sql.active_record` subscriber's `status[:async]`, which Rails records
+    // as nil here (no event of that name fires): no value of ours.
+}
+
+#[tokio::test]
+async fn relation__load_async__test_contradiction_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let none: [Id<Post>; 0] = [];
+        Post::filter(Post::id.in_list(none)).load_now(&tx).await
+    })
+    .await;
+    check("L399", &sql.statements.len());
+    let _ = rows.unwrap();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_pluck_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let titles: Vec<String> = posts
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.title.clone())
+        .collect();
+    check("L408", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_size_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L416", &posts.size().await);
+    check("L417", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_empty_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L423", &posts.is_empty().await);
+    check("L424", &posts.is_loaded());
+}
+
+// ---- LoadAsyncMultiThreadPoolExecutorTest ----------------------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L468", &posts.is_scheduled());
+    check("L469", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L471", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_reset_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L476", &posts.is_scheduled());
+    posts.reset();
+    check("L478", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let rows = records(posts.get().await.unwrap());
+    check("L495", &rows);
+    check("L496", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_from_transaction_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (scheduled, loaded, posts) = tx
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            by_author()
+                .change()
+                .title("In Transaction")
+                .update_all(sp)
+                .await?;
+            let posts = by_author().load_async(sp);
+            let scheduled = posts.is_scheduled();
+            let loaded = posts.is_loaded();
+            let rows = posts.wait().await?;
+            sp.set_rollback_only();
+            Ok((scheduled, loaded, rows))
+        })
+        .await
+        .unwrap();
+    check("L506", &scheduled);
+    check("L507", &loaded);
+    let rows = records(posts.as_slice());
+    let mut titles: Vec<String> = rows
+        .iter()
+        .map(|p| match p {
+            AnyPost::Base(p) => p.title.clone(),
+            AnyPost::Post(p) => p.title.clone(),
+            AnyPost::SpecialPost(p) => p.title.clone(),
+            AnyPost::StiPost(p) => p.title.clone(),
+        })
+        .collect();
+    titles.dedup();
+    check("L511", &Rel(rows));
+    check("L512", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_eager_loading_query_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
+    // reading them afterwards sends nothing.
+    let mut posts = by_author().eager_load(Post::comments).load_async(&tx);
+    check("L529", &posts.is_scheduled());
+    let rows = posts.get().await.unwrap();
+    let loaded = rows
+        .iter()
+        .map(|p| AnyPost::from_base((**p).clone()).unwrap())
+        .collect::<Vec<_>>();
+    check("L531", &loaded);
+    let (_, sql) = capture(async {
+        for post in rows {
+            let _ = post.comments();
+        }
+    })
+    .await;
+    check("L532", &sql.statements.len());
+    check("L535", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_contradiction_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let none: [Id<Post>; 0] = [];
+        Post::filter(Post::id.in_list(none))
+            .load_async(&tx)
+            .wait()
+            .await
+    })
+    .await;
+    check("L541", &sql.statements.len());
+    rows.unwrap();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_pluck_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let titles: Vec<String> = posts
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.title.clone())
+        .collect();
+    check("L550", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_size_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L558", &posts.size().await);
+    check("L559", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_empty_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L565", &posts.is_empty().await);
+    check("L566", &posts.is_loaded());
+}
+
+// ---- LoadAsyncMixedThreadPoolExecutorTest: two databases -------------------------------------
+
+/// `OtherDog` (`arunit2`'s `dogs`): a model of the second database.
+#[loco_orm::model(table = "dogs")]
+pub struct OtherDog {
+    pub id: Id<OtherDog>,
+}
+loco_orm_conformance::ser_model!(OtherDog);
+
+/// `fixtures :other_dogs` in the second database: Lassie, id 1.
+async fn seed_other_dog(cx: &Cx) {
+    loco_orm::raw::execute("INSERT INTO dogs (id) VALUES (1)")
+        .run(cx.db2())
+        .await
+        .unwrap();
+}
+
+/// The mixed-executor class: `Post` (primary, async pool) runs the load in the background,
+/// `OtherDog` (second database, no async executor) loads in the foreground.
+#[tokio::test]
+async fn relation__load_async__test_scheduled_4() {
+    let cx = Cx::with_second(FIXTURES).await;
+    seed_other_dog(&cx).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L607", &posts.is_scheduled());
+    check("L608", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L610", &!posts.is_scheduled());
+
+    let dogs = OtherDog::filter(OtherDog::id.eq(Id::new(1)))
+        .load_now(cx.db2())
+        .await
+        .unwrap();
+    check("L613", &!dogs.is_scheduled());
+    check("L614", &dogs.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_4() {
+    let cx = Cx::with_second(FIXTURES).await;
+    seed_other_dog(&cx).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let mut dogs = OtherDog::filter(OtherDog::id.eq(Id::new(1)))
+        .load_now(cx.db2())
+        .await
+        .unwrap();
+    let post_rows = records(posts.get().await.unwrap());
+    check("L642", &post_rows);
+    check("L643", dogs.get().await.unwrap());
+    check("L645", &posts.is_async());
+    check("L646", &dogs.is_async());
+}
+
+// ---- unit DT (D235): the event of a `load_async` statement ----------------------------------------
+
+/// `assert_instance_of Float, status[:lock_wait]`: the class the oracle records.
+struct ClassOf(&'static str);
+impl Ser for ClassOf {
+    fn ser(&self) -> Value {
+        json!({ "__class": self.0 })
+    }
+}
+
+/// What a `Post Load` event reported: `(async, caller thread, lock wait)`.
+type Seen = std::sync::Arc<
+    std::sync::Mutex<Vec<(bool, std::thread::ThreadId, Option<std::time::Duration>)>>,
+>;
+
+fn watch_posts(db: &loco_orm::Db) -> Seen {
+    let seen: Seen = std::sync::Arc::default();
+    let sink = std::sync::Arc::clone(&seen);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("FROM \"posts\"")
+            && let Ok(mut list) = sink.lock()
+        {
+            list.push((
+                event.is_async(),
+                std::thread::current().id(),
+                event.lock_wait(),
+            ));
+        }
+    });
+    seen
+}
+
+/// The events of statements that did not run for a `load_async` handle.
+fn foreground_events(seen: &Seen) -> usize {
+    seen.lock()
+        .map(|list| {
+            list.iter()
+                .filter(|(asynchronous, _, _)| !asynchronous)
+                .count()
+        })
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn relation__load_async__test_notification_forwarding() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let seen = watch_posts(db);
+    let mut deferred = by_author().load_async(db);
+    let rows = records(deferred.get().await.unwrap());
+    check("L110", &rows);
+    let last = seen
+        .lock()
+        .map(|list| list.last().copied())
+        .unwrap_or_default();
+    check("L111", &last.map(|(asynchronous, _, _)| asynchronous));
+    // L112 (`status[:thread_id]` is the caller's `Thread.current.object_id`, a Ruby object id):
+    // a statement here is reported on the thread that ran it, not forwarded; no value to compare.
+    check(
+        "L114",
+        &last.and_then(|(_, _, wait)| wait).map(|_| ClassOf("Float")),
+    );
+}
+
+/// `Post.async_count` in flight while `Post.count` runs: the synchronous read still publishes.
+#[tokio::test]
+async fn relation__load_async__test_load_async_instrumentation_is_thread_safe() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let seen = watch_posts(db);
+    let pending = Post::query().count_async(db).unwrap();
+    // Only the synchronous statement's own event counts: the async one may publish meanwhile
+    // (Rails' latch holds it back).
+    let before = foreground_events(&seen);
+    Post::query().count(db).await.unwrap();
+    let after = foreground_events(&seen);
+    check("L189", &(after == before + 1));
+    pending.wait().await.unwrap();
+}
+
+/// `execute_or_skip` on the caller thread (a saturated pool): the handle that runs on the caller
+/// leaves later synchronous reads publishing.
+#[tokio::test]
+async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_thread_instrumenter(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let seen = watch_posts(db);
+    Post::query().count_async(db).unwrap().wait().await.unwrap();
+    let before = foreground_events(&seen);
+    Post::query().count(db).await.unwrap();
+    let after = foreground_events(&seen);
+    check("L221", &(after == before + 1));
+}
+
+#[tokio::test]
+async fn relation__load_async__test_async_query_executor_and_configuration() {
+    use loco_orm::pool_settings::{AsyncExecutors, AsyncQueryExecutor, PoolSettings};
+    let _cx = Cx::new(&[]).await;
+    let executors = AsyncExecutors::new(AsyncQueryExecutor::MultiThreadPool);
+    let sym = match executors.kind() {
+        AsyncQueryExecutor::MultiThreadPool => "multi_thread_pool",
+        AsyncQueryExecutor::GlobalThreadPool => "global_thread_pool",
+        AsyncQueryExecutor::Null => "null",
+    };
+    check("L457", &loco_orm_conformance::mig::Sym::new(sym));
+    // `ActiveRecord::Base` and `ARUnit2Model` are configured alike: `min_threads: 0, max_threads: 10`.
+    let pairs = [("min_threads", Some("0")), ("max_threads", Some("10"))];
+    let base = PoolSettings::from_pairs(&pairs).unwrap();
+    let arunit2 = PoolSettings::from_pairs(&pairs).unwrap();
+    check("L459", &base.min_threads);
+    check("L460", &arunit2.min_threads);
+    check("L462", &base.max_threads());
+    check("L463", &arunit2.max_threads());
+}

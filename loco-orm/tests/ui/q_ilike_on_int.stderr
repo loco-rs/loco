@@ -1,0 +1,25 @@
+error[E0599]: the method `ilike` exists for struct `post::votes`, but its trait bounds were not satisfied
+ --> tests/ui/q_ilike_on_int.rs:5:25
+  |
+5 |     let _ = Post::votes.ilike("1%");
+  |                         ^^^^^ method cannot be called on `post::votes` due to unsatisfied trait bounds
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- method `ilike` not found for this struct because it doesn't satisfy `<_ as IntoExpr>::Type = String` or `post::votes: loco_orm::Text`
+  |
+  = note: the following trait bounds were not satisfied:
+          `<post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
+          which is required by `post::votes: loco_orm::Text`
+          `<&post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
+          which is required by `&post::votes: loco_orm::Text`
+          `&post::votes: loco_orm::expr::IntoExpr`
+          which is required by `&post::votes: loco_orm::Text`
+          `<&mut post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
+          which is required by `&mut post::votes: loco_orm::Text`
+          `&mut post::votes: loco_orm::expr::IntoExpr`
+          which is required by `&mut post::votes: loco_orm::Text`
+  = help: items from traits can only be used if the trait is implemented and in scope
+  = note: the following trait defines an item `ilike`, perhaps you need to implement it:
+          candidate #1: `loco_orm::Text`

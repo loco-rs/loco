@@ -83,7 +83,7 @@ persisted `Model`:
 impl ActiveModel {
     pub async fn publish(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
         self.published = ActiveValue::Set(true);
-        self.published_at = ActiveValue::Set(Some(Local::now().into()));
+        self.published_at = ActiveValue::Set(Some(loco_rs::clock::now().into()));
         Ok(self.update(db).await?)
     }
 }

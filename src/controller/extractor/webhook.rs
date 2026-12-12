@@ -78,6 +78,11 @@ const DEFAULT_PREFIX: &str = "sha256=";
 ///     const NAME: &'static str = "stripe";
 /// }
 /// ```
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `WebhookSource`",
+    label = "this type must implement `WebhookSource`",
+    note = "implement `WebhookSource` with a `NAME` matching the key under `webhooks:` in your config"
+)]
 pub trait WebhookSource: Send + Sync + 'static {
     /// Key under `webhooks:` in the app config.
     const NAME: &'static str;
@@ -199,7 +204,7 @@ impl<S: WebhookSource> FromRequest<AppContext> for SignedWebhook<S> {
         let body = Bytes::from_request(req, ctx)
             .await
             .map_err(IntoResponse::into_response)?;
-        if let Err(err) = verify(config, &headers, &body, chrono::Utc::now().timestamp()) {
+        if let Err(err) = verify(config, &headers, &body, ctx.clock.timestamp()) {
             // `Error::into_response` logs the refusal; this only adds which
             // source it was, for debugging.
             tracing::debug!(source = S::NAME, error = %err, "webhook refused");

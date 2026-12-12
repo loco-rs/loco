@@ -1,0 +1,5 @@
+error: column `body` is `Option<String>`; `range(.., digits = n)` rounds a Decimal to significant digits, so it needs a Decimal column
+ --> tests/ui/vi_range_digits_text.rs:7:53
+  |
+7 |     #[validate(range(min = "a".to_owned(), digits = 15))]
+  |                                                     ^^

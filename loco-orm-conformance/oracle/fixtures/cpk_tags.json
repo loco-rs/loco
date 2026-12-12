@@ -1,0 +1,47 @@
+{
+  "set": "cpk_tags",
+  "model_class": "Cpk::Tag",
+  "table": "cpk_tags",
+  "labels": {
+    "cpk_tag_digital_product": 348709127,
+    "cpk_tag_loyal_customer": 922593408,
+    "cpk_tag_ruby_on_rails": 1022420386
+  },
+  "tables": [
+    {
+      "table": "cpk_tags",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 348709127,
+          "name": "Digital product"
+        },
+        {
+          "id": 922593408,
+          "name": "Loyal customer"
+        },
+        {
+          "id": 1022420386,
+          "name": "Ruby on Rails"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

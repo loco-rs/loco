@@ -1,0 +1,197 @@
+{
+  "file": "test/cases/arel/nodes/descending_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_ascending?",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_ascending?",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_construct",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_construct",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_descending?",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_descending?",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_direction",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_direction",
+      "line": 20,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 22,
+          "at": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "desc"
+          },
+          "value": {
+            "__sym": "desc"
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_equality_with_same_ivars",
+      "line": 35,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 37,
+          "at": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_inequality_with_different_ivars",
+      "line": 40,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 42,
+          "at": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_reverse",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_reverse",
+      "line": 13,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 16,
+          "at": 16,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Ascending"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Ascending"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Ascending",
+            "sql": {
+              "postgresql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "mysql": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              },
+              "sqlite": {
+                "error": "Arel::Visitors::UnsupportedVisitError",
+                "message": "Unsupported argument type: String. Construct an Arel node instead."
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 17,
+          "at": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

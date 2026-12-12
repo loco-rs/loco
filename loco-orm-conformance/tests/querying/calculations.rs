@@ -1,0 +1,1610 @@
+//! `calculations_test.rb`.
+
+use loco_orm_conformance::ar::{assoc, Account, Minivan};
+use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
+
+/// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
+const FIXTURES: &[&str] = &[
+    "companies",
+    "accounts",
+    "authors",
+    "author_addresses",
+    "topics",
+    "speedometers",
+    "minivans",
+    "books",
+    "posts",
+    "comments",
+    "cpk_books",
+    "cpk_orders",
+];
+
+#[tokio::test]
+async fn calculations__test_should_sum_field_with_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails: Account.where("firm_id = 6").sum(:credit_limit). loco-orm has no raw
+    // SQL condition, so the statement differs (`= ?` vs `(firm_id = 6)`): value only.
+    let q = Account::filter(Account::firm_id.eq(6)).select(sum(Account::credit_limit));
+    let sum = q.all(&tx).await.map(|v| v.into_iter().next().flatten());
+    check("L496", &sum);
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_manual_with_count_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().count(&tx)).await;
+    check("L687", &n);
+    check_sql("L687", &sql);
+}
+
+/// D761: `assert_not_deprecated { Account.count }`; a plain `count` is the whole behaviour.
+#[tokio::test]
+async fn calculations__test_count_with_no_parameters_isnt_deprecated() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().count(&tx)).await;
+    check("L763", &n.is_ok());
+    check_sql("L763", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_column_parameter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Account::query().select(count_of(Account::firm_id));
+    let (n, sql) = capture(q.all(&tx)).await;
+    let n = n.map(|v| v.into_iter().next());
+    check("L703", &n);
+    check_sql("L703", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_and_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Account::query()
+        .select(Account::credit_limit)
+        .distinct()
+        .order_by(Account::credit_limit.asc());
+    let (limits, sql) = capture(q.all(&tx)).await;
+    check("L997", &limits);
+    check_sql("L997", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_async_equal` (the `async_sum` half) is the same call: `await` is the only form.
+    let (sum, sql) = capture(Account::query().select(sum(Account::credit_limit)).one(&tx)).await;
+    check("L35", &sum);
+    check_sql("L35", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A typed column marker is the Arel attribute: there is no second spelling.
+    let (sum, sql) = capture(Account::query().select(sum(Account::credit_limit)).one(&tx)).await;
+    check("L40", &sum);
+    check_sql("L40", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_with_qualified_name_on_loaded() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `loaded?` has no counterpart: a query is never loaded, `all` returns the rows.
+    // The qualified string name is the typed column.
+    let total = || Account::query().select(sum(Account::credit_limit));
+    let (before, sql) = capture(total().one(&tx)).await;
+    check("L48", &before);
+    check_sql("L48", &sql);
+    let loaded = Account::query().all(&tx).await;
+    drop(loaded.unwrap());
+    let (after, sql) = capture(total().one(&tx)).await;
+    check("L53", &after);
+    check_sql("L53", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_average_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (avg, sql) = capture(Account::query().select(avg(Account::credit_limit)).one(&tx)).await;
+    check("L71", &avg);
+    check_sql("L71", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_average_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (avg, sql) = capture(Account::query().select(avg(Account::credit_limit)).one(&tx)).await;
+    check("L76", &avg);
+    check_sql("L76", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_average_distinct_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Account::query().all_rows().delete_all(&tx).await.unwrap();
+    for limit in [50, 50, 60] {
+        Account::new()
+            .firm_id(1)
+            .credit_limit(limit)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    // The statements before the SELECT (the inserts) are not compared: `Account` has no
+    // managed `updated_at` here, so its column list is not Rails'.
+    let avg = Account::filter(Account::firm_id.eq(1))
+        .select(avg_distinct(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L86", &avg);
+    // `.group(:firm_id).distinct.average`: the grouped hash (SQL differs in its aliases).
+    let grouped = Account::filter(Account::firm_id.eq(1))
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, avg_distinct(Account::credit_limit)))
+        .all(&tx)
+        .await;
+    check("L87", &grouped.map(grouped::map));
+}
+
+/// `Account.group(:firm_id).<calc>(:credit_limit)` as a Ruby hash. The aliases of
+/// the select list differ from Rails', so the SQL is not compared.
+macro_rules! by_firm {
+    ($tx:expr, $filter:expr, $agg:expr) => {
+        Account::filter($filter)
+            .group_by(Account::firm_id)
+            .select((Account::firm_id, $agg))
+            .all($tx)
+            .await
+            .map(|rows| {
+                let mut rows = rows;
+                rows.sort();
+                rows
+            })
+    };
+}
+
+fn firm_keys<T>(rows: &Result<Vec<(Option<i64>, T)>>) -> Vec<Option<i64>> {
+    rows.as_ref()
+        .map(|r| r.iter().map(|(k, _)| *k).collect())
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = by_firm!(&tx, Cond::<Account>::always(), sum(Account::credit_limit));
+    let keys = firm_keys(&c);
+    for n in 0..3 {
+        check_unordered(&format!("L169#{n}"), &keys);
+    }
+    check("L171#1", &c.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = by_firm!(&tx, Cond::<Account>::always(), sum(Account::credit_limit));
+    let keys = firm_keys(&c);
+    for n in 0..3 {
+        check_unordered(&format!("L177#{n}"), &keys);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_multiple_fields() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Account::query()
+        .group_by((Account::firm_id, Account::credit_limit))
+        .select((Account::firm_id, Account::credit_limit, count()))
+        .all(&tx)
+        .await
+        .map(|mut rows| {
+            rows.sort();
+            rows.into_iter()
+                .map(|(firm, limit, _)| (firm, limit))
+                .collect::<Vec<_>>()
+        });
+    for n in 0..6 {
+        check_unordered(&format!("L183#{n}"), &rows);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = by_firm!(&tx, Cond::<Account>::always(), sum(Account::credit_limit));
+    check("L209", &c.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_distinct_summed_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Account::query().all_rows().delete_all(&tx).await.unwrap();
+    for (firm, limit) in [(1, 50), (1, 50), (1, 60)] {
+        Account::new()
+            .firm_id(firm)
+            .credit_limit(limit)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    let one_firm = || Account::filter(Account::firm_id.eq(1));
+    let total = one_firm()
+        .select(sum_distinct(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L218", &total);
+    let grouped = by_firm!(
+        &tx,
+        Account::firm_id.eq(1),
+        sum_distinct(Account::credit_limit)
+    );
+    check("L219", &grouped.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_group_by_multiple_same_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `merge!(accounts).uniq!(:group)`: a group key given twice is one key here, so
+    // the merged relations are the relation itself.
+    let all = Cond::<Account>::always;
+    let sums = by_firm!(&tx, all(), sum(Account::credit_limit));
+    check("L232", &sums.map(grouped::map));
+    let sums = by_firm!(&tx, all(), sum(Account::credit_limit));
+    check("L233", &sums.map(grouped::map));
+    let max = by_firm!(&tx, all(), max(Account::credit_limit));
+    check("L243", &max.map(grouped::map));
+    let min = by_firm!(&tx, all(), min(Account::credit_limit));
+    check("L253", &min.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_should_limit_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let keys = Account::filter(Account::firm_id.is_not_null())
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, sum(Account::credit_limit)))
+        .order_by(Account::firm_id)
+        .limit(2)
+        .all(&tx)
+        .await;
+    check("L295", &firm_keys(&keys));
+}
+
+#[tokio::test]
+async fn calculations__test_should_limit_calculation_with_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let keys = Account::filter(Account::firm_id.is_not_null())
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, sum(Account::credit_limit)))
+        .order_by(Account::firm_id)
+        .limit(2)
+        .offset(1)
+        .all(&tx)
+        .await;
+    check("L301", &firm_keys(&keys));
+}
+
+#[tokio::test]
+async fn calculations__test_order_should_apply_before_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `accounts.count(:firm_id)` and `accounts.select(:firm_id).count` are one call
+    // here: the rows with a value in the select's column, counted over the window.
+    let accounts = || {
+        Account::query()
+            .order_by(Account::id.desc())
+            .limit(4)
+            .select(Account::firm_id)
+    };
+    let (n, sql) = capture(accounts().count_values(&tx)).await;
+    check("L307", &n);
+    check_sql("L307", &sql);
+    let (n, sql) = capture(accounts().count_values(&tx)).await;
+    check("L308", &n);
+    check_sql("L308", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_limit_should_apply_before_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let accounts = || {
+        Account::query()
+            .order_by(Account::id)
+            .limit(4)
+            .select(Account::firm_id)
+    };
+    check("L314", &accounts().count_values(&tx).await);
+    check("L315", &accounts().count_values(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_limit_should_apply_before_count_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // An Arel attribute is the typed column, as everywhere in loco-orm.
+    let accounts = || {
+        Account::query()
+            .order_by(Account::id)
+            .limit(4)
+            .select(Account::firm_id)
+    };
+    check("L322", &accounts().count_values(&tx).await);
+    check("L323", &accounts().count_values(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_should_shortcut_with_limit_zero() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Account::query().limit(0).count(&tx)).await;
+    check("L329", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_limit_is_kept() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The derived table is spelled differently, so only the statement count is
+    // compared (the `LIMIT` match is on Rails' spelling of the statement).
+    let (_, sql) = capture(Account::query().limit(1).count(&tx)).await;
+    check("L334", &sql.statements.len());
+    check_sql("L334", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_offset_is_kept() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Account::query().offset(1).count(&tx)).await;
+    check("L340", &sql.statements.len());
+    check_sql("L340", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_limit_with_offset_is_kept() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Account::query().limit(1).offset(1).count(&tx)).await;
+    check("L346", &sql.statements.len());
+    check_sql("L346", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_no_limit_no_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Account::query().count(&tx)).await;
+    check("L353", &sql.statements.len());
+    check_sql("L353", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_no_order_by_when_counting_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(
+        Account::query()
+            .order_by(Account::id.desc())
+            .limit(10)
+            .count(&tx),
+    )
+    .await;
+    check("L360", &sql.statements.len());
+    check_sql("L360", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_field_having_condition() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = Account::query()
+        .group_by(Account::firm_id)
+        .having(sum(Account::credit_limit).gt(50))
+        .select((Account::firm_id, sum(Account::credit_limit)))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    let at = |k: &str| c.as_ref().ok().and_then(|v| v.get(k)).cloned();
+    check("L475", &at("1"));
+    check("L476", &at("6"));
+    check("L477", &at("2"));
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_field_with_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = by_firm!(&tx, Account::firm_id.gt(1), sum(Account::credit_limit)).map(grouped::map);
+    let at = |k: &str| c.as_ref().ok().and_then(|v| v.get(k)).cloned();
+    check("L515", &at("1"));
+    check("L516", &at("6"));
+    check("L517", &at("2"));
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_with_invalid_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `calculate(:count, "*")` and `calculate(:count, :all)` are `count`.
+    for line in ["L549", "L550"] {
+        let (n, sql) = capture(Account::query().count(&tx)).await;
+        check(line, &n);
+        check_sql(line, &sql);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_with_invalid_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = Account::query()
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, count()))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    let at = |k: &str| c.as_ref().ok().and_then(|v| v.get(k)).cloned();
+    check("L555", &at("1"));
+    check("L556", &at("6"));
+    check("L557", &at("2"));
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_decimal_average_of_integer_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_instance_of BigDecimal` is the type of `avg_decimal`.
+    let q = Account::query().select(avg_decimal(Account::id.raw()));
+    let (avg, sql) = capture(q.one(&tx)).await;
+    check("L97", &avg);
+    check_sql("L97", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_integer_average_if_db_returns_such() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_instance_of BigDecimal` is the type of `avg_decimal`.
+    let (avg, sql) = capture(Book::query().select(avg_decimal(Book::status)).one(&tx)).await;
+    check("L104", &avg);
+    check_sql("L104", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_float_average_if_db_returns_such() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    NumericData::new()
+        .temperature(37.5)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `assert_instance_of Float` is the type of `avg`. The INSERT is not compared: loco-orm
+    // reads the whole row back (`RETURNING "id", ...`), Rails reads the key.
+    let avg = NumericData::query()
+        .select(avg(NumericData::temperature))
+        .one(&tx)
+        .await;
+    check("L112", &avg);
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_decimal_average_if_db_returns_such() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for balance in ["37.50", "37.45"] {
+        let balance: Decimal = balance.parse().unwrap();
+        NumericData::new()
+            .bank_balance(balance)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    // `assert_instance_of BigDecimal` is the type of `avg_decimal`.
+    let avg = NumericData::query()
+        .select(avg_decimal(NumericData::bank_balance))
+        .one(&tx)
+        .await;
+    check("L128", &avg);
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_nil_as_average() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (avg, sql) = capture(
+        NumericData::query()
+            .select(avg(NumericData::bank_balance))
+            .one(&tx),
+    )
+    .await;
+    check("L133", &avg);
+    check_sql("L133", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_get_maximum_of_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (max, sql) = capture(Account::query().select(max(Account::credit_limit)).one(&tx)).await;
+    check("L137", &max);
+    check_sql("L137", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_get_maximum_of_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (max, sql) = capture(Account::query().select(max(Account::credit_limit)).one(&tx)).await;
+    check("L142", &max);
+    check_sql("L142", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_get_minimum_of_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (min, sql) = capture(Account::query().select(min(Account::credit_limit)).one(&tx)).await;
+    check("L157", &min);
+    check_sql("L157", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_get_minimum_of_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (min, sql) = capture(Account::query().select(min(Account::credit_limit)).one(&tx)).await;
+    check("L162", &min);
+    check_sql("L162", &sql);
+}
+
+// ---- Unit Q4: single-table ports (no associations). ----
+
+#[tokio::test]
+async fn calculations__test_sum_should_return_valid_values_for_decimals() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    NumericData::new()
+        .bank_balance("19.83".parse::<Decimal>().unwrap())
+        .create(&tx)
+        .await
+        .unwrap();
+    let sum = NumericData::query()
+        .select(sum(NumericData::bank_balance))
+        .one(&tx)
+        .await;
+    check("L506", &sum);
+}
+
+#[tokio::test]
+async fn calculations__test_count_selected_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let column = || Account::query().select(Account::firm_id);
+    check("L691", &column().count_values(&tx).await);
+    check("L692", &column().distinct().count_values(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().select(Account::firm_id).count_values(&tx)).await;
+    check("L707", &n);
+    check_sql("L707", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_arel_star() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().count(&tx)).await;
+    check("L711", &n);
+    check_sql("L711", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Account::query().select(Account::credit_limit).distinct();
+    check("L715", &q.count_values(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_column_and_options_parameter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where("credit_limit = 50 AND firm_id IS NOT NULL")` is the typed condition; the
+    // SQL text is raw in Rails, so only the value is compared.
+    let n = Account::filter(Account::credit_limit.eq(50) & Account::firm_id.is_not_null())
+        .select(Account::firm_id)
+        .count_values(&tx)
+        .await;
+    check("L723", &n);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Account::query().order_by(Account::credit_limit.asc());
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L771", &n);
+    check_sql("L771", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_reverse_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `reverse_order` is spelled out: the ordering terms with the direction flipped.
+    let q = Account::query().order_by(Account::credit_limit.desc());
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L775", &n);
+    check_sql("L775", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_where_and_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let named = || Account::filter(Account::firm_name.eq("37signals"));
+    check("L779", &named().count(&tx).await);
+    let ordered = named().order_by(Account::firm_name.asc());
+    check("L780", &ordered.count(&tx).await);
+    let reversed = named().order_by(Account::firm_name.desc());
+    check("L781", &reversed.count(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `async_count` is the same call. An empty `IN` sends nothing.
+    let none: [Id<Topic>; 0] = [];
+    let (n, sql) = capture(Topic::filter(Topic::id.in_list(none)).count(&tx)).await;
+    check("L789", &sql.statements.len());
+    n.unwrap();
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (_, sql) = capture(Post::filter(Post::id.in_list(none)).count(&tx)).await;
+    check("L836", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_sum() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    // Rails `sum` is `Query::sum`; `select(sum(..))` is `pick(SUM(..))`, which sends its statement.
+    let q = Post::filter(Post::id.in_list(none));
+    let (_, sql) = capture(q.sum(Post::tags_count, &tx)).await;
+    check("L842", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_average() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let q = Post::filter(Post::id.in_list(none));
+    let (_, sql) = capture(q.average(Post::tags_count, &tx)).await;
+    check("L848", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_minimum() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Account>; 0] = [];
+    let q = Account::filter(Account::id.in_list(none));
+    let (_, sql) = capture(q.minimum(Account::id, &tx)).await;
+    check("L854", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_maximum() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Account>; 0] = [];
+    let q = Account::filter(Account::id.in_list(none));
+    let (_, sql) = capture(q.maximum(Account::id, &tx)).await;
+    check("L860", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_sum_with_grouped_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let grouped = Post::query()
+        .group_by(Post::tags_count)
+        .select((Post::tags_count, sum(val(0))))
+        .all(&tx)
+        .await;
+    check("L886", &grouped.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_is_honored_when_used_with_count_operation_after_group() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, count_of(Topic::author_name)))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L902",
+        &all.as_ref().ok().and_then(|v| v.get("true")).cloned(),
+    );
+    let distinct = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, count_distinct(Topic::author_name)))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L905",
+        &distinct.as_ref().ok().and_then(|v| v.get("true")).cloned(),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `async_pluck` is the same call.
+    let ids = Topic::query()
+        .order_by(Topic::id.asc())
+        .select(Topic::id)
+        .all(&tx)
+        .await;
+    check("L909", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_with_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Topic>; 0] = [];
+    let (ids, sql) = capture(
+        Topic::filter(Topic::id.in_list(none))
+            .select(Topic::id)
+            .all(&tx),
+    )
+    .await;
+    check("L923", &sql.statements.len());
+    // `assert_async_equal` records the async flag, then the value.
+    check("L926", &ids.is_ok());
+    check("L926#1", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_multiple_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ordered = || Topic::query().order_by(Topic::id.asc());
+    let two = ordered().select((Topic::id, Topic::title)).all(&tx).await;
+    check("L1271", &two);
+    let three = ordered()
+        .select((Topic::id, Topic::title, Topic::author_name))
+        .all(&tx)
+        .await;
+    check("L1276", &three);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_replaces_select_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `pluck` replaces the select list: `select` again does the same.
+    let takes = || Topic::query().order_by(Topic::id.asc());
+    check("L1310", &takes().select(Topic::id).all(&tx).await);
+    check("L1311", &takes().select(Topic::approved).all(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_pick_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `pick(col)` is `select(col).first`; `heading` is an alias of `title`.
+    let pick = Topic::query()
+        .order_by(Topic::id.asc())
+        .select(Topic::title)
+        .first(&tx)
+        .await;
+    check("L1420", &pick);
+    let (none, sql) = capture(Topic::query().none().select(Topic::title).first(&tx)).await;
+    check("L1421", &sql.statements.len());
+    drop(none.unwrap());
+}
+
+#[tokio::test]
+async fn calculations__test_pick_two() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let columns = || (Topic::author_name, Topic::author_email_address);
+    let pick = Topic::query()
+        .order_by(Topic::id.asc())
+        .select(columns())
+        .first(&tx)
+        .await;
+    check("L1430", &pick);
+    let (none, sql) = capture(Topic::query().none().select(columns()).first(&tx)).await;
+    check("L1431", &sql.statements.len());
+    drop(none.unwrap());
+}
+
+#[tokio::test]
+async fn calculations__test_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check_unordered("L1072", &Company::query().ids(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_ids_with_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scoped = [Id::<Company>::new(1), Id::new(2)];
+    let ids = Company::filter(Company::id.in_list(scoped)).ids(&tx).await;
+    check_unordered("L1100", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_ids_with_contradicting_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Company>; 0] = [];
+    let rows = Company::filter(Company::id.in_list(none)).all(&tx).await;
+    check("L1134", &rows.map(|v| v.is_empty()));
+    let (ids, sql) = capture(Company::filter(Company::id.in_list(none)).ids(&tx)).await;
+    check("L1135", &sql.statements.len());
+    check("L1138", &ids.is_ok());
+    check("L1138#1", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_minimum_and_maximum_on_non_numeric_type() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let min_read = Topic::query().select(min(Topic::last_read)).one(&tx).await;
+    check("L1556", &min_read);
+    let max_read = Topic::query().select(max(Topic::last_read)).one(&tx).await;
+    check("L1557", &max_read);
+    let grouped_min = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, min(Topic::last_read)))
+        .all(&tx)
+        .await;
+    check("L1558", &grouped_min.map(grouped::map));
+    let grouped_max = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, max(Topic::last_read)))
+        .all(&tx)
+        .await;
+    check("L1559", &grouped_max.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_pick_delegate_to_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Minivan.pick` is `Minivan.all.pick`: the query is the relation.
+    let pick = Minivan::query().select(Minivan::color).first(&tx).await;
+    check("L1441", &pick);
+}
+
+#[tokio::test]
+async fn calculations__test_minimum_and_maximum_on_time_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_instance_of Time` is the type of `written_on`.
+    let min_at = Topic::query().select(min(Topic::written_on)).one(&tx).await;
+    check("L1577", &min_at);
+    let max_at = Topic::query().select(max(Topic::written_on)).one(&tx).await;
+    check("L1581", &max_at);
+    let grouped_min = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, min(Topic::written_on)))
+        .all(&tx)
+        .await;
+    check("L1589", &grouped_min.map(grouped::map));
+    let grouped_max = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, max(Topic::written_on)))
+        .all(&tx)
+        .await;
+    check("L1598", &grouped_max.map(grouped::map));
+}
+
+// ---- Q5: association-backed rows (joins over `ar::assoc`) -----------------------------
+
+/// `Account.joins(:firm)`: `INNER JOIN "companies" ON "companies"."id" = "accounts"."firm_id"`.
+fn accounts_with_firm() -> Query<assoc::Account, (assoc::Account, assoc::Company)> {
+    assoc::Account::query().join(assoc::Account::firm)
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_field_in_joined_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm().select(count_of(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L727", &n);
+    check_sql("L727", &sql);
+    // `.distinct.count("companies.id")` is `COUNT(DISTINCT "companies"."id")`.
+    let q = accounts_with_firm().select(count_distinct(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L728", &n);
+    check_sql("L728", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_arel_attribute_in_joined_table_with() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm().select(count_of(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L732", &n);
+    check_sql("L732", &sql);
+    let q = accounts_with_firm().select(count_distinct(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L733", &n);
+    check_sql("L733", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_selected_arel_attribute_in_joined_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let column = || accounts_with_firm().select(assoc::Company::id);
+    let (n, sql) = capture(column().count_values(&tx)).await;
+    check("L737", &n);
+    check_sql("L737", &sql);
+    let (n, sql) = capture(column().distinct().count_values(&tx)).await;
+    check("L738", &n);
+    check_sql("L738", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_field_in_joined_table_with_group_by() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = accounts_with_firm()
+        .group_by(assoc::Account::firm_id)
+        .select((assoc::Account::firm_id, count_of(assoc::Company::id)))
+        .all(&tx)
+        .await;
+    let keys: Vec<Option<Id<assoc::Company>>> = c
+        .as_ref()
+        .map(|rows| rows.iter().map(|(k, _)| *k).collect())
+        .unwrap_or_default();
+    for n in 0..4 {
+        check_unordered(&format!("L744#{n}"), &keys);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_field_in_joined_table_with_group_by_when_tables_share_column_names(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Company.joins(:account).group("accounts.status").count`.
+    let counts = assoc::Company::query()
+        .join(assoc::Company::account)
+        .group_by(assoc::Account::status)
+        .select((assoc::Account::status, count()))
+        .all(&tx)
+        .await;
+    check("L752", &counts.map(grouped::map));
+}
+
+// ---- Q5: scoped association calculations (`companies(:rails_core).companies`) ----------
+
+/// `companies(:rails_core)`: fixture id 6, whose `companies` (`client_of = 6`) are summed.
+async fn rails_core(tx: &impl Executor) -> assoc::Company {
+    assoc::Company::query()
+        .find(6, tx)
+        .await
+        .expect("fixture company 6")
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_scoped_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (total, sql) = capture(async {
+        let core = rails_core(&tx).await;
+        core.related(assoc::Company::companies)
+            .select(sum(assoc::Company::id.raw()))
+            .one(&tx)
+            .await
+    })
+    .await;
+    check("L614", &total);
+    check_sql("L614", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_scoped_field_with_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = rails_core(&tx).await;
+    // Rails passes the raw fragment `id > 7`; loco-orm has no raw condition, so the
+    // statement differs (`"companies"."id" > ?`): value only.
+    let q = core
+        .related(assoc::Company::companies)
+        .filter(assoc::Company::id.raw().gt(7))
+        .select(sum(assoc::Company::id.raw()));
+    check("L622", &q.one(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_scoped_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = rails_core(&tx).await;
+    // Rails selects the aggregate before the group key and aliases both, so the
+    // statement differs by column order: value only.
+    let rows = core
+        .related(assoc::Company::companies)
+        .group_by(assoc::Company::name)
+        .select((assoc::Company::name, sum(assoc::Company::id.raw())))
+        .all(&tx)
+        .await;
+    let by_name = rows.map(grouped::map);
+    check(
+        "L627",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Leetsoft").cloned()),
+    );
+    check(
+        "L628",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Jadedpixel").cloned()),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_zero_if_sum_conditions_return_nothing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where("1 = 2")` is raw SQL in Rails; a contradiction on the id runs the same empty
+    // aggregate, but the statement differs: value only.
+    let q = Account::filter(Account::id.raw().lt(0)).select(sum(Account::credit_limit));
+    check("L500", &q.one(&tx).await.map(Option::unwrap_or_default));
+    let core = rails_core(&tx).await;
+    let q = core
+        .related(assoc::Company::companies)
+        .filter(assoc::Company::id.raw().lt(0))
+        .select(sum(assoc::Company::id.raw()));
+    check("L501", &q.one(&tx).await.map(Option::unwrap_or_default));
+}
+
+// ---- Q5: distinct counts under order/limit/offset, with and without a join -----------
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_order_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = assoc::Account::query()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(4);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L409", &n);
+    check_sql("L409", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_order_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = assoc::Account::query()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L413", &n);
+    check_sql("L413", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_order_and_limit_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = assoc::Account::query()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(4)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L417", &n);
+    check_sql("L417", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_joins_count_with_order_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(3);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L421", &n);
+    check_sql("L421", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_joins_count_with_order_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L425", &n);
+    check_sql("L425", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_joins_count_with_order_and_limit_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(3)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L429", &n);
+    check_sql("L429", &sql);
+}
+
+// ---- Q5: `includes` (explicit preload) under a count --------------------------------
+
+#[tokio::test]
+async fn calculations__test_should_not_perform_joined_include_by_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:firm)` without a reference to the firm's table preloads: `with` never
+    // joins, and a count runs no preload at all.
+    let (n, sql) = capture(async {
+        let all = assoc::Account::query().count(&tx).await;
+        let included = assoc::Account::query()
+            .with(assoc::Account::firm)
+            .count(&tx)
+            .await;
+        all.and(included)
+    })
+    .await;
+    check("L645", &n);
+    check_sql("L645", &sql);
+    let last = sql.statements.last().cloned().unwrap_or_default();
+    check("L647", &last);
+}
+
+#[tokio::test]
+async fn calculations__test_should_perform_joined_include_when_referencing_included_tables() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where(companies: { name: ... })` references the table, so Rails eager-loads with a
+    // LEFT JOIN. loco-orm says so: `left_join` filters, `with` loads.
+    let q = assoc::Account::query()
+        .left_join(assoc::Account::firm)
+        .filter(assoc::Company::name.eq("37signals"));
+    let (n, sql) = capture(q.select(count_distinct(assoc::Account::id)).one(&tx)).await;
+    check("L652", &n);
+    check_sql("L652", &sql);
+}
+
+// `skip_query_cache!` (D119): `Account.cache { .. }` is a `Cached` over the transaction and
+// `skip_query_cache!` is `Query::skip_query_cache()`; the statement count is what `capture` saw.
+
+#[tokio::test]
+async fn calculations__test_pluck_with_type_cast_does_not_corrupt_the_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let written = || {
+        Topic::filter(Topic::id.eq(Id::new(1)))
+            .select(Topic::written_on)
+            .all(&cache)
+    };
+    // `select(:written_on).load`, `pluck(:written_on)`, `select(:written_on).load`: one statement.
+    let (_, sql) = capture(async {
+        let _ = written().await;
+        let _ = written().await;
+        written().await
+    })
+    .await;
+    check("L987", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Account::query()
+            .select(Account::credit_limit)
+            .all(&cache)
+            .await;
+        Account::query()
+            .select(Account::credit_limit)
+            .all(&cache)
+            .await
+    })
+    .await;
+    check("L1725", &sql.statements.len());
+    let skipping = || {
+        Account::query()
+            .skip_query_cache()
+            .select(Account::credit_limit)
+            .all(&cache)
+    };
+    let (_, sql) = capture(async {
+        let _ = skipping().await;
+        skipping().await
+    })
+    .await;
+    check("L1730", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Account::query().ids(&cache).await;
+        Account::query().ids(&cache).await
+    })
+    .await;
+    check("L1739", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = Account::query().skip_query_cache().ids(&cache).await;
+        Account::query().skip_query_cache().ids(&cache).await
+    })
+    .await;
+    check("L1744", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_a_simple_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Account::query()
+            .select(sum(Account::credit_limit))
+            .all(&cache)
+            .await;
+        Account::query()
+            .select(sum(Account::credit_limit))
+            .all(&cache)
+            .await
+    })
+    .await;
+    check("L1753", &sql.statements.len());
+    let skipping = || {
+        Account::query()
+            .skip_query_cache()
+            .select(sum(Account::credit_limit))
+            .all(&cache)
+    };
+    let (_, sql) = capture(async {
+        let _ = skipping().await;
+        skipping().await
+    })
+    .await;
+    check("L1758", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_a_grouped_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let grouped = |q: Query<Account>| {
+        q.group_by(Account::firm_id)
+            .select((Account::firm_id, sum(Account::credit_limit)))
+            .all(&cache)
+    };
+    let (_, sql) = capture(async {
+        let _ = grouped(Account::query()).await;
+        grouped(Account::query()).await
+    })
+    .await;
+    check("L1767", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = grouped(Account::query().skip_query_cache()).await;
+        grouped(Account::query().skip_query_cache()).await
+    })
+    .await;
+    check("L1772", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_multiple_fields_having_functions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = Topic::query()
+        .group_by((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
+        .select((
+            Topic::author_name,
+            coalesce_of(Topic::type_, Topic::title),
+            count(),
+        ))
+        .all(&tx)
+        .await
+        .map(|rows| {
+            rows.into_iter()
+                .map(|(a, t, n)| ((a, t), n))
+                .collect::<std::collections::HashMap<_, _>>()
+        });
+    let get = |a: &str, t: &str| {
+        c.as_ref()
+            .ok()
+            .and_then(|m| m.get(&(Some(a.to_owned()), Some(t.to_owned()))))
+            .copied()
+    };
+    check("L201", &get("Carl", "The Third Topic of the day"));
+    check("L202", &get("Mary", "Reply"));
+    check("L203", &get("David", "The First Topic"));
+    check("L204", &get("Carl", "Reply"));
+}
+
+/// `Company.group("UPPER(type)").count(:all)`: `upper` over the column, grouped.
+async fn companies_by_upper_type(
+    tx: &impl Executor,
+) -> Result<std::collections::HashMap<Option<String>, i64>> {
+    Company::query()
+        .group_by(upper(Company::type_))
+        .select((upper(Company::type_), count()))
+        .all(tx)
+        .await
+        .map(|rows| rows.into_iter().collect())
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = companies_by_upper_type(&tx).await;
+    let get = |k: Option<&str>| {
+        c.as_ref()
+            .ok()
+            .and_then(|m| m.get(&k.map(str::to_owned)))
+            .copied()
+    };
+    check("L587", &get(None));
+    check("L588", &get(Some("DEPENDENTFIRM")));
+    check("L589", &get(Some("CLIENT")));
+    check("L590", &get(Some("FIRM")));
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function_with_table_alias() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = companies_by_upper_type(&tx).await;
+    let get = |k: Option<&str>| {
+        c.as_ref()
+            .ok()
+            .and_then(|m| m.get(&k.map(str::to_owned)))
+            .copied()
+    };
+    check("L595", &get(None));
+    check("L596", &get(Some("DEPENDENTFIRM")));
+    check("L597", &get(Some("CLIENT")));
+    check("L598", &get(Some("FIRM")));
+}
+
+/// `Model.from("table")` over the model's own table: the typed form is `from_query` over a
+/// query of the same model (D181), so the calculation reads through a derived table named
+/// as the model's table. The plain calculation is the Rails expectation; the `from` one is
+/// checked against it at the oracle's assertion line.
+#[tokio::test]
+async fn calculations__test_count_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let derived = Company::query()
+        .from_query(Company::query())
+        .count(&tx)
+        .await;
+    check("L804", &derived);
+    let derived = Account::filter(Account::credit_limit.eq(50))
+        .from_query(Account::query())
+        .count(&tx)
+        .await;
+    check("L805", &derived);
+    let derived = Company::filter(Company::type_.eq("Firm"))
+        .from_query(Company::query())
+        .select(count_of(Company::type_))
+        .one(&tx)
+        .await;
+    check("L807", &derived);
+}
+
+#[tokio::test]
+async fn calculations__test_sum_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(sum(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L812", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(sum(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L813", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_average_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(avg(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L818", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(avg(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L819", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_minimum_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(min(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L824", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(min(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L825", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_maximum_with_from_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Account::query()
+        .from_query(Account::query())
+        .select(max(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L830", &all);
+    let some = Account::filter(Account::credit_limit.gt(50))
+        .from_query(Account::query())
+        .select(max(Account::credit_limit))
+        .one(&tx)
+        .await;
+    check("L831", &some);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_field_through_association_and_having() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = rails_core(&tx).await;
+    let by_name = core
+        .related(assoc::Company::companies)
+        .group_by(assoc::Company::name)
+        .having(sum(assoc::Company::id.raw()).gt(7))
+        .select((assoc::Company::name, sum(assoc::Company::id.raw())))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L633",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Leetsoft").cloned()),
+    );
+    check(
+        "L634",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Jadedpixel").cloned()),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_type_casted_values_with_group_and_expression() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let by_firm = Account::query()
+        .group_by(Account::firm_name)
+        .select((
+            Account::firm_name,
+            sum(cast::<f64, _>(Account::credit_limit) * 0.01),
+        ))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L510",
+        &by_firm
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("37signals").cloned()),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_all_with_custom_select_and_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `select("credit_limit % 10").distinct.order("credit_limit % 10")`: the remainder is
+    // the typed `%` operator.
+    let q = Account::query()
+        .select(Account::credit_limit % 10)
+        .distinct()
+        .order_by((Account::credit_limit % 10).asc());
+    // Both lines are `assert_queries_count(1) { count }`: the keyed value is the number of
+    // statements the count sent (loco counts with `COUNT(DISTINCT expr)`, not Rails' derived
+    // table, so the SQL text is not compared), and the first inner `assert_equal` is the count (3).
+    let (n, sql, control) = capture_counted(q.clone().count_values(&tx)).await;
+    check("L404", &(sql.statements.len() + control));
+    check("L404/0:assert_equal", &n);
+    let (m, sql, control) = capture_counted(q.count_values(&tx)).await;
+    check("L405", &(sql.statements.len() + control));
+    check("L405/0:assert_equal", &m);
+}

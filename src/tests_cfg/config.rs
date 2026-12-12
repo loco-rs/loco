@@ -26,7 +26,7 @@ pub fn test_config() -> Config {
             ident: None,
             middlewares: middleware::Config::default(),
         },
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         database: get_database_config(),
         queue: None,
         auth: None,
@@ -38,6 +38,7 @@ pub fn test_config() -> Config {
         webhooks: std::collections::BTreeMap::new(),
         initializers: None,
         settings: None,
+        errors: config::Errors::default(),
         scheduler: Some(scheduler::Config {
             jobs: HashMap::from([(
                 "job 1".to_string(),

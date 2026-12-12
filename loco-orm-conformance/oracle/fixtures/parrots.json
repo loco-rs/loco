@@ -1,0 +1,160 @@
+{
+  "set": "parrots",
+  "model_class": "Parrot",
+  "table": "parrots",
+  "labels": {
+    "davey": 136705135,
+    "frederick": 784118866,
+    "george": 380982691,
+    "louis": 380424410,
+    "polly": 4
+  },
+  "tables": [
+    {
+      "table": "parrots",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "breed",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "color",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "parrot_sti_class",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "killer_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "updated_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "integer",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(0)",
+          "null": true
+        },
+        {
+          "name": "created_on",
+          "sql_type": "datetime(0)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(0)",
+          "null": true
+        },
+        {
+          "name": "updated_on",
+          "sql_type": "datetime(0)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 4,
+          "name": "polly",
+          "breed": 0,
+          "color": null,
+          "parrot_sti_class": "DeadParrot",
+          "killer_id": 959118195,
+          "updated_count": 0,
+          "integer": 0,
+          "created_at": "2026-12-02T17:01:03.000000Z",
+          "created_on": "2026-12-02T17:01:03.000000Z",
+          "updated_at": "2026-12-02T17:01:03.000000Z",
+          "updated_on": "2026-12-02T17:01:03.000000Z"
+        },
+        {
+          "id": 136705135,
+          "name": null,
+          "breed": 1,
+          "color": null,
+          "parrot_sti_class": "LiveParrot",
+          "killer_id": null,
+          "updated_count": 0,
+          "integer": 0,
+          "created_at": "2026-12-02T17:01:03.000000Z",
+          "created_on": "2026-12-02T17:01:03.000000Z",
+          "updated_at": "2026-12-02T17:01:03.000000Z",
+          "updated_on": "2026-12-02T17:01:03.000000Z"
+        },
+        {
+          "id": 380424410,
+          "name": "King Louis",
+          "breed": 0,
+          "color": null,
+          "parrot_sti_class": "LiveParrot",
+          "killer_id": null,
+          "updated_count": 0,
+          "integer": 0,
+          "created_at": "2026-12-02T17:01:03.000000Z",
+          "created_on": "2026-12-02T17:01:03.000000Z",
+          "updated_at": "2026-12-02T17:01:03.000000Z",
+          "updated_on": "2026-12-02T17:01:03.000000Z"
+        },
+        {
+          "id": 380982691,
+          "name": "Curious George",
+          "breed": 1,
+          "color": null,
+          "parrot_sti_class": "LiveParrot",
+          "killer_id": null,
+          "updated_count": 0,
+          "integer": 0,
+          "created_at": "2026-12-02T17:01:03.000000Z",
+          "created_on": "2026-12-02T17:01:03.000000Z",
+          "updated_at": "2026-12-02T17:01:03.000000Z",
+          "updated_on": "2026-12-02T17:01:03.000000Z"
+        },
+        {
+          "id": 784118866,
+          "name": "frederick",
+          "breed": 0,
+          "color": null,
+          "parrot_sti_class": "LiveParrot",
+          "killer_id": null,
+          "updated_count": 0,
+          "integer": 0,
+          "created_at": "2026-12-02T17:01:03.000000Z",
+          "created_on": "2026-12-02T17:01:03.000000Z",
+          "updated_at": "2026-12-02T17:01:03.000000Z",
+          "updated_on": "2026-12-02T17:01:03.000000Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "created_on",
+        "updated_at",
+        "updated_on"
+      ]
+    }
+  ]
+}

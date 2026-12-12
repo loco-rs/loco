@@ -1,0 +1,14 @@
+error[E0599]: the method `change` exists for struct `Readonly<Widget>`, but its trait bounds were not satisfied
+  --> tests/ui/rr_readonly_change.rs:12:9
+   |
+12 |     row.change().name("x").update(db).await?;
+   |         ^^^^^^ method cannot be called on `Readonly<Widget>` due to unsatisfied trait bounds
+   |
+  ::: src/query/readonly.rs
+   |
+   | pub struct Readonly<T>(T);
+   | ---------------------- doesn't satisfy `Readonly<Widget>: Keyed` or `Readonly<Widget>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Readonly<Widget>: Keyed`
+           which is required by `Readonly<Widget>: Record`

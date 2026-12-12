@@ -11,6 +11,7 @@ pub mod mailers;
 {%- if settings.db %}
 pub mod models;
 {%- endif %}
+pub mod settings;
 pub mod tasks;
 pub mod views;
 {%- if settings.background %}

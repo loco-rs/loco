@@ -1,0 +1,18 @@
+error[E0382]: use of moved value: `topic`
+  --> tests/ui/callbacks_transaction_callbacks__test_trigger_once_on_multiple_deletions_in_a_transaction.rs:15:9
+   |
+14 |         topic.delete(tx).await?;
+   |               ---------- `topic` moved due to this method call
+15 |         topic.delete(tx).await
+   |         ^^^^^ value used here after move
+   |
+note: `delete` takes ownership of the receiver `self`, which moves `topic`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+   |                  ^^^^
+   = note: move occurs because `topic` has type `Topic`, which does not implement the `Copy` trait
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+   |
+14 |         topic.clone().delete(tx).await?;
+   |              ++++++++

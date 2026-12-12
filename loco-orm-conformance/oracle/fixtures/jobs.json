@@ -1,0 +1,47 @@
+{
+  "set": "jobs",
+  "model_class": "Job",
+  "table": "jobs",
+  "labels": {
+    "clown": 2,
+    "magician": 3,
+    "unicyclist": 1
+  },
+  "tables": [
+    {
+      "table": "jobs",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "ideal_reference_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "ideal_reference_id": 2
+        },
+        {
+          "id": 2,
+          "ideal_reference_id": null
+        },
+        {
+          "id": 3,
+          "ideal_reference_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

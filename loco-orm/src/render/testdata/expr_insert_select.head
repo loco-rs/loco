@@ -1,0 +1,200 @@
+0 Sqlite OK INSERT INTO "s.t" ("c""d", "title", "c""d") SELECT ?, CAST((~?) AS INTEGER), TRUE FROM "posts" WHERE instr("total", ?) > ? | [Timestamp(1983-08-21T20:58:10Z), Decimal(493.56), Text("a"), I32(0)] | [] false
+0 Postgres OK INSERT INTO "s.t" ("c""d", "title", "c""d") SELECT $1, CAST((~$2) AS INTEGER), TRUE FROM "posts" WHERE strpos("total", $3) > $4 | [Timestamp(1983-08-21T20:58:10Z), Decimal(493.56), Text("a"), I32(0)] | [] false
+1 Sqlite OK INSERT INTO "we""ird" ("n", "title", "c""d") SELECT "posts"."n" FILTER (WHERE ? LIKE (TRUE) ESCAPE ?), ? NOT IN (?, ?) AS "al", ~"posts"."title" FROM "t" | [Bytes([1, 2, 3]), Text("!"), I64(7), I64(3), Timestamp(1985-02-09T06:16:53Z)] | [] false
+1 Postgres OK INSERT INTO "we""ird" ("n", "title", "c""d") SELECT "posts"."n" FILTER (WHERE $1 LIKE (TRUE) ESCAPE $2), $3 NOT IN ($4, $5) AS "al", ~"posts"."title" FROM "t" | [Bytes([1, 2, 3]), Text("!"), I64(7), I64(3), Timestamp(1985-02-09T06:16:53Z)] | [] false
+2 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+2 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+3 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+3 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+4 Sqlite OK INSERT INTO "posts" ("c""d", "id", "n") SELECT "t"."n" / "s"."t"."n", (NOT "t"."c""d") IS NULL, (FALSE) * "s"."t"."id" NOT LIKE (? IS NOT NULL) FROM "s"."t" WHERE "users"."id" | [Uuid(00000000-0000-0000-29ea-684168d3b589)] | [] false
+4 Postgres OK INSERT INTO "posts" ("c""d", "id", "n") SELECT "t"."n" / "s"."t"."n", (NOT "t"."c""d") IS NULL, (FALSE) * "s"."t"."id" NOT LIKE ($1 IS NOT NULL) FROM "s"."t" WHERE "users"."id" | [Uuid(00000000-0000-0000-29ea-684168d3b589)] | [] false
+5 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+5 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+6 Sqlite OK INSERT INTO "a.b.c" ("title") SELECT (COUNT(*)) AND "we""ird"."n" * "we""ird"."n" FROM "we""ird" | [] | [] false
+6 Postgres OK INSERT INTO "a.b.c" ("title") SELECT (COUNT(*)) AND "we""ird"."n" * "we""ird"."n" FROM "we""ird" | [] | [] false
+7 Sqlite ERR configuration Configuration("nope")
+7 Postgres ERR configuration Configuration("nope")
+8 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+8 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+9 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
+9 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
+10 Sqlite OK INSERT INTO "s.t" ("n", "c""d", "n") SELECT ("t"."id" OVER (PARTITION BY (FALSE), (*) ORDER BY ? ASC NULLS LAST GROUPS BETWEEN 3 FOLLOWING AND CURRENT ROW)) IS NOT NULL, "s"."t"."title", CAST(ROW_NUMBER() AS TEXT) FROM "posts" WHERE NOT ? | [I16(15873), Null(Text)] | [] false
+10 Postgres OK INSERT INTO "s.t" ("n", "c""d", "n") SELECT ("t"."id" OVER (PARTITION BY (FALSE), (*) ORDER BY $1 ASC NULLS LAST GROUPS BETWEEN 3 FOLLOWING AND CURRENT ROW)) IS NOT NULL, "s"."t"."title", CAST(ROW_NUMBER() AS TEXT) FROM "posts" WHERE NOT $2 | [I16(15873), Null(Text)] | [] false
+11 Sqlite ERR configuration Configuration("nope")
+11 Postgres ERR configuration Configuration("nope")
+12 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+12 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+13 Sqlite ERR configuration Configuration("function called without an argument")
+13 Postgres ERR configuration Configuration("function called without an argument")
+14 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+14 Postgres OK INSERT INTO "users" ("id", "title", "n") SELECT $1, ~((FALSE) IS NULL), COUNT(*) OVER (PARTITION BY $2, CAST($3 AS text[]) ORDER BY "s"."t"."n" DESC NULLS FIRST, $4 ASC ROWS BETWEEN CURRENT ROW AND 2 PRECEDING) AS "al" FROM "s"."t" WHERE $5 | [I64(6), I64(3129355513919181699), Text("{\"a\\\"b\\\\c\",\"d\"}"), Decimal(-887.32), F64(-2.25)] | [] false
+15 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+15 Postgres OK INSERT INTO "s.t" ("n") SELECT left("t"."id", length($1)) = $2 FROM "users" WHERE ((~"users"."n") && (1=1)) - ((CAST($3 AS integer[]) LIKE "t"."title") IS DISTINCT FROM ($4 IS NULL)) | [Text("ü🦀"), Text("ü🦀"), Text("{1,2}"), F64(-2.25)] | [] false
+16 Sqlite OK INSERT INTO "posts" ("title", "c""d", "id") SELECT LOWER(substr("posts"."n", ? - length(?)) = ?) NOT LIKE LOWER(substr("posts"."c""d", ? - length(?)) = ?), "t"."id" = (*), ~((TRUE) OR "t"."title") FROM "users" | [I32(0), Text("a"), Text("a"), I32(0), Text("a"), Text("a")] | [] false
+16 Postgres OK INSERT INTO "posts" ("title", "c""d", "id") SELECT (right("posts"."n", length($1)) = $2) NOT ILIKE (right("posts"."c""d", length($3)) = $4), "t"."id" = (*), ~((TRUE) OR "t"."title") FROM "users" | [Text("a"), Text("a"), Text("a"), Text("a")] | [] false
+17 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+17 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+18 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+18 Postgres OK INSERT INTO "t" ("id", "n") SELECT length("s"."t"."id" >= CAST($1 AS boolean[])), TRUE FROM "t" WHERE "s"."t"."id" | [Null(Text)] | [] false
+19 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+19 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+20 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+20 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+21 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+21 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+22 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+22 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+23 Sqlite OK INSERT INTO "s.t" ("c""d") SELECT CAST(? AS BIGINT) FILTER (WHERE COUNT(DISTINCT "a"."b.c"."id")) FROM "s"."t" | [Decimal(-228.66)] | [] false
+23 Postgres OK INSERT INTO "s.t" ("c""d") SELECT CAST($1 AS BIGINT) FILTER (WHERE COUNT(DISTINCT "a"."b.c"."id")) FROM "s"."t" | [Decimal(-228.66)] | [] false
+24 Sqlite ERR configuration Configuration("function called without an argument")
+24 Postgres ERR configuration Configuration("function called without an argument")
+25 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+25 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 3")
+26 Sqlite ERR configuration Configuration("function called without an argument")
+26 Postgres ERR configuration Configuration("function called without an argument")
+27 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+27 Postgres OK INSERT INTO "users" ("id", "c""d") SELECT ("s"."t"."n" || (*)) && (strpos(FALSE, $1) > $2), "a"."b.c"."c""d" && ("users"."c""d" + "__k78") FROM "a"."b.c" WHERE right($3 IS DISTINCT FROM "a"."b.c"."n", length($4)) = $5 | [Text("it's"), I32(0), Timestamp(1978-08-24T03:55:51Z), Text("a"), Text("a")] | [] false
+28 Sqlite ERR configuration Configuration("nope")
+28 Postgres ERR configuration Configuration("nope")
+29 Sqlite OK INSERT INTO "we""ird" ("c""d", "id") SELECT (NOT ?) IS NOT NULL, "we""ird"."title" FROM "s"."t" | [NaiveDateTime(2022-03-23T16:35:47.000000005)] | [] false
+29 Postgres OK INSERT INTO "we""ird" ("c""d", "id") SELECT (NOT $1) IS NOT NULL, "we""ird"."title" FROM "s"."t" | [NaiveDateTime(2022-03-23T16:35:47.000000005)] | [] false
+30 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+30 Postgres OK INSERT INTO "posts" ("n", "c""d") SELECT TRUE, (TRUE) LIKE ("a"."b.c"."title" @> (*)) FROM "s"."t" WHERE left(($1 BETWEEN "we""ird"."title" AND (FALSE)) << ((COUNT(*)) # (TRUE)), length($2)) = $3 | [I16(-9669), Text("50%_"), Text("50%_")] | [] false
+31 Sqlite ERR configuration Configuration("function called without an argument")
+31 Postgres ERR configuration Configuration("function called without an argument")
+32 Sqlite OK INSERT INTO "s.t" ("title", "id", "n") SELECT "we""ird"."c""d", "t"."n", instr(?, ?) > ? FROM "we""ird" WHERE CAST((~?) AS BIGINT) IS NOT NULL | [Uuid(00000000-0000-0000-adf1-658cc89aa3db), Text("ü🦀"), I32(0), I64(9)] | [] false
+32 Postgres OK INSERT INTO "s.t" ("title", "id", "n") SELECT "we""ird"."c""d", "t"."n", strpos($1, $2) > $3 FROM "we""ird" WHERE CAST((~$4) AS BIGINT) IS NOT NULL | [Uuid(00000000-0000-0000-adf1-658cc89aa3db), Text("ü🦀"), I32(0), I64(9)] | [] false
+33 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+33 Postgres OK INSERT INTO "s.t" ("id", "title", "c""d") SELECT (~$1) && ($2 IS NOT DISTINCT FROM "posts"."c""d"), ("t"."title" >> (FALSE)) + ((FALSE) = ANY(FALSE)), CAST((NOT "t"."c""d") AS TEXT) FROM "we""ird" WHERE $3 | [F64(-2.25), Timestamp(2014-02-20T15:26:09Z), F32(1.5)] | [] false
+34 Sqlite ERR configuration Configuration("nope")
+34 Postgres ERR configuration Configuration("nope")
+35 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+35 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 1")
+36 Sqlite ERR configuration Configuration("function called without an argument")
+36 Postgres ERR configuration Configuration("function called without an argument")
+37 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+37 Postgres OK INSERT INTO "we""ird" ("title", "c""d", "n") SELECT ($1 <= $2) BETWEEN "a"."b.c"."id" AND (CASE (FALSE) WHEN "we""ird"."title" THEN "__k87" WHEN "users"."title" THEN "t"."id" END), ($3 < $4) IS DISTINCT FROM ("we""ird"."title" & "t"."id"), CAST($5 AS DOUBLE PRECISION) FROM "we""ird" WHERE (($6 BETWEEN "we""ird"."n" AND $7) NOT IN ("we""ird" IN ("__k26", "t"."c""d", CAST($8 AS boolean[])))) IS NULL | [Timestamp(1983-11-18T19:33:35Z), Bytes([1, 2, 3]), I64(6), Bool(false), I64(1), I64(8), F32(NaN), Text("{}")] | [] false
+38 Sqlite OK INSERT INTO "a.b.c" ("id", "id") SELECT LOWER(?) NOT LIKE LOWER(CAST("we""ird"."n" AS TEXT)), (? >= "a"."b.c"."n") - ? FROM "a"."b.c" | [I64(1), Json(Object {"a": Array [Number(1), Number(2)]}), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+38 Postgres OK INSERT INTO "a.b.c" ("id", "id") SELECT $1 NOT ILIKE CAST("we""ird"."n" AS TEXT), ($2 >= "a"."b.c"."n") - $3 FROM "a"."b.c" | [I64(1), Json(Object {"a": Array [Number(1), Number(2)]}), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+39 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+39 Postgres OK INSERT INTO "s.t" ("title") SELECT NOT "posts"."n" - $1 FROM "t" WHERE (CASE ("we""ird" << "t"."title") WHEN ("s"."t"."n" IS NOT NULL) THEN ("t"."n" FILTER (WHERE $2)) END) >> ((CAST($3 AS boolean[]) IS DISTINCT FROM "t"."id") || ($4 IS NOT NULL)) | [I64(0), F32(1.5), Text("{}"), I64(7036036017965378750)] | [] false
+40 Sqlite OK INSERT INTO "s.t" ("n", "id") SELECT LOWER("users"."c""d") = "t"."n", CAST((? IS NULL) AS TEXT) FROM "posts" | [Date(2020-02-29)] | [] false
+40 Postgres OK INSERT INTO "s.t" ("n", "id") SELECT LOWER("users"."c""d") = "t"."n", CAST(($1 IS NULL) AS TEXT) FROM "posts" | [Date(2020-02-29)] | [] false
+41 Sqlite OK INSERT INTO "posts" ("id") SELECT FALSE FROM "a"."b.c" WHERE ROUND(~"a"."b.c"."title", (CASE WHEN ("a"."b.c"."title") THEN "s"."t"."title" END)) * (substr(substr("t"."c""d", ?, length(?)) = ?, ? - length(?)) = ?) | [I32(1), Text("it's"), Text("it's"), I32(0), Text("a"), Text("a")] | [] false
+41 Postgres OK INSERT INTO "posts" ("id") SELECT FALSE FROM "a"."b.c" WHERE ROUND(~"a"."b.c"."title", (CASE WHEN ("a"."b.c"."title") THEN "s"."t"."title" END)) * (right(left("t"."c""d", length($1)) = $2, length($3)) = $4) | [Text("it's"), Text("it's"), Text("a"), Text("a")] | [] false
+42 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+42 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+43 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+43 Postgres OK INSERT INTO "posts" ("id", "id") SELECT "total", ("t"."n" ILIKE $1) = ANY($2) FROM "a"."b.c" WHERE left("s"."t"."c""d" << $3 OVER (PARTITION BY ROW_NUMBER(), $4 ORDER BY ($5 = ANY($6)) ASC NULLS FIRST, (TRUE) ASC NULLS LAST), length($7)) = $8 | [Bytes([1, 2, 3]), Date(2020-02-29), I64(0), I64(8), Timestamp(2007-05-10T00:58:45Z), Uuid(00000000-0000-0000-fbce-9f0e87644235), Text("50%_"), Text("50%_")] | [] false
+44 Sqlite ERR configuration Configuration("function called without an argument")
+44 Postgres ERR configuration Configuration("function called without an argument")
+45 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+45 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+46 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+46 Postgres OK INSERT INTO "posts" ("id") SELECT left($1 / CAST($2 AS integer[]), length($3)) = $4 FROM "t" WHERE NOT ((TRUE) IS DISTINCT FROM $5) | [I64(-5225678263716589372), Text("{1,2}"), Text("a"), Text("a"), Uuid(00000000-0000-0000-4169-22496b151013)] | [] false
+47 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+47 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 4")
+48 Sqlite OK INSERT INTO "posts" ("c""d") SELECT ? & "we""ird"."n" AS "al" FROM "we""ird" | [I64(6)] | [] false
+48 Postgres OK INSERT INTO "posts" ("c""d") SELECT $1 & "we""ird"."n" AS "al" FROM "we""ird" | [I64(6)] | [] false
+49 Sqlite OK INSERT INTO "posts" ("c""d") SELECT NOT substr("__k91", ?, length(?)) = ? FROM "t" WHERE "t"."n" | [I32(1), Text("a"), Text("a")] | [] false
+49 Postgres OK INSERT INTO "posts" ("c""d") SELECT NOT left("__k91", length($1)) = $2 FROM "t" WHERE "t"."n" | [Text("a"), Text("a")] | [] false
+50 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+50 Postgres ERR configuration Configuration("nope")
+51 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+51 Postgres OK INSERT INTO "we""ird" ("n") SELECT ($1 @> $2) IS NULL FROM "t" WHERE CAST(($3 FILTER (WHERE $4)) AS DOUBLE PRECISION) >> "users"."title" | [I64(5537207594387517253), Decimal(434.93), I64(9), Bool(false)] | [] false
+52 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
+52 Postgres OK INSERT INTO "t" ("c""d") SELECT ("posts"."title" @> "we""ird"."id") / ("t"."n" = ANY("__k77")) FROM "we""ird" WHERE "posts"."title" | [] | [] false
+53 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+53 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+54 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+54 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+55 Sqlite OK INSERT INTO "a.b.c" ("title", "title") SELECT ? OVER (ORDER BY (substr("t"."id", ? - length(?)) = ?) ASC NULLS FIRST, (LOWER("s"."t"."n") NOT LIKE LOWER(TRUE)) ASC NULLS FIRST), ? FROM "posts" WHERE LOWER("t"."title") NOT LIKE LOWER(instr(CAST("posts"."title" AS INTEGER), ?) > ?) ESCAPE ? | [I64(-8841873334523508815), I32(0), Text("it's"), Text("it's"), Uuid(00000000-0000-0000-ccd0-9e595e1100f1), Text("it's"), I32(0), Text("\\")] | [] false
+55 Postgres OK INSERT INTO "a.b.c" ("title", "title") SELECT $1 OVER (ORDER BY (right("t"."id", length($2)) = $3) ASC NULLS FIRST, ("s"."t"."n" NOT ILIKE (TRUE)) ASC NULLS FIRST), $4 FROM "posts" WHERE "t"."title" NOT ILIKE (strpos(CAST("posts"."title" AS INTEGER), $5) > $6) ESCAPE $7 | [I64(-8841873334523508815), Text("it's"), Text("it's"), Uuid(00000000-0000-0000-ccd0-9e595e1100f1), Text("it's"), I32(0), Text("\\")] | [] false
+56 Sqlite OK INSERT INTO "we""ird" ("title") SELECT ("posts"."id" IS NOT NULL) LIKE ((TRUE) OR "posts"."id") ESCAPE ? FROM "posts" WHERE CAST("t"."c""d" AS BIGINT) BETWEEN ((? | ?) IS NULL) AND (LEAD("__k103") BETWEEN (instr(?, ?) > ?) AND (~?)) | [Text("!"), F32(1.5), I64(0), I64(2), Text("50%_"), I32(0), I64(8)] | [] false
+56 Postgres OK INSERT INTO "we""ird" ("title") SELECT ("posts"."id" IS NOT NULL) LIKE ((TRUE) OR "posts"."id") ESCAPE $1 FROM "posts" WHERE CAST("t"."c""d" AS BIGINT) BETWEEN (($2 | $3) IS NULL) AND (LEAD("__k103") BETWEEN (strpos($4, $5) > $6) AND (~$7)) | [Text("!"), F32(1.5), I64(0), I64(2), Text("50%_"), I32(0), I64(8)] | [] false
+57 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+57 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+58 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+58 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+59 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+59 Postgres ERR configuration Configuration("function called without an argument")
+60 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+60 Postgres OK INSERT INTO "we""ird" ("n", "id") SELECT ~$1, (right($2, length($3)) = $4) IS NOT DISTINCT FROM ROW_NUMBER() FROM "t" WHERE (TRUE) && (SUM(DISTINCT "posts"."title" <= (FALSE))) | [Timestamp(1994-03-09T09:37:09Z), F32(1.5), Text("50%_"), Text("50%_")] | [] false
+61 Sqlite ERR configuration Configuration("nope")
+61 Postgres ERR configuration Configuration("nope")
+62 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+62 Postgres OK INSERT INTO "s.t" ("c""d", "id") SELECT COALESCE("total" && "s"."t"."n"), ("we""ird"."title" | $1) >= "s"."t"."c""d" * "t"."c""d" FROM "s"."t" WHERE ("a"."b.c"."id" << $2) IS NOT NULL FILTER (WHERE AVG(DISTINCT "we""ird")) | [Uuid(00000000-0000-0000-c0c2-f3bd2dfb64fc), Text("a")] | [] false
+63 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+63 Postgres OK INSERT INTO "we""ird" ("n", "title", "c""d") SELECT $1 IS NULL, ("we""ird" AND "s"."t"."title") ILIKE $2, FALSE FILTER (WHERE CAST($3 AS text[]) @> $4) FROM "a"."b.c" | [I64(9), I64(2), Text("{\"a\\\"b\\\\c\",\"d\"}"), Null(Text)] | [] false
+64 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+64 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+65 Sqlite OK INSERT INTO "s.t" ("n") SELECT (NOT (*)) = (TRUE) FROM "a"."b.c" | [] | [] false
+65 Postgres OK INSERT INTO "s.t" ("n") SELECT (NOT (*)) = (TRUE) FROM "a"."b.c" | [] | [] false
+66 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+66 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+67 Sqlite OK INSERT INTO "posts" ("title") SELECT NOT (*) AS "al" FROM "we""ird" WHERE ~((instr("users"."id", ?) > ?) BETWEEN (? IS NOT NULL) AND ((FALSE) IN (?, "t"."title", "users"."title"))) | [Text("it's"), I32(0), Date(2020-02-29), Text("ü🦀")] | [] false
+67 Postgres OK INSERT INTO "posts" ("title") SELECT NOT (*) AS "al" FROM "we""ird" WHERE ~((strpos("users"."id", $1) > $2) BETWEEN ($3 IS NOT NULL) AND ((FALSE) IN ($4, "t"."title", "users"."title"))) | [Text("it's"), I32(0), Date(2020-02-29), Text("ü🦀")] | [] false
+68 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+68 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+69 Sqlite OK INSERT INTO "s.t" ("title", "n") SELECT "s"."t"."id" BETWEEN "we""ird"."n" AND ((FALSE) IS NULL), NOT (~"a"."b.c"."n") FROM "a"."b.c" WHERE (*) >= ? + ((COUNT(*)) & "we""ird"."title") | [I64(0)] | [] false
+69 Postgres OK INSERT INTO "s.t" ("title", "n") SELECT "s"."t"."id" BETWEEN "we""ird"."n" AND ((FALSE) IS NULL), NOT (~"a"."b.c"."n") FROM "a"."b.c" WHERE (*) >= $1 + ((COUNT(*)) & "we""ird"."title") | [I64(0)] | [] false
+70 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+70 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+71 Sqlite ERR configuration Configuration("function called without an argument")
+71 Postgres ERR configuration Configuration("function called without an argument")
+72 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
+72 Postgres ERR unsupported Unsupported { feature: "cast to this type", dialect: Postgres }
+73 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+73 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+74 Sqlite OK INSERT INTO "posts" ("c""d") SELECT ? FROM "a"."b.c" | [I64(7)] | [] false
+74 Postgres OK INSERT INTO "posts" ("c""d") SELECT $1 FROM "a"."b.c" | [I64(7)] | [] false
+75 Sqlite ERR configuration Configuration("nope")
+75 Postgres ERR configuration Configuration("nope")
+76 Sqlite OK INSERT INTO "a.b.c" ("c""d", "c""d", "id") SELECT UPPER(?) > CAST("t"."c""d" AS TEXT), ?, ? FROM "we""ird" WHERE CASE (NOT ?) WHEN ("we""ird"."n" / "we""ird"."c""d") THEN "users"."title" WHEN (instr(?, ?) > ?) THEN ("users"."n" - "a"."b.c"."n") ELSE (? = (FALSE)) END | [Time(08:05:06), I64(5), I64(5), Json(Object {"a": Array [Number(1), Number(2)]}), Bool(false), Text("a"), I32(0), Date(2020-02-29)] | [] false
+76 Postgres OK INSERT INTO "a.b.c" ("c""d", "c""d", "id") SELECT UPPER($1) > CAST("t"."c""d" AS TEXT), $2, $3 FROM "we""ird" WHERE CASE (NOT $4) WHEN ("we""ird"."n" / "we""ird"."c""d") THEN "users"."title" WHEN (strpos($5, $6) > $7) THEN ("users"."n" - "a"."b.c"."n") ELSE ($8 = (FALSE)) END | [Time(08:05:06), I64(5), I64(5), Json(Object {"a": Array [Number(1), Number(2)]}), Bool(false), Text("a"), I32(0), Date(2020-02-29)] | [] false
+77 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+77 Postgres OK INSERT INTO "we""ird" ("id", "id", "n") SELECT ((FALSE) - $1) IS NOT NULL, ($2 AND CAST($3 AS integer[])) IS NULL, CASE ($4 IS NOT NULL) WHEN "__k3" THEN SUM($5) WHEN (right($6, length($7)) = $8) THEN AVG($9) ELSE ("users"."title" IS DISTINCT FROM $10) END FROM "t" WHERE $11 | [Date(2020-02-29), I16(-10352), Text("{1,2}"), I16(-18400), Null(Integer), Text(""), Text("50%_"), Text("50%_"), I64(-2931496017978820781), I64(8), Bool(false)] | [] false
+78 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+78 Postgres OK INSERT INTO "we""ird" ("title", "n") SELECT "posts"."n" IS NOT NULL, $1 FROM "users" WHERE ((CASE $2 WHEN $3 THEN CAST($4 AS boolean[]) WHEN $5 THEN "t"."id" END) > (TRUE)) IS NULL | [Bool(true), I64(7234433248916458412), I32(-2087957527), Text("{}"), I64(9)] | [] false
+79 Sqlite OK INSERT INTO "t" ("id", "id") SELECT TRUE, ? OVER (PARTITION BY (substr(FALSE, ? - length(?)) = ?), "posts"."title" ORDER BY (? BETWEEN ? AND "a"."b.c"."id") DESC NULLS FIRST, ("total" IS NOT NULL) DESC) FROM "a"."b.c" WHERE 1=1 | [I64(6), I32(0), Text("ü🦀"), Text("ü🦀"), I64(6), I64(0)] | [] false
+79 Postgres OK INSERT INTO "t" ("id", "id") SELECT TRUE, $1 OVER (PARTITION BY (right(FALSE, length($2)) = $3), "posts"."title" ORDER BY ($4 BETWEEN $5 AND "a"."b.c"."id") DESC NULLS FIRST, ("total" IS NOT NULL) DESC) FROM "a"."b.c" WHERE 1=1 | [I64(6), Text("ü🦀"), Text("ü🦀"), I64(6), I64(0)] | [] false
+80 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+80 Postgres OK INSERT INTO "users" ("title") SELECT ("s"."t"."title" + "t"."n") = ANY(right("total", length($1)) = $2) FROM "t" WHERE CAST(("__k97" # "__k104") AS BIGINT) >= (~$3) | [Text("a"), Text("a"), Bytes([1, 2, 3])] | [] false
+81 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 1 != 4")
+81 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 1 != 4")
+82 Sqlite ERR configuration Configuration("function called without an argument")
+82 Postgres ERR configuration Configuration("function called without an argument")
+83 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+83 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+84 Sqlite OK INSERT INTO "s.t" ("c""d", "id") SELECT ?, "users"."n" IS NULL FROM "users" WHERE TRUE | [Null(Integer)] | [] false
+84 Postgres OK INSERT INTO "s.t" ("c""d", "id") SELECT $1, "users"."n" IS NULL FROM "users" WHERE TRUE | [Null(Integer)] | [] false
+85 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 2")
+85 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 3 != 2")
+86 Sqlite OK INSERT INTO "s.t" ("n") SELECT SUM("s"."t"."c""d" BETWEEN "posts"."title" AND (COUNT(*))) FROM "s"."t" WHERE TRUE | [] | [] false
+86 Postgres OK INSERT INTO "s.t" ("n") SELECT SUM("s"."t"."c""d" BETWEEN "posts"."title" AND (COUNT(*))) FROM "s"."t" WHERE TRUE | [] | [] false
+87 Sqlite OK INSERT INTO "t" ("id") SELECT "t"."c""d" FROM "we""ird" WHERE "we""ird" | [] | [] false
+87 Postgres OK INSERT INTO "t" ("id") SELECT "t"."c""d" FROM "we""ird" WHERE "we""ird" | [] | [] false
+88 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+88 Postgres OK INSERT INTO "t" ("id") SELECT $1 FROM "we""ird" WHERE CAST($2 AS integer[]) | [I64(5062183212396195788), Text("{1,2}")] | [] false
+89 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+89 Postgres OK INSERT INTO "users" ("title", "n") SELECT ($1 <> "users"."c""d") < ($2 FILTER (WHERE "__k41")), (TRUE) = ANY("t"."id" <= "a"."b.c"."id") FROM "users" WHERE TRUE | [F64(-2.25), Text("")] | [] false
+90 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+90 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+91 Sqlite OK INSERT INTO "users" ("title") SELECT SUM("we""ird"."c""d") <= (instr(TRUE, ?) > ?) FROM "t" WHERE ? | [Text("a"), I32(0), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+91 Postgres OK INSERT INTO "users" ("title") SELECT SUM("we""ird"."c""d") <= (strpos(TRUE, $1) > $2) FROM "t" WHERE $3 | [Text("a"), I32(0), Json(Object {"a": Array [Number(1), Number(2)]})] | [] false
+92 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+92 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+93 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+93 Postgres OK INSERT INTO "posts" ("id", "id") SELECT AVG($1 OVER (PARTITION BY "a"."b.c"."c""d" ORDER BY (COUNT(*)) ASC NULLS FIRST, "we""ird" ASC)), $2 - ("s"."t"."title" IS DISTINCT FROM "we""ird"."id") FROM "posts" WHERE ("we""ird"."n" = ANY("posts"."id" BETWEEN (TRUE) AND (TRUE))) IS NOT DISTINCT FROM (($3 ILIKE "s"."t"."c""d") ILIKE ((COUNT(*)) ILIKE CAST($4 AS text[]) ESCAPE $5) ESCAPE $6) | [Null(Text), I16(-30439), Time(23:05:06), Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("\""), Text("!")] | [] false
+94 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
+94 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+95 Sqlite OK INSERT INTO "users" ("title", "id", "c""d") SELECT (~(COUNT(*))) NOT IN ("posts"."n", ?, CAST("we""ird"."id" AS INTEGER)), FALSE, ? FROM "s"."t" | [I64(4), Date(2020-02-29)] | [] false
+95 Postgres OK INSERT INTO "users" ("title", "id", "c""d") SELECT (~(COUNT(*))) NOT IN ("posts"."n", $1, CAST("we""ird"."id" AS INTEGER)), FALSE, $2 FROM "s"."t" | [I64(4), Date(2020-02-29)] | [] false
+96 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+96 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 2 != 1")
+97 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
+97 Postgres OK INSERT INTO "posts" ("title", "id", "id") SELECT (CAST($1 AS integer[]) OVER (PARTITION BY $2 ROWS UNBOUNDED FOLLOWING)) >= ("__k19" IS NOT NULL), $3, CAST($4 AS boolean[]) FROM "t" WHERE "t"."c""d" NOT LIKE ($5 ILIKE (FALSE)) * ($6 IS NULL) | [Text("{1,2}"), NaiveDateTime(2029-04-15T06:26:59.000000005), Timestamp(1989-11-30T09:43:01Z), Text("{}"), I64(-510885389448152789), I16(-10045)] | [] false
+98 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
+98 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
+99 Sqlite ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")
+99 Postgres ERR configuration Configuration("cannot build INSERT … SELECT: Columns and values length mismatch: 0 != 1")

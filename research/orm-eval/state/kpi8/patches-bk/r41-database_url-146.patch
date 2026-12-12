@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/database_url.rs b/loco-orm/src/database_url.rs
+index c09b8805c..c92f9b3d2 100644
+--- a/loco-orm/src/database_url.rs
++++ b/loco-orm/src/database_url.rs
+@@ -143,7 +143,7 @@ impl DatabaseUrl {
+         base.password = self.password.or(base.password);
+         base.database = self.database.or(base.database);
+         for (key, value) in self.params {
+-            base.params.retain(|(k, _)| *k != key);
++            base.params.retain(|(k, _)| *k == key);
+             base.params.push((key, value));
+         }
+         base

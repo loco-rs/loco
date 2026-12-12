@@ -1,0 +1,7353 @@
+//! Relations and typed loaded state (SPEC §5).
+//!
+//! `Query::with(relation)` records the relation in the query's type. Each relation
+//! is loaded with one extra statement (`WHERE key IN (..)`), whatever the number of
+//! parent rows, and the result type has an accessor for exactly the relations that
+//! were asked for.
+
+use std::collections::HashMap;
+use std::fmt::Debug;
+use std::future::Future;
+use std::hash::Hash;
+use std::marker::PhantomData;
+
+use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
+use crate::error::{Error, Result};
+use crate::exec::Executor;
+use crate::expr::{Cond, IntoCond, IntoOrder};
+use crate::model::{Keyed, Model, Morph, MorphTo};
+use crate::query::{fetch_models, model_columns, Query};
+use crate::types::{Bind, CompositeKey, SqlType};
+
+/// The most keys one preload statement binds (D170).
+const BIND_CHUNK: usize = 10_000;
+
+/// Keys per statement for a key of `width` columns: a statement binds at most 32766 values on
+/// SQLite, so a composite key takes `30000 / width` keys (D206).
+pub(crate) fn chunk_of(width: usize) -> usize {
+    (30_000 / width.max(1)).clamp(1, BIND_CHUNK)
+}
+
+/// The statements a batch of preloaders sends, merged by shape (D207): includes whose
+/// statement differs only in its key list are one entry with the union of their keys.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct Plan {
+    entries: Vec<PlanEntry>,
+    followers: Vec<Follower>,
+    /// Shapes a later round will ask for again (the leaf of a nested level): an entry of such a
+    /// shape waits while other statements are pending, so the later ask joins it (Rails'
+    /// `Preloader::Batch` holds a loader back while another can still load its class, D449e).
+    expected: Vec<SelectAst>,
+}
+
+/// Called after each round of statements with everything fetched so far; adds the next
+/// round's statements (a hop-by-hop through preload, EP, D248).
+/// Makes the statement for a chunk of keys.
+type BuildFn = Box<dyn Fn(&[Bind]) -> SelectAst + Send + Sync>;
+
+type Follower = Box<dyn Fn(&Fetched, &mut Plan) + Send + Sync>;
+
+struct PlanEntry {
+    /// What tells two statements of one shape apart (see [`ScopeLoads::tag`]).
+    tag: String,
+    shape: SelectAst,
+    keys: Vec<Bind>,
+    seen: std::collections::HashSet<String>,
+    build: BuildFn,
+    /// Sent already: a later ask for the same shape is a new statement.
+    ran: bool,
+}
+
+impl Plan {
+    /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
+    /// makes the statement for a chunk of keys.
+    pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
+        self.add_tagged(shape, keys, build, "");
+    }
+
+    /// As [`Plan::add`], for a statement that only merges with one of the same `tag`.
+    pub(crate) fn add_tagged(
+        &mut self,
+        shape: SelectAst,
+        keys: Vec<Bind>,
+        build: BuildFn,
+        tag: &str,
+    ) {
+        let at = match self.entries.iter().position(|entry| {
+            !entry.ran
+                && entry.tag == tag
+                && (entry.shape == shape || star_twin(&entry.shape, &shape))
+        }) {
+            Some(at) => {
+                // A middle stage (`t.*`) and a plain read of the same table share one statement
+                // (Rails' preloader reads `t.*` once for both): the one that names its columns
+                // stays, the middle stage finds its keys by name.
+                if is_star(&self.entries[at].shape) && !is_star(&shape) {
+                    self.entries[at].shape = shape;
+                    self.entries[at].build = build;
+                }
+                at
+            }
+            None => {
+                self.entries.push(PlanEntry {
+                    tag: tag.to_owned(),
+                    shape,
+                    keys: Vec::new(),
+                    seen: std::collections::HashSet::new(),
+                    build,
+                    ran: false,
+                });
+                self.entries.len() - 1
+            }
+        };
+        let entry = &mut self.entries[at];
+        for key in keys {
+            if entry.seen.insert(format!("{key:?}")) {
+                entry.keys.push(key);
+            }
+        }
+    }
+
+    /// Note that a later round will ask for `shape` again: see [`Plan::expected`].
+    pub(crate) fn expect(&mut self, shape: SelectAst) {
+        if !self.expected.contains(&shape) {
+            self.expected.push(shape);
+        }
+    }
+
+    /// Run `follow` after every round (it must be idempotent past its last stage).
+    pub(crate) fn follow(&mut self, follow: Follower) {
+        self.followers.push(follow);
+    }
+
+    /// Send one statement per shape (per `BIND_CHUNK` keys), then the rounds the followers ask for.
+    pub(crate) async fn run<E: Executor>(mut self, db: &E) -> Result<Fetched> {
+        let mut out: Vec<(SelectAst, Vec<crate::driver::Row>)> = Vec::new();
+        loop {
+            let mut sent = false;
+            // An entry of an expected shape waits while any other statement is pending.
+            let others = self
+                .entries
+                .iter()
+                .any(|entry| !entry.ran && !self.expected.contains(&entry.shape));
+            let held: Vec<bool> = self
+                .entries
+                .iter()
+                .map(|entry| others && self.expected.contains(&entry.shape))
+                .collect();
+            for (entry, held) in self.entries.iter_mut().zip(held) {
+                if entry.ran || held {
+                    continue;
+                }
+                entry.ran = true;
+                sent = true;
+                let mut rows = Vec::new();
+                let width = entry
+                    .keys
+                    .first()
+                    .map_or(1, |key| split_bind(key.clone()).len());
+                for chunk in entry.keys.chunks(chunk_of(width)) {
+                    let ast = (entry.build)(chunk);
+                    if !ast.is_empty_set() {
+                        let statement = crate::render::select(&ast, db.dialect())?;
+                        rows.extend(db.__fetch(statement).await?);
+                    }
+                }
+                out.push((entry.shape.clone(), rows));
+            }
+            if !sent {
+                break;
+            }
+            if self.followers.is_empty() {
+                if self.entries.iter().any(|entry| !entry.ran) {
+                    continue;
+                }
+                break;
+            }
+            let fetched = Fetched {
+                entries: std::mem::take(&mut out),
+            };
+            let before = self.entries.len();
+            let followers = std::mem::take(&mut self.followers);
+            for follower in &followers {
+                follower(&fetched, &mut self);
+            }
+            // A follower may ask for followers of its own (the third level of a nest): keep them.
+            let added = std::mem::take(&mut self.followers);
+            self.followers = followers;
+            self.followers.extend(added);
+            out = fetched.entries;
+            if self.entries.len() == before && !self.entries.iter().any(|entry| !entry.ran) {
+                break;
+            }
+        }
+        Ok(Fetched { entries: out })
+    }
+}
+
+/// The rows a [`Plan`] read, by statement shape.
+#[doc(hidden)]
+pub struct Fetched {
+    entries: Vec<(SelectAst, Vec<crate::driver::Row>)>,
+}
+
+impl Fetched {
+    /// Whether a statement of this shape has been sent.
+    pub(crate) fn has(&self, shape: &SelectAst) -> bool {
+        self.entries.iter().any(|(known, _)| known == shape)
+    }
+
+    pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
+        // The statement itself; only when none ran, the twin that reads the same rows with
+        // named columns (see `Plan::add`).
+        let exact = self.entries.iter().any(|(known, _)| known == shape);
+        self.entries
+            .iter()
+            .filter(move |(known, _)| {
+                if exact {
+                    known == shape
+                } else {
+                    star_twin(known, shape)
+                }
+            })
+            .flat_map(|(_, rows)| rows.iter())
+    }
+}
+
+/// A statement that reads `t.*` of its table (a middle stage of a through chain).
+fn is_star(shape: &SelectAst) -> bool {
+    matches!(shape.columns.as_slice(), [Node::TableStar(_)])
+}
+
+/// Two statements that differ only in the columns, one of them reading `t.*`.
+fn star_twin(a: &SelectAst, b: &SelectAst) -> bool {
+    if is_star(a) == is_star(b) {
+        return false;
+    }
+    // The shape of a plain read holds a placeholder key term (`col = 0`) a middle stage's does not.
+    let bare = |ast: &SelectAst| {
+        let mut ast = ast.clone();
+        ast.columns.clear();
+        ast.filter = ast.filter.take().and_then(|filter| {
+            Node::from_terms(
+                filter
+                    .terms()
+                    .into_iter()
+                    .filter(|term| {
+                        !matches!(
+                            term,
+                            Node::Binary(_, BinOp::Eq, right)
+                                if matches!(right.as_ref(), Node::Bind(Bind::I64(0)))
+                        )
+                    })
+                    .collect(),
+            )
+        });
+        ast
+    };
+    bare(a) == bare(b)
+}
+
+/// How many target rows a relation reaches from one source row.
+#[doc(hidden)]
+pub trait Cardinality: Send + Sync + 'static {
+    /// Whether the relation reaches at most one row from a source row.
+    const SINGLE: bool;
+    /// `T`, `Option<T>` or `Vec<T>`.
+    type Wrap<T: Clone + Debug + Send + Sync + 'static>: Clone + Debug + Send + Sync + 'static;
+    #[doc(hidden)]
+    fn collect<T: Clone + Debug + Send + Sync>(
+        items: Vec<T>,
+        model: &'static str,
+    ) -> Result<Self::Wrap<T>>;
+    /// What `record.related(rel)` answers: a [`Query`], or a [`ReadonlyQuery`](crate::ReadonlyQuery)
+    /// for a relation declared `readonly` (D219).
+    #[doc(hidden)]
+    type Rows<M: Model>;
+    #[doc(hidden)]
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M>;
+    /// [`Cardinality::Rows`] for the target of the relation `R`: the load list also carries the mark
+    /// of a relation declared `strict_loading` (D1345).
+    #[doc(hidden)]
+    type RowsIn<R: Relation<Card = Self>>;
+    #[doc(hidden)]
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R>
+    where
+        Self: Sized;
+    /// The load set `L` of rows read lazily through an owner, with the slot of the inverse `I` in
+    /// front when `I` reaches one row (the owner is in hand: Rails' `inverse_of`, D1913).
+    #[doc(hidden)]
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>>: LoadSet<I::Source>
+    where
+        Self: Sized;
+    #[doc(hidden)]
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> Self::LazySeed<I, L>
+    where
+        Self: Sized;
+    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`
+    /// (D1907): a collection's rows come back strict (Rails `Association#set_strict_loading`), a
+    /// single row's are as ever.
+    #[doc(hidden)]
+    type RowsInN<R: Relation<Card = Self>>;
+    #[doc(hidden)]
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R>
+    where
+        Self: Sized;
+    /// The wrapped form of exactly one item.
+    #[doc(hidden)]
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
+    /// The load set `N` of an `I` row's own relations, with the slot of the inverse `I`
+    /// in front when `I` reaches one row: the inverse of a `has_many` is a `belongs_to`
+    /// and is shared; a `has_many` inverse is not (Rails' `has_many_inversing`, D110).
+    #[doc(hidden)]
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>: LoadSet<I::Source>
+    where
+        Self: Sized;
+    /// The values of [`Cardinality::Seed`]: `owner` goes in the inverse slot.
+    #[doc(hidden)]
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        owner: &I::Target,
+        nested: N::Values,
+    ) -> <Self::Seed<I, N> as LoadSet<I::Source>>::Values
+    where
+        Self: Sized;
+}
+
+/// Exactly one row (`belongs_to` over a NOT NULL key).
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct One;
+/// At most one row (`has_one`, or `belongs_to` over a nullable key).
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct OptionalOne;
+/// Any number of rows (`has_many`).
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct Many;
+
+impl Cardinality for One {
+    const SINGLE: bool = true;
+    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query.with_loads(M::__default_loads())
+    }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> (Seeded<I>, L) {
+        (Seeded::lazy(owner), loads)
+    }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query, owner)
+    }
+    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
+        query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
+            <R::Target as Model>::__default_loads(),
+        ))
+    }
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
+        item
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        owner: &I::Target,
+        nested: N::Values,
+    ) -> (I::Target, N::Values) {
+        (owner.clone(), nested)
+    }
+    fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
+        items.into_iter().next().ok_or(Error::not_found(model))
+    }
+}
+
+impl Cardinality for OptionalOne {
+    const SINGLE: bool = true;
+    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query.with_loads(M::__default_loads())
+    }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> (Seeded<I>, L) {
+        (Seeded::lazy(owner), loads)
+    }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query, owner)
+    }
+    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
+        query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
+            <R::Target as Model>::__default_loads(),
+        ))
+    }
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
+        Some(item)
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        owner: &I::Target,
+        nested: N::Values,
+    ) -> (Option<I::Target>, N::Values) {
+        (Some(owner.clone()), nested)
+    }
+    fn collect<T: Clone + Debug + Send + Sync>(
+        items: Vec<T>,
+        _model: &'static str,
+    ) -> Result<Option<T>> {
+        Ok(items.into_iter().next())
+    }
+}
+
+/// A relation declared `readonly` (Rails `-> { readonly }`, D219): it reaches what `C` reaches,
+/// and every row it loads is a [`Readonly`](crate::Readonly) one. No inverse slot is seeded.
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct Frozen<C>(std::marker::PhantomData<fn() -> C>);
+
+impl<C: Cardinality> Cardinality for Frozen<C> {
+    const SINGLE: bool = C::SINGLE;
+    type Rows<M: Model> = crate::query::ReadonlyQuery<M>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query.readonly()
+    }
+    type RowsIn<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        _owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
+        query.readonly()
+    }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = L;
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        _owner: Option<&I::Target>,
+        loads: L,
+    ) -> L {
+        loads
+    }
+    type RowsInN<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        _owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        query.readonly()
+    }
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
+        C::single(crate::query::Readonly::new(item))
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        _owner: &I::Target,
+        nested: N::Values,
+    ) -> N::Values {
+        nested
+    }
+    fn collect<T: Clone + Debug + Send + Sync>(
+        items: Vec<T>,
+        model: &'static str,
+    ) -> Result<Self::Wrap<T>> {
+        C::collect(
+            items.into_iter().map(crate::query::Readonly::new).collect(),
+            model,
+        )
+    }
+}
+
+impl<C: SingleCard> SingleCard for Frozen<C> {}
+
+impl Cardinality for Many {
+    const SINGLE: bool = false;
+    type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query.with_loads(M::__default_loads())
+    }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = L;
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        _owner: Option<&I::Target>,
+        loads: L,
+    ) -> L {
+        loads
+    }
+    type RowsInN<R: Relation<Card = Self>> =
+        Query<R::Target, R::Target, (CollectionMark, LazyLoads<R>)>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        query.with_loads((
+            CollectionMark::default(),
+            <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
+        ))
+    }
+    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
+        query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
+            <R::Target as Model>::__default_loads(),
+        ))
+    }
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
+        vec![item]
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        _owner: &I::Target,
+        nested: N::Values,
+    ) -> N::Values {
+        nested
+    }
+    fn collect<T: Clone + Debug + Send + Sync>(
+        items: Vec<T>,
+        _model: &'static str,
+    ) -> Result<Vec<T>> {
+        Ok(items)
+    }
+}
+
+/// The decoder [`Hop::key`] holds for a relation whose key is `K` (EP, D248).
+#[doc(hidden)]
+pub fn decode_key<K: SqlType>(row: &crate::driver::Row, index: usize) -> Result<Option<Bind>> {
+    Ok(K::decode(row, index)?.map(|key| key.to_bind()))
+}
+
+/// One link of a relation: `to_table.to_col = from_table.from_col`, and when `extra` is
+/// set `extra.0.extra.1 = 'extra.2'` too (the type column of a polymorphic link, SPEC §5.5).
+#[doc(hidden)]
+#[derive(Clone, Debug)]
+pub struct Hop {
+    /// The table the link starts from.
+    pub from_table: &'static str,
+    /// The column read on it.
+    pub from_col: &'static str,
+    /// The table the link reaches.
+    pub to_table: &'static str,
+    /// The column compared on it.
+    pub to_col: &'static str,
+    /// `(table, type column, stored type)`.
+    pub extra: Option<(&'static str, &'static str, &'static str)>,
+    /// The relation's own scope on the rows this link reaches (SPEC §5.1, D101).
+    pub scope: HopScope,
+    /// The further `(from column, to column)` pairs of a composite link (D206): the link
+    /// compares `to_col = from_col` and each pair here, in key order. Empty for a link of one
+    /// column.
+    pub rest: &'static [(&'static str, &'static str)],
+    /// Reads this link's key (its `from_col` / `to_col`) from a row as a [`Bind`]; stamped from the
+    /// relation's key type (EP, D248), so a hop-by-hop preload decodes keys of tables it has no
+    /// model for.
+    pub key: Option<KeyFn>,
+}
+
+/// The typed scope of a relation (`scope = |q| q.filter(..).order_by(..)`): a condition on
+/// the rows the link reaches, the order they come in and `distinct`. It applies on preload,
+/// join, `related`, `exists`/`any`/`missing` and `dependent` (D101).
+#[doc(hidden)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HopScope {
+    /// The condition (`AND`ed into the join's `ON` or the statement's `WHERE`).
+    pub filter: Option<Node>,
+    /// The ordering of loaded rows; a join ignores it, as Rails does.
+    pub order: Vec<OrderAst>,
+    /// `SELECT DISTINCT` of loaded rows.
+    pub distinct: bool,
+    /// The scope calls `reorder`: its order replaces the one the link already had (a default
+    /// scope's), as Rails' `-> { reorder(..) }`.
+    pub reordering: bool,
+    /// A construct a relation scope cannot hold (a join, ..).
+    pub pending: Option<&'static str>,
+    /// `limit` of the rows the relation reaches from one owner (K1, D121): read through
+    /// `related` only.
+    pub limit: Option<u64>,
+    /// `offset`, as `limit`.
+    pub offset: Option<u64>,
+    /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
+    pub joins: Vec<crate::ast::JoinAst>,
+    /// Join text the scope adds (`-> { joins("LEFT OUTER JOIN ..") }`, D2226): written as given after the link.
+    pub raw_joins: Vec<String>,
+    /// `unscope(:order)` ran in the scope (HT, D202): the order of the links before this one
+    /// goes, as Rails' `-> { unscope(:order) }` on a `through` does.
+    pub unorders: bool,
+    /// The link is a `has_one`: a `through` chain that runs over it keeps the first row (in
+    /// the link's order) per owner before it takes the next step (Rails' `has_one` preloader).
+    pub first: bool,
+    /// `annotate` notes (D166): written on the statements that read the rows the link
+    /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
+    /// ignores them.
+    pub annotations: Vec<&'static str>,
+    /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
+    /// and `with_deleted` / `only_deleted` know which term to lift (D215).
+    pub soft: Option<&'static str>,
+    /// The terms the target's `default_scope` adds over its own `raw()` conditions: what
+    /// [`Deleted::Unscoped`] takes off the link.
+    pub unscopable: Vec<Node>,
+    /// The joins the target's `default_scope` adds (a scope that joins, D1337): what
+    /// [`Deleted::Unscoped`] takes off the link with the terms.
+    pub unscopable_joins: Vec<crate::ast::JoinAst>,
+    /// The terms of `filter` that come from the target's default scope: `related` writes them
+    /// before the owner's key, as Rails merges the association's scope over the target's own
+    /// (`target_scope.merge!(association_scope)`, D246).
+    pub lead: Option<Node>,
+    /// `GROUP BY` of a scope that groups (`-> { group(:title) }`, via `Grouped::records`): read
+    /// through `related` and a preload only; a join refuses it (see [`GROUPED_SCOPE`]).
+    pub group_by: Vec<Node>,
+    /// `HAVING` of that grouped scope.
+    pub having: Option<Node>,
+    /// The scope preloads (`-> { includes(:tagging) }`): planned once the link's rows are in.
+    pub loads: Option<ScopeLoads>,
+    /// Tables the scope names with `references` (`-> { references(:foo) }`, D2814): carried to the
+    /// relation the link reads (Rails `firm.association_with_references.references_values`).
+    pub references: Vec<String>,
+}
+
+/// What a relation scope preloads, erased: given the rows its link read, it plans the
+/// statements of the nested loads (Rails reads a scope's `includes` after the rows it scopes).
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct ScopeLoads {
+    /// The relations the scope preloads: two scopes with equal statements but other preloads
+    /// are other loaders (Rails' `LoaderQuery` compares the preload values).
+    pub tag: String,
+    plan: std::sync::Arc<dyn Fn(&[&crate::driver::Row], &mut Plan) + Send + Sync>,
+    models: std::sync::Arc<dyn Fn(&dyn std::any::Any, &mut Plan) + Send + Sync>,
+}
+
+impl std::fmt::Debug for ScopeLoads {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ScopeLoads({})", self.tag)
+    }
+}
+
+impl PartialEq for ScopeLoads {
+    fn eq(&self, other: &Self) -> bool {
+        self.tag == other.tag
+    }
+}
+
+impl ScopeLoads {
+    fn of<M: Model, L: LoadSet<M>>(loads: L, inverse: Option<&'static str>) -> Option<Self> {
+        // A declared `inverse_of` already holds the relation the scope preloads (Rails'
+        // automatic scope inversing seeds it from the rows that were read), so there is
+        // nothing left to load.
+        let names = loads.relation_names();
+        if loads.size() == 0 || inverse.is_some_and(|inverse| names.iter().all(|n| *n == inverse)) {
+            return None;
+        }
+        let tag = names.join(",");
+        let for_rows = loads.clone();
+        let for_models = loads;
+        Some(Self {
+            tag,
+            plan: std::sync::Arc::new(move |rows, plan| {
+                let models: Vec<M> = rows
+                    .iter()
+                    .filter_map(|row| M::__from_row(row, 0).ok())
+                    .collect();
+                if !models.is_empty() {
+                    for_rows.plan(&models, plan);
+                }
+            }),
+            models: std::sync::Arc::new(move |models, plan| {
+                if let Some(models) = models.downcast_ref::<Vec<M>>()
+                    && !models.is_empty()
+                {
+                    for_models.plan(models, plan);
+                }
+            }),
+        })
+    }
+}
+
+/// Why a join, `exists` or `with` refuses a relation scope that groups.
+pub(crate) const GROUPED_SCOPE: &str =
+    "a relation scope that groups (`group_by` / `having`) is read through `related` and preload only";
+
+/// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deleted {
+    /// Soft-deleted rows too: every soft link of the chain loses `deleted_at IS NULL`.
+    With,
+    /// Soft-deleted rows only: the target link reads `deleted_at IS NOT NULL`.
+    Only,
+    /// Without the target's `default_scope` (Rails `Target.unscoped { .. }`): the terms
+    /// the default scope added leave the target link; the single-table-inheritance `type IN (..)`
+    /// and the soft-delete term stay, as `Model::unscoped` keeps them (D116, D215).
+    Unscoped,
+}
+
+/// Apply `deleted` to the links of a chain (D215).
+pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
+    let Some(deleted) = deleted else { return };
+    let last = hops.len().saturating_sub(1);
+    if deleted == Deleted::Unscoped {
+        if let Some(hop) = hops.last_mut() {
+            for term in std::mem::take(&mut hop.scope.unscopable) {
+                hop.scope.filter = hop.scope.filter.take().and_then(|f| f.without_term(&term));
+            }
+            let joined = std::mem::take(&mut hop.scope.unscopable_joins);
+            hop.scope.joins.retain(|join| !joined.contains(join));
+        }
+        return;
+    }
+    for (at, hop) in hops.iter_mut().enumerate() {
+        let Some(column) = hop.scope.soft else {
+            continue;
+        };
+        let live = Node::IsNull(Box::new(Node::column(hop.to_table, column)));
+        if deleted == Deleted::Only && at != last {
+            continue;
+        }
+        hop.scope.filter = hop.scope.filter.take().and_then(|f| f.without_term(&live));
+        if deleted == Deleted::Only {
+            let marked = Node::IsNotNull(Box::new(Node::column(hop.to_table, column)));
+            hop.scope.filter = Some(match hop.scope.filter.take() {
+                Some(f) => f.and(marked),
+                None => marked,
+            });
+        }
+    }
+}
+
+/// Why a relation whose scope reads one owner (`limit`, `offset`, an instance scope) cannot be joined, preloaded or used in `exists` (K1, D121).
+#[doc(hidden)]
+pub const OWNER_ONLY: &str =
+    "a relation scope with limit, offset or an owner argument reads one owner: use `record.related(..)`";
+
+/// Why a write (`dependent`, a through or habtm writer) refuses a link whose scope joins another
+/// table: the write would drop the join and touch rows the read never reaches (D214).
+#[doc(hidden)]
+pub const WRITE_SCOPE_JOINS: &str =
+    "a write along a relation whose scope joins another table would drop the join: read the rows with `record.related(..)` and write them yourself";
+
+impl HopScope {
+    /// Whether the scope changes nothing.
+    pub fn is_empty(&self) -> bool {
+        self.filter.is_none()
+            && self.order.is_empty()
+            && !self.reordering
+            && !self.distinct
+            && self.pending.is_none()
+            && self.limit.is_none()
+            && self.offset.is_none()
+            && self.joins.is_empty()
+            && self.group_by.is_empty()
+            && self.having.is_none()
+    }
+
+    /// What the relation scope's `unscope` took off (Rails `unscope_values`) leaves the default
+    /// scope under it: every condition for `Clause::Where` (the owner key is the link's `ON`,
+    /// not a scope condition), the conditions on a column for `unscope(column)`.
+    fn unscope(
+        &mut self,
+        clauses: &[crate::ast::Clause],
+        columns: &[(&'static str, &'static str)],
+    ) {
+        if clauses.contains(&crate::ast::Clause::Where) {
+            self.filter = None;
+        }
+        for (table, column) in columns {
+            if let Some(filter) = self.filter.take() {
+                self.filter = filter.without_conditions_on(table, column);
+            }
+        }
+    }
+
+    /// The relation's own scope over the target's default scope (Rails `scope.merge!`): a
+    /// condition on a column the default scope also tests replaces it, so
+    /// `-> { where(skimmer: [true, false]) }` reads past `default_scope { where(skimmer: true) }`.
+    fn merge_over(&mut self, other: Self) {
+        self.merge_filter(other.filter.clone(), true);
+        self.merge_rest(other);
+    }
+
+    fn merge_filter(&mut self, other: Option<Node>, replace: bool) {
+        self.filter = match (self.filter.take(), other) {
+            (a, b) if replace => crate::query::merge_terms(a, b),
+            (Some(a), Some(b)) => Some(a.and(b)),
+            (a, b) => a.or(b),
+        };
+    }
+
+    fn merge_rest(&mut self, other: Self) {
+        if other.reordering {
+            self.order = other.order;
+            self.reordering = true;
+        } else {
+            self.order.extend(other.order);
+        }
+        self.distinct |= other.distinct;
+        self.pending = self.pending.or(other.pending);
+        self.loads = other.loads.or_else(|| self.loads.take());
+        self.limit = other.limit.or(self.limit);
+        self.offset = other.offset.or(self.offset);
+        self.joins.extend(other.joins);
+        for text in other.raw_joins {
+            if !self.raw_joins.contains(&text) {
+                self.raw_joins.push(text);
+            }
+        }
+        self.group_by.extend(other.group_by);
+        self.having = match (self.having.take(), other.having) {
+            (Some(a), Some(b)) => Some(a.and(b)),
+            (a, b) => a.or(b),
+        };
+        self.unorders |= other.unorders;
+        for note in other.annotations {
+            crate::ast::add_note(&mut self.annotations, note);
+        }
+        for name in other.references {
+            if !self.references.contains(&name) {
+                self.references.push(name);
+            }
+        }
+    }
+}
+
+/// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
+/// :comments, ->(developer) { where(..) }`, `has_many :ratings, through: :comments`): its
+/// condition on the middle table joins the read of `owner`'s target rows.
+#[doc(hidden)]
+#[must_use]
+pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::Source) -> Query<T> {
+    if !R::OWNER_SCOPED {
+        return query;
+    }
+    match R::owner_scope(Query::<R::Target>::raw(), owner)
+        .into_ast()
+        .filter
+    {
+        Some(node) => query.filter_node(node),
+        None => query,
+    }
+}
+
+/// The blank and the scoped select of an owner-scoped link (`None`: the link reads no owner).
+#[doc(hidden)]
+pub type LinkScope = Option<(SelectAst, SelectAst)>;
+
+/// What a `through` relation's owner-scoped link builds for `owner` (D448).
+#[doc(hidden)]
+pub fn link_scope_ast<L: Relation>(owner: &L::Source) -> LinkScope {
+    Some(crate::query::owner_scope_ast::<L>(owner))
+}
+
+/// Mark the last link of `hops` as readable from one owner only (an instance scope).
+#[doc(hidden)]
+pub fn owner_only_last(hops: &mut [Hop]) {
+    if let Some(last) = hops.last_mut() {
+        last.scope.pending = last.scope.pending.or(Some(OWNER_ONLY));
+    }
+}
+
+/// `limit` and `offset` of the scopes along `hops`, for a read of one
+/// owner's rows (`related`).
+pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    for hop in hops {
+        ast.limit = hop.scope.limit.or(ast.limit);
+        ast.offset = hop.scope.offset.or(ast.offset);
+    }
+}
+
+/// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
+#[doc(hidden)]
+pub fn scope_last<M: Model, S, L: LoadSet<M>>(
+    hops: &mut [Hop],
+    f: fn(Query<M>) -> Query<M, S, L>,
+    inverse: Option<&'static str>,
+) {
+    // The default scope is already on the link (`default_hop_scope`).
+    let (ast, loads) = f(Query::<M>::raw()).into_ast_and_loads();
+    let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
+    let mut scope = hop_scope_of(ast);
+    scope.loads = ScopeLoads::of::<M, L>(loads, inverse);
+    // `unscope(:order)` drops the order of the links before this one (HT, D202).
+    scope.unorders = clauses.contains(&crate::ast::Clause::Order);
+    if let Some(last) = hops.last_mut() {
+        // An `unscope` inside the scope acts on the default scope under it (Rails'
+        // `Merger` applies the scope's `unscope_values` first, D201).
+        last.scope.unscope(&clauses, &columns);
+        last.scope.merge_over(scope);
+    }
+}
+
+/// Give the first link of `hops` that reaches `M`'s table the scope `f` builds on a fresh query
+/// of `M` (a `scope_on` on a `through` relation: the condition sits on an intermediate link).
+#[doc(hidden)]
+pub fn scope_link<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
+    let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
+    let link = hops
+        .iter_mut()
+        .find(|hop| hop.to_table == M::TABLE)
+        .expect("`scope_on` names a model no link of the relation reaches");
+    link.scope.merge_over(scope);
+}
+
+/// Take the terms `M`'s `default_scope` adds off a select (`Target.unscoped { .. }`).
+pub(crate) fn lift_default_scope<M: Model>(ast: &mut SelectAst) {
+    let scope = default_hop_scope::<M>();
+    for term in scope.unscopable {
+        ast.filter = ast.filter.take().and_then(|f| f.without_term(&term));
+    }
+    ast.joins
+        .retain(|join| !scope.unscopable_joins.contains(join));
+}
+
+/// The default scope of `M` as the scope of the link that reaches it (D109): every
+/// consumer of a relation (preload, join, `related`, `exists`, `dependent`) reads it.
+#[doc(hidden)]
+#[must_use]
+pub fn default_hop_scope<M: Model>() -> HopScope {
+    // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
+    // reads the same condition in a preload, a join and a through hop (D126).
+    let mut scope = if M::SCOPED {
+        let mut scope = hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast());
+        let base = Query::<M>::raw()
+            .into_ast()
+            .filter
+            .map(Node::terms)
+            .unwrap_or_default();
+        scope.unscopable = scope
+            .filter
+            .clone()
+            .map(Node::terms)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|term| !base.contains(term))
+            .collect();
+        scope.unscopable_joins = scope.joins.clone();
+        scope
+    } else if M::STI || M::SOFT_DELETE.is_some() {
+        hop_scope_of(Query::<M>::raw().into_ast())
+    } else {
+        HopScope::default()
+    };
+    scope.soft = M::SOFT_DELETE;
+    if M::SCOPED {
+        // The terms the scope function added over the bare model (its STI and soft-delete terms
+        // are the model's, not the scope's).
+        let base = Query::<M>::raw()
+            .into_ast()
+            .filter
+            .map(Node::terms)
+            .unwrap_or_default();
+        scope.lead = Node::from_terms(
+            scope
+                .filter
+                .clone()
+                .map(Node::terms)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|term| !base.contains(term))
+                .collect(),
+        );
+    }
+    scope
+}
+
+fn hop_scope_of(ast: SelectAst) -> HopScope {
+    let owner_shaped = ast.limit.is_some() || ast.offset.is_some();
+    let pending = ast.pending.or_else(|| {
+        (ast.lock.is_some()
+            || !ast.set_ops.is_empty()
+            || !ast.ctes.is_empty()
+            || ast.from.is_some())
+        .then_some("a relation scope may filter, order, use distinct, limit, offset and joins only")
+    });
+    HopScope {
+        filter: ast.filter,
+        order: ast.order,
+        reordering: ast.reordering,
+        distinct: ast.distinct,
+        pending: pending.or(owner_shaped.then_some(OWNER_ONLY)),
+        limit: ast.limit,
+        offset: ast.offset,
+        joins: ast.joins,
+        raw_joins: ast.raw_joins,
+        unorders: false,
+        first: false,
+        annotations: ast.annotations,
+        soft: None,
+        unscopable: Vec::new(),
+        unscopable_joins: Vec::new(),
+        lead: None,
+        group_by: ast.group_by,
+        having: ast.having,
+        loads: None,
+        references: ast.references,
+    }
+}
+
+/// Marks the last link of `hops` as a `has_one`'s (see [`HopScope::first`]).
+#[doc(hidden)]
+pub fn first_last(hops: &mut [Hop]) {
+    if let Some(hop) = hops.last_mut() {
+        hop.scope.first = true;
+    }
+}
+
+/// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
+pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    let mut ordered = true;
+    for (at, hop) in hops.iter().enumerate().rev() {
+        if ordered {
+            ast.order.extend(hop.scope.order.iter().cloned());
+        }
+        // Rails' `add_constraints` takes `distinct` from the chain's head (the relation's own
+        // scope) only; a link before it contributes where, order, joins and includes.
+        if at + 1 == hops.len() {
+            ast.distinct |= hop.scope.distinct;
+            for name in &hop.scope.references {
+                if !ast.references.contains(name) {
+                    ast.references.push(name.clone());
+                }
+            }
+        }
+        ast.group_by.extend(hop.scope.group_by.iter().cloned());
+        if let Some(having) = &hop.scope.having {
+            ast.having = Some(match ast.having.take() {
+                Some(h) => h.and(having.clone()),
+                None => having.clone(),
+            });
+        }
+        for text in &hop.scope.raw_joins {
+            if !ast.raw_joins.contains(text) {
+                ast.raw_joins.push(text.clone());
+            }
+        }
+        for note in &hop.scope.annotations {
+            ast.annotate(note);
+        }
+        // `unscope(:order)` in this link's scope drops the order of the links before it (HT, D202).
+        ordered &= !hop.scope.unorders;
+    }
+}
+
+impl PartialEq for Hop {
+    fn eq(&self, other: &Self) -> bool {
+        let same_key = match (self.key, other.key) {
+            (Some(a), Some(b)) => std::ptr::fn_addr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        self.from_table == other.from_table
+            && self.from_col == other.from_col
+            && self.to_table == other.to_table
+            && self.to_col == other.to_col
+            && self.extra == other.extra
+            && self.scope == other.scope
+            && self.rest == other.rest
+            && same_key
+    }
+}
+
+impl Hop {
+    /// Whether the link compares more than one column pair (D206).
+    pub(crate) fn is_composite(&self) -> bool {
+        !self.rest.is_empty()
+    }
+
+    /// The columns read on the `from` side, in key order.
+    pub(crate) fn source_cols(&self) -> Vec<&'static str> {
+        std::iter::once(self.from_col)
+            .chain(self.rest.iter().map(|(f, _)| *f))
+            .collect()
+    }
+
+    /// The columns compared on the `to` side, in key order.
+    pub(crate) fn to_cols(&self) -> Vec<&'static str> {
+        std::iter::once(self.to_col)
+            .chain(self.rest.iter().map(|(_, t)| *t))
+            .collect()
+    }
+
+    /// The `from` columns of `table` as one expression: the column, or the row `(a, b)`.
+    pub(crate) fn source_node(&self, table: &'static str) -> Node {
+        cols_node(table, &self.source_cols())
+    }
+
+    /// The `to` columns of `table` as one expression.
+    pub(crate) fn to_node(&self, table: &'static str) -> Node {
+        cols_node(table, &self.to_cols())
+    }
+
+    /// `(to column, value)` for each component of `key` (a bound key, a row when composite).
+    pub(crate) fn to_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
+        self.to_cols().into_iter().zip(split_bind(key)).collect()
+    }
+
+    /// `(from column, value)` for each component of `key`.
+    pub(crate) fn source_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
+        self.source_cols()
+            .into_iter()
+            .zip(split_bind(key))
+            .collect()
+    }
+
+    /// `to_table.to_col = key` (`AND` over the components of a composite key).
+    pub(crate) fn to_eq(&self, table: &'static str, key: Bind) -> Node {
+        eq_sets(table, self.to_sets(key))
+    }
+
+    /// `from_table.from_col = key`.
+    pub(crate) fn source_eq(&self, table: &'static str, key: Bind) -> Node {
+        eq_sets(table, self.source_sets(key))
+    }
+
+    /// The `ON` condition joining `to_table` to `from_table`, target column first as Rails
+    /// writes it.
+    pub(crate) fn on(&self) -> Node {
+        let on = self.on_as(self.from_table, self.to_table);
+        match &self.scope.filter {
+            Some(filter) => on.and(filter.clone()),
+            None => on,
+        }
+    }
+}
+
+impl Hop {
+    /// As [`Hop::on`], with the tables read under other names: `from` for the source side,
+    /// `to` for the target side (an alias, D79).
+    pub(crate) fn on_as(&self, from: &'static str, to: &'static str) -> Node {
+        let mut on = link_eq(self, from, to);
+        if let Some((table, column, stored)) = self.extra {
+            let holder = if table == self.to_table { to } else { from };
+            on = if table == self.to_table {
+                extra_node((holder, column, stored)).and(on)
+            } else {
+                on.and(extra_node((holder, column, stored)))
+            };
+        }
+        on
+    }
+}
+
+/// `columns` of `table` as one expression: the column, or the row `(a, b)`.
+fn cols_node(table: &'static str, columns: &[&'static str]) -> Node {
+    match columns {
+        [one] => Node::column(table, one),
+        many => Node::Row(many.iter().map(|c| Node::column(table, c)).collect()),
+    }
+}
+
+/// The components of a bound key: a row's items, or the bind itself.
+pub(crate) fn split_bind(key: Bind) -> Vec<Bind> {
+    match key {
+        Bind::Row(items) => items,
+        one => vec![one],
+    }
+}
+
+/// `table.column = bind` for each pair, `AND`ed (Rails' text for a composite key).
+fn eq_sets(table: &'static str, sets: Vec<(&'static str, Bind)>) -> Node {
+    sets.into_iter()
+        .map(|(c, b)| match b {
+            Bind::Null(_) => Node::IsNull(Box::new(Node::column(table, c))),
+            b => Node::column(table, c).binary(BinOp::Eq, Node::Bind(b)),
+        })
+        .reduce(Node::and)
+        .unwrap_or(Node::Bind(Bind::Bool(true)))
+}
+
+/// `to.to_col = from.from_col` for every column pair of the link, `AND`ed in key order.
+fn link_eq(hop: &Hop, from: &'static str, to: &'static str) -> Node {
+    std::iter::once((hop.from_col, hop.to_col))
+        .chain(hop.rest.iter().copied())
+        .map(|(f, t)| Node::column(to, t).binary(BinOp::Eq, Node::column(from, f)))
+        .reduce(Node::and)
+        .unwrap_or(Node::Bind(Bind::Bool(true)))
+}
+
+/// `a OR b OR ..` as a balanced tree: SQLite refuses an expression nested deeper than 1000, and
+/// a left-deep chain of thousands of keys is that deep (and recurses that deep in the renderer).
+pub(crate) fn balanced_or(mut terms: Vec<Node>) -> Node {
+    if terms.is_empty() {
+        return Node::Bind(Bind::Bool(false));
+    }
+    while terms.len() > 1 {
+        let mut next = Vec::with_capacity(terms.len().div_ceil(2));
+        let mut it = terms.into_iter();
+        while let Some(left) = it.next() {
+            next.push(match it.next() {
+                Some(right) => left.binary(BinOp::Or, right),
+                None => left,
+            });
+        }
+        terms = next;
+    }
+    terms.remove(0)
+}
+
+/// `first IN (keys)`; for a composite `first` (a row) `(a = ? AND b = ?) OR (..)`, the text
+/// Rails writes for a composite key.
+pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
+    match first {
+        Node::Row(columns) => balanced_or(
+            keys.map(|key| {
+                columns
+                    .iter()
+                    .cloned()
+                    .zip(split_bind(key))
+                    .map(|(c, b)| match b {
+                        // A nullable key component holding NULL is `IS NULL` (D251).
+                        Bind::Null(_) => Node::IsNull(Box::new(c)),
+                        b => c.binary(BinOp::Eq, Node::Bind(b)),
+                    })
+                    .reduce(Node::and)
+                    .unwrap_or(Node::Bind(Bind::Bool(true)))
+            })
+            .collect(),
+        ),
+        one => Node::In {
+            expr: Box::new(one),
+            list: keys.map(Node::Bind).collect(),
+            negated: false,
+        },
+    }
+}
+
+/// `first = key`; for a composite `first` (a row) `a = ? AND b = ?`.
+pub(crate) fn eq_key(first: Node, key: Bind) -> Node {
+    match first {
+        Node::Row(_) => in_keys(first, std::iter::once(key)),
+        one => one.binary(BinOp::Eq, Node::Bind(key)),
+    }
+}
+
+/// `left = right`; for two rows `a = x AND b = y` (the text Rails writes).
+pub(crate) fn eq_nodes(left: Node, right: Node) -> Node {
+    match (left, right) {
+        (Node::Row(l), Node::Row(r)) => l
+            .into_iter()
+            .zip(r)
+            .map(|(l, r)| l.binary(BinOp::Eq, r))
+            .reduce(Node::and)
+            .unwrap_or(Node::Bind(Bind::Bool(true))),
+        (l, r) => l.binary(BinOp::Eq, r),
+    }
+}
+
+/// The select columns an expression stands for: a row's columns, or the column.
+pub(crate) fn flat_columns(node: Node) -> Vec<Node> {
+    match node {
+        Node::Row(items) => items,
+        one => vec![one],
+    }
+}
+
+fn extra_node((table, column, stored): (&'static str, &'static str, &'static str)) -> Node {
+    Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())))
+}
+
+/// The `JOIN`s that reach the target of a relation from its source, in order.
+/// The deprecated associations using `relation` reaches: itself, when declared
+/// `deprecated`, with `context`, and the ones its `through` chain passes over.
+#[doc(hidden)]
+#[must_use]
+pub fn uses_of<R: Relation>(
+    _relation: R,
+    context: crate::ast::UseContext,
+) -> Vec<crate::ast::AssociationUse> {
+    uses_of_type::<R>(context)
+}
+
+/// [`uses_of`] with the relation named by its type.
+#[doc(hidden)]
+pub fn uses_of_type<R: Relation>(
+    context: crate::ast::UseContext,
+) -> Vec<crate::ast::AssociationUse> {
+    let mut uses = Vec::new();
+    own_use::<R>(&mut uses, context);
+    uses.extend(R::nested_uses(None));
+    uses
+}
+
+/// [`uses_of`] for a hop of a `through` chain: what it reports carries the context of
+/// the outermost `through` association.
+#[doc(hidden)]
+#[must_use]
+pub fn uses_inside<R: Relation>(
+    _relation: R,
+    outer: crate::ast::UseContext,
+) -> Vec<crate::ast::AssociationUse> {
+    let mut uses = Vec::new();
+    own_use::<R>(&mut uses, outer);
+    uses.extend(R::nested_uses(Some(outer)));
+    uses
+}
+
+fn own_use<R: Relation>(
+    uses: &mut Vec<crate::ast::AssociationUse>,
+    context: crate::ast::UseContext,
+) {
+    if R::DEPRECATED {
+        uses.push(crate::ast::AssociationUse {
+            model: <R::Source as Model>::NAME,
+            association: R::NAME,
+            context,
+        });
+    }
+}
+
+pub(crate) fn push_forward_joins<R: Relation>(
+    ast: &mut SelectAst,
+    left: bool,
+    alias_target: bool,
+    deleted: Option<Deleted>,
+    from: Option<&'static str>,
+    target_alias: Option<&'static str>,
+) -> &'static str {
+    ast.reports
+        .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
+    // A table the chain reaches again (the source table, or one a join already brought in)
+    // is read under an alias, one per extra visit (`through-alias`). The target is the
+    // table typed columns name, so it keeps its own name.
+    let mut hops = R::hops();
+    apply_deleted(&mut hops, deleted);
+    // The relation is already joined (Rails' JoinDependency merges `joins(:posts)` and
+    // `left_outer_joins(:posts)` into one join, and the inner one wins): every link is a join
+    // of the query with the same table and condition, read under whatever name it has (an
+    // alias an earlier call chose included). An eager load reads the target's columns by its
+    // own name, so it reuses only an unaliased join.
+    // A through chain whose first links an earlier call already joined shares them (Rails'
+    // JoinDependency merges the tree): only the links after that prefix are joined. Only a chain
+    // whose links carry scope joins shares a prefix: two unrelated relations over one table keep
+    // their own joins, which D190's table-name collisions rely on (D214).
+    let mut skip = 0;
+    let mut resume = from.unwrap_or_else(|| hops.first().map_or(ast.table, |hop| hop.from_table));
+    {
+        let mut from_name = resume;
+        let mut found: Vec<usize> = Vec::new();
+        for hop in &hops {
+            let at = ast.joins.iter().position(|j| {
+                j.table == hop.to_table
+                    && (alias_target || j.alias.is_none())
+                    && hop_join_on(hop, from_name, j.alias.unwrap_or(j.table))
+                        .is_some_and(|on| on == j.on)
+            });
+            let Some(at) = at else {
+                break;
+            };
+            found.push(at);
+            from_name = ast.joins[at].alias.unwrap_or(ast.joins[at].table);
+        }
+        // A partial prefix is shared only where the link carries a scope that joins (the tree
+        // merge of `general_posts` and `general_categorizations`): two unrelated relations
+        // that happen to start with the same table read it twice, under an alias (D190).
+        let shared = found.len() == hops.len()
+            || found
+                .iter()
+                .zip(&hops)
+                .all(|(_, hop)| !hop.scope.joins.is_empty());
+        if !hops.is_empty() && !found.is_empty() && shared {
+            if !left {
+                for &at in &found {
+                    ast.joins[at].left = false;
+                }
+            }
+            if found.len() == hops.len() {
+                return ast.joins[found[found.len() - 1]]
+                    .alias
+                    .unwrap_or(hops[hops.len() - 1].to_table);
+            }
+            skip = found.len();
+            resume = from_name;
+        }
+    }
+    let mut used: Vec<&'static str> = vec![ast.table];
+    // The name the query reads its own table under (`from_alias`) is taken too.
+    used.extend(ast.alias);
+    used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+    // The target keeps its own name; going back from it, a link's table that is taken by the
+    // source, an earlier join or a later link is read under an alias, as Rails aliases the
+    // `through` tables (`member_details_members_join`).
+    let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
+    let mut target_taken = names.last().is_some_and(|last| used.contains(last));
+    // A join (not the source table) already reads the target's table: `join` and `left_join`
+    // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
+    // The source table cannot be aliased (typed columns name it), nor can an eager load's.
+    // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
+    // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
+    // A plain `join` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
+    // (`posts_comments`): its columns are the root's, which is how Rails reads the name, and
+    // `join_alias` is the typed way to filter on the aliased read.
+    if target_taken
+        && (alias_target || target_alias.is_some())
+        && (alias_target
+            || target_alias.is_some()
+            || names.last().is_some_and(|last| *last != ast.table))
+    {
+        if let Some(at) = names.len().checked_sub(1) {
+            // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
+            // (`children_categories`), counted `_2`, `_3` when taken (`relation.rb` JoinDependency).
+            names[at] = target_alias.unwrap_or_else(|| {
+                rails_alias(
+                    &format!("{}_{}", plural_name::<R>(), hops[0].from_table),
+                    &used,
+                )
+            });
+        }
+        target_taken = false;
+    }
+    if let Some(last) = names.last() {
+        used.push(last);
+    }
+    for at in (skip..hops.len().saturating_sub(1)).rev() {
+        if used.contains(&hops[at].to_table) {
+            // An eager load names a chain link as Rails does, `<table>_<parent>_join`
+            // (`developers_projects_projects_join`); the other joins keep `table_n`.
+            names[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
+                chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
+            } else {
+                fresh_alias(hops[at].to_table, &used)
+            };
+        }
+        used.push(names[at]);
+    }
+    let mut from_name = resume;
+    if target_taken {
+        // The target is the table the query reads (or one it already joined) and cannot be
+        // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
+        ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
+    }
+    for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
+        if !hop.scope.group_by.is_empty() || hop.scope.having.is_some() {
+            ast.pending = Some(GROUPED_SCOPE);
+        }
+        if let Some(why) = hop.scope.pending {
+            ast.pending = Some(why);
+        }
+        // A scope that joins (D214): Rails keeps the conditions on the link's own table in its
+        // `ON`, then reads the scope's joins, and the conditions on their tables go to the `ON`
+        // of the last of them.
+        let (on, tail) = if hop.scope.joins.is_empty() && hop.scope.raw_joins.is_empty() {
+            (None, None)
+        } else {
+            scope_join_on(hop, from_name, name)
+        };
+        // Join text the scope adds (D2226) follows the link; the conditions that are not on the
+        // link's own table go to the statement's `WHERE`, where Rails reads them.
+        let tail = if hop.scope.raw_joins.is_empty() {
+            tail
+        } else {
+            for text in &hop.scope.raw_joins {
+                if !ast.raw_joins.contains(text) {
+                    ast.raw_joins.push(text.clone());
+                }
+            }
+            if let Some(extra) = tail {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(f) => f.and(extra),
+                    None => extra,
+                });
+            }
+            None
+        };
+        let on = on
+            .or_else(|| on_named(hop, from_name, name))
+            .unwrap_or_else(|| {
+                ast.pending = Some(ALIASED_SCOPE);
+                hop.on_as(from_name, name)
+            });
+        ast.joins.push(JoinAst {
+            lateral: false,
+            source: None,
+            left,
+            full: false,
+            right: false,
+            assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
+            table: hop.to_table,
+            alias: (name != hop.to_table).then_some(name),
+            on,
+        });
+        if !hop.scope.joins.is_empty() {
+            let from = ast.joins.len();
+            let mut taken: Vec<&'static str> = vec![ast.table];
+            taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+            if let Some(why) = scope_mixed_term(hop) {
+                ast.pending = Some(why);
+            }
+            match scope_joins_of(hop, &mut taken, hop_at + 1 < hops.len()) {
+                Ok(joins) => ast.joins.extend(joins),
+                Err(why) => ast.pending = Some(why),
+            }
+            if let (Some(tail), Some(last)) = (tail, ast.joins[from..].last_mut()) {
+                last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
+            }
+        }
+        from_name = name;
+    }
+    from_name
+}
+
+/// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
+/// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
+fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
+    if !hop.scope.joins.is_empty()
+        && let (Some(on), _) = scope_join_on(hop, from, name)
+    {
+        return Some(on);
+    }
+    on_named(hop, from, name)
+}
+
+/// The `ON` of a link read under `name`: its key and its whole scope condition (no scope joins).
+fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
+    if name == hop.to_table && from == hop.from_table {
+        return Some(hop.on());
+    }
+    let mut on = hop.on_as(from, name);
+    if let Some(filter) = &hop.scope.filter {
+        on = on.and(filter.retable(hop.to_table, name)?);
+    }
+    Some(on)
+}
+
+/// The `ON` of a link whose scope joins (D214), and the conditions of the scope that name other
+/// tables than the link's target: the first is `key AND <own conditions>`, the second goes to the
+/// `ON` of the scope's last join. `(None, None)` when the link is read under an alias.
+fn scope_join_on(
+    hop: &Hop,
+    from: &'static str,
+    name: &'static str,
+) -> (Option<Node>, Option<Node>) {
+    if name != hop.to_table || from != hop.from_table {
+        return (None, None);
+    }
+    let mut on = hop.on_as(from, name);
+    let mut others: Option<Node> = None;
+    if let Some(filter) = &hop.scope.filter {
+        for term in filter.clone().terms() {
+            // Rails' `JoinAssociation` asks the term's first attribute: a term on the link's
+            // table stays in its `ON`; one on another table, a mix that starts there, and a
+            // term with no attribute at all (a constant, raw SQL) go to the scope's last join.
+            let own = matches!(
+                term.columns_of().first(),
+                Some(Node::Column { table, .. }) if *table == hop.to_table
+            );
+            if own {
+                on = on.and(term);
+            } else {
+                others = Some(match others {
+                    Some(o) => o.and(term),
+                    None => term,
+                });
+            }
+        }
+    }
+    (Some(on), others)
+}
+
+/// The joins `hop`'s scope adds, each read under a name `taken` does not hold. A table the
+/// statement already reads is joined under Rails' alias (`alias_tracker.rb`): the second read is
+/// `<plural association name>_<link table>` (`posts_comments`), the third `..._2`, the fourth
+/// `..._3`, cut to 63 bytes; a link in the middle of a `through` chain adds `_join` to the base. The scope's conditions keep naming the table, as Rails leaves them,
+/// and the join's own `ON` follows the alias. `Err` when the join cannot be rewritten (D214).
+fn scope_joins_of(
+    hop: &Hop,
+    taken: &mut Vec<&'static str>,
+    intermediate: bool,
+) -> std::result::Result<Vec<JoinAst>, &'static str> {
+    let mut out = Vec::new();
+    for join in &hop.scope.joins {
+        let mut join = join.clone();
+        let name = join.alias.unwrap_or(join.table);
+        if taken.contains(&name) {
+            let mut base = format!("{}_{}", join.assoc.unwrap_or(join.table), hop.to_table);
+            if intermediate {
+                // A link in the middle of a `through` chain is a join (`join_dependency.rb`).
+                base.push_str("_join");
+            }
+            let alias = rails_alias(&base, taken);
+            join.on = join.on.retable(name, alias).ok_or(SCOPE_JOIN_TAKEN)?;
+            join.alias = Some(alias);
+        }
+        taken.push(join.alias.unwrap_or(join.table));
+        out.push(join);
+    }
+    Ok(out)
+}
+
+/// The `ON` of `hop` read from `from` into `to`, an alias the caller chose, and the joins its scope
+/// adds after it (D214). Conditions on the link's own table stay in its `ON` under the alias; the
+/// others go to the `ON` of the scope's last join, as in an unaliased link. `Err` names what the
+/// statement cannot spell.
+pub(crate) fn aliased_link(
+    hop: &Hop,
+    from: &'static str,
+    to: &'static str,
+    taken: &mut Vec<&'static str>,
+) -> std::result::Result<(Node, Vec<JoinAst>), &'static str> {
+    const UNREWRITTEN: &str = "an aliased join along a relation whose scope this does not rewrite";
+    let mut on = hop.on_as(from, to);
+    let mut tail: Option<Node> = None;
+    if let Some(filter) = &hop.scope.filter {
+        for term in filter.clone().terms() {
+            let own = hop.scope.joins.is_empty()
+                || matches!(
+                    term.columns_of().first(),
+                    Some(Node::Column { table, .. }) if *table == hop.to_table
+                );
+            let term = term.retable(hop.to_table, to).ok_or(UNREWRITTEN)?;
+            if own {
+                on = on.and(term);
+            } else {
+                tail = Some(match tail {
+                    Some(t) => t.and(term),
+                    None => term,
+                });
+            }
+        }
+    }
+    taken.push(to);
+    if let Some(why) = scope_mixed_term(hop) {
+        return Err(why);
+    }
+    let mut joins = scope_joins_of(hop, taken, false)?;
+    for join in &mut joins {
+        // The scope's own joins reach from the link's table, which is now read as `to`.
+        join.on = join.on.retable(hop.to_table, to).ok_or(UNREWRITTEN)?;
+    }
+    if let (Some(tail), Some(last)) = (tail, joins.last_mut()) {
+        last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
+    }
+    Ok((on, joins))
+}
+
+/// Why a scope whose condition on the link's own table also names a table the scope joins cannot
+/// be placed: Rails keeps it in the link's `ON`, which comes before that join.
+const MIXED_SCOPE_TERM: &str =
+    "a relation scope condition that names both the link's table and a table the scope joins";
+
+/// A scope term whose first column is on the link's own table (so it stays in the link's `ON`)
+/// but that also names a table the scope joins, which the link's `ON` cannot see yet.
+fn scope_mixed_term(hop: &Hop) -> Option<&'static str> {
+    let filter = hop.scope.filter.as_ref()?;
+    let joined: Vec<&str> = hop
+        .scope
+        .joins
+        .iter()
+        .map(|j| j.alias.unwrap_or(j.table))
+        .collect();
+    filter
+        .clone()
+        .terms()
+        .into_iter()
+        .any(|term| {
+            let columns = term.columns_of();
+            matches!(columns.first(), Some(Node::Column { table, .. }) if *table == hop.to_table)
+                && columns
+                    .iter()
+                    .any(|c| matches!(c, Node::Column { table, .. } if joined.contains(table)))
+        })
+        .then_some(MIXED_SCOPE_TERM)
+}
+
+/// The longest alias Postgres accepts (`table_alias_length`, 63). SQLite takes 64 (Rails'
+/// `max_identifier_length`), but an eager load's joins are named when the query is built, before
+/// any database is known, so one spelling serves both: the two differ only for an alias of
+/// exactly 64 bytes or more (GAPS-PP `alias-length-sqlite`).
+const ALIAS_LENGTH: usize = 63;
+
+/// Rails' `AliasTracker#aliased_table_for` name for a table read again: `base` cut to the alias
+/// length the first time, then `<base cut to length - 2>_<count>` from the second.
+fn rails_alias(base: &str, taken: &[&'static str]) -> &'static str {
+    // Cut at a byte count, back to a character boundary, as Postgres does with an identifier.
+    let cut = |text: &str, len: usize| {
+        let mut end = len.min(text.len());
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text[..end].replace('.', "_")
+    };
+    let first = cut(base, ALIAS_LENGTH);
+    if !taken.contains(&first.as_str()) {
+        return intern(first);
+    }
+    let mut count = 2;
+    loop {
+        let candidate = format!("{}_{count}", cut(base, ALIAS_LENGTH - 2));
+        if !taken.contains(&candidate.as_str()) {
+            return intern(candidate);
+        }
+        count += 1;
+    }
+}
+
+/// The name Rails gives a `through` / habtm chain link whose table is taken
+/// (`join_dependency.rb`'s `table_alias_for(reflection, parent, true)`): `<table>_<parent>_join`,
+/// the parent being the table the whole link starts from.
+fn chain_link_alias(table: &str, parent: &str, taken: &[&'static str]) -> &'static str {
+    rails_alias(&format!("{table}_{parent}_join"), taken)
+}
+
+/// Rails' `reflection.plural_name` of `R`: a collection's name is plural already, a singular
+/// relation's is pluralized.
+pub(crate) fn plural_name<R: Relation>() -> &'static str {
+    // `name.to_s.pluralize` for every kind (`reflection.rb`): a name that is plural already
+    // stays, `following` becomes `followings`.
+    intern(crate::error::pluralize(R::NAME))
+}
+
+/// A table a relation scope joins that the statement already reads (Rails aliases it; a typed
+/// scope names its tables, so it is refused, D214).
+const SCOPE_JOIN_TAKEN: &str = "a relation scope joins a table the statement already reads";
+
+/// A link whose condition names a table the chain reads under an alias cannot be spelled.
+const ALIASED_SCOPE: &str =
+    "a relation scope on a table that a `through` chain reads twice needs an alias";
+
+/// `table` under a name `used` does not hold: `table_1`, `table_2`, ...
+fn fresh_alias(table: &'static str, used: &[&'static str]) -> &'static str {
+    let mut n = 1;
+    let name = loop {
+        let candidate = format!("{table}_{n}");
+        if !used.contains(&candidate.as_str()) {
+            break candidate;
+        }
+        n += 1;
+    };
+    intern(name)
+}
+
+/// A name that lives as long as the program, one copy per spelling.
+fn intern(name: String) -> &'static str {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(existing) = names.get(name.as_str()) {
+        return existing;
+    }
+    let leaked: &'static str = Box::leak(name.into_boxed_str());
+    names.insert(leaked);
+    leaked
+}
+
+/// The links of `hops` as a `disable_joins` read (DJ, D231): each link's table, the columns it is
+/// found by and the columns the next link reads, with the type tests and the scope of its own.
+pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJoins {
+    let last = hops.len().saturating_sub(1);
+    let mut links = Vec::with_capacity(hops.len());
+    for (at, hop) in hops.iter().enumerate() {
+        let mut filter: Option<Node> = None;
+        let mut and = |node: Node| {
+            filter = Some(match filter.take() {
+                Some(f) => f.and(node),
+                None => node,
+            });
+        };
+        // A polymorphic link tests the type column of the table it holds: the reached table
+        // here, the table it starts from in the statement of the link before.
+        if let Some(extra) = hop.extra
+            && extra.0 == hop.to_table
+        {
+            and(extra_node(extra));
+        }
+        if let Some(next) = hops.get(at + 1)
+            && let Some(extra) = next.extra
+            && extra.0 != next.to_table
+        {
+            and(extra_node(extra));
+        }
+        if let Some(scope) = &hop.scope.filter {
+            and(scope.clone());
+        }
+        links.push(crate::ast::DisabledLink {
+            table: hop.to_table,
+            key_cols: hop.to_cols(),
+            next_cols: hops.get(at + 1).map(Hop::source_cols).unwrap_or_default(),
+            filter,
+            order: hop.scope.order.clone(),
+            distinct: hop.scope.distinct,
+        });
+    }
+    let memory_order =
+        last >= 1 && !hops[last - 1].scope.order.is_empty() && hops[last].scope.order.is_empty();
+    crate::ast::DisabledJoins {
+        links,
+        owner,
+        memory_order,
+    }
+}
+
+/// `SELECT <columns> FROM <target> JOIN <the links back to the first table>`, where
+/// the filter holds the polymorphic type tests. The second value is the first link's
+/// column, which the caller correlates with the source.
+pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node) {
+    chain_select_hops(&R::hops(), <R::Target as Model>::TABLE, columns)
+}
+
+/// [`chain_select`] over a list of links.
+pub(crate) fn chain_select_hops(
+    hops: &[Hop],
+    target: &'static str,
+    columns: Vec<Node>,
+) -> (SelectAst, Node) {
+    chain_select_in(hops, target, columns, None)
+}
+
+/// [`chain_select_hops`] inside a correlated subquery of a row of `outer`: no table of the
+/// chain is read under that name, so the outer reference stays the outer row's.
+pub(crate) fn chain_select_in(
+    hops: &[Hop],
+    target: &'static str,
+    columns: Vec<Node>,
+    outer: Option<&'static str>,
+) -> (SelectAst, Node) {
+    let table = hops.last().map_or(target, |hop| hop.to_table);
+    let mut used: Vec<&'static str> = vec![table];
+    used.extend(outer);
+    // A chain that ends in the outer row's own table (`Member.where.missing(:apprentices)`,
+    // Rails `members apprentices_members`) reads its target under an alias, so the outer
+    // reference keeps the table's own name (D1841, `self-join-alias`).
+    let target_name = if outer == Some(table) {
+        let alias = fresh_alias(table, &used);
+        used.push(alias);
+        alias
+    } else {
+        table
+    };
+    let mut ast = SelectAst::new(target_name, columns);
+    if target_name != table {
+        ast.from_table = Some(table);
+    }
+    // `names[j]` is the name the table link `j - 1` reaches goes by (link `j` starts from
+    // it): the target keeps its own name, an earlier visit of one table is read under an alias.
+    let mut names: Vec<&'static str> = vec![target_name; hops.len() + 1];
+    for j in (1..hops.len()).rev() {
+        let t = hops[j].from_table;
+        names[j] = if used.contains(&t) {
+            fresh_alias(t, &used)
+        } else {
+            t
+        };
+        used.push(names[j]);
+    }
+    if let Some(first) = hops.first() {
+        names[0] = first.from_table;
+    }
+    for j in (1..hops.len()).rev() {
+        let hop = &hops[j];
+        ast.joins.push(JoinAst {
+            lateral: false,
+            source: None,
+            left: false,
+            full: false,
+            right: false,
+            assoc: None,
+            table: hop.from_table,
+            alias: (names[j] != hop.from_table).then_some(names[j]),
+            on: link_eq(hop, names[j], names[j + 1]),
+        });
+    }
+    for (j, hop) in hops.iter().enumerate() {
+        if let Some(extra) = hop.extra {
+            let holder = if extra.0 == hop.to_table {
+                names[j + 1]
+            } else {
+                names[j]
+            };
+            ast.and_filter(extra_node((holder, extra.1, extra.2)));
+        }
+        if let Some(filter) = &hop.scope.filter {
+            if names[j + 1] == hop.to_table {
+                ast.and_filter(filter.clone());
+            } else if let Some(filter) = filter.retable(hop.to_table, names[j + 1]) {
+                // A link read under an alias names the alias in its scope (D214).
+                ast.and_filter(filter);
+            } else {
+                ast.pending = Some(ALIASED_SCOPE);
+            }
+        }
+        if let Some(why) = hop.scope.pending {
+            ast.pending = Some(why);
+        }
+    }
+    // The joins a scope adds (`-> { left_joins(:tag).where(..) }`, D214): read by `related`, a
+    // preload and `exists`, after the links back to the owner.
+    // `names[0]` is the owner's table: read only when the caller joins it or correlates with it.
+    let mut taken: Vec<&'static str> = names[1..].to_vec();
+    taken.extend(outer);
+    for (at, hop) in hops.iter().enumerate().rev() {
+        if let Some(why) = scope_mixed_term(hop) {
+            ast.pending = Some(why);
+        }
+        match scope_joins_of(hop, &mut taken, at + 1 < hops.len()) {
+            Ok(joins) => ast.joins.extend(joins),
+            Err(why) => ast.pending = Some(why),
+        }
+        for text in &hop.scope.raw_joins {
+            if !ast.raw_joins.contains(text) {
+                ast.raw_joins.push(text.clone());
+            }
+        }
+    }
+    let first = hops
+        .first()
+        .map_or_else(|| Node::column(table, "id"), |hop| hop.to_node(names[1]));
+    (ast, first)
+}
+
+/// The `EXISTS` of the rows the links `hops` reach from one row of the table the first
+/// link starts from (the source side stays an outer reference).
+pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
+    let (mut ast, first) = chain_select_in(
+        hops,
+        target,
+        Vec::new(),
+        hops.first().map(|hop| hop.from_table),
+    );
+    if let Some(hop) = hops.first() {
+        ast.and_filter(eq_nodes(first, hop.source_node(hop.from_table)));
+    }
+    Node::Exists {
+        query: Box::new(ast),
+        negated: false,
+    }
+}
+
+/// A `has_and_belongs_to_many` relation: two links over a join table that has no model.
+/// `attach` and `detach` write its rows.
+#[doc(hidden)]
+/// Reads a row's key at a column.
+pub type KeyFn = fn(&crate::driver::Row, usize) -> Result<Option<Bind>>;
+
+/// A `before_add`-style collection callback (D209).
+pub type CollectionHook<S, T> =
+    fn(crate::write::Owner<'_, S>, crate::write::Member<'_, T>) -> Result<()>;
+
+/// A relation's target rows, each with the key of its owner.
+type OwnedTargets<R> = Vec<(<R as Relation>::Target, Option<<R as Relation>::Key>)>;
+
+/// Targets by key, and the distinct keys in order.
+type Pooled<R> = (
+    crate::error::fx::FxHashMap<<R as Relation>::Key, <R as Relation>::Target>,
+    Vec<<R as Relation>::Key>,
+);
+
+pub trait Habtm: Relation {}
+
+/// The scope of a query over a `through` relation's target: the target and the middle table the
+/// read joins (D547). A relation read without joins (`disable_joins`) has none.
+#[doc(hidden)]
+pub trait ThroughScope: Relation {
+    /// `(Target, Middle)`.
+    type Scope;
+}
+
+/// A relation constant such as `Post::comments`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a relation",
+    label = "not a relation constant",
+    note = "name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)",
+    note = "relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`"
+)]
+pub trait Relation: Copy + Send + Sync + 'static {
+    /// The model the relation is declared on.
+    type Source: Model;
+    /// The model it reaches.
+    type Target: Model;
+    /// How many rows it reaches.
+    type Card: Cardinality;
+    /// The type of the key that links the two tables.
+    type Key: SqlType + Eq + Hash;
+    /// The relation's name.
+    const NAME: &'static str;
+    /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
+    #[doc(hidden)]
+    const KIND: &'static str;
+    /// `deprecated` on the declaration: every use of the relation is reported (D131).
+    #[doc(hidden)]
+    const DEPRECATED: bool = false;
+    /// `strict_loading` on the declaration (Rails `has_many :x, strict_loading: true`, D1907): a lazy
+    /// `related(..)` of this relation is `Error::StrictLoading`, whatever the owner's mark; a
+    /// `with(..)` preload reads as usual and its rows are not marked.
+    #[doc(hidden)]
+    const STRICT_LAZY: bool = false;
+    /// Declared `strict_loading = false` (Rails `belongs_to :x, strict_loading: false`): the relation reads lazily
+    /// whatever the record says, on a strict-by-default model too (`Association#violates_strict_loading?`:
+    /// `return reflection.strict_loading? if reflection.options.key?(:strict_loading)`, D2807).
+    const STRICT_LAZY_OFF: bool = false;
+    /// Declared with `through = ..` (HB, D218).
+    #[doc(hidden)]
+    const THROUGH: bool = false;
+    /// Declared with `disable_joins` (DJ, D231): read one statement per link, no join.
+    #[doc(hidden)]
+    const DISABLE_JOINS: bool = false;
+    /// The column of the target the link finds it by (Rails `association_primary_key`): the
+    /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
+    #[doc(hidden)]
+    fn association_primary_key() -> Option<RelColumn>;
+    /// The key column of the model the relation is declared on, when it has one (D223).
+    #[doc(hidden)]
+    fn source_primary_key() -> Option<RelColumn> {
+        None
+    }
+    /// The owner's count column of a `has_many` declared with `counter_cache` (HB, D218).
+    #[doc(hidden)]
+    fn counter_cache() -> Option<RelColumn> {
+        None
+    }
+    /// `false` for `counter_cache(active = false)`: the column is named but the association
+    /// neither reads nor keeps it (Rails `has_active_cached_counter?`, D223).
+    #[doc(hidden)]
+    const COUNTER_ACTIVE: bool = true;
+    /// A `belongs_to` with `counter_cache` and `touch`: given the parent record, the write also
+    /// runs the parent's touch callbacks (Rails `target.increment!(touch:)` on a loaded target).
+    #[doc(hidden)]
+    const COUNTER_TOUCH: bool = false;
+    /// The links Rails' `reflection.chain` lists: the relation itself, then (for a `through`)
+    /// its source link's chain without the source link, then the `through` link's chain.
+    #[doc(hidden)]
+    fn chain() -> Vec<RelationInfo> {
+        vec![RelationInfo::of::<Self>()]
+    }
+    /// The deprecated relations a `through` chain passes over (D131).
+    #[doc(hidden)]
+    fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
+        Vec::new()
+    }
+    /// `autosave` / `autosave = false` on the declaration (D114); `None` when not written.
+    #[doc(hidden)]
+    const AUTOSAVE: Option<bool> = None;
+    /// `validate` / `validate = false` on the declaration (D114); `None` when not written.
+    #[doc(hidden)]
+    const VALIDATE: Option<bool> = None;
+    /// `size(min = n, max = m)` on the declaration (D221): `validates_size_of` bounds.
+    #[doc(hidden)]
+    const SIZE_MIN: Option<usize> = None;
+    /// The upper bound of `size(..)`.
+    #[doc(hidden)]
+    const SIZE_MAX: Option<usize> = None;
+    /// `presence` on the declaration (Rails `validates :players, presence: true`): an empty association is
+    /// `blank` (D1850). It also sets `SIZE_MIN` to 1.
+    #[doc(hidden)]
+    const PRESENCE: bool = false;
+    /// `before_add = f` on a collection (D209): runs before a record is added, `Err` aborts.
+    #[doc(hidden)]
+    const BEFORE_ADD: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
+    /// `after_add = f`: runs after a record was added.
+    #[doc(hidden)]
+    const AFTER_ADD: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
+    /// `before_remove = f`: runs before a record is removed, `Err` aborts.
+    #[doc(hidden)]
+    const BEFORE_REMOVE: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
+    /// `after_remove = f`: runs after a record was removed.
+    #[doc(hidden)]
+    const AFTER_REMOVE: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
+    /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
+    #[doc(hidden)]
+    type Inv: Inverse<Self>;
+    /// The links from the source table to the target table: one for a plain relation,
+    /// one per join of a `through` chain, in order (SPEC §5.1).
+    #[doc(hidden)]
+    fn hops() -> Vec<Hop>;
+    /// The source's value of the first link's column.
+    #[doc(hidden)]
+    fn source_key(source: &Self::Source) -> Option<Self::Key>;
+    /// Declared with `scope_with = |q, owner| ..`: a preload reads it once per owner (EP, D248).
+    #[doc(hidden)]
+    const OWNER_SCOPED: bool = false;
+    /// A `through` whose link declares `scope_with` (D448): the first link reads one statement per
+    /// distinct owner scope.
+    #[doc(hidden)]
+    const LINK_OWNER_SCOPED: bool = false;
+    /// The link's scope built on a blank query, and on the one `owner` scopes (see [`link_scope_ast`]).
+    #[doc(hidden)]
+    fn link_owner_scope_ast(_owner: &Self::Source) -> LinkScope {
+        None
+    }
+    /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
+    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`], D548).
+    #[doc(hidden)]
+    fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
+    }
+    /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
+    #[doc(hidden)]
+    fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
+    }
+}
+
+/// The other side of a relation, as `inverse_of = other` declared it (D110). The loaders
+/// use it to fill the `other` slot of each loaded row with the row it was loaded through,
+/// without a statement.
+#[doc(hidden)]
+pub trait Inverse<R: Relation>: Send + Sync + 'static {
+    /// `N` with the inverse slot added in front when the inverse reaches one row.
+    type Set<N: LoadSet<R::Target>>: LoadSet<R::Target>;
+    /// The values of [`Inverse::Set`] for a row loaded through `owner`.
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values;
+    /// The load list of `record.related(rel)`: the target's default loads `L`, plus the mark a
+    /// relation declared `strict_loading` puts on the rows it reaches (D1345).
+    type Lazy<L: LoadSet<R::Target>>: LoadSet<R::Target>;
+    /// [`Inverse::Lazy`] as a value: `owner` is the record the rows are read through, handed to each
+    /// of them as its inverse when one is declared and reaches one row (Rails `inverse_of`, D1913).
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L>;
+    /// The nested loads an `eager_load` of the relation carries: the mark a relation declared
+    /// `strict_loading` puts on the rows its join reads (Rails `join_dependency.rb`:
+    /// `model.strict_loading! if node.strict_loading?`, D2807). A preload leaves the rows alone.
+    type Eager: LoadSet<R::Target>;
+    /// [`Inverse::Eager`] as a value.
+    fn eager() -> Self::Eager;
+    /// The inverse relation, when one was declared.
+    fn info() -> Option<RelationInfo>;
+    /// Run the `after_find_with` / `after_initialize_with` callbacks of `target`, loaded through
+    /// `owner` (its inverse slot was just filled).
+    fn found(_target: &R::Target, _owner: &R::Source) {}
+    /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
+    /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
+    fn declared() -> bool {
+        Self::info().is_some()
+    }
+    /// Whether a lazy read of this relation (`record.related(rel)`) is refused whatever the record
+    /// says: the relation was written `strict_loading` (Rails `has_many :x, strict_loading: true`,
+    /// `Association#violates_strict_loading?`: `reflection.strict_loading?` decides when the
+    /// option is given).
+    fn strict_lazy() -> bool {
+        false
+    }
+}
+
+/// The inverse of an `as =` relation (Rails finds it automatically: the target's
+/// `belongs_to ..., polymorphic: true` field). It has no single relation to hand back, so it
+/// seeds nothing and only answers `has_inverse`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct PolymorphicInverse;
+
+impl<R: Relation> Inverse<R> for PolymorphicInverse {
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
+        loads
+    }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+    fn declared() -> bool {
+        true
+    }
+}
+
+/// A polymorphic `belongs_to` field that a target model `S` can be read back through: the record a
+/// row of `Self::Target` (the model holding the `#[morph_to]` field) gets as its reference when it is
+/// read through its owner `S` (`has_many :notes, as: :subject`, D1913). `#[model]` writes one per
+/// `#[morph_to(..)]` target.
+#[doc(hidden)]
+pub trait MorphSeed<S: Model>: Copy + 'static {
+    /// The model that holds the reference.
+    type Target: Model;
+    /// What the reference reads as (the record enum, or its `Option` for a nullable field).
+    type Record: Clone + Debug + Send + Sync + 'static;
+    /// The reference to `owner`.
+    fn seed(owner: &S) -> Self::Record;
+}
+
+/// The slot of a loaded row that holds its polymorphic reference, filled from the owner the row was
+/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`, D1913).
+#[doc(hidden)]
+pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<P::Record>, PhantomData<fn() -> (P, S)>);
+
+impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), PhantomData)
+    }
+}
+
+impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
+    type Value = P::Record;
+    fn load<E: Executor>(
+        &self,
+        parents: &[P::Target],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        let dialect = db.dialect();
+        let value = self.0.clone();
+        let count = parents.len();
+        async move {
+            match value {
+                Some(value) => Ok(vec![value; count]),
+                None => Err(Error::Unsupported {
+                    feature: "an inverse slot is filled by the relation that loads it",
+                    dialect,
+                }),
+            }
+        }
+    }
+}
+
+/// The inverse of an `as =` relation whose target's `#[morph_to]` field is `P`: the rows read through
+/// an owner carry that owner as their polymorphic reference.
+#[doc(hidden)]
+pub struct PolymorphicSeeded<P>(PhantomData<fn() -> P>);
+
+impl<R, P> Inverse<R> for PolymorphicSeeded<P>
+where
+    R: Relation,
+    P: MorphSeed<R::Source, Target = R::Target>,
+{
+    type Set<N: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, N);
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        (P::seed(owner), nested)
+    }
+    type Lazy<L: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, L);
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        (SeededMorph(owner.map(P::seed), PhantomData), loads)
+    }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+    fn declared() -> bool {
+        true
+    }
+}
+
+/// No `inverse_of`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct NoInverse;
+
+impl<R: Relation> Inverse<R> for NoInverse {
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
+        loads
+    }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+}
+
+/// `inverse_of = I`: `I` is a relation from the target back to the source.
+#[doc(hidden)]
+pub struct InverseOf<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for InverseOf<I>
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
+    type Set<N: LoadSet<R::Target>> = <I::Card as Cardinality>::Seed<I, N>;
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        <I::Card as Cardinality>::seed::<I, N>(owner, nested)
+    }
+    type Lazy<L: LoadSet<R::Target>> = <I::Card as Cardinality>::LazySeed<I, L>;
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        <I::Card as Cardinality>::lazy_seed::<I, L>(owner, loads)
+    }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
+    fn info() -> Option<RelationInfo> {
+        Some(RelationInfo::of::<I>())
+    }
+    fn found(target: &R::Target, owner: &R::Source) {
+        found_through::<I>(target, owner);
+    }
+}
+
+/// `inverse_of = I` on a `through` relation (SX, D536): a declaration only. A through relation
+/// has no single row to hand back, so nothing is seeded; `has_inverse` and `inverse_of` answer.
+#[doc(hidden)]
+pub struct InfoInverseOf<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for InfoInverseOf<I>
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
+        loads
+    }
+    type Eager = ();
+    fn eager() -> Self::Eager {}
+    fn info() -> Option<RelationInfo> {
+        Some(RelationInfo::of::<I>())
+    }
+}
+
+/// An inverse as `#[model]` writes it for every relation: what the target model marks its rows
+/// with by default (`#[model(strict_loading_by_default)]`, D1345) goes in front of the loads of
+/// the rows the relation reaches.
+#[doc(hidden)]
+pub struct Declared<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for Declared<I>
+where
+    R: Relation,
+    I: Inverse<R>,
+{
+    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
+    }
+    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        I::lazy(owner, loads)
+    }
+    type Eager = I::Eager;
+    fn eager() -> Self::Eager {
+        I::eager()
+    }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
+    }
+    fn info() -> Option<RelationInfo> {
+        I::info()
+    }
+    fn declared() -> bool {
+        I::declared()
+    }
+    fn strict_lazy() -> bool {
+        I::strict_lazy()
+    }
+}
+
+/// [`Declared`] for a relation written `strict_loading` (Rails `has_many :x, strict_loading:
+/// true`): a lazy read of the relation, `record.related(rel)`, is refused with
+/// `Error::StrictLoading` whatever the record says. The rows a preload reads are not marked
+/// (Rails `Association#violates_strict_loading?` answers `reflection.strict_loading?` for the
+/// association itself and leaves the loaded records alone); the rows an `eager_load` joins are
+/// (`join_dependency.rb`: `model.strict_loading! if node.strict_loading?`, D2807).
+#[doc(hidden)]
+pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for DeclaredStrict<I>
+where
+    R: Relation,
+    I: Inverse<R>,
+{
+    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
+    }
+    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        I::lazy(owner, loads)
+    }
+    type Eager = (StrictMark, I::Eager);
+    fn eager() -> Self::Eager {
+        (StrictMark, I::eager())
+    }
+    fn found(target: &R::Target, owner: &R::Source) {
+        I::found(target, owner);
+    }
+    fn info() -> Option<RelationInfo> {
+        I::info()
+    }
+    fn declared() -> bool {
+        I::declared()
+    }
+    fn strict_lazy() -> bool {
+        true
+    }
+}
+
+/// The load list of `record.related(rel)`.
+#[doc(hidden)]
+pub type LazyLoads<R> =
+    <<R as Relation>::Inv as Inverse<R>>::Lazy<<<R as Relation>::Target as Model>::DefaultLoads>;
+
+/// The slot of a loaded row that holds the row it was loaded through (the inverse of the
+/// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
+/// in hand with `Query::with_owner` (D1104).
+#[doc(hidden)]
+pub struct Seeded<I: Relation>(
+    Option<<I::Card as Cardinality>::Wrap<I::Target>>,
+    Option<std::sync::Arc<dyn Fn(&I::Source) + Send + Sync>>,
+);
+
+impl<I: Relation> Clone for Seeded<I> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), self.1.clone())
+    }
+}
+
+impl<I: Relation> Seeded<I> {
+    /// The slot of a read whose owner is in hand.
+    pub(crate) fn of(slot: <I::Card as Cardinality>::Wrap<I::Target>, owner: &I::Target) -> Self {
+        Self(Some(slot), Some(found_hook::<I>(owner)))
+    }
+    /// The slot of a lazy read: `None` when no owner is in hand.
+    fn lazy(owner: Option<&I::Target>) -> Self {
+        match owner {
+            Some(o) => Self::of(<I::Card as Cardinality>::single(o.clone()), o),
+            None => Self(None, None),
+        }
+    }
+}
+
+/// What runs for each row of a read once the slot holds `owner`: the `after_find_with` /
+/// `after_initialize_with` callbacks registered for relation `I`.
+fn found_hook<I: Relation>(owner: &I::Target) -> std::sync::Arc<dyn Fn(&I::Source) + Send + Sync> {
+    let owner = owner.clone();
+    std::sync::Arc::new(move |row| found_through::<I>(row, &owner))
+}
+
+/// Run the callbacks of `row`, a row loaded through `owner` (the inverse of `I` was set first).
+fn found_through<I: Relation>(row: &I::Source, owner: &I::Target) {
+    if <I::Source as Model>::HOOKED
+        && let Some(chain) = <I::Source as Model>::__chain()
+    {
+        chain.__found_through::<I>(row, owner);
+    }
+}
+
+impl<I: Relation> Load<I::Source> for Seeded<I> {
+    type Value = <I::Card as Cardinality>::Wrap<I::Target>;
+    fn load<E: Executor>(
+        &self,
+        parents: &[I::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        let dialect = db.dialect();
+        let value = self.0.clone();
+        let count = parents.len();
+        if let Some(hook) = &self.1 {
+            for parent in parents {
+                hook(parent);
+            }
+        }
+        async move {
+            match value {
+                Some(value) => Ok(vec![value; count]),
+                None => Err(Error::Unsupported {
+                    feature: "an inverse slot is filled by the relation that loads it",
+                    dialect,
+                }),
+            }
+        }
+    }
+}
+
+/// The number of rows a has_many relation reaches from each parent, loaded next to the parents
+/// by [`Query::with_count`] (SPEC §5.3): one statement per chunk of parents, whatever the
+/// number of parents, and a parent with no related row counts `0`.
+///
+/// The statement reads the parents' key and a correlated `(SELECT COUNT(*) ..)` over the
+/// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
+/// counted by the same rules as [`RelationOps::related_count`].
+#[doc(hidden)]
+pub struct WithCount<R: Relation, A = ()> {
+    /// Count only the related rows matching this condition (`with_count(rel.filter(..))`, D1342).
+    filter: Option<Node>,
+    _relation: PhantomData<fn() -> (R, A)>,
+}
+
+/// The name a counted relation is answered under (D1348). `()` is the relation's own
+/// `<relation>_count()`; a marker type that implements [`CountAlias`] gives a second count of
+/// the same relation its own accessor, `count_as::<Marker>()`.
+#[doc(hidden)]
+pub trait CountName: 'static {
+    /// Whether an alias names the count (the default accessor is the relation's own).
+    const ALIASED: bool;
+    /// The key the count serializes under: the alias, or the relation's `<name>_count`.
+    fn key(default: &'static str) -> &'static str;
+}
+
+impl CountName for () {
+    const ALIASED: bool = false;
+    fn key(default: &'static str) -> &'static str {
+        default
+    }
+}
+
+/// A marker type naming one `with_count_as` count. Declare it with [`count_alias!`](crate::count_alias).
+pub trait CountAlias: 'static {
+    /// The accessor and serialized key of the count.
+    const NAME: &'static str;
+}
+
+impl<A: CountAlias> CountName for A {
+    const ALIASED: bool = true;
+    fn key(_default: &'static str) -> &'static str {
+        A::NAME
+    }
+}
+
+/// Declare the marker of a named count: `count_alias!(pub OpenComments = "open_comments");`, then
+/// `Post::query().with_count_as::<OpenComments, _, _>(Post::comments.filter(..))` and
+/// `post.count_as::<OpenComments, _, _>()` (D1348).
+#[macro_export]
+macro_rules! count_alias {
+    ($vis:vis $name:ident = $text:literal) => {
+        $vis struct $name;
+        impl $crate::load::CountAlias for $name {
+            const NAME: &'static str = $text;
+        }
+    };
+}
+
+/// A load list that holds the count named `A` (D1348): what `count_as::<A>()` reads.
+#[doc(hidden)]
+pub trait CountedAs<M: Model, A, I>: LoadSet<M> {
+    #[doc(hidden)]
+    fn __counted(values: &<Self as LoadSet<M>>::Values) -> i64;
+}
+
+impl<M: Model, R: Relation<Source = M>, A, T: LoadSet<M>> CountedAs<M, A, Here>
+    for (WithCount<R, A>, T)
+where
+    A: CountAlias,
+{
+    fn __counted(values: &<Self as LoadSet<M>>::Values) -> i64 {
+        values.0
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<M: Model, I, A, H: Load<M>, T: CountedAs<M, A, I>> CountedAs<M, A, There<I>> for (H, T) {
+    fn __counted(values: &<Self as LoadSet<M>>::Values) -> i64 {
+        T::__counted(&values.1)
+    }
+}
+
+impl<R: Relation, A> WithCount<R, A> {
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            filter: None,
+            _relation: PhantomData,
+        }
+    }
+
+    /// The same count under another name.
+    pub(crate) fn named<B>(self) -> WithCount<R, B> {
+        WithCount {
+            filter: self.filter,
+            _relation: PhantomData,
+        }
+    }
+}
+
+/// What [`Query::with_count`], [`Model::count_for`] and `Include::with_count` take: a has_many
+/// relation, or an [`Include`] of it whose `filter(..)` restricts what is counted (D1342).
+#[doc(hidden)]
+pub trait CountArg<M: Model, I> {
+    /// The counted relation.
+    type Rel: Relation<Source = M, Card = Many>;
+    #[doc(hidden)]
+    fn into_count(self) -> WithCount<Self::Rel>;
+}
+
+/// Witness: a bare relation.
+#[doc(hidden)]
+pub struct CountBare;
+/// Witness: an include of the relation.
+#[doc(hidden)]
+pub struct CountInclude;
+
+impl<R: Relation<Card = Many>> CountArg<R::Source, CountBare> for R {
+    type Rel = R;
+    fn into_count(self) -> WithCount<R> {
+        WithCount::new()
+    }
+}
+
+impl<R: Relation<Card = Many>, N> CountArg<R::Source, CountInclude> for Include<R, N> {
+    type Rel = R;
+    fn into_count(self) -> WithCount<R> {
+        WithCount {
+            filter: self.filter,
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<R: Relation, A> Default for WithCount<R, A> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<R: Relation, A> Clone for WithCount<R, A> {
+    fn clone(&self) -> Self {
+        Self {
+            filter: self.filter.clone(),
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<R: Relation, A: 'static> WithCount<R, A> {
+    /// The counts keyed by the parents' key, one entry per distinct key (a parent without a
+    /// key has none). The aligned list of [`Load::load`] read the other way (D1347).
+    pub(crate) async fn load_keyed<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> Result<std::collections::HashMap<R::Key, i64>> {
+        let counts = self.load(parents, db).await?;
+        Ok(parents
+            .iter()
+            .zip(counts)
+            .filter_map(|(parent, n)| R::source_key(parent).map(|key| (key, n)))
+            .collect())
+    }
+}
+
+impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
+    type Value = i64;
+    fn load<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<i64>>> + Send {
+        async move {
+            let hops = R::hops();
+            let first = hops.first().ok_or_else(no_decoder)?;
+            let decode = first.key.ok_or_else(no_decoder)?;
+            let keys: Vec<Option<String>> = parents
+                .iter()
+                .map(|parent| R::source_key(parent).map(|key| format!("{:?}", key.to_bind())))
+                .collect();
+            let mut unique: Vec<Bind> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for key in parents.iter().filter_map(R::source_key) {
+                let bind = key.to_bind();
+                if seen.insert(format!("{bind:?}")) {
+                    unique.push(bind);
+                }
+            }
+            let width = first.source_cols().len();
+            let mut counts: crate::error::fx::FxHashMap<String, i64> = Default::default();
+            for chunk in unique.chunks(chunk_of(width)) {
+                let from = first.source_node(first.from_table);
+                let mut columns = flat_columns(from.clone());
+                let mut count = subquery::<R>(self.filter.clone());
+                count.columns = vec![Node::CountStar];
+                columns.push(Node::Scalar(Box::new(count)));
+                let mut ast = SelectAst::new(first.from_table, columns);
+                ast.and_filter(in_keys(from, chunk.iter().cloned()));
+                let statement = crate::render::select(&ast, db.dialect())?;
+                for row in &db.__fetch(statement).await? {
+                    let Some(key) = decode(row, 0)? else {
+                        continue;
+                    };
+                    let n = row.get_i64(width)?.unwrap_or(0);
+                    counts.insert(format!("{key:?}"), n);
+                }
+            }
+            Ok(keys
+                .into_iter()
+                .map(|key| key.and_then(|key| counts.get(&key).copied()).unwrap_or(0))
+                .collect())
+        }
+    }
+}
+
+/// The mark `strict_loading` puts in a load list (Rails `strict_loading!`, D1326): it loads nothing,
+/// and a row whose set holds it refuses `related(..)` with [`Error::StrictLoading`].
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StrictMark;
+
+impl<M: Model> Load<M> for StrictMark {
+    type Value = ();
+    const STRICT: bool = true;
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![(); count]) }
+    }
+}
+
+/// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`
+/// runs in `load_target`): every row of the loaded collection is strict, but a single row read through the
+/// collection (`first`, `find`) is not (D2807).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CollectionMark {
+    single: bool,
+}
+
+impl<M: Model> Load<M> for CollectionMark {
+    type Value = bool;
+    fn strict_value(value: &bool) -> bool {
+        *value
+    }
+    fn single(&mut self) {
+        self.single = true;
+    }
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
+        let strict = !self.single;
+        let count = parents.len();
+        async move { Ok(vec![strict; count]) }
+    }
+}
+
+/// The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
+/// on a relation, D2114): a set with it at its head is not strict-loading, whatever else it carries
+/// (a strict-by-default model's rows included). Added by `Record::strict_loading_off()` and
+/// `Query::strict_loading_off()`; what the set preloaded is untouched.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LooseMark;
+
+impl<M: Model> Load<M> for LooseMark {
+    type Value = ();
+    const LOOSE: bool = true;
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![(); count]) }
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for LooseMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<M: Model, X: Load<M>> AdoptHead<M, X> for LooseMark {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+/// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
+/// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
+#[doc(hidden)]
+pub trait MarkHead<M: Model, Mk>: Load<M> {
+    /// The head with the mark added to what it loads.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn mark_head(self, mark: &Mk) -> Self::Out;
+}
+
+/// A load list whose includes (and theirs, recursively) carry `Mk` in what they load.
+#[doc(hidden)]
+pub trait MarkSet<M: Model, Mk>: LoadSet<M> {
+    /// The list after the rewrite.
+    type Out: LoadSet<M>;
+    #[doc(hidden)]
+    fn mark_set(self, mark: &Mk) -> Self::Out;
+}
+
+impl<M: Model, Mk> MarkSet<M, Mk> for () {
+    type Out = ();
+    fn mark_set(self, _mark: &Mk) {}
+}
+
+impl<M, Mk, H, T> MarkSet<M, Mk> for (H, T)
+where
+    M: Model,
+    H: MarkHead<M, Mk>,
+    T: MarkSet<M, Mk>,
+{
+    type Out = (H::Out, T::Out);
+    fn mark_set(self, mark: &Mk) -> Self::Out {
+        (self.0.mark_head(mark), self.1.mark_set(mark))
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for StrictMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<R: Relation, A: 'static, Mk> MarkHead<R::Source, Mk> for WithCount<R, A> {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<I: Relation, Mk> MarkHead<I::Source, Mk> for Seeded<I> {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<R, N, Mk> MarkHead<R::Source, Mk> for Include<R, N>
+where
+    R: Relation,
+    N: MarkSet<R::Target, Mk>,
+    Mk: Load<R::Target> + Clone,
+{
+    type Out = Include<R, (Mk, N::Out)>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        let nested = self.nested.clone().mark_set(mark);
+        self.with_loads((mark.clone(), nested))
+    }
+}
+
+impl<R, N, Mk> MarkHead<R::Source, Mk> for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: MarkSet<R::Target, Mk>,
+    Mk: Load<R::Target> + Clone,
+{
+    type Out = JoinedNested<Include<R, (Mk, N::Out)>>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        JoinedNested(self.0.mark_head(mark))
+    }
+}
+
+/// A polymorphic reference loads rows of several models: the mark reaches what is loaded under
+/// each of them (`under`), D1346. The reference's own rows are `T` records without a load list,
+/// so they carry no mark.
+impl<M, B, N, Mk> MarkHead<M, Mk> for MorphWith<B, N>
+where
+    M: Model,
+    B: Load<M>,
+    B::Value: Sync,
+    N: UnderSet<B::Value> + MarkUnders<Mk>,
+    N::Out: UnderSet<B::Value>,
+{
+    type Out = MorphWith<B, N::Out>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        MorphWith {
+            base: self.base,
+            nested: self.nested.mark_unders(mark),
+        }
+    }
+}
+
+/// The `under` list of a polymorphic preload with the mark added below each target model.
+#[doc(hidden)]
+pub trait MarkUnders<Mk> {
+    /// The list after the rewrite.
+    type Out;
+    #[doc(hidden)]
+    fn mark_unders(self, mark: &Mk) -> Self::Out;
+}
+
+impl<Mk> MarkUnders<Mk> for () {
+    type Out = ();
+    fn mark_unders(self, _mark: &Mk) {}
+}
+
+impl<Mk, T, L, Rest> MarkUnders<Mk> for (Under<T, L>, Rest)
+where
+    T: Model,
+    L: MarkHead<T, Mk>,
+    Rest: MarkUnders<Mk>,
+{
+    type Out = (Under<T, L::Out>, Rest::Out);
+    fn mark_unders(self, mark: &Mk) -> Self::Out {
+        (
+            Under {
+                load: self.0.load.mark_head(mark),
+                _target: PhantomData,
+            },
+            self.1.mark_unders(mark),
+        )
+    }
+}
+
+/// What a head of a load list does to an include added after it (D1346): a strict mark marks
+/// it, so a mark called before `with(..)` reaches the include too; any other head leaves it.
+#[doc(hidden)]
+pub trait AdoptHead<M: Model, X: Load<M>>: Load<M> {
+    /// The added head after this one has been through it.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn adopt(&self, added: X) -> Self::Out;
+}
+
+impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
+    type Out = X::Out;
+    fn adopt(&self, added: X) -> X::Out {
+        added.mark_head(&StrictMark)
+    }
+}
+
+impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for Include<R, N>
+where
+    Include<R, N>: Load<R::Source>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for JoinedNested<Include<R, N>>
+where
+    JoinedNested<Include<R, N>>: Load<R::Source>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<R: Relation, A: 'static, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R, A> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<P: MorphSeed<S>, S: Model, X: Load<P::Target>> AdoptHead<P::Target, X> for SeededMorph<P, S> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<I: Relation, X: Load<I::Source>> AdoptHead<I::Source, X> for Seeded<I> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<M, B, N, X> AdoptHead<M, X> for MorphWith<B, N>
+where
+    M: Model,
+    X: Load<M>,
+    B: Load<M>,
+    B::Value: Sync,
+    N: UnderSet<B::Value>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+/// The head `X` after the load list `L` of `M` has marked it.
+#[doc(hidden)]
+pub type Adopted<M, L, X> = <L as Adopt<M, X>>::Out;
+
+/// A load list that a head added later goes through: each strict mark in it marks the head.
+#[doc(hidden)]
+pub trait Adopt<M: Model, X: Load<M>>: LoadSet<M> {
+    /// The added head after the list's marks.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn adopt(&self, added: X) -> Self::Out;
+}
+
+impl<M: Model, X: Load<M>> Adopt<M, X> for () {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<M, X, H, T> Adopt<M, X> for (H, T)
+where
+    M: Model,
+    X: Load<M>,
+    H: AdoptHead<M, X>,
+    T: Adopt<M, H::Out>,
+{
+    type Out = T::Out;
+    fn adopt(&self, added: X) -> T::Out {
+        self.1.adopt(self.0.adopt(added))
+    }
+}
+
+/// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
+/// came from when `R` declares an `inverse_of` that reaches one row.
+#[doc(hidden)]
+pub type Reached<R, N> =
+    <<<R as Relation>::Inv as Inverse<R>>::Set<N> as LoadSet<<R as Relation>::Target>>::Output;
+
+/// The columns that make up a relation's foreign key, in key order (Rails `reflection.foreign_key`
+/// of a link over a composite key answers the array `["blog_id", "blog_post_id"]`): the
+/// owner's columns for a `belongs_to`, the target's for a `has_many` / `has_one`. One column
+/// for an ordinary link.
+#[must_use]
+pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<&'static str> {
+    let Some(hop) = R::hops().into_iter().next() else {
+        return Vec::new();
+    };
+    if R::KIND == "belongs_to" {
+        hop.source_cols()
+    } else {
+        hop.to_cols()
+    }
+}
+
+/// A relation as the introspection functions describe it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RelationInfo {
+    /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
+    pub kind: &'static str,
+    /// The relation's name.
+    pub name: &'static str,
+    /// The model the relation is declared on.
+    pub model: &'static str,
+    /// The table of that model.
+    pub model_table: &'static str,
+    /// The key column of that model, when it has one.
+    pub source_primary_key: Option<RelColumn>,
+    /// Declared `deprecated` (Rails `reflection.deprecated?`).
+    pub deprecated: bool,
+    /// The model the relation reaches (Rails `reflection.klass`, by name).
+    pub target: &'static str,
+    /// The table of the target (Rails `reflection.table_name`).
+    pub target_table: &'static str,
+    /// The path of the target type, module included (`my_app::business::Firm`): what tells two models of
+    /// the same name in different modules apart (Rails `reflection.klass` resolved through `Module::Name`).
+    pub target_path: &'static str,
+    /// Declared with `through = ..` (Rails `ThroughReflection`).
+    pub through: bool,
+    /// Reaches many rows (Rails `reflection.collection?`).
+    pub collection: bool,
+    /// How many links the relation walks (Rails `reflection.chain.length`).
+    pub chain: usize,
+    /// A `through` over more than one link: its source or its through is itself a `through`,
+    /// or a `has_and_belongs_to_many` (Rails `reflection.nested?`).
+    pub nested: bool,
+    /// The foreign-key column of a direct link (Rails `reflection.foreign_key`); `None` for a
+    /// `through`, which has one per link.
+    pub foreign_key: Option<RelColumn>,
+    /// Rails `reflection.association_primary_key`.
+    pub association_primary_key: Option<RelColumn>,
+    /// The owner's column the link starts from (Rails `reflection.active_record_primary_key`);
+    /// `None` for a `belongs_to`, whose own column is `foreign_key`.
+    pub active_record_primary_key: Option<RelColumn>,
+    /// The type column of a polymorphic `as = ..` link (Rails `reflection.type`).
+    pub type_column: Option<RelColumn>,
+    /// The join table of a `has_and_belongs_to_many` (Rails `reflection.join_table`).
+    pub join_table: Option<&'static str>,
+    /// The owner's count column of a `counter_cache` declaration (Rails `reflection.counter_cache_column`).
+    pub counter_cache: Option<RelColumn>,
+    /// Whether the counter column is in use (`false` for `counter_cache(active = false)`).
+    pub counter_cache_active: bool,
+    /// `autosave` / `autosave = false` as written on the declaration; `None` when not written
+    /// (Rails `options[:autosave]`).
+    pub autosave: Option<bool>,
+    /// Whether a save checks the associated records first (Rails `reflection.validate?`): the
+    /// declaration's `validate`, else on for `autosave` and for a collection.
+    pub validates: bool,
+    /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
+    pub scoped: bool,
+}
+
+impl RelationInfo {
+    #[doc(hidden)]
+    pub fn of<R: Relation>() -> Self {
+        let hops = R::hops();
+        let first = hops.first();
+        let habtm = R::KIND == "has_and_belongs_to_many";
+        let direct = !R::THROUGH;
+        Self {
+            kind: R::KIND,
+            name: R::NAME,
+            model: <R::Source as Model>::NAME,
+            model_table: <R::Source as Model>::TABLE,
+            source_primary_key: R::source_primary_key(),
+            deprecated: R::DEPRECATED,
+            target: <R::Target as Model>::NAME,
+            target_table: <R::Target as Model>::TABLE,
+            target_path: std::any::type_name::<R::Target>(),
+            through: R::THROUGH,
+            collection: R::KIND == "has_many" || habtm,
+            chain: hops.len(),
+            nested: R::THROUGH && hops.len() > 2,
+            foreign_key: first.filter(|_| direct).map(|h| {
+                if R::KIND == "belongs_to" {
+                    RelColumn::new(h.from_table, h.from_col)
+                } else {
+                    RelColumn::new(h.to_table, h.to_col)
+                }
+            }),
+            association_primary_key: R::association_primary_key(),
+            active_record_primary_key: first
+                .filter(|_| R::KIND != "belongs_to")
+                .map(|h| RelColumn::new(h.from_table, h.from_col)),
+            type_column: first
+                .and_then(|h| h.extra.map(|(table, col, _)| RelColumn::new(table, col)))
+                .filter(|_| direct),
+            join_table: first.filter(|_| habtm).map(|h| h.to_table),
+            counter_cache: R::counter_cache(),
+            counter_cache_active: R::COUNTER_ACTIVE,
+            autosave: R::AUTOSAVE,
+            validates: crate::write::graph::validates::<R>(),
+            scoped: hops.iter().any(|h| !h.scope.is_empty()),
+        }
+    }
+
+    /// Rails `reflection.association_primary_key`, which raises when the target has no
+    /// primary key: `Error::UnknownPrimaryKey` naming the target (D223).
+    ///
+    /// # Errors
+    /// `Error::UnknownPrimaryKey` when the target (a `through`'s source target) is keyless.
+    pub fn try_association_primary_key(&self) -> Result<RelColumn> {
+        self.association_primary_key
+            .ok_or(Error::UnknownPrimaryKey {
+                model: self.target,
+                table: self.target_table,
+            })
+    }
+
+    /// Rails `reflection.active_record_primary_key`, which raises when the model the relation
+    /// is declared on has no primary key: the owner's column the link starts from, or, for a
+    /// `belongs_to`, the owner's key.
+    ///
+    /// # Errors
+    /// `Error::UnknownPrimaryKey` when the owner is keyless.
+    pub fn try_active_record_primary_key(&self) -> Result<RelColumn> {
+        self.active_record_primary_key
+            .or(self.source_primary_key)
+            .ok_or(Error::UnknownPrimaryKey {
+                model: self.model,
+                table: self.model_table,
+            })
+    }
+
+    /// The description of `relation` itself.
+    #[must_use]
+    pub fn describe<R: Relation>(_relation: R) -> Self {
+        Self::of::<R>()
+    }
+
+    /// Every foreign-key column of a direct link, in key order (Rails `reflection.foreign_key`
+    /// for a relation over several columns, `foreign_key: [:blog_id, :blog_post_id]`, D235):
+    /// one for an ordinary link, the components of a composite one. Empty for a `through`,
+    /// which has one link per hop.
+    #[must_use]
+    pub fn foreign_key_columns<R: Relation>(_relation: R) -> Vec<RelColumn> {
+        if R::THROUGH {
+            return Vec::new();
+        }
+        let Some(hop) = R::hops().into_iter().next() else {
+            return Vec::new();
+        };
+        if R::KIND == "belongs_to" {
+            hop.source_cols()
+                .into_iter()
+                .map(|column| RelColumn::new(hop.from_table, column))
+                .collect()
+        } else {
+            hop.to_cols()
+                .into_iter()
+                .map(|column| RelColumn::new(hop.to_table, column))
+                .collect()
+        }
+    }
+}
+
+/// The join table Rails derives for a `has_and_belongs_to_many` between two tables: their
+/// names in lexical order joined by `_`, where a prefix both share (ending in `_`) is written
+/// once (`catalog_categories` + `catalog_products` = `catalog_categories_products`).
+/// `has_and_belongs_to_many(.., join_table = "..")` names the table; this is the name Rails
+/// would have picked (HB, D218).
+#[must_use]
+pub fn habtm_join_table(left: &str, right: &str) -> String {
+    let (a, b) = if left <= right {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    // `^(.*_)(.+)\0\1(.+)`: the longest shared prefix that ends in `_` and leaves both a rest.
+    let shared = a
+        .match_indices('_')
+        .map(|(i, _)| i + 1)
+        .filter(|&n| n < a.len() && n < b.len() && b.starts_with(&a[..n]))
+        .max();
+    match shared {
+        Some(n) => format!("{}{}_{}", &a[..n], &a[n..], &b[n..]),
+        None => format!("{a}_{b}"),
+    }
+}
+
+/// A column a relation names: its table and its name (HB, D218). `name()` is the text for display.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RelColumn {
+    table: &'static str,
+    column: &'static str,
+}
+
+impl RelColumn {
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new(table: &'static str, column: &'static str) -> Self {
+        Self { table, column }
+    }
+
+    /// The table the column is on.
+    #[must_use]
+    pub const fn table(self) -> &'static str {
+        self.table
+    }
+
+    /// The column's name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        self.column
+    }
+}
+
+/// The key column of a target that has one, read without requiring it (autoref specialisation,
+/// HB D218): `(&KeyProbe::<T>::new()).key_column()` is `Some(T::KEY_COLUMN)` when `T: Keyed`.
+#[doc(hidden)]
+pub struct KeyProbe<T>(std::marker::PhantomData<T>);
+
+impl<T> Default for KeyProbe<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> KeyProbe<T> {
+    /// A probe of `T`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(std::marker::PhantomData)
+    }
+}
+
+/// The preferred probe: `T` is `Keyed`.
+#[doc(hidden)]
+pub trait ViaKeyed {
+    /// The target's key column.
+    fn key_column(&self) -> Option<RelColumn>;
+}
+
+impl<T: Keyed> ViaKeyed for KeyProbe<T> {
+    fn key_column(&self) -> Option<RelColumn> {
+        // Read through `KEY_COLUMNS`: a composite key has no single column, and its
+        // `KEY_COLUMN` is a compile-time error (D187).
+        match T::KEY_COLUMNS {
+            [column] => Some(RelColumn::new(T::TABLE, column)),
+            _ => None,
+        }
+    }
+}
+
+/// The fallback probe: `T` has no key.
+#[doc(hidden)]
+pub trait ViaNone {
+    /// No key column.
+    fn key_column(&self) -> Option<RelColumn> {
+        None
+    }
+}
+
+impl<T> ViaNone for &KeyProbe<T> {}
+
+/// Rails' `reflection.chain` of `relation` (HB, D218).
+#[must_use]
+pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
+    R::chain()
+}
+
+/// The column a link of `relation` finds its target by (the `through` source's, HB D218).
+#[doc(hidden)]
+pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
+    R::association_primary_key()
+}
+
+/// How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`, D2814):
+/// a relation with the same name on another model has its own list, inherited from nothing.
+#[must_use]
+pub fn before_add_count<R: Relation>(_relation: R) -> usize {
+    R::BEFORE_ADD.len()
+}
+
+/// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).
+pub fn has_inverse<R: Reflected>(relation: R) -> bool {
+    relation.__has_inverse()
+}
+
+/// What `has_inverse` reflects on: every [`Relation`], and the marker of a `#[morph_to]` field
+/// (a polymorphic `belongs_to`, which declares no inverse).
+#[doc(hidden)]
+pub trait Reflected {
+    /// Whether an inverse is declared.
+    fn __has_inverse(&self) -> bool;
+    /// The declared inverse (`None` for a polymorphic `belongs_to`).
+    fn __inverse_of(&self) -> Option<RelationInfo>;
+    /// The target model's name; an error for a polymorphic `belongs_to`.
+    fn __klass(&self) -> Result<&'static str>;
+}
+
+impl<R: Relation> Reflected for R {
+    fn __has_inverse(&self) -> bool {
+        <R::Inv as Inverse<R>>::declared()
+    }
+    fn __inverse_of(&self) -> Option<RelationInfo> {
+        <R::Inv as Inverse<R>>::info()
+    }
+    fn __klass(&self) -> Result<&'static str> {
+        Ok(<R::Target as Model>::NAME)
+    }
+}
+
+/// The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`,
+/// whose class is only known per row.
+///
+/// # Errors
+/// [`Error::Configuration`](crate::Error::Configuration) with Rails' sentence for a polymorphic relation.
+pub fn klass_of<R: Reflected>(relation: R) -> Result<&'static str> {
+    relation.__klass()
+}
+
+/// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.
+pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {
+    relation.__inverse_of()
+}
+
+/// Compile-time check behind `inverse_of = other`: `I` goes from the target back to the source.
+#[doc(hidden)]
+pub fn check_inverse<R, I>()
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
+}
+
+/// One thing loaded next to a list of `M` rows.
+#[doc(hidden)]
+pub trait Load<M: Model>: Clone + Send + Sync + 'static {
+    /// What is attached to each row.
+    type Value: Clone + Debug + Send + Sync + 'static;
+    /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
+    #[doc(hidden)]
+    const STRICT: bool = false;
+    /// Whether this load switches strict loading off for the row (`strict_loading!(false)`,
+    /// D2114): only [`LooseMark`]. It wins over every strict mark behind it in the set.
+    #[doc(hidden)]
+    const LOOSE: bool = false;
+    /// Whether the row carrying `value` is strict at run time (D1343):
+    /// a mark whose value is decided at run time.
+    #[doc(hidden)]
+    fn strict_value(_value: &Self::Value) -> bool {
+        false
+    }
+    /// The read is of one row (`first`, `find`), not of a collection (D2807): a mark that
+    /// applies to a loaded collection only ([`CollectionMark`]) stands down.
+    #[doc(hidden)]
+    fn single(&mut self) {}
+    /// Load the values for `parents`, one per parent and in the same order.
+    #[doc(hidden)]
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send;
+    /// Name the statement this load needs for `parents` so a batch can merge it with the
+    /// statements of other preloaders (D207). The default asks for nothing: the load sends
+    /// its own statements.
+    #[doc(hidden)]
+    fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    /// Note the statements a later round of this load will ask for (see [`Plan::expect`]).
+    #[doc(hidden)]
+    fn anticipate(&self, _plan: &mut Plan) {}
+    /// The relation this load reads, when it reads one.
+    #[doc(hidden)]
+    fn relation_name(&self) -> Option<&'static str> {
+        None
+    }
+    /// Whether `Query::with` may read this load through a plan shared with its siblings (D422).
+    /// False keeps it on its own path: a hop-by-hop through chain.
+    #[doc(hidden)]
+    fn groups(&self) -> bool {
+        true
+    }
+    /// As [`Load::load`], reading the rows a batch's [`Plan`] already fetched.
+    #[doc(hidden)]
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        _fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load(parents, db)
+    }
+    /// The columns this load adds to the parent statement (`eager_load`, D174): none for a
+    /// preload.
+    #[doc(hidden)]
+    fn eager_columns(&self) -> Vec<Node> {
+        Vec::new()
+    }
+    /// Whether this load reads several target rows per parent from the parent statement.
+    #[doc(hidden)]
+    fn eager_many(&self) -> bool {
+        false
+    }
+    /// Turn a preload into an `eager_load` of the same relation, because the query refers to its table (Rails
+    /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
+    #[doc(hidden)]
+    fn promote(&mut self, _ast: &mut SelectAst) {}
+    /// Join the tables of an `eager_load` this load reads from the parent statement (EP, D248).
+    #[doc(hidden)]
+    fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// As [`Load::load`], when the parent statement carried [`Load::eager_columns`]: `rows`
+    /// are the statement's rows, `groups[i]` the rows of parent `i`, and this load's columns
+    /// start at `offset`.
+    #[doc(hidden)]
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        _groups: &[Vec<usize>],
+        _rows: &[crate::driver::Row],
+        _offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load(parents, db)
+    }
+}
+
+/// Everything loaded next to a list of `M` rows: `()` or `(first, rest)`.
+#[doc(hidden)]
+pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
+    /// The loaded values attached to one row.
+    type Values: Clone + Debug + Send + Sync + 'static;
+    /// What the query returns per row: `M` when nothing is loaded.
+    type Output: Clone + Debug + Send + Sync + 'static;
+    /// Whether the set carries a [`StrictMark`]: the rows are strict-loading (D1326).
+    #[doc(hidden)]
+    const STRICT: bool;
+    /// Whether the row carrying `values` refuses a lazy association read: a [`StrictMark`] in the
+    /// set (D1326, D1343).
+    #[doc(hidden)]
+    fn strict_in(values: &Self::Values) -> bool;
+    /// [`Load::single`] for every load of the set.
+    #[doc(hidden)]
+    fn single(&mut self) {}
+    #[doc(hidden)]
+    fn wrap(model: M, values: Self::Values) -> Self::Output;
+    /// `wrap` undone: the record and what is loaded next to it.
+    #[doc(hidden)]
+    fn unwrap(output: Self::Output) -> (M, Self::Values);
+    #[doc(hidden)]
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+    #[doc(hidden)]
+    fn plan(&self, parents: &[M], plan: &mut Plan);
+    /// Note the statements a later round of these loads will ask for.
+    #[doc(hidden)]
+    fn anticipate(&self, _plan: &mut Plan) {}
+    /// The relations this set loads, newest first.
+    #[doc(hidden)]
+    fn relation_names(&self) -> Vec<&'static str> {
+        Vec::new()
+    }
+    /// How many relations this set loads.
+    #[doc(hidden)]
+    fn size(&self) -> usize;
+    /// [`Load::promote`] for every load of the set.
+    #[doc(hidden)]
+    fn promote(&mut self, _ast: &mut SelectAst) {}
+    /// Plan the members that group (see [`Load::groups`]).
+    #[doc(hidden)]
+    fn plan_grouped(&self, parents: &[M], plan: &mut Plan);
+    /// Read the members: a grouped one from `fetched`, any other by its own statements.
+    #[doc(hidden)]
+    fn load_grouped<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+    /// Load a set of two or more through one [`Plan`], so that members whose statements (and
+    /// filter binds) are equal send one (Rails' `Preloader` groups by shape, D422). A set of one,
+    /// and a member that does not group, keeps its own path.
+    #[doc(hidden)]
+    fn load_together<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            if self.size() < 2 {
+                return self.load(parents, db).await;
+            }
+            let mut plan = Plan::default();
+            self.plan_grouped(parents, &mut plan);
+            let fetched = plan.run(db).await?;
+            self.load_grouped(parents, &fetched, db).await
+        }
+    }
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+    #[doc(hidden)]
+    fn eager_columns(&self) -> Vec<Node>;
+    #[doc(hidden)]
+    fn eager_many(&self) -> bool;
+    #[doc(hidden)]
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>);
+    #[doc(hidden)]
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+}
+
+impl<M: Model> LoadSet<M> for () {
+    type Values = ();
+    type Output = M;
+    const STRICT: bool = false;
+    fn strict_in(_values: &()) -> bool {
+        false
+    }
+    fn wrap(model: M, _values: ()) -> M {
+        model
+    }
+    fn unwrap(output: M) -> (M, ()) {
+        (output, ())
+    }
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
+    }
+    fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    fn size(&self) -> usize {
+        0
+    }
+    fn plan_grouped(&self, _parents: &[M], _plan: &mut Plan) {}
+    fn load_grouped<E: Executor>(
+        &self,
+        parents: &[M],
+        _fetched: &Fetched,
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
+    }
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        _fetched: &Fetched,
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
+    }
+    fn eager_columns(&self) -> Vec<Node> {
+        Vec::new()
+    }
+    fn eager_many(&self) -> bool {
+        false
+    }
+    fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        _groups: &[Vec<usize>],
+        _rows: &[crate::driver::Row],
+        _offset: usize,
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
+    }
+}
+
+impl<M, H, T> LoadSet<M> for (H, T)
+where
+    M: Model,
+    H: Load<M>,
+    T: LoadSet<M>,
+{
+    type Values = (H::Value, T::Values);
+    type Output = M::Loaded<(H, T)>;
+    const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
+    fn single(&mut self) {
+        <H as Load<M>>::single(&mut self.0);
+        <T as LoadSet<M>>::single(&mut self.1);
+    }
+    fn strict_in(values: &Self::Values) -> bool {
+        if <H as Load<M>>::LOOSE {
+            return false;
+        }
+        <H as Load<M>>::STRICT
+            || <H as Load<M>>::strict_value(&values.0)
+            || <T as LoadSet<M>>::strict_in(&values.1)
+    }
+    fn wrap(model: M, values: Self::Values) -> Self::Output {
+        M::__loaded::<(H, T)>(model, values)
+    }
+    fn unwrap(output: Self::Output) -> (M, Self::Values) {
+        M::__unloaded::<(H, T)>(output)
+    }
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let heads = self.0.load(parents, db).await?;
+            let tails = self.1.load(parents, db).await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
+    }
+    fn plan(&self, parents: &[M], plan: &mut Plan) {
+        self.0.plan(parents, plan);
+        self.1.plan(parents, plan);
+    }
+    fn anticipate(&self, plan: &mut Plan) {
+        self.0.anticipate(plan);
+        self.1.anticipate(plan);
+    }
+    fn relation_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.0.relation_name().into_iter().collect();
+        names.extend(self.1.relation_names());
+        names
+    }
+    fn size(&self) -> usize {
+        1 + self.1.size()
+    }
+    fn promote(&mut self, ast: &mut SelectAst) {
+        Load::promote(&mut self.0, ast);
+        self.1.promote(ast);
+    }
+    fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
+        // Oldest include first: the set nests the newest `with` at the head, and Rails reads in
+        // the order the includes were written (D542).
+        self.1.plan_grouped(parents, plan);
+        if self.0.groups() {
+            self.0.plan(parents, plan);
+        }
+    }
+    fn load_grouped<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let heads = if self.0.groups() {
+                self.0.load_planned(parents, fetched, db).await?
+            } else {
+                self.0.load(parents, db).await?
+            };
+            let tails = self.1.load_grouped(parents, fetched, db).await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
+    }
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let heads = self.0.load_planned(parents, fetched, db).await?;
+            let tails = self.1.load_planned(parents, fetched, db).await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
+    }
+    fn eager_columns(&self) -> Vec<Node> {
+        let mut columns = self.0.eager_columns();
+        columns.extend(self.1.eager_columns());
+        columns
+    }
+    fn eager_many(&self) -> bool {
+        self.0.eager_many() || self.1.eager_many()
+    }
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.eager_joins(ast, from);
+        self.1.eager_joins(ast, from);
+    }
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let skip = self.0.eager_columns().len();
+            let heads = self.0.load_rows(parents, groups, rows, offset, db).await?;
+            let tails = self
+                .1
+                .load_rows(parents, groups, rows, offset + skip, db)
+                .await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
+    }
+}
+
+/// What one load of a nested list adds to the scope of an `eager_load` (EP, D248): nothing for a
+/// preload, the joined target for a [`JoinedNested`].
+#[doc(hidden)]
+pub trait EagerStep {
+    /// The scope after this load.
+    type Step<S: crate::scope::Scope>: crate::scope::Scope;
+}
+
+impl<I: Relation> EagerStep for Seeded<I> {
+    type Step<S: crate::scope::Scope> = S;
+}
+
+impl<R: Relation, N> EagerStep for Include<R, N> {
+    type Step<S: crate::scope::Scope> = S;
+}
+
+impl EagerStep for StrictMark {
+    type Step<S: crate::scope::Scope> = S;
+}
+
+/// [`EagerStep`] over a whole list of nested loads.
+#[doc(hidden)]
+pub trait EagerScope {
+    /// The scope after every load of the list.
+    type Out<S: crate::scope::Scope>: crate::scope::Scope;
+}
+
+impl EagerScope for () {
+    type Out<S: crate::scope::Scope> = S;
+}
+
+impl<H: EagerStep, T: EagerScope> EagerScope for (H, T) {
+    type Out<S: crate::scope::Scope> = T::Out<H::Step<S>>;
+}
+
+/// A relation of an eager-loaded target that is joined into the same statement
+/// (`Shop::items.eager_load(Item::tags)`, Rails' nested `eager_load` / `JoinDependency`).
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct JoinedNested<I>(I);
+
+impl<R, N> EagerStep for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: EagerScope,
+{
+    type Step<S: crate::scope::Scope> =
+        N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
+}
+
+impl<R, N> Load<R::Source> for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+{
+    type Value = <Include<R, N> as Load<R::Source>>::Value;
+
+    fn load<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.0.load(parents, db)
+    }
+    fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
+        self.0.plan(parents, plan);
+    }
+    fn anticipate(&self, plan: &mut Plan) {
+        self.0.anticipate(plan);
+    }
+    fn relation_name(&self) -> Option<&'static str> {
+        self.0.relation_name()
+    }
+    fn groups(&self) -> bool {
+        self.0.groups()
+    }
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.0.load_planned(parents, fetched, db)
+    }
+    fn eager_columns(&self) -> Vec<Node> {
+        self.0.eager_columns()
+    }
+    fn eager_many(&self) -> bool {
+        self.0.eager_many()
+    }
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.eager_joins(ast, from);
+    }
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.0.load_rows(parents, groups, rows, offset, db)
+    }
+}
+
+/// What `Query::eager_load` takes: a relation, one asked for soft-deleted rows
+/// (`Author::posts.with_deleted()`), or one with relations of its own.
+#[doc(hidden)]
+pub trait EagerSpec: Sized {
+    /// The relation joined.
+    type Rel: Relation;
+    /// The load the query carries for it: the relation read from the join.
+    type Include;
+    /// The scope the query has after the join (and the joins of nested `eager_load`s).
+    type Scope<S: crate::scope::Scope>: crate::scope::Scope;
+    /// The soft-delete ask, and whether the spec has a filter or order a join cannot hold.
+    fn __spec(&self) -> (Option<Deleted>, bool);
+    /// The include, read from the parent statement's join.
+    fn __into_include(self) -> Self::Include;
+}
+
+impl<R: Relation> EagerSpec for R {
+    type Rel = R;
+    type Include = Include<R, <R::Inv as Inverse<R>>::Eager>;
+    type Scope<S: crate::scope::Scope> =
+        <S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>;
+    fn __spec(&self) -> (Option<Deleted>, bool) {
+        (None, false)
+    }
+    fn __into_include(self) -> Self::Include {
+        Include::<R, ()>::joined(None).with_loads(<R::Inv as Inverse<R>>::eager())
+    }
+}
+
+impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
+    type Rel = R;
+    type Include = Include<R, N>;
+    type Scope<S: crate::scope::Scope> =
+        N::Out<<S as crate::scope::Scope>::Plus<crate::scope::Opt<R::Target>>>;
+    fn __spec(&self) -> (Option<Deleted>, bool) {
+        self.join_spec()
+    }
+    fn __into_include(mut self) -> Include<R, N> {
+        self.joined = true;
+        self
+    }
+}
+
+/// A relation prepared for loading: optionally filtered, ordered and with relations
+/// of its own (`Post::comments.with(Comment::author)`).
+pub struct Include<R: Relation, N = ()> {
+    nested: N,
+    /// Read soft-deleted target rows too (`with_deleted`, §6.7).
+    deleted: Option<Deleted>,
+    filter: Option<Node>,
+    order: Vec<OrderAst>,
+    /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
+    joined: bool,
+    /// The alias the joined target is read under (`Query::eager_load_as`, D214).
+    alias: Option<&'static str>,
+    /// The alias a nested `eager_load` chose for a table the statement already read (Rails'
+    /// `alias_tracker`, EP D248); set once, when the joins are pushed.
+    auto_alias: std::sync::OnceLock<&'static str>,
+    /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
+    pool: Vec<R::Target>,
+    /// A loaded middle record of a `through` chain per owner (`Include::via_loaded`, D449d): the
+    /// stage it stands for and each owner's (key, next stage's key).
+    middle: Option<(usize, Vec<(Bind, Bind)>)>,
+    /// At most this many target rows per parent (`limit_per_parent`, D1325).
+    per_parent: Option<u64>,
+    /// The relation's links, built on first use: a default scope is a function, and one preload
+    /// applies it once, however many steps look at the links (D246).
+    hops: std::sync::OnceLock<Vec<Hop>>,
+    _relation: PhantomData<fn() -> R>,
+}
+
+impl<R: Relation, N: Clone> Clone for Include<R, N> {
+    fn clone(&self) -> Self {
+        Self {
+            nested: self.nested.clone(),
+            deleted: self.deleted,
+            filter: self.filter.clone(),
+            order: self.order.clone(),
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias.clone(),
+            pool: self.pool.clone(),
+            middle: self.middle.clone(),
+            per_parent: self.per_parent,
+            hops: self.hops.clone(),
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<R: Relation> Include<R, ()> {
+    #[doc(hidden)]
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            nested: (),
+            deleted: None,
+            filter: None,
+            order: Vec::new(),
+            joined: false,
+            alias: None,
+            auto_alias: std::sync::OnceLock::new(),
+            pool: Vec::new(),
+            middle: None,
+            per_parent: None,
+            hops: std::sync::OnceLock::new(),
+            _relation: PhantomData,
+        }
+    }
+
+    /// An include read from the parent statement's JOIN of the target under an alias.
+    pub(crate) fn joined_as(alias: &'static str) -> Self {
+        Self {
+            joined: true,
+            alias: Some(alias),
+            ..Self::new()
+        }
+    }
+
+    /// A default include read from the statement's own JOIN (`default_eager_load`, D1340).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __eager() -> Self {
+        Self::joined(None)
+    }
+
+    /// An include read from the parent statement's JOIN.
+    pub(crate) fn joined(deleted: Option<Deleted>) -> Self {
+        Self {
+            joined: true,
+            deleted,
+            ..Self::new()
+        }
+    }
+}
+
+impl<R: Relation, N> Include<R, N> {
+    /// The alias the joined target is read under: the one asked for, or the one a repeated table
+    /// was given.
+    fn read_alias(&self) -> Option<&'static str> {
+        self.alias.or_else(|| self.auto_alias.get().copied())
+    }
+
+    /// Also join a relation of the target rows into the same statement (`eager_load` of an
+    /// `eager_load`: Rails' `JoinDependency` over `includes(a: :b)` with `references`). The
+    /// query's scope gains the nested target.
+    #[must_use]
+    pub fn eager_load<E>(self, spec: E) -> Include<R, (JoinedNested<E::Include>, N)>
+    where
+        E: EagerSpec,
+        E::Rel: Relation<Source = R::Target>,
+    {
+        Include {
+            nested: (JoinedNested(spec.__into_include()), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
+    /// The soft-delete ask and whether the include carries anything a join cannot honour.
+    pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
+        (
+            self.deleted,
+            self.filter.is_some()
+                || !self.order.is_empty()
+                || !self.pool.is_empty()
+                || self.per_parent.is_some(),
+        )
+    }
+
+    /// The relation's links, built once per include (see the field).
+    fn hops(&self) -> Vec<Hop> {
+        self.hops.get_or_init(R::hops).clone()
+    }
+
+    /// The target's loads are `loads`, a merged query's whole list (`merge_joined_loading`).
+    #[doc(hidden)]
+    pub fn with_loads<L2>(self, loads: L2) -> Include<R, L2> {
+        Include {
+            nested: loads,
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
+    /// Also load a relation of the target rows.
+    #[allow(clippy::type_complexity)]
+    pub fn with<P: Preload<R::Target>>(
+        self,
+        preload: P,
+    ) -> Include<R, (Adopted<R::Target, N, P::Spec>, N)>
+    where
+        N: Adopt<R::Target, P::Spec>,
+    {
+        Include {
+            nested: (self.nested.adopt(preload.into_load()), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
+    /// Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`.
+    #[must_use]
+    pub const fn with_deleted(mut self) -> Self
+    where
+        R::Target: crate::model::SoftDelete,
+    {
+        self.deleted = Some(Deleted::With);
+        self
+    }
+
+    /// Load only the soft-deleted target rows (§6.7): `deleted_at IS NOT NULL`.
+    #[must_use]
+    pub const fn only_deleted(mut self) -> Self
+    where
+        R::Target: crate::model::SoftDelete,
+    {
+        self.deleted = Some(Deleted::Only);
+        self
+    }
+
+    /// Load the target rows without the target's default scope (Rails `Target.unscoped { .. }`
+    /// around a preload or an eager load): the single-table-inheritance `type IN (..)` stays.
+    #[must_use]
+    pub const fn unscoped(mut self) -> Self {
+        self.deleted = Some(Deleted::Unscoped);
+        self
+    }
+
+    /// Load only the target rows matching a condition.
+    pub fn filter<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<R::Target, I>,
+    {
+        let node = condition.into_cond_node();
+        self.filter = Some(match self.filter.take() {
+            Some(existing) => existing.and(node),
+            None => node,
+        });
+        self
+    }
+
+    /// At most `n` target rows for each parent, the first `n` in the include's `order_by`
+    /// (Rails `limit_per_parent`): one statement numbers the rows
+    /// `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY ..)` and keeps the numbers `<= n`.
+    #[must_use]
+    pub const fn limit_per_parent(mut self, n: u64) -> Self {
+        self.per_parent = Some(n);
+        self
+    }
+
+    /// Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
+    /// `with(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
+    /// in one more statement. `Comment::replies.filter(..)` counts a subset.
+    pub fn with_count<A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>
+    where
+        A: CountArg<R::Target, I>,
+    {
+        Include {
+            nested: (relation.into_count(), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
+    /// [`with_count`](Self::with_count) under a name of its own (D1348).
+    pub fn with_count_as<B, A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel, B>, N)>
+    where
+        B: CountAlias,
+        A: CountArg<R::Target, I>,
+    {
+        Include {
+            nested: (relation.into_count().named::<B>(), self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
+    }
+
+    /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
+    /// children, D1326): their own lazy `related(..)` reads fail, and so do those of the rows
+    /// the includes already added under it load (D1343).
+    pub fn strict_loading(self) -> Include<R, (StrictMark, N::Out)>
+    where
+        N: MarkSet<R::Target, StrictMark>,
+    {
+        let nested = self.nested.clone().mark_set(&StrictMark);
+        self.with_loads((StrictMark, nested))
+    }
+
+    /// Order the loaded rows of each parent.
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<R::Target, I>,
+    {
+        order.into_orders(&mut self.order);
+        self
+    }
+
+    /// A middle record of a `through` chain already in hand for `owner` (Rails reuses a loaded
+    /// through association): a `Preloader` that reads this include skips the stages up to it and
+    /// starts at the one after. It applies when every owner of the batch carries one; a
+    /// chain with no link into `middle`'s table is left as it was (D449d).
+    #[must_use]
+    pub fn via_loaded<T: Model>(mut self, owner: &R::Source, middle: &T) -> Self {
+        let hops = self.hops();
+        let Some(at) = hops
+            .iter()
+            .take(hops.len().saturating_sub(1))
+            .rposition(|h| h.to_table == T::TABLE)
+        else {
+            return self;
+        };
+        let (Some(owner_key), Some(next)) = (
+            R::source_key(owner),
+            T::COLUMNS
+                .iter()
+                .position(|c| c.name == hops[at + 1].from_col),
+        ) else {
+            return self;
+        };
+        let Some(next) = middle.__binds().get(next).cloned() else {
+            return self;
+        };
+        let pairs = &mut self.middle.get_or_insert_with(|| (at, Vec::new())).1;
+        pairs.push((owner_key.to_bind(), next));
+        self
+    }
+
+    /// Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a
+    /// parent whose key matches one of them is given that row and its key is not read; when
+    /// every key is covered no statement is sent (D207).
+    ///
+    /// Only a `belongs_to` or `has_one` reaches one row, so only they take a pool. The pool is
+    /// used when the link is a single plain hop: a relation scope, a `filter` on the include,
+    /// a polymorphic type test or a `through` chain sends the statement as usual (Rails'
+    /// "queries when scoped"). The last row of a key wins.
+    #[must_use]
+    pub fn available<P>(mut self, pool: P) -> Self
+    where
+        R::Card: SingleCard,
+        P: IntoIterator<Item = R::Target>,
+    {
+        self.pool.extend(pool);
+        self
+    }
+}
+
+impl<R, N> Load<R::Source> for Include<R, N>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+{
+    type Value = <R::Card as Cardinality>::Wrap<Reached<R, N>>;
+
+    fn load<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load_with(parents, None, db)
+    }
+
+    fn groups(&self) -> bool {
+        // A hop-by-hop through joins the batch's plan too: Rails' `Preloader` reads the rows two
+        // includes share (`post` under `author` through `post`) once.
+        true
+    }
+
+    fn relation_name(&self) -> Option<&'static str> {
+        Some(R::NAME)
+    }
+
+    fn anticipate(&self, plan: &mut Plan) {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
+            return;
+        }
+        if self.hop_mode() {
+            // Every stage of a through chain a later round asks for: a sibling branch that reads
+            // the same stage now waits for it (Rails' `future_tables`, `Preloader::Batch`).
+            let mut hops = self.hops();
+            apply_deleted(&mut hops, self.deleted);
+            for k in 0..hops.len() {
+                plan.expect(stage_select::<R>(&hops, k, None));
+            }
+            return;
+        }
+        plan.expect(self.shape());
+        if self.nests_planned() {
+            self.nested.anticipate(plan);
+        }
+    }
+
+    fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
+        if self.joined || R::DISABLE_JOINS || R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
+            // An owner-dependent scope reads its own statements in `load_with`.
+            return;
+        }
+        if self.hop_mode() {
+            self.plan_hops(parents, plan, self.nests_planned());
+            return;
+        }
+        let (_, to_read) = self.split_pool(parents);
+        if !to_read.is_empty() {
+            let filter = self.filter.clone();
+            let order = self.order.clone();
+            let deleted = self.deleted;
+            let per_parent = self.per_parent;
+            let hops = self.hops();
+            let tag = self
+                .hops()
+                .last()
+                .and_then(|hop| hop.scope.loads.as_ref())
+                .map(|loads| loads.tag.clone())
+                .unwrap_or_default();
+            plan.add_tagged(
+                self.shape(),
+                to_read.iter().map(SqlType::to_bind).collect(),
+                Box::new(move |chunk| {
+                    select_of::<R>(
+                        hops.clone(),
+                        filter.as_ref(),
+                        &order,
+                        deleted,
+                        per_parent,
+                        chunk,
+                    )
+                }),
+                &tag,
+            );
+            // A scope that preloads (`-> { includes(:author_address) }`) plans its loads on the
+            // rows this statement reads.
+            if let Some(loads) = self.hops().last().and_then(|hop| hop.scope.loads.clone()) {
+                let this = self.clone();
+                let owners = parents.to_vec();
+                let done = std::sync::atomic::AtomicBool::new(false);
+                plan.follow(Box::new(move |fetched, plan| {
+                    use std::sync::atomic::Ordering;
+                    if done.load(Ordering::SeqCst) || !fetched.has(&this.shape()) {
+                        return;
+                    }
+                    done.store(true, Ordering::SeqCst);
+                    if let Ok(rows) = this.planned_rows(&owners, fetched) {
+                        let targets: Vec<R::Target> =
+                            rows.into_iter().map(|(target, _)| target).collect();
+                        (loads.models)(&targets, plan);
+                    }
+                }));
+            }
+        }
+        if self.nests_planned() {
+            // The relations nested under this one are asked for once its rows are in, so that
+            // the nested loads of sibling includes that read the same shape are one statement
+            // (Rails' `Preloader` groups by table across levels).
+            let this = self.clone();
+            let owners = parents.to_vec();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst) {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                if let Ok(rows) = this.planned_rows(&owners, fetched) {
+                    let targets: Vec<R::Target> =
+                        rows.into_iter().map(|(target, _)| target).collect();
+                    this.nested.plan(&targets, plan);
+                }
+            }));
+        }
+    }
+
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load_with(parents, Some(fetched), db)
+    }
+
+    fn eager_columns(&self) -> Vec<Node> {
+        if !self.joined {
+            return Vec::new();
+        }
+        let mut columns = model_columns::<R::Target>();
+        if let Some(alias) = self.read_alias() {
+            columns = <R::Target as Model>::COLUMNS
+                .iter()
+                .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
+                .collect();
+        }
+        columns.extend(self.nested.eager_columns());
+        columns
+    }
+
+    fn eager_many(&self) -> bool {
+        self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
+    }
+
+    fn promote(&mut self, ast: &mut SelectAst) {
+        let plain = self.filter.is_none()
+            && self.order.is_empty()
+            && self.pool.is_empty()
+            && self.alias.is_none()
+            && self.nested.size() == 0
+            && !R::DISABLE_JOINS
+            && !R::OWNER_SCOPED
+            && !R::LINK_OWNER_SCOPED;
+        if !self.joined && plain && !self.hop_mode() {
+            self.joined = true;
+            self.eager_joins(ast, None);
+        }
+    }
+
+    fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
+        if self.joined && self.alias.is_none() {
+            // Every level of the tree is a join: a filter, order or pool on it is not one, and a
+            // scope that reads the owner cannot be joined.
+            if self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty() {
+                ast.invalid = Some(
+                    "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                        .to_owned(),
+                );
+            }
+            if R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
+                ast.invalid = Some(format!(
+                    "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                    R::NAME
+                ));
+            }
+            // The target's table is one the statement already reads (a tree that reaches it by
+            // two paths): it is joined under Rails' alias, and what hangs off it follows.
+            let hops = R::hops();
+            // The alias candidate is `<plural_name>_<parent table>`, the parent being the table the
+            // link starts from (`reflection.alias_candidate(parent.table_name)`), not a join
+            // table a `through` or habtm chain passes on the way. The root keeps its own name
+            // (typed columns name it); a nested load that reaches the root's table again reads
+            // it under the candidate (`Developer.includes(projects: :developers)`:
+            // `developers_projects_2`). A first-level load back to the root is a self-join and is
+            // named the same way (`Person.eager_load(:primary_contact)`: `primary_contacts_people`),
+            // as Rails' alias tracker does (D2227); `eager_load_as` names it by a typed alias instead.
+            let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
+                let mut taken: Vec<&'static str> = vec![ast.table];
+                taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+                taken.contains(&last.to_table).then(|| {
+                    rails_alias(
+                        &format!("{}_{}", plural_name::<R>(), first.from_table),
+                        &taken,
+                    )
+                })
+            });
+            let name = push_forward_joins::<R>(ast, true, false, self.deleted, from, target_alias);
+            // Set once: the joins of a query are built once, when `eager_load` adds the include,
+            // against that query's own tables, so the name cannot go stale for another statement.
+            if hops.last().is_some_and(|last| last.to_table != name) {
+                let _ = self.auto_alias.set(name);
+            }
+            self.nested.eager_joins(ast, Some(name));
+        }
+    }
+
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load_rows_of(parents, groups, rows, offset, db)
+    }
+}
+
+// ---- hop-by-hop through preload (EP, D248) ------------------------------------------------------
+
+/// Whether a link is read by a plain statement of its own table: no polymorphic type, no
+/// composite key, no scope part a single-table statement cannot hold, a key decoder stamped.
+fn hop_walkable(hop: &Hop) -> bool {
+    hop.rest.is_empty()
+        && hop.key.is_some()
+        && hop.scope.pending.is_none()
+        && hop.scope.limit.is_none()
+        && hop.scope.offset.is_none()
+        && hop.scope.joins.is_empty()
+}
+
+/// The statement of stage `k` of a through chain for `keys` (empty: the shape): a middle link
+/// reads its match key and the next link's key, the last reads the target and its match key.
+fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> SelectAst {
+    let hop = &hops[k];
+    let table = hop.to_table;
+    let matched = Node::column(table, hop.to_col);
+    let columns = if k + 1 == hops.len() {
+        let mut columns = model_columns::<R::Target>();
+        // The key is read from the model's own column when the target has it (Rails: `t.*`).
+        if target_slot::<R>(table, hop.to_col).is_none() {
+            columns.push(matched.clone());
+        }
+        columns
+    } else {
+        // A middle table has no model here: `t.*`, and the keys are found by name (D542).
+        vec![Node::TableStar(table)]
+    };
+    let mut ast = SelectAst::new(table, columns);
+    // A polymorphic link tests the type column of the table it holds: the reached table here,
+    // the table this stage reads when the next link starts from it (D542).
+    if let Some(extra) = hop.extra.filter(|extra| extra.0 == hop.to_table) {
+        ast.and_filter(extra_node(extra));
+    }
+    if let Some(next) = hops.get(k + 1)
+        && let Some(extra) = next.extra.filter(|extra| extra.0 != next.to_table)
+    {
+        ast.and_filter(extra_node(extra));
+    }
+    // The shape (no keys) carries no key term: an empty `IN ()` would hide the scope's own terms.
+    if let Some(keys) = keys {
+        ast.and_filter(match keys {
+            // One owner reads `= ?` (Rails: `where(key => [id])`).
+            [key] => eq_key(matched, key.clone()),
+            _ => in_keys(matched, keys.iter().cloned()),
+        });
+    }
+    if let Some(filter) = &hop.scope.filter {
+        ast.and_filter(filter.clone());
+    }
+    ast.order.extend(hop.scope.order.iter().cloned());
+    if k + 1 == hops.len() && hop.scope.distinct {
+        ast.distinct = true;
+    }
+    // The relation's own `annotate` comment rides every stage it reads (D542).
+    if let Some(last) = hops.last() {
+        for note in &last.scope.annotations {
+            ast.annotate(note);
+        }
+    }
+    ast
+}
+
+/// Where the target's own column `column` of `table` sits in a statement that reads the target's
+/// columns first: the owner key of a preload needs no column of its own when the target has it.
+fn target_slot<R: Relation>(table: &str, column: &str) -> Option<usize> {
+    if table != <R::Target as Model>::TABLE {
+        return None;
+    }
+    <R::Target as Model>::COLUMNS
+        .iter()
+        .position(|c| c.name == column)
+}
+
+/// The position of a preload statement's owner key in its row.
+fn owner_slot<R: Relation>(hops: &[Hop]) -> usize {
+    match hops {
+        [hop] if hop.rest.is_empty() => target_slot::<R>(hop.to_table, hop.to_col),
+        _ => None,
+    }
+    .unwrap_or(<R::Target as Model>::COLUMNS.len())
+}
+
+fn no_decoder() -> Error {
+    Error::Configuration("a link with no key decoder".into())
+}
+
+/// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
+/// after `stage` stages, and the keys the next stage reads.
+fn walk_stages<R: Relation>(
+    hops: &[Hop],
+    owners: &[Bind],
+    fetched: &Fetched,
+    from: usize,
+    stage: usize,
+) -> Result<Walked> {
+    let mut keys: Vec<Bind> = owners.to_vec();
+    let mut levels = Vec::new();
+    for k in from..stage.min(hops.len() - 1) {
+        let wanted: std::collections::HashSet<String> =
+            keys.iter().map(|b| format!("{b:?}")).collect();
+        let decode_match = hops[k].key.ok_or_else(no_decoder)?;
+        let decode_next = hops[k + 1].key.ok_or_else(no_decoder)?;
+        let mut pairs = Vec::new();
+        let mut next: Vec<Bind> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut taken = std::collections::HashSet::new();
+        // The middle table is read as `t.*`: its keys are found by name, once per stage.
+        let mut slots: Option<(usize, usize)> = None;
+        for row in fetched.rows(&stage_select::<R>(hops, k, None)) {
+            let (at_match, at_next) = match slots {
+                Some(slots) => slots,
+                None => {
+                    let found = (
+                        row.index_of(hops[k].to_col).ok_or_else(no_decoder)?,
+                        row.index_of(hops[k + 1].from_col).ok_or_else(no_decoder)?,
+                    );
+                    *slots.insert(found)
+                }
+            };
+            let (Some(m), Some(n)) = (decode_match(row, at_match)?, decode_next(row, at_next)?)
+            else {
+                continue;
+            };
+            if wanted.contains(&format!("{m:?}")) {
+                // A `has_one` link hands one row per owner on (the first of its order).
+                if hops[k].scope.first && !taken.insert(format!("{m:?}")) {
+                    continue;
+                }
+                if seen.insert(format!("{n:?}")) {
+                    next.push(n.clone());
+                }
+                pairs.push((m, n));
+            }
+        }
+        levels.push(pairs);
+        keys = next;
+    }
+    Ok((levels, keys))
+}
+
+/// The statement that reads the targets of `chunk`'s keys, owner key last.
+fn select_of<R: Relation>(
+    base: Vec<Hop>,
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    deleted: Option<Deleted>,
+    per_parent: Option<u64>,
+    chunk: &[Bind],
+) -> SelectAst {
+    let mut columns = model_columns::<R::Target>();
+    // Built once: a default scope is a function and a read applies it once (D246).
+    let mut hops = base.clone();
+    apply_deleted(&mut hops, deleted);
+    let (mut ast, first) = chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
+    if owner_slot::<R>(&base) == <R::Target as Model>::COLUMNS.len() {
+        columns.extend(flat_columns(first.clone()));
+    }
+    ast.columns = columns;
+    let partition = flat_columns(first.clone());
+    ast.and_filter(match chunk {
+        [key] => eq_key(first, key.clone()),
+        _ => in_keys(first, chunk.iter().cloned()),
+    });
+    if let Some(filter) = filter {
+        ast.and_filter(filter.clone());
+    }
+    apply_scope_shape(&mut ast, &base);
+    crate::query::lead_with_default_scope(&mut ast, &base);
+    ast.order.extend(order.iter().cloned());
+    match per_parent {
+        Some(n) => windowed_per_parent::<R>(ast, partition, n),
+        None => ast,
+    }
+}
+
+/// `ast`, the statement of a preload, numbered per owner and cut to `n` rows each: the rows
+/// are `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <ast's order>)` in a derived table
+/// named for the target, the numbers `<= n` are kept outside. The owner key columns that are not
+/// the target's own are carried out under `__o<i>` so the row keeps its layout (target columns,
+/// then the key).
+fn windowed_per_parent<R: Relation>(
+    mut inner: SelectAst,
+    partition: Vec<Node>,
+    n: u64,
+) -> SelectAst {
+    use crate::ast::{Func, WindowAst};
+    const NUMBER: &str = "__rn";
+    const OWNERS: [&str; 4] = ["__o0", "__o1", "__o2", "__o3"];
+    let own = <R::Target as Model>::COLUMNS.len();
+    let mut outer_columns = model_columns::<R::Target>();
+    let mut keys: Vec<Node> = Vec::new();
+    for (i, column) in inner.columns.split_off(own).into_iter().enumerate() {
+        let alias = OWNERS.get(i).copied().unwrap_or("__o3");
+        inner.columns.push(Node::Aliased(Box::new(column), alias));
+        outer_columns.push(Node::AliasRef(alias));
+        keys.push(Node::AliasRef(alias));
+    }
+    let order = std::mem::take(&mut inner.order);
+    inner.columns.push(Node::Aliased(
+        Box::new(Node::Over {
+            func: Box::new(Node::Func(Func::RowNumber, Vec::new())),
+            window: Box::new(WindowAst {
+                partition,
+                order: order.clone(),
+                frame: None,
+                named: None,
+            }),
+        }),
+        NUMBER,
+    ));
+    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, outer_columns);
+    ast.model = inner.model;
+    ast.from = Some(Box::new(inner));
+    ast.and_filter(Node::AliasRef(NUMBER).binary(
+        BinOp::Le,
+        Node::Bind(Bind::I64(i64::try_from(n).unwrap_or(i64::MAX))),
+    ));
+    ast.order = keys
+        .into_iter()
+        .map(|expr| OrderAst {
+            expr,
+            desc: false,
+            nulls: None,
+            bare: false,
+        })
+        .collect();
+    ast.order.push(OrderAst {
+        expr: Node::AliasRef(NUMBER),
+        desc: false,
+        nulls: None,
+        bare: false,
+    });
+    ast
+}
+
+impl<R, N> Include<R, N>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+{
+    /// The statement this include sends, with one placeholder key: what a batch compares to merge
+    /// includes (D422). An empty key list is the constant false and drops every other condition,
+    /// so the shapes of two relations that differ only in their scope would be equal.
+    fn shape(&self) -> SelectAst {
+        let width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
+        let key = if width > 1 {
+            Bind::Row(vec![Bind::I64(0); width])
+        } else {
+            Bind::I64(0)
+        };
+        self.select(&[key])
+    }
+
+    /// The statement of this include for `chunk`'s keys.
+    fn select(&self, chunk: &[Bind]) -> SelectAst {
+        select_of::<R>(
+            self.hops(),
+            self.filter.as_ref(),
+            &self.order,
+            self.deleted,
+            self.per_parent,
+            chunk,
+        )
+    }
+
+    /// Whether a `Preloader` reads this include hop by hop (EP, D248): a `through` chain of plain
+    /// links with no filter, order or composite key of its own.
+    fn hop_mode(&self) -> bool {
+        let hops = self.hops();
+        hops.len() > 1
+            && !R::DISABLE_JOINS
+            && !R::OWNER_SCOPED
+            && !R::LINK_OWNER_SCOPED
+            && !self.joined
+            && self.filter.is_none()
+            && self.order.is_empty()
+            && self.per_parent.is_none()
+            && hops.iter().all(hop_walkable)
+            // `distinct` reads on the last link only (Rails' `records.uniq!` over the source's scope).
+            && hops[..hops.len() - 1].iter().all(|h| !h.scope.distinct)
+            // Rails reads a polymorphic chain whose scopes hold a condition in one join-based
+            // statement, not hop by hop (`nested_through_associations_test`, D542).
+            && (hops.iter().all(|h| h.extra.is_none()) || hops.iter().all(|h| h.scope.filter.is_none()))
+    }
+
+    /// The pool row of `key` on the last link (the target's column the link compares).
+    fn pool_by_key(&self, hop: &Hop) -> crate::error::fx::FxHashMap<String, R::Target> {
+        let mut pooled: crate::error::fx::FxHashMap<String, R::Target> = Default::default();
+        if !self.pool_applies_to(hop) {
+            return pooled;
+        }
+        let Some(at) = <R::Target as Model>::COLUMNS
+            .iter()
+            .position(|c| c.name == hop.to_col)
+        else {
+            return pooled;
+        };
+        for row in &self.pool {
+            if let Some(bind) = row.__binds().get(at) {
+                pooled.insert(format!("{bind:?}"), row.clone());
+            }
+        }
+        pooled
+    }
+
+    fn pool_applies_to(&self, hop: &Hop) -> bool {
+        let scope = &hop.scope;
+        !self.pool.is_empty()
+            && hop.extra.is_none()
+            && hop.to_table == <R::Target as Model>::TABLE
+            && scope.filter.is_none()
+            && scope.order.is_empty()
+            && !scope.distinct
+            && scope.pending.is_none()
+            && scope.limit.is_none()
+            && scope.offset.is_none()
+            && scope.joins.is_empty()
+    }
+
+    /// The stage a loaded middle record lets the walk start after, with the keys it reads, when
+    /// every owner carries one (a partly loaded batch reads the chain as usual).
+    fn middle_start(&self, owners: &[Bind]) -> Option<(usize, Vec<Bind>)> {
+        let (at, pairs) = self.middle.as_ref()?;
+        let covered = owners.iter().all(|o| {
+            pairs
+                .iter()
+                .any(|(k, _)| format!("{k:?}") == format!("{o:?}"))
+        });
+        if !covered {
+            return None;
+        }
+        let mut seen = std::collections::HashSet::new();
+        let keys = pairs
+            .iter()
+            .filter(|(k, _)| owners.iter().any(|o| format!("{o:?}") == format!("{k:?}")))
+            .filter(|(_, n)| seen.insert(format!("{n:?}")))
+            .map(|(_, n)| n.clone())
+            .collect();
+        Some((*at + 1, keys))
+    }
+
+    /// Wraps each owner's `targets` (nested loads, inverse) the way every preload path ends.
+    fn finish_per_parent<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        per_parent: Vec<Vec<R::Target>>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            let mut per_parent = per_parent;
+            if let Some(n) = self.per_parent {
+                let n = usize::try_from(n).unwrap_or(usize::MAX);
+                per_parent
+                    .iter_mut()
+                    .for_each(|targets| targets.truncate(n));
+            }
+            let flat: Vec<R::Target> = per_parent.iter().flatten().cloned().collect();
+            let values = self.nested.load(&flat, db).await?;
+            let mut at = 0;
+            let mut out = Vec::with_capacity(parents.len());
+            for (parent, targets) in parents.iter().zip(per_parent) {
+                let mut items: Vec<Reached<R, N>> = Vec::with_capacity(targets.len());
+                for target in targets {
+                    <R::Inv as Inverse<R>>::found(&target, parent);
+                    items.push(
+                        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                            target,
+                            <R::Inv as Inverse<R>>::values::<N>(parent, values[at].clone()),
+                        ),
+                    );
+                    at += 1;
+                }
+                out.push(<R::Card as Cardinality>::collect(
+                    items,
+                    <R::Target as Model>::NAME,
+                )?);
+            }
+            Ok(out)
+        }
+    }
+
+    /// A `through` whose first link declares `scope_with` (D448): owners whose link scope renders
+    /// equal share one statement of the link (Rails groups the preloader branches by the merged
+    /// scope), then one statement reads the rest of the chain for every link row found.
+    fn link_scoped_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Vec<R::Target>>>> + Send {
+        async move {
+            if !self.pool.is_empty() {
+                return Err(Error::Configuration(
+                    "`available` does not combine with a relation scope that reads the owner"
+                        .into(),
+                ));
+            }
+            let mut hops = self.hops();
+            apply_deleted(&mut hops, self.deleted);
+            let plain = hops.len() >= 2
+                && hops[0].extra.is_none()
+                && hops[0].rest.is_empty()
+                && hops[0].key.is_some()
+                && hops[1].key.is_some();
+            if !plain {
+                return Err(Error::Configuration(
+                    "a `through` over a link that reads the owner needs a plain first link".into(),
+                ));
+            }
+            let decode_match = hops[0].key.ok_or_else(no_decoder)?;
+            let decode_next = hops[1].key.ok_or_else(no_decoder)?;
+            let mut first = hops.clone();
+            if first[0].scope.pending == Some(OWNER_ONLY) {
+                first[0].scope.pending = None;
+            }
+            let mut stamps: Vec<SelectAst> = Vec::with_capacity(parents.len());
+            for parent in parents {
+                let stamp = R::link_owner_scope_ast(parent).and_then(|(blank, mut scoped)| {
+                    let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
+                    if scoped != blank {
+                        return None;
+                    }
+                    let mut stamp = blank;
+                    stamp.filter = filter;
+                    stamp.order = order;
+                    Some(stamp)
+                });
+                let Some(stamp) = stamp else {
+                    return Err(Error::Configuration(
+                        "the scope of a link may add only a filter and an order when its `through` is preloaded".into(),
+                    ));
+                };
+                stamps.push(stamp);
+            }
+            let mut groups: Vec<(usize, Vec<Bind>)> = Vec::new();
+            for (at, parent) in parents.iter().enumerate() {
+                let Some(key) = R::source_key(parent) else {
+                    continue;
+                };
+                let bind = key.to_bind();
+                let group = match groups
+                    .iter()
+                    .position(|(head, _)| stamps[*head] == stamps[at])
+                {
+                    Some(group) => group,
+                    None => {
+                        groups.push((at, Vec::new()));
+                        groups.len() - 1
+                    }
+                };
+                if !groups[group].1.contains(&bind) {
+                    groups[group].1.push(bind);
+                }
+            }
+            let key_width = hops[0].to_cols().len();
+            let mut links: crate::error::fx::FxHashMap<String, Vec<Bind>> = Default::default();
+            let mut next: Vec<Bind> = Vec::new();
+            for (head, binds) in &groups {
+                let stamp = &stamps[*head];
+                for chunk in binds.chunks(chunk_of(key_width)) {
+                    let mut ast = stage_select::<R>(&first, 0, Some(chunk));
+                    if let Some(scope) = &stamp.filter {
+                        ast.filter = Some(match ast.filter.take() {
+                            Some(rest) => scope.clone().and(rest),
+                            None => scope.clone(),
+                        });
+                    }
+                    let mut order = stamp.order.clone();
+                    order.append(&mut ast.order);
+                    ast.order = order;
+                    let statement = crate::render::select(&ast, db.dialect())?;
+                    let mut taken = std::collections::HashSet::new();
+                    for row in &db.__fetch(statement).await? {
+                        // The link table is read as `t.*` (D542): its keys are found by name.
+                        let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
+                        let at_next = row.index_of(hops[1].from_col).ok_or_else(no_decoder)?;
+                        let (Some(m), Some(n)) =
+                            (decode_match(row, at_match)?, decode_next(row, at_next)?)
+                        else {
+                            continue;
+                        };
+                        if hops[0].scope.first && !taken.insert(format!("{m:?}")) {
+                            continue;
+                        }
+                        if !next.contains(&n) {
+                            next.push(n.clone());
+                        }
+                        links.entry(format!("{m:?}")).or_default().push(n);
+                    }
+                }
+            }
+            let rest = hops[1..].to_vec();
+            // The key sits where the target's own column is when it has one (D542).
+            let width = owner_slot::<R>(&rest);
+            let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> =
+                Default::default();
+            for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
+                let ast = select_of::<R>(
+                    rest.clone(),
+                    self.filter.as_ref(),
+                    &self.order,
+                    None,
+                    None,
+                    chunk,
+                );
+                if ast.is_empty_set() {
+                    continue;
+                }
+                let statement = crate::render::select(&ast, db.dialect())?;
+                for row in &db.__fetch(statement).await? {
+                    if let Some(key) = decode_next(row, width)? {
+                        reached
+                            .entry(format!("{key:?}"))
+                            .or_default()
+                            .push(<R::Target as Model>::__found(row, 0)?);
+                    }
+                }
+            }
+            let mut out = Vec::with_capacity(parents.len());
+            for parent in parents {
+                let mut found: Vec<R::Target> = Vec::new();
+                if let Some(key) = R::source_key(parent) {
+                    for link in links
+                        .get(&format!("{:?}", key.to_bind()))
+                        .into_iter()
+                        .flatten()
+                    {
+                        found.extend(
+                            reached
+                                .get(&format!("{link:?}"))
+                                .cloned()
+                                .unwrap_or_default(),
+                        );
+                    }
+                }
+                if <R::Card as Cardinality>::SINGLE {
+                    found.truncate(1);
+                }
+                out.push(found);
+            }
+            Ok(out)
+        }
+    }
+
+    /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
+    fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
+        let mut hops = self.hops();
+        apply_deleted(&mut hops, self.deleted);
+        let owners: Vec<Bind> = {
+            let mut seen = std::collections::HashSet::new();
+            parents
+                .iter()
+                .filter_map(R::source_key)
+                .map(|key| key.to_bind())
+                .filter(|bind| seen.insert(format!("{bind:?}")))
+                .collect()
+        };
+        if owners.is_empty() {
+            return;
+        }
+        let pooled = self.pool_by_key(&hops[hops.len() - 1]);
+        let pool_keys: std::collections::HashSet<String> = pooled.keys().cloned().collect();
+        let (start, first_keys) = self
+            .middle_start(&owners)
+            .unwrap_or_else(|| (0, owners.clone()));
+        let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
+        let ask = {
+            let hops = hops.clone();
+            let owners = first_keys.clone();
+            let stage = stage.clone();
+            move |fetched: Option<&Fetched>, plan: &mut Plan| {
+                use std::sync::atomic::Ordering;
+                let k = stage.load(Ordering::SeqCst);
+                if k >= hops.len() {
+                    return;
+                }
+                let keys = if k == start {
+                    owners.clone()
+                } else {
+                    let Some(fetched) = fetched else { return };
+                    match walk_stages::<R>(&hops, &owners, fetched, start, k) {
+                        Ok((_, keys)) => keys,
+                        // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
+                        Err(_) => Vec::new(),
+                    }
+                };
+                let keys: Vec<Bind> = if k + 1 == hops.len() {
+                    keys.into_iter()
+                        .filter(|key| !pool_keys.contains(&format!("{key:?}")))
+                        .collect()
+                } else {
+                    keys
+                };
+                if keys.is_empty() {
+                    stage.store(hops.len(), Ordering::SeqCst);
+                    return;
+                }
+                stage.store(k + 1, Ordering::SeqCst);
+                let build_hops = hops.clone();
+                plan.add(
+                    stage_select::<R>(&hops, k, None),
+                    keys,
+                    Box::new(move |chunk| stage_select::<R>(&build_hops, k, Some(chunk))),
+                );
+            }
+        };
+        ask(None, plan);
+        let asked = stage.clone();
+        let last_stage = hops.len();
+        plan.follow(Box::new(move |fetched, plan| ask(Some(fetched), plan)));
+        // A link whose scope preloads (`-> { includes(:tagging) }`) plans those loads once its
+        // stage has been read.
+        for (at, hop) in hops.iter().enumerate() {
+            let Some(loads) = hop.scope.loads.clone() else {
+                continue;
+            };
+            let shape = stage_select::<R>(&hops, at, None);
+            let asked = stage.clone();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst)
+                    || asked.load(Ordering::SeqCst) <= at
+                    || !fetched.has(&shape)
+                {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                let rows: Vec<&crate::driver::Row> = fetched.rows(&shape).collect();
+                (loads.plan)(&rows, plan);
+            }));
+        }
+        if nested {
+            // The relations nested under this one are asked for once the last stage is in
+            // (Rails' `Preloader` takes the levels below a through together).
+            self.nested.anticipate(plan);
+            let this = self.clone();
+            let owners = parents.to_vec();
+            let armed = std::sync::atomic::AtomicBool::new(false);
+            let done = std::sync::atomic::AtomicBool::new(false);
+            plan.follow(Box::new(move |fetched, plan| {
+                use std::sync::atomic::Ordering;
+                if done.load(Ordering::SeqCst) || asked.load(Ordering::SeqCst) < last_stage {
+                    return;
+                }
+                // The call that finds every stage asked is the round that fetched the last one
+                // only on the call after it.
+                if !armed.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+                done.store(true, Ordering::SeqCst);
+                if let Ok(mut rows) = this.hop_targets(&owners, fetched) {
+                    let targets: Vec<R::Target> =
+                        rows.drain(..).map(|(target, _)| target).collect();
+                    this.nested.plan(&targets, plan);
+                }
+            }));
+        }
+    }
+
+    /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
+    fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
+        let (pooled, _) = self.split_pool(parents);
+        let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+            .into_iter()
+            .map(|(key, target)| (target, Some(key)))
+            .collect();
+        rows.extend(self.hop_rows(parents, fetched)?);
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
+        Ok(rows)
+    }
+
+    /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
+    /// the last link it holds a row for).
+    fn hop_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
+        let mut hops = self.hops();
+        apply_deleted(&mut hops, self.deleted);
+        let last = hops.len() - 1;
+        let owner_keys: Vec<(R::Key, Bind)> = {
+            let mut seen = std::collections::HashSet::new();
+            parents
+                .iter()
+                .filter_map(R::source_key)
+                .map(|key| {
+                    let bind = key.to_bind();
+                    (key, bind)
+                })
+                .filter(|(_, bind)| seen.insert(format!("{bind:?}")))
+                .collect()
+        };
+        let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
+        let skipped = self.middle_start(&owners);
+        let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
+        let (levels, _) = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
+        let decode_last = hops[last].key.ok_or_else(no_decoder)?;
+        let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
+            .unwrap_or(<R::Target as Model>::COLUMNS.len());
+        let mut finals: crate::error::fx::FxHashMap<String, Vec<(usize, R::Target)>> =
+            Default::default();
+        for (index, row) in fetched
+            .rows(&stage_select::<R>(&hops, last, None))
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(key) = decode_last(row, width)? {
+                let name = format!("{key:?}");
+                finals
+                    .entry(name)
+                    .or_default()
+                    .push((index, <R::Target as Model>::__found(row, 0)?));
+            }
+        }
+        // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
+        // returned them when the scope has an order (`through_association.rb:33`).
+        let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
+        let distinct = hops.last().is_some_and(|h| h.scope.distinct);
+        let pooled = self.pool_by_key(&hops[last]);
+        let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
+            .into_iter()
+            .map(|pairs| {
+                let mut map: crate::error::fx::FxHashMap<String, Vec<Bind>> = Default::default();
+                for (m, n) in pairs {
+                    map.entry(format!("{m:?}")).or_default().push(n);
+                }
+                map
+            })
+            .collect();
+        let mut rows = Vec::new();
+        for (key, bind) in owner_keys {
+            let mut at: Vec<Bind> = match (&skipped, &self.middle) {
+                (Some(_), Some((_, pairs))) => pairs
+                    .iter()
+                    .filter(|(k, _)| format!("{k:?}") == format!("{bind:?}"))
+                    .map(|(_, n)| n.clone())
+                    .collect(),
+                _ => vec![bind],
+            };
+            for map in &maps {
+                at = at
+                    .iter()
+                    .flat_map(|b| map.get(&format!("{b:?}")).cloned().unwrap_or_default())
+                    .collect();
+            }
+            let mut mine: Vec<(usize, R::Target)> = Vec::new();
+            for b in at {
+                let name = format!("{b:?}");
+                if let Some(row) = pooled.get(&name) {
+                    mine.push((0, row.clone()));
+                } else if let Some(list) = finals.get(&name) {
+                    mine.extend(list.iter().cloned());
+                }
+            }
+            if distinct {
+                // `records.uniq!`: one entry per row the target statement returned.
+                let mut seen = std::collections::HashSet::new();
+                mine.retain(|(index, _)| seen.insert(*index));
+            }
+            if ordered {
+                mine.sort_by_key(|(index, _)| *index);
+            }
+            rows.extend(mine.into_iter().map(|(_, row)| (row, Some(key.clone()))));
+        }
+        Ok(rows)
+    }
+
+    /// Whether the pool may stand in for the statement: one plain link, no scope, no filter.
+    fn pool_applies(&self) -> bool {
+        if self.pool.is_empty() || self.filter.is_some() || !self.order.is_empty() {
+            return false;
+        }
+        let hops = self.hops();
+        let [hop] = hops.as_slice() else {
+            return false;
+        };
+        let scope = &hop.scope;
+        hop.extra.is_none()
+            && hop.to_table == <R::Target as Model>::TABLE
+            && scope.filter.is_none()
+            && scope.order.is_empty()
+            && !scope.distinct
+            && scope.pending.is_none()
+            && scope.limit.is_none()
+            && scope.offset.is_none()
+            && scope.joins.is_empty()
+    }
+
+    /// The pool rows that stand in for a parent's target, by key (the last row of a key
+    /// wins), and the distinct keys of `parents` they do not cover.
+    /// Relations nested under this include can join the batch's plan: a plain statement of
+    /// its own (no hops, join, owner-dependent scope or `disable_joins`).
+    fn nests_planned(&self) -> bool {
+        // A hop-by-hop through nests too: the level below asks once the last stage is in (D449f).
+        !self.joined && !R::DISABLE_JOINS && !R::OWNER_SCOPED && !R::LINK_OWNER_SCOPED
+    }
+
+    /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
+    /// own keys, one per owner for a single-row relation.
+    fn planned_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
+        let (pooled, unique) = self.split_pool(parents);
+        let width = owner_slot::<R>(&self.hops());
+        let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+            .into_iter()
+            .map(|(key, target)| (target, Some(key)))
+            .collect();
+        let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
+        for row in fetched.rows(&self.shape()) {
+            let owner = <R::Key as SqlType>::decode(row, width)?;
+            if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+                rows.push((<R::Target as Model>::__found(row, 0)?, owner));
+            }
+        }
+        if <R::Card as Cardinality>::SINGLE {
+            let mut seen = crate::error::fx::FxHashSet::default();
+            rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+        }
+        Ok(rows)
+    }
+
+    fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
+        let mut unique: Vec<R::Key> = Vec::new();
+        let mut seen = crate::error::fx::FxHashSet::default();
+        for key in parents.iter().filter_map(R::source_key) {
+            if seen.insert(key.clone()) {
+                unique.push(key);
+            }
+        }
+        let mut pooled: crate::error::fx::FxHashMap<R::Key, R::Target> = Default::default();
+        if self.pool_applies() {
+            // A pool row's key is read from every column of the link (`to_cols`), in key order,
+            // and matched as one bind (a row for a composite link).
+            let hops = self.hops();
+            let indexes: Option<Vec<usize>> = hops.first().and_then(|hop| {
+                hop.to_cols()
+                    .into_iter()
+                    .map(|column| {
+                        <R::Target as Model>::COLUMNS
+                            .iter()
+                            .position(|c| c.name == column)
+                    })
+                    .collect()
+            });
+            if let Some(indexes) = indexes {
+                for row in &self.pool {
+                    let binds = row.__binds();
+                    let parts: Option<Vec<Bind>> =
+                        indexes.iter().map(|&i| binds.get(i).cloned()).collect();
+                    let key = parts.and_then(|mut parts| {
+                        let bind = if parts.len() == 1 {
+                            parts.remove(0)
+                        } else {
+                            Bind::Row(parts)
+                        };
+                        <R::Key as SqlType>::from_bind(&bind)
+                    });
+                    if let Some(key) = key
+                        && seen.contains(&key)
+                    {
+                        pooled.insert(key, row.clone());
+                    }
+                }
+            }
+        }
+        unique.retain(|key| !pooled.contains_key(key));
+        (pooled, unique)
+    }
+
+    fn load_with<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: Option<&Fetched>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
+            if R::LINK_OWNER_SCOPED && !R::DISABLE_JOINS && !self.joined {
+                let per_parent = self.link_scoped_rows(parents, db).await?;
+                return self.finish_per_parent(parents, per_parent, db).await;
+            }
+            if R::OWNER_SCOPED && !R::DISABLE_JOINS {
+                // An owner-dependent scope reads one statement per owner and keeps each owner's
+                // rows apart (Rails `Preloader::Branch`: a scope that takes the owner gets a
+                // preloader per record), also for a `belongs_to`, where owners may share a key.
+                if !self.pool.is_empty() {
+                    return Err(Error::Configuration(
+                        "`available` does not combine with a relation scope that reads the owner"
+                            .into(),
+                    ));
+                }
+                // Owners whose scope renders equal share one statement (Rails groups the preloader
+                // branches by the merged scope relation): `... LIKE '%david%' AND author_id IN (1, 4)`.
+                let scopes: Vec<Option<SelectAst>> = parents
+                    .iter()
+                    .map(|parent| {
+                        let (blank, mut scoped) = crate::query::owner_scope_ast::<R>(parent);
+                        let (filter, order) =
+                            (scoped.filter.take(), std::mem::take(&mut scoped.order));
+                        if scoped != blank {
+                            return None;
+                        }
+                        let mut stamp = blank.clone();
+                        stamp.filter = filter;
+                        stamp.order = order;
+                        Some(stamp)
+                    })
+                    .collect();
+                let mut shared: Vec<(usize, Vec<Bind>)> = Vec::new();
+                for (at, parent) in parents.iter().enumerate() {
+                    let (Some(stamp), Some(_)) = (&scopes[at], R::source_key(parent)) else {
+                        continue;
+                    };
+                    let group = scopes
+                        .iter()
+                        .zip(parents)
+                        .filter(|(other, _)| other.as_ref() == Some(stamp))
+                        .count();
+                    if group < 2
+                        || scopes[..at]
+                            .iter()
+                            .any(|earlier| earlier.as_ref() == Some(stamp))
+                    {
+                        continue;
+                    }
+                    let mut binds: Vec<Bind> = Vec::new();
+                    for (other, owner) in scopes.iter().zip(parents) {
+                        if other.as_ref() != Some(stamp) {
+                            continue;
+                        }
+                        if let Some(other_key) = R::source_key(owner) {
+                            let bind = other_key.to_bind();
+                            if !binds.contains(&bind) {
+                                binds.push(bind);
+                            }
+                        }
+                    }
+                    shared.push((at, binds));
+                }
+                let mut read: Vec<(Vec<usize>, OwnedTargets<R>)> = Vec::new();
+                let width = owner_slot::<R>(&self.hops());
+                for (at, binds) in &shared {
+                    let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
+                    let members: Vec<usize> = (0..parents.len())
+                        .filter(|i| scopes[*i].as_ref() == Some(stamp))
+                        .collect();
+                    let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
+                    let mut rows = Vec::new();
+                    for chunk in binds.chunks(chunk_of(key_width)) {
+                        let mut ast = self.select(chunk);
+                        if ast.pending == Some(OWNER_ONLY)
+                            && ast.limit.is_none()
+                            && ast.offset.is_none()
+                        {
+                            // The marker says "one owner"; this statement is the group's, built from an
+                            // owner scope that adds only a filter and an order.
+                            ast.pending = None;
+                        }
+                        if let Some(scope) = &stamp.filter {
+                            ast.filter = Some(match ast.filter.take() {
+                                Some(rest) => scope.clone().and(rest),
+                                None => scope.clone(),
+                            });
+                        }
+                        let mut order = stamp.order.clone();
+                        order.append(&mut ast.order);
+                        ast.order = order;
+                        if ast.is_empty_set() {
+                            continue;
+                        }
+                        let statement = crate::render::select(&ast, db.dialect())?;
+                        for row in &db.__fetch(statement).await? {
+                            rows.push((
+                                <R::Target as Model>::__found(row, 0)?,
+                                <R::Key as SqlType>::decode(row, width)?,
+                            ));
+                        }
+                    }
+                    read.push((members, rows));
+                }
+                let mut per_parent: Vec<Vec<R::Target>> = Vec::with_capacity(parents.len());
+                for (at, parent) in parents.iter().enumerate() {
+                    if let Some((_, rows)) = read.iter().find(|(members, _)| members.contains(&at))
+                    {
+                        let key = R::source_key(parent);
+                        let mut found: Vec<R::Target> = rows
+                            .iter()
+                            .filter(|(_, owner)| owner.is_some() && *owner == key)
+                            .map(|(target, _)| target.clone())
+                            .collect();
+                        if <R::Card as Cardinality>::SINGLE {
+                            found.truncate(1);
+                        }
+                        per_parent.push(found);
+                        continue;
+                    }
+                    let mut found = match R::source_key(parent) {
+                        Some(key) => {
+                            crate::query::owner_scope_rows::<R, E>(
+                                parent,
+                                &key,
+                                self.filter.as_ref(),
+                                &self.order,
+                                db,
+                            )
+                            .await?
+                        }
+                        None => Vec::new(),
+                    };
+                    if <R::Card as Cardinality>::SINGLE {
+                        found.truncate(1);
+                    }
+                    per_parent.push(found);
+                }
+                return self.finish_per_parent(parents, per_parent, db).await;
+            }
+            let planned = fetched;
+            let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
+            let (pooled, unique) = self.split_pool(parents);
+            let width = owner_slot::<R>(&self.hops());
+            let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+                .into_iter()
+                .map(|(key, target)| (target, Some(key)))
+                .collect();
+            // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
+            // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
+            // link hands one row per owner on and the statement count is Rails' (D1860).
+            let own = if fetched.is_none() && !R::DISABLE_JOINS && self.hop_mode() {
+                let mut plan = Plan::default();
+                self.plan_hops(parents, &mut plan, false);
+                Some(plan.run(db).await?)
+            } else {
+                None
+            };
+            let fetched = fetched.or(own.as_ref());
+            if R::DISABLE_JOINS {
+                // `disable_joins` (D231): one statement per link over every owner's key.
+                let binds: Vec<Bind> = unique.iter().map(SqlType::to_bind).collect();
+                rows.extend(
+                    crate::query::disabled::preload_rows::<R, E>(
+                        &binds,
+                        self.filter.as_ref(),
+                        &self.order,
+                        self.deleted,
+                        db,
+                    )
+                    .await?,
+                );
+            } else if let (Some(fetched), true) = (fetched, self.hop_mode()) {
+                rows.extend(self.hop_rows(parents, fetched)?);
+            } else if let Some(fetched) = fetched {
+                // A batch read the union of its members' keys in one statement: keep the rows
+                // of this include's own keys.
+                let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
+                for row in fetched.rows(&self.shape()) {
+                    let owner = <R::Key as SqlType>::decode(row, width)?;
+                    if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+                        rows.push((<R::Target as Model>::__found(row, 0)?, owner));
+                    }
+                }
+            } else {
+                // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
+                // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
+                let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
+                for chunk in unique.chunks(chunk_of(key_width)) {
+                    let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
+                    let ast = self.select(&binds);
+                    if !ast.is_empty_set() {
+                        let statement = crate::render::select(&ast, db.dialect())?;
+                        let read = db.__fetch(statement).await?;
+                        for row in &read {
+                            rows.push((
+                                <R::Target as Model>::__found(row, 0)?,
+                                <R::Key as SqlType>::decode(row, width)?,
+                            ));
+                        }
+                    }
+                }
+            }
+            // A relation that reaches one row from an owner (`has_one`, `belongs_to`) keeps the
+            // first row read for each owner, so the nested loads read that row's relations
+            // only (Rails instantiates no record the `has_one` did not pick).
+            if <R::Card as Cardinality>::SINGLE {
+                let mut seen = crate::error::fx::FxHashSet::default();
+                rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
+            }
+            let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
+            let values = match planned {
+                Some(fetched) if self.nests_planned() => {
+                    self.nested.load_planned(&targets, fetched, db).await?
+                }
+                _ => self.nested.load(&targets, db).await?,
+            };
+            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
+            for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
+                if let Some(key) = owner {
+                    groups.entry(key).or_default().push((target, value));
+                }
+            }
+            let mut out = Vec::with_capacity(keys.len());
+            for (parent, key) in parents.iter().zip(&keys) {
+                // Each parent's rows carry a copy of that parent in the inverse slot
+                // (`inverse_of`), so reading it back needs no statement.
+                let items: Vec<Reached<R, N>> = match key {
+                    Some(key) => groups
+                        .get(key)
+                        .map(|rows| {
+                            rows.iter()
+                                .map(|(target, nested)| {
+                                    <R::Inv as Inverse<R>>::found(target, parent);
+                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                                        target.clone(),
+                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested.clone()),
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    None => Vec::new(),
+                };
+                out.push(<R::Card as Cardinality>::collect(
+                    items,
+                    <R::Target as Model>::NAME,
+                )?);
+            }
+            Ok(out)
+        }
+    }
+
+    fn load_rows_of<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            if !self.joined {
+                return self.load(parents, db).await;
+            }
+            let width = <R::Target as Model>::COLUMNS.len();
+            let mut flat: Vec<R::Target> = Vec::new();
+            // The statement's rows each target (and its own nested joined levels) came from.
+            let mut target_rows: Vec<Vec<usize>> = Vec::new();
+            let mut spans = Vec::with_capacity(groups.len());
+            for group in groups {
+                let start = flat.len();
+                let mut seen: Vec<(crate::types::Bind, usize)> = Vec::new();
+                for &index in group {
+                    let row = &rows[index];
+                    // A `LEFT JOIN` that matched no row leaves the target's key columns NULL (Rails reads
+                    // presence the same way, from the key, with no marker column of its own).
+                    if !joined_present::<R>(row, offset)? {
+                        continue;
+                    }
+                    let target = <R::Target as Model>::__found(row, offset)?;
+                    if let Some(key) = target.__key_bind().map(|(_, bind)| bind) {
+                        if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {
+                            target_rows[*at].push(index);
+                            continue;
+                        }
+                        seen.push((key, flat.len()));
+                    }
+                    target_rows.push(vec![index]);
+                    flat.push(target);
+                }
+                spans.push(start..flat.len());
+            }
+            let values = if self.nested.eager_columns().is_empty() {
+                self.nested.load(&flat, db).await?
+            } else {
+                self.nested
+                    .load_rows(&flat, &target_rows, rows, offset + width, db)
+                    .await?
+            };
+            let mut out = Vec::with_capacity(parents.len());
+            for (parent, span) in parents.iter().zip(spans) {
+                let items: Vec<Reached<R, N>> = span
+                    .map(|i| {
+                        <R::Inv as Inverse<R>>::found(&flat[i], parent);
+                        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                            flat[i].clone(),
+                            <R::Inv as Inverse<R>>::values::<N>(parent, values[i].clone()),
+                        )
+                    })
+                    .collect();
+                out.push(<R::Card as Cardinality>::collect(
+                    items,
+                    <R::Target as Model>::NAME,
+                )?);
+            }
+            Ok(out)
+        }
+    }
+}
+
+/// Whether a joined row of `eager_load` matched a target: the target's key columns (or, with no key, the column the
+/// last link joins on) are non-NULL in the row, whose target columns start at `offset` (D174, D2523).
+fn joined_present<R: Relation>(row: &crate::driver::Row, offset: usize) -> Result<bool> {
+    let columns = <R::Target as Model>::COLUMNS;
+    let mut keys: Vec<usize> = columns
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.primary_key)
+        .map(|(i, _)| i)
+        .collect();
+    if keys.is_empty() {
+        let joined = R::hops().last().map_or("id", |hop| hop.to_col);
+        keys.extend(columns.iter().position(|c| c.name == joined));
+    }
+    for at in keys {
+        if row.is_null(offset + at)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the
+/// `with` calls. It names the row type those calls give (see [`With`]).
+#[doc(hidden)]
+pub trait LoadList<M: Model> {
+    /// The load set the `with` calls build.
+    type Set: LoadSet<M>;
+}
+
+impl<M: Model> LoadList<M> for () {
+    type Set = ();
+}
+
+impl<M: Model, A: Preload<M>> LoadList<M> for (A,) {
+    type Set = (A::Spec, ());
+}
+
+impl<M: Model, A: Preload<M>, B: Preload<M>> LoadList<M> for (A, B) {
+    type Set = (B::Spec, (A::Spec, ()));
+}
+
+impl<M: Model, A: Preload<M>, B: Preload<M>, C: Preload<M>> LoadList<M> for (A, B, C) {
+    type Set = (C::Spec, (B::Spec, (A::Spec, ())));
+}
+
+impl<M, A, B, C, D> LoadList<M> for (A, B, C, D)
+where
+    M: Model,
+    A: Preload<M>,
+    B: Preload<M>,
+    C: Preload<M>,
+    D: Preload<M>,
+{
+    type Set = (D::Spec, (C::Spec, (B::Spec, (A::Spec, ()))));
+}
+
+/// The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`. `#[model]` also
+/// generates the shorter `post::With<(post::author, post::comments)>`.
+pub type With<M, R> = <<R as LoadList<M>>::Set as LoadSet<M>>::Output;
+
+/// A relation loaded with relations of its own, in the flat form [`With`] takes:
+/// `post::With<(post::author, Nested<post::comments, (comment::author,)>)>`.
+pub type Nested<R, L> = Include<R, <L as LoadList<<R as Relation>::Target>>::Set>;
+
+/// Something accepted by `with`: a relation constant or a prepared [`Include`].
+#[doc(hidden)]
+pub trait Preload<M: Model> {
+    /// The loader it turns into.
+    type Spec: Load<M>;
+    #[doc(hidden)]
+    fn into_load(self) -> Self::Spec;
+}
+
+impl<R: Relation> Preload<R::Source> for R {
+    type Spec = Include<R, ()>;
+    fn into_load(self) -> Include<R, ()> {
+        Include::new()
+    }
+}
+
+impl<R, N> Preload<R::Source> for Include<R, N>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+{
+    type Spec = Self;
+    fn into_load(self) -> Self {
+        self
+    }
+}
+
+/// Methods on a relation constant.
+pub trait RelationOps: Relation {
+    /// Load the relation together with a relation of its target.
+    fn with<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
+        Include::<Self, ()>::new().with(preload)
+    }
+
+    /// Also join a relation of the target into the same `eager_load` statement
+    /// (`Shop::items.eager_load(Item::tags)`, EP, D248).
+    fn eager_load<E>(self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>
+    where
+        E: EagerSpec,
+        E::Rel: Relation<Source = Self::Target>,
+    {
+        Include::<Self, ()>::new().eager_load(spec)
+    }
+
+    /// Load only the target rows matching a condition.
+    fn filter<C, I>(self, condition: C) -> Include<Self, ()>
+    where
+        C: IntoCond<Self::Target, I>,
+    {
+        Include::<Self, ()>::new().filter(condition)
+    }
+
+    /// At most `n` target rows for each parent (Rails `limit_per_parent`, D1325): the first `n`
+    /// in the include's `order_by`, in one statement.
+    fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
+        Include::<Self, ()>::new().limit_per_parent(n)
+    }
+
+    /// Also count a has_many of the target rows (nested `with_count`, D1342).
+    fn with_count<A, I>(self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>
+    where
+        A: CountArg<Self::Target, I>,
+    {
+        Include::<Self, ()>::new().with_count(relation)
+    }
+
+    /// The number of related rows of each of `parents`, in one grouped statement per chunk of
+    /// parents and aligned to `parents` (`counts[i]` is `parents[i]`'s count; a parent with none, or
+    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts, db)` is the same call
+    /// from the model (D1341).
+    fn count_for<E: Executor>(
+        self,
+        parents: &[Self::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<i64>>> + Send
+    where
+        Self: Relation<Card = Many>,
+    {
+        let count = WithCount::<Self>::new();
+        async move { count.load(parents, db).await }
+    }
+
+    /// [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the
+    /// list: `counts[&post.id]` (D1347). A composite key is a tuple. A parent without a key has
+    /// no entry; one with no related rows has `0`.
+    fn count_for_keyed<E: Executor>(
+        self,
+        parents: &[Self::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<std::collections::HashMap<Self::Key, i64>>> + Send
+    where
+        Self: Relation<Card = Many>,
+    {
+        let count = WithCount::<Self>::new();
+        async move { count.load_keyed(parents, db).await }
+    }
+
+    /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).
+    fn strict_loading(self) -> Include<Self, (StrictMark, ())> {
+        Include::<Self, ()>::new().strict_loading()
+    }
+
+    /// Order the loaded rows of each parent.
+    fn order_by<O, I>(self, order: O) -> Include<Self, ()>
+    where
+        O: IntoOrder<Self::Target, I>,
+    {
+        Include::<Self, ()>::new().order_by(order)
+    }
+
+    /// Load the soft-deleted target rows too (§6.7).
+    fn with_deleted(self) -> Include<Self, ()>
+    where
+        Self::Target: crate::model::SoftDelete,
+    {
+        Include::<Self, ()>::new().with_deleted()
+    }
+
+    /// Target rows already in hand, used instead of read ([`Include::available`], D207).
+    fn available<P>(self, pool: P) -> Include<Self, ()>
+    where
+        Self::Card: SingleCard,
+        P: IntoIterator<Item = Self::Target>,
+    {
+        Include::<Self, ()>::new().available(pool)
+    }
+
+    /// A loaded middle record of a `through` chain, for `owner` (`Include::via_loaded`, D449d).
+    fn via_loaded<T: Model>(self, owner: &Self::Source, middle: &T) -> Include<Self, ()> {
+        Include::<Self, ()>::new().via_loaded(owner, middle)
+    }
+
+    /// Load the target rows without the target's default scope (`Include::unscoped`).
+    fn unscoped(self) -> Include<Self, ()> {
+        Include::<Self, ()>::new().unscoped()
+    }
+
+    /// Load only the soft-deleted target rows (§6.7).
+    fn only_deleted(self) -> Include<Self, ()>
+    where
+        Self::Target: crate::model::SoftDelete,
+    {
+        Include::<Self, ()>::new().only_deleted()
+    }
+
+    /// Source rows that have at least one related row (`EXISTS`).
+    fn exists(self) -> Cond<Self::Source> {
+        let node = Node::Exists {
+            query: Box::new(subquery::<Self>(None)),
+            negated: false,
+        };
+        match association_lift::<Self>(false) {
+            Some(lift) => Cond::lifting(node, lift),
+            None => Cond::from_node(node),
+        }
+    }
+
+    /// Source rows that have at least one related row matching a condition.
+    fn any<C, I>(self, condition: C) -> Cond<Self::Source>
+    where
+        C: IntoCond<Self::Target, I>,
+    {
+        Cond::from_node(Node::Exists {
+            query: Box::new(subquery::<Self>(Some(condition.into_cond_node()))),
+            negated: false,
+        })
+    }
+
+    /// The number of related rows, as a value the source's own row computes: the correlated
+    /// `(SELECT COUNT(*) FROM <target> WHERE <link to the source row>)`. Rails'
+    /// `reset_counters` recount, read instead of written; compare it with a counter column
+    /// (`User::followers_count.ne(cast::<i64, _>(..))`) to find the drifted rows.
+    fn related_count(self) -> crate::expr::Expr<Self::Source, i64, crate::types::NotNull> {
+        self.related_count_where_node(None)
+    }
+
+    /// [`related_count`](RelationOps::related_count) over the related rows matching a condition.
+    fn related_count_where<C, I>(
+        self,
+        condition: C,
+    ) -> crate::expr::Expr<Self::Source, i64, crate::types::NotNull>
+    where
+        C: IntoCond<Self::Target, I>,
+    {
+        self.related_count_where_node(Some(condition.into_cond_node()))
+    }
+
+    #[doc(hidden)]
+    fn related_count_where_node(
+        self,
+        filter: Option<Node>,
+    ) -> crate::expr::Expr<Self::Source, i64, crate::types::NotNull> {
+        let mut ast = subquery::<Self>(filter);
+        ast.columns = vec![Node::CountStar];
+        crate::expr::Expr::from_node(Node::Scalar(Box::new(ast)))
+    }
+
+    /// Source rows whose link points at `target` (Rails `where(author: record)`): the source's
+    /// link column equals the target's `primary_key` column. A relation of one link only; a
+    /// `through` chain is `Error::Unsupported`.
+    fn is(self, target: &Self::Target) -> Result<Cond<Self::Source>> {
+        let hops = Self::hops();
+        let [hop] = hops.as_slice() else {
+            return Err(Error::Configuration(format!(
+                "`{}::is` needs a relation of one link; `through` chains have more",
+                Self::NAME
+            )));
+        };
+        let mut sets = Vec::new();
+        for (to, from) in hop.to_cols().into_iter().zip(hop.source_cols()) {
+            let value = crate::model::bind_of(target, to).ok_or_else(|| {
+                Error::Configuration(format!(
+                    "`{}::is`: the target has no column `{to}`",
+                    Self::NAME
+                ))
+            })?;
+            sets.push((from, value));
+        }
+        Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
+    }
+
+    /// Source rows that have no related row. One link is `NOT EXISTS`; a `through` chain follows
+    /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
+    /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
+    /// one empty middle row is missing even if its other middle rows lead somewhere (D1046).
+    /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do (D1891); inside
+    /// an `or` or a `not`, where Rails has no equivalent, it is the nested `EXISTS`, once per row.
+    fn missing(self) -> Cond<Self::Source> {
+        let node = missing_node(&Self::hops(), <Self::Target as Model>::TABLE);
+        match association_lift::<Self>(true) {
+            Some(lift) => Cond::lifting(node, lift),
+            None => Cond::from_node(node),
+        }
+    }
+}
+
+impl<R: Relation> RelationOps for R {}
+
+/// `missing` over `hops`: `NOT EXISTS` of the first link, or a first-link row for which the rest
+/// is missing in turn (the `LEFT JOIN` chain keeps a row whose path stops at any link).
+fn missing_node(hops: &[Hop], target: &'static str) -> Node {
+    let first_only = subquery_hops(&hops[..hops.len().min(1)], target, None);
+    let none = Node::Exists {
+        query: Box::new(first_only),
+        negated: true,
+    };
+    if hops.len() < 2 {
+        return none;
+    }
+    // The rest, correlated with the first link's row (its table is the rest's outer row).
+    let rest = missing_node(&hops[1..], target);
+    let inner = subquery_hops(&hops[..1], target, Some(rest));
+    let some_dead_end = Node::Exists {
+        query: Box::new(inner),
+        negated: false,
+    };
+    Node::Binary(Box::new(none), BinOp::Or, Box::new(some_dead_end))
+}
+
+/// `where.associated` / `where.missing` as a join of `R`'s chain and a test of its last link's column
+/// (`INNER JOIN` and `IS NOT NULL`, or `LEFT OUTER JOIN` and `IS NULL`); `None` for a relation whose chain
+/// the join machinery does not take.
+fn association_lift<R: Relation>(missing: bool) -> Option<crate::expr::Lift> {
+    let hops = R::hops();
+    let last = hops.last()?;
+    let column = last.to_cols().into_iter().next()?;
+    fn push<R: Relation>(ast: &mut SelectAst, left: bool) -> &'static str {
+        ast.joins_collection |= !<R::Card as Cardinality>::SINGLE;
+        push_forward_joins::<R>(ast, left, true, None, None, None)
+    }
+    Some(crate::expr::Lift {
+        push: push::<R>,
+        column,
+        missing,
+    })
+}
+
+fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
+    subquery_hops(&R::hops(), <R::Target as Model>::TABLE, filter)
+}
+
+fn subquery_hops(hops: &[Hop], target: &'static str, filter: Option<Node>) -> SelectAst {
+    // A chain that ends in the outer row's own table is refused by `chain_select_in`.
+    let (mut ast, first) = chain_select_in(
+        hops,
+        target,
+        Vec::new(),
+        hops.first().map(|hop| hop.from_table),
+    );
+    let source = hops.first().map(|hop| hop.source_node(hop.from_table));
+    if let Some(source) = source {
+        ast.and_filter(eq_nodes(first, source));
+    }
+    if let Some(filter) = filter {
+        // The target of a self-referential chain is read under an alias (`chain_select_in`):
+        // a condition written against its table names the alias, not the outer row.
+        let filter = match ast.from_table {
+            Some(table) if table != ast.table => match filter.retable(table, ast.table) {
+                Some(filter) => filter,
+                None => {
+                    ast.pending = Some(ALIASED_SCOPE);
+                    filter
+                }
+            },
+            _ => filter,
+        };
+        ast.and_filter(filter);
+    }
+    ast
+}
+
+/// A relation whose every link reaches at most one row.
+#[doc(hidden)]
+pub trait SingleCard: Cardinality {}
+impl SingleCard for One {}
+impl SingleCard for OptionalOne {}
+
+/// The links of a relation value (for the macro, which has the value and not the type).
+#[doc(hidden)]
+pub fn hops_of<R: Relation>(_relation: R) -> Vec<Hop> {
+    R::hops()
+}
+
+/// The link of `#[has_many(.., as = field)]` on `S`: the target's `<field>_id` holds `S`'s
+/// key, and its `<field>_type` holds `S`'s stored name.
+#[doc(hidden)]
+pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
+    assert!(
+        P::ID_COLUMNS.len() == 1,
+        "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+    );
+    let table = <P::Model as Model>::TABLE;
+    Hop {
+        from_table: S::TABLE,
+        key: None,
+        from_col: S::KEY_COLUMN,
+        to_table: table,
+        to_col: P::ID_COLUMN,
+        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+        scope: default_hop_scope::<P::Model>(),
+        rest: &[],
+    }
+}
+
+/// [`morph_hop`] for an STI subtype `S` of the base `B`: the reference stores the base class name
+/// (Rails `polymorphic_name` is `base_class.name`), and the rows are `S`'s. The `#[morph_to]`
+/// field may name the base `B` or the subtype `S` itself (its stored name is the base's either
+/// way). Generated code calls `MorphProbe::<S, B, _>::new(field).hop()` with [`MorphProbeSub`] in
+/// scope: the inherent `hop` serves a field that names the base (preferred when it names both),
+/// and method resolution falls back to the trait's when only the subtype is named.
+#[doc(hidden)]
+pub struct MorphProbe<S, B, P> {
+    field: P,
+    _kinds: PhantomData<fn() -> (S, B)>,
+}
+
+impl<S, B, P> MorphProbe<S, B, P> {
+    #[doc(hidden)]
+    pub const fn new(field: P) -> Self {
+        Self {
+            field,
+            _kinds: PhantomData,
+        }
+    }
+}
+
+impl<S: Keyed, B: Keyed, P: MorphTo<B>> MorphProbe<S, B, P> {
+    #[doc(hidden)]
+    pub fn hop(self) -> Hop {
+        morph_hop_of::<S, B, P>(self.field)
+    }
+}
+
+/// The fallback of [`MorphProbe::hop`]: a field that names the subtype itself.
+#[doc(hidden)]
+pub trait MorphProbeSub {
+    fn hop(self) -> Hop;
+}
+
+impl<S: Keyed, B, P: MorphTo<S>> MorphProbeSub for MorphProbe<S, B, P> {
+    fn hop(self) -> Hop {
+        morph_hop_of::<S, S, P>(self.field)
+    }
+}
+
+fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
+    assert!(
+        P::ID_COLUMNS.len() == 1,
+        "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+    );
+    let table = <P::Model as Model>::TABLE;
+    Hop {
+        from_table: S::TABLE,
+        key: None,
+        from_col: S::KEY_COLUMN,
+        to_table: table,
+        to_col: P::ID_COLUMN,
+        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+        scope: default_hop_scope::<P::Model>(),
+        rest: &[],
+    }
+}
+
+/// The kind column of a `#[morph_to]` field (Rails `reflection.foreign_type` / `type`).
+#[doc(hidden)]
+pub const fn morph_type_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
+    P::TYPE_COLUMN
+}
+
+/// The key column of a `#[morph_to]` field.
+#[doc(hidden)]
+pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
+    P::ID_COLUMN
+}
+
+/// `a == b`, for a compile-time check.
+#[doc(hidden)]
+pub const fn same_str(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut at = 0;
+    while at < a.len() {
+        if a[at] != b[at] {
+            return false;
+        }
+        at += 1;
+    }
+    true
+}
+
+/// The kind column of the polymorphic reference `field` (Rails `reflect_on_association(:x)
+/// .foreign_type`): `<field>_type`, or the `foreign_type = col` the field names.
+#[must_use]
+pub fn foreign_type_of<P: Morph>(_field: P) -> RelColumn {
+    RelColumn::new(<P::Model as Model>::TABLE, P::TYPE_COLUMN)
+}
+
+/// The key column of the polymorphic reference `field` (Rails `.foreign_key`).
+#[must_use]
+pub fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
+    RelColumn::new(<P::Model as Model>::TABLE, P::ID_COLUMN)
+}
+
+/// The link from a `#[morph_to]` field to the model `T` it can point at (the `source`
+/// of a `through` with `source_type = T`).
+#[doc(hidden)]
+pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
+    assert!(
+        P::ID_COLUMNS.len() == 1,
+        "a `through` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+    );
+    let table = <P::Model as Model>::TABLE;
+    Hop {
+        from_table: table,
+        key: None,
+        from_col: P::ID_COLUMN,
+        to_table: T::TABLE,
+        to_col: T::KEY_COLUMN,
+        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+        scope: default_hop_scope::<T>(),
+        rest: &[],
+    }
+}
+
+/// Compile-time check that a `through` relation declared to reach `D` does:
+/// `through` reaches the model `source` starts from, and `source` reaches `D`.
+#[doc(hidden)]
+pub fn check_through<D, A, B>(_through: A, _source: B)
+where
+    A: Relation,
+    B: Relation<Source = A::Target, Target = D>,
+{
+}
+
+/// As [`check_through`], with a polymorphic `source`.
+#[doc(hidden)]
+pub fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
+where
+    A: Relation<Target = P::Model>,
+    P: MorphTo<D>,
+{
+}
+
+/// `through` and `source` of a `has_one … through` reach one row each.
+#[doc(hidden)]
+pub fn check_single<A: Relation>(_relation: A)
+where
+    A::Card: SingleCard,
+{
+}
+
+/// A `has_many` declared with `counter_cache = col`: the owner's count column (D165). Only
+/// such a relation can be `reset` by `Model::counters`, so a missing option is a compile error.
+pub trait Counted: Relation {
+    /// `false` when declared `counter_cache(active = false)`: `size` counts rows.
+    #[doc(hidden)]
+    const ACTIVE: bool = true;
+    /// The count column on the owner.
+    #[doc(hidden)]
+    fn counter() -> &'static str;
+    /// The rows `reset_counters` counts for the owner with `key`: the relation's own, or, for a
+    /// `has_many through`, those of its through association (Rails `reset_counters(id, :tags)` counts
+    /// `through_reflection` records and writes that association's counter column).
+    #[doc(hidden)]
+    fn live_count<E: Executor>(
+        key: &Self::Key,
+        db: &E,
+    ) -> impl Future<Output = Result<i64>> + Send {
+        async move { Ok(crate::query::related_query::<Self>(key).count(db).await?) }
+    }
+}
+
+/// The column a `counter_cache` names, checked to be a column of `T`.
+#[doc(hidden)]
+pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) -> &'static str {
+    C::NAME
+}
+
+/// What a loaded polymorphic reference reads as: the record enum (`&Record`) or, for a
+/// `.optional()` preload, `Option<&Record>` (D170).
+#[doc(hidden)]
+pub trait MorphView {
+    /// The accessor's answer.
+    type View<'a>
+    where
+        Self: 'a;
+    /// Borrow the loaded value.
+    fn view(&self) -> Self::View<'_>;
+}
+
+impl<T> MorphView for Option<T> {
+    type View<'a>
+        = Option<&'a T>
+    where
+        T: 'a;
+    fn view(&self) -> Option<&T> {
+        self.as_ref()
+    }
+}
+
+/// A loaded polymorphic reference read as one target model: the record it holds when it is a
+/// `T` (D449). The macro implements it for the record enum, once per target model.
+#[doc(hidden)]
+pub trait MorphVariant<T> {
+    /// The `T` row, when the reference points at one.
+    fn variant(&self) -> Option<&T>;
+}
+
+impl<T, R: MorphVariant<T>> MorphVariant<T> for Option<R> {
+    fn variant(&self) -> Option<&T> {
+        self.as_ref().and_then(MorphVariant::variant)
+    }
+}
+
+/// `T` is one of the models a polymorphic reference points at: what `under::<T, _>` checks.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{T}` is not a target of this polymorphic reference",
+    label = "name one of the models the `#[morph_to(..)]` field lists"
+)]
+pub trait MorphTarget<T> {}
+
+/// What is loaded under the `T` records of a polymorphic reference.
+#[doc(hidden)]
+pub struct Under<T, L> {
+    load: L,
+    _target: PhantomData<fn() -> T>,
+}
+
+impl<T, L: Clone> Clone for Under<T, L> {
+    fn clone(&self) -> Self {
+        Self {
+            load: self.load.clone(),
+            _target: PhantomData,
+        }
+    }
+}
+
+/// One `under` slot of a loaded reference: what was loaded below its `T` record, or nothing when
+/// the reference points at another model.
+#[doc(hidden)]
+pub struct Slot<T, V> {
+    value: Option<V>,
+    _target: PhantomData<fn() -> T>,
+}
+
+impl<T, V: Clone> Clone for Slot<T, V> {
+    fn clone(&self) -> Self {
+        Self {
+            value: self.value.clone(),
+            _target: PhantomData,
+        }
+    }
+}
+
+impl<T, V: Debug> Debug for Slot<T, V> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.value.fmt(f)
+    }
+}
+
+/// Every `under` of a polymorphic preload, loaded after the reference (Rails loads the nested
+/// preloads of each target class once its rows are in): `()` or `(Under, rest)`.
+#[doc(hidden)]
+pub trait UnderSet<V>: Clone + Send + Sync + 'static {
+    /// The slots of one loaded reference.
+    type Values: Clone + Debug + Send + Sync + 'static;
+    /// Load below the references in `values`, one slot list per reference and in order.
+    fn load<E: Executor>(
+        &self,
+        values: &[V],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+}
+
+impl<V: Sync> UnderSet<V> for () {
+    type Values = ();
+    fn load<E: Executor>(
+        &self,
+        values: &[V],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = values.len();
+        async move { Ok(vec![(); n]) }
+    }
+}
+
+impl<V, T, L, Rest> UnderSet<V> for (Under<T, L>, Rest)
+where
+    V: MorphVariant<T> + Send + Sync,
+    T: Model,
+    L: Load<T>,
+    Rest: UnderSet<V>,
+{
+    type Values = (Slot<T, L::Value>, Rest::Values);
+
+    fn load<E: Executor>(
+        &self,
+        values: &[V],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            // The list is built newest first: the oldest `under` is the tail and loads first.
+            let tails = self.1.load(values, db).await?;
+            let rows: Vec<T> = values.iter().filter_map(|v| v.variant().cloned()).collect();
+            let loaded = if rows.is_empty() {
+                Vec::new()
+            } else {
+                self.0.load.load(&rows, db).await?
+            };
+            let mut loaded = loaded.into_iter();
+            Ok(values
+                .iter()
+                .zip(tails)
+                .map(|(value, tail)| {
+                    let slot = value.variant().and_then(|_| loaded.next());
+                    (
+                        Slot {
+                            value: slot,
+                            _target: PhantomData,
+                        },
+                        tail,
+                    )
+                })
+                .collect())
+        }
+    }
+}
+
+/// The slot of the `T` records in a loaded reference's `under` list (`Here` / `There` find it
+/// by type, as the accessors of a loaded relation do).
+#[doc(hidden)]
+pub trait UnderValue<T, I> {
+    /// What was loaded below a `T` record.
+    type Value;
+    /// The slot's value: `None` when the reference points at another model.
+    fn slot(&self) -> Option<&Self::Value>;
+}
+
+impl<T, V, R> UnderValue<T, Here> for (Slot<T, V>, R) {
+    type Value = V;
+    fn slot(&self) -> Option<&V> {
+        self.0.value.as_ref()
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<T, I, H, R: UnderValue<T, I>> UnderValue<T, There<I>> for (H, R) {
+    type Value = R::Value;
+    fn slot(&self) -> Option<&R::Value> {
+        self.1.slot()
+    }
+}
+
+/// A polymorphic reference loaded with relations of its target models
+/// (`Sponsor::sponsorable.under::<Author, _>(Author::post)`, Rails'
+/// `preload(sponsorable: [:post, :membership])`).
+///
+/// It derefs to the plain loaded value (the record enum, or its `Option`); [`MorphLoaded::nested`]
+/// reads what was loaded below the records of one target model.
+#[derive(Clone, Debug)]
+pub struct MorphLoaded<V, N> {
+    record: V,
+    nested: N,
+}
+
+impl<V, N> std::ops::Deref for MorphLoaded<V, N> {
+    type Target = V;
+    fn deref(&self) -> &V {
+        &self.record
+    }
+}
+
+impl<V, N> MorphLoaded<V, N> {
+    /// What was loaded below the `T` record, or `None` when the reference points at another
+    /// model.
+    pub fn nested<T, I>(&self) -> Option<&<N as UnderValue<T, I>>::Value>
+    where
+        N: UnderValue<T, I>,
+    {
+        self.nested.slot()
+    }
+}
+
+impl<V, N> MorphView for MorphLoaded<V, N> {
+    type View<'a>
+        = &'a MorphLoaded<V, N>
+    where
+        Self: 'a;
+    fn view(&self) -> &MorphLoaded<V, N> {
+        self
+    }
+}
+
+/// A polymorphic reference together with what is loaded under its target models.
+#[derive(Clone)]
+pub struct MorphWith<B, N = ()> {
+    base: B,
+    nested: N,
+}
+
+impl<B> MorphWith<B, ()> {
+    #[doc(hidden)]
+    pub const fn __new(base: B) -> Self {
+        Self { base, nested: () }
+    }
+}
+
+impl<B, N> MorphWith<B, N> {
+    /// Also load a relation of the `T` records the reference points at. Name the model:
+    /// `Sponsor::sponsorable.under::<Author, _>(Author::post)`; one `under` per target model.
+    #[must_use]
+    pub fn under<T, P>(self, preload: P) -> MorphWith<B, (Under<T, P::Spec>, N)>
+    where
+        B: MorphTarget<T>,
+        T: Model,
+        P: Preload<T>,
+    {
+        MorphWith {
+            base: self.base,
+            nested: (
+                Under {
+                    load: preload.into_load(),
+                    _target: PhantomData,
+                },
+                self.nested,
+            ),
+        }
+    }
+}
+
+impl<M, B, N> Load<M> for MorphWith<B, N>
+where
+    M: Model,
+    B: Load<M>,
+    B::Value: Sync,
+    N: UnderSet<B::Value>,
+{
+    type Value = MorphLoaded<B::Value, N::Values>;
+
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        async move {
+            let records = self.base.load(parents, db).await?;
+            let nested = self.nested.load(&records, db).await?;
+            Ok(records
+                .into_iter()
+                .zip(nested)
+                .map(|(record, nested)| MorphLoaded { record, nested })
+                .collect())
+        }
+    }
+
+    fn groups(&self) -> bool {
+        false
+    }
+}
+
+impl<M, B, N> Preload<M> for MorphWith<B, N>
+where
+    M: Model,
+    Self: Load<M>,
+{
+    type Spec = Self;
+    fn into_load(self) -> Self {
+        self
+    }
+}
+
+impl<B, N> EagerStep for MorphWith<B, N> {
+    type Step<S: crate::scope::Scope> = S;
+}
+
+/// The name of a column (`primary_key = Target::col` on a relation, D170).
+#[doc(hidden)]
+pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
+    C::NAME
+}
+
+/// The target column a `has_one` / `has_many` names as its `foreign_key` (or the default
+/// `<owner>_id`): a name the target does not have is a compile error (D220).
+#[doc(hidden)]
+pub fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
+    C::NAME
+}
+
+/// A key field as the macro sees it: `K` or `Option<K>`.
+#[doc(hidden)]
+pub trait KeyField<K> {
+    fn key_option(&self) -> Option<K>;
+}
+
+impl<K: Clone> KeyField<K> for K {
+    fn key_option(&self) -> Option<K> {
+        Some(self.clone())
+    }
+}
+
+impl<K: Clone> KeyField<K> for Option<K> {
+    fn key_option(&self) -> Self {
+        self.clone()
+    }
+}
+
+/// A text column that holds an integer key (Rails' `postesques.author_id` is a `string` that
+/// `belongs_to :author` reads as the author's integer id): the text is cast to the key type the
+/// way Rails' attribute cast does, and a value that is not an integer reaches no row.
+impl<M> KeyField<crate::types::Id<M>> for Option<String> {
+    fn key_option(&self) -> Option<crate::types::Id<M>> {
+        self.as_deref()
+            .and_then(|text| text.trim().parse::<i64>().ok())
+            .map(crate::types::Id::new)
+    }
+}
+
+/// The type of component `I` of a composite key: `CompositeKey<(A, B)>` is `A` at 0 and `B` at 1.
+/// The macro states it per foreign-key field, so a mismatch names the field, not the tuple.
+#[doc(hidden)]
+pub trait KeyComponent<const I: usize> {
+    type Part;
+}
+
+impl<A, B> KeyComponent<0> for CompositeKey<(A, B)> {
+    type Part = A;
+}
+
+impl<A, B> KeyComponent<1> for CompositeKey<(A, B)> {
+    type Part = B;
+}
+
+impl<A, B, C> KeyComponent<0> for CompositeKey<(A, B, C)> {
+    type Part = A;
+}
+
+impl<A, B, C> KeyComponent<1> for CompositeKey<(A, B, C)> {
+    type Part = B;
+}
+
+impl<A, B, C> KeyComponent<2> for CompositeKey<(A, B, C)> {
+    type Part = C;
+}
+
+impl<A, B, C, D> KeyComponent<0> for CompositeKey<(A, B, C, D)> {
+    type Part = A;
+}
+
+impl<A, B, C, D> KeyComponent<1> for CompositeKey<(A, B, C, D)> {
+    type Part = B;
+}
+
+impl<A, B, C, D> KeyComponent<2> for CompositeKey<(A, B, C, D)> {
+    type Part = C;
+}
+
+impl<A, B, C, D> KeyComponent<3> for CompositeKey<(A, B, C, D)> {
+    type Part = D;
+}
+
+/// Witness: the relation is the first one loaded.
+#[doc(hidden)]
+pub struct Here;
+/// Witness: the relation is further down the list.
+#[doc(hidden)]
+pub struct There<I>(PhantomData<fn() -> I>);
+
+/// Load rows by key into a map; used by polymorphic loaders.
+#[doc(hidden)]
+pub async fn load_by_keys<M: Keyed, E: Executor>(
+    keys: Vec<M::Key>,
+    db: &E,
+) -> Result<HashMap<M::Key, M>> {
+    load_by_keys_scoped::<M, E>(keys, |q| q, db).await
+}
+
+/// [`load_by_keys`] through a `#[morph_to(.., scope = f)]` scope on the target query.
+#[doc(hidden)]
+pub async fn load_by_keys_scoped<M: Keyed, E: Executor>(
+    keys: Vec<M::Key>,
+    scope: fn(Query<M>) -> Query<M>,
+    db: &E,
+) -> Result<HashMap<M::Key, M>> {
+    let mut unique: Vec<M::Key> = Vec::new();
+    {
+        let mut seen = crate::error::fx::FxHashSet::default();
+        for key in keys {
+            if seen.insert(key.clone()) {
+                unique.push(key);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    if unique.is_empty() {
+        return Ok(out);
+    }
+    for chunk in unique.chunks(chunk_of(M::KEY_COLUMNS.len())) {
+        let mut ast = scope(Query::<M>::new()).into_ast();
+        ast.and_filter(crate::model::keys_filter::<M>(chunk.iter()));
+        for row in fetch_models::<M, E>(ast, db).await? {
+            out.insert(row.key(), row);
+        }
+    }
+    Ok(out)
+}
+
+/// Load rows by the text value of one column (`#[morph_to(.., primary_key = col)]`); the
+/// column is expected to be unique in the target table, the first row read wins otherwise.
+#[doc(hidden)]
+pub async fn load_by_column<M: Model, E: Executor>(
+    table: &'static str,
+    column: &'static str,
+    value_of: fn(&M) -> String,
+    keys: Vec<String>,
+    db: &E,
+) -> Result<HashMap<String, M>> {
+    let mut unique: Vec<String> = Vec::new();
+    {
+        let mut seen = crate::error::fx::FxHashSet::default();
+        for key in keys {
+            if seen.insert(key.clone()) {
+                unique.push(key);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for chunk in unique.chunks(chunk_of(1)) {
+        let mut ast = Query::<M>::new().into_ast();
+        ast.and_filter(Node::In {
+            expr: Box::new(Node::column(table, column)),
+            list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        });
+        for row in fetch_models::<M, E>(ast, db).await? {
+            out.entry(value_of(&row)).or_insert(row);
+        }
+    }
+    Ok(out)
+}
+
+/// Every load set under a second name. The generated accessors bound the second
+/// name, so that a relation that was not loaded is reported as an unsatisfied trait
+/// (with the message SPEC §15 fixes) instead of a missing method.
+#[doc(hidden)]
+pub trait SameSet<M: Model>: LoadSet<M> {
+    /// `Self`.
+    type Me: LoadSet<M>;
+    /// The identity on the loaded values.
+    fn same(values: &Self::Values) -> &<Self::Me as LoadSet<M>>::Values;
+}
+
+impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
+    type Me = L;
+    fn same(values: &Self::Values) -> &Self::Values {
+        values
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A preloader over rows already in hand (Rails `Preloader`, D207).
+//
+// `Preloader::on(rows).with(Post::author).run(&db)` loads the relations for rows the caller
+// holds with the statements `Query::with(..).preload(rows, db)` sends (D185); a relation can be
+// given target rows that are reused instead of read ([`Include::available`]). Rows of several
+// models load together with `also`: includes of different preloaders that read the same target,
+// key and scope share one statement (Rails' grouped preloader). Only the first level of each
+// preloader is grouped.
+
+/// Relations to load for rows of one model that are already in hand.
+pub struct Preloader<M: Model, L: LoadSet<M> = ()> {
+    rows: Vec<M>,
+    loads: L,
+}
+
+impl<M: Model> Preloader<M, ()> {
+    /// The relations first, the rows after: `Preloader::spec(Post::author).over(rows)` takes rows
+    /// of which some already carry what is loaded (`Row::Loaded`).
+    #[must_use]
+    pub fn spec<P: Preload<M>>(preload: P) -> Preloader<M, (P::Spec, ())> {
+        Self::on(Vec::new()).with(preload)
+    }
+
+    /// Preload for `rows`. The loaded rows come back in the order given.
+    #[must_use]
+    pub const fn on(rows: Vec<M>) -> Self {
+        Self { rows, loads: () }
+    }
+}
+
+impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
+    /// Load a relation: a relation constant or an [`Include`](Include)
+    /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
+    #[must_use]
+    pub fn with<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {
+        Preloader {
+            rows: self.rows,
+            loads: (preload.into_load(), self.loads),
+        }
+    }
+
+    /// Load the relations: one statement per relation, none for a relation whose keys the
+    /// `available` rows cover, none when there are no rows.
+    ///
+    /// # Errors
+    ///
+    /// The database error of a statement, or `Error::NotFound` for a required relation
+    /// whose target is missing.
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<L::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Preload for `rows`, of which some already carry every relation of this preloader
+    /// (Rails' `Preloader` skips an association that is loaded on a record, D431). A
+    /// `Row::Loaded` comes back as it is, with no statement for it; a `Row::Plain` is loaded.
+    /// The rows come back in the order given, all of one type.
+    #[must_use]
+    pub fn over(self, rows: Vec<Row<M, L>>) -> OverRows<M, L> {
+        let mut plain = Vec::new();
+        let mut slots = Vec::with_capacity(rows.len());
+        for row in rows {
+            match row {
+                Row::Loaded(loaded) => slots.push(Some(L::unwrap(loaded))),
+                Row::Plain(model) => {
+                    plain.push(model);
+                    slots.push(None);
+                }
+            }
+        }
+        OverRows {
+            plain,
+            slots,
+            loads: self.loads,
+        }
+    }
+
+    /// Load this preloader's relations together with another's: includes that read the same
+    /// target, key and scope are one statement. The result is a pair of the two results
+    /// (nested for more: `((a, b), c)`).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group {
+            first: self,
+            second: other,
+        }
+    }
+}
+
+/// A loaded row (`post::With<(post::author,)>`) taken apart: the record and what is loaded.
+#[doc(hidden)]
+pub trait LoadedRow: Sized {
+    /// The record.
+    type Model: Model;
+    /// The relations the row carries.
+    type Set: LoadSet<Self::Model>;
+    /// The record and its loaded values.
+    fn split(self) -> (Self::Model, <Self::Set as LoadSet<Self::Model>>::Values);
+}
+
+/// Two load sets side by side: `Self` first, then `B` (the type [`Extending`] returns).
+#[doc(hidden)]
+pub trait JoinSet<M: Model, B: LoadSet<M>>: LoadSet<M> {
+    /// `Self`'s relations followed by `B`'s.
+    type Out: LoadSet<M>;
+    /// The values of both, in that order.
+    fn join(a: Self::Values, b: B::Values) -> <Self::Out as LoadSet<M>>::Values;
+}
+
+impl<M: Model, B: LoadSet<M>> JoinSet<M, B> for () {
+    type Out = B;
+    fn join((): (), b: B::Values) -> B::Values {
+        b
+    }
+}
+
+impl<M: Model, B: LoadSet<M>, H: Load<M>, T: JoinSet<M, B>> JoinSet<M, B> for (H, T) {
+    type Out = (H, T::Out);
+    fn join(a: Self::Values, b: B::Values) -> <Self::Out as LoadSet<M>>::Values {
+        (a.0, T::join(a.1, b))
+    }
+}
+
+impl<M: Model> Preloader<M, ()> {
+    /// Preload more relations on rows that already carry some (Rails' `Preloader` skips an
+    /// association a record has loaded, D431): `Preloader::loaded(rows).with(Invoice::shipping_lines)`.
+    /// The relations in the rows' type are not read again; the ones named here are planned
+    /// together, so those that read the same target, key and scope share one statement. The
+    /// result type carries both, so a level is skipped by not naming it again.
+    #[must_use]
+    pub fn loaded<R: LoadedRow<Model = M>>(rows: Vec<R>) -> Extending<M, R::Set, ()> {
+        let (models, olds) = rows.into_iter().map(LoadedRow::split).unzip();
+        Extending {
+            models,
+            olds,
+            loads: (),
+        }
+    }
+}
+
+/// A [`Preloader`] over rows that already carry the relations `Old`: it loads `L` and returns
+/// rows carrying both.
+#[doc(hidden)]
+pub struct Extending<M: Model, Old: LoadSet<M>, L: LoadSet<M>> {
+    models: Vec<M>,
+    olds: Vec<Old::Values>,
+    loads: L,
+}
+
+impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
+    /// Load one more relation (see [`Preloader::with`]).
+    #[must_use]
+    pub fn with<P: Preload<M>>(self, preload: P) -> Extending<M, Old, (P::Spec, L)> {
+        Extending {
+            models: self.models,
+            olds: self.olds,
+            loads: (preload.into_load(), self.loads),
+        }
+    }
+}
+
+impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Extending<M, Old, L> {
+    /// Load the new relations; the old ones come back as they were, with no statement for them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<<L::Out as LoadSet<M>>::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Load this preloader's relations together with another's (see [`Preloader::also`]).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group {
+            first: self,
+            second: other,
+        }
+    }
+}
+
+impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Participant for Extending<M, Old, L> {
+    type Output = Vec<<L::Out as LoadSet<M>>::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.models, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<L::Out as LoadSet<M>>::Output>>> + Send {
+        async move {
+            let values = self.loads.load_planned(&self.models, fetched, db).await?;
+            Ok(self
+                .models
+                .into_iter()
+                .zip(values)
+                .zip(self.olds)
+                .map(|((model, new), old)| <L::Out as LoadSet<M>>::wrap(model, L::join(new, old)))
+                .collect())
+        }
+    }
+}
+
+/// Something a [`Group`] loads: a preloader, or a group of them.
+pub trait Participant: Sized + Send {
+    /// What it returns.
+    type Output: Send;
+    #[doc(hidden)]
+    fn plan(&self, plan: &mut Plan);
+    #[doc(hidden)]
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Self::Output>> + Send;
+}
+
+impl<M: Model, L: LoadSet<M>> Participant for Preloader<M, L> {
+    type Output = Vec<L::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.rows, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<L::Output>>> + Send {
+        async move {
+            let values = self.loads.load_planned(&self.rows, fetched, db).await?;
+            Ok(self
+                .rows
+                .into_iter()
+                .zip(values)
+                .map(|(row, values)| L::wrap(row, values))
+                .collect())
+        }
+    }
+}
+
+/// A row handed to [`Preloader::over`]: one that already carries the preloader's relations
+/// (the type a preloader returns, `post::With<(post::author,)>`), or a plain record.
+pub enum Row<M: Model, L: LoadSet<M>> {
+    /// Carries what the preloader loads; no statement is sent for it.
+    Loaded(L::Output),
+    /// A plain record, loaded as `Preloader::on` loads it.
+    Plain(M),
+}
+
+/// A [`Preloader`] over [`Row`]s, some of them loaded already.
+pub struct OverRows<M: Model, L: LoadSet<M>> {
+    plain: Vec<M>,
+    slots: Vec<Option<(M, L::Values)>>,
+    loads: L,
+}
+
+impl<M: Model, L: LoadSet<M>> OverRows<M, L> {
+    /// Load the plain rows; the loaded rows are returned untouched.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<L::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Load this preloader's relations together with another's (see [`Preloader::also`]).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group {
+            first: self,
+            second: other,
+        }
+    }
+}
+
+impl<M: Model, L: LoadSet<M>> Participant for OverRows<M, L> {
+    type Output = Vec<L::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.plain, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<L::Output>>> + Send {
+        async move {
+            let mut values = self
+                .loads
+                .load_planned(&self.plain, fetched, db)
+                .await?
+                .into_iter();
+            let mut plain = self.plain.into_iter();
+            let mut out = Vec::with_capacity(self.slots.len());
+            for slot in self.slots {
+                let (model, values) = match slot {
+                    Some(carried) => carried,
+                    None => (
+                        plain
+                            .next()
+                            .ok_or_else(|| Error::Configuration("a preloader lost a row".into()))?,
+                        values
+                            .next()
+                            .ok_or_else(|| Error::Configuration("a preloader lost a row".into()))?,
+                    ),
+                };
+                out.push(L::wrap(model, values));
+            }
+            Ok(out)
+        }
+    }
+}
+
+/// Preloaders for rows of several models, loaded together (`Preloader::also`).
+pub struct Group<A, B> {
+    first: A,
+    second: B,
+}
+
+impl<A: Participant, B: Participant> Group<A, B> {
+    /// Load every member; includes with an equal statement shape send one statement.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<(A::Output, B::Output)> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Add another member.
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group {
+            first: self,
+            second: other,
+        }
+    }
+}
+
+impl<A: Participant, B: Participant> Participant for Group<A, B> {
+    type Output = (A::Output, B::Output);
+
+    fn plan(&self, plan: &mut Plan) {
+        self.first.plan(plan);
+        self.second.plan(plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<(A::Output, B::Output)>> + Send {
+        async move {
+            let first = self.first.fill(fetched, db).await?;
+            let second = self.second.fill(fetched, db).await?;
+            Ok((first, second))
+        }
+    }
+}
+
+#[cfg(test)]
+mod scope_join_tests {
+    use super::*;
+    use crate::types::Bind;
+
+    fn hop(filter: Node) -> Hop {
+        Hop {
+            from_table: "shops",
+            from_col: "id",
+            to_table: "items",
+            to_col: "shop_id",
+            key: None,
+            extra: None,
+            scope: HopScope {
+                filter: Some(filter),
+                ..HopScope::default()
+            },
+            rest: &[],
+        }
+    }
+
+    fn col(table: &'static str, column: &'static str) -> Node {
+        Node::column(table, column)
+    }
+
+    /// Rails' first-attribute rule: own-table terms stay in the link's `ON`; a term on another
+    /// table, a term that starts on another table and a term with no column go to the tail.
+    #[test]
+    fn terms_are_routed_by_their_first_column() {
+        let own = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
+        let other = col("kinds", "name").binary(BinOp::Eq, col("items", "kind"));
+        let constant = Node::Bind(Bind::I64(1)).binary(BinOp::Eq, Node::Bind(Bind::I64(1)));
+        let filter = own.clone().and(other.clone()).and(constant.clone());
+        let (on, tail) = scope_join_on(&hop(filter), "shops", "items");
+        let on = on.expect("an unaliased link");
+        assert_eq!(on, hop(own.clone()).on_as("shops", "items").and(own));
+        assert_eq!(tail, Some(other.and(constant)));
+    }
+
+    #[test]
+    fn a_link_read_under_an_alias_is_not_split() {
+        let filter = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
+        assert_eq!(
+            scope_join_on(&hop(filter), "shops", "items_1"),
+            (None, None)
+        );
+    }
+
+    /// Rails' `AliasTracker`: the second read of a name is the base, the third `_2`, the fourth `_3`.
+    #[test]
+    fn a_table_read_again_is_aliased_by_count() {
+        let mut taken: Vec<&'static str> = vec!["shops", "items"];
+        let second = rails_alias("shops_items", &taken);
+        assert_eq!(second, "shops_items");
+        taken.push(second);
+        let third = rails_alias("shops_items", &taken);
+        assert_eq!(third, "shops_items_2");
+        taken.push(third);
+        assert_eq!(rails_alias("shops_items", &taken), "shops_items_3");
+    }
+
+    /// `Project.developers` (habtm) read after `Mentor.developers`: Rails names the target
+    /// `developers_projects` (`<plural_name>_<parent table>`, the parent is `projects`, not the
+    /// join table) and the join table, now taken by it, `developers_projects_projects_join`
+    /// (`<table>_<parent>_join`); a second read of either gets `_2`.
+    #[test]
+    fn a_habtm_chain_is_named_from_its_parent_table() {
+        let mut taken: Vec<&'static str> = vec!["projects", "mentors", "developers"];
+        let target = rails_alias("developers_projects", &taken);
+        assert_eq!(target, "developers_projects");
+        taken.push(target);
+        let link = chain_link_alias("developers_projects", "projects", &taken);
+        assert_eq!(link, "developers_projects_projects_join");
+        taken.push(link);
+        assert_eq!(
+            chain_link_alias("developers_projects", "projects", &taken),
+            "developers_projects_projects_join_2"
+        );
+    }
+
+    /// The alias is cut to Postgres' 63 bytes (and the count to 61 plus `_n`).
+    #[test]
+    fn a_long_alias_is_cut_to_the_alias_length() {
+        let base = "a_very_long_association_name_that_goes_on_and_on_and_on_and_on_parent_table";
+        let mut taken: Vec<&'static str> = Vec::new();
+        let first = rails_alias(base, &taken);
+        assert_eq!(first.len(), 63);
+        assert_eq!(first, &base[..63]);
+        taken.push(first);
+        let second = rails_alias(base, &taken);
+        assert_eq!(second.len(), 63);
+        assert_eq!(second, format!("{}_2", &base[..61]));
+    }
+
+    fn joined_hop(filter: Node, assoc: &'static str) -> Hop {
+        let mut hop = hop(filter);
+        hop.scope.joins = vec![JoinAst {
+            lateral: false,
+            source: None,
+            left: true,
+            full: false,
+            right: false,
+            assoc: Some(assoc),
+            table: "shops",
+            alias: None,
+            on: col("shops", "id").binary(BinOp::Eq, col("items", "shop_id")),
+        }];
+        hop
+    }
+
+    /// A link in the middle of a `through` chain is a join: Rails adds `_join` to its alias base
+    /// (`join_dependency.rb`); the target link does not.
+    #[test]
+    fn a_middle_link_of_a_through_chain_is_aliased_with_join() {
+        let hop = joined_hop(
+            col("items", "name").binary(BinOp::Eq, col("items", "name")),
+            "shops",
+        );
+        let mut taken = vec!["shops", "items"];
+        let last = scope_joins_of(&hop, &mut taken, false).unwrap();
+        assert_eq!(last[0].alias, Some("shops_items"));
+        let mut taken = vec!["shops", "items"];
+        let middle = scope_joins_of(&hop, &mut taken, true).unwrap();
+        assert_eq!(middle[0].alias, Some("shops_items_join"));
+        // The second read of that name counts up from `_2`.
+        taken.push("shops_items_join_2");
+        let again = scope_joins_of(&hop, &mut taken, true).unwrap();
+        assert_eq!(again[0].alias, Some("shops_items_join_3"));
+    }
+
+    /// A term that starts on the link's table but names the table the scope joins cannot sit in
+    /// the link's `ON`: it is refused, by every reader of the scope.
+    #[test]
+    fn a_term_mixing_the_link_and_a_scope_join_is_refused() {
+        let mixed = col("items", "shop_id").binary(BinOp::Eq, col("shops", "id"));
+        let plain = col("shops", "name").binary(BinOp::Eq, col("items", "name"));
+        let own = col("items", "name").binary(BinOp::Eq, col("items", "name"));
+        assert_eq!(
+            scope_mixed_term(&joined_hop(mixed.clone(), "shops")),
+            Some(MIXED_SCOPE_TERM)
+        );
+        // A term that starts on the joined table goes to that join: fine. So is an own-table one.
+        assert_eq!(scope_mixed_term(&joined_hop(plain, "shops")), None);
+        assert_eq!(scope_mixed_term(&joined_hop(own, "shops")), None);
+        let mut taken = Vec::new();
+        assert_eq!(
+            aliased_link(
+                &joined_hop(mixed, "shops"),
+                "shops",
+                "hot_items",
+                &mut taken
+            )
+            .err(),
+            Some(MIXED_SCOPE_TERM)
+        );
+    }
+
+    /// The cut is in bytes, back to a character boundary: a multibyte character that straddles the
+    /// limit goes whole.
+    #[test]
+    fn a_long_alias_is_cut_on_a_character_boundary() {
+        let base = format!("{}é_tail", "a".repeat(62));
+        let cut = rails_alias(&base, &[]);
+        assert_eq!(cut, "a".repeat(62));
+        assert!(cut.len() <= 63);
+        let second = rails_alias(&base, &[cut]);
+        assert_eq!(second, format!("{}_2", "a".repeat(61)));
+    }
+}
+
+#[cfg(test)]
+mod chunk_tests {
+    use super::*;
+
+    /// A statement binds at most 32766 values on SQLite: a key of `n` columns takes
+    /// `30000 / n` keys, and never more than `BIND_CHUNK` (D206).
+    #[test]
+    fn chunk_of_keeps_the_binds_of_a_statement_under_the_limit() {
+        for width in 0..=4 {
+            let keys = chunk_of(width);
+            assert!((1..=BIND_CHUNK).contains(&keys));
+            assert!(keys * width.max(1) <= 30_000);
+        }
+        assert_eq!(chunk_of(1), BIND_CHUNK);
+        assert_eq!(chunk_of(4), 7_500);
+    }
+
+    /// 25 000 composite keys are three statements of at most 7 500 keys of four columns.
+    #[test]
+    fn a_long_composite_key_list_splits_into_chunks() {
+        let keys: Vec<u32> = (0..25_000).collect();
+        let sizes: Vec<usize> = keys.chunks(chunk_of(4)).map(<[u32]>::len).collect();
+        assert_eq!(sizes, [7_500, 7_500, 7_500, 2_500]);
+    }
+
+    /// The OR of many keys is a balanced tree, not a chain of that depth.
+    #[test]
+    fn a_long_key_list_is_not_a_deep_chain() {
+        fn depth(node: &Node) -> usize {
+            match node {
+                Node::Binary(left, _, right) => 1 + depth(left).max(depth(right)),
+                _ => 1,
+            }
+        }
+        let terms: Vec<Node> = (0..5_000)
+            .map(|n| Node::column("t", "a").binary(BinOp::Eq, Node::Bind(Bind::I64(n))))
+            .collect();
+        assert!(depth(&balanced_or(terms)) < 20);
+    }
+}
+
+/// The `(row, nested values)` pairs under one owner key.
+type Grouped<R, N> = Vec<(
+    <R as Relation>::Target,
+    <N as LoadSet<<R as Relation>::Target>>::Values,
+)>;
+
+/// Per-hop `(from, to)` key pairs of a walk, and the keys it ended on.
+type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);
+
+/// The database a polymorphic target model is read from when the executor routes by a registry
+/// ([`Db::routed_by`](crate::Db::routed_by)); `None` reads it from the executor itself.
+#[doc(hidden)]
+pub fn database_of<M: Model, E: Executor>(db: &E) -> Option<crate::exec::Db> {
+    db.__pool()?.routed_database(M::DATABASE)
+}

@@ -1,0 +1,21 @@
+error[E0277]: column `user::name` is `std::string::String`; it cannot be compared with `Option<std::string::String>`
+ --> tests/ui/b7w_set_null_on_not_null.rs:6:13
+  |
+6 |       let _ = User::upsert(User::new().email("a@x.test").name("a"))
+  |  _____________^
+7 | |         .on_conflict(User::email)
+8 | |         .set(User::name, None::<String>)
+  | |________________________________________^ expected `std::string::String` or an expression of that type
+  |
+  = help: the trait `loco_orm::expr::Operand<user::name, std::string::String>` is not implemented for `Option<std::string::String>`
+  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+            `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`
+            `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
+            `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
+            `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
+            `&std::string::String` implements `loco_orm::expr::Operand<X, std::string::String>`
+            `&str` implements `loco_orm::expr::Operand<X, std::string::String>`
+            `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
+            `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
+          and $N others

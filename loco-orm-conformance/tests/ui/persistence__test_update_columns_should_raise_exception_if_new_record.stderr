@@ -1,0 +1,21 @@
+error[E0599]: the method `change` exists for struct `NewTopic<()>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence__test_update_columns_should_raise_exception_if_new_record.rs:14:18
+   |
+ 7 | #[model(table = "topics")]
+   | -------------------------- method `change` not found for this struct because it doesn't satisfy `NewTopic<()>: Keyed` or `NewTopic<()>: Record`
+...
+14 |     Topic::new().change().approved(false).update(db).await
+   |                  ^^^^^^
+   |
+   = note: the following trait bounds were not satisfied:
+           `NewTopic<()>: Keyed`
+           which is required by `NewTopic<()>: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `change`, perhaps you need to implement one of them:
+           candidate #1: `Change`
+           candidate #2: `Record`

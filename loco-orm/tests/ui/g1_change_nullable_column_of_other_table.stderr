@@ -1,0 +1,16 @@
+error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/g1_change_nullable_column_of_other_table.rs:5:27
+  |
+5 |     let _ = post.change().body(User::name).update(db).await;
+  |                           ^^^^ this condition or expression reads `(Post, User)`, which the query does not
+  |
+  = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`
+note: required by a bound in `PostChanges::<T>::body`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<T>::body`
+...
+  |     pub body: Option<String>,
+  |         ---- required by a bound in this associated function
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

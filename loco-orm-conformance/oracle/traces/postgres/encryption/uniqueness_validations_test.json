@@ -1,0 +1,545 @@
+{
+  "file": "test/cases/encryption/uniqueness_validations_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validation_does_not_revalidate_the_attribute_with_current_encryption_type",
+      "class": "ActiveRecord::Encryption::UniquenessValidationsTest",
+      "name": "test_uniqueness_validation_does_not_revalidate_the_attribute_with_current_encryption_type",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUniquenessValidation Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBookWithUniquenessValidation Create",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                "2026-12-10 19:50:48.890231",
+                "2026-12-10 19:50:48.890231"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUniquenessValidation Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_do_not_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_out_per-attribute",
+      "class": "ActiveRecord::Encryption::UniquenessValidationsTest",
+      "name": "test_uniqueness_validations_do_not_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_out_per-attribute",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedOut",
+            "attributes": {
+              "id": 2,
+              "author_id": null,
+              "format": null,
+              "name": "dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-10T19:50:48.726274Z",
+              "updated_at": "2026-12-10T19:50:48.726274Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "dune",
+                "2026-12-10 19:50:48.694096",
+                "2026-12-10 19:50:48.694096"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedOut Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBookWithUnencryptedDataOptedOut Create",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                "2026-12-10 19:50:48.726274",
+                "2026-12-10 19:50:48.726274"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_work",
+      "class": "ActiveRecord::Encryption::UniquenessValidationsTest",
+      "name": "test_uniqueness_validations_work",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordInvalid",
+            "message": "Validation failed: Name has already been taken"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithDowncaseName Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBookWithDowncaseName Create",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                "2026-12-10 19:50:48.627695",
+                "2026-12-10 19:50:48.627695"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithDowncaseName Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data",
+      "class": "ActiveRecord::Encryption::UniquenessValidationsTest",
+      "name": "test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordInvalid",
+            "message": "Validation failed: Name has already been taken"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "dune",
+                "2026-12-10 19:50:48.933848",
+                "2026-12-10 19:50:48.933848"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithDowncaseName Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithDowncaseName Exists?",
+              "binds": [
+                "dune",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_in_per-attribute",
+      "class": "ActiveRecord::Encryption::UniquenessValidationsTest",
+      "name": "test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_in_per-attribute",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordInvalid",
+            "message": "Validation failed: Name has already been taken"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "dune",
+                "2026-12-10 19:50:48.778131",
+                "2026-12-10 19:50:48.778131"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Exists?",
+              "binds": [
+                "dune",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/uniqueness_validations_test.rb::ActiveRecord::Encryption::UniquenessValidationsTest#test_uniqueness_validations_work_when_using_old_encryption_schemes",
+      "class": "ActiveRecord::Encryption::UniquenessValidationsTest",
+      "name": "test_uniqueness_validations_work_when_using_old_encryption_schemes",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordInvalid",
+            "message": "Validation failed: Name has already been taken"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::UniquenessValidationsTest::OldEncryptionBook Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::UniquenessValidationsTest::OldEncryptionBook Exists?",
+              "binds": [
+                "{\"p\":\"yq9w9w==\",\"h\":{\"iv\":\"2+oosfixlikh48jq\",\"at\":\"tgiymvoanckuun+ow2vfuq==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "ActiveRecord::Encryption::UniquenessValidationsTest::OldEncryptionBook Create",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                "2026-12-10 19:50:49.025738",
+                "2026-12-10 19:50:49.025738"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::UniquenessValidationsTest::OldEncryptionBook Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "ActiveRecord::Encryption::UniquenessValidationsTest::OldEncryptionBook Exists?",
+              "binds": [
+                "{\"p\":\"yq9w9w==\",\"h\":{\"iv\":\"2+oosfixlikh48jq\",\"at\":\"tgiymvoanckuun+ow2vfuq==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

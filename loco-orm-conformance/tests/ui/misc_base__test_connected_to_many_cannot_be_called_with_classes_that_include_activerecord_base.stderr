@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `connected_to_many_classes` found for struct `Base` in the current scope
+  --> tests/ui/misc_base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base.rs:13:21
+   |
+13 |     loco_orm::Base::connected_to_many_classes();
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Base`

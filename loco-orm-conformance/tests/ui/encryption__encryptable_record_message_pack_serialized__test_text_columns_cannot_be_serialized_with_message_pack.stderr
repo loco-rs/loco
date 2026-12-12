@@ -1,0 +1,24 @@
+error[E0277]: column `encrypted_book::name` is `loco_orm::Encrypted<Text>` and NOT NULL; it cannot take `EncryptedBinary<Binary>`
+  --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:31:39
+   |
+31 |     let _ = EncryptedBook::new().name(EncryptedBinary::<Binary>::new(b"Dune".to_vec()));
+   |                                  ---- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a `loco_orm::Encrypted<Text>` value
+   |                                  |
+   |                                  required by a bound introduced by this call
+   |
+help: the trait `Value<encrypted_book::name, loco_orm::Encrypted<Text>>` is not implemented for `EncryptedBinary<Binary>`
+      but trait `Value<encrypted_book::name, EncryptedBinary<Binary>>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/msgpack.rs
+   |
+   | impl<X, S: BinaryScheme> Value<X, Self> for EncryptedBinary<S> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `EncryptedBinary<Binary>`, found `loco_orm::Encrypted<Text>`
+note: required by a bound in `NewEncryptedBook::<(loco_orm::write::Unset,)>::name`
+  --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:24:1
+   |
+24 | #[model(table = "encrypted_books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewEncryptedBook::<(Unset,)>::name`
+...
+27 |     pub name: Encrypted<Text>,
+   |         ---- required by a bound in this associated function
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

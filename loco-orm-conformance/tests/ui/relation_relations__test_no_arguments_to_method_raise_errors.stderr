@@ -1,0 +1,15 @@
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+  --> tests/ui/relation_relations__test_no_arguments_to_method_raise_errors.rs:21:5
+   |
+21 |     Topic::filter()
+   |     ^^^^^^^^^^^^^-- argument #1 is missing
+   |
+note: associated function defined here
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn filter<C, I>(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>
+   |        ^^^^^^
+help: provide the argument
+   |
+21 |     Topic::filter(/* condition */)
+   |                   +++++++++++++++

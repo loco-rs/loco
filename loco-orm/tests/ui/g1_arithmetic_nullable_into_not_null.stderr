@@ -1,0 +1,12 @@
+error[E0308]: mismatched types
+  --> tests/ui/g1_arithmetic_nullable_into_not_null.rs:7:31
+   |
+ 7 |       let _: Result<Vec<i32>> = Post::query()
+   |  _______________________________^
+ 8 | |         .select(Post::votes + max(Post::votes))
+ 9 | |         .all(db)
+10 | |         .await;
+   | |______________^ expected `Result<Vec<i32>, Error>`, found `Result<Vec<Option<i32>>, Error>`
+   |
+   = note: expected enum `std::result::Result<Vec<i32>, loco_orm::Error>`
+              found enum `std::result::Result<Vec<Option<i32>>, loco_orm::Error>`

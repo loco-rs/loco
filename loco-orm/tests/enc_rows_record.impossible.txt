@@ -1,0 +1,6 @@
+encryption__encryptable_record__test_won_t_change_the_encoding_of_strings | Rust String is always UTF-8; there is no Ruby Encoding to preserve
+encryption__encryptable_record__test_forces_utf_8_encoding_for_deterministic_attributes_by_default | Rust String is always UTF-8; no Ruby Encoding to force
+encryption__encryptable_record__test_forces_encoding_for_deterministic_attributes_based_on_the_configured_option | no Ruby Encoding / forced-encoding option exists for Rust strings
+encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters | Rust String cannot hold invalid UTF-8; nothing to replace
+encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_can_be_disabled | no forced-encoding option exists; Rust String is always UTF-8
+encryption__encryptable_record__test_validate_column_sizes | only defined when the adapter reports a string column limit (MySQL); neither SQLite nor PG does

@@ -1,0 +1,28 @@
+error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<_>`
+ --> tests/ui/p6_create_none.rs:5:31
+  |
+5 |     let _ = Post::new().title(None);
+  |                         ----- ^^^^ expected a `std::string::String` value
+  |                         |
+  |                         required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::expr::Value<post::title, std::string::String>` is not implemented for `Option<_>`
+  = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+            `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
+            `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+            `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+            `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+            `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+            `&str` implements `loco_orm::expr::Value<X, std::string::String>`
+            `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
+            `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
+          and $N others
+note: required by a bound in `NewPost::<(S0, loco_orm::write::Unset)>::title`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `NewPost::<(S0, Unset)>::title`
+...
+  |     pub title: String,
+  |         ----- required by a bound in this associated function
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

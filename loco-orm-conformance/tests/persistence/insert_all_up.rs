@@ -1,0 +1,174 @@
+//! `insert_all_test.rb`, the bulk writes through a collection that holds unsaved records (XL, D3117): Rails' `author.books.build`
+//! leaves a new record in the target, `author.books.insert_all(..)` keeps it and reports a deprecation, and the target is
+//! reset otherwise.
+#![allow(non_snake_case)]
+
+use loco_orm::error::{BulkMethod, Deprecation};
+use loco_orm_conformance::ar::assoc::bk::{BkAuditLog, BkDeveloper};
+use loco_orm_conformance::ar::assoc::i3::{AuthorI3, BookI3};
+use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::prelude::*;
+
+/// Rails' recorded run had the `authors` fixtures loaded on PostgreSQL (the new author's id came after theirs), and not on
+/// SQLite (its id was 1, the `author_id` of the fixture books, so `author.books` held them too); the port loads the same.
+fn fixtures() -> &'static [&'static str] {
+    match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => &["authors", "books"],
+        loco_orm_conformance::oracle::Dialect::Sqlite => &["books"],
+    }
+}
+
+/// `author = Author.create!(name: "Rafael"); author.books.build(title: "Unpersisted Book")`.
+macro_rules! with_unpersisted {
+    ($tx:expr) => {{
+        let author = AuthorI3::new().name("Rafael").create($tx).await.unwrap();
+        let mut books = author.assoc(AuthorI3::books).collection();
+        books.build(BookI3::new().name("Unpersisted Book"));
+        books
+    }};
+}
+
+/// `author.books.load; author.books.pluck(:title)`: the rows read and the unsaved records still in the target, sorted.
+macro_rules! titles {
+    ($books:expr, $tx:expr) => {{
+        let mut names: Vec<String> = $books
+            .load($tx)
+            .await
+            .unwrap()
+            .iter()
+            .filter_map(|b| b.name.clone())
+            .collect();
+        names.extend($books.built().iter().filter_map(|b| b.get(BookI3::name)));
+        names.sort();
+        names
+    }};
+}
+
+fn deprecated(found: &Option<Deprecation>, wanted: BulkMethod) -> bool {
+    matches!(
+        found,
+        Some(Deprecation::BulkWriteWithUnpersisted { method, unpersisted: 1, .. }) if *method == wanted
+    )
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_with_unpersisted_records_triggers_deprecation() {
+    let cx = Cx::new(fixtures()).await;
+    let tx = cx.tx().await;
+    let mut books = with_unpersisted!(&tx);
+    let write = books
+        .insert_many([BookI3::new().name("New Book")])
+        .on_conflict_ignore();
+    let written = books.write(write, &tx).await.unwrap();
+    check_held(
+        "L958",
+        &["assert"],
+        deprecated(&written.deprecation, BulkMethod::InsertAll),
+    );
+    check("L963", &titles!(books, &tx));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_with_unpersisted_records_triggers_deprecation() {
+    let cx = Cx::new(fixtures()).await;
+    let tx = cx.tx().await;
+    let mut books = with_unpersisted!(&tx);
+    let write = books
+        .insert_many([BookI3::new().name("New Book")])
+        .on_conflict_ignore();
+    let written = books.write(write, &tx).await.unwrap();
+    check_held(
+        "L982",
+        &["assert"],
+        deprecated(&written.deprecation, BulkMethod::InsertAll),
+    );
+    check("L987", &titles!(books, &tx));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_bang_with_unpersisted_record_triggers_deprecation() {
+    let cx = Cx::new(fixtures()).await;
+    let tx = cx.tx().await;
+    let mut books = with_unpersisted!(&tx);
+    let write = books.insert_many([BookI3::new().name("New Book")]);
+    let written = books.write(write, &tx).await.unwrap();
+    check_held(
+        "L1004",
+        &["assert"],
+        deprecated(&written.deprecation, BulkMethod::InsertAllBang),
+    );
+    check("L1009", &titles!(books, &tx));
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_with_unpersisted_record_triggers_deprecation() {
+    let cx = Cx::new(fixtures()).await;
+    let tx = cx.tx().await;
+    let mut books = with_unpersisted!(&tx);
+    let write = books
+        .upsert_many([BookI3::new().name("New Book")])
+        .on_conflict(BookI3::id)
+        .update_all_columns();
+    let written = books.write(write, &tx).await.unwrap();
+    check_held(
+        "L1026",
+        &["assert"],
+        deprecated(&written.deprecation, BulkMethod::UpsertAll),
+    );
+    check("L1031", &titles!(books, &tx));
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() {
+    let cx = Cx::new(fixtures()).await;
+    let tx = cx.tx().await;
+    let mut books = with_unpersisted!(&tx);
+    let write = books
+        .upsert_many([BookI3::new().name("New Book")])
+        .on_conflict(BookI3::id)
+        .update_all_columns();
+    let written = books.write(write, &tx).await.unwrap();
+    check_held(
+        "L1050",
+        &["assert"],
+        deprecated(&written.deprecation, BulkMethod::UpsertAll),
+    );
+    check("L1055", &titles!(books, &tx));
+}
+
+// ---- `insert_all` resets a loaded association -----------------------------------------------------------------------
+
+#[tokio::test]
+async fn insert_all__test_insert_all_resets_relation() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
+    let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
+    logs.load(&tx).await.unwrap();
+    let from = logs.is_loaded();
+    let write = logs.insert_many([BkAuditLog::new().message("event")]);
+    logs.write(write, &tx).await.unwrap();
+    check(
+        "L807",
+        &serde_json::json!({ "from": from, "to": logs.is_loaded() }),
+    );
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_resets_relation() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let developer = BkDeveloper::new().name("Alyssa").create(&tx).await.unwrap();
+    let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
+    logs.load(&tx).await.unwrap();
+    let from = logs.is_loaded();
+    let write = logs
+        .upsert_many([BkAuditLog::new().message("event")])
+        .on_conflict(BkAuditLog::id)
+        .update_all_columns();
+    logs.write(write, &tx).await.unwrap();
+    check(
+        "L849",
+        &serde_json::json!({ "from": from, "to": logs.is_loaded() }),
+    );
+}

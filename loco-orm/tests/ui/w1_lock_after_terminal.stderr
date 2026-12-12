@@ -1,0 +1,28 @@
+error[E0599]: `Locked<Post>` is not an iterator
+ --> tests/ui/w1_lock_after_terminal.rs:6:40
+  |
+6 |     let _ = Post::query().for_update().count(db).await;
+  |                                        ^^^^^
+  |                                        |
+  |                                        this is an associated function, not a method
+  |                                        `Locked<Post>` is not an iterator
+  |
+ ::: src/query/compose.rs
+  |
+  | pub struct Locked<M, S = M, L = ()> {
+  | ----------------------------------- doesn't satisfy `Locked<Post>: Iterator`
+  |
+  = note: found the following associated functions; to be used as methods, functions must have a `self` parameter
+note: the candidate is defined in the trait `Model`
+ --> src/model.rs
+  |
+  |     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: the following trait bounds were not satisfied:
+          `Locked<Post>: Iterator`
+          which is required by `&mut Locked<Post>: Iterator`
+help: use associated function syntax instead
+  |
+6 -     let _ = Post::query().for_update().count(db).await;
+6 +     let _ = Locked<Post>::count(db).await;
+  |

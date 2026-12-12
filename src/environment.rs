@@ -16,7 +16,7 @@ use super::config::Config;
 use crate::{env_vars, Result};
 use serde::{Deserialize, Serialize};
 use serde_variant::to_variant_name;
-use std::{env, path::Path, str::FromStr};
+use std::{path::Path, str::FromStr};
 
 pub const DEFAULT_ENVIRONMENT: &str = "development";
 
@@ -26,12 +26,27 @@ impl From<String> for Environment {
     }
 }
 
+/// The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`.
+///
+/// Read in that order, falling back to `development`. All three are checked in
+/// the real process environment first, so a real `RAILS_ENV` beats a `.env`
+/// `LOCO_ENV`. Only then is the base `.env` file consulted (only the base one:
+/// the env-specific files cannot be chosen before the environment is known).
 #[must_use]
 pub fn resolve_from_env() -> String {
-    env::var(env_vars::LOCO_ENV)
-        .or_else(|_| env::var(env_vars::RAILS_ENV))
-        .or_else(|_| env::var(env_vars::NODE_ENV))
-        .unwrap_or_else(|_| DEFAULT_ENVIRONMENT.to_string())
+    resolve_with(|n| std::env::var(n).ok(), env_vars::base_file_var)
+}
+
+fn resolve_with(
+    real: impl Fn(&str) -> Option<String>,
+    file: impl Fn(&str) -> Option<String>,
+) -> String {
+    const NAMES: [&str; 3] = [env_vars::LOCO_ENV, env_vars::RAILS_ENV, env_vars::NODE_ENV];
+    NAMES
+        .iter()
+        .find_map(|n| real(n))
+        .or_else(|| NAMES.iter().find_map(|n| file(n)))
+        .unwrap_or_else(|| DEFAULT_ENVIRONMENT.to_string())
 }
 
 /// Application environment
@@ -54,8 +69,10 @@ impl Environment {
     /// Returns error if an error occurs during loading
     /// configuration file an parse into [`Config`] struct.
     pub fn load(&self) -> Result<Config> {
-        env::var(env_vars::CONFIG_FOLDER).map_or_else(
-            |_| Config::new(self),
+        // Before `LOCO_CONFIG_FOLDER` is read, so it can live in `.env` too.
+        env_vars::load_dotenv(&self.to_string());
+        env_vars::var(env_vars::CONFIG_FOLDER).map_or_else(
+            || Config::new(self),
             |config_folder| self.load_from_folder(Path::new(&config_folder)),
         )
     }
@@ -95,31 +112,27 @@ impl FromStr for Environment {
 
 #[cfg(test)]
 mod tests {
-    use std::env;
-
-    use serial_test::serial;
-
     use super::*;
+
     #[test]
-    #[serial]
-    fn test_resolve_env() {
-        let original = env::var("LOCO_ENV");
+    fn defaults_to_development() {
+        assert_eq!(resolve_with(|_| None, |_| None), "development");
+        assert_eq!(
+            resolve_with(
+                |n| (n == env_vars::LOCO_ENV).then(|| "custom".to_string()),
+                |_| None
+            ),
+            "custom"
+        );
+    }
 
-        // SAFETY: test-local env setup; no other thread reads the environment during this test.
-        unsafe { env::remove_var(env_vars::LOCO_ENV) };
-        // SAFETY: test-local env setup; no other thread reads the environment during this test.
-        unsafe { env::remove_var(env_vars::RAILS_ENV) };
-        // SAFETY: test-local env setup; no other thread reads the environment during this test.
-        unsafe { env::remove_var(env_vars::NODE_ENV) };
-        assert_eq!(resolve_from_env(), "development");
-        // SAFETY: test-local env setup; no other thread reads the environment during this test.
-        unsafe { env::set_var(env_vars::LOCO_ENV, "custom") };
-        assert_eq!(resolve_from_env(), "custom");
-
-        if let Ok(v) = original {
-            // SAFETY: test-local env setup; no other thread reads the environment during this test.
-            unsafe { env::set_var(env_vars::LOCO_ENV, v) };
-        }
+    #[test]
+    fn real_env_beats_dotenv_across_names() {
+        let real = |n: &str| (n == env_vars::RAILS_ENV).then(|| "production".to_string());
+        let file = |n: &str| (n == env_vars::LOCO_ENV).then(|| "development".to_string());
+        assert_eq!(resolve_with(real, file), "production");
+        assert_eq!(resolve_with(|_| None, file), "development");
+        assert_eq!(resolve_with(|_| None, |_| None), "development");
     }
 
     #[test]

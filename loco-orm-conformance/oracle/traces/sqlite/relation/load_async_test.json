@@ -1,0 +1,5120 @@
+{
+  "file": "test/cases/relation/load_async_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest#test_scheduled?",
+      "class": "ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest",
+      "name": "test_scheduled?",
+      "line": 605,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 607,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"comments\";\nDELETE FROM \"posts\";\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.580014', NULL, NULL, 15);\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"dogs\";\nINSERT INTO \"dogs\" (\"id\") VALUES (1)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 608,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 610,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 613,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"dogs\".* FROM \"dogs\" WHERE \"dogs\".\"id\" = ?",
+              "name": "OtherDog Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 614,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest#test_simple_query",
+      "class": "ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest",
+      "name": "test_simple_query",
+      "line": 617,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 642,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dogs\".* FROM \"dogs\" WHERE \"dogs\".\"id\" = ?",
+              "name": "OtherDog Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"dogs\".* FROM \"dogs\" WHERE \"dogs\".\"id\" = ?",
+              "name": "OtherDog Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 643,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "OtherDog",
+              "attributes": {
+                "id": 1
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "OtherDog",
+              "attributes": {
+                "id": 1
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 645,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 646,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_async_query_executor_and_configuration",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_async_query_executor_and_configuration",
+      "line": 456,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 457,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "multi_thread_pool"
+          },
+          "value": {
+            "__sym": "multi_thread_pool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 459,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 460,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 462,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 463,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_contradiction",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_contradiction",
+      "line": 540,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 541,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": [
+
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_eager_loading_query",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_eager_loading_query",
+      "line": 515,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 529,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"comments\";\nDELETE FROM \"posts\";\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.416817', NULL, NULL, 15);\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"comments\".\"id\" AS t1_r0, \"comments\".\"post_id\" AS t1_r1, \"comments\".\"body\" AS t1_r2, \"comments\".\"type\" AS t1_r3, \"comments\".\"label\" AS t1_r4, \"comments\".\"tags_count\" AS t1_r5, \"comments\".\"children_count\" AS t1_r6, \"comments\".\"parent_id\" AS t1_r7, \"comments\".\"author_type\" AS t1_r8, \"comments\".\"author_id\" AS t1_r9, \"comments\".\"resource_id\" AS t1_r10, \"comments\".\"resource_type\" AS t1_r11, \"comments\".\"origin_id\" AS t1_r12, \"comments\".\"origin_type\" AS t1_r13, \"comments\".\"developer_id\" AS t1_r14, \"comments\".\"updated_at\" AS t1_r15, \"comments\".\"deleted_at\" AS t1_r16, \"comments\".\"comments\" AS t1_r17, \"comments\".\"company\" AS t1_r18 FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Eager Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 531,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"comments\".\"id\" AS t1_r0, \"comments\".\"post_id\" AS t1_r1, \"comments\".\"body\" AS t1_r2, \"comments\".\"type\" AS t1_r3, \"comments\".\"label\" AS t1_r4, \"comments\".\"tags_count\" AS t1_r5, \"comments\".\"children_count\" AS t1_r6, \"comments\".\"parent_id\" AS t1_r7, \"comments\".\"author_type\" AS t1_r8, \"comments\".\"author_id\" AS t1_r9, \"comments\".\"resource_id\" AS t1_r10, \"comments\".\"resource_type\" AS t1_r11, \"comments\".\"origin_id\" AS t1_r12, \"comments\".\"origin_type\" AS t1_r13, \"comments\".\"developer_id\" AS t1_r14, \"comments\".\"updated_at\" AS t1_r15, \"comments\".\"deleted_at\" AS t1_r16, \"comments\".\"comments\" AS t1_r17, \"comments\".\"company\" AS t1_r18 FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Eager Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 532,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 535,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_empty?",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_empty?",
+      "line": 562,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 565,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 566,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_load_async_from_transaction",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_load_async_from_transaction",
+      "line": 501,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 506,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 503,
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                "In Transaction",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 507,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 503,
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 511,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__relation": "Post",
+            "records": [
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "Such a lovely day",
+                  "type": "Post",
+                  "legacy_comments_count": 2,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 1,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "SpecialPost",
+                "attributes": {
+                  "id": 2,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "Like I hopefully always am",
+                  "type": "SpecialPost",
+                  "legacy_comments_count": 1,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 1,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 4,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "Post",
+                  "legacy_comments_count": 5,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "StiPost",
+                "attributes": {
+                  "id": 5,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "StiPost",
+                  "legacy_comments_count": 2,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 6,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "Post",
+                  "legacy_comments_count": 0,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 512,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "In Transaction"
+          ],
+          "value": [
+            "In Transaction"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_pluck",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_pluck",
+      "line": 548,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 550,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "value": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Pluck",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_reset",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_reset",
+      "line": 474,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 476,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 478,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_scheduled?",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_scheduled?",
+      "line": 466,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 468,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 469,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 471,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_simple_query",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_simple_query",
+      "line": 481,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 495,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 496,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest#test_size",
+      "class": "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest",
+      "name": "test_size",
+      "line": 553,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 558,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 559,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_contradiction",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_contradiction",
+      "line": 398,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 399,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": [
+
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_eager_loading_query",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_eager_loading_query",
+      "line": 371,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"comments\".\"id\" AS t1_r0, \"comments\".\"post_id\" AS t1_r1, \"comments\".\"body\" AS t1_r2, \"comments\".\"type\" AS t1_r3, \"comments\".\"label\" AS t1_r4, \"comments\".\"tags_count\" AS t1_r5, \"comments\".\"children_count\" AS t1_r6, \"comments\".\"parent_id\" AS t1_r7, \"comments\".\"author_type\" AS t1_r8, \"comments\".\"author_id\" AS t1_r9, \"comments\".\"resource_id\" AS t1_r10, \"comments\".\"resource_type\" AS t1_r11, \"comments\".\"origin_id\" AS t1_r12, \"comments\".\"origin_type\" AS t1_r13, \"comments\".\"developer_id\" AS t1_r14, \"comments\".\"updated_at\" AS t1_r15, \"comments\".\"deleted_at\" AS t1_r16, \"comments\".\"comments\" AS t1_r17, \"comments\".\"company\" AS t1_r18 FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Eager Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"comments\".\"id\" AS t1_r0, \"comments\".\"post_id\" AS t1_r1, \"comments\".\"body\" AS t1_r2, \"comments\".\"type\" AS t1_r3, \"comments\".\"label\" AS t1_r4, \"comments\".\"tags_count\" AS t1_r5, \"comments\".\"children_count\" AS t1_r6, \"comments\".\"parent_id\" AS t1_r7, \"comments\".\"author_type\" AS t1_r8, \"comments\".\"author_id\" AS t1_r9, \"comments\".\"resource_id\" AS t1_r10, \"comments\".\"resource_type\" AS t1_r11, \"comments\".\"origin_id\" AS t1_r12, \"comments\".\"origin_type\" AS t1_r13, \"comments\".\"developer_id\" AS t1_r14, \"comments\".\"updated_at\" AS t1_r15, \"comments\".\"deleted_at\" AS t1_r16, \"comments\".\"comments\" AS t1_r17, \"comments\".\"company\" AS t1_r18 FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Eager Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 387,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 388,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 392,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "supports_concurrent_connections?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 393,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_empty?",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_empty?",
+      "line": 420,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 423,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 424,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_load_async_from_transaction",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_load_async_from_transaction",
+      "line": 357,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 362,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 359,
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                "In Transaction",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 363,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 359,
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 367,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__relation": "Post",
+            "records": [
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "Such a lovely day",
+                  "type": "Post",
+                  "legacy_comments_count": 2,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 1,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "SpecialPost",
+                "attributes": {
+                  "id": 2,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "Like I hopefully always am",
+                  "type": "SpecialPost",
+                  "legacy_comments_count": 1,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 1,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 4,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "Post",
+                  "legacy_comments_count": 5,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "StiPost",
+                "attributes": {
+                  "id": 5,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "StiPost",
+                  "legacy_comments_count": 2,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 6,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "Post",
+                  "legacy_comments_count": 0,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 368,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "In Transaction"
+          ],
+          "value": [
+            "In Transaction"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_pluck",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_pluck",
+      "line": 406,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 408,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "value": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Pluck",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_reset",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_reset",
+      "line": 330,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 332,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 334,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_scheduled?",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_scheduled?",
+      "line": 322,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 324,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_simple_query",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_simple_query",
+      "line": 337,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 351,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": true,
+          "value": false,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncNullExecutorTest#test_size",
+      "class": "ActiveRecord::LoadAsyncNullExecutorTest",
+      "name": "test_size",
+      "line": 411,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 416,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"comments\";\nDELETE FROM \"posts\";\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:04:30.621248', NULL, NULL, 15);\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 417,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_contradiction",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_contradiction",
+      "line": 260,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": [
+
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_count",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_count",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_eager_loading_query",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_eager_loading_query",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 248,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"comments\".\"id\" AS t1_r0, \"comments\".\"post_id\" AS t1_r1, \"comments\".\"body\" AS t1_r2, \"comments\".\"type\" AS t1_r3, \"comments\".\"label\" AS t1_r4, \"comments\".\"tags_count\" AS t1_r5, \"comments\".\"children_count\" AS t1_r6, \"comments\".\"parent_id\" AS t1_r7, \"comments\".\"author_type\" AS t1_r8, \"comments\".\"author_id\" AS t1_r9, \"comments\".\"resource_id\" AS t1_r10, \"comments\".\"resource_type\" AS t1_r11, \"comments\".\"origin_id\" AS t1_r12, \"comments\".\"origin_type\" AS t1_r13, \"comments\".\"developer_id\" AS t1_r14, \"comments\".\"updated_at\" AS t1_r15, \"comments\".\"deleted_at\" AS t1_r16, \"comments\".\"comments\" AS t1_r17, \"comments\".\"company\" AS t1_r18 FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Eager Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".\"id\" AS t0_r0, \"posts\".\"author_id\" AS t0_r1, \"posts\".\"title\" AS t0_r2, \"posts\".\"body\" AS t0_r3, \"posts\".\"type\" AS t0_r4, \"posts\".\"legacy_comments_count\" AS t0_r5, \"posts\".\"taggings_with_delete_all_count\" AS t0_r6, \"posts\".\"taggings_with_destroy_count\" AS t0_r7, \"posts\".\"tags_count\" AS t0_r8, \"posts\".\"indestructible_tags_count\" AS t0_r9, \"posts\".\"tags_with_destroy_count\" AS t0_r10, \"posts\".\"tags_with_nullify_count\" AS t0_r11, \"posts\".\"deleted_at\" AS t0_r12, \"comments\".\"id\" AS t1_r0, \"comments\".\"post_id\" AS t1_r1, \"comments\".\"body\" AS t1_r2, \"comments\".\"type\" AS t1_r3, \"comments\".\"label\" AS t1_r4, \"comments\".\"tags_count\" AS t1_r5, \"comments\".\"children_count\" AS t1_r6, \"comments\".\"parent_id\" AS t1_r7, \"comments\".\"author_type\" AS t1_r8, \"comments\".\"author_id\" AS t1_r9, \"comments\".\"resource_id\" AS t1_r10, \"comments\".\"resource_type\" AS t1_r11, \"comments\".\"origin_id\" AS t1_r12, \"comments\".\"origin_type\" AS t1_r13, \"comments\".\"developer_id\" AS t1_r14, \"comments\".\"updated_at\" AS t1_r15, \"comments\".\"deleted_at\" AS t1_r16, \"comments\".\"comments\" AS t1_r17, \"comments\".\"company\" AS t1_r18 FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Eager Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_empty?",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_empty?",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 291,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_execute_or_skip_does_not_contaminate_caller_thread_instrumenter",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_execute_or_skip_does_not_contaminate_caller_thread_instrumenter",
+      "line": 197,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 221,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\"",
+              "name": "Post Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_count_with_query_cache",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_load_async_count_with_query_cache",
+      "line": 301,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_from_transaction",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_load_async_from_transaction",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 145,
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"categories\";\nDELETE FROM \"categories_posts\";\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categories_posts\" (\"id\", \"category_id\", \"post_id\") VALUES (116116680, 1, 1), (914695174, 2, 1), (671642312, 1, 2), (505726964, 1, 6), (55898198, 3, 6), (981562825, 1, 4), (813908934, 1, 8), (125928616, 4, 8)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                "In Transaction",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 145,
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__relation": "Post",
+            "records": [
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "Such a lovely day",
+                  "type": "Post",
+                  "legacy_comments_count": 2,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 1,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "SpecialPost",
+                "attributes": {
+                  "id": 2,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "Like I hopefully always am",
+                  "type": "SpecialPost",
+                  "legacy_comments_count": 1,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 1,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 4,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "Post",
+                  "legacy_comments_count": 5,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "StiPost",
+                "attributes": {
+                  "id": 5,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "StiPost",
+                  "legacy_comments_count": 2,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              },
+              {
+                "__record": "Post",
+                "attributes": {
+                  "id": 6,
+                  "author_id": 1,
+                  "title": "In Transaction",
+                  "body": "hello",
+                  "type": "Post",
+                  "legacy_comments_count": 0,
+                  "taggings_with_delete_all_count": 0,
+                  "taggings_with_destroy_count": 0,
+                  "tags_count": 0,
+                  "indestructible_tags_count": 0,
+                  "tags_with_destroy_count": 0,
+                  "tags_with_nullify_count": 0,
+                  "deleted_at": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "In Transaction"
+          ],
+          "value": [
+            "In Transaction"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_has_many_association",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_load_async_has_many_association",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "Comment Load",
+              true
+            ]
+          ],
+          "value": [
+            [
+              "Comment Load",
+              true
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"post_id\" = ?",
+              "name": "Comment Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_has_many_through_association",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_load_async_has_many_through_association",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "Category Load",
+              true
+            ]
+          ],
+          "value": [
+            [
+              "Category Load",
+              true
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"categories\".* FROM \"categories\" INNER JOIN \"categories_posts\" ON \"categories\".\"id\" = \"categories_posts\".\"category_id\" WHERE \"categories_posts\".\"post_id\" = ?",
+              "name": "Category Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_instrumentation_is_thread_safe",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_load_async_instrumentation_is_thread_safe",
+      "line": 161,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\"",
+              "name": "Post Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_load_async_pluck_with_query_cache",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_load_async_pluck_with_query_cache",
+      "line": 294,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 296,
+          "expected": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "value": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Pluck",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_notification_forwarding",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_notification_forwarding",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2980,
+          "value": 2980,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "Float"
+          },
+          "value": {
+            "__class": "Float"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_null_scheduled?",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_null_scheduled?",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_pluck",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_pluck",
+      "line": 268,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "value": [
+            "Welcome to the weblog",
+            "So I was thinking",
+            "sti comments",
+            "sti me",
+            "habtm sti test"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Pluck",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_reset",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_reset",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_scheduled?",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_scheduled?",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "scheduled?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_simple_query",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_simple_query",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/load_async_test.rb::ActiveRecord::LoadAsyncTest#test_size",
+      "class": "ActiveRecord::LoadAsyncTest",
+      "name": "test_size",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

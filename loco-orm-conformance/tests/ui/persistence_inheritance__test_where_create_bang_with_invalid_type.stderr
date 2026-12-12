@@ -1,0 +1,8 @@
+error[E0599]: no variant, associated function, or constant named `NoSuchKind` found for enum `WhichCompany` in the current scope
+  --> tests/ui/persistence_inheritance__test_where_create_bang_with_invalid_type.rs:28:40
+   |
+ 8 | pub enum WhichCompany {
+   | --------------------- variant, associated function, or constant `NoSuchKind` not found for this enum
+...
+28 |     Company::new().type_(WhichCompany::NoSuchKind).create(db).await
+   |                                        ^^^^^^^^^^ variant, associated function, or constant not found in `WhichCompany`

@@ -1,0 +1,21 @@
+error[E0271]: type mismatch resolving `<votes as Column>::Type == String`
+ --> tests/ui/q_alias_type.rs:5:50
+  |
+5 |     let _ = Post::query().select(Post::title.as_(Post::votes));
+  |                                              --- ^^^^^^^^^^^ type mismatch resolving `<votes as Column>::Type == String`
+  |                                              |
+  |                                              required by a bound introduced by this call
+  |
+note: expected this to be `std::string::String`
+ --> tests/ui/support/models.rs
+  |
+  |     pub votes: i32,
+  |                ^^^
+note: required by a bound in `as_`
+ --> src/expr.rs
+  |
+  |     fn as_<C>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>
+  |        --- required by a bound in this associated function
+  |     where
+  |         C: Column<Type = Self::Type>,
+  |                   ^^^^^^^^^^^^^^^^^ required by this bound in `Alias::as_`

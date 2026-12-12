@@ -1,0 +1,1617 @@
+{
+  "file": "test/cases/touch_later_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_an_association_dont_autosave_parent",
+      "class": "TouchLaterTest",
+      "name": "test_touch_later_an_association_dont_autosave_parent",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 79,
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"line_items\" (\"amount\") VALUES (?) RETURNING \"id\"",
+              "name": "LineItem Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"balance\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Invoice Create",
+              "binds": [
+                1,
+                "2026-12-02 17:05:18.473632"
+              ]
+            },
+            {
+              "sql": "UPDATE \"line_items\" SET \"invoice_id\" = ? WHERE \"line_items\".\"id\" = ?",
+              "name": "LineItem Update",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
+              "name": "Invoice Update",
+              "binds": [
+                "2026-12-02 17:05:18.474736",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
+              "name": "Invoice Update",
+              "binds": [
+                "2026-11-07 17:05:18.470266",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"line_items\" SET \"amount\" = ? WHERE \"line_items\".\"id\" = ?",
+              "name": "LineItem Update",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"invoices\".* FROM \"invoices\" WHERE \"invoices\".\"id\" = ? LIMIT ?",
+              "name": "Invoice Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 1794071118,
+          "value": 1796231118,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
+              "name": "Invoice Update",
+              "binds": [
+                "2026-12-02 17:05:18.475968",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_dont_hit_the_db",
+      "class": "TouchLaterTest",
+      "name": "test_touch_later_dont_hit_the_db",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"balance\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Invoice Create",
+              "binds": [
+                0,
+                "2026-12-02 17:05:18.465004"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_dont_set_dirty_attributes",
+      "class": "TouchLaterTest",
+      "name": "test_touch_later_dont_set_dirty_attributes",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"nodes\";\nDELETE FROM \"owners\";\nDELETE FROM \"pets\";\nDELETE FROM \"trees\";\nINSERT INTO \"nodes\" (\"id\", \"tree_id\", \"parent_id\", \"name\", \"updated_at\") VALUES (1, 1, NULL, 'Grand Parent', '2026-12-02 17:05:18.409801'), (2, 1, 1, 'Parent A', '2026-12-02 17:05:18.409801'), (3, 1, 1, 'Parent B', '2026-12-02 17:05:18.409801'), (4, 1, 2, 'Child one', '2026-12-02 17:05:18.409801'), (5, 1, 2, 'Child two', '2026-12-02 17:05:18.409801');\nINSERT INTO \"owners\" (\"owner_id\", \"name\", \"updated_at\", \"happy_at\", \"essay_id\") VALUES (1, 'blackbeard', '2026-12-02 17:05:18.412239', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:05:18.412239', NULL, NULL);\nINSERT INTO \"pets\" (\"pet_id\", \"name\", \"owner_id\", \"integer\", \"created_at\", \"updated_at\") VALUES (1, 'parrot', 1, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770'), (2, 'chew', 2, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770'), (3, 'mochi', 2, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770'), (4, 'bulbul', 1, NULL, '2026-12-02 17:05:18.412770', '2026-12-02 17:05:18.412770');\nINSERT INTO \"trees\" (\"id\", \"name\", \"updated_at\") VALUES (1, 'The Root', '2026-12-02 17:05:18.413226')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"invoices\" (\"balance\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Invoice Create",
+              "binds": [
+                0,
+                "2026-12-02 17:05:18.432223"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 19
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_raise_if_non_persisted",
+      "class": "TouchLaterTest",
+      "name": "test_touch_later_raise_if_non_persisted",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 17,
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 17,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ActiveRecordError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ActiveRecordError",
+            "message": "Cannot touch on a new or destroyed record object. Consider using persisted?, new_record?, or destroyed? before touching."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_respects_no_touching_policy",
+      "class": "TouchLaterTest",
+      "name": "test_touch_later_respects_no_touching_policy",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-02 17:05:18.448051",
+                "2026-11-07 17:05:18.435242",
+                "2026-11-07 17:05:18.435242"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_later_update_the_attributes",
+      "class": "TouchLaterTest",
+      "name": "test_touch_later_update_the_attributes",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-02 17:05:18.534318",
+                "2026-11-07 17:05:18.533925",
+                "2026-11-07 17:05:18.533925"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 46,
+          "expected": 1794071118,
+          "value": 1796231118,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 46,
+          "expected": 1794071118,
+          "value": 1796231118,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 46,
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 46,
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 1794071118,
+          "value": 1796231118,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"created_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "Topic Update",
+              "binds": [
+                "2026-12-02 17:05:18.537060",
+                "2026-12-02 17:05:18.537060",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 1794071118,
+          "value": 1796231118,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_touches_immediately",
+      "class": "TouchLaterTest",
+      "name": "test_touch_touches_immediately",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-02 17:05:18.467173",
+                "2026-11-07 17:05:18.466853",
+                "2026-11-07 17:05:18.466853"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 64,
+          "expected": "2026-11-07T17:05:18.466853Z",
+          "value": "2026-12-02T17:05:18.468086Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"created_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "Topic Update",
+              "binds": [
+                "2026-12-02 17:05:18.468086",
+                "2026-12-02 17:05:18.468086",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "at": 64,
+          "expected": "2026-11-07T17:05:18.466853Z",
+          "value": "2026-12-02T17:05:18.468086Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touch_touches_immediately_with_a_custom_time",
+      "class": "TouchLaterTest",
+      "name": "test_touch_touches_immediately_with_a_custom_time",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-07T17:05:18.000000Z",
+          "value": "2026-11-07T17:05:18.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-02 17:05:18.477841",
+                "2026-11-07 17:05:18",
+                "2026-11-07 17:05:18"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-11-07T17:05:18.000000Z",
+          "value": "2026-11-07T17:05:18.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 93,
+          "expected": 1796058318,
+          "value": 1796058318,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"topics\" SET \"updated_at\" = ?, \"created_at\" = ? WHERE \"topics\".\"id\" = ?",
+              "name": "Topic Update",
+              "binds": [
+                "2026-11-30 17:05:18.484210",
+                "2026-11-30 17:05:18.484210",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 93,
+          "expected": 1796058318,
+          "value": 1796058318,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = ? LIMIT ?",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touching_three_deep",
+      "class": "TouchLaterTest",
+      "name": "test_touching_three_deep",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:23.000000Z",
+          "value": "2026-12-02T17:05:18.409801Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"trees\".* FROM \"trees\" WHERE \"trees\".\"id\" = ? LIMIT ?",
+              "name": "Tree Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                4,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"nodes\" (\"tree_id\", \"parent_id\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Node Create",
+              "binds": [
+                1,
+                4,
+                "2026-12-02 17:05:23"
+              ]
+            },
+            {
+              "sql": "SELECT \"trees\".* FROM \"trees\" WHERE \"trees\".\"id\" = ? LIMIT ?",
+              "name": "Tree Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"trees\".* FROM \"trees\" WHERE \"trees\".\"id\" = ? LIMIT ?",
+              "name": "Tree Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"trees\".* FROM \"trees\" WHERE \"trees\".\"id\" = ? LIMIT ?",
+              "name": "Tree Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"trees\" SET \"updated_at\" = ? WHERE \"trees\".\"id\" = ?",
+              "name": "Tree Update",
+              "binds": [
+                "2026-12-02 17:05:23",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
+              "name": "Node Update",
+              "binds": [
+                "2026-12-02 17:05:23",
+                4
+              ]
+            },
+            {
+              "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
+              "name": "Node Update",
+              "binds": [
+                "2026-12-02 17:05:23",
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
+              "name": "Node Update",
+              "binds": [
+                "2026-12-02 17:05:23",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                4,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:23.000000Z",
+          "value": "2026-12-02T17:05:18.409801Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:23.000000Z",
+          "value": "2026-12-02T17:05:18.409801Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"nodes\".* FROM \"nodes\" WHERE \"nodes\".\"id\" = ? LIMIT ?",
+              "name": "Node Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:05:23.000000Z",
+          "value": "2026-12-02T17:05:18.413226Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"trees\".* FROM \"trees\" WHERE \"trees\".\"id\" = ? LIMIT ?",
+              "name": "Tree Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touching_through_nested_attributes_with_before_committed_on_all_records",
+      "class": "TouchLaterTest",
+      "name": "test_touching_through_nested_attributes_with_before_committed_on_all_records",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-11-07 17:05:18.449783",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 1794071118,
+          "value": 1796231118,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"owner_id\" = ? AND \"pets\".\"pet_id\" = ? ORDER BY pets.name desc",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "Alfred",
+                "2026-12-02 17:05:18.459968",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-12-02 17:05:18.462699",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/touch_later_test.rb::TouchLaterTest#test_touching_through_nested_attributes_without_before_committed_on_all_records",
+      "class": "TouchLaterTest",
+      "name": "test_touching_through_nested_attributes_without_before_committed_on_all_records",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"owners\" SET \"updated_at\" = ? WHERE \"owners\".\"owner_id\" = ?",
+              "name": "Owner Update",
+              "binds": [
+                "2026-11-07 17:05:18.486189",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1794071118,
+          "value": 1794071118,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"pets\".* FROM \"pets\" WHERE \"pets\".\"owner_id\" = ? AND \"pets\".\"pet_id\" = ? ORDER BY pets.name desc",
+              "name": "Pet Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"pets\" SET \"name\" = ?, \"updated_at\" = ? WHERE \"pets\".\"pet_id\" = ?",
+              "name": "Pet Update",
+              "binds": [
+                "Alfred",
+                "2026-12-02 17:05:18.488856",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"owners\".* FROM \"owners\" WHERE \"owners\".\"owner_id\" = ? LIMIT ?",
+              "name": "Owner Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

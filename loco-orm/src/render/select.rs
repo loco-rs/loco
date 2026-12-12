@@ -1,0 +1,473 @@
+//! `SELECT` for loco-orm's own writer (arch-sql-writer §2.5, step S3): columns, keys,
+//! aliases, `FROM` (table, derived table, tableless), joins, `WHERE`, `GROUP BY`,
+//! `HAVING`, `ORDER BY`, `LIMIT`/`OFFSET`, `DISTINCT`. Compound queries, `WITH` and row
+//! locks (S4) are in `compound.rs`. Byte- and bind-identical to
+//! `legacy::select` (sea-query), quirks included:
+//!
+//! - Q3: on SQLite `OFFSET` without `LIMIT` is preceded by `LIMIT 9223372036854775807`
+//!   (a bind, as every value is).
+//! - Q4: `ASC` is always written; `NULLS FIRST|LAST` follows the direction.
+//! - A `WHERE`/`HAVING`/`ON` condition is one expression: sea-query's chain wraps in
+//!   parentheses only with two or more chained conditions, which the AST never builds,
+//!   so the expression is written bare and only its own operands get `binary_expr`'s
+//!   parentheses.
+
+use super::compound::{compound, lock_clause, with_clause};
+use super::dialect::{Postgres, SqlDialect, Sqlite};
+use super::expr::{condition, expr, list_w, table_ref, window_body, R};
+use super::sql::{Sink, SinkExt, SqlBuf};
+use crate::ast::{Node, Nulls, SelectAst, Statement};
+use crate::error::{Dialect, Error};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+type Out<T> = crate::error::Result<T>;
+
+/// The compound select inside a derived table that adds nothing to it:
+/// `SELECT <cols> FROM (<cols of a> UNION <cols of b>) AS t` with no clause of its own
+/// returns the rows of the compound itself, so that is what gets rendered
+/// (`legacy::redundant_wrapper`). The compound writer renders `inner`.
+///
+/// This is [`redundant_wrapper_with`] of `ast` as if its own set operations were empty (`cleared`): the
+/// first arm of a compound is the select without them.
+pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
+    let inner = ast.from.as_deref()?;
+    let plain = ast.joins.is_empty()
+        && ast.raw_joins.is_empty()
+        && ast.filter.is_none()
+        && ast.group_by.is_empty()
+        && ast.having.is_none()
+        && ast.order.is_empty()
+        && ast.limit.is_none()
+        && ast.offset.is_none()
+        && !ast.distinct
+        && ast.lock.is_none()
+        && (cleared || ast.set_ops.is_empty())
+        && ast.ctes.is_empty();
+    let same_columns = inner.columns == ast.columns
+        && inner.table == ast.table
+        && inner
+            .set_ops
+            .iter()
+            .all(|(_, arm)| arm.columns == ast.columns);
+    (plain && same_columns && !inner.set_ops.is_empty()).then_some(inner)
+}
+
+/// Rails `sanitize_as_sql_comment` (also `QueryLogs.escape_sql_comment`): remove a leading
+/// `/*` with an optional `+` and one whitespace, and a trailing `*/` with one whitespace
+/// before it and any after (`\A\s*/\*\+?\s?|\s?\*/\s*\Z`), then space apart any `*/` or
+/// `/*` inside.
+pub(crate) fn comment_text(note: &str) -> String {
+    let mut text = note;
+    let lead = text.trim_start();
+    if let Some(rest) = lead.strip_prefix("/*") {
+        let rest = rest.strip_prefix('+').unwrap_or(rest);
+        text = match rest.chars().next() {
+            Some(c) if c.is_whitespace() => &rest[c.len_utf8()..],
+            _ => rest,
+        };
+    }
+    let tail = text.trim_end();
+    if let Some(rest) = tail.strip_suffix("*/") {
+        text = match rest.chars().next_back() {
+            Some(c) if c.is_whitespace() => &rest[..rest.len() - c.len_utf8()],
+            _ => rest,
+        };
+    }
+    text.replace("*/", "* /").replace("/*", "/ *")
+}
+
+fn column<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
+        Node::Keyed(inner, n) => {
+            expr::<D, S>(inner, out)?;
+            out.push(" AS \"__k");
+            out.uint(*n as u64);
+            out.push_char('"');
+        }
+        Node::Aliased(inner, name) => {
+            if let Node::Fragment { text, binds, .. } = &**inner {
+                crate::render::expr::fragment_bare(text, binds, out)?;
+            } else {
+                expr::<D, S>(inner, out)?;
+            }
+            out.push(" AS ");
+            out.ident(name);
+        }
+        Node::Fragment { text, binds, .. } => crate::render::expr::fragment_bare(text, binds, out)?,
+        other => expr::<D, S>(other, out)?,
+    }
+    Ok(())
+}
+
+/// Writes one select (a statement, a derived table, or a subquery body).
+pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    statement::<D, S>(ast, false, out)
+}
+
+/// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
+pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
+    // A grouped statement writes integer arithmetic operands into the SQL, so the select list,
+    // `GROUP BY`, `HAVING` and `ORDER BY` carry the same expression (D2510).
+    let inline = !ast.group_by.is_empty();
+    let before = out.set_arith_inline(inline || out.arith_inline());
+    let result = statement_body::<D, S>(ast, cleared, out);
+    out.set_arith_inline(before);
+    result
+}
+
+fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
+    if let Some((model, association, target)) = ast.strict_violation {
+        return Err(Error::StrictLoading {
+            model,
+            association,
+            target,
+        });
+    }
+    if let Some(message) = &ast.invalid {
+        return Err(Error::Configuration(message.clone()));
+    }
+    if ast.alias.is_some() {
+        return match ast.under_alias() {
+            Some(aliased) => statement::<D, S>(&aliased, cleared, out),
+            None => Err(Error::Unsupported {
+                feature: "a table alias over a subquery or other expression",
+                dialect: D::DIALECT,
+            }),
+        };
+    }
+    if let Some(order) = &ast.irreversible_text {
+        return Err(Error::IrreversibleOrderText {
+            order: order.clone(),
+        });
+    }
+    if let Some(model) = ast.irreversible {
+        return Err(Error::IrreversibleOrder { model });
+    }
+    if let Some(feature) = ast.pending {
+        return Err(Error::Unsupported {
+            feature,
+            dialect: D::DIALECT,
+        });
+    }
+    if !cleared && !ast.set_ops.is_empty() {
+        return compound::<D, S>(ast, out);
+    }
+    if let Some(inner) = redundant_wrapper_with(ast, cleared) {
+        return compound::<D, S>(inner, out);
+    }
+    // Legacy built the body and the lock before the `WITH` clause, so their errors win,
+    // though the `WITH` text comes first.
+    let with = if ast.ctes.is_empty() {
+        Ok(())
+    } else {
+        with_clause::<D, S>(ast, out)
+    };
+    body::<D, S>(ast, out)?;
+    with
+}
+
+fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    let bare = ast.bare && ast.optimizer_hints.is_empty() && !ast.distinct;
+    out.push(if bare { "SELECT" } else { "SELECT " });
+    if S::WRITES_SQL && !ast.optimizer_hints.is_empty() {
+        // Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
+        out.push("/*+ ");
+        for (at, hint) in ast.optimizer_hints.iter().enumerate() {
+            if at > 0 {
+                out.push(" ");
+            }
+            out.push(&comment_text(hint));
+        }
+        out.push(" */ ");
+    }
+    if !ast.distinct_on.is_empty() {
+        if D::DIALECT != Dialect::Postgres {
+            return Err(Error::Unsupported {
+                feature: "DISTINCT ON",
+                dialect: D::DIALECT,
+            });
+        }
+        out.push("DISTINCT ON (");
+        list_w(out, &ast.distinct_on, |o, n| expr::<D, S>(n, o))?;
+        out.push(") ");
+    } else if ast.distinct {
+        out.push("DISTINCT ");
+    }
+    if bare {
+    } else if ast.columns.is_empty() {
+        out.push(if ast.probe { "1 AS one" } else { "1" });
+    } else {
+        if ast.kind == crate::ast::StatementKind::EagerLoad {
+            eager_columns::<D, S>(ast, out)?;
+        } else {
+            list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
+        }
+    }
+    match &ast.from {
+        Some(inner) => {
+            out.push(" FROM (");
+            select_into::<D, S>(inner, out)?;
+            out.push(") AS ");
+            out.ident(ast.table);
+        }
+        None if ast.from_table.is_some() => {
+            out.push(" FROM ");
+            table_ref(out, ast.from_table.unwrap_or_default());
+            // Arel's PostgreSQL visitor writes a table alias without `AS` (`FROM "t" "a"`).
+            out.push(if D::DIALECT == Dialect::Postgres {
+                " "
+            } else {
+                " AS "
+            });
+            out.ident(ast.table);
+        }
+        None if ast.from_raw.is_some() => {
+            out.push(" FROM ");
+            out.push(ast.from_raw.as_deref().unwrap_or_default());
+        }
+        None if ast.tableless => {}
+        None => {
+            out.push(" FROM ");
+            table_ref(out, ast.table);
+        }
+    }
+    for join in &ast.joins {
+        out.push(if join.full {
+            " FULL OUTER JOIN "
+        } else if join.right {
+            " RIGHT OUTER JOIN "
+        } else if join.left {
+            " LEFT OUTER JOIN "
+        } else {
+            " INNER JOIN "
+        });
+        if let Some(inner) = &join.source {
+            if join.lateral {
+                out.push("LATERAL ");
+            }
+            out.push("(");
+            select_into::<D, S>(inner, out)?;
+            out.push(")");
+        } else {
+            table_ref(out, join.table);
+        }
+        if let Some(alias) = join.alias {
+            out.push(" AS ");
+            out.ident(alias);
+        }
+        out.push(" ON ");
+        expr::<D, S>(&join.on, out)?;
+    }
+    for text in &ast.raw_joins {
+        out.push(" ");
+        out.push(text);
+    }
+    if let Some(filter) = &ast.filter {
+        out.push(" WHERE ");
+        condition::<D, S>(filter, out)?;
+    }
+    if !ast.group_by.is_empty() {
+        out.push(" GROUP BY ");
+        list_w(out, &ast.group_by, |o, g| expr::<D, S>(g, o))?;
+    }
+    if let Some(having) = &ast.having {
+        out.push(" HAVING ");
+        condition::<D, S>(having, out)?;
+    }
+    if !ast.windows.is_empty() {
+        out.push(" WINDOW ");
+        list_w(out, &ast.windows, |o, (name, window)| {
+            o.ident(name);
+            o.push(" AS (");
+            window_body::<D, S>(window, o)?;
+            o.push_char(')');
+            Ok(())
+        })?;
+    }
+    // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
+    // arms and CTE bodies carry their own notes (D166.x).
+    if S::WRITES_SQL {
+        for note in &ast.annotations {
+            out.push(" /* ");
+            out.push(&comment_text(note));
+            out.push(" */");
+        }
+    }
+    let on = &ast.distinct_on;
+    let led = ast.order.len() >= on.len() && ast.order.iter().zip(on).all(|(o, n)| &o.expr == n);
+    let order: std::borrow::Cow<'_, [crate::ast::OrderAst]> = if on.is_empty() || led {
+        std::borrow::Cow::Borrowed(&ast.order[..])
+    } else {
+        // `DISTINCT ON` must lead the ORDER BY: put its expressions first.
+        let mut all: Vec<crate::ast::OrderAst> = on
+            .iter()
+            .map(|n| crate::ast::OrderAst {
+                expr: n.clone(),
+                desc: false,
+                nulls: None,
+                bare: false,
+            })
+            .collect();
+        all.extend(ast.order.iter().cloned());
+        std::borrow::Cow::Owned(all)
+    };
+    if !order.is_empty() {
+        out.push(" ORDER BY ");
+        list_w(out, &order, |o, order| {
+            if let Node::Fragment { text, binds, .. } = &order.expr {
+                // Rails writes an `Arel.sql` term as given, with no parentheses.
+                crate::render::expr::fragment_bare(text, binds, o)?;
+            } else {
+                expr::<D, S>(&order.expr, o)?;
+            }
+            if order.bare {
+                return Ok(());
+            }
+            o.push(if order.desc { " DESC" } else { " ASC" });
+            match order.nulls {
+                None => {}
+                Some(Nulls::First) => o.push(" NULLS FIRST"),
+                Some(Nulls::Last) => o.push(" NULLS LAST"),
+            }
+            Ok(())
+        })?;
+    }
+    if let Some(limit) = ast.limit {
+        out.push(" LIMIT ");
+        out.bind_u64_deferred(limit)?;
+    }
+    if let Some(offset) = ast.offset {
+        if ast.limit.is_none() && D::DIALECT == Dialect::Sqlite {
+            // Q3: SQLite has no OFFSET without LIMIT; the largest value it accepts.
+            out.push(" LIMIT ");
+            out.bind_u64_deferred(i64::MAX as u64)?;
+        }
+        out.push(" OFFSET ");
+        out.bind_u64_deferred(offset)?;
+    }
+    lock_clause::<D, S>(ast, out)
+}
+
+/// The largest statement rendered so far, per dialect (capped): the next buffer starts that
+/// big, so a statement is written without regrowing. Capped, so one huge statement does not
+/// size every later buffer.
+struct Hint {
+    sql: AtomicUsize,
+    binds: AtomicUsize,
+}
+
+const HINT_SQL_CAP: usize = 4096;
+const HINT_BINDS_CAP: usize = 64;
+
+static HINTS: [Hint; 2] = [
+    Hint {
+        sql: AtomicUsize::new(0),
+        binds: AtomicUsize::new(0),
+    },
+    Hint {
+        sql: AtomicUsize::new(0),
+        binds: AtomicUsize::new(0),
+    },
+];
+
+fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
+    let hint = &HINTS[usize::from(D::DIALECT == Dialect::Postgres)];
+    let mut out = SqlBuf::<D>::with_capacity(
+        hint.sql.load(Ordering::Relaxed).max(64),
+        hint.binds.load(Ordering::Relaxed).max(2),
+    );
+    select_into::<D, _>(ast, &mut out)?;
+    if let Some(error) = out.take_deferred() {
+        return Err(error);
+    }
+    let (sql_len, bind_len) = out.sizes();
+    hint.sql
+        .fetch_max(sql_len.min(HINT_SQL_CAP), Ordering::Relaxed);
+    hint.binds
+        .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
+    let mut statement = if out.bind_count() > D::BIND_LIMIT {
+        // More variables than the driver takes: the `IN` lists become literals.
+        let mut again = SqlBuf::<D>::inlining();
+        select_into::<D, _>(ast, &mut again)?;
+        if let Some(error) = again.take_deferred() {
+            return Err(error);
+        }
+        again.finish()
+    } else {
+        out.finish()
+    };
+    // A locked read never comes from the query cache, even where the dialect writes no lock clause.
+    statement.skip_cache = ast.skip_cache || ast.lock.is_some();
+    statement.locked = ast.lock.is_some();
+    statement.reports.clone_from(&ast.reports);
+    Ok(statement)
+}
+
+/// Render a `SELECT` with its values written in place as literals (Rails `to_sql`).
+pub(crate) fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
+    fn go<D: SqlDialect>(ast: &SelectAst) -> Out<String> {
+        let mut out = super::sql::Inline::<D>::new();
+        select_into::<D, _>(ast, &mut out)?;
+        out.finish()
+    }
+    match dialect {
+        Dialect::Sqlite => go::<Sqlite>(ast),
+        Dialect::Postgres => go::<Postgres>(ast),
+    }
+}
+
+/// Render a `SELECT`.
+pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
+    match dialect {
+        Dialect::Sqlite => finish::<Sqlite>(ast),
+        Dialect::Postgres => finish::<Postgres>(ast),
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests;
+
+/// The select list of an `eager_load` statement: every column after the leading projection is aliased as Rails does,
+/// `tN_rM` (`N` the index of its table in the list, `M` its position in that table).
+fn eager_columns<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    let mut table: Option<&'static str> = None;
+    let (mut t, mut r) = (0usize, 0usize);
+    for (i, node) in ast.columns.iter().enumerate() {
+        if i > 0 {
+            out.push(", ");
+        }
+        column::<D, S>(node, out)?;
+        if i < ast.eager_lead {
+            continue;
+        }
+        // The "this table has a row" marker of a left join (`"t"."id" IS NOT NULL`) is not a column Rails
+        // reads: it keeps its own name and takes no `tN_rM`.
+        let Some(own) = column_table(node) else {
+            continue;
+        };
+        match table {
+            None => table = Some(own),
+            Some(prev) if prev != own => {
+                table = Some(own);
+                t += 1;
+                r = 0;
+            }
+            Some(_) => {}
+        }
+        out.push(" AS ");
+        out.ident(&format!("t{t}_r{r}"));
+        r += 1;
+    }
+    Ok(())
+}
+
+/// The table a select-list column reads, looking through the casts a column read may be wrapped in.
+fn column_table(node: &Node) -> Option<&'static str> {
+    match node {
+        Node::Column { table, .. } => Some(table),
+        Node::Cast(inner, _) | Node::Aliased(inner, _) | Node::Keyed(inner, _) => {
+            column_table(inner)
+        }
+        _ => None,
+    }
+}

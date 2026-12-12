@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: can't create a `Post` without `title`
+    --> probes/p4.rs:12:25
+     |
+  12 |         let r = create!(Post { user_id: 1, body: None }).await;
+     |                         ^^^^ evaluation of `main::{closure#0}::{closure#0}::{closure#0}::_` failed inside this call
+     |
+note: inside `laravel::model::__require_columns`
+    --> /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panic.rs:57:8
+     |
+     = note: the failure occurred here
+     |
+    ::: /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rust-framework/crates/database/src/model/create.rs:1003:24
+     |
+1003 |         Ok(message) => panic!("{}", message),
+     |                        --------------------- in this macro invocation
+
+For more information about this error, try `rustc --explain E0080`.

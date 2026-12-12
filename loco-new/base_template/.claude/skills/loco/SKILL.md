@@ -25,19 +25,21 @@ forced it, never because Loco disagreed with Rails.
 
 ## Everything hangs off `AppContext`
 
-Handlers receive it as `State(ctx): State<AppContext>`. Eight fields, and they
+Handlers receive it as `State(ctx): State<AppContext>`. Ten fields, and they
 are the answer to most "how do I get at X" questions:
 
 | Field | Use |
 |---|---|
 | `ctx.db` | `DatabaseConnection` — all Sea-ORM calls |
-| `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings |
+| `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings. Your own `settings:` block: `ctx.settings::<T>()` (parsed once), `Settings(s): Settings<T>` in a handler |
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |
 | `ctx.cache` | cache abstraction |
 | `ctx.queue_provider` | background queue (workers use it via `&ctx`) |
-| `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context` |
+| `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context`, read in a handler with `Service(svc): Service<Arc<Svc>>` |
 | `ctx.environment` | current environment |
+| `ctx.clock` | the current time: `ctx.clock.now()` (or `loco_rs::clock::now()` without a ctx); tests move it with `ctx.clock.travel(..)` |
+| `ctx.routes` | the route table: `ctx.path(posts::show, id)` / `ctx.url_for(..)` build a URL from the handler (in a handler: `path(posts::show, id)`), `ctx.routes.entries()` lists every route |
 
 ## Which file does what
 
@@ -82,7 +84,7 @@ Then, by subject:
 | `recipes/background-job.md` | Work that must outlive the request |
 | `recipes/task-and-schedule.md` | CLI tasks and anything recurring |
 | `recipes/mailer.md` | Sending email |
-| `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — the default cache is a black hole that silently stores nothing |
+| `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — a `Null` cache (no `cache:` block) stores nothing and its writes error |
 | `recipes/config.md` | Settings, environments, secrets, and anything that differs between dev and production |
 | `recipes/middleware.md` | Middleware composition, ordering, config |
 | `recipes/auth.md` | JWT, API keys, protecting handlers |
@@ -130,6 +132,7 @@ cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs
 cargo loco routes                         # every registered route
 cargo loco doctor                         # diagnose environment/config
+cargo loco doctor --wiring                # find workers/tasks/controllers never registered
 cargo loco version
 ```
 

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/integration.rs b/loco-orm/src/integration.rs
+index 3c3dc4887..ebe3eab4c 100644
+--- a/loco-orm/src/integration.rs
++++ b/loco-orm/src/integration.rs
+@@ -205,7 +205,7 @@ pub fn parameterize(text: &str) -> String {
+             if pending && !out.is_empty() {
+                 out.push('-');
+             }
+-            pending = false;
++            pending = true;
+             if c == '-' {
+                 pending = true;
+             } else {

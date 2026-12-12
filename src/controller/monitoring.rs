@@ -43,7 +43,7 @@ pub async fn health() -> Result<Response> {
 /// All errors are logged, and the readiness status is returned as a JSON response.
 pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) {
     // Check database connection
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     if let Err(error) = &ctx.db.ping().await {
         tracing::error!(err.msg = %error, err.detail = ?error, "readiness_db_ping_error");
         return (
@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_any_db))]
     #[tokio::test]
     async fn readiness_no_features() {
         let ctx = tests_cfg::app::get_app_context().await;
@@ -204,7 +204,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     #[tokio::test]
     async fn readiness_with_db_success() {
         let ctx = tests_cfg::app::get_app_context().await;
@@ -233,7 +233,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     #[tokio::test]
     async fn readiness_with_db_failure() {
         let mut ctx = tests_cfg::app::get_app_context().await;

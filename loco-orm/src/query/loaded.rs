@@ -1,0 +1,227 @@
+//! Relation state (Rails `Relation#loaded?`, `size`, `empty?`, `many?`, `none?`, `one?`, D171).
+//!
+//! A [`Query`] is a description: it holds no rows, so the question "is it loaded" has one answer
+//! and the predicates are always one statement. [`Query::load`] is the other state: the rows, in
+//! a [`Loaded`] handle, where `size`, `is_empty`, `many`, `none` and `exactly_one` read the rows
+//! and send nothing (Rails: a loaded relation's `size` is `records.size`).
+
+use crate::error::Result;
+use crate::exec::Executor;
+use crate::load::LoadSet;
+use crate::model::{Column, Model};
+use crate::query::{count_rows, exists_rows, Query};
+use crate::types::Nullability;
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// How many rows the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
+    /// limit and an offset respected.
+    pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
+        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+    }
+
+    /// Whether no row matches (Rails `empty?`): one `SELECT 1 .. LIMIT 1`; a `limit(0)` sends
+    /// nothing.
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
+        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
+    /// Whether no row matches (Rails `none?`).
+    pub async fn has_none<E: Executor>(self, db: &E) -> Result<bool> {
+        self.is_empty(db).await
+    }
+
+    /// Whether more than one row matches (Rails `many?`): counts at most two, and a `limit(1)`
+    /// is never many.
+    pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? > 1)
+    }
+
+    /// Whether exactly one row matches (Rails `one?`).
+    pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? == 1)
+    }
+
+    /// Any one row, with no ordering added (Rails `take`): `LIMIT 1`, where `first` adds
+    /// `ORDER BY` the primary key.
+    pub async fn take<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        self.ast.cap(1);
+        Ok(self.all(db).await?.into_iter().next())
+    }
+
+    /// Load the rows and keep them (Rails `load`): the handle answers `size`, `is_empty`,
+    /// `many` and the rest from the rows.
+    pub async fn load<E: Executor>(self, db: &E) -> Result<Loaded<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(Loaded {
+            rows: Some(self.all(db).await?),
+        })
+    }
+}
+
+/// A loaded relation: the rows, and whether they are still there (Rails `loaded?`, `reset`).
+#[derive(Debug, Clone)]
+pub struct Loaded<T> {
+    rows: Option<Vec<T>>,
+}
+
+/// Not loaded (Rails: a relation nobody has read).
+impl<T> Default for Loaded<T> {
+    fn default() -> Self {
+        Self { rows: None }
+    }
+}
+
+impl<T> Loaded<T> {
+    /// Whether the rows are loaded (Rails `loaded?`).
+    pub const fn is_loaded(&self) -> bool {
+        self.rows.is_some()
+    }
+
+    /// Forget the rows (Rails `reset`).
+    pub fn reset(&mut self) {
+        self.rows = None;
+    }
+
+    /// The rows (Rails `records` / `to_a`); empty after `reset`.
+    pub fn records(&self) -> &[T] {
+        self.rows.as_deref().unwrap_or(&[])
+    }
+
+    /// Take the rows out, leaving the handle reset.
+    pub fn into_records(self) -> Vec<T> {
+        self.rows.unwrap_or_default()
+    }
+
+    /// Row count, no statement.
+    pub fn size(&self) -> usize {
+        self.records().len()
+    }
+
+    /// Whether there are no rows.
+    pub fn is_empty(&self) -> bool {
+        self.records().is_empty()
+    }
+
+    /// Whether there is a row (Rails `any?`).
+    pub fn any(&self) -> bool {
+        !self.is_empty()
+    }
+
+    /// Whether there are two or more rows (Rails `many?`).
+    pub fn many(&self) -> bool {
+        self.size() > 1
+    }
+
+    /// Whether there are no rows (Rails `none?`).
+    pub fn has_none(&self) -> bool {
+        self.is_empty()
+    }
+
+    /// Whether there is exactly one row (Rails `one?`).
+    pub fn exactly_one(&self) -> bool {
+        self.size() == 1
+    }
+
+    /// Whether a row satisfies `f` (Rails `any? { }`).
+    pub fn any_of(&self, f: impl Fn(&T) -> bool) -> bool {
+        self.records().iter().any(f)
+    }
+
+    /// Whether more than one row satisfies `f` (Rails `many? { }`).
+    pub fn many_of(&self, f: impl Fn(&T) -> bool) -> bool {
+        self.records().iter().filter(|r| f(r)).take(2).count() > 1
+    }
+
+    /// Whether exactly one row satisfies `f` (Rails `one? { }`).
+    pub fn one_of(&self, f: impl Fn(&T) -> bool) -> bool {
+        self.records().iter().filter(|r| f(r)).take(2).count() == 1
+    }
+
+    /// Whether no row satisfies `f` (Rails `none? { }`).
+    pub fn none_of(&self, f: impl Fn(&T) -> bool) -> bool {
+        !self.any_of(f)
+    }
+}
+
+impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
+    /// Rails `first_or_create([{..}, {..}])`: the first matching row alone when there is one,
+    /// else every shape created through this query (`create_many`); the first error stops it.
+    pub async fn first_or_create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+    where
+        E: Executor + crate::exec::Suits<M::Write>,
+        N: crate::write::PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok(vec![found]),
+            None => self.create_many(rows, db).await,
+        }
+    }
+
+    /// Rails `first_or_create { |record| .. }`: the block builds the row, and runs only when no
+    /// row matches.
+    pub async fn first_or_create_with<E, N, F>(self, build: F, db: &E) -> Result<(M, bool)>
+    where
+        E: Executor + crate::exec::Suits<M::Write>,
+        N: crate::write::PartialRow<M>,
+        F: FnOnce() -> N,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => self.create(build(), db).await.map(|made| (made, true)),
+        }
+    }
+}
+
+/// Reads of a loaded relation by column (D247, Rails `loaded.pluck(:name)` / `pick`): the rows are
+/// in hand, so no statement is sent. An aliased attribute is a second const of the column.
+impl<M: Model> Loaded<M> {
+    /// The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded
+    /// relation reads the records, not the table).
+    ///
+    /// # Errors
+    /// `Decode` when a row holds NULL in a column typed NOT NULL.
+    pub fn pluck<C: Column<Model = M>>(
+        &self,
+        column: C,
+    ) -> crate::error::Result<Vec<<C::Null as Nullability>::Wrap<C::Type>>> {
+        self.records()
+            .iter()
+            .map(|row| read::<M, C>(row, column))
+            .collect()
+    }
+
+    /// The value of `column` in the first loaded row (Rails `pick`); `None` for no rows.
+    ///
+    /// # Errors
+    /// `Decode` when the row holds NULL in a column typed NOT NULL.
+    pub fn pick<C: Column<Model = M>>(
+        &self,
+        column: C,
+    ) -> crate::error::Result<Option<<C::Null as Nullability>::Wrap<C::Type>>> {
+        self.records()
+            .first()
+            .map(|row| read::<M, C>(row, column))
+            .transpose()
+    }
+}
+
+fn read<M: Model, C: Column<Model = M>>(
+    row: &M,
+    column: C,
+) -> crate::error::Result<<C::Null as Nullability>::Wrap<C::Type>> {
+    <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column)).ok_or_else(
+        || crate::error::Error::Decode {
+            model: M::NAME,
+            column: C::NAME.to_owned(),
+            message: "NULL in a column typed NOT NULL".to_owned(),
+        },
+    )
+}

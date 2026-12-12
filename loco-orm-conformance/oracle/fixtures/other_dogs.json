@@ -1,0 +1,55 @@
+{
+  "set": "other_dogs",
+  "model_class": "OtherDog",
+  "table": "dogs",
+  "labels": {
+    "lassie": 1
+  },
+  "tables": [
+    {
+      "table": "dogs",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "trainer_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "breeder_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "dog_lover_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "alias",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "trainer_id": 1,
+          "breeder_id": null,
+          "dog_lover_id": 2,
+          "alias": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

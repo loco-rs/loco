@@ -1,0 +1,1309 @@
+{
+  "file": "test/cases/adapters/sqlite3/copy_table_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table",
+      "class": "CopyTableTest",
+      "name": "test_copy_table",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"customers2\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"balance\" integer DEFAULT 0, \"address_street\" varchar, \"address_city\" varchar, \"address_country\" varchar, \"gps_location\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"customers2\" (\"id\",\"name\",\"balance\",\"address_street\",\"address_city\",\"address_country\",\"gps_location\")\n                     SELECT \"id\",\"name\",\"balance\",\"address_street\",\"address_city\",\"address_country\",\"gps_location\" FROM \"customers\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM customers",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM customers2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "name",
+            "balance",
+            "address_street",
+            "address_city",
+            "address_country",
+            "gps_location"
+          ],
+          "value": [
+            "id",
+            "name",
+            "balance",
+            "address_street",
+            "address_city",
+            "address_country",
+            "gps_location"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_allows_to_pass_options_to_create_table",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_allows_to_pass_options_to_create_table",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 46,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"blocker_table\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"blocker_table\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"blocker_table\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"balance\" integer DEFAULT 0, \"address_street\" varchar, \"address_city\" varchar, \"address_country\" varchar, \"gps_location\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"blocker_table\" (\"id\",\"name\",\"balance\",\"address_street\",\"address_city\",\"address_country\",\"gps_location\")\n                     SELECT \"id\",\"name\",\"balance\",\"address_street\",\"address_city\",\"address_country\",\"gps_location\" FROM \"customers\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 46,
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM customers",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM blocker_table",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 46,
+          "expected": [
+            "id",
+            "name",
+            "balance",
+            "address_street",
+            "address_city",
+            "address_country",
+            "gps_location"
+          ],
+          "value": [
+            "id",
+            "name",
+            "balance",
+            "address_street",
+            "address_city",
+            "address_country",
+            "gps_location"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_renaming_column",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_renaming_column",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 36,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"customers\";\nINSERT INTO \"customers\" (\"id\", \"name\", \"balance\", \"address_street\", \"address_city\", \"address_country\", \"gps_location\") VALUES (1, 'David', 50, 'Funny Street', 'Scary Town', 'Loony Land', '35.544623640962634x-105.9309951055148'), (2, 'Zaphod', 62, 'Avenue Road', 'Hamlet Town', 'Nation Land', NULL), (3, 'Barney Gumble', 1, 'Quiet Road', 'Peaceful Town', 'Tranquil Land', NULL), (4, 'Mary', 1, 'Funny Street', 'Peaceful Town', 'Nation Land', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"customers2\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"person_name\" varchar, \"balance\" integer DEFAULT 0, \"address_street\" varchar, \"address_city\" varchar, \"address_country\" varchar, \"gps_location\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"customers2\" (\"id\",\"person_name\",\"balance\",\"address_street\",\"address_city\",\"address_country\",\"gps_location\")\n                     SELECT \"id\",\"name\",\"balance\",\"address_street\",\"address_city\",\"address_country\",\"gps_location\" FROM \"customers\"",
+              "name": "SQL"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 36,
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM customers",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM customers2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 36,
+          "expected": [
+            "David",
+            "Zaphod",
+            "Barney Gumble",
+            "Mary"
+          ],
+          "value": [
+            "David",
+            "Zaphod",
+            "Barney Gumble",
+            "Mary"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT name FROM customers ORDER BY id",
+              "name": null
+            },
+            {
+              "sql": "SELECT person_name FROM customers2 ORDER BY id",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 36,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_with_binary_column",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_with_binary_column",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 85,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"binaries2\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"data\" blob, \"short_data\" blob(2048), \"blob_data\" blob)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"binaries2\" (\"id\",\"name\",\"data\",\"short_data\",\"blob_data\")\n                     SELECT \"id\",\"name\",\"data\",\"short_data\",\"blob_data\" FROM \"binaries\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 85,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM binaries",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM binaries2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 85,
+          "expected": [
+            "id",
+            "name",
+            "data",
+            "short_data",
+            "blob_data"
+          ],
+          "value": [
+            "id",
+            "name",
+            "data",
+            "short_data",
+            "blob_data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_with_column_with_default",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_with_column_with_default",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 26,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"comments_with_default\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"post_id\" integer NOT NULL, \"body\" text NOT NULL, \"type\" varchar, \"label\" integer DEFAULT 0, \"tags_count\" integer DEFAULT 0, \"children_count\" integer DEFAULT 0, \"parent_id\" integer, \"author_type\" varchar, \"author_id\" integer, \"resource_id\" varchar, \"resource_type\" varchar, \"origin_id\" integer, \"origin_type\" varchar, \"developer_id\" integer, \"updated_at\" datetime(6), \"deleted_at\" datetime(6), \"comments\" integer, \"company\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_comments_with_default_on_author\" ON \"comments_with_default\" (\"author_type\", \"author_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"comments_with_default\" (\"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\")\n                     SELECT \"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\" FROM \"comments\"",
+              "name": "SQL"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 26,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments_with_default",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 26,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"comments_with_default\" ADD \"options\" json DEFAULT '{}'",
+              "name": null
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"comments_with_default2\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"post_id\" integer NOT NULL, \"body\" text NOT NULL, \"type\" varchar, \"label\" integer DEFAULT 0, \"tags_count\" integer DEFAULT 0, \"children_count\" integer DEFAULT 0, \"parent_id\" integer, \"author_type\" varchar, \"author_id\" integer, \"resource_id\" varchar, \"resource_type\" varchar, \"origin_id\" integer, \"origin_type\" varchar, \"developer_id\" integer, \"updated_at\" datetime(6), \"deleted_at\" datetime(6), \"comments\" integer, \"company\" integer, \"options\" json DEFAULT '{}')",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_comments_with_default2_on_author\" ON \"comments_with_default2\" (\"author_type\", \"author_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"comments_with_default2\" (\"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\",\"options\")\n                     SELECT \"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\",\"options\" FROM \"comments_with_default\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 26,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments_with_default",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments_with_default2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 26,
+          "expected": "{}",
+          "value": "{}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_with_id_col_that_is_not_primary_key",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_with_id_col_that_is_not_primary_key",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 66,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"goofy_string_id2\" (\"id\" varchar NOT NULL, \"info\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"goofy_string_id2\" (\"id\",\"info\")\n                     SELECT \"id\",\"info\" FROM \"goofy_string_id\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 66,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM goofy_string_id",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM goofy_string_id2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 66,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 66,
+          "expected": "varchar",
+          "value": "varchar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 66,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 66,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_with_index",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_with_index",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 50,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"comments_with_index\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"post_id\" integer NOT NULL, \"body\" text NOT NULL, \"type\" varchar, \"label\" integer DEFAULT 0, \"tags_count\" integer DEFAULT 0, \"children_count\" integer DEFAULT 0, \"parent_id\" integer, \"author_type\" varchar, \"author_id\" integer, \"resource_id\" varchar, \"resource_type\" varchar, \"origin_id\" integer, \"origin_type\" varchar, \"developer_id\" integer, \"updated_at\" datetime(6), \"deleted_at\" datetime(6), \"comments\" integer, \"company\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_comments_with_index_on_author\" ON \"comments_with_index\" (\"author_type\", \"author_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"comments_with_index\" (\"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\")\n                     SELECT \"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\" FROM \"comments\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 50,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments_with_index",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 50,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE INDEX \"index_comments_with_index_on_post_id_and_type\" ON \"comments_with_index\" (\"post_id\", \"type\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"comments_with_index2\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"post_id\" integer NOT NULL, \"body\" text NOT NULL, \"type\" varchar, \"label\" integer DEFAULT 0, \"tags_count\" integer DEFAULT 0, \"children_count\" integer DEFAULT 0, \"parent_id\" integer, \"author_type\" varchar, \"author_id\" integer, \"resource_id\" varchar, \"resource_type\" varchar, \"origin_id\" integer, \"origin_type\" varchar, \"developer_id\" integer, \"updated_at\" datetime(6), \"deleted_at\" datetime(6), \"comments\" integer, \"company\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_comments_with_index2_on_post_id_and_type\" ON \"comments_with_index2\" (\"post_id\", \"type\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_comments_with_index2_on_author\" ON \"comments_with_index2\" (\"author_type\", \"author_id\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"comments_with_index2\" (\"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\")\n                     SELECT \"id\",\"post_id\",\"body\",\"type\",\"label\",\"tags_count\",\"children_count\",\"parent_id\",\"author_type\",\"author_id\",\"resource_id\",\"resource_type\",\"origin_id\",\"origin_type\",\"developer_id\",\"updated_at\",\"deleted_at\",\"comments\",\"company\" FROM \"comments_with_index\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 50,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments_with_index",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM comments_with_index2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 50,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 50,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_with_unconventional_primary_key",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_with_unconventional_primary_key",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 77,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"owners_unconventional\" (\"owner_id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"updated_at\" datetime(6), \"happy_at\" datetime(6), \"essay_id\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"owners_unconventional\" (\"owner_id\",\"name\",\"updated_at\",\"happy_at\",\"essay_id\")\n                     SELECT \"owner_id\",\"name\",\"updated_at\",\"happy_at\",\"essay_id\" FROM \"owners\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 77,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM owners",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM owners_unconventional",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 77,
+          "expected": "owner_id",
+          "value": "owner_id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 11
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_with_virtual_column",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_with_virtual_column",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 94,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"virtual_columns\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"virtual_columns\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"virtual_columns2\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar, \"upper_name\" varchar GENERATED ALWAYS AS (UPPER(name)) STORED)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"virtual_columns2\" (\"id\",\"name\")\n                     SELECT \"id\",\"name\" FROM \"virtual_columns\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 94,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM virtual_columns",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM virtual_columns2",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 94,
+          "expected": "virtual_stored?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 94,
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 94,
+          "expected": "UPPER(name)",
+          "value": "UPPER(name)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/copy_table_test.rb::CopyTableTest#test_copy_table_without_primary_key",
+      "class": "CopyTableTest",
+      "name": "test_copy_table_without_primary_key",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 60,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__result": {
+              "columns": [],
+              "rows": []
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"programmers_projects\" (\"developer_id\" integer NOT NULL, \"project_id\" integer NOT NULL, \"joined_on\" date, \"access_level\" integer DEFAULT 1)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"programmers_projects\" (\"developer_id\",\"project_id\",\"joined_on\",\"access_level\")\n                     SELECT \"developer_id\",\"project_id\",\"joined_on\",\"access_level\" FROM \"developers_projects\"",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 60,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS count FROM developers_projects",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) AS count FROM programmers_projects",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 60,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 9
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

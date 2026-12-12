@@ -1,0 +1,23 @@
+error[E0277]: relation `developer::audit_logs` is not loaded; add `.with(Developer::audit_logs)` to the query
+  --> tests/ui/associations_strict_loading__test_raises_on_unloaded_relation_methods_if_strict_loading.rs:37:17
+   |
+37 |     let _ = dev.audit_logs().first();
+   |                 ^^^^^^^^^^ `audit_logs` was not asked for with `.with(..)`
+   |
+   = help: the trait `__has_audit_logs<loco_orm::load::There<_>>` is not implemented for `(Include<developer::ship>, ())`
+help: the following other types implement trait `__has_audit_logs<I>`
+  --> tests/ui/associations_strict_loading__test_raises_on_unloaded_relation_methods_if_strict_loading.rs:6:1
+   |
+ 6 | #[model(table = "developers")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `(Include<developer::audit_logs, N>, T)`
+   | `(loco_orm::load::JoinedNested<Include<developer::audit_logs, N>>, T)`
+note: required by a bound in `LoadedDeveloper::<L>::audit_logs`
+  --> tests/ui/associations_strict_loading__test_raises_on_unloaded_relation_methods_if_strict_loading.rs:6:1
+   |
+ 6 | #[model(table = "developers")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedDeveloper::<L>::audit_logs`
+ 7 | #[has_many(audit_logs: AuditLog)]
+   |            ---------- required by a bound in this associated function
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

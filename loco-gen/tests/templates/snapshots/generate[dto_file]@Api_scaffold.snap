@@ -68,10 +68,14 @@ impl From<crate::models::_entities::posts::Model> for PostDto {
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize, TS)]
+// The `validate` rules run in the handler's `Valid`/`ValidWith` extractor,
+// before the handler body. Add your own next to the generated ones.
+#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct CreatePost {
+    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
+    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub content: String,
     pub status: PostStatus,
     #[ts(type = "string")]
@@ -80,10 +84,12 @@ pub struct CreatePost {
     pub published_at: Option<DateTimeWithTimeZone>,
 }
 
-#[derive(serde::Serialize, serde::Deserialize, TS)]
+#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct UpdatePost {
+    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
+    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub content: String,
     pub status: PostStatus,
     #[ts(type = "string")]

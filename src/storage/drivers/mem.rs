@@ -51,7 +51,8 @@ impl MemStore {
 impl StoreDriver for MemStore {
     async fn upload(&self, path: &Path, content: &Bytes) -> StorageResult<UploadResponse> {
         let key = Self::key(path)?;
-        self.files().insert(key, (content.clone(), Utc::now()));
+        self.files()
+            .insert(key, (content.clone(), crate::clock::now()));
         Ok(UploadResponse::new(None, None))
     }
 

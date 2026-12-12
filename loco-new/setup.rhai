@@ -6,6 +6,7 @@
 
 gen.copy_template(".github/workflows/ci.yaml.t");     // Actions ci template
 gen.copy_files([".gitignore", ".rustfmt.toml", "README.md", "AGENTS.md"]);
+gen.copy_template(".env.example.t");                // The env vars production.yaml needs
 
 // The `loco` agent skill: doctrine, the generated API index, and task recipes.
 // Kept in sync with the repo's `skills/loco/` by `cargo xtask agent-skill` —
@@ -30,6 +31,7 @@ gen.copy_template("src/data/mod.rs.t");             // data loaders module
 // Main application and library templates
 gen.copy_template("src/app.rs.t");                  // App root file
 gen.copy_template("src/lib.rs.t");                  // Library entry file
+gen.copy_file("src/settings.rs");                  // Typed `settings:` block (AppSettings)
 gen.copy_template("Cargo.toml.t");                  // Project’s cargo configuration
 
 // bin
@@ -135,9 +137,14 @@ if settings.mailer {
 // =====================
 // Background Processing
 // =====================
-gen.copy_template("src/workers/mod.rs.t");       // Workers directory
-gen.copy_dir("tests/workers");                   // Workers test directory
-gen.copy_file("src/workers/downloader.rs");
+// Only with a background option: `lib.rs`, `app.rs` and `tests/mod.rs` declare
+// and register the worker under the same condition, so copying it without one
+// leaves a worker file nothing declares or registers.
+if settings.background != () {
+    gen.copy_template("src/workers/mod.rs.t");   // Workers directory
+    gen.copy_dir("tests/workers");               // Workers test directory
+    gen.copy_file("src/workers/downloader.rs");
+}
 
 // =====================
 // Server side

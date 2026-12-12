@@ -1,0 +1,715 @@
+type Boolean default [lite] boolean
+type Boolean default [pg] boolean
+type Boolean unset [lite] boolean
+type Boolean unset [pg] boolean
+type Boolean p3 [lite] boolean
+type Boolean p3 [pg] boolean
+type Boolean p7 [lite] boolean
+type Boolean p7 [pg] boolean
+type SmallInt default [lite] smallint
+type SmallInt default [pg] smallint
+type SmallInt unset [lite] smallint
+type SmallInt unset [pg] smallint
+type SmallInt p3 [lite] smallint
+type SmallInt p3 [pg] smallint
+type SmallInt p7 [lite] smallint
+type SmallInt p7 [pg] smallint
+type Integer default [lite] integer
+type Integer default [pg] integer
+type Integer unset [lite] integer
+type Integer unset [pg] integer
+type Integer p3 [lite] integer
+type Integer p3 [pg] integer
+type Integer p7 [lite] integer
+type Integer p7 [pg] integer
+type BigInt default [lite] bigint
+type BigInt default [pg] bigint
+type BigInt unset [lite] bigint
+type BigInt unset [pg] bigint
+type BigInt p3 [lite] bigint
+type BigInt p3 [pg] bigint
+type BigInt p7 [lite] bigint
+type BigInt p7 [pg] bigint
+type JoinKey default [lite] integer
+type JoinKey default [pg] bigint
+type JoinKey unset [lite] integer
+type JoinKey unset [pg] bigint
+type JoinKey p3 [lite] integer
+type JoinKey p3 [pg] bigint
+type JoinKey p7 [lite] integer
+type JoinKey p7 [pg] bigint
+type Float default [lite] float
+type Float default [pg] double precision
+type Float unset [lite] float
+type Float unset [pg] double precision
+type Float p3 [lite] float
+type Float p3 [pg] double precision
+type Float p7 [lite] float
+type Float p7 [pg] double precision
+type Double default [lite] double
+type Double default [pg] double precision
+type Double unset [lite] double
+type Double unset [pg] double precision
+type Double p3 [lite] double
+type Double p3 [pg] double precision
+type Double p7 [lite] double
+type Double p7 [pg] double precision
+type Decimal(Some((10, 2))) default [lite] decimal(10,2)
+type Decimal(Some((10, 2))) default [pg] numeric(10, 2)
+type Decimal(Some((10, 2))) unset [lite] decimal(10,2)
+type Decimal(Some((10, 2))) unset [pg] numeric(10, 2)
+type Decimal(Some((10, 2))) p3 [lite] decimal(10,2)
+type Decimal(Some((10, 2))) p3 [pg] numeric(10, 2)
+type Decimal(Some((10, 2))) p7 [lite] decimal(10,2)
+type Decimal(Some((10, 2))) p7 [pg] numeric(10, 2)
+type Decimal(None) default [lite] decimal
+type Decimal(None) default [pg] numeric
+type Decimal(None) unset [lite] decimal
+type Decimal(None) unset [pg] numeric
+type Decimal(None) p3 [lite] decimal
+type Decimal(None) p3 [pg] numeric
+type Decimal(None) p7 [lite] decimal
+type Decimal(None) p7 [pg] numeric
+type String(Some(40)) default [lite] varchar(40)
+type String(Some(40)) default [pg] varchar(40)
+type String(Some(40)) unset [lite] varchar(40)
+type String(Some(40)) unset [pg] varchar(40)
+type String(Some(40)) p3 [lite] varchar(40)
+type String(Some(40)) p3 [pg] varchar(40)
+type String(Some(40)) p7 [lite] varchar(40)
+type String(Some(40)) p7 [pg] varchar(40)
+type String(None) default [lite] varchar
+type String(None) default [pg] varchar
+type String(None) unset [lite] varchar
+type String(None) unset [pg] varchar
+type String(None) p3 [lite] varchar
+type String(None) p3 [pg] varchar
+type String(None) p7 [lite] varchar
+type String(None) p7 [pg] varchar
+type Char(3) default [lite] char(3)
+type Char(3) default [pg] char(3)
+type Char(3) unset [lite] char(3)
+type Char(3) unset [pg] char(3)
+type Char(3) p3 [lite] char(3)
+type Char(3) p3 [pg] char(3)
+type Char(3) p7 [lite] char(3)
+type Char(3) p7 [pg] char(3)
+type Text default [lite] text
+type Text default [pg] text
+type Text unset [lite] text
+type Text unset [pg] text
+type Text p3 [lite] text
+type Text p3 [pg] text
+type Text p7 [lite] text
+type Text p7 [pg] text
+type Binary default [lite] blob
+type Binary default [pg] bytea
+type Binary unset [lite] blob
+type Binary unset [pg] bytea
+type Binary p3 [lite] blob
+type Binary p3 [pg] bytea
+type Binary p7 [lite] blob
+type Binary p7 [pg] bytea
+type Date default [lite] date
+type Date default [pg] date
+type Date unset [lite] date
+type Date unset [pg] date
+type Date p3 [lite] date
+type Date p3 [pg] date
+type Date p7 [lite] date
+type Date p7 [pg] date
+type Time default [lite] time
+type Time default [pg] time(6)
+type Time unset [lite] time
+type Time unset [pg] time
+type Time p3 [lite] time(3)
+type Time p3 [pg] time(3)
+type Time p7 [lite] ERR configuration: No time type has precision of 7. The allowed range of precision is from 0 to 6
+type Time p7 [pg] ERR configuration: No time type has precision of 7. The allowed range of precision is from 0 to 6
+type Timestamp default [lite] datetime(6)
+type Timestamp default [pg] timestamp(6) with time zone
+type Timestamp unset [lite] datetime
+type Timestamp unset [pg] timestamp with time zone
+type Timestamp p3 [lite] datetime(3)
+type Timestamp p3 [pg] timestamp(3) with time zone
+type Timestamp p7 [lite] ERR configuration: No datetime type has precision of 7. The allowed range of precision is from 0 to 6
+type Timestamp p7 [pg] ERR configuration: No timestamp type has precision of 7. The allowed range of precision is from 0 to 6
+type DateTime default [lite] datetime(6)
+type DateTime default [pg] timestamp(6)
+type DateTime unset [lite] datetime
+type DateTime unset [pg] timestamp
+type DateTime p3 [lite] datetime(3)
+type DateTime p3 [pg] timestamp(3)
+type DateTime p7 [lite] ERR configuration: No datetime type has precision of 7. The allowed range of precision is from 0 to 6
+type DateTime p7 [pg] ERR configuration: No timestamp type has precision of 7. The allowed range of precision is from 0 to 6
+type Uuid default [lite] char(36)
+type Uuid default [pg] uuid
+type Uuid unset [lite] char(36)
+type Uuid unset [pg] uuid
+type Uuid p3 [lite] char(36)
+type Uuid p3 [pg] uuid
+type Uuid p7 [lite] char(36)
+type Uuid p7 [pg] uuid
+type Json default [lite] json
+type Json default [pg] json
+type Json unset [lite] json
+type Json unset [pg] json
+type Json p3 [lite] json
+type Json p3 [pg] json
+type Json p7 [lite] json
+type Json p7 [pg] json
+type Xml default [lite] ERR xml columns is not supported on Sqlite
+type Xml default [pg] xml
+type Xml unset [lite] ERR xml columns is not supported on Sqlite
+type Xml unset [pg] xml
+type Xml p3 [lite] ERR xml columns is not supported on Sqlite
+type Xml p3 [pg] xml
+type Xml p7 [lite] ERR xml columns is not supported on Sqlite
+type Xml p7 [pg] xml
+type EnumText(["a", "b'c"]) default [lite] varchar
+type EnumText(["a", "b'c"]) default [pg] varchar
+type EnumText(["a", "b'c"]) unset [lite] varchar
+type EnumText(["a", "b'c"]) unset [pg] varchar
+type EnumText(["a", "b'c"]) p3 [lite] varchar
+type EnumText(["a", "b'c"]) p3 [pg] varchar
+type EnumText(["a", "b'c"]) p7 [lite] varchar
+type EnumText(["a", "b'c"]) p7 [pg] varchar
+type EnumInt([1, 2]) default [lite] smallint
+type EnumInt([1, 2]) default [pg] smallint
+type EnumInt([1, 2]) unset [lite] smallint
+type EnumInt([1, 2]) unset [pg] smallint
+type EnumInt([1, 2]) p3 [lite] smallint
+type EnumInt([1, 2]) p3 [pg] smallint
+type EnumInt([1, 2]) p7 [lite] smallint
+type EnumInt([1, 2]) p7 [pg] smallint
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } default [lite] varchar
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } default [pg] "s"."mood"
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } unset [lite] varchar
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } unset [pg] "s"."mood"
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } p3 [lite] varchar
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } p3 [pg] "s"."mood"
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } p7 [lite] varchar
+type EnumNative { type_name: "s.mood", values: ["x", "y"] } p7 [pg] "s"."mood"
+type Array(Integer) default [lite] ERR array columns is not supported on Sqlite
+type Array(Integer) default [pg] integer[]
+type Array(Integer) unset [lite] ERR array columns is not supported on Sqlite
+type Array(Integer) unset [pg] integer[]
+type Array(Integer) p3 [lite] ERR array columns is not supported on Sqlite
+type Array(Integer) p3 [pg] integer[]
+type Array(Integer) p7 [lite] ERR array columns is not supported on Sqlite
+type Array(Integer) p7 [pg] integer[]
+type Pg(Interval) default [lite] ERR interval columns is not supported on Sqlite
+type Pg(Interval) default [pg] interval
+type Pg(Interval) unset [lite] ERR interval columns is not supported on Sqlite
+type Pg(Interval) unset [pg] interval
+type Pg(Interval) p3 [lite] ERR interval columns is not supported on Sqlite
+type Pg(Interval) p3 [pg] interval(3)
+type Pg(Interval) p7 [lite] ERR interval columns is not supported on Sqlite
+type Pg(Interval) p7 [pg] interval(7)
+type Pg(Citext) default [lite] ERR citext columns is not supported on Sqlite
+type Pg(Citext) default [pg] citext
+type Pg(Citext) unset [lite] ERR citext columns is not supported on Sqlite
+type Pg(Citext) unset [pg] citext
+type Pg(Citext) p3 [lite] ERR citext columns is not supported on Sqlite
+type Pg(Citext) p3 [pg] citext
+type Pg(Citext) p7 [lite] ERR citext columns is not supported on Sqlite
+type Pg(Citext) p7 [pg] citext
+type Pg(Point) default [lite] ERR geometric columns is not supported on Sqlite
+type Pg(Point) default [pg] point
+type Pg(Point) unset [lite] ERR geometric columns is not supported on Sqlite
+type Pg(Point) unset [pg] point
+type Pg(Point) p3 [lite] ERR geometric columns is not supported on Sqlite
+type Pg(Point) p3 [pg] point
+type Pg(Point) p7 [lite] ERR geometric columns is not supported on Sqlite
+type Pg(Point) p7 [pg] point
+type Bits { varying: true, length: Some(8) } default [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: true, length: Some(8) } default [pg] bit varying(8)
+type Bits { varying: true, length: Some(8) } unset [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: true, length: Some(8) } unset [pg] bit varying(8)
+type Bits { varying: true, length: Some(8) } p3 [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: true, length: Some(8) } p3 [pg] bit varying(8)
+type Bits { varying: true, length: Some(8) } p7 [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: true, length: Some(8) } p7 [pg] bit varying(8)
+type Bits { varying: false, length: None } default [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: false, length: None } default [pg] bit
+type Bits { varying: false, length: None } unset [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: false, length: None } unset [pg] bit
+type Bits { varying: false, length: None } p3 [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: false, length: None } p3 [pg] bit
+type Bits { varying: false, length: None } p7 [lite] ERR bit string columns is not supported on Sqlite
+type Bits { varying: false, length: None } p7 [pg] bit
+literal Null(Text) [lite] NULL
+literal Null(Text) [pg] NULL
+literal Bool(true) [lite] 1
+literal Bool(true) [pg] TRUE
+literal Bool(false) [lite] 0
+literal Bool(false) [pg] FALSE
+literal I16(-3) [lite] -3
+literal I16(-3) [pg] -3
+literal I32(7) [lite] 7
+literal I32(7) [pg] 7
+literal I64(-9223372036854775808) [lite] -9223372036854775808
+literal I64(-9223372036854775808) [pg] -9223372036854775808
+literal F32(1.5) [lite] 1.5
+literal F32(1.5) [pg] 1.5
+literal F32(NaN) [lite] ERR a non-finite float in DDL is not supported on Sqlite
+literal F32(NaN) [pg] 'NaN'
+literal F64(-2.25) [lite] -2.25
+literal F64(-2.25) [pg] -2.25
+literal F64(inf) [lite] ERR a non-finite float in DDL is not supported on Sqlite
+literal F64(inf) [pg] 'Infinity'
+literal Decimal(123.45) [lite] '123.45'
+literal Decimal(123.45) [pg] 123.45
+literal Numeric("123456789012345678901234567890") [lite] 123456789012345678901234567890
+literal Numeric("123456789012345678901234567890") [pg] 123456789012345678901234567890
+literal Text("it's") [lite] 'it''s'
+literal Text("it's") [pg] 'it''s'
+literal Bytes([0, 1, 255]) [lite] X'0001ff'
+literal Bytes([0, 1, 255]) [pg] '\x0001ff'
+literal Timestamp(2023-11-14T22:13:20.123456Z) [lite] '2023-11-14 22:13:20.123456'
+literal Timestamp(2023-11-14T22:13:20.123456Z) [pg] '2023-11-14 22:13:20.123456+00'
+literal NaiveDateTime(2023-11-14T22:13:20.123456) [lite] '2023-11-14 22:13:20.123456'
+literal NaiveDateTime(2023-11-14T22:13:20.123456) [pg] '2023-11-14 22:13:20.123456'
+literal Date(2023-11-14) [lite] '2023-11-14'
+literal Date(2023-11-14) [pg] '2023-11-14'
+literal Time(22:13:20.123456) [lite] '2000-01-01 22:13:20.123456'
+literal Time(22:13:20.123456) [pg] '22:13:20.123456'
+literal Uuid(00000000-0000-0000-0000-000000000000) [lite] '00000000-0000-0000-0000-000000000000'
+literal Uuid(00000000-0000-0000-0000-000000000000) [pg] '00000000-0000-0000-0000-000000000000'
+literal Json(Object {"a": Array [Number(1), Null]}) [lite] '{"a":[1,null]}'
+literal Json(Object {"a": Array [Number(1), Null]}) [pg] '{"a":[1,null]}'
+literal Pg(Citext, Held("Ab'c")) [lite] ERR citext columns is not supported on Sqlite
+literal Pg(Citext, Held("Ab'c")) [pg] 'Ab''c'::citext
+literal Unencodable("nope") [lite] ERR configuration: nope
+literal Unencodable("nope") [pg] ERR configuration: nope
+literal Row([I64(1)]) [lite] ERR configuration: a row value is not a column default
+literal Row([I64(1)]) [pg] ERR configuration: a row value is not a column default
+literal Array(Bool, [Bool(true), Bool(false)]) [lite] ERR array columns is not supported on Sqlite
+literal Array(Bool, [Bool(true), Bool(false)]) [pg] '{t,f}'
+literal Array(SmallInt, [I16(1), I16(-2)]) [lite] ERR array columns is not supported on Sqlite
+literal Array(SmallInt, [I16(1), I16(-2)]) [pg] '{1,-2}'
+literal Array(Integer, [I32(1)]) [lite] ERR array columns is not supported on Sqlite
+literal Array(Integer, [I32(1)]) [pg] '{1}'
+literal Array(BigInt, [I64(9)]) [lite] ERR array columns is not supported on Sqlite
+literal Array(BigInt, [I64(9)]) [pg] '{9}'
+literal Array(Double, [F64(1.5), F64(NaN), F64(inf), F64(-inf)]) [lite] ERR array columns is not supported on Sqlite
+literal Array(Double, [F64(1.5), F64(NaN), F64(inf), F64(-inf)]) [pg] '{1.5,NaN,Infinity,-Infinity}'
+literal Array(Text, [Text("a\"b\\c"), Text("d")]) [lite] ERR array columns is not supported on Sqlite
+literal Array(Text, [Text("a\"b\\c"), Text("d")]) [pg] '{"a\"b\\c","d"}'
+literal Array(Uuid, [Uuid(00000000-0000-0000-0000-000000000000)]) [lite] ERR array columns is not supported on Sqlite
+literal Array(Uuid, [Uuid(00000000-0000-0000-0000-000000000000)]) [pg] '{00000000-0000-0000-0000-000000000000}'
+literal Array(Integer, []) [lite] ERR array columns is not supported on Sqlite
+literal Array(Integer, []) [pg] '{}'
+literal Array(Integer, [Bytes([])]) [lite] ERR array columns is not supported on Sqlite
+literal Array(Integer, [Bytes([])]) [pg] ERR configuration: Bytes([]) cannot be an array element
+split t => (None, "t") / "t"
+split a.b => (Some("a"), "b") / "a"."b"
+split a.b.c => (Some("a"), "b.c") / "a"."b.c"
+split "a.b" => (None, "a.b") / "a.b"
+split s."t.u" => (Some("s"), "t.u") / "s"."t.u"
+split "s"."t" => (Some("s"), "t") / "s"."t"
+split "a""b".c => (Some("a\"b"), "c") / "a""b"."c"
+split s."" => (Some("s"), "") / "s".""
+split "x"."y"."z" => (Some("x"), "y.z") / "x"."y.z"
+short 5 => short
+short 63 => nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+short 64 => nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn_0c065ec5
+short 70 => xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_77f3c97d
+short 75 => yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy_9010f0e8
+short 0 => 
+column id [lite] CREATE TABLE "cols" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL)
+column id [pg] CREATE TABLE "cols" ( "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY )
+add_column id [lite] ALTER TABLE "cols" ADD "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL
+add_column id [pg] ALTER TABLE "cols" ADD COLUMN "id" bigint NOT NULL GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY
+column n [lite] ERR identity on a non-key column is not supported on Sqlite
+column n [pg] CREATE TABLE "cols" ( "n" integer NOT NULL GENERATED BY DEFAULT AS IDENTITY )
+add_column n [lite] ERR identity on a non-key column is not supported on Sqlite
+add_column n [pg] ALTER TABLE "cols" ADD COLUMN "n" integer NOT NULL GENERATED BY DEFAULT AS IDENTITY
+column full [lite] CREATE TABLE "cols" ("full" varchar(9) COLLATE NOCASE DEFAULT 'd' UNIQUE CHECK (length(full) > 1))
+column full [pg] ERR Collation::NoCase (use an expression index on lower(col)) is not supported on Postgres
+add_column full [lite] ALTER TABLE "cols" ADD "full" varchar(9) COLLATE NOCASE DEFAULT 'd' UNIQUE CHECK (length(full) > 1)
+add_column full [pg] ERR Collation::NoCase (use an expression index on lower(col)) is not supported on Postgres
+column g [lite] CREATE TABLE "cols" ("g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL)
+column g [pg] CREATE TABLE "cols" ( "g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL )
+add_column g [lite] ALTER TABLE "cols" ADD "g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL
+add_column g [pg] ALTER TABLE "cols" ADD COLUMN "g" integer GENERATED ALWAYS AS (a + 1) STORED NOT NULL
+column v [lite] CREATE TABLE "cols" ("v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL)
+column v [pg] CREATE TABLE "cols" ( "v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL )
+add_column v [lite] ALTER TABLE "cols" ADD "v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL
+add_column v [pg] ALTER TABLE "cols" ADD COLUMN "v" integer GENERATED ALWAYS AS (a + 2) VIRTUAL NOT NULL
+column code [lite] CREATE TABLE "cols" ("code" char(2) NOT NULL PRIMARY KEY)
+column code [pg] CREATE TABLE "cols" ( "code" char(2) NOT NULL PRIMARY KEY )
+add_column code [lite] ALTER TABLE "cols" ADD "code" char(2) NOT NULL PRIMARY KEY
+add_column code [pg] ALTER TABLE "cols" ADD COLUMN "code" char(2) NOT NULL PRIMARY KEY
+column sd [lite] CREATE TABLE "cols" ("sd" text DEFAULT (lower('X')) NOT NULL)
+column sd [pg] CREATE TABLE "cols" ( "sd" text DEFAULT (lower('X')) NOT NULL )
+add_column sd [lite] ALTER TABLE "cols" ADD "sd" text DEFAULT (lower('X')) NOT NULL
+add_column sd [pg] ALTER TABLE "cols" ADD COLUMN "sd" text DEFAULT (lower('X')) NOT NULL
+column bin [lite] CREATE TABLE "cols" ("bin" text COLLATE BINARY NOT NULL)
+column bin [pg] CREATE TABLE "cols" ( "bin" text NOT NULL COLLATE "C" )
+add_column bin [lite] ALTER TABLE "cols" ADD "bin" text COLLATE BINARY NOT NULL
+add_column bin [pg] ALTER TABLE "cols" ADD COLUMN "bin" text NOT NULL COLLATE "C"
+column nm [lite] CREATE TABLE "cols" ("nm" text COLLATE "de_DE" NOT NULL)
+column nm [pg] CREATE TABLE "cols" ( "nm" text NOT NULL COLLATE "de_DE" )
+add_column nm [lite] ALTER TABLE "cols" ADD "nm" text COLLATE "de_DE" NOT NULL
+add_column nm [pg] ALTER TABLE "cols" ADD COLUMN "nm" text NOT NULL COLLATE "de_DE"
+column blank [lite] CREATE TABLE "cols" ("blank" text NOT NULL)
+column blank [pg] CREATE TABLE "cols" ( "blank" text NOT NULL ) ; COMMENT ON COLUMN "cols"."blank" IS NULL
+add_column blank [lite] ALTER TABLE "cols" ADD "blank" text NOT NULL
+add_column blank [pg] ALTER TABLE "cols" ADD COLUMN "blank" text NOT NULL ; COMMENT ON COLUMN "cols"."blank" IS NULL
+column sm [lite] CREATE TABLE "cols" ("sm" smallint)
+column sm [pg] CREATE TABLE "cols" ( "sm" smallint )
+add_column sm [lite] ALTER TABLE "cols" ADD "sm" smallint
+add_column sm [pg] ALTER TABLE "cols" ADD COLUMN "sm" smallint
+column int [lite] CREATE TABLE "cols" ("int" integer NOT NULL)
+column int [pg] CREATE TABLE "cols" ( "int" integer NOT NULL )
+add_column int [lite] ALTER TABLE "cols" ADD "int" integer NOT NULL
+add_column int [pg] ALTER TABLE "cols" ADD COLUMN "int" integer NOT NULL
+column big [lite] CREATE TABLE "cols" ("big" bigint NOT NULL)
+column big [pg] CREATE TABLE "cols" ( "big" bigint NOT NULL )
+add_column big [lite] ALTER TABLE "cols" ADD "big" bigint NOT NULL
+add_column big [pg] ALTER TABLE "cols" ADD COLUMN "big" bigint NOT NULL
+column ch [lite] CREATE TABLE "cols" ("ch" char(4) NOT NULL)
+column ch [pg] CREATE TABLE "cols" ( "ch" char(4) NOT NULL )
+add_column ch [lite] ALTER TABLE "cols" ADD "ch" char(4) NOT NULL
+add_column ch [pg] ALTER TABLE "cols" ADD COLUMN "ch" char(4) NOT NULL
+column txt [lite] CREATE TABLE "cols" ("txt" text NOT NULL)
+column txt [pg] CREATE TABLE "cols" ( "txt" text NOT NULL )
+add_column txt [lite] ALTER TABLE "cols" ADD "txt" text NOT NULL
+add_column txt [pg] ALTER TABLE "cols" ADD COLUMN "txt" text NOT NULL
+column et [lite] CREATE TABLE "cols" ("et" varchar CHECK ("et" IN ('a', 'b')))
+column et [pg] CREATE TABLE "cols" ( "et" varchar CHECK ("et" IN ('a', 'b')) )
+add_column et [lite] ALTER TABLE "cols" ADD "et" varchar CHECK ("et" IN ('a', 'b'))
+add_column et [pg] ALTER TABLE "cols" ADD COLUMN "et" varchar CHECK ("et" IN ('a', 'b'))
+column ei [lite] CREATE TABLE "cols" ("ei" smallint CHECK ("ei" IN (1, 2)))
+column ei [pg] CREATE TABLE "cols" ( "ei" smallint CHECK ("ei" IN (1, 2)) )
+add_column ei [lite] ALTER TABLE "cols" ADD "ei" smallint CHECK ("ei" IN (1, 2))
+add_column ei [pg] ALTER TABLE "cols" ADD COLUMN "ei" smallint CHECK ("ei" IN (1, 2))
+column en [lite] CREATE TABLE "cols" ("en" varchar NOT NULL CHECK ("en" IN ('x', 'y''z')))
+column en [pg] CREATE TABLE "cols" ( "en" "mood" NOT NULL )
+add_column en [lite] ALTER TABLE "cols" ADD "en" varchar NOT NULL CHECK ("en" IN ('x', 'y''z'))
+add_column en [pg] ALTER TABLE "cols" ADD COLUMN "en" "mood" NOT NULL
+long_table [lite] CREATE TABLE "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq" ("c" integer NOT NULL, "d" varchar(5) NOT NULL)
+long_table [pg] CREATE TABLE "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq" ( "c" integer NOT NULL, "d" varchar(5) NOT NULL )
+identity_not_key [lite] ERR identity on a non-key column is not supported on Sqlite
+identity_not_key [pg] CREATE TABLE "t" ( "v" integer NOT NULL GENERATED BY DEFAULT AS IDENTITY )
+add_column_if_not_exists [lite] ALTER TABLE "s"."t" ADD "note" text NOT NULL
+add_column_if_not_exists [pg] ALTER TABLE "s"."t" ADD COLUMN IF NOT EXISTS "note" text NOT NULL ; COMMENT ON COLUMN "s"."t"."note" IS 'n'
+table full [lite] CREATE TABLE "posts" ("a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT ck CHECK (a > 0))
+table full [pg] CREATE TABLE "posts" ( "a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT "ck" CHECK (a > 0) )
+table if_not_exists [lite] CREATE TABLE IF NOT EXISTS "posts" ("a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT ck CHECK (a > 0))
+table if_not_exists [pg] CREATE TABLE IF NOT EXISTS "posts" ( "a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT "ck" CHECK (a > 0) )
+table temporary [lite] CREATE TEMPORARY TABLE "posts" ("a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT ck CHECK (a > 0))
+table temporary [pg] CREATE TEMPORARY TABLE "posts" ( "a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT "ck" CHECK (a > 0) )
+table unlogged [lite] CREATE TABLE "posts" ("a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT ck CHECK (a > 0))
+table unlogged [pg] CREATE UNLOGGED TABLE "posts" ( "a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT "ck" CHECK (a > 0) )
+table temp+unlogged [lite] CREATE TEMPORARY TABLE "posts" ("a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT ck CHECK (a > 0))
+table temp+unlogged [pg] CREATE TEMPORARY TABLE "posts" ( "a" integer NOT NULL, "b" text NOT NULL, PRIMARY KEY ("a", "b"), CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT, CONSTRAINT "ck" CHECK (a > 0) )
+table empty [lite] CREATE TABLE "e"
+table empty [pg] CREATE TABLE "e"
+table fk deferred [lite] CREATE TABLE "posts" ("user_id" integer NOT NULL, CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY DEFERRED)
+table fk deferred [pg] CREATE TABLE "posts" ( "user_id" integer NOT NULL ) ; ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY DEFERRED
+table fk immediate [lite] CREATE TABLE "posts" ("user_id" integer NOT NULL, CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY IMMEDIATE)
+table fk immediate [pg] CREATE TABLE "posts" ( "user_id" integer NOT NULL ) ; ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY IMMEDIATE
+table fk not_valid [lite] CREATE TABLE "posts" ("user_id" integer NOT NULL, CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE SET NULL ON UPDATE RESTRICT)
+table fk not_valid [pg] CREATE TABLE "posts" ( "user_id" integer NOT NULL ) ; ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT NOT VALID
+table fk deferred_not_valid [lite] CREATE TABLE "posts" ("user_id" integer NOT NULL, CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY DEFERRED)
+table fk deferred_not_valid [pg] CREATE TABLE "posts" ( "user_id" integer NOT NULL ) ; ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY DEFERRED NOT VALID
+table fk deferrable no body [lite] ERR a deferrable foreign key is not supported on Sqlite
+table fk deferrable no body [pg] CREATE TABLE "posts" ; ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY DEFERRED
+table fk schema [lite] CREATE TABLE "posts" ("user_id" integer NOT NULL, CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE NO ACTION ON UPDATE SET DEFAULT)
+table fk schema [pg] CREATE TABLE "posts" ( "user_id" integer NOT NULL, CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "auth"."users" ("id") ON DELETE NO ACTION ON UPDATE SET DEFAULT )
+table fk cascade [lite] CREATE TABLE "posts" ("user_id" integer NOT NULL, CONSTRAINT "fk_a"
+FOREIGN KEY ("user_id")
+  REFERENCES "users" ("id")
+ ON DELETE CASCADE)
+table fk cascade [pg] CREATE TABLE "posts" ( "user_id" integer NOT NULL, CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE )
+table with index [lite] CREATE TABLE IF NOT EXISTS "posts" ("a" integer NOT NULL) ; CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b")
+table with index [pg] CREATE TABLE IF NOT EXISTS "posts" ( "a" integer NOT NULL ) ; CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b") ; COMMENT ON INDEX "ix_a" IS 'why'
+drop_table skip=false [lite] DROP TABLE "s"."t"
+drop_table skip=false [pg] DROP TABLE "s"."t"
+drop_table skip=true [lite] DROP TABLE IF EXISTS "s"."t"
+drop_table skip=true [pg] DROP TABLE IF EXISTS "s"."t"
+drop_cascade [lite] DROP TABLE IF EXISTS "t"
+drop_cascade [pg] DROP TABLE IF EXISTS "t" CASCADE
+create_table_as [lite] ERR create_table_as of this query is not supported on Sqlite
+create_table_as [pg] CREATE TABLE "c" AS SELECT 1
+create_table_as other [lite] CREATE TABLE "c" AS SELECT 2
+create_table_as other [pg] ERR create_table_as of this query is not supported on Postgres
+rename_table tags [lite] ALTER TABLE "tags" RENAME TO "labels"
+rename_table tags [pg] ALTER TABLE "tags" RENAME TO "labels" ; ALTER INDEX IF EXISTS "tags_pkey" RENAME TO "labels_pkey" ; DO $$ DECLARE r record; BEGIN FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' JOIN pg_namespace n ON n.oid = s.relnamespace JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid WHERE d.refobjid = to_regclass('"labels"')::oid AND d.deptype IN ('a', 'i') AND s.relname = 'tags' || '_' || a.attname || '_seq' AND left('labels' || '_' || a.attname || '_seq', 63) <> 'labels' LOOP EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, 'labels' || '_' || r.col || '_seq'); END LOOP; END $$
+rename_table s.tags [lite] ALTER TABLE "s"."tags" RENAME TO "labels"
+rename_table s.tags [pg] ALTER TABLE "s"."tags" RENAME TO "labels" ; ALTER INDEX IF EXISTS "s"."tags_pkey" RENAME TO "labels_pkey" ; DO $$ DECLARE r record; BEGIN FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' JOIN pg_namespace n ON n.oid = s.relnamespace JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid WHERE d.refobjid = to_regclass('"s"."labels"')::oid AND d.deptype IN ('a', 'i') AND s.relname = 'tags' || '_' || a.attname || '_seq' AND left('labels' || '_' || a.attname || '_seq', 63) <> 'labels' LOOP EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, 'labels' || '_' || r.col || '_seq'); END LOOP; END $$
+rename_table a [lite] ALTER TABLE "a" RENAME TO "b'c"
+rename_table a [pg] ALTER TABLE "a" RENAME TO "b'c" ; ALTER INDEX IF EXISTS "a_pkey" RENAME TO "b'c_pkey" ; DO $$ DECLARE r record; BEGIN FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' JOIN pg_namespace n ON n.oid = s.relnamespace JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid WHERE d.refobjid = to_regclass('"b''c"')::oid AND d.deptype IN ('a', 'i') AND s.relname = 'a' || '_' || a.attname || '_seq' AND left('b''c' || '_' || a.attname || '_seq', 63) <> 'b''c' LOOP EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, 'b''c' || '_' || r.col || '_seq'); END LOOP; END $$
+rename_table long [lite] ALTER TABLE "t" RENAME TO "llllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+rename_table long [pg] ALTER TABLE "t" RENAME TO "llllllllllllllllllllllllllllllllllllllllllllllllllllllllll" ; ALTER INDEX IF EXISTS "t_pkey" RENAME TO "llllllllllllllllllllllllllllllllllllllllllllllllllllllllll_pkey" ; DO $$ DECLARE r record; BEGIN FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' JOIN pg_namespace n ON n.oid = s.relnamespace JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid WHERE d.refobjid = to_regclass('"llllllllllllllllllllllllllllllllllllllllllllllllllllllllll"')::oid AND d.deptype IN ('a', 'i') AND s.relname = 't' || '_' || a.attname || '_seq' AND left('llllllllllllllllllllllllllllllllllllllllllllllllllllllllll' || '_' || a.attname || '_seq', 63) <> 'llllllllllllllllllllllllllllllllllllllllllllllllllllllllll' LOOP EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, 'llllllllllllllllllllllllllllllllllllllllllllllllllllllllll' || '_' || r.col || '_seq'); END LOOP; END $$
+rename_table long57 [lite] ALTER TABLE "t" RENAME TO "lllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+rename_table long57 [pg] ALTER TABLE "t" RENAME TO "lllllllllllllllllllllllllllllllllllllllllllllllllllllllll" ; ALTER INDEX IF EXISTS "t_pkey" RENAME TO "lllllllllllllllllllllllllllllllllllllllllllllllllllllllll_pkey" ; DO $$ DECLARE r record; BEGIN FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' JOIN pg_namespace n ON n.oid = s.relnamespace JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid WHERE d.refobjid = to_regclass('"lllllllllllllllllllllllllllllllllllllllllllllllllllllllll"')::oid AND d.deptype IN ('a', 'i') AND s.relname = 't' || '_' || a.attname || '_seq' AND left('lllllllllllllllllllllllllllllllllllllllllllllllllllllllll' || '_' || a.attname || '_seq', 63) <> 'lllllllllllllllllllllllllllllllllllllllllllllllllllllllll' LOOP EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, 'lllllllllllllllllllllllllllllllllllllllllllllllllllllllll' || '_' || r.col || '_seq'); END LOOP; END $$
+rename_table multibyte [lite] ALTER TABLE "t" RENAME TO "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllé"
+rename_table multibyte [pg] ALTER TABLE "t" RENAME TO "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllé" ; DO $$ DECLARE r record; BEGIN FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' JOIN pg_namespace n ON n.oid = s.relnamespace JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid WHERE d.refobjid = to_regclass('"lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllé"')::oid AND d.deptype IN ('a', 'i') AND s.relname = 't' || '_' || a.attname || '_seq' AND left('lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllé' || '_' || a.attname || '_seq', 63) <> 'lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllé' LOOP EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, 'lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllé' || '_' || r.col || '_seq'); END LOOP; END $$
+add_index plain [lite] CREATE INDEX "ix_a" ON "posts" ("a", "b")
+add_index plain [pg] CREATE INDEX "ix_a" ON "posts" ("a", "b")
+remove_index plain [lite] DROP INDEX "ix_a"
+remove_index plain [pg] DROP INDEX "ix_a"
+create_index if_not_exists plain [lite] CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b")
+create_index if_not_exists plain [pg] CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b")
+rename_index plain [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "posts" ("a", "b")
+rename_index plain [pg] ALTER INDEX "old" RENAME TO "ix_a"
+rename_index_to plain [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to plain [pg] ALTER INDEX "old" RENAME TO "new"
+add_index full [lite] CREATE UNIQUE INDEX "ix_a" ON "posts" ("a", "b" DESC) WHERE a > 1
+add_index full [pg] CREATE UNIQUE INDEX CONCURRENTLY "ix_a" ON "posts" USING gin ("a", "b" DESC) WHERE a > 1 ; COMMENT ON INDEX "ix_a" IS 'c''mt'
+remove_index full [lite] DROP INDEX "ix_a"
+remove_index full [pg] DROP INDEX CONCURRENTLY "ix_a"
+create_index if_not_exists full [lite] CREATE UNIQUE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b" DESC) WHERE a > 1
+create_index if_not_exists full [pg] CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "ix_a" ON "posts" USING gin ("a", "b" DESC) WHERE a > 1 ; COMMENT ON INDEX "ix_a" IS 'c''mt'
+rename_index full [lite] DROP INDEX "old" ; CREATE UNIQUE INDEX "ix_a" ON "posts" ("a", "b" DESC) WHERE a > 1
+rename_index full [pg] ALTER INDEX "old" RENAME TO "ix_a"
+rename_index_to full [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to full [pg] ALTER INDEX "old" RENAME TO "new"
+add_index expression [lite] CREATE INDEX "ix_a" ON "s"."posts" (lower(a))
+add_index expression [pg] CREATE INDEX "ix_a" ON "s"."posts" (lower(a))
+remove_index expression [lite] DROP INDEX "s"."ix_a"
+remove_index expression [pg] DROP INDEX "s"."ix_a"
+create_index if_not_exists expression [lite] CREATE INDEX IF NOT EXISTS "ix_a" ON "s"."posts" (lower(a))
+create_index if_not_exists expression [pg] CREATE INDEX IF NOT EXISTS "ix_a" ON "s"."posts" (lower(a))
+rename_index expression [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "s"."posts" (lower(a))
+rename_index expression [pg] ALTER INDEX "s"."old" RENAME TO "ix_a"
+rename_index_to expression [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to expression [pg] ALTER INDEX "s"."old" RENAME TO "new"
+add_index include [lite] ERR index include is not supported on Sqlite
+add_index include [pg] CREATE INDEX "ix_a" ON "posts" ("a", "b") INCLUDE ("c")
+remove_index include [lite] DROP INDEX "ix_a"
+remove_index include [pg] DROP INDEX "ix_a"
+create_index if_not_exists include [lite] ERR index include is not supported on Sqlite
+create_index if_not_exists include [pg] CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b") INCLUDE ("c")
+rename_index include [lite] ERR index include is not supported on Sqlite
+rename_index include [pg] ALTER INDEX "old" RENAME TO "ix_a"
+rename_index_to include [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to include [pg] ALTER INDEX "old" RENAME TO "new"
+add_index nulls_not_distinct [lite] ERR nulls_not_distinct is not supported on Sqlite
+add_index nulls_not_distinct [pg] CREATE UNIQUE INDEX "ix_a" ON "posts" ("a", "b") NULLS NOT DISTINCT
+remove_index nulls_not_distinct [lite] DROP INDEX "ix_a"
+remove_index nulls_not_distinct [pg] DROP INDEX "ix_a"
+create_index if_not_exists nulls_not_distinct [lite] ERR nulls_not_distinct is not supported on Sqlite
+create_index if_not_exists nulls_not_distinct [pg] CREATE UNIQUE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b") NULLS NOT DISTINCT
+rename_index nulls_not_distinct [lite] ERR nulls_not_distinct is not supported on Sqlite
+rename_index nulls_not_distinct [pg] ALTER INDEX "old" RENAME TO "ix_a"
+rename_index_to nulls_not_distinct [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to nulls_not_distinct [pg] ALTER INDEX "old" RENAME TO "new"
+add_index blank_comment [lite] CREATE INDEX "ix_a" ON "posts" ("a", "b")
+add_index blank_comment [pg] CREATE INDEX "ix_a" ON "posts" ("a", "b") ; COMMENT ON INDEX "ix_a" IS NULL
+remove_index blank_comment [lite] DROP INDEX "ix_a"
+remove_index blank_comment [pg] DROP INDEX "ix_a"
+create_index if_not_exists blank_comment [lite] CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b")
+create_index if_not_exists blank_comment [pg] CREATE INDEX IF NOT EXISTS "ix_a" ON "posts" ("a", "b") ; COMMENT ON INDEX "ix_a" IS NULL
+rename_index blank_comment [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "posts" ("a", "b")
+rename_index blank_comment [pg] ALTER INDEX "old" RENAME TO "ix_a"
+rename_index_to blank_comment [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to blank_comment [pg] ALTER INDEX "old" RENAME TO "new"
+add_index concurrently_schema [lite] CREATE INDEX "ix_a" ON "s"."posts" ("a", "b")
+add_index concurrently_schema [pg] CREATE INDEX CONCURRENTLY "ix_a" ON "s"."posts" ("a", "b")
+remove_index concurrently_schema [lite] DROP INDEX "s"."ix_a"
+remove_index concurrently_schema [pg] DROP INDEX CONCURRENTLY "s"."ix_a"
+create_index if_not_exists concurrently_schema [lite] CREATE INDEX IF NOT EXISTS "ix_a" ON "s"."posts" ("a", "b")
+create_index if_not_exists concurrently_schema [pg] CREATE INDEX CONCURRENTLY IF NOT EXISTS "ix_a" ON "s"."posts" ("a", "b")
+rename_index concurrently_schema [lite] DROP INDEX "old" ; CREATE INDEX "ix_a" ON "s"."posts" ("a", "b")
+rename_index concurrently_schema [pg] ALTER INDEX "s"."old" RENAME TO "ix_a"
+rename_index_to concurrently_schema [lite] ERR rename_index of a table the migrations did not make is not supported on Sqlite
+rename_index_to concurrently_schema [pg] ALTER INDEX "s"."old" RENAME TO "new"
+rebuild [lite] CREATE TABLE "tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; INSERT INTO "tags__new" ("tag") SELECT "tag" FROM "tags" ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
+rebuild [pg] CREATE TABLE "tags__new" ( "tag" text NOT NULL, PRIMARY KEY ("tag") ) ; INSERT INTO "tags__new" ("tag") SELECT "tag" FROM "tags" ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
+rebuild no copy [lite] CREATE TABLE "tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags"
+rebuild no copy [pg] CREATE TABLE "tags__new" ( "tag" text NOT NULL, PRIMARY KEY ("tag") ) ; DROP TABLE "tags" ; ALTER TABLE "tags__new" RENAME TO "tags"
+rebuild schema [lite] CREATE TABLE "s"."tags__new" ("tag" text NOT NULL, PRIMARY KEY ("tag")) ; INSERT INTO "s"."tags__new" ("tag") SELECT "tag" FROM "s"."tags" ; DROP TABLE "s"."tags" ; ALTER TABLE "s"."tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
+rebuild schema [pg] CREATE TABLE "s"."tags__new" ( "tag" text NOT NULL, PRIMARY KEY ("tag") ) ; INSERT INTO "s"."tags__new" ("tag") SELECT "tag" FROM "s"."tags" ; DROP TABLE "s"."tags" ; ALTER TABLE "s"."tags__new" RENAME TO "tags" ; CREATE INDEX "ix_a" ON "tags" ("tag")
+add_fk valid [lite] ERR add_foreign_key without a rebuild is not supported on Sqlite
+add_fk valid [pg] ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT
+remove_fk valid [lite] ERR remove_foreign_key without a rebuild is not supported on Sqlite
+remove_fk valid [pg] ALTER TABLE "posts" DROP CONSTRAINT "fk_a"
+validate_fk valid [lite] (none)
+validate_fk valid [pg] ALTER TABLE "posts" VALIDATE CONSTRAINT "fk_a"
+add_fk not_valid [lite] ERR add_foreign_key without a rebuild is not supported on Sqlite
+add_fk not_valid [pg] ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT NOT VALID
+remove_fk not_valid [lite] ERR remove_foreign_key without a rebuild is not supported on Sqlite
+remove_fk not_valid [pg] ALTER TABLE "posts" DROP CONSTRAINT "fk_a"
+validate_fk not_valid [lite] (none)
+validate_fk not_valid [pg] ALTER TABLE "posts" VALIDATE CONSTRAINT "fk_a"
+add_fk deferred [lite] ERR add_foreign_key without a rebuild is not supported on Sqlite
+add_fk deferred [pg] ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY DEFERRED
+remove_fk deferred [lite] ERR remove_foreign_key without a rebuild is not supported on Sqlite
+remove_fk deferred [pg] ALTER TABLE "posts" DROP CONSTRAINT "fk_a"
+validate_fk deferred [lite] (none)
+validate_fk deferred [pg] ALTER TABLE "posts" VALIDATE CONSTRAINT "fk_a"
+add_fk immediate [lite] ERR add_foreign_key without a rebuild is not supported on Sqlite
+add_fk immediate [pg] ALTER TABLE "posts" ADD CONSTRAINT "fk_a" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE RESTRICT DEFERRABLE INITIALLY IMMEDIATE
+remove_fk immediate [lite] ERR remove_foreign_key without a rebuild is not supported on Sqlite
+remove_fk immediate [pg] ALTER TABLE "posts" DROP CONSTRAINT "fk_a"
+validate_fk immediate [lite] (none)
+validate_fk immediate [pg] ALTER TABLE "posts" VALIDATE CONSTRAINT "fk_a"
+validate_constraint [lite] (none)
+validate_constraint [pg] ALTER TABLE "s"."t" VALIDATE CONSTRAINT "c"
+add_check validate=true [lite] ERR add_check without a rebuild is not supported on Sqlite
+add_check validate=true [pg] ALTER TABLE "s"."t" ADD CONSTRAINT "ck" CHECK (a > 0)
+add_check validate=false [lite] ERR add_check without a rebuild is not supported on Sqlite
+add_check validate=false [pg] ALTER TABLE "s"."t" ADD CONSTRAINT "ck" CHECK (a > 0) NOT VALID
+remove_check [lite] ERR remove_check without a rebuild is not supported on Sqlite
+remove_check [pg] ALTER TABLE "s"."t" DROP CONSTRAINT "ck"
+validate_check [lite] ERR validate_check is not supported on Sqlite
+validate_check [pg] ALTER TABLE "s"."t" VALIDATE CONSTRAINT "ck"
+add_unique plain [lite] ERR unique constraints is not supported on Sqlite
+add_unique plain [pg] ALTER TABLE "s"."posts" ADD CONSTRAINT "uq" UNIQUE ("a", "b")
+remove_unique plain [lite] ERR unique constraints is not supported on Sqlite
+remove_unique plain [pg] ALTER TABLE "s"."posts" DROP CONSTRAINT "uq"
+add_unique nulls_not_distinct [lite] ERR unique constraints is not supported on Sqlite
+add_unique nulls_not_distinct [pg] ALTER TABLE "s"."posts" ADD CONSTRAINT "uq" UNIQUE NULLS NOT DISTINCT ("a", "b") DEFERRABLE INITIALLY IMMEDIATE
+remove_unique nulls_not_distinct [lite] ERR unique constraints is not supported on Sqlite
+remove_unique nulls_not_distinct [pg] ALTER TABLE "s"."posts" DROP CONSTRAINT "uq"
+add_unique using_index [lite] ERR unique constraints is not supported on Sqlite
+add_unique using_index [pg] ALTER TABLE "s"."posts" ADD CONSTRAINT "uq" UNIQUE USING INDEX "ix" DEFERRABLE INITIALLY DEFERRED
+remove_unique using_index [lite] ERR unique constraints is not supported on Sqlite
+remove_unique using_index [pg] ALTER TABLE "s"."posts" DROP CONSTRAINT "uq"
+add_exclusion plain [lite] ERR exclusion constraints is not supported on Sqlite
+add_exclusion plain [pg] ALTER TABLE "posts" ADD CONSTRAINT "ex" EXCLUDE (a WITH =)
+remove_exclusion plain [lite] ERR exclusion constraints is not supported on Sqlite
+remove_exclusion plain [pg] ALTER TABLE "posts" DROP CONSTRAINT "ex"
+add_exclusion full [lite] ERR exclusion constraints is not supported on Sqlite
+add_exclusion full [pg] ALTER TABLE "posts" ADD CONSTRAINT "ex" EXCLUDE USING gist (a WITH =) WHERE (b > 1) DEFERRABLE INITIALLY DEFERRED
+remove_exclusion full [lite] ERR exclusion constraints is not supported on Sqlite
+remove_exclusion full [pg] ALTER TABLE "posts" DROP CONSTRAINT "ex"
+add_exclusion immediate [lite] ERR exclusion constraints is not supported on Sqlite
+add_exclusion immediate [pg] ALTER TABLE "posts" ADD CONSTRAINT "ex" EXCLUDE (a WITH =) DEFERRABLE INITIALLY IMMEDIATE
+remove_exclusion immediate [lite] ERR exclusion constraints is not supported on Sqlite
+remove_exclusion immediate [pg] ALTER TABLE "posts" DROP CONSTRAINT "ex"
+rename_constraint [lite] ERR rename_constraint is not supported on Sqlite
+rename_constraint [pg] ALTER TABLE "s"."t" RENAME CONSTRAINT "a" TO "b"
+change_column full [lite] ERR change_column without a rebuild is not supported on Sqlite
+change_column full [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "c" TYPE integer COLLATE "C" USING c::int ; ALTER TABLE "s"."t" ALTER COLUMN "c" DROP NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "c" SET DEFAULT 5 ; COMMENT ON COLUMN "s"."t"."c" IS 'changed'
+change_column plain [lite] ERR change_column without a rebuild is not supported on Sqlite
+change_column plain [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "c" TYPE text ; ALTER TABLE "s"."t" ALTER COLUMN "c" SET NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT
+change_column precision [lite] ERR change_column without a rebuild is not supported on Sqlite
+change_column precision [pg] ALTER TABLE "s"."t" ALTER COLUMN "ts" DROP DEFAULT ; ALTER TABLE "s"."t" ALTER COLUMN "ts" TYPE timestamp(3) with time zone ; ALTER TABLE "s"."t" ALTER COLUMN "ts" SET NOT NULL ; ALTER TABLE "s"."t" ALTER COLUMN "ts" DROP DEFAULT
+change_null true [lite] ERR change_null without a rebuild is not supported on Sqlite
+change_null true [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP NOT NULL
+change_null false [lite] ERR change_null without a rebuild is not supported on Sqlite
+change_null false [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" SET NOT NULL
+change_default None [lite] ERR change_default without a rebuild is not supported on Sqlite
+change_default None [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" DROP DEFAULT
+change_default Some(Value(Text("x"))) [lite] ERR change_default without a rebuild is not supported on Sqlite
+change_default Some(Value(Text("x"))) [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" SET DEFAULT 'x'
+change_default Some(Sql("now()")) [lite] ERR change_default without a rebuild is not supported on Sqlite
+change_default Some(Sql("now()")) [pg] ALTER TABLE "s"."t" ALTER COLUMN "c" SET DEFAULT (now())
+backfill [lite] UPDATE "s"."t" SET "c" = 'v''v' WHERE "c" IS NULL
+backfill [pg] UPDATE "s"."t" SET "c" = 'v''v' WHERE "c" IS NULL
+backfill unencodable [lite] ERR configuration: bad
+backfill unencodable [pg] ERR configuration: bad
+remove_column skip=false [lite] ALTER TABLE "s"."t" DROP COLUMN "c"
+remove_column skip=false [pg] ALTER TABLE "s"."t" DROP COLUMN "c"
+remove_column skip=true [lite] ALTER TABLE "s"."t" DROP COLUMN IF EXISTS "c"
+remove_column skip=true [pg] ALTER TABLE "s"."t" DROP COLUMN IF EXISTS "c"
+rename_column [lite] ALTER TABLE "s"."t" RENAME COLUMN "a" TO "b"
+rename_column [pg] ALTER TABLE "s"."t" RENAME COLUMN "a" TO "b"
+table_comment Some("it's") [lite] ERR change_table_comment is not supported on Sqlite
+table_comment Some("it's") [pg] COMMENT ON TABLE "s"."t" IS 'it''s'
+column_comment Some("it's") [lite] ERR change_column_comment is not supported on Sqlite
+column_comment Some("it's") [pg] COMMENT ON COLUMN "s"."t"."c" IS 'it''s'
+table_comment Some(" ") [lite] ERR change_table_comment is not supported on Sqlite
+table_comment Some(" ") [pg] COMMENT ON TABLE "s"."t" IS NULL
+column_comment Some(" ") [lite] ERR change_column_comment is not supported on Sqlite
+column_comment Some(" ") [pg] COMMENT ON COLUMN "s"."t"."c" IS NULL
+table_comment None [lite] ERR change_table_comment is not supported on Sqlite
+table_comment None [pg] COMMENT ON TABLE "s"."t" IS NULL
+column_comment None [lite] ERR change_column_comment is not supported on Sqlite
+column_comment None [pg] COMMENT ON COLUMN "s"."t"."c" IS NULL
+bulk columns [lite] ERR change_null without a rebuild is not supported on Sqlite
+bulk columns [pg] ALTER TABLE "s"."t" ADD COLUMN "a" integer NOT NULL, ADD COLUMN "b" text NOT NULL, DROP COLUMN "z", ALTER COLUMN "c" DROP NOT NULL, ALTER COLUMN "c" DROP DEFAULT
+bulk with_comment [lite] ALTER TABLE "s"."t" ADD "k" text NOT NULL ; ALTER TABLE "s"."t" ADD "e" integer NOT NULL
+bulk with_comment [pg] ALTER TABLE "s"."t" ADD COLUMN "k" text NOT NULL, ADD COLUMN "e" integer NOT NULL ; COMMENT ON COLUMN "s"."t"."k" IS 'kk'
+bulk mixed [lite] ALTER TABLE "s"."t" ADD "a" integer NOT NULL ; ALTER TABLE "s"."t" RENAME COLUMN "a" TO "b" ; ALTER TABLE "s"."t" ADD "c" integer NOT NULL ; CREATE INDEX "ix_a" ON "posts" ("a", "b")
+bulk mixed [pg] ALTER TABLE "s"."t" ADD COLUMN "a" integer NOT NULL ; ALTER TABLE "s"."t" RENAME COLUMN "a" TO "b" ; ALTER TABLE "s"."t" ADD COLUMN "c" integer NOT NULL ; CREATE INDEX "ix_a" ON "posts" ("a", "b")
+bulk empty [lite] (none)
+bulk empty [pg] (none)
+create_enum [lite] (none)
+create_enum [pg] DO $$
+BEGIN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_type t
+      JOIN pg_namespace n ON t.typnamespace = n.oid
+      WHERE t.typname = 'mood'
+        AND n.nspname = 's'
+    ) THEN
+        CREATE TYPE "s"."mood" AS ENUM ('a', 'b''c');
+    END IF;
+END
+$$;
+drop_enum [lite] (none)
+drop_enum [pg] DROP TYPE IF EXISTS "mood"
+drop_enum plain [lite] (none)
+drop_enum plain [pg] DROP TYPE "mood"
+add_enum_value [lite] (none)
+add_enum_value [pg] ALTER TYPE "mood" ADD VALUE 'v''v'
+rename_enum [lite] (none)
+rename_enum [pg] ALTER TYPE "s"."a" RENAME TO "b"
+rename_enum bare [lite] (none)
+rename_enum bare [pg] ALTER TYPE "a" RENAME TO "b"
+rename_enum_value [lite] (none)
+rename_enum_value [pg] ALTER TYPE "mood" RENAME VALUE 'a' TO 'b'
+create_type [lite] ERR create_type is not supported on Sqlite
+create_type [pg] CREATE TYPE "s"."pair" AS ("x" integer, "y" text[])
+drop_type [lite] ERR drop_type is not supported on Sqlite
+drop_type [pg] DROP TYPE "s"."pair"
+create_domain [lite] ERR create_domain is not supported on Sqlite
+create_domain [pg] CREATE DOMAIN "s"."dom" AS varchar(4)
+drop_domain [lite] ERR drop_domain is not supported on Sqlite
+drop_domain [pg] DROP DOMAIN "s"."dom"
+create_virtual_table [lite] CREATE VIRTUAL TABLE "v" USING fts5(a, b)
+create_virtual_table [pg] ERR create_virtual_table is not supported on Postgres
+drop_virtual_table [lite] DROP TABLE "v"
+drop_virtual_table [pg] ERR drop_virtual_table is not supported on Postgres
+enable_extension [lite] ERR enable_extension is not supported on Sqlite
+enable_extension [pg] CREATE EXTENSION IF NOT EXISTS "hstore"
+enable_extension schema [lite] ERR enable_extension is not supported on Sqlite
+enable_extension schema [pg] CREATE EXTENSION IF NOT EXISTS "hstore" SCHEMA "s"
+disable_extension [lite] ERR disable_extension is not supported on Sqlite
+disable_extension [pg] DROP EXTENSION IF EXISTS "hstore" CASCADE
+disable_extension plain [lite] ERR disable_extension is not supported on Sqlite
+disable_extension plain [pg] DROP EXTENSION IF EXISTS "hstore"
+create_schema [lite] ERR create_schema is not supported on Sqlite
+create_schema [pg] DROP SCHEMA IF EXISTS "s" CASCADE ; CREATE SCHEMA IF NOT EXISTS "s"
+create_schema plain [lite] ERR create_schema is not supported on Sqlite
+create_schema plain [pg] CREATE SCHEMA "s"
+drop_schema [lite] ERR drop_schema is not supported on Sqlite
+drop_schema [pg] DROP SCHEMA IF EXISTS "s" CASCADE
+drop_schema plain [lite] ERR drop_schema is not supported on Sqlite
+drop_schema plain [pg] DROP SCHEMA "s" CASCADE
+rename_schema [lite] ERR rename_schema is not supported on Sqlite
+rename_schema [pg] ALTER SCHEMA "a" RENAME TO "b"
+create_view [lite] CREATE VIEW "v" AS SELECT 1
+create_view [pg] CREATE VIEW "v" AS SELECT 1
+drop_view [lite] DROP VIEW "v"
+drop_view [pg] DROP VIEW "v"
+execute [lite] VACUUM
+execute [pg] VACUUM

@@ -1,0 +1,32 @@
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_order_unjoined.rs:5:36
+  |
+5 |     let _ = Post::query().order_by(User::email);
+  |                           -------- ^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+  = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
+            `()` implements `loco_orm::expr::IntoOrder<S, ()>`
+            `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
+            `(O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I2, I3, I4, I5, I6, I7, I8)>`
+            `(O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I3, I4, I5, I6, I7, I8)>`
+            `(O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I4, I5, I6, I7, I8)>`
+            `(O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I5, I6, I7, I8)>`
+            `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
+            `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
+            `Sort<T, K>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
+  = note: required for `user::email` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Query::<M, S, L>::order_by`
+ --> src/query.rs
+  |
+  |     pub fn order_by<O, I>(mut self, order: O) -> Self
+  |            -------- required by a bound in this associated function
+  |     where
+  |         O: IntoOrder<S, I>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order_by`

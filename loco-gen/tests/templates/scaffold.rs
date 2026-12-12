@@ -639,3 +639,150 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
         "the backend DTO should still be generated:\n{dto}"
     );
 }
+
+fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+
+    let component = Component::Scaffold {
+        name: "post".to_string(),
+        with_tz: true,
+        fields: fields
+            .iter()
+            .map(|(name, spec)| ((*name).to_string(), (*spec).to_string()))
+            .collect(),
+        frontend: false,
+        auth: true,
+    };
+
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("src/dtos/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/app.rs", APP_ROUTS)
+        .create()
+        .unwrap();
+
+    let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    generate(
+        &rrgen,
+        component,
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+
+    let src = tree_fs.root.join("src");
+    (
+        fs::read_to_string(src.join("dtos").join("posts.rs")).expect("dto file missing"),
+        fs::read_to_string(src.join("controllers").join("posts.rs"))
+            .expect("controller file missing"),
+    )
+}
+
+/// `scaffold posts title:string! slug:string^ category:references`: the
+/// column DSL becomes validation. A required string must not be blank, a
+/// unique column gets `Rules::unique` (`unique_except` on update, with the
+/// path id), and a reference gets `Rules::exists`.
+#[test]
+fn scaffold_generates_validation_from_the_column_dsl() {
+    let (dto, controller) = scaffold_backend(&[
+        ("title", "string!"),
+        ("slug", "string^"),
+        ("category", "references"),
+    ]);
+
+    // Both `Create` and `Update` derive `Validate`, with the blank rule on
+    // the two required strings.
+    assert_eq!(
+        dto.matches("#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]")
+            .count(),
+        2,
+        "{dto}"
+    );
+    assert_eq!(
+        dto.matches("#[validate(custom(function = \"loco_rs::validation::not_blank\"))]")
+            .count(),
+        4,
+        "{dto}"
+    );
+
+    // Create: database rules behind `ValidWith`.
+    assert!(dto.contains("impl ValidateWith for CreatePost {"), "{dto}");
+    assert!(
+        dto.contains("rules.unique(\"slug\", Column::Slug, self.slug.as_str()).await?;"),
+        "{dto}"
+    );
+    assert!(
+        dto.contains(
+            ".exists(\"category_id\", crate::models::_entities::categories::Column::Id, \
+             self.category_id)"
+        ),
+        "{dto}"
+    );
+    assert!(
+        controller.contains("ValidWith(Json(params)): ValidWith<Json<CreatePost>>,"),
+        "{controller}"
+    );
+
+    // Update: the row must not collide with itself, which needs the path id.
+    assert!(
+        dto.contains("pub async fn validate_for(&self, db: &DatabaseConnection, id: i64)"),
+        "{dto}"
+    );
+    assert!(
+        dto.contains(".unique_except(\"slug\", Column::Slug, self.slug.as_str(), Column::Id, id)"),
+        "{dto}"
+    );
+    assert!(!dto.contains("impl ValidateWith for UpdatePost"), "{dto}");
+    assert!(
+        controller.contains("Valid(Json(params)): Valid<Json<UpdatePost>>,"),
+        "{controller}"
+    );
+    assert!(
+        controller.contains("params.validate_for(&ctx.db, id).await?;"),
+        "{controller}"
+    );
+}
+
+/// With a reference and no unique column there is nothing that needs the
+/// path id, so `Update` takes the same `ValidWith` route as `Create`. A
+/// nullable reference is only checked when it is set.
+#[test]
+fn scaffold_reference_only_uses_valid_with_for_update() {
+    let (dto, controller) = scaffold_backend(&[("title", "string"), ("category", "references?")]);
+
+    assert!(
+        !dto.contains("#[validate("),
+        "a nullable string may be blank: {dto}"
+    );
+    assert!(dto.contains("impl ValidateWith for CreatePost {"), "{dto}");
+    assert!(dto.contains("impl ValidateWith for UpdatePost {"), "{dto}");
+    assert!(!dto.contains("validate_for"), "{dto}");
+    assert!(
+        dto.contains("if let Some(value) = self.category_id {"),
+        "{dto}"
+    );
+    assert!(
+        controller.contains("ValidWith(Json(params)): ValidWith<Json<UpdatePost>>,"),
+        "{controller}"
+    );
+}
+
+/// No rule can be inferred: plain `Valid`, and no database imports.
+#[test]
+fn scaffold_without_db_rules_uses_valid() {
+    let (dto, controller) = scaffold_backend(&[("views", "int")]);
+
+    assert!(!dto.contains("ValidateWith"), "{dto}");
+    assert!(!dto.contains("Rules"), "{dto}");
+    assert!(
+        controller.contains("Valid(Json(params)): Valid<Json<CreatePost>>,"),
+        "{controller}"
+    );
+    assert!(!controller.contains("ValidWith"), "{controller}");
+}

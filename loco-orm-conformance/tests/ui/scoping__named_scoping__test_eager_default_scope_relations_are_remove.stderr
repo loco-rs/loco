@@ -1,0 +1,5 @@
+error: `default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.join(..)` (a scope that joins, D1337)
+ --> tests/ui/scoping__named_scoping__test_eager_default_scope_relations_are_remove.rs:7:42
+  |
+7 | #[model(table = "posts", default_scope = Klass::filter(Klass::id.eq(Id::new(1))))]
+  |                                          ^^^^^

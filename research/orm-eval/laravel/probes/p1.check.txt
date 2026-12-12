@@ -1,0 +1,17 @@
+warning: unused import: `DecimalInternals`
+   |
+13 | use crate::numeric::{Decimal, DecimalInternals as _};
+   |                               ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `HeadConfigInternals`
+   |
+50 | pub(crate) use laravel_http::head::{AssertableHeadInternals, HeadConfigInternals};
+   |                                                              ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+    Checking laravel-bench v0.1.0 (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/laravel)
+probes/p1.rs:12:53: error[E0277]: a `i64` column can't be compared with `&str`: expected a value of the column's type
+error: could not compile `laravel-bench` (example "p1") due to 1 previous error

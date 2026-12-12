@@ -1,0 +1,24 @@
+error[E0599]: no associated function or constant named `new` found for struct `PrintedBook` in the current scope
+  --> tests/ui/mig_view__test_insert_record.rs:13:26
+   |
+ 7 | pub struct PrintedBook {
+   | ---------------------- associated function or constant `new` not found for this struct
+...
+13 |     let _ = PrintedBook::new().name("Rails in Action");
+   |                          ^^^ associated function or constant not found in `PrintedBook`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `new`, perhaps you need to implement one of them:
+           candidate #1: `crypto_common::KeyInit`
+           candidate #2: `crypto_common::KeyInit`
+           candidate #3: `crypto_common::KeyIvInit`
+           candidate #4: `crypto_common::KeyIvInit`
+           candidate #5: `crypto_common::TryKeyInit`
+           candidate #6: `digest::block_api::VariableOutputCore`
+           candidate #7: `digest::digest::Digest`
+           candidate #8: `futures_intrusive::buffer::ring_buffer::RingBuf`
+           candidate #9: `parking_lot_core::thread_parker::ThreadParkerT`
+           candidate #10: `rand::distr::uniform::UniformSampler`
+           candidate #11: `typenum::marker_traits::Bit`
+help: there is a method `ne` with a similar name, but with different arguments
+  --> $RUST/core/src/cmp.rs

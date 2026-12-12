@@ -1,0 +1,43 @@
+{
+  "set": "author_favorites",
+  "model_class": "AuthorFavorite",
+  "table": "author_favorites",
+  "labels": {
+    "david_mary": 1
+  },
+  "tables": [
+    {
+      "table": "author_favorites",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "favorite_author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "author_id": 1,
+          "favorite_author_id": 2
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

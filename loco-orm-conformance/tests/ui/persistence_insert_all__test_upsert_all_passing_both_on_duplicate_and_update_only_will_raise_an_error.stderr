@@ -1,0 +1,19 @@
+error[E0599]: the method `set` exists for struct `UpsertOn<loco_orm_conformance::ar::as_::Book, Copying, Single>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence_insert_all__test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error.rs:13:10
+   |
+10 |       let _ = Book::upsert(Book::new().author_id(7).name("Perelandra").isbn("1974522598"))
+   |  _____________-
+11 | |         .on_conflict(Book::id)
+12 | |         .update(Book::name)
+13 | |         .set(Book::name, "x")
+   | |         -^^^ method cannot be called due to unsatisfied trait bounds
+   | |_________|
+   |
+   |
+  ::: $WORKSPACE/loco-orm/src/upsert.rs
+   |
+   |   pub struct Copying(());
+   |   ------------------ doesn't satisfy `Copying: loco_orm::upsert::CanSet`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Copying: loco_orm::upsert::CanSet`

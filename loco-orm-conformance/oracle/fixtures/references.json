@@ -1,0 +1,71 @@
+{
+  "set": "references",
+  "model_class": "Reference",
+  "table": "references",
+  "labels": {
+    "david_unicyclist": 3,
+    "michael_magician": 1,
+    "michael_unicyclist": 2
+  },
+  "tables": [
+    {
+      "table": "references",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "person_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "job_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "favorite",
+          "sql_type": "boolean",
+          "null": true
+        },
+        {
+          "name": "lock_version",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "person_id": 1,
+          "job_id": 3,
+          "favorite": false,
+          "lock_version": 0
+        },
+        {
+          "id": 2,
+          "person_id": 1,
+          "job_id": 1,
+          "favorite": true,
+          "lock_version": 0
+        },
+        {
+          "id": 3,
+          "person_id": 2,
+          "job_id": 1,
+          "favorite": false,
+          "lock_version": 0
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

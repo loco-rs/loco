@@ -1,13 +1,13 @@
 //! # Redis Cache Driver
 //!
 //! This module implements a cache driver using Redis.
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
 use async_trait::async_trait;
 use bb8::Pool;
 use bb8_redis::{
     bb8,
-    redis::{cmd, AsyncCommands},
+    redis::{cmd, AsyncCommands, RedisError, Script},
     RedisConnectionManager,
 };
 
@@ -32,6 +32,63 @@ pub async fn new(config: &RedisCacheConfig) -> CacheResult<crate::cache::Cache> 
         .await?;
 
     Ok(crate::cache::Cache::new(Redis::from(pool)))
+}
+
+/// `INCRBY`, and a TTL only when this call created the key. Redis runs a
+/// script as one step, so no other command can land between the two.
+/// `KEYS[1]` the counter, `ARGV[1]` the delta, `ARGV[2]` the TTL in
+/// milliseconds or an empty string for none.
+const INCREMENT: &str = r"
+local created = redis.call('EXISTS', KEYS[1]) == 0
+local value = redis.call('INCRBY', KEYS[1], ARGV[1])
+if created and ARGV[2] ~= '' then
+  redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return value
+";
+
+/// Compare-and-delete: remove the lock only while it still holds our token.
+/// `KEYS[1]` the lock, `ARGV[1]` the token.
+const UNLOCK: &str = r"
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+";
+
+/// Compare-and-expire: a new TTL only while the lock still holds our token.
+/// `KEYS[1]` the lock, `ARGV[1]` the token, `ARGV[2]` the TTL in
+/// milliseconds.
+const EXTEND: &str = r"
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return 0
+";
+
+// Built once: a `Script` hashes its source on construction, and the `EVALSHA`
+// it sends is the same for every call.
+static INCREMENT_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(INCREMENT));
+static UNLOCK_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(UNLOCK));
+static EXTEND_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(EXTEND));
+
+/// A TTL as the whole milliseconds `PX`/`PEXPIRE` take; at least 1, because
+/// Redis rejects 0.
+fn millis(ttl: Duration) -> u64 {
+    u64::try_from(ttl.as_millis()).unwrap_or(u64::MAX).max(1)
+}
+
+/// `INCRBY` on a value that is not an integer, or past the `i64` range.
+fn increment_error(key: &str, err: RedisError) -> CacheError {
+    let message = err.to_string();
+    if message.contains("not an integer")
+        || message.contains("would overflow")
+        || message.contains("WRONGTYPE")
+    {
+        CacheError::NotAnInteger(key.to_string())
+    } else {
+        CacheError::Redis(err)
+    }
 }
 
 /// Represents the Redis cache driver.
@@ -142,6 +199,72 @@ impl CacheDriver for Redis {
         let mut conn = self.pool.get().await?;
         cmd("FLUSHDB").query_async::<()>(&mut *conn).await?;
         Ok(())
+    }
+
+    /// Atomic: one Lua script (`INCREMENT`), which Redis runs as a single
+    /// step. Expiry is kept by the Redis server, so it does not follow
+    /// `ctx.clock.travel`.
+    async fn increment(
+        &self,
+        key: &str,
+        delta: i64,
+        ttl_on_create: Option<Duration>,
+    ) -> CacheResult<i64> {
+        let mut conn = self.pool.get().await?;
+        let ttl = ttl_on_create.map_or_else(String::new, |ttl| millis(ttl).to_string());
+        INCREMENT_SCRIPT
+            .key(key)
+            .arg(delta)
+            .arg(ttl)
+            .invoke_async::<i64>(&mut *conn)
+            .await
+            .map_err(|err| increment_error(key, err))
+    }
+
+    /// Atomic on one Redis node: `SET key token NX PX ttl` sets the key only
+    /// if it is absent, with its expiry, in one command.
+    ///
+    /// This is not Redlock. With replication, a failover can promote a
+    /// replica that never saw the `SET`, and a second holder gets in. Use the
+    /// lock to avoid duplicate work, and keep a database constraint for
+    /// anything that must not happen twice.
+    async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let mut conn = self.pool.get().await?;
+        let set: Option<String> = cmd("SET")
+            .arg(key)
+            .arg(token)
+            .arg("NX")
+            .arg("PX")
+            .arg(millis(ttl))
+            .query_async(&mut *conn)
+            .await?;
+        Ok(set.is_some())
+    }
+
+    /// Atomic: the Lua script `EXTEND` compares the token and sets the new
+    /// expiry in one step.
+    async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let mut conn = self.pool.get().await?;
+        let extended = EXTEND_SCRIPT
+            .key(key)
+            .arg(token)
+            .arg(millis(ttl))
+            .invoke_async::<i64>(&mut *conn)
+            .await?;
+        Ok(extended == 1)
+    }
+
+    /// Atomic: the Lua script `UNLOCK` compares the token and deletes in
+    /// one step, so a release that arrives after the TTL can never delete
+    /// the lock of whoever took over.
+    async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
+        let mut conn = self.pool.get().await?;
+        let deleted = UNLOCK_SCRIPT
+            .key(key)
+            .arg(token)
+            .invoke_async::<i64>(&mut *conn)
+            .await?;
+        Ok(deleted == 1)
     }
 }
 
@@ -298,5 +421,23 @@ mod tests {
             .contains_key("expiring_key")
             .await
             .expect("Failed to check if key exists after expiry"));
+    }
+
+    mod contract {
+        use testcontainers::{ContainerAsync, GenericImage};
+
+        use crate::cache::{drivers::contract, Cache};
+        use crate::tests_cfg::redis::setup_redis_container;
+
+        async fn setup() -> (Cache, ContainerAsync<GenericImage>) {
+            let (uri, container) = setup_redis_container().await;
+            let config = crate::config::RedisCacheConfig { uri, max_size: 10 };
+            let cache = super::super::new(&config)
+                .await
+                .expect("Failed to create Redis driver");
+            (cache, container)
+        }
+
+        contract::cache_contract!(setup());
     }
 }

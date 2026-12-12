@@ -22,55 +22,84 @@ personal overrides go, not in the committed file.
 
 ## Your own settings
 
-Anything the framework does not define goes under the free-form `settings:` key.
-Read it typed with `ctx.config.settings::<T>()`; the raw block is
-`ctx.config.settings` (an `Option<serde_json::Value>`), which you should not
-need to touch.
+Anything the framework does not define goes under the free-form `settings:` key,
+read as **one typed struct**, parsed **once**, validated **at boot**.
 
-`config/development.yaml`:
+`config/development.yaml` (and the same keys in `test.yaml` and `production.yaml`):
 
 ```yaml
 settings:
-  base_url: http://localhost:5150
-  link_ttl_days: 30
+  support_email: '<%= get_env(name="SUPPORT_EMAIL", default="support@example.com") %>'
+  trial_days: 14
 ```
-
-`config/production.yaml`:
-
-```yaml
-settings:
-  base_url: https://sho.rt
-  link_ttl_days: 365
-```
-
-Do not read that `Value` field-by-field at each use site. Declare a typed struct
-once and deserialize:
 
 ```rust
-// src/data/settings.rs  (or src/models/settings.rs — anywhere in the app crate)
+// src/settings.rs — `loco new` ships this file with `support_email`
 #[derive(Debug, Clone, Deserialize)]
-pub struct Settings {
-    pub base_url: String,
-    #[serde(default = "default_ttl_days")]
-    pub link_ttl_days: u32,
+pub struct AppSettings {
+    pub support_email: String,
+    #[serde(default = "default_trial_days")]
+    pub trial_days: u32,
 }
 
-const fn default_ttl_days() -> u32 { 30 }
+const fn default_trial_days() -> u32 { 14 }
+```
 
-impl Settings {
-    /// # Errors
-    /// When `settings:` does not match the schema.
-    pub fn from_context(ctx: &AppContext) -> Result<Self> {
-        ctx.config.settings::<Self>()
-    }
+Validate it in `Hooks::after_context`, so a typo fails `cargo loco start`
+instead of the first request that reads it (the starter already does this):
+
+```rust
+async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    ctx.settings::<AppSettings>()?;   // error names the type and the bad field
+    Ok(ctx)
 }
 ```
 
-`Config::settings::<T>()` deserializes the block into `T`. A missing
-`settings:` block is treated as an empty map, so it fails only if `T` has a
-required field; give every field a `#[serde(default)]` and an absent block is
-fine. Now a missing or misspelled key is one clear error at the point of use,
-rather than a `None` that silently degrades three layers down.
+Then read it where you need it — every read after the first is an `Arc` clone:
+
+```rust
+// a handler
+async fn show(Settings(settings): Settings<AppSettings>) -> Result<Response> {
+    format::text(&settings.support_email)
+}
+
+// a mailer, worker, task, or model method holding `&AppContext`
+let settings = ctx.settings::<AppSettings>()?;
+```
+
+`Settings<T>` and `ctx.settings::<T>()` share one cache, keyed by `T`. A missing
+`settings:` block reads as an empty map, so it fails only if `T` has a required
+field.
+
+`ctx.config.settings::<T>()` still works, but it re-deserializes the whole block
+on every call. In a handler it is a smell — use `Settings<T>`.
+
+A handler whose only extractors are `Settings`, `Service` or `Db` gives
+`#[debug_handler]` no `State` to infer the state type from; write
+`#[debug_handler(state = AppContext)]`.
+
+## Services: `Service<T>`
+
+Something built once at boot and shared by handlers (an API client, a pricing
+engine) goes in `ctx.shared_store`, registered in `after_context` and read with
+`Service<T>`:
+
+```rust
+async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    ctx.settings::<AppSettings>()?;
+    ctx.shared_store.insert(Arc::new(Pricing::new(&ctx)?));
+    Ok(ctx)
+}
+
+async fn quote(
+    Db(db): Db,                                     // = State<DatabaseConnection>
+    Service(pricing): Service<Arc<Pricing>>,
+) -> Result<Response> { /* ... */ }
+```
+
+Register an `Arc<Svc>`: the extractor clones the value per request. A service
+that was never registered is a 500 whose log line names the missing type. The
+old `SharedStore<T>` extractor is deprecated in favour of `Service<T>`.
 
 ## Secrets
 
@@ -89,7 +118,8 @@ settings:
 The template function is evaluated when config loads. Your code still just reads
 `ctx.config`, so there is exactly one place that knows a value came from the
 environment. `get_env` without a `default` fails loudly at boot if the variable
-is unset — which is what you want for a required secret.
+is unset — which is what you want for a required secret. Every missing one is
+reported in the same error (see below).
 
 `<%= ... %>` is the config delimiter. Tera's `{{ ... }}` still renders but is
 deprecated and prints a warning at boot.
@@ -109,13 +139,57 @@ boots with an empty secret instead of refusing to. Leave the default off there.
 
 **Never commit a real secret to `config/production.yaml`.** Interpolate it.
 
+## `.env` files: what to know
+
+- The overlay is loaded once per process (`OnceLock`): the first environment
+  loaded wins, later loads are ignored.
+- A real process variable always beats a `.env` value, including for
+  `LOCO_ENV`/`RAILS_ENV`/`NODE_ENV` themselves.
+- `${VAR}` substitution inside a `.env` file does not cross files.
+- Only `Environment::Production` skips `.env` files by default;
+  `Environment::Any("prod")` is not treated as production, so name it
+  `production`.
+
+## `.env` files
+
+Outside production, Loco reads these from the app directory at boot, later
+files winning:
+
+```text
+.env                      shared local defaults
+.env.development          per-environment (.env.test, ...)
+.env.development.local    your personal overrides
+```
+
+They feed `get_env` in every `config/*.yaml`. **The real environment always
+wins**, and production skips the files entirely unless `LOCO_DOTENV=1` is set in
+the real environment. `loco new` writes `.env.example` (the variables
+`production.yaml` requires) and gitignores `.env` and `.env.*.local`.
+`cargo loco doctor` lists the files it loaded and warns when `.env` is not
+gitignored.
+
+The values are **not** visible to `std::env::var`. That is deliberate: your code
+reads config, and config reads the environment. A value set in `.env` (even an
+empty one) beats the `default=` of the same `get_env`.
+
+## Missing environment variables fail boot once
+
+Every `get_env` without a `default=` whose variable is unset is collected, and
+boot fails with all of them in one error (`Error::MissingEnvVars`):
+
+```text
+config/production.yaml references environment variables that are not set:
+  DATABASE_URL, JWT_SECRET, REDIS_URL
+Set them, give `get_env` a `default=`, or add them to .env (non-production only).
+```
+
 ## Reaching config from each place
 
 | Where | How |
 |---|---|
-| handler | `State(ctx): State<AppContext>` → `ctx.config` |
+| handler | `Settings(s): Settings<AppSettings>`; framework config via `State(ctx)` → `ctx.config` |
 | model method | take `&AppContext` rather than `&DatabaseConnection` when you need config |
-| worker | `self.ctx.config` |
+| worker | `self.ctx.settings::<AppSettings>()?` / `self.ctx.config` |
 | task | the `AppContext` argument to `run` |
 | mailer | the `&ctx` it is called with |
 
@@ -137,12 +211,40 @@ The general rule: if a subsystem "isn't working" and nothing is logged, check
 that its block exists in the `config/<env>.yaml` for the environment you are
 actually running — including `config/test.yaml`.
 
+## Error responses: `errors:`
+
+```yaml
+errors:
+  # unprocessable_entity: 422 with { error, description, errors: { field: [messages] } }
+  # legacy (the default when the block is absent): 400 with the 1.x body
+  validation_response: unprocessable_entity
+```
+
+This picks the status and body of every failed validation: `Valid` /
+`ValidWith` rejections and `ModelError::Validation` alike. `loco new` writes
+`unprocessable_entity` into all three environments; an app upgraded from 1.x
+has no block and keeps its `400` until it adds one. Set it the same in
+`test.yaml` as in production, or request tests assert a status production
+does not send. See `recipes/endpoint.md`, "What the caller gets".
+
+### `errors.pages`
+
+```yaml
+errors:
+  pages: true   # the default; `false` always answers with JSON
+```
+
+On by default, and it does nothing unless `assets/views/errors/<status>.html`
+exists, so an API app is unaffected. A browser's error then gets that page;
+JSON clients never do. See `recipes/endpoint.md`, "HTML error pages".
+
 ## Rules
 
 - No `std::env::var` in application code. If you are about to write it, the
   value belongs in `settings:` with `get_env` interpolation.
 - Every environment that needs a setting must define it. A key present only in
   `development.yaml` is a production boot failure or a silent default.
-- Config is typed at the edge — deserialize `settings` into a struct once.
+- Config is typed at the edge — one `AppSettings` struct, validated in
+  `after_context`, read with `Settings<T>` / `ctx.settings::<T>()`.
 - `test.yaml` matters. A setting your tests need must be there too, or the
   request tests fail in a way that looks like a code bug.

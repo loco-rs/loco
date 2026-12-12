@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `images`: `imageable_type` is not the kind column the `#[morph_to]` field `imageable` stores
+  --> tests/ui/hc_as_wrong_foreign_type.rs:11:1
+   |
+11 | #[model(table = "docs")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `doc::__check_relations::_` failed here

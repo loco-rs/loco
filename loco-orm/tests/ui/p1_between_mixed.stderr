@@ -1,0 +1,33 @@
+error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `&str`
+ --> tests/ui/p1_between_mixed.rs:5:36
+  |
+5 |     let _ = Post::votes.between(1, "x");
+  |                         -------    ^^^ expected a `i32` value
+  |                         |
+  |                         required by a bound introduced by this call
+  |
+help: the trait `Value<post::votes, i32>` is not implemented for `&str`
+      but trait `Value<post::votes, std::string::String>` is implemented for it
+ --> src/expr.rs
+  |
+  |               impl<X> Value<X, $t> for $v {
+  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+  | / values! {
+  | |     bool => [bool];
+  | |     i16 => [i16];
+  | |     i32 => [i32];
+... |
+  | |     serde_json::Value => [serde_json::Value];
+  | | }
+  | |_- in this macro invocation
+  = help: for that trait implementation, expected `std::string::String`, found `i32`
+note: required by a bound in `between`
+ --> src/expr.rs
+  |
+  |     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
+  |        ------- required by a bound in this associated function
+...
+  |         B: Value<Self, Self::Type>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::between`
+  = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

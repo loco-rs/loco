@@ -84,6 +84,8 @@ tests/
 config/{development,test,production}.yaml
 ```
 
+Each config file includes a `cache:` block (`InMem` in development and test; `Database` in production when the app has a database, else `InMem`), so `ctx.cache` stores values out of the box.
+
 Conditional pieces:
 
 | Condition | You also get |

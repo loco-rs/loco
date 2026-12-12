@@ -1,0 +1,37 @@
+//! A `#[transient]` attribute's rules run on a changeset's `validate()` (Rails `valid?` after
+//! `pet.nickname = ""`), and the failure is filed under the attribute's own name (D2102).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::prelude::*;
+
+#[model(table = "xb_tv_pets")]
+pub struct TvPet {
+    pub id: Id<TvPet>,
+    #[validate(length(min = 1))]
+    pub name: String,
+    #[transient]
+    #[validate(length(min = 1))]
+    pub nickname: String,
+}
+
+#[tokio::test]
+async fn transient_rules_run_on_a_changeset() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    loco_orm::raw::execute("create table xb_tv_pets (id integer primary key, name text not null)")
+        .run(&db)
+        .await
+        .unwrap();
+    let pet = TvPet::new()
+        .name("a")
+        .nickname("n")
+        .create(&db)
+        .await
+        .unwrap();
+    let errors = pet.clone().change().nickname("").validate().unwrap_err();
+    assert_eq!(
+        errors.full_messages(),
+        ["Nickname is too short (minimum is 1 character)"]
+    );
+    assert!(pet.clone().change().nickname("Fancy").validate().is_ok());
+    assert!(pet.change().name("").validate().is_err());
+}

@@ -1,0 +1,95 @@
+{
+  "set": "essays",
+  "model_class": "Essay",
+  "table": "essays",
+  "labels": {
+    "david_modest_proposal": 868201481,
+    "mary_stay_home": 921819970,
+    "steve_connecting_the_dots": 606697136
+  },
+  "tables": [
+    {
+      "table": "essays",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "writer_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "writer_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "category_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "author_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "book_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 606697136,
+          "type": null,
+          "name": "Connecting The Dots",
+          "writer_id": "Steve",
+          "writer_type": "Human",
+          "category_id": null,
+          "author_id": null,
+          "book_id": null
+        },
+        {
+          "id": 868201481,
+          "type": null,
+          "name": "A Modest Proposal",
+          "writer_id": "David",
+          "writer_type": "Author",
+          "category_id": "General",
+          "author_id": "David",
+          "book_id": null
+        },
+        {
+          "id": 921819970,
+          "type": null,
+          "name": "Stay Home",
+          "writer_id": "Mary",
+          "writer_type": "Author",
+          "category_id": null,
+          "author_id": null,
+          "book_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

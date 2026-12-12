@@ -1,0 +1,13 @@
+error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
+ --> tests/ui/p1_gt_str_on_int.rs:5:25
+  |
+5 |     let _ = Post::votes.gt("ten");
+  |                         ^^ expected `i32` or an expression of that type
+  |
+  = help: the trait `__votes_ordered<_, _>` is not implemented for `&str`
+note: required by a bound in `post::votes::gt`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `votes::gt`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

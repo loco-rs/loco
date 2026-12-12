@@ -1,0 +1,5 @@
+error: variant `Other` needs `#[http(status = ...)]` to derive `HttpError`
+ --> tests/ui_derive/fail_missing_http.rs:9:5
+  |
+9 |     Other,
+  |     ^^^^^

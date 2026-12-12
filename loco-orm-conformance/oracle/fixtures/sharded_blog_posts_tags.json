@@ -1,0 +1,77 @@
+{
+  "set": "sharded_blog_posts_tags",
+  "model_class": "Sharded::BlogPostTag",
+  "table": "sharded_blog_posts_tags",
+  "labels": {
+    "beginner_content_first_post_blog_two": 42749613,
+    "short_read_first_post_blog_one": 880159924,
+    "short_read_first_post_blog_two": 533733412,
+    "short_read_second_post_blog_one": 552884,
+    "technical_content_first_post_blog_one": 514379882
+  },
+  "tables": [
+    {
+      "table": "sharded_blog_posts_tags",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "blog_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "blog_post_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tag_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 552884,
+          "blog_id": 969142904,
+          "blog_post_id": 756811794,
+          "tag_id": 903601338
+        },
+        {
+          "id": 42749613,
+          "blog_id": 308674288,
+          "blog_post_id": 1055755181,
+          "tag_id": 750063603
+        },
+        {
+          "id": 514379882,
+          "blog_id": 969142904,
+          "blog_post_id": 357271355,
+          "tag_id": 50579271
+        },
+        {
+          "id": 533733412,
+          "blog_id": 308674288,
+          "blog_post_id": 1055755181,
+          "tag_id": 511561774
+        },
+        {
+          "id": 880159924,
+          "blog_id": 969142904,
+          "blog_post_id": 357271355,
+          "tag_id": 903601338
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

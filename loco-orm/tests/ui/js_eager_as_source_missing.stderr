@@ -1,0 +1,84 @@
+error[E0277]: `User` is not part of this query (scope `Comment`); join it or use a relation condition
+ --> tests/ui/js_eager_as_source_missing.rs:8:61
+  |
+8 |     let _ = Comment::query().eager_load_as::<Earlier, _, _>(User::posts).all(db).await;
+  |                              -------------                  ^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |                              |
+  |                              required by a bound introduced by this call
+  |
+help: the trait `loco_orm::scope::Within<Comment, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+note: required by a bound in `query::alias::<impl Query<M, S, L>>::eager_load_as`
+ --> src/query/alias.rs
+  |
+  |     pub fn eager_load_as<A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, Eager<R, L>>
+  |            ------------- required by a bound in this associated function
+...
+  |         R::Source: Within<S, I>,
+  |                    ^^^^^^^^^^^^ required by this bound in `query::alias::<impl Query<M, S, L>>::eager_load_as`
+
+error[E0271]: type mismatch resolving `<posts as Relation>::Source == Comment`
+ --> tests/ui/js_eager_as_source_missing.rs:8:74
+  |
+8 |     let _ = Comment::query().eager_load_as::<Earlier, _, _>(User::posts).all(db).await;
+  |                                                                          ^^^ type mismatch resolving `<posts as Relation>::Source == Comment`
+  |
+note: expected this to be `Comment`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  |            ^^^^
+  = note: required for `(Include<user::posts>, ())` to implement `loco_orm::load::LoadSet<Comment>`
+note: required by a bound in `Query::<M, S, L>::all`
+ --> src/query.rs
+  |
+  |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<L::Output>>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         L: LoadSet<M>,
+  |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+
+error[E0271]: type mismatch resolving `<posts as Relation>::Source == Comment`
+ --> tests/ui/js_eager_as_source_missing.rs:8:13
+  |
+8 |     let _ = Comment::query().eager_load_as::<Earlier, _, _>(User::posts).all(db).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<posts as Relation>::Source == Comment`
+  |
+note: expected this to be `Comment`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  |            ^^^^
+  = note: required for `(Include<user::posts>, ())` to implement `loco_orm::load::LoadSet<Comment>`
+note: required by a bound in `Query::<M, S, L>::all`
+ --> src/query.rs
+  |
+  |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<L::Output>>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         L: LoadSet<M>,
+  |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+
+error[E0271]: type mismatch resolving `<posts as Relation>::Source == Comment`
+ --> tests/ui/js_eager_as_source_missing.rs:8:82
+  |
+8 |     let _ = Comment::query().eager_load_as::<Earlier, _, _>(User::posts).all(db).await;
+  |                                                                                  ^^^^^ type mismatch resolving `<posts as Relation>::Source == Comment`
+  |
+note: expected this to be `Comment`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  |            ^^^^
+  = note: required for `(Include<user::posts>, ())` to implement `loco_orm::load::LoadSet<Comment>`
+note: required by a bound in `Query::<M, S, L>::all`
+ --> src/query.rs
+  |
+  |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<L::Output>>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         L: LoadSet<M>,
+  |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`

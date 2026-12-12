@@ -1,0 +1,5 @@
+error[E0599]: no method named `visitor` found for struct `LeasedConnection` in the current scope
+ --> tests/ui/adapters_connection_pool__test_pool_sets_connection_visitor.rs:5:18
+  |
+5 |     let _ = conn.visitor();
+  |                  ^^^^^^^ method not found in `LeasedConnection`

@@ -1,0 +1,119 @@
+{
+  "set": "faces",
+  "model_class": "Face",
+  "table": "faces",
+  "labels": {
+    "confused": 976688382,
+    "trusting": 413266651,
+    "weather_beaten": 703156990
+  },
+  "tables": [
+    {
+      "table": "faces",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "description",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "human_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "polymorphic_human_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "polymorphic_human_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "poly_human_without_inverse_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "poly_human_without_inverse_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "puzzled_polymorphic_human_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "puzzled_polymorphic_human_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "super_human_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "super_human_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 413266651,
+          "description": "trusting",
+          "human_id": 970345986,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "poly_human_without_inverse_id": null,
+          "poly_human_without_inverse_type": null,
+          "puzzled_polymorphic_human_id": null,
+          "puzzled_polymorphic_human_type": null,
+          "super_human_type": null,
+          "super_human_id": null
+        },
+        {
+          "id": 703156990,
+          "description": "weather beaten",
+          "human_id": 380377255,
+          "polymorphic_human_id": null,
+          "polymorphic_human_type": null,
+          "poly_human_without_inverse_id": null,
+          "poly_human_without_inverse_type": null,
+          "puzzled_polymorphic_human_id": null,
+          "puzzled_polymorphic_human_type": null,
+          "super_human_type": null,
+          "super_human_id": null
+        },
+        {
+          "id": 976688382,
+          "description": "confused",
+          "human_id": null,
+          "polymorphic_human_id": 970345986,
+          "polymorphic_human_type": "Human",
+          "poly_human_without_inverse_id": null,
+          "poly_human_without_inverse_type": null,
+          "puzzled_polymorphic_human_id": null,
+          "puzzled_polymorphic_human_type": null,
+          "super_human_type": null,
+          "super_human_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

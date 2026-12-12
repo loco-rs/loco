@@ -1,0 +1,38 @@
+{
+  "set": "warehouse-things",
+  "model_class": null,
+  "table": {
+    "__sym": "warehouse-things"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "warehouse-things"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "value",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "value": 1000
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

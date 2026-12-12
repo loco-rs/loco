@@ -1,0 +1,665 @@
+#!/usr/bin/env bash
+# verify.sh N — the verification tiers of PLAN §4.4 / §6, recorded in
+# research/orm-eval/state/verify/N/. Every cargo call goes through cargo.sh.
+# A tier runs only if every earlier tier passed. V5 is the gate tier.
+#
+#   V0  static: rustfmt --check, layers.py, oracle_lint.py, manifest.py lint, ui_probe_lint.py,
+#       banned.sh, guide_cov.py (reported only), sha256sum -c oracle/TRACES.sha256
+#   V1  cargo check (json) of the three crates -> check.json, bucket.py
+#   V2  clippy (CI flags; runtime crates also deny panic/unwrap/expect/todo/unimplemented)
+#   V3  cargo test --all-targets (proofs, brief, ui) for loco-orm and -macros; conformance on sqlite and sqlite-rev,
+#       then ORACLE_PERTURB=1 -> perturb.txt
+#   V4  the same tests with ORM_PG_URL set, plus conformance on Postgres
+#   V5  guide_cov.py check, mutants.sh, api_scan, 3x repeat, loco-rs suites,
+#       eval.sh, and round.sh when STATE.json says maturity is M3
+# Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
+#
+#   verify.sh unit [--through V4]  a unit's check before handing back: not recorded, output in
+#                                  target/unit-verify/ of the checkout the script lives in
+#   verify.sh N [--through V3]     stop after the named tier (default V5)
+#   verify.sh N --through V4 --shard i/n   D133: V0-V1 as usual, but V3/V4 run only the i-th of n
+#                                  deterministic slices of the test binaries (longest-processing-
+#                                  time split on test-file count, ties by name), into verify/N.shard-i/.
+#                                  Run the n shards anywhere (separate checkouts of the same commit), copy
+#                                  the N.shard-* dirs back, then `verify_merge.sh N n` builds verify/N/.
+#                                  Needs --through V3 or V4; V5 is never sharded.
+#   verify.sh unit --through V4 --only bin1,bin2   D133: V0, V1 and only those test binaries in V3/V4
+#                                  (`bin` or `pkg/bin`; `lib` = a crate's unit tests, `doc` = conformance
+#                                  doctests; e.g. querying,proof_pa,loco-orm/ui). Works with N too.
+#   ORM_TEST_TIMEOUT_SECS=300      every conformance test aborts the process with an
+#                                  `ORM_TEST_TIMEOUT: test <id> ...` line if it runs longer (0 = off)
+#   verify.sh N --strict           rustfmt and clippy fail their tier. Without it (the default
+#                                  until hardening, D94) rustfmt is reported in fmt.log
+#                                  without failing V0, and clippy (V2) is skipped.
+#   ORM_KEEP_GOING=1               D1970: a failing V2-V4 tier no longer stops the run; later tiers still
+#                                  run and the summary marks each tier pass/fail (V0/V1 failures still stop).
+#   verify.sh --help
+#
+# Conformance runs also write ORACLE_REPORT jsonl (oracle-conformance-*.jsonl,
+# oracle-perturb.jsonl), which kpi.py reads to keep skip-only tests out of the passes.
+# UNVERIFIED (not run when written): the rustdoc-json invocation, and
+# the output formats of mutants.sh / eval.sh / round.sh, which do not exist yet.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+L="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+E="$L/research/orm-eval"
+CARGO="$HERE/cargo.sh"
+PY="python3 -I"
+
+case "${1:-}" in ''|-h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+N="$1"; shift
+THROUGH=V5
+STRICT=0
+SHARD=""
+ONLY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --through) THROUGH="${2:?--through needs a tier}"; shift 2 ;;
+    --strict) STRICT=1; shift ;;
+    --shard) SHARD="${2:?--shard needs i/n}"; shift 2 ;;
+    --only) ONLY="${2:?--only needs bin1,bin2}"; shift 2 ;;
+    *) echo "verify.sh: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+SHARD_I=0; SHARD_N=0
+if [ -n "$SHARD" ]; then
+  [[ "$SHARD" =~ ^([0-9]+)/([0-9]+)$ ]] || { echo "verify.sh: --shard wants i/n, e.g. 1/2" >&2; exit 2; }
+  SHARD_I=${BASH_REMATCH[1]}; SHARD_N=${BASH_REMATCH[2]}
+  { [ "$SHARD_I" -ge 1 ] && [ "$SHARD_I" -le "$SHARD_N" ]; } || { echo "verify.sh: --shard i/n needs 1 <= i <= n" >&2; exit 2; }
+  [ "$N" = unit ] && { echo "verify.sh: --shard is for numbered runs; units use --only" >&2; exit 2; }
+  case "$THROUGH" in V3|V4) ;; *) echo "verify.sh: --shard needs --through V3 or V4 (V5 is not sharded)" >&2; exit 2 ;; esac
+  [ -n "$ONLY" ] && { echo "verify.sh: --shard and --only are exclusive" >&2; exit 2; }
+fi
+if [ "$N" = unit ]; then
+  # A unit's pre-handback check: same tiers, unrecorded, in the worktree's own target dir.
+  FINAL="$L/target/unit-verify"; rm -rf "$FINAL" "$FINAL.running"
+else
+  [[ "$N" =~ ^[0-9]+$ ]] || { echo "verify.sh: N must be a number or 'unit'" >&2; exit 2; }
+  FINAL="$E/state/verify/$N"
+  [ -n "$SHARD" ] && FINAL="$E/state/verify/$N.shard-$SHARD_I"
+fi
+# Written to an ignored N.running/ and moved into place on exit, so a run in
+# progress never leaves the tree dirty and a committed verify/N is always complete.
+D="$FINAL.running"
+[ -e "$FINAL" ] && { echo "verify.sh: $FINAL exists; verify runs are never overwritten" >&2; exit 2; }
+[ -e "$D" ] && { echo "verify.sh: $D exists (another run, or a crashed one: remove it)" >&2; exit 2; }
+mkdir -p "$D"
+# P1 (process review): a run that reaches V3 gets its own PostgreSQL database, created here and
+# dropped on exit, so nothing a test leaves behind (tables, extensions, schemas, types, sequence
+# state) can reach a later run, as precheck.sh does with orm_precheck (D391). The run's
+# ORM_PG_URL points at it; pg_isolate.sh and corpus_diff.py derive their own databases from it as
+# before. ORM_VERIFY_SHARED_DB=1 keeps the old behaviour (the URL as given).
+PG_FRESH=""; PG_ROOT=""; PG_Q=""
+pg_drop_fresh() {
+  [ -n "$PG_FRESH" ] && psql "$PG_ROOT/postgres$PG_Q" -qAtc "DROP DATABASE IF EXISTS \"$PG_FRESH\" WITH (FORCE)" >/dev/null 2>&1
+  return 0
+}
+on_exit() { pg_drop_fresh; [ -e "$D" ] && mv "$D" "$FINAL"; return 0; }
+trap on_exit EXIT
+cd "$L" || exit 2
+case "$THROUGH" in V0|V1|V2) ;; *)
+  if [ -n "${ORM_PG_URL:-}" ] && [ "${ORM_VERIFY_SHARED_DB:-0}" != 1 ] && command -v psql >/dev/null; then
+    # A container restart stops the cluster: start it once, up front, instead of failing in V3.
+    if command -v pg_isready >/dev/null && ! pg_isready -q -d "$ORM_PG_URL"; then
+      command -v pg_ctlcluster >/dev/null && pg_ctlcluster 16 main start >/dev/null 2>&1 && sleep 2
+    fi
+    PG_ADMIN="${ORM_PG_URL%%\?*}"; [ "$PG_ADMIN" != "$ORM_PG_URL" ] && PG_Q="?${ORM_PG_URL#*\?}"
+    PG_ROOT="${PG_ADMIN%/*}"; PG_FRESH="orm_verify_${N}_$$"
+    if psql "$PG_ROOT/postgres$PG_Q" -qAtc "CREATE DATABASE \"$PG_FRESH\"" >/dev/null 2>&1; then
+      export ORM_PG_URL="$PG_ROOT/$PG_FRESH$PG_Q"
+      echo "PostgreSQL: fresh database $PG_FRESH (dropped at exit)"
+    else
+      PG_FRESH=""
+      echo "verify.sh: cannot create a fresh database on $PG_ROOT (server down? role lacks CREATEDB?)." >&2
+      echo "           pg_ctlcluster 16 main start, or ORM_VERIFY_SHARED_DB=1 to use $ORM_PG_URL as before" >&2
+      exit 2
+    fi
+  fi ;;
+esac
+
+CRATES=(loco-orm loco-orm-macros loco-orm-conformance loco-orm-conformance-core loco-orm-conformance-ar1 loco-orm-conformance-ar2 loco-orm-conformance-ar3 loco-orm-conformance-ar4)  # D268: the conformance lib is a chain of crates
+RUNTIME=(loco-orm loco-orm-macros)
+CI_LINTS=(-D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms)
+RUNTIME_LINTS=(-D clippy::panic -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo -D clippy::unimplemented)
+TIERS=()
+CONF=loco-orm-conformance
+
+# have_conf: is the conformance crate built? It is first built in phase 2, so while STATE.json
+# says phase == "1" its absence is a printed SKIP (return 1); in any later phase it is a failure.
+have_conf() {
+  [ -f "$L/$CONF/Cargo.toml" ] && return 0
+  if python3 -I -c 'import json,sys; sys.exit(0 if str(json.load(open(sys.argv[1])).get("phase"))=="1" else 1)' "$E/state/STATE.json"; then
+    echo "  SKIP (crate not built: phase 1)"
+    return 1
+  fi
+  echo "  $CONF has no Cargo.toml and phase is not 1" >&2
+  return 2
+}
+# conf_or_skip: 0 = run the conformance step, 1 = skipped (phase 1); fails the tier otherwise.
+conf_or_skip() { have_conf; local r=$?; [ $r -eq 2 ] && FAILED=1; return $r; }
+FAILED=0
+
+# PLAN: the "pkg/bin" test binaries this run executes in V3/V4 (D133), or FILTER=0 for all of them.
+# Units are a crate's lib, its tests/*.rs and tests/*/main.rs, and conformance's doctests (`doc`).
+FILTER=0; PLAN=""
+if [ -n "$SHARD" ] || [ -n "$ONLY" ]; then
+  FILTER=1
+  PLAN="$($PY - "$L" "$SHARD_I" "$SHARD_N" "$ONLY" <<'PYEOF'
+import os, sys
+root, si, sn, only = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+units = {}  # "pkg/bin" -> weight (test files; conformance runs 3x: sqlite, sqlite-rev, perturb)
+for pkg in ("loco-orm", "loco-orm-macros", "loco-orm-conformance", "loco-orm-conformance-core"):
+    base, mult = os.path.join(root, pkg), (3 if pkg.endswith("conformance") else 1)
+    if pkg.endswith("-core"):  # D268: the harness crate; its lib holds the unit tests
+        base = os.path.join(root, "loco-orm-conformance", "crates", "core")
+        mult = 3
+    if os.path.exists(os.path.join(base, "src", "lib.rs")):
+        units[f"{pkg}/lib"] = mult
+    if pkg.endswith("conformance"):
+        units[f"{pkg}/doc"] = mult
+    t = os.path.join(base, "tests")
+    for e in sorted(os.listdir(t)) if os.path.isdir(t) else []:
+        p = os.path.join(t, e)
+        if e.endswith(".rs") and os.path.isfile(p):
+            units[f"{pkg}/{e[:-3]}"] = mult
+        elif os.path.isfile(os.path.join(p, "main.rs")):
+            n = sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs)
+            units[f"{pkg}/{e}"] = mult * max(n, 1)
+if only:
+    chosen = set()
+    for want in filter(None, only.split(",")):
+        hit = [u for u in units if u == want or u.split("/", 1)[1] == want]
+        if not hit:
+            sys.exit(f"verify.sh: --only {want}: no such test binary; known: " + " ".join(sorted(u.split('/',1)[1] for u in units)))
+        chosen.update(hit)
+else:  # longest-processing-time: heaviest unit first onto the lightest shard, ties by name
+    load = [0] * sn
+    mine = set()
+    for u in sorted(units, key=lambda u: (-units[u], u)):
+        k = min(range(sn), key=lambda j: (load[j], j))
+        load[k] += units[u]
+        if k == si - 1:
+            mine.add(u)
+    chosen = mine
+print("\n".join(sorted(chosen)))
+PYEOF
+)" || exit 2
+  [ -n "$ONLY" ] || echo "shard $SHARD_I/$SHARD_N runs: $(echo $PLAN)"
+  [ -n "$ONLY" ] && echo "only: $(echo $PLAN)"
+fi
+
+# run_pkg PKG OUT ALLSEL [CARGO FLAGS...] [-- LIBTEST ARGS...]: `cargo test -p PKG` into OUT. Unfiltered
+# it uses ALLSEL (e.g. --all-targets); under --shard/--only only the planned binaries of PKG.
+run_pkg() {
+  local pkg="$1" out="$2" allsel="$3"; shift 3
+  local cf=() lt=() ltsep=()
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do cf+=("$1"); shift; done
+  if [ "${1:-}" = -- ]; then ltsep=(--); shift; lt=("$@"); fi
+  local rc=0
+  if [ $FILTER -eq 0 ]; then
+    "$CARGO" test -p "$pkg" ${allsel:+"$allsel"} ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >"$out" 2>&1 || rc=1
+    return $rc
+  fi
+  local sel=() doc=0 u b
+  for u in $PLAN; do
+    [ "${u%%/*}" = "$pkg" ] || continue
+    b="${u#*/}"
+    case "$b" in lib) sel+=(--lib) ;; doc) doc=1 ;; *) sel+=(--test "$b") ;; esac
+  done
+  # D418: a doc-only run (allsel --doc, e.g. the guide doctests) keeps only the planned doctests;
+  # otherwise the planned test binaries would run again under its features (ui under `guide`).
+  [ "$allsel" = --doc ] && sel=()
+  [ ${#sel[@]} -eq 0 ] && [ $doc -eq 0 ] && return 0  # nothing of this crate in this slice
+  : >"$out"
+  if [ ${#sel[@]} -gt 0 ]; then
+    "$CARGO" test -p "$pkg" "${sel[@]}" ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
+  fi
+  if [ $doc -eq 1 ] && [ "${PREBUILD:-0}" -eq 0 ]; then
+    "$CARGO" test -p "$pkg" --doc ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
+  fi
+  return $rc
+}
+
+# timeouts: the conformance watchdog (ORM_TEST_TIMEOUT_SECS) aborts a binary with this marker line.
+note_timeouts() { grep -h '^ORM_TEST_TIMEOUT' "$@" 2>/dev/null | sort -u | sed 's/^/  /'; return 0; }
+
+step() {  # step NAME CMD...: run, log to $D/NAME.log, return its status
+  local name="$1"; shift
+  echo "  - $name"
+  "$@" >"$D/$name.log" 2>&1
+  local rc=$?
+  [ $rc -eq 0 ] || echo "    FAILED ($rc), see $D/$name.log"
+  return $rc
+}
+
+conformance() {  # conformance DIALECT [VARIANT]: libtest output -> tests-conformance-...txt
+  local out="$D/tests-conformance-$1${2:+-$2}.txt"
+  have_conf >&2; local r=$?; [ $r -eq 1 ] && return 0; [ $r -eq 2 ] && return 1
+  # --no-fail-fast: one failing binary must not hide the results of the others (KPI 1/2 count them).
+  local rc=0 ui=""
+  # D258: trybuild probes are compile-time; only the plain sqlite run compiles them (ormlib.py
+  # gives their results to the other runs of the suite).
+  { [ -n "${2:-}" ] || [ "$1" != sqlite ]; } && ui=1
+  ORM_UI_SKIP="$ui" ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
+    run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  # D268: the harness unit tests (formerly the facade's --lib) live in the core crate.
+  ORM_UI_SKIP="$ui" ORM_DIALECT="$1" run_pkg loco-orm-conformance-core "$out.core" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  [ -f "$out.core" ] && cat "$out.core" >>"$out" && rm -f "$out.core"
+  note_timeouts "$out"
+  return $rc
+}
+
+v0() {
+  local rc=0
+  local fmt_crates=("${RUNTIME[@]}")
+  if conf_or_skip; then fmt_crates=("${CRATES[@]}"); fi
+  [ $FAILED -eq 0 ] || rc=1
+  if [ $STRICT -eq 1 ]; then
+    step fmt "$CARGO" fmt --check "${fmt_crates[@]/#/-p}" || rc=1
+  else
+    step fmt "$CARGO" fmt --check "${fmt_crates[@]/#/-p}" || echo "  fmt: not clean (reported only; --strict enforces)"
+  fi
+  step layers sh -c "$PY '$HERE/layers.py' >'$D/layers.txt'" || rc=1
+  if conf_or_skip; then step oracle_lint $PY "$HERE/oracle_lint.py" || rc=1; fi
+  [ $FAILED -eq 0 ] || rc=1
+  step manifest_lint $PY "$HERE/manifest.py" lint || rc=1
+  step ui_probe_lint $PY "$HERE/ui_probe_lint.py" || rc=1
+  step banned sh -c "'$HERE/banned.sh' >'$D/banned.txt'" || rc=1
+  # Guide chapters are finished per area at the G3 exits (PLAN §2), so V0 only reports
+  # coverage while waves are still building it; the gate tier V5 enforces it.
+  $PY "$HERE/guide_cov.py" check --json "$D/guide_cov.json" >"$D/guide_cov.log" 2>&1
+  echo "  - guide_cov: reported, gated in V5 -- $(tail -1 "$D/guide_cov.log")"
+  step traces sh -c "cd '$L/loco-orm-conformance/oracle' && sha256sum -c TRACES.sha256" || rc=1
+  return $rc
+}
+
+v1() {
+  local crates=("${RUNTIME[@]}")
+  if conf_or_skip; then crates=("${CRATES[@]}"); fi
+  [ $FAILED -eq 0 ] || return 1
+  "$CARGO" check "${crates[@]/#/-p}" --all-features --tests --message-format=json >"$D/check.json" 2>"$D/check.stderr"
+  local rc=$?
+  $PY "$HERE/bucket.py" "$D/check.json" --json "$D/buckets.json" >"$D/buckets.txt" || rc=1
+  cat "$D/buckets.txt"
+  return $rc
+}
+
+v2() {
+  local rc=0
+  # Until hardening (D94) clippy does not run at all: V1's cargo check catches compile errors.
+  [ $STRICT -eq 1 ] || { echo "  clippy: skipped (--strict runs it)"; echo "skipped (not --strict)" >"$D/clippy.txt"; return 0; }
+  # Each step sets rc on its own: a trailing `if` returning 0 must not mask a clippy failure.
+  "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}" \
+    >"$D/clippy.txt" 2>&1 || rc=1
+  if have_conf 2>/dev/null; then
+    "$CARGO" clippy -p loco-orm-conformance -p loco-orm-conformance-core -p loco-orm-conformance-ar1 -p loco-orm-conformance-ar2 -p loco-orm-conformance-ar3 -p loco-orm-conformance-ar4 --all-features --all-targets -- "${CI_LINTS[@]}" \
+      >>"$D/clippy.txt" 2>&1 || rc=1
+  fi
+  grep -q '^error' "$D/clippy.txt" && rc=1
+  grep -c '^error' "$D/clippy.txt" | sed 's/^/  clippy errors: /'
+  return $rc
+}
+
+# D155: V3/V4 run their independent test processes concurrently (each conformance run is its own
+# process with its own in-memory / per-pid database; the ORACLE_REPORT and output files are per run).
+# cargo.sh serialises cargo with a flock held for the whole call, so every test binary is built first
+# under the lock (prebuild: `cargo test --no-run`, same selectors, so the runs are no-op builds) and
+# the runs then go through cargo.sh with ORM_CARGO_NOLOCK=1. ORM_VERIFY_JOBS=1 restores serial order.
+NPROC=$(nproc 2>/dev/null || echo 4)
+JOBS_MAX="${ORM_VERIFY_JOBS:-$(( NPROC < 4 ? NPROC : 4 ))}"
+# The parallel phase runs its tests without cargo.sh's lock (ORM_CARGO_NOLOCK=1), so it takes that
+# same lock itself for the whole phase: as before D155, no other worktree's tests (which share the
+# orm_test database and fixed schema names) can run while a tier's tests run. D155 review fix.
+LOCKFILE=/home/user/loco/target/.orm.lock
+hold_lock() { mkdir -p "$(dirname "$LOCKFILE")"; exec 9>"$LOCKFILE"; flock 9; export ORM_CARGO_NOLOCK=1; }
+drop_lock() { unset ORM_CARGO_NOLOCK; flock -u 9; exec 9>&-; }
+PIDS=()
+bg() {
+  if [ "$JOBS_MAX" -le 1 ]; then "$@"; PIDS+=("$?"); return 0; fi
+  "$@" &
+  PIDS+=("p$!")
+}
+waitall() {  # 0 if every job passed
+  local rc=0 p
+  for p in ${PIDS[@]+"${PIDS[@]}"}; do
+    if [ "${p#p}" != "$p" ]; then wait "${p#p}" || rc=1; else [ "$p" -eq 0 ] || rc=1; fi
+  done
+  PIDS=()
+  return $rc
+}
+prebuild() {  # prebuild TIER: build every test binary of the tier under the cargo lock
+  local rc=0
+  PREBUILD=1
+  run_pkg loco-orm "$D/$1-build-loco-orm.log" --all-targets --no-run || rc=1
+  run_pkg loco-orm-macros "$D/$1-build-loco-orm-macros.log" --all-targets --no-run || rc=1
+  if conf_or_skip; then run_pkg loco-orm-conformance "$D/$1-build-conformance.log" "" --all-features --no-run || rc=1; fi
+  PREBUILD=0
+  [ $rc -eq 0 ] && return 0
+  echo "  test build FAILED, see $D/$1-build-*.log"
+  return 1
+}
+# D1423: V4's loco-orm tests ran serially (435 s) because the binaries share one Postgres database.
+# With FILTER=0, ORM_VERIFY_PG_UNIT_JOBS>1 (default 2) and loco-orm/tools/pg_isolate.sh present, each
+# prebuilt test binary instead runs in its own database (pg_isolate.sh creates and drops it), JOBS at
+# a time (parallel-3 measured 140 s). The binaries come from `cargo test --all-targets --no-run
+# --message-format=json` (a no-op build after prebuild). Each runs from the loco-orm dir with
+# CARGO_MANIFEST_DIR and ORM_UI_SKIP=1, as cargo would run it. The outputs are joined in path order
+# into the same tests-loco-orm-postgres.txt, each section opened by a cargo-style `     Running <bin>`
+# line before its libtest output, so ormlib.parse_libtest (`test X ... ok`), kpi.py and
+# perturb_aborts see what they saw before. Any failing binary fails the step. Otherwise (FILTER=1,
+# JOBS<=1, no pg_isolate.sh on this branch) unit_tests keeps the single serial `cargo test`.
+pg_unit_parallel() {  # pg_unit_parallel OUT JOBS
+  local out="$1" jobs="$2" tmp="$D/pgunit" iso="$L/loco-orm/tools/pg_isolate.sh"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  "$CARGO" test -p loco-orm --all-targets --no-run --message-format=json 2>"$tmp/list.err" \
+    | $PY -c '
+import sys, json
+for l in sys.stdin:
+    try: m = json.loads(l)
+    except Exception: continue
+    if m.get("executable") and m.get("profile", {}).get("test"): print(m["executable"])' \
+    | sort -u >"$tmp/bins.txt"
+  if [ ! -s "$tmp/bins.txt" ]; then
+    { echo "pg_unit_parallel: no loco-orm test binaries listed"; cat "$tmp/list.err"; } >"$out"
+    return 1
+  fi
+  pg_one() {  # pg_one BIN TMP ISO PKGDIR: one binary in its own database; its rc goes to <name>.rc
+    local n; n="$(basename "$1")"
+    ( cd "$4" && ORM_UI_SKIP=1 CARGO_MANIFEST_DIR="$4" bash "$3" "$1" ) >"$2/$n.out" 2>&1
+    echo $? >"$2/$n.rc"
+  }
+  export -f pg_one
+  xargs -a "$tmp/bins.txt" -P "$jobs" -I{} bash -c 'pg_one "$@"' _ {} "$tmp" "$iso" "$L/loco-orm"
+  local rc=0 b n r
+  : >"$out"
+  while IFS= read -r b; do
+    n="$(basename "$b")"
+    printf '     Running %s\n' "$b" >>"$out"
+    cat "$tmp/$n.out" >>"$out" 2>/dev/null
+    r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
+    [ "$r" = 0 ] || { rc=1; echo "pg_unit_parallel: $n exited $r" >>"$out"; }
+  done <"$tmp/bins.txt"
+  rm -rf "$tmp"
+  return $rc
+}
+unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
+  local rc=0
+  local ui=""; [ "$1" = sqlite ] || ui=1  # D258: trybuild once, in the sqlite run
+  local pgjobs="${ORM_VERIFY_PG_UNIT_JOBS:-2}"
+  if [ "$1" = postgres ] && [ $FILTER -eq 0 ] && [ "$pgjobs" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
+    pg_unit_parallel "$D/tests-loco-orm-$1.txt" "$pgjobs" || rc=1
+  else
+    ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  fi
+  run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
+  # D161: the guide pages compile and run as doctests against guide::bookstore (feature `guide`).
+  [ "$1" = sqlite ] && { run_pkg loco-orm "$D/tests-loco-orm-guide.txt" --doc --features guide || rc=1; }
+  return $rc
+}
+conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }
+# D428: a perturbed binary that aborts (signal, timeout kill, compile error) leaves no `test result:`
+# line, so kpi.py never sees its tests and they were silently counted as rejected. Print one line per
+# such binary.
+perturb_aborts() {
+  awk '
+    /^     Running /{ if (cur != "" && !done) print "no test result: " cur; cur = $0; done = 0; next }
+    /^test result:/{ done = 1 }
+    /process didn.t exit successfully.*\(signal:/{ print "aborted: " $0 }
+    /^error: could not compile/{ print $0 }
+    END{ if (cur != "" && !done) print "no test result: " cur }
+  ' "$1"
+}
+perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, but an abort fails here.
+  ORM_UI_SKIP=1 ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
+    run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
+  note_timeouts "$D/perturb.txt"
+  local bad
+  bad="$(perturb_aborts "$D/perturb.txt")"
+  if [ -n "$bad" ]; then
+    echo "  perturbation run aborted; its tests were not scored (see $D/perturb.txt):"
+    printf '%s\n' "$bad" | cut -c1-200 | sed 's/^/    /'
+    return 1
+  fi
+  return 0
+}
+
+v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test targets of loco-orm
+  local rc=0
+  # With ORM_PG_URL set, loco-orm's own tests also run on Postgres in V3; a stopped server shows up
+  # as scattered PoolTimeouts, so say it once, up front (pg_ctlcluster 16 main start).
+  if [ -n "${ORM_PG_URL:-}" ] && command -v pg_isready >/dev/null && ! pg_isready -q -d "$ORM_PG_URL"; then
+    # A container restart stops the local cluster; start it once before giving up.
+    command -v pg_ctlcluster >/dev/null && pg_ctlcluster 16 main start >/dev/null 2>&1 && sleep 2
+    pg_isready -q -d "$ORM_PG_URL" || { echo "  PostgreSQL at ORM_PG_URL is not accepting connections (pg_ctlcluster 16 main start)"; return 1; }
+  fi
+  prebuild v3 || return 1
+  hold_lock
+  bg unit_tests sqlite ""
+  if conf_or_skip; then
+    bg conformance sqlite
+    bg conformance_rev
+    bg perturb
+  fi
+  [ $FAILED -eq 0 ] || rc=1
+  waitall || rc=1
+  drop_lock
+  return $rc
+}
+
+# D1814: the Postgres conformance run is the longest single process of a verify. With FILTER=0,
+# JOBS_MAX>1, ORM_VERIFY_PG_CONF_JOBS>1 (default 4) and loco-orm/tools/pg_isolate.sh present, every
+# conformance test binary (loco-orm-conformance and loco-orm-conformance-core, from `cargo test
+# --all-features --no-run --message-format=json`) runs in its own private database through
+# pg_isolate.sh, ORM_VERIFY_PG_CONF_JOBS at a time under xargs -P, heaviest binary first (weights =
+# test-file counts as in D155's split; associations, querying and migrations are the long ones).
+# Measured: 135 s against 176 s for the 3-part shared-database split. Each binary runs with
+# ORM_UI_SKIP=1, ORM_DIALECT=postgres, its own ORACLE_REPORT and `--test-threads=1`, from its package
+# dir with CARGO_MANIFEST_DIR set, as cargo would. Outputs are joined (each opened by a cargo-style
+# `     Running <bin>` line, as in pg_unit_parallel) into the usual tests-conformance-postgres.txt, the
+# reports into oracle-conformance-postgres.jsonl; the doctests, which are not binaries, run once on
+# the shared database. Any failing binary fails the step.
+# D1816: binaries whose stem is in the shard table ORM_VERIFY_PG_SHARDS (default "associations:3
+# querying:2 migrations:2") are split into N jobs, each `pg_isolate.sh tools/shard.sh BIN K N --
+# --test-threads=1` (loco-orm-conformance/tools/shard.sh partitions the tests by module, every test in
+# exactly one shard) with its own database, ORACLE_REPORT and output chunk, opened by
+# `     Running <bin> (shard K/N)` (nothing parses that header; perturb_aborts reads another file).
+# Shard jobs are queued before the other binaries. Dormant, per-binary as above, while
+# loco-orm-conformance/tools/shard.sh is absent.
+# Otherwise (FILTER=1, JOBS_MAX<=1, ORM_VERIFY_PG_CONF_JOBS<=1, no pg_isolate.sh on this branch)
+# the code below is unchanged.
+# D155: the split is ORM_VERIFY_PG_SPLIT (default 3) processes by test binary (weights = test-file
+# counts, longest first); their outputs and ORACLE_REPORT files are concatenated into the usual
+# single files afterwards.
+pg_conf_isolated() {  # pg_conf_isolated JOBS: per-binary pg_isolate.sh run of both conformance crates
+  local jobs="$1" tmp="$D/pgconf" iso="$L/loco-orm/tools/pg_isolate.sh" out="$D/tests-conformance-postgres.txt"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  "$CARGO" test -p loco-orm-conformance -p loco-orm-conformance-core --all-features --no-run \
+    --message-format=json 2>"$tmp/list.err" \
+    | $PY -c '
+import sys, json, os
+root, base = sys.argv[1], sys.argv[1] + "/loco-orm-conformance"
+def weight(core, name):
+    p = os.path.join(base + ("/crates/core" if core else ""), "tests", name)
+    if os.path.isfile(os.path.join(p, "main.rs")):
+        return max(sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs), 1)
+    return 1
+seen = {}
+for l in sys.stdin:
+    try: m = json.loads(l)
+    except Exception: continue
+    if not (m.get("executable") and m.get("profile", {}).get("test")): continue
+    core = "/crates/core/" in m["target"]["src_path"]
+    name = m["target"]["name"]
+    pdir = base + "/crates/core" if core else base
+    seen[m["executable"]] = (-weight(core, name), m["executable"], pdir)
+for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
+    >"$tmp/bins.txt"
+  if [ ! -s "$tmp/bins.txt" ]; then
+    { echo "pg_conf_isolated: no conformance test binaries listed"; cat "$tmp/list.err"; } >"$out"
+    return 1
+  fi
+  # D1816: jobs.txt = "NAME BIN PKGDIR K N" (K=0: whole binary); shard jobs first, when shard.sh exists.
+  local shard="$L/loco-orm-conformance/tools/shard.sh" shards="${ORM_VERIFY_PG_SHARDS:-associations:3 querying:2 migrations:2}"
+  local b d n stem sn k
+  : >"$tmp/jobs.txt"; : >"$tmp/jobs.rest"
+  while IFS=$'\t' read -r b d; do
+    n="$(basename "$b")"; stem="${n%-*}"; sn=0
+    if [ -f "$shard" ]; then
+      for k in $shards; do [ "${k%%:*}" = "$stem" ] && sn="${k##*:}"; done
+    fi
+    if [ "$sn" -gt 1 ] 2>/dev/null; then
+      for ((k = 1; k <= sn; k++)); do echo "$n.s$k $b $d $k $sn" >>"$tmp/jobs.txt"; done
+    else
+      echo "$n $b $d 0 0" >>"$tmp/jobs.rest"
+    fi
+  done <"$tmp/bins.txt"
+  cat "$tmp/jobs.rest" >>"$tmp/jobs.txt"
+  pgc_one() {  # pgc_one TMP ISO SHARD NAME BIN PKGDIR K N: one binary (or shard K/N) in its own database; rc to <name>.rc
+    local n="$4" cmd=("$5")
+    [ "$7" -gt 0 ] && cmd=("$3" "$5" "$7" "$8" --)
+    ( cd "$6" && ORM_UI_SKIP=1 ORM_DIALECT=postgres CARGO_MANIFEST_DIR="$6" ORACLE_REPORT="$1/$n.jsonl" \
+        bash "$2" "${cmd[@]}" --test-threads=1 ) >"$1/$n.out" 2>&1
+    echo $? >"$1/$n.rc"
+  }
+  export -f pgc_one
+  # The doctests are not binaries; run them once on the shared database next to the isolated ones.
+  ( ORM_UI_SKIP=1 ORM_DIALECT=postgres "$CARGO" test -p loco-orm-conformance --all-features --doc \
+      -- --test-threads=1 >"$tmp/doc.out" 2>&1; echo $? >"$tmp/doc.rc" ) &
+  local docpid=$!
+  while read -r n b d k sn; do echo "$tmp $iso $shard $n $b $d $k $sn"; done <"$tmp/jobs.txt" \
+    | xargs -P "$jobs" -L1 bash -c 'pgc_one "$@"' _
+  wait "$docpid"
+  local rc=0 r
+  : >"$out"; : >"$D/oracle-conformance-postgres.jsonl"
+  while read -r n b d k sn; do
+    if [ "$k" -gt 0 ]; then printf '     Running %s (shard %s/%s)\n' "$b" "$k" "$sn" >>"$out"
+    else printf '     Running %s\n' "$b" >>"$out"; fi
+    cat "$tmp/$n.out" >>"$out" 2>/dev/null
+    cat "$tmp/$n.jsonl" >>"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
+    r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
+    [ "$r" = 0 ] || { rc=1; echo "pg_conf_isolated: $n exited $r" >>"$out"; }
+  done <"$tmp/jobs.txt"
+  printf '   Doc-tests loco-orm-conformance\n' >>"$out"
+  cat "$tmp/doc.out" >>"$out" 2>/dev/null
+  [ "$(cat "$tmp/doc.rc" 2>/dev/null || echo 1)" = 0 ] || { rc=1; echo "pg_conf_isolated: doctests failed" >>"$out"; }
+  note_timeouts "$out"
+  rm -rf "$tmp"
+  return $rc
+}
+conformance_pg() {
+  local n="${ORM_VERIFY_PG_SPLIT:-3}" k out rep pids=() rc=0
+  local cj="${ORM_VERIFY_PG_CONF_JOBS:-4}"
+  if [ $FILTER -eq 0 ] && [ "$JOBS_MAX" -gt 1 ] && [ "$cj" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
+    have_conf >&2; k=$?; [ $k -eq 1 ] && return 0; [ $k -eq 2 ] && return 1
+    pg_conf_isolated "$cj"; return
+  fi
+  if [ $FILTER -ne 0 ] || [ "$JOBS_MAX" -le 1 ] || [ "$n" -le 1 ]; then conformance postgres; return; fi
+  have_conf >&2; k=$?; [ $k -eq 1 ] && return 0; [ $k -eq 2 ] && return 1
+  local plan
+  plan="$($PY - "$L/$CONF" "$n" <<'PYEOF'
+import os, sys
+base, n = sys.argv[1], int(sys.argv[2])
+u = {"lib": 1, "doc": 1}
+t = os.path.join(base, "tests")
+for e in sorted(os.listdir(t)):
+    p = os.path.join(t, e)
+    if e.endswith(".rs") and os.path.isfile(p):
+        u[e[:-3]] = 1
+    elif os.path.isfile(os.path.join(p, "main.rs")):
+        u[e] = max(sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs), 1)
+load, mine = [0] * n, [[] for _ in range(n)]
+for b in sorted(u, key=lambda b: (-u[b], b)):
+    j = min(range(n), key=lambda j: (load[j], j))
+    load[j] += u[b]; mine[j].append("loco-orm-conformance/" + b)
+for j in range(n):
+    print(j + 1, " ".join(sorted(mine[j])))
+PYEOF
+)" || return 1
+  while read -r k units; do
+    [ -n "$units" ] || continue
+    out="$D/tests-conformance-postgres.part$k.txt"; rep="$D/oracle-conformance-postgres.part$k.jsonl"
+    ( FILTER=1; PLAN="$units"
+      ORM_UI_SKIP=1 ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
+        run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 ) &
+    pids+=($!)
+  done <<<"$plan"
+  for k in "${pids[@]}"; do wait "$k" || rc=1; done
+  cat "$D"/tests-conformance-postgres.part*.txt >"$D/tests-conformance-postgres.txt"
+  cat "$D"/oracle-conformance-postgres.part*.jsonl >"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
+  rm -f "$D"/tests-conformance-postgres.part*.txt "$D"/oracle-conformance-postgres.part*.jsonl
+  note_timeouts "$D/tests-conformance-postgres.txt"
+  return $rc
+}
+
+v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
+  [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
+  local rc=0
+  prebuild v4 || return 1
+  hold_lock
+  bg unit_tests postgres -postgres
+  if conf_or_skip; then bg conformance_pg; fi
+  [ $FAILED -eq 0 ] || rc=1
+  waitall || rc=1
+  drop_lock
+  return $rc
+}
+
+v5() {
+  local rc=0
+  step guide_cov $PY "$HERE/guide_cov.py" check --json "$D/guide_cov.json" || rc=1
+  if [ -x "$HERE/mutants.sh" ]; then step mutants "$HERE/mutants.sh" "$D" || rc=1; else echo "  mutants.sh missing"; rc=1; fi
+  RUSTC_BOOTSTRAP=1 "$CARGO" rustdoc -p loco-orm --all-features -- -Z unstable-options --output-format json \
+    >"$D/rustdoc.log" 2>&1 || rc=1
+  $PY "$HERE/api_scan.py" "$L/target/doc/loco_orm.json" --json "$D/api_scan.json" \
+    --index-out "$D/api-index.txt" >"$D/api_scan.txt" || rc=1
+  local i
+  for i in 1 2 3; do  # determinism: three identical sqlite runs
+    ORM_DIALECT=sqlite "$CARGO" test -p loco-orm-conformance --all-features -- --test-threads=1 2>&1 \
+      | grep -E '^test .* \.\.\. ' | sort >"$D/repeat-$i.txt"
+  done
+  "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-sqlite.txt" 2>&1 || rc=1
+  if [ -n "${ORM_PG_URL:-}" ]; then
+    DATABASE_URL="$ORM_PG_URL" "$CARGO" test -p loco-rs --all-features >"$D/tests-loco_rs-postgres.txt" 2>&1 || rc=1
+  fi
+  if [ -x "$HERE/eval.sh" ]; then step eval "$HERE/eval.sh" || rc=1; else echo "  eval.sh missing"; rc=1; fi
+  if grep -q '"maturity"[[:space:]]*:[[:space:]]*"M3' "$E/STATE.json" 2>/dev/null; then
+    if [ -x "$HERE/round.sh" ]; then step round "$HERE/round.sh" || rc=1; else echo "  round.sh missing"; rc=1; fi
+  fi
+  return $rc
+}
+
+for t in V0 V1 V2 V3 V4 V5; do
+  echo "== $t"
+  fn="$(echo "$t" | tr 'V' 'v')"
+  if "$fn"; then TIERS+=("$t:pass"); else
+    TIERS+=("$t:fail")
+    # D1970 (sprint): ORM_KEEP_GOING=1 runs the later tiers anyway, so one run reports every failure.
+    if [ "${ORM_KEEP_GOING:-0}" = "1" ] && [ "$t" != "V0" ] && [ "$t" != "V1" ]; then echo "== $t failed; continuing (ORM_KEEP_GOING)"
+    else echo "== $t failed; later tiers skipped"; break; fi
+  fi
+  [ "$t" = "$THROUGH" ] && break
+done
+
+$PY "$HERE/features.py" --verify "$D" --json "$D/features.json" >"$D/features.txt" || true
+
+$PY - "$D" "${TIERS[@]}" <<'EOF'
+import json, os, sys
+d, tiers = sys.argv[1], dict(t.split(":") for t in sys.argv[2:])
+out = {"tiers": tiers}
+reps = [os.path.join(d, f"repeat-{i}.txt") for i in (1, 2, 3)]
+if all(os.path.exists(r) for r in reps):
+    texts = [open(r).read() for r in reps]
+    out["repeat_identical"] = bool(texts[0]) and texts.count(texts[0]) == 3
+m = os.path.join(d, "mutants.json")  # written by mutants.sh: {caught, total}
+if os.path.exists(m):
+    out["mutation"] = json.load(open(m))
+open(os.path.join(d, "summary.json"), "w").write(json.dumps(out, indent=1, sort_keys=True) + "\n")
+print("summary:", json.dumps(tiers))
+EOF
+if [ "$N" = unit ]; then
+  # The unit's KPI view: written into its own output dir, no history line, so a branch never
+  # carries KPI.md / kpi-history.jsonl changes. KPI 4 must read "0 of N still pass".
+  mv "$D" "$FINAL"  # on_exit still drops the fresh database; its mv is skipped (no $D)
+  $PY "$HERE/kpi.py" --verify "$FINAL" --state "$FINAL" --manifest "$L/loco-orm-conformance/manifest" --no-history 2>&1 | sed -n '1,5p'
+fi
+for t in "${TIERS[@]}"; do [ "${t#*:}" = pass ] || exit 1; done

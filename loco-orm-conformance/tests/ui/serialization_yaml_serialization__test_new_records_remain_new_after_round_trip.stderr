@@ -1,0 +1,12 @@
+error[E0599]: no method named `new_record` found for struct `Topic` in the current scope
+  --> tests/ui/serialization_yaml_serialization__test_new_records_remain_new_after_round_trip.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `new_record` not found for this struct
+...
+13 |     let _ = topic.new_record();
+   |                   ^^^^^^^^^^ method not found in `Topic`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `new_record`, perhaps you need to implement it:
+           candidate #1: `loco_orm::write::PartialRow`

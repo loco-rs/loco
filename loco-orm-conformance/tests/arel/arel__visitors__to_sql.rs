@@ -1,0 +1,1075 @@
+//! `arel/visitors/to_sql_test.rb`: single nodes compiled by the generic visitor.
+//! Rails records the node alone, so a port puts it in a query and the oracle
+//! matches the fragment inside the captured statement.
+
+use loco_orm_conformance::arel::{
+    name_does_not_match, name_matches, Bar, Expr1, Foo, Product, Rate, User, UserStamp,
+};
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.eq("Aaron Patterson")).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first()
+{
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .order_by(User::id.desc().nulls_first())
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last_reversed(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .order_by(User::id.desc().nulls_last())
+        .reverse_order()
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges() {
+    let cx = Cx::arel().await;
+    let range = User::id.ge(Id::<User>::new(1)) & User::id.lt(Id::<User>::new(3));
+    let (rows, sql) = capture(User::filter(range).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges() {
+    let cx = Cx::arel().await;
+    let outside = User::id.lt(Id::<User>::new(1)) | User::id.gt(Id::<User>::new(3));
+    let (rows, sql) = capture(User::filter(outside).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_division(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::price / Decimal::new(5, 0));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_float() {
+    let cx = Cx::arel().await;
+    let q = Product::filter(Product::price.eq(Decimal::new(214, 2))).select(Product::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date() {
+    let cx = Cx::arel().await;
+    // Rails compares with `Date.today` and inlines it. The oracle's trace was recorded
+    // on 2026-12-02, and the bound value must equal that literal (D73).
+    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
+    let q = User::filter(User::created_at.eq(day)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let q = User::query().order_by(User::id.desc()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first_reversed(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .order_by(User::id.desc().nulls_first())
+        .reverse_order()
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let ids = [1, 2, 3].map(Id::<User>::new);
+    let q = User::filter(User::id.in_list(ids)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_return_1_0_when_empty_right_which_is_always_false(
+) {
+    let cx = Cx::arel().await;
+    let none: [Id<User>; 0] = [];
+    // A constant condition is dropped from `WHERE`; projecting it keeps it in the SQL.
+    let q = User::query().select(User::id.in_list(none));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ranges_bounded_by_infinity(
+) {
+    let cx = Cx::arel().await;
+    let id = Id::<User>::new;
+    // `1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`. A range
+    // open at both ends excludes nothing, which is the empty `NOT IN` list (`1 = 1`;
+    // `Cond::always()` is the `TRUE` keyword).
+    let nothing: [Id<User>; 0] = [];
+    for cond in [
+        User::id.ge(id(1)),
+        User::id.le(id(3)),
+        User::id.lt(id(3)),
+        User::id.not_in_list(nothing),
+    ] {
+        let (rows, sql) = capture(User::query().select(cond).all(cx.db())).await;
+        rows.expect("query");
+        check_sql("L18", &sql);
+    }
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_addition(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::price + Decimal::new(6, 0));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_subtraction(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::price - Decimal::new(7, 0));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let ids = [1, 2, 3].map(Id::<User>::new);
+    let q = User::filter(User::id.not_in_list(ids)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_return_1_1_when_empty_right_which_is_always_true(
+) {
+    let cx = Cx::arel().await;
+    let none: [Id<User>; 0] = [];
+    let q = User::query().select(User::id.not_in_list(none));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_three_dot_ranges() {
+    let cx = Cx::arel().await;
+    let outside = User::id.lt(Id::<User>::new(1)) | User::id.ge(Id::<User>::new(3));
+    let (rows, sql) = capture(User::filter(outside).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_ranges_bounded_by_infinity(
+) {
+    let cx = Cx::arel().await;
+    let id = Id::<User>::new;
+    // `not_between 1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`.
+    let nothing: [Id<User>; 0] = [];
+    for cond in [
+        User::id.lt(id(1)),
+        User::id.gt(id(3)),
+        User::id.ge(id(3)),
+        // Outside an unbounded range is nothing: the empty `IN` list (`1 = 0`).
+        User::id.in_list(nothing),
+    ] {
+        let (rows, sql) = capture(User::query().select(cond).all(cx.db())).await;
+        rows.expect("query");
+        check_sql("L18", &sql);
+    }
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from("Aaron Patterson"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil()
+{
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_matches("foo%"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_escape() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_matches(LikePattern::new("foo!%").escape('!')));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_should_know_how_to_visit(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_does_not_match("foo%"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_escape() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_does_not_match(LikePattern::new("foo!%").escape('!')));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .select(User::id)
+        .order_by(User::id.desc().nulls_last());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_concatenation(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(concat((User::name, User::name)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_extended_case_expressions(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(
+        case()
+            .when(User::name.in_list(["foo", "bar"]), 1_i64)
+            .otherwise(0_i64),
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_two_dot_ranges() {
+    let cx = Cx::arel().await;
+    let range = User::id.between(Id::<User>::new(1), Id::<User>::new(3));
+    let (rows, sql) = capture(User::filter(range).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_true() {
+    let cx = Cx::arel().await;
+    // Rails compiles `Nodes::True` alone. A constant filter is dropped before
+    // rendering, so the port keeps it in a `CASE` arm.
+    let q = User::query().select(case().when(Cond::<User>::always(), User::id).end());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_false() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(case().when(Cond::<User>::never(), User::id).end());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_simple_case_expressions(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(case_of(User::name).when("foo", 1_i64).otherwise(0_i64));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_works_without_default_branch() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(case_of(User::name).when("foo", 1_i64).end());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_allows_chaining_multiple_conditions(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(
+        case_of(User::name)
+            .when("foo", 1_i64)
+            .when("bar", 2_i64)
+            .otherwise(0_i64),
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_when_with_two_arguments_and_no_then(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(
+        case_of(User::name)
+            .when("foo", 1_i64)
+            .when("bar", 0_i64)
+            .end(),
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_can_be_chained_as_a_predicate()
+{
+    let cx = Cx::arel().await;
+    let q = User::query().select(case_of(User::name).when("foo", "bar").otherwise("baz"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_cte_nodes() {
+    let cx = Cx::arel().await;
+    let q =
+        Query::<Expr1>::cte(Bar::query().select((Bar::id, Bar::score))).filter(Expr1::score.gt(5));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_no_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    // Arel compiles the bare node; a common table only exists inside a statement,
+    // so the recorded text is the `WITH` entry of this one.
+    let q = Query::<Foo>::cte(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    let q = Query::<Foo>::cte_materialized(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_not_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    let q = Query::<Foo>::cte_not_materialized(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+/// `users.id IN (subquery)`: the node of the four "can handle subqueries" rows.
+/// Arel projects the bare name (`project(:id)`); a typed select names the column
+/// of its table.
+async fn id_in_users_where(cond: Cond<User>, negated: bool, key: &str) {
+    let cx = Cx::arel().await;
+    let subquery = User::filter(cond).select(User::id);
+    let node = if negated {
+        User::id.not_in_query(subquery)
+    } else {
+        User::id.in_query(subquery)
+    };
+    let q = User::filter(node).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_subqueries() {
+    id_in_users_where(User::name.eq("Aaron"), false, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_subqueries() {
+    id_in_users_where(User::name.eq("Aaron"), true, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_subqueries() {
+    id_in_users_where(name_matches("foo%"), false, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_subqueries()
+{
+    id_in_users_where(name_does_not_match("foo%"), false, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_multiplication(
+) {
+    let cx = Cx::arel().await;
+    // Rails compiles the node alone; a query that reads two tables joins them.
+    let q = Product::query()
+        .join_on::<Rate, _, _>(Rate::product_id.eq(Product::id))
+        .select(Product::price * Rate::rate);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime() {
+    let cx = Cx::arel().await;
+    // Rails compares with `DateTime.now`, which the trace marks volatile. The pinned trace
+    // recorded 2026-12-02 17:01:52; the port binds that instant, and `check_sql_pinned`
+    // compares the statement and the bound value against the recorded literal.
+    let at = NaiveDateTime::new(
+        Date::from_ymd_opt(2026, 12, 2).expect("date"),
+        Time::from_hms_opt(17, 1, 52).expect("time"),
+    );
+    let q = UserStamp::filter(UserStamp::created_at.eq(at)).select(UserStamp::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql_pinned("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.bit_and(16));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.bit_or(16));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.shift_left(4));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.shift_right(4));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot(
+) {
+    let cx = Cx::arel().await;
+    let q = Product::query().select(Product::bitmap.bit_not());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+// ---- D575: rows once n/a(R12), whose node has a typed form ------------------------------------
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.is_null()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the_whole_expression()
+{
+    let cx = Cx::arel().await;
+    let both = User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11));
+    let (rows, sql) = capture(User::filter(!both).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+/// Runs `cond` as `SELECT users.id FROM users WHERE <cond>` and judges the SQL against `key`.
+async fn id_where(cond: Cond<User>, key: &str) {
+    let cx = Cx::arel().await;
+    let q = User::filter(cond).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and() {
+    id_where(
+        User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11)),
+        "L18",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or() {
+    id_where(
+        User::id.eq(Id::<User>::new(10)) | User::id.eq(Id::<User>::new(11)),
+        "L18",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_not_preparable_when_an_array()
+{
+    id_where(User::id.in_list([1, 2, 3].map(Id::<User>::new)), "L548").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect() {
+    id_in_users_where(User::name.eq("Aaron"), false, "L558").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_not_preparable_when_an_array(
+) {
+    id_where(User::id.not_in_list([1, 2, 3].map(Id::<User>::new)), "L744").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect(
+) {
+    id_in_users_where(User::name.eq("Aaron"), true, "L754").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil() {
+    id_where(User::name.is_not_null(), "L18").await;
+}
+
+// ---- unit XI (D2807 follow-up): single nodes a typed statement contains --------------------------------------------
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_sql_literal(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(loco_orm::expr::count());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L86", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retryable_if_sql_literal_is_marked_as_retryable(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(loco_orm::expr::count());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L95", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_delete_statement_node(
+) {
+    let cx = Cx::arel().await;
+    let (n, sql) = capture(User::query().all_rows().delete_all(cx.db())).await;
+    n.expect("delete");
+    check_sql("L143", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_nilclass() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.is_null()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L363", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::karma.eq(8_787_878_092_i64)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L338", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.in_list([Id::<User>::new(1), Id::new(2)])).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L346", &sql);
+}
+
+// ---- Nodes::BoundSqlLiteral (unit XP, D3511): `Arel.sql(text, *binds, **named)` is
+// `raw::condition(text)` with `bind` / `bind_named` / `bind_list`; the fragment is compiled in
+// a query over `users` and matched inside its statement. ----
+
+/// The statement a raw condition compiles to in a query over `users` (not run: a placeholder
+/// Rails leaves as text is not a bind).
+fn bound(cx: &Cx, condition: loco_orm::raw::RawCond) -> loco_orm_conformance::sql::Sql {
+    loco_orm_conformance::sql::Sql::of(
+        &User::query().filter(condition).select(User::id),
+        cx.db().dialect(),
+    )
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_positional_binds(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = ?", [1], {})`
+    let sql = bound(&cx, loco_orm::raw::condition("id = ?").bind(1_i64));
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_named_binds(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :id", [], { id: 1 })`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :id").bind_named("id", 1_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_will_only_consider_named_binds_starting_with_a_letter(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :0abc", [], { "0abc": 1 })`: `:0abc` is text, not a bind.
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :0abc").bind_named("0abc", 1_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_works_with_array_values(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id IN (?)", [[1, 2, 3]], {})`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id IN (?)").bind_list([1_i64, 2, 3]),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_ignores_excess_named_parameters(
+) {
+    let cx = Cx::arel().await;
+    // `BoundSqlLiteral.new("id = :id", [], { foo: 2, id: 1, bar: 3 })`
+    let sql = bound(
+        &cx,
+        loco_orm::raw::condition("id = :id")
+            .bind_named("foo", 2_i64)
+            .bind_named("id", 1_i64)
+            .bind_named("bar", 3_i64),
+    );
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_supports_other_bound_literals_as_binds(
+) {
+    use loco_orm::raw::{condition, ListItem};
+    let cx = Cx::arel().await;
+    // `Arel.sql("?", [1, 2, Arel.sql("?", 3)])`: a list whose last item is a bound literal of its
+    // own; compiled as `id IN (?, ?, ?)` so the fragment sits in a condition.
+    let items: [ListItem; 3] = [
+        1_i64.into(),
+        2_i64.into(),
+        condition("?").bind(3_i64).into(),
+    ];
+    let sql = bound(&cx, condition("id IN (?)").bind_items(items));
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_literal_sql() {
+    let cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`: a table that is SQL text is `from_raw`;
+    // the statement is compiled, not run, and the fragment matched inside it (D3513).
+    let q = User::query()
+        .from_raw("generate_series(4, 2)")
+        .select(User::id);
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+// ---- Text-named common tables (unit XP, D3515): `with_text_cte*` names a CTE by text, no column list. ----
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_table_aliases() {
+    let cx = Cx::arel().await;
+    // `Table.new(:foo).project(Arel.star).from(Arel.sql("expr2"))` with `expr1` over bar and
+    // `expr2` over baz (no model for baz: its body is SQL text).
+    let q = Foo::query()
+        .from_raw("expr2")
+        .select(loco_orm::sql::raw_expr::<i64>("*"))
+        .with_text_cte(
+            "expr1",
+            Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        )
+        .with_text_cte_sql("expr2", "SELECT * FROM \"baz\"");
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_withrecursive_handles_table_aliases()
+{
+    let cx = Cx::arel().await;
+    let q = Foo::query()
+        .from_raw("expr1")
+        .select(loco_orm::sql::raw_expr::<i64>("*"))
+        .with_text_cte_recursive(
+            "expr1",
+            Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        );
+    check_sql(
+        "L18",
+        &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
+    );
+}
+
+// ---- BoundSqlLiteral refusals (unit XP, D3515): `RawCond::literal()` makes Arel's checks, as
+// `BoundSqlLiteral.new` does when it is built; `check_raises` reads the trace's `raises`. ----
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_refuses_mixed_binds()
+{
+    let _cx = Cx::arel().await;
+    let r = loco_orm::raw::condition("id = ? AND name = :name")
+        .bind(1_i64)
+        .bind_named("name", "Aaron".to_owned())
+        .literal();
+    check_raises("L805", &r);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_positional_binds_to_match_the_placeholders(
+) {
+    let _cx = Cx::arel().await;
+    let two = loco_orm::raw::condition("id IN (?, ?, ?)")
+        .bind(1_i64)
+        .bind(2_i64)
+        .literal();
+    check_raises("L811", &two);
+    let four = loco_orm::raw::condition("id IN (?, ?, ?)")
+        .bind(1_i64)
+        .bind(2_i64)
+        .bind(3_i64)
+        .bind(4_i64)
+        .literal();
+    check_raises("L815", &four);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_requires_all_named_bind_params_to_be_supplied(
+) {
+    let _cx = Cx::arel().await;
+    let r = loco_orm::raw::condition("id IN (:foo, :bar)")
+        .bind_named("foo", 1_i64)
+        .literal();
+    check_raises("L821", &r);
+}
+
+// ---- Aggregates over `*` (unit XP, D3520): `raw_expr("*")` is an expression the aggregates take. ----
+
+macro_rules! star {
+    () => {
+        loco_orm::sql::raw_expr::<i64>("*")
+    };
+}
+
+macro_rules! function_sql {
+    ($cx:expr, $e:expr) => {
+        loco_orm_conformance::sql::Sql::of(&loco_orm::sql::select($e), $cx.db().dialect())
+    };
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions() {
+    let cx = Cx::arel().await;
+    use loco_orm::sql::{avg, count, max, min, sum};
+    check_sql("L18", &function_sql!(cx, count()));
+    check_sql(
+        "L18",
+        &function_sql!(cx, sum(loco_orm::sql::raw_expr::<loco_orm::Decimal>("*"))),
+    );
+    check_sql("L18", &function_sql!(cx, max(star!())));
+    check_sql("L18", &function_sql!(cx, min(star!())));
+    check_sql("L18", &function_sql!(cx, avg(star!())));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_built_in_functions_operating_on_distinct_values(
+) {
+    let cx = Cx::arel().await;
+    use loco_orm::sql::{avg_distinct, count_distinct, max_distinct, min_distinct, sum_distinct};
+    check_sql("L18", &function_sql!(cx, count_distinct(star!())));
+    check_sql(
+        "L18",
+        &function_sql!(
+            cx,
+            sum_distinct(loco_orm::sql::raw_expr::<loco_orm::Decimal>("*"))
+        ),
+    );
+    check_sql("L18", &function_sql!(cx, max_distinct(star!())));
+    check_sql("L18", &function_sql!(cx, min_distinct(star!())));
+    check_sql("L18", &function_sql!(cx, avg_distinct(star!())));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_works_with_bindparams() {
+    let cx = Cx::arel().await;
+    // `Nodes::BindParam.new(1)`
+    let q = loco_orm::sql::select(loco_orm::sql::val(1_i64));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_quote_sql_literals() {
+    let cx = Cx::arel().await;
+    // `@table[Arel.star]`: `"users".*`
+    let (rows, sql) = capture(User::query().all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_named_functions() {
+    let cx = Cx::arel().await;
+    // `NamedFunction.new("omg", [Arel.star])`
+    let q = loco_orm::sql::select(loco_orm::sql::function("omg", [star!()]));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_chain_predications_on_named_functions(
+) {
+    let cx = Cx::arel().await;
+    // `function.eq(2)`
+    let f = loco_orm::sql::function("omg", [star!()]);
+    let q = User::query().filter(f.eq(2_i64)).select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_handle_nil_with_named_functions() {
+    let cx = Cx::arel().await;
+    // `function.eq(nil)`
+    let f = loco_orm::sql::function("omg", [star!()]);
+    let q = User::query().filter(f.is_null()).select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_works_with_lists() {
+    let cx = Cx::arel().await;
+    // `NamedFunction.new("omg", [Arel.star, Arel.star])`
+    let q = loco_orm::sql::select(loco_orm::sql::function("omg", [star!(), star!()]));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_does_not_quote_bindparams_used_as_part_of_a_valueslist(
+) {
+    let cx = Cx::arel().await;
+    // `ValuesList.new([[BindParam.new(1)]])`: the placeholder is not quoted
+    let (n, sql) = capture(User::new().id(Id::new(1)).insert(cx.db())).await;
+    n.expect("insert");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_not() {
+    let cx = Cx::arel().await;
+    // `Nodes::Not.new(Arel.sql("foo"))`
+    let cond: loco_orm::Cond<User> = !loco_orm::raw::condition("foo").cond::<User>();
+    let q = User::filter(cond).select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_quotes_nested_arrays(
+) {
+    let cx = Cx::arel().await;
+    use loco_orm::raw::{condition, ListItem};
+    // `BoundSqlLiteral.new("id IN (?)", [[1, [2, 3], inner_literal]], {})`, then `[[1, [2, 3]]]`
+    let inner = condition("? * 2").bind(4_i64);
+    let items: [ListItem; 3] = [1_i64.into(), vec![2_i64, 3].into(), inner.into()];
+    check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(items)));
+    let pair: [ListItem; 2] = [1_i64.into(), vec![2_i64, 3].into()];
+    check_sql("L18", &bound(&cx, condition("id IN (?)").bind_items(pair)));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_arel_nodes() {
+    let cx = Cx::arel().await;
+    // `Table.new Arel.sql("generate_series(4, 2)")`
+    let q = User::query()
+        .from_raw("generate_series(4, 2)")
+        .select(User::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_joins_subexpressions() {
+    let cx = Cx::arel().await;
+    // `Fragments.new(["SELECT foo", ", bar", " FROM customers"])`
+    let q = loco_orm::raw::select_text()
+        .project("foo")
+        .project("bar")
+        .from_sql("customers");
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_can_be_built_by_adding_sql_fragments_one_at_a_time(
+) {
+    let cx = Cx::arel().await;
+    // `Fragments` built one piece at a time: `SELECT foo, bar FROM customers GROUP BY foo`
+    let q = loco_orm::raw::select_text()
+        .project("foo")
+        .project("bar")
+        .from_sql("customers")
+        .group_sql("foo");
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}

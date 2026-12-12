@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<name as Column>::Model == Note`
+  --> tests/ui/va_validator_other_model_column.rs:18:13
+   |
+18 |     v.error(Tag::name, "wrong model");
+   |       ----- ^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Note`
+   |       |
+   |       required by a bound introduced by this call
+   |
+note: expected this to be `Note`
+  --> tests/ui/va_validator_other_model_column.rs:12:12
+   |
+12 | pub struct Tag {
+   |            ^^^
+note: required by a bound in `Validator::<'a, M>::error`
+  --> src/validate.rs
+   |
+   |     pub fn error<C: crate::model::Column<Model = M>>(&self, column: C, message: impl Into<String>) {
+   |                                          ^^^^^^^^^ required by this bound in `Validator::<'a, M>::error`

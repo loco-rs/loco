@@ -1,0 +1,5 @@
+error: `#[db_enum(int)]` needs an explicit discriminant on every variant: `Reading = 2`
+ --> tests/ui/attributes_enum__test_invalid_definition_values_raise_an_argumenterror.rs:9:5
+  |
+9 |     Proposed,
+  |     ^^^^^^^^

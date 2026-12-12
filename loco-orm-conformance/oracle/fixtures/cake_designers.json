@@ -1,0 +1,35 @@
+{
+  "set": "cake_designers",
+  "model_class": "CakeDesigner",
+  "table": "cake_designers",
+  "labels": {
+    "flora": 1,
+    "frosty": 2
+  },
+  "tables": [
+    {
+      "table": "cake_designers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

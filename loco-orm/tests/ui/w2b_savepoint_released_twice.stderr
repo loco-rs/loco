@@ -1,0 +1,15 @@
+error[E0382]: use of moved value: `first`
+ --> tests/ui/w2b_savepoint_released_twice.rs:9:9
+  |
+7 |         let first = tx.savepoint("first").await?;
+  |             ----- move occurs because `first` has type `loco_orm::Savepoint<'_>`, which does not implement the `Copy` trait
+8 |         first.release().await?;
+  |               --------- `first` moved due to this method call
+9 |         first.release().await
+  |         ^^^^^ value used here after move
+  |
+note: `loco_orm::Savepoint::<'_>::release` takes ownership of the receiver `self`, which moves `first`
+ --> src/exec.rs
+  |
+  |     pub async fn release(self) -> Result<()> {
+  |                          ^^^^

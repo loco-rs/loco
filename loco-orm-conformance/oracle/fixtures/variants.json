@@ -1,0 +1,44 @@
+{
+  "set": "variants",
+  "model_class": null,
+  "table": {
+    "__sym": "variants"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "variants"
+      },
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "product_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "product_id": 1,
+          "name": "Variant"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

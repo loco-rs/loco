@@ -1,0 +1,63 @@
+{
+  "set": "bulbs",
+  "model_class": "Bulb",
+  "table": "bulbs",
+  "labels": {
+    "defaulty": 760526675,
+    "special": 208355300
+  },
+  "tables": [
+    {
+      "table": "bulbs",
+      "primary_key": [
+        "ID"
+      ],
+      "columns": [
+        {
+          "name": "ID",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "car_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "frickinawesome",
+          "sql_type": "boolean",
+          "null": true
+        },
+        {
+          "name": "color",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "ID": 208355300,
+          "car_id": null,
+          "name": "special",
+          "frickinawesome": false,
+          "color": null
+        },
+        {
+          "ID": 760526675,
+          "car_id": null,
+          "name": "defaulty",
+          "frickinawesome": false,
+          "color": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

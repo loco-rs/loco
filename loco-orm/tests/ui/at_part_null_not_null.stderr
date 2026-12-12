@@ -1,0 +1,22 @@
+error[E0271]: type mismatch resolving `<title as Column>::Null == Nullable`
+ --> tests/ui/at_part_null_not_null.rs:7:32
+  |
+7 |     let _ = Part::<Post>::null(Post::title);
+  |             ------------------ ^^^^^^^^^^^ type mismatch resolving `<title as Column>::Null == Nullable`
+  |             |
+  |             required by a bound introduced by this call
+  |
+note: expected this to be `Nullable`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+note: required by a bound in `loco_orm::Part::<M>::null`
+ --> src/query/compose.rs
+  |
+  |     pub fn null<C>(_column: C) -> Self
+  |            ---- required by a bound in this associated function
+  |     where
+  |         C: crate::model::Column<Model = M, Null = Nullable> + crate::write::Assignable,
+  |                                            ^^^^^^^^^^^^^^^ required by this bound in `Part::<M>::null`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

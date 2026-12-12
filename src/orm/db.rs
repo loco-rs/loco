@@ -1,0 +1,257 @@
+//! # Database support under loco-orm
+//!
+//! `loco_rs::db` keeps the path it has under Sea-ORM. Everything here is a thin layer
+//! over [`loco_orm`]: connecting from the app's `database:` config, running the app's
+//! [`Migrations`] (from [`Hooks::migrations`]), and the boot-time convergence switches.
+
+use std::{path::Path, time::Duration};
+
+use loco_orm::{
+    migrate::{Migrator, Status},
+    Db, Writable,
+};
+
+mod clock;
+
+pub use clock::OrmClock;
+
+use crate::{
+    app::{AppContext, Hooks},
+    config, env_vars,
+    errors::Error,
+    Result,
+};
+
+/// Open the pool described by `config`, with the app's clock.
+///
+/// Applies `min/max_connections`, `acquire_timeout` (falling back to `connect_timeout`),
+/// `idle_timeout` and `enable_logging` (an `on_statement` hook logging at DEBUG under the
+/// target `loco_rs::db`), then runs `run_on_start`.
+///
+/// `sqlite.pragmas` go to `ConnectOptions::pragma`, run on every new SQLite connection
+/// after loco-orm's own defaults.
+///
+/// # Errors
+///
+/// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
+pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
+    let mut options = loco_orm::ConnectOptions::new(config.uri.clone())
+        .max_connections(config.max_connections)
+        .min_connections(config.min_connections)
+        .acquire_timeout(Duration::from_millis(
+            config.acquire_timeout.unwrap_or(config.connect_timeout),
+        ))
+        .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
+        .clock(OrmClock(clock.clone()));
+    for (name, value) in &config.sqlite.pragmas {
+        options = options.pragma(name.clone(), value.clone());
+    }
+    if config.enable_logging {
+        options = options.on_statement(|event| {
+            tracing::debug!(
+                target: "loco_rs::db",
+                sql = event.sql(),
+                elapsed_ms = u64::try_from(event.elapsed().as_millis()).unwrap_or(u64::MAX),
+                "statement"
+            );
+        });
+    }
+    let db = Db::connect_with(options).await?;
+    if let Some(run_on_start) = &config.run_on_start {
+        loco_orm::raw::execute(run_on_start).run(&db).await?;
+    }
+    Ok(db)
+}
+
+/// The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`).
+///
+/// # Errors
+///
+/// When the string has no database name.
+pub fn extract_db_name(conn_str: &str) -> Result<&str> {
+    let after_scheme = conn_str
+        .split_once("://")
+        .map_or(conn_str, |(_, rest)| rest);
+    let without_query = after_scheme.split(['?', '#']).next().unwrap_or("");
+    without_query
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| Error::string("could not extract db_name"))
+}
+
+/// `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
+/// database); on SQLite the file is created (an existing file is not an error).
+///
+/// The statement's options come from `LOCO_POSTGRES_DB_OPTIONS` (default
+/// `ENCODING='UTF8'`).
+///
+/// # Errors
+///
+/// When a PostgreSQL database already exists, the URI has no database name, or the
+/// server refuses.
+pub async fn create(db_uri: &str) -> Result<()> {
+    let options = std::env::var(env_vars::POSTGRES_DB_OPTIONS).ok();
+    let created = Db::create_database(db_uri, options.as_deref()).await?;
+    if !created && !db_uri.starts_with("sqlite:") {
+        tracing::info!(db_uri = %redact(db_uri), "database already exists");
+        return Err(Error::string("database already exists"));
+    }
+    Ok(())
+}
+
+/// The URI without its credentials, for logs.
+fn redact(uri: &str) -> String {
+    match (uri.find("://"), uri.rfind('@')) {
+        (Some(scheme), Some(at)) if at > scheme => {
+            format!("{}://***{}", &uri[..scheme], &uri[at..])
+        }
+        _ => uri.to_string(),
+    }
+}
+
+/// The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO.
+pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
+    use loco_orm::migrate::Event;
+    Migrator::new(db, H::migrations()).on_event(|event| match event {
+        Event::MigrationStarted {
+            version,
+            name,
+            direction,
+        } => tracing::info!(
+            version,
+            name = name.as_str(),
+            ?direction,
+            "migration started"
+        ),
+        Event::MigrationFinished(applied) => tracing::info!(
+            version = applied.version,
+            name = applied.name.as_str(),
+            direction = ?applied.direction,
+            elapsed_ms = u64::try_from(applied.elapsed.as_millis()).unwrap_or(u64::MAX),
+            "migration finished"
+        ),
+        _ => {}
+    })
+}
+
+/// Apply every pending migration.
+///
+/// # Errors
+///
+/// When a migration fails or another process holds the migration lock.
+pub async fn migrate<H: Hooks>(db: &Db) -> Result<()> {
+    migrator::<H>(db).up().await?;
+    Ok(())
+}
+
+/// Roll back the last `steps` migrations.
+///
+/// # Errors
+///
+/// When a migration cannot be reversed or fails.
+pub async fn down<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
+    migrator::<H>(db).down(steps).await?;
+    Ok(())
+}
+
+/// Roll back the last `steps` migrations and apply them again.
+///
+/// # Errors
+///
+/// When a migration cannot be reversed or fails.
+pub async fn redo<H: Hooks>(db: &Db, steps: u32) -> Result<()> {
+    migrator::<H>(db).redo(steps).await?;
+    Ok(())
+}
+
+/// Drop every table, then apply every migration.
+///
+/// # Errors
+///
+/// When dropping or a migration fails.
+pub async fn reset<H: Hooks>(db: &Db) -> Result<()> {
+    migrator::<H>(db).reset().await?;
+    Ok(())
+}
+
+/// Every migration in the code or the database, in version order.
+///
+/// # Errors
+///
+/// When the migration table cannot be read.
+pub async fn status<H: Hooks>(db: &Db) -> Result<Vec<Status>> {
+    Ok(migrator::<H>(db).status().await?)
+}
+
+/// The table `cargo loco db status` prints: `Migrator::status_table`.
+///
+/// # Errors
+///
+/// When the migration table cannot be read.
+pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
+    Ok(migrator::<H>(db).status_table().await?)
+}
+
+/// Boot-time convergence, with the config switches Loco has always had:
+/// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
+/// `dangerously_truncate` calls [`Hooks::truncate`].
+///
+/// # Errors
+///
+/// When a migration or the app's `truncate` fails.
+pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> Result<()> {
+    if config.dangerously_recreate {
+        tracing::info!("recreating schema");
+        reset::<H>(&ctx.db).await?;
+        return Ok(());
+    }
+
+    if config.auto_migrate {
+        tracing::info!("auto migrating");
+        migrate::<H>(&ctx.db).await?;
+    }
+
+    if config.dangerously_truncate {
+        tracing::info!("truncating tables");
+        H::truncate(ctx).await?;
+    }
+    Ok(())
+}
+
+/// Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many.
+///
+/// # Errors
+///
+/// When the statement fails.
+pub async fn truncate<M: Writable>(db: &Db) -> Result<u64>
+where
+    Db: loco_orm::Writes<M>,
+{
+    Ok(M::query().all_rows().delete_all(db).await?)
+}
+
+/// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
+/// `Deserialize`, inserted whole (keys and timestamps as written) with one
+/// `M::insert_many(rows).run(db)`, then the key sequence moves past the largest key on
+/// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
+///
+/// # Errors
+///
+/// When the file cannot be read or parsed, or the insert fails.
+pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
+where
+    M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
+    M::Key: loco_orm::expr::KeyType,
+    <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
+    Db: loco_orm::Writes<M>,
+{
+    let text = std::fs::read_to_string(path)?;
+    let rows: Vec<M> = serde_yaml::from_str(&text)?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    loco_orm::InsertMany::<M>::new(rows).run(db).await?;
+    db.reset_key_sequence::<M>().await?;
+    Ok(())
+}

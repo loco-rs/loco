@@ -1,0 +1,930 @@
+# Loco ORM maturity space, v1 (PLAN §5A.2, D12). One file; grows only (ratchet.py).
+# Written by M-F1. Status: DRAFT until the coordinator freezes it at Phase-0 exit.
+#
+# Reading rules (coverage.py must implement exactly these; README.md has the prose):
+#   * A value's full id is "<axis>.<key>", e.g. "F.find.by_key", "S.rows.empty".
+#   * An S value is a CLASS with mandatory `members`. A run may emit the S tag only if its
+#     generator produced every member applicable to the dialect (a member carrying
+#     "[pg]" / "[sqlite]" is required on that dialect only).
+#   * `expect` on an S value is the classification the edge generator asserts (§5A.4):
+#     exact | reject:<Error variant> | normalise:<declared rule> | per-dialect (see members).
+#     It is a classification, not an expected test value: values come from the recorded
+#     ActiveRecord round trip and raw-SQL read-back (AGENT-RULES rule 5).
+#   * Facts not checked against source are marked UNVERIFIED.
+
+[meta]
+version = "1.0.0-draft"
+frozen = false
+date = "2026-12-02"
+axes = ["F", "D", "S", "C", "E", "A"]
+coverage_levels = ["1-way", "2-way", "3-way:F*D*S"]
+dialect_versions = "postgres 16.15 (STATE.json probes); sqlite = the library sqlx bundles (version UNVERIFIED, recorded per round)"
+
+# --------------------------------------------------------------------------------------
+# Facets: the vocabulary that links F to S. (F, S) is applicable iff F.in ∩ S.facets ≠ ∅,
+# after alias expansion on the F side. See applicability.toml [pairs.FS].
+# --------------------------------------------------------------------------------------
+[facets]
+rows    = "operates on a table's row set; cardinality matters"
+model   = "decodes or encodes a full model row"
+null    = "NULL participates: comparison, sort, aggregate, key"
+sort    = "result order is defined by this operation"
+dedupe  = "equality classes of values decide the result (distinct, group, unique)"
+str     = "string values"
+pattern = "LIKE-family pattern"
+int     = "integer values"
+arith   = "arithmetic done by the database (increment, sum, version bump)"
+bool    = "boolean values"
+dec     = "decimal values"
+float   = "float values"
+time    = "date / time values"
+blob    = "binary values"
+json    = "JSON values"
+array   = "array values"
+enumv   = "enum-typed values"
+list    = "takes a variable-length list of values that become binds"
+bulk    = "takes a variable-length list of rows"
+ident   = "renders table/column/index identifiers"
+key     = "addresses rows by primary or foreign key"
+tree    = "eager-load tree"
+selfref = "self-referencing relation or recursion"
+fanout  = "parent-child multiplicity"
+poly    = "polymorphic type column"
+default = "values assigned by the database, not the caller"
+drift   = "model metadata versus live schema"
+soft    = "soft-delete visibility"
+page    = "limit / offset / page arithmetic"
+ddl     = "changes schema on a table that already holds rows and dependents"
+
+[facet_alias]
+value = ["str", "int", "bool", "dec", "float", "time", "enumv"]
+ord   = ["str", "int", "dec", "float", "time"]
+
+# ======================================================================================
+# Axis F — feature. PROVISIONAL: hand-written from PLAN §1.4, §1.5, W1–W5 and the Rails
+# guides' operation set, because no API index exists before G1. At G1
+# scripts/orm/taxonomy_features.py REPLACES [F.values] with one id per leaf operation of
+# the public API (methods, column types, migration operations, relation kinds) and must
+# emit the same attributes for each id:
+#   op     operation class: single_read | streamed_read | single_write | bulk_write |
+#          transaction | savepoint | preload | migration | node | type
+#          ("node" = query-tree node with no statement of its own; "type" = column codec)
+#   in     facets (above)
+#   multi  true if one call issues more than one statement
+#   faults E keys for which this feature has logic of its own (beyond its op class)
+#   unsup  dialects on which the capability table says Error::Unsupported
+# The generator may add ids freely; removing a provisional id needs a decision entry that
+# says which generated id replaces it (growth rule).
+# ======================================================================================
+[F]
+provisional = true
+source = "PLAN §1.4/§1.5/§2 wave table; guides/source/active_record_{querying,basics,migrations,validations,callbacks,composite_primary_keys,multiple_databases}.md and association_basics.md at v8.1.4.1"
+implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
+
+[F.values]
+# --- finders
+"find.by_key"         = { op = "single_read", in = ["key", "model", "soft"], faults = ["schema.changed_under_cache"], def = "load one row by primary key; NotFound if absent" }
+"find.many_by_keys"   = { op = "single_read", in = ["key", "list", "model", "soft", "rows"], def = "load rows for a list of keys" }
+"find.by"             = { op = "single_read", in = ["value", "null", "model", "soft"], def = "first row matching column conditions, or None" }
+"find.first"          = { op = "single_read", in = ["rows", "sort", "model", "soft", "null"], def = "first row under the given or key order" }
+"find.last"           = { op = "single_read", in = ["rows", "sort", "model", "soft", "null"], def = "last row under the given or key order" }
+"find.sole"           = { op = "single_read", in = ["rows", "model"], def = "exactly one row or a typed error" }
+"find.exists"         = { op = "single_read", in = ["rows", "soft", "null"], def = "whether any row matches" }
+"find.all"            = { op = "single_read", in = ["rows", "model", "soft"], faults = ["schema.changed_under_cache", "conn.drop_mid_result"], def = "load every matching row" }
+"find.reload"         = { op = "single_read", in = ["key", "model", "default"], def = "re-read a loaded model" }
+"find.pluck"          = { op = "single_read", in = ["rows", "null", "value"], def = "typed projection of one or more columns" }
+"find.ids"            = { op = "single_read", in = ["rows", "key"], def = "primary keys of matching rows" }
+"find.or_create"      = { op = "single_write", in = ["key", "value", "default", "dedupe"], multi = true, faults = ["race.unique", "deadlock"], def = "find by conditions, create if absent" }
+"find.create_or_find" = { op = "single_write", in = ["key", "value", "default", "dedupe"], multi = true, faults = ["race.unique", "violation.unique"], def = "create, on unique violation find" }
+# --- filter nodes
+"filter.eq"              = { op = "node", in = ["value", "null", "blob"], def = "column = value" }
+"filter.ne"              = { op = "node", in = ["value", "null"], def = "column <> value; NULL rows follow the declared rule" }
+"filter.lt"              = { op = "node", in = ["ord", "null"], def = "column < value" }
+"filter.lte"             = { op = "node", in = ["ord", "null"], def = "column <= value" }
+"filter.gt"              = { op = "node", in = ["ord", "null"], def = "column > value" }
+"filter.gte"             = { op = "node", in = ["ord", "null"], def = "column >= value" }
+"filter.between"         = { op = "node", in = ["ord", "null"], def = "inclusive / exclusive range" }
+"filter.in"              = { op = "node", in = ["list", "value", "null"], def = "column IN (values)" }
+"filter.not_in"          = { op = "node", in = ["list", "value", "null"], def = "column NOT IN (values)" }
+"filter.like"            = { op = "node", in = ["pattern", "str"], def = "LIKE with caller-written pattern" }
+"filter.not_like"        = { op = "node", in = ["pattern", "str", "null"], def = "NOT LIKE" }
+"filter.ilike"           = { op = "node", in = ["pattern", "str"], def = "case-insensitive LIKE" }
+"filter.starts_with"     = { op = "node", in = ["pattern", "str"], def = "prefix match; metacharacters in the value are escaped" }
+"filter.ends_with"       = { op = "node", in = ["pattern", "str"], def = "suffix match, escaped" }
+"filter.contains"        = { op = "node", in = ["pattern", "str"], def = "substring match, escaped" }
+"filter.is_null"         = { op = "node", in = ["null"], def = "IS NULL" }
+"filter.is_not_null"     = { op = "node", in = ["null"], def = "IS NOT NULL" }
+"filter.and"             = { op = "node", in = ["null"], def = "conjunction, any nesting" }
+"filter.or"              = { op = "node", in = ["null"], def = "disjunction, parenthesised correctly" }
+"filter.not"             = { op = "node", in = ["null"], def = "negation under three-valued logic" }
+"filter.tuple_in"        = { op = "node", in = ["key", "list", "null"], def = "(a, b) IN ((..), (..)) for composite keys" }
+"filter.in_subquery"     = { op = "node", in = ["rows", "null"], def = "column IN (subquery)" }
+"filter.exists_subquery" = { op = "node", in = ["rows"], def = "EXISTS (correlated subquery)" }
+"filter.column_cmp"      = { op = "node", in = ["value", "null"], def = "column compared with another column in scope" }
+"filter.json_path"       = { op = "node", in = ["json", "null"], def = "predicate on a JSON path" }
+"filter.array_contains"  = { op = "node", in = ["array", "null"], unsup = ["sqlite"], def = "array membership / containment" }
+"filter.raw"             = { op = "node", in = ["str"], def = "raw SQL fragment with binds (escape hatch)" }
+# --- order / page / distinct
+"order.by"          = { op = "node", in = ["ord", "sort", "null"], def = "ORDER BY columns asc/desc" }
+"order.nulls"       = { op = "node", in = ["sort", "null"], def = "NULLS FIRST / LAST" }
+"order.reverse"     = { op = "node", in = ["sort", "null"], def = "reverse / replace the current order" }
+"order.in_order_of" = { op = "node", in = ["list", "value", "null", "sort"], def = "order by position in a value list" }
+"order.by_expr"     = { op = "node", in = ["sort"], def = "order by a typed expression" }
+"page.limit"        = { op = "node", in = ["page", "rows"], def = "LIMIT" }
+"page.offset"       = { op = "node", in = ["page", "rows"], def = "OFFSET" }
+"page.paginate"     = { op = "single_read", in = ["page", "rows", "sort"], multi = true, def = "page + total count" }
+"page.keyset"       = { op = "single_read", in = ["page", "sort", "key", "null"], def = "cursor pagination under a total order" }
+"page.distinct"     = { op = "node", in = ["dedupe", "null", "str"], def = "SELECT DISTINCT" }
+"page.distinct_on"  = { op = "node", in = ["dedupe", "sort"], unsup = ["sqlite"], def = "DISTINCT ON (columns)" }
+# --- aggregates
+"agg.count"          = { op = "single_read", in = ["rows", "null", "soft"], def = "COUNT(*) / COUNT(column)" }
+"agg.count_distinct" = { op = "single_read", in = ["rows", "null", "dedupe"], def = "COUNT(DISTINCT column)" }
+"agg.sum"            = { op = "single_read", in = ["rows", "null", "int", "dec", "float", "arith"], def = "SUM; empty and all-NULL input defined" }
+"agg.avg"            = { op = "single_read", in = ["rows", "null", "int", "dec", "float"], def = "AVG; result type declared per dialect" }
+"agg.min"            = { op = "single_read", in = ["rows", "null", "ord"], def = "MIN" }
+"agg.max"            = { op = "single_read", in = ["rows", "null", "ord"], def = "MAX" }
+"agg.group_by"       = { op = "node", in = ["rows", "null", "dedupe", "str", "time"], def = "GROUP BY with typed keyed result" }
+"agg.having"         = { op = "node", in = ["rows", "null"], def = "HAVING" }
+# --- joins, set operations, CTEs, windows, projection
+"join.inner"         = { op = "node", in = ["rows", "null", "key", "fanout"], def = "inner join, extends the typed scope" }
+"join.left"          = { op = "node", in = ["rows", "null", "key", "fanout"], def = "left join; right side becomes optional" }
+"join.relation"      = { op = "node", in = ["key", "fanout", "soft", "null"], def = "join along a declared relation" }
+"join.self"          = { op = "node", in = ["selfref", "key"], def = "self-join with aliasing" }
+"set.union"          = { op = "node", in = ["rows", "dedupe"], def = "UNION" }
+"set.union_all"      = { op = "node", in = ["rows"], def = "UNION ALL" }
+"cte.with"           = { op = "node", in = ["rows"], def = "WITH name AS (query)" }
+"cte.with_recursive" = { op = "node", in = ["rows", "selfref"], def = "WITH RECURSIVE" }
+"window.over"        = { op = "node", in = ["rows", "sort", "dedupe", "null"], def = "window function over partition/order" }
+"select.columns"     = { op = "node", in = ["null", "value"], def = "typed partial projection" }
+"select.expr"        = { op = "node", in = ["null", "value"], def = "typed computed column" }
+"select.scope"       = { op = "node", in = ["soft"], def = "named reusable scope composed into a query" }
+"select.none"        = { op = "node", in = ["rows"], def = "the empty relation; issues no statement" }
+# --- locking
+"lock.for_update"  = { op = "single_read", in = ["rows", "key"], unsup = ["sqlite"], faults = ["deadlock", "lock_timeout", "race.lost_update"], def = "SELECT … FOR UPDATE" }
+"lock.for_share"   = { op = "single_read", in = ["rows", "key"], unsup = ["sqlite"], faults = ["deadlock", "lock_timeout"], def = "SELECT … FOR SHARE" }
+"lock.skip_locked" = { op = "single_read", in = ["rows", "sort", "page"], unsup = ["sqlite"], faults = ["race.double_claim"], def = "… SKIP LOCKED" }
+"lock.nowait"      = { op = "single_read", in = ["rows"], unsup = ["sqlite"], faults = ["lock_timeout"], def = "… NOWAIT" }
+"lock.optimistic"  = { op = "single_write", in = ["arith", "key"], faults = ["race.stale"], def = "version-column check on update/delete; Stale on mismatch" }
+# --- batches and streams
+"batch.find_each"  = { op = "streamed_read", in = ["rows", "key", "sort", "page", "model"], multi = true, faults = ["conn.drop_mid_result"], def = "iterate rows in key-ordered batches" }
+"batch.in_batches" = { op = "streamed_read", in = ["rows", "key", "page"], multi = true, faults = ["conn.drop_mid_result"], def = "iterate batches as queries" }
+"batch.stream"     = { op = "streamed_read", in = ["rows", "model"], faults = ["conn.drop_mid_result", "schema.changed_under_cache"], def = "row stream with bounded memory" }
+# --- relations (loaded only by preload, join or explicit related query; no lazy loading)
+"rel.belongs_to"        = { op = "preload", in = ["key", "null", "soft"], multi = true, def = "child → parent" }
+"rel.has_one"           = { op = "preload", in = ["key", "fanout", "soft"], multi = true, def = "parent → at most one child" }
+"rel.has_many"          = { op = "preload", in = ["key", "fanout", "soft", "sort"], multi = true, def = "parent → children" }
+"rel.has_many_through"  = { op = "preload", in = ["key", "fanout", "soft", "dedupe"], multi = true, def = "parent → children through a join model" }
+"rel.has_one_through"   = { op = "preload", in = ["key", "fanout", "soft"], multi = true, def = "parent → one through a join model" }
+"rel.many_to_many"      = { op = "preload", in = ["key", "fanout", "dedupe"], multi = true, def = "symmetric link table" }
+"rel.self_ref"          = { op = "preload", in = ["selfref", "key", "null"], multi = true, def = "relation to the same model" }
+"rel.poly_belongs_to"   = { op = "preload", in = ["poly", "key", "null"], multi = true, def = "polymorphic target as a closed enum" }
+"rel.poly_has_many"     = { op = "preload", in = ["poly", "key", "fanout"], multi = true, def = "children owned polymorphically" }
+"rel.poly_has_one"      = { op = "preload", in = ["poly", "key", "fanout"], multi = true, def = "one child owned polymorphically" }
+"rel.where_has"         = { op = "node", in = ["rows", "fanout", "soft", "null"], def = "filter parents by existence of related rows" }
+"rel.create_child"      = { op = "single_write", in = ["key", "default"], def = "create through a parent, key filled in" }
+"rel.attach"            = { op = "single_write", in = ["key", "list", "dedupe"], multi = true, faults = ["race.unique", "violation.unique", "violation.fk"], def = "add many-to-many links" }
+"rel.detach"            = { op = "single_write", in = ["key", "list"], def = "remove many-to-many links" }
+"rel.counter_cache"     = { op = "single_write", in = ["arith", "key", "fanout"], multi = true, faults = ["race.lost_update", "deadlock"], def = "maintained child count on the parent" }
+"rel.touch"             = { op = "single_write", in = ["time", "key"], multi = true, def = "bump the parent's updated_at" }
+"rel.dependent_delete"  = { op = "single_write", in = ["key", "fanout", "soft", "selfref"], multi = true, faults = ["race.fk", "violation.fk", "deadlock"], def = "delete children with the parent" }
+"rel.dependent_nullify" = { op = "single_write", in = ["key", "fanout", "null"], multi = true, faults = ["race.fk"], def = "null the children's key with the parent's delete" }
+"preload.with"          = { op = "preload", in = ["tree", "fanout", "key", "list", "soft", "null", "rows"], multi = true, def = "eager-load named relations; typed loaded wrapper" }
+"preload.nested"        = { op = "preload", in = ["tree", "fanout", "key"], multi = true, def = "eager-load a relation tree" }
+"preload.filtered"      = { op = "preload", in = ["tree", "fanout", "sort", "page"], multi = true, def = "eager-load with conditions / order on the relation" }
+"preload.count"         = { op = "preload", in = ["fanout", "soft", "rows"], multi = true, def = "count of related rows per parent" }
+# --- writes
+"write.create"      = { op = "single_write", in = ["value", "null", "blob", "json", "default", "model", "key"], faults = ["violation.unique", "violation.fk", "violation.not_null", "violation.check", "violation.exclusion", "conn.drop_mid_result", "read_only_write"], def = "insert one row from the generated create shape; returns the model" }
+"write.update"      = { op = "single_write", in = ["value", "null", "blob", "json", "key", "model"], faults = ["violation.unique", "violation.fk", "violation.not_null", "violation.check", "schema.changed_under_cache"], def = "typed changeset; writes changed columns plus updated_at" }
+"write.update_all"  = { op = "single_write", in = ["rows", "value", "null", "soft"], def = "UPDATE over a filtered set; returns affected rows" }
+"write.increment"   = { op = "single_write", in = ["arith", "int", "dec"], faults = ["race.lost_update"], def = "atomic column = column ± n" }
+"write.delete"      = { op = "single_write", in = ["key"], faults = ["violation.fk"], def = "delete one row" }
+"write.delete_all"  = { op = "single_write", in = ["rows", "soft"], faults = ["violation.fk"], def = "DELETE over a filtered set" }
+"write.timestamps"  = { op = "single_write", in = ["time"], def = "created_at / updated_at maintenance" }
+"write.touch"       = { op = "single_write", in = ["time", "key"], def = "set updated_at only" }
+"bulk.insert_many"  = { op = "bulk_write", in = ["bulk", "value", "null", "default", "key"], multi = true, faults = ["violation.unique", "violation.not_null", "conn.drop_during_commit", "deadlock"], def = "multi-row insert, chunked under the bind limit" }
+"bulk.upsert"       = { op = "single_write", in = ["key", "value", "default", "dedupe"], faults = ["race.unique", "deadlock"], def = "insert or update on a conflict target" }
+"bulk.upsert_many"  = { op = "bulk_write", in = ["bulk", "key", "value", "default", "dedupe"], multi = true, faults = ["race.unique", "deadlock"], def = "multi-row upsert, chunked" }
+# --- soft delete
+"soft.delete"       = { op = "single_write", in = ["soft", "time", "key"], def = "mark deleted" }
+"soft.restore"      = { op = "single_write", in = ["soft", "key"], faults = ["violation.unique"], def = "unmark" }
+"soft.with_deleted" = { op = "node", in = ["soft", "rows"], def = "include soft-deleted rows" }
+"soft.only_deleted" = { op = "node", in = ["soft", "rows"], def = "only soft-deleted rows" }
+"soft.force_delete" = { op = "single_write", in = ["soft", "key"], faults = ["violation.fk"], def = "really delete" }
+# --- validations, hooks, enums
+"valid.presence"     = { op = "node", in = ["str", "null"], def = "non-blank" }
+"valid.length"       = { op = "node", in = ["str"], def = "length in characters, bounds declared" }
+"valid.format"       = { op = "node", in = ["str"], def = "pattern" }
+"valid.numericality" = { op = "node", in = ["int", "dec", "float"], def = "numeric bounds" }
+"valid.uniqueness"   = { op = "single_read", in = ["str", "dedupe", "soft", "null", "key"], faults = ["race.unique"], def = "pre-check query; the database constraint stays authoritative" }
+"valid.custom"       = { op = "node", in = ["value"], def = "user function returning typed errors" }
+"hook.before_write"  = { op = "single_write", in = ["model"], def = "runs before create/update/delete; may abort" }
+"hook.after_write"   = { op = "single_write", in = ["model"], def = "runs after the statement, inside the transaction" }
+"hook.after_commit"  = { op = "transaction", in = ["model"], faults = ["conn.drop_during_commit", "conn.drop_mid_tx"], def = "runs only once the outcome is known committed" }
+"enumv.column"       = { op = "node", in = ["enumv", "null"], def = "Rust enum mapped to a column; scopes and negation" }
+# --- transactions and connections
+"tx.transaction" = { op = "transaction", in = ["rows"], multi = true, def = "explicit transaction; commit on Ok, rollback on Err and on drop" }
+"tx.rollback"    = { op = "transaction", in = ["rows"], multi = true, def = "explicit rollback" }
+"tx.savepoint"   = { op = "savepoint", in = ["rows"], multi = true, def = "nested transaction as a savepoint" }
+"tx.isolation"   = { op = "transaction", in = ["rows"], unsup = ["sqlite"], multi = true, faults = ["serialization_failure", "race.lost_update"], def = "transaction at a stated isolation level" }
+"conn.connect"           = { op = "single_read", in = [], def = "build a pool from config; session settings applied to every connection" }
+"conn.acquire"           = { op = "single_read", in = [], faults = ["pool.exhausted", "pool.closed", "server.down"], def = "take a connection from the pool" }
+"conn.replica_route"     = { op = "single_read", in = ["rows"], faults = ["read_only_write"], def = "reader / writer executors" }
+"conn.statement_timeout" = { op = "single_read", in = [], unsup = ["sqlite"], faults = ["stmt_timeout"], def = "per-executor statement timeout" }
+"conn.raw_query"         = { op = "single_read", in = ["str", "rows", "null"], def = "raw SQL returning typed rows" }
+"conn.raw_execute"       = { op = "single_write", in = ["str"], def = "raw SQL returning affected rows" }
+"model.check_schema"     = { op = "single_read", in = ["drift"], def = "compare model metadata with the live schema" }
+# --- column types (round-trip matrix, §5A.4)
+"type.bool"     = { op = "type", in = ["bool"], def = "bool" }
+"type.i16"      = { op = "type", in = ["int"], def = "smallint" }
+"type.i32"      = { op = "type", in = ["int"], def = "integer" }
+"type.i64"      = { op = "type", in = ["int"], def = "bigint" }
+"type.f32"      = { op = "type", in = ["float"], def = "real" }
+"type.f64"      = { op = "type", in = ["float"], def = "double precision" }
+"type.decimal"  = { op = "type", in = ["dec"], def = "numeric(p, s); never through a float" }
+"type.string"   = { op = "type", in = ["str"], def = "varchar(n)" }
+"type.text"     = { op = "type", in = ["str"], def = "unbounded text" }
+"type.bytes"    = { op = "type", in = ["blob"], def = "binary" }
+"type.date"     = { op = "type", in = ["time"], def = "calendar date" }
+"type.time"     = { op = "type", in = ["time"], def = "time of day" }
+"type.datetime" = { op = "type", in = ["time"], def = "instant, stored UTC, microseconds" }
+"type.uuid"     = { op = "type", in = ["key"], def = "uuid" }
+"type.json"     = { op = "type", in = ["json"], def = "json / jsonb" }
+"type.enum"     = { op = "type", in = ["enumv"], def = "enum (native on postgres, checked text elsewhere)" }
+"type.array"    = { op = "type", in = ["array"], unsup = ["sqlite"], def = "array of a scalar type" }
+"type.option"   = { op = "type", in = ["null"], def = "nullable wrapper of any column type" }
+"type.id"       = { op = "type", in = ["key"], def = "Id<M> typed key newtype" }
+# --- migrations (§1.5 operation list) and the runner
+"migrate.create_table"     = { op = "migration", in = ["key", "default"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "create table with columns, key, indexes" }
+"migrate.drop_table"       = { op = "migration", in = ["ddl"], faults = ["migration.interrupted", "migration.failed_stmt", "violation.fk"], def = "drop table" }
+"migrate.add_column"       = { op = "migration", in = ["ddl", "default", "null"], faults = ["migration.interrupted", "migration.failed_stmt", "violation.not_null"], def = "add column" }
+"migrate.remove_column"    = { op = "migration", in = ["ddl"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "remove column" }
+"migrate.rename_column"    = { op = "migration", in = ["ddl"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "rename column" }
+"migrate.add_index"        = { op = "migration", in = ["ddl", "dedupe", "null"], faults = ["migration.interrupted", "migration.failed_stmt", "violation.unique"], def = "add index (plain, unique, composite)" }
+"migrate.remove_index"     = { op = "migration", in = ["ddl"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "remove index" }
+"migrate.add_reference"    = { op = "migration", in = ["ddl", "key", "null"], faults = ["migration.interrupted", "migration.failed_stmt", "violation.fk"], def = "add foreign-key column and constraint" }
+"migrate.remove_reference" = { op = "migration", in = ["ddl", "key"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "remove foreign-key column and constraint" }
+"migrate.create_enum"      = { op = "migration", in = ["enumv"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "create enum type" }
+"migrate.drop_enum"        = { op = "migration", in = ["enumv", "ddl"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "drop enum type" }
+"migrate.raw_sql"          = { op = "migration", in = ["str"], faults = ["migration.interrupted", "migration.failed_stmt"], def = "raw SQL with explicit up/down" }
+"runner.up"                = { op = "migration", in = ["ddl"], multi = true, faults = ["migration.interrupted", "migration.failed_stmt", "migration.concurrent_runner"], def = "apply pending migrations" }
+"runner.down"              = { op = "migration", in = ["ddl"], multi = true, faults = ["migration.interrupted", "migration.failed_stmt", "migration.concurrent_runner"], def = "roll back n migrations" }
+"runner.status"            = { op = "migration", in = [], def = "list applied and pending" }
+"runner.redo"              = { op = "migration", in = ["ddl"], multi = true, faults = ["migration.interrupted", "migration.failed_stmt"], def = "down then up" }
+"runner.reset"             = { op = "migration", in = ["ddl"], multi = true, faults = ["migration.interrupted", "migration.failed_stmt"], def = "drop everything, migrate from zero" }
+"runner.auto_invert"       = { op = "migration", in = ["ddl"], def = "reversible operations invert; others return Irreversible" }
+"runner.lock"              = { op = "migration", in = [], faults = ["migration.concurrent_runner", "migration.interrupted"], def = "exclusion of concurrent runners" }
+
+# ======================================================================================
+# Axis D — dialect
+# ======================================================================================
+[D.values]
+sqlite   = { def = "SQLite through sqlx-sqlite; file database unless C.sqlite.memory", bind_limit = 32766, bind_limit_note = "SQLITE_MAX_VARIABLE_NUMBER default since 3.32; the bundled library's value is UNVERIFIED and is probed at round start" }
+postgres = { def = "PostgreSQL 16 through sqlx-postgres, extended protocol", bind_limit = 65535, bind_limit_note = "Bind message carries the parameter count as int16 (protocol); UNVERIFIED against sqlx source" }
+
+# ======================================================================================
+# Axis S — data shape. Each value: facets, members (mandatory contents), expect,
+# optional `d` (dialects where the shape exists) and `requires` (what an app schema must
+# have to carry it; see applicability.toml [pairs.SA]).
+# ======================================================================================
+
+# --- cardinality
+[[S]]
+id = "rows.empty"
+def = "the queried table has zero rows"
+facets = ["rows"]
+members = ["0 rows in the target table", "0 rows in a joined / preloaded table while the parent has rows", "0 rows matching the filter in a non-empty table"]
+expect = "exact"
+
+[[S]]
+id = "rows.single"
+def = "exactly one row"
+facets = ["rows"]
+members = ["1 row total", "1 row matching among 1,000"]
+expect = "exact"
+
+[[S]]
+id = "rows.large_1e5"
+def = "100,000 rows in the driving table"
+facets = ["rows"]
+members = ["100,000 rows, scale parameter 1e5", "result read whole and in batches of 1,000"]
+expect = "exact"
+
+[[S]]
+id = "rows.large_1e6"
+def = "1,000,000 rows in the driving table; streaming must stay within a memory ceiling"
+facets = ["rows"]
+members = ["1,000,000 rows, scale parameter 1e6", "streamed in batches of 1,000", "peak RSS delta ceiling 256 MiB over the pre-query RSS (ceiling recalibrated once in M1, then frozen in round.toml)"]
+expect = "exact"
+
+# --- NULL
+[[S]]
+id = "null.heavy"
+def = "NULL-dominated nullable columns"
+facets = ["null"]
+members = ["each nullable column NULL in 70% of rows", "at least one row with every nullable column NULL", "nullable foreign key NULL in 50% of rows", "NULL in one component of a composite foreign key"]
+expect = "exact"
+
+[[S]]
+id = "null.all"
+def = "a column that is NULL in every row"
+facets = ["null"]
+members = ["nullable numeric column all NULL (sum / avg / min / max over it)", "nullable string column all NULL (group, distinct, order)", "aggregate over zero rows as the sibling case"]
+expect = "exact"
+
+[[S]]
+id = "null.in_predicate"
+def = "NULL meets a predicate: three-valued logic"
+facets = ["null"]
+members = ["ne(x) against rows holding NULL", "not(eq(x)) against rows holding NULL", "not_in([..]) against rows holding NULL", "or / and where one side evaluates to UNKNOWN", "eq(None) and ne(None) written by the caller"]
+expect = "exact"
+
+# --- ordering and duplicates
+[[S]]
+id = "sort.ties"
+def = "duplicate sort keys"
+facets = ["sort", "page"]
+members = ["1,000 rows over 10 distinct sort-key values", "all rows share one sort-key value", "pagination and batches across a run of ties (page boundaries inside a tie)"]
+expect = "exact"
+
+[[S]]
+id = "sort.nulls"
+def = "NULLs in the sort key (default NULL position differs: postgres last on ASC, sqlite first)"
+facets = ["sort", "null"]
+members = ["sort key NULL in 30% of rows, ASC and DESC", "keyset cursor that lands on a NULL sort key", "first / last on a nullable order column"]
+expect = "normalise:null-position-declared-per-dialect"
+
+[[S]]
+id = "dup.values"
+def = "duplicate values where equality classes matter"
+facets = ["dedupe"]
+members = ["rows identical in every non-key column", "join that multiplies parent rows (duplicate link rows)", "duplicates differing only by trailing space or case (see str.case)"]
+expect = "exact"
+
+# --- strings
+[[S]]
+id = "str.empty_ws"
+def = "empty and whitespace strings"
+facets = ["str"]
+members = ["'' (empty, distinct from NULL)", "' ' and three spaces", "tab, LF, CRLF only", "'a ' versus 'a' (trailing space: distinct)", "leading space ' a'"]
+expect = "exact"
+
+[[S]]
+id = "str.quoting"
+def = "characters that break quoting or placeholder scanning"
+facets = ["str"]
+members = ["single quote, doubled single quote", "double quote", "backtick", "backslash, backslash-quote, trailing backslash", "';--' and '/* */'", "'$1', '?', ':name', '$$', '%s'", "LF, CR, CRLF, TAB inside text", "U+0000 inside text (postgres text rejects it: typed error; sqlite stores it)"]
+expect = "per-dialect"
+
+[[S]]
+id = "str.like_meta"
+def = "LIKE metacharacters in data and in the search value"
+facets = ["pattern"]
+members = ["'%' and '_' in the stored value and in the needle", "backslash in the needle (default escape differs: postgres backslash, sqlite none)", "'[' and ']' in the needle", "needle that is exactly '%'", "empty needle for starts_with / contains / ends_with"]
+expect = "exact"
+
+[[S]]
+id = "str.case"
+def = "case and collation equivalence"
+facets = ["str", "dedupe", "sort"]
+members = ["'a' versus 'A' (distinct on postgres and sqlite BINARY)", "'ß' versus 'ss'", "Turkish 'İ' / 'ı' with ilike", "non-ASCII case with ilike / LOWER (sqlite folds ASCII only)", "unique index and uniqueness validation on such pairs", "sort order of mixed-case and accented strings"]
+expect = "normalise:collation-declared-per-dialect"
+
+[[S]]
+id = "str.limit"
+def = "length at and over a declared varchar(n)"
+facets = ["str"]
+members = ["exactly n characters, n = 255", "n + 1 characters (postgres 22001: typed error; sqlite does not enforce: the ORM's own check decides)", "n characters that are n×4 bytes (limit counts characters, not bytes)", "n + 1 where the excess is trailing spaces (postgres truncates silently for varchar(n))"]
+expect = "per-dialect"
+
+[[S]]
+id = "str.large_1mb"
+def = "1 MiB string"
+facets = ["str"]
+members = ["1,048,576 ASCII bytes in a text column", "1,048,576 bytes of 4-byte code points", "as a bind in a filter and as a stored value"]
+expect = "exact"
+
+# --- unicode
+[[S]]
+id = "uni.normalization"
+def = "canonically equivalent but byte-different strings"
+facets = ["str", "dedupe"]
+members = ["U+00E9 versus U+0065 U+0301", "Hangul syllable versus conjoining jamo", "U+212B ANGSTROM versus U+00C5", "stored bytes returned unchanged (no silent normalisation)", "eq / unique / group on the pair (distinct unless the collation says otherwise)"]
+expect = "exact"
+
+[[S]]
+id = "uni.astral"
+def = "code points outside the BMP and multi-code-point graphemes"
+facets = ["str"]
+members = ["U+1F600 (4-byte UTF-8)", "ZWJ family emoji sequence", "regional-indicator flag pair", "emoji with skin-tone modifier", "length validation counts characters as declared (code points), not bytes or UTF-16 units", "starts_with / contains with an astral needle"]
+expect = "exact"
+
+[[S]]
+id = "uni.bidi_invisible"
+def = "right-to-left, invisible and combining characters"
+facets = ["str"]
+members = ["Arabic and Hebrew text", "U+202E RIGHT-TO-LEFT OVERRIDE", "U+200B, U+200C, U+200D, U+FEFF", "base letter with 16 combining marks", "U+00A0 and U+3000 (non-ASCII whitespace versus presence validation)"]
+expect = "exact"
+
+# --- integers
+[[S]]
+id = "int.bounds"
+def = "integer boundary values that must store exactly"
+facets = ["int"]
+members = ["i16: -32768, -1, 0, 1, 32767", "i32: -2147483648, -1, 0, 1, 2147483647", "i64: -9223372036854775808, -1, 0, 1, 9223372036854775807", "i64 values above 2^53 (lost if any layer passes through f64 or JSON number)", "as bind in filters, in IN lists, as primary key"]
+expect = "exact"
+
+[[S]]
+id = "int.overflow"
+def = "values outside the column's range; never stored differently, never a driver panic"
+facets = ["arith"]
+members = ["increment of a column at max for i16, i32, i64 (postgres 22003: typed error; sqlite silently converts integer overflow to REAL: must be detected)", "decrement at min", "sum() that exceeds i64 (postgres returns numeric, sqlite raises integer overflow)", "column narrower than the Rust type (smallint column, i32 field): min-1 and max+1 rejected", "optimistic-lock version at i32 max"]
+expect = "reject:OutOfRange (PROPOSED variant; today's enum has only Database)"
+
+[[S]]
+id = "bool.repr"
+def = "boolean storage representations"
+facets = ["bool"]
+members = ["true, false, NULL in a nullable bool", "non-canonical stored truthy value 2 in an integer-backed bool [sqlite]", "filter eq(true) and ne(true) with NULLs present"]
+expect = "per-dialect"
+
+# --- decimals
+[[S]]
+id = "dec.precision"
+def = "decimal precision, scale and rounding; must never pass through a float"
+facets = ["dec"]
+members = ["numeric(38,10) with 28 integer and 10 fractional digits, all nines", "trailing zeros: 1.10 and 1.1 at scale 2", "negative zero and -0.00", "0.1 + 0.2 summed by the database equals 0.3", "value with more fractional digits than the scale: 1.005, 2.675, -1.005 at scale 2 (rounding rule declared per dialect)", "one integer digit more than the precision allows: typed error", "sqlite: no decimal storage class; the declared storage (text) must round-trip the digits exactly", "NaN and Infinity numeric [pg]: typed decode outcome"]
+expect = "per-dialect"
+
+# --- floats
+[[S]]
+id = "float.special"
+def = "IEEE 754 special values"
+facets = ["float"]
+members = ["NaN (postgres stores it and sorts it above all; sqlite turns it into NULL)", "+Infinity and -Infinity (sqlite stores)", "-0.0 versus 0.0", "subnormal 5e-324", "f64::MAX and f64::MIN", "0.1f32 read back as f32 and compared (no f32→f64 widening artefact)", "eq / lt / order_by / min / max over a column holding NaN"]
+expect = "per-dialect"
+
+# --- time
+[[S]]
+id = "time.dst"
+def = "local times at daylight-saving transitions and odd offsets"
+facets = ["time"]
+members = ["2026-03-08 02:30 America/New_York (does not exist)", "2026-11-01 01:30 America/New_York (occurs twice; both instants distinct after storage)", "Asia/Kolkata +05:30 and Asia/Kathmandu +05:45", "Pacific/Apia 2011-12-30 (skipped day)", "time-bucket grouping across a transition"]
+expect = "exact"
+
+[[S]]
+id = "time.range"
+def = "calendar boundaries"
+facets = ["time"]
+members = ["0001-01-01 00:00:00 UTC", "9999-12-31 23:59:59.999999 UTC", "2024-02-29 and 2100-02-28 → +1 day", "1970-01-01 00:00:00 and 1969-12-31 23:59:59.999999 (negative epoch with fraction)", "2038-01-19 03:14:08 UTC (past the 32-bit epoch; the declared type must hold it)", "23:59:60 leap second input: rejected or normalised as declared", "'infinity' timestamp read from the database [pg]: typed decode error"]
+expect = "per-dialect"
+
+[[S]]
+id = "time.precision"
+def = "sub-second precision"
+facets = ["time"]
+members = [".000001 and .999999 seconds stored and returned equal", "nanosecond input .123456789: declared rule (truncate to microseconds), same on every dialect", ".9999995 seconds must not roll the second differently per dialect", "sqlite text encoding keeps six fractional digits and sorts correctly", "comparison eq on a value just read back"]
+expect = "normalise:truncate-to-microseconds"
+
+[[S]]
+id = "time.offset"
+def = "non-UTC inputs, dates and times of day"
+facets = ["time"]
+members = ["instants written with offsets +14:00, -12:00, +05:30: stored UTC, equal as instants", "date-only column: no zone shift on write or read", "the date of an instant near midnight UTC in a non-UTC zone", "time-of-day column: 00:00:00, 23:59:59.999999", "24:00:00 read from the database [pg]: typed decode error", "filter between two instants given in different offsets"]
+expect = "exact"
+
+# --- binary
+[[S]]
+id = "blob.edge"
+def = "binary edge values"
+facets = ["blob"]
+members = ["empty (distinct from NULL)", "single 0x00", "all 256 byte values in order", "invalid UTF-8: 0xFF 0xFE 0xC0 0x80", "1,048,576 bytes", "eq filter on a blob value"]
+expect = "exact"
+
+# --- JSON
+[[S]]
+id = "json.null"
+def = "JSON null versus SQL NULL and top-level scalars"
+facets = ["json", "null"]
+members = ["JSON null stored in a nullable JSON column is not SQL NULL", "SQL NULL in the same column", "the JSON string \"null\"", "top-level true, 0, \"s\"", "{} and []", "is_null filter separates the three"]
+expect = "exact"
+
+[[S]]
+id = "json.structure"
+def = "JSON structure limits and lossy points"
+facets = ["json"]
+members = ["nesting depth 128 (serde_json's default recursion limit; UNVERIFIED) stored and read", "nesting depth 129: typed error, no stack overflow", "duplicate object keys (jsonb keeps the last; json text keeps both)", "key order (jsonb reorders): compared as JSON values, not text", "integers 2^53 + 1 and a 20-digit integer", "1e400 (valid in postgres jsonb, not an f64): typed decode error", "escaped U+0000 in a string (jsonb rejects): typed error", "lone surrogate escape \\ud800", "1 MiB document"]
+expect = "per-dialect"
+
+# --- arrays (postgres)
+[[S]]
+id = "array.edge"
+def = "array edge values"
+facets = ["array"]
+d = ["postgres"]
+requires = ["array"]
+members = ["empty array (distinct from NULL)", "array holding a NULL element", "text array whose elements contain comma, quote, backslash, brace", "array of 10,000 elements", "contains / overlaps filters with an empty needle"]
+expect = "exact"
+
+# --- enums
+[[S]]
+id = "enum.values"
+def = "enum column contents versus the Rust enum"
+facets = ["enumv"]
+requires = ["enum"]
+members = ["every declared variant", "NULL in a nullable enum; a negated enum filter treats NULL rows as declared", "stored value that matches no Rust variant: Decode error naming column and value, no panic", "variant whose label is a reserved word or contains a quote"]
+expect = "per-dialect"
+
+# --- variable-length inputs
+[[S]]
+id = "in.empty"
+def = "IN list of zero values"
+facets = ["list"]
+members = ["in([]) returns no rows and sends valid SQL or no SQL", "not_in([]) returns all rows, including rows where the column is NULL", "find many with zero keys", "tuple_in([]) on a composite key", "in_order_of([])"]
+expect = "exact"
+
+[[S]]
+id = "in.single"
+def = "IN list of one value, and lists with repeats"
+facets = ["list"]
+members = ["one value", "the same value 1,000 times", "find many with a repeated key returns the row once"]
+expect = "exact"
+
+[[S]]
+id = "in.null_member"
+def = "IN list that contains NULL"
+facets = ["list", "null"]
+members = ["in([1, NULL]) matches NULL rows or not, as declared, same as where(col: [1, nil])", "not_in([1, NULL]) (raw SQL yields no rows; the declared rule must be explicit)", "in([NULL]) alone"]
+expect = "exact"
+
+[[S]]
+id = "in.over_bind_limit"
+def = "more binds than one statement may carry"
+facets = ["list"]
+members = ["list of exactly the dialect bind limit (D.bind_limit)", "bind limit + 1", "100,000 values", "preload whose parent-key list exceeds the limit", "composite tuple_in where tuples × arity crosses the limit", "outcome is chunking or Error::Unsupported, never a driver or protocol error; chunked reads return each row once"]
+expect = "exact"
+
+[[S]]
+id = "bulk.sizes"
+def = "row counts for multi-row writes"
+facets = ["bulk"]
+members = ["0 rows (no statement, Ok)", "1 row", "rows × columns = bind limit, and + 1 column over", "10,000 rows", "chunked write is all-or-nothing: a failure in chunk k leaves no rows from chunks 1..k-1", "returned keys are in input order and complete"]
+expect = "exact"
+
+[[S]]
+id = "bulk.dup_in_batch"
+def = "one multi-row statement that names the same key twice"
+facets = ["bulk", "dedupe"]
+members = ["insert_many with two rows of the same unique key: UniqueViolation, nothing inserted", "upsert_many with the same conflict key twice (postgres 21000 'cannot affect row a second time'; sqlite applies both in order): declared outcome, same on every dialect or Unsupported", "duplicate key split across two chunks"]
+expect = "per-dialect"
+
+# --- pagination arithmetic
+[[S]]
+id = "page.boundaries"
+def = "limit / offset / page edges"
+facets = ["page"]
+members = ["limit 0", "offset 0 and offset = row count", "offset past the end", "limit greater than the row count", "page size 1", "last page partial and last page exactly full", "page number 0 or beyond the last: declared outcome", "batch size 1 and batch size greater than the row count", "offset without order: rejected or made total by the key"]
+expect = "exact"
+
+# --- identifiers
+[[S]]
+id = "ident.reserved"
+def = "reserved words as identifiers, in every clause including DDL"
+facets = ["ident"]
+requires = ["ident.reserved"]
+members = ["tables: order, user, group, select, table", "columns: from, to, key, index, default, desc, type, values, limit, offset, primary, references, check", "index and constraint names that are reserved words", "used in select, where, order, group, join, insert, update, upsert conflict target, returning, create/alter/drop"]
+expect = "exact"
+
+[[S]]
+id = "ident.odd"
+def = "identifiers that need care beyond quoting"
+facets = ["ident"]
+requires = ["ident.odd"]
+members = ["mixed case UserName (postgres folds unquoted names)", "containing a space, a hyphen, a dot", "leading digit", "non-ASCII identifier", "containing the dialect's own quote character", "63 bytes (postgres limit); generated index and constraint names stay within the limit and stay unique", "column named like a Rust keyword (type, match, ref, self)", "table in a non-default schema [pg]", "primary key not named id; table name not the plural of the model"]
+expect = "exact"
+
+# --- keys
+[[S]]
+id = "key.integer"
+def = "auto-assigned integer key"
+facets = ["key"]
+members = ["i64 identity", "i32 serial at 2^31 - 1 (next insert fails with a typed error)", "explicit key supplied on insert, then the next automatic key does not collide", "key 0 and negative keys present"]
+expect = "exact"
+
+[[S]]
+id = "key.uuid"
+def = "uuid key"
+facets = ["key"]
+requires = ["key.uuid"]
+members = ["v4 and v7", "nil and max uuid", "client-generated versus database default", "storage is the declared one per dialect (native, binary(16) or text) and filters compare equal regardless of letter case", "order by a uuid key is total and identical for keyset and batches"]
+expect = "exact"
+
+[[S]]
+id = "key.string"
+def = "natural string key"
+facets = ["key"]
+requires = ["key.string"]
+members = ["keys differing only by case or trailing space (collation decides uniqueness)", "key containing quote, slash, percent", "empty-string key", "fixed-width char(n) key (postgres pads with spaces)", "preload matching on string keys (typed map must use the database's equality)"]
+expect = "normalise:collation-declared-per-dialect"
+
+[[S]]
+id = "key.composite2"
+def = "composite key of two columns"
+facets = ["key"]
+requires = ["key.composite"]
+members = ["(i64, i64) and (uuid, i32)", "find, find many, delete, update, upsert conflict target, keyset, batches, preload and belongs_to on the pair", "column order in the key differs from column order in the table", "foreign key to the pair with one component NULL (no parent)"]
+expect = "exact"
+
+[[S]]
+id = "key.composite3"
+def = "composite key of three columns of mixed types"
+facets = ["key"]
+requires = ["key.composite"]
+members = ["(i32, string, date)", "same operations as key.composite2", "tuple_in over the bind limit (see in.over_bind_limit)"]
+expect = "exact"
+
+[[S]]
+id = "key.none"
+def = "table or view without a primary key"
+facets = ["key", "model"]
+requires = ["key.none"]
+members = ["table with no key: read, filter, aggregate, insert work; find / update / delete by key do not compile", "database view mapped as a read-only model", "ordering default when no key exists is explicit"]
+expect = "exact"
+
+# --- relation shapes
+[[S]]
+id = "tree.eager_depth"
+def = "eager-load trees"
+facets = ["tree"]
+requires = ["tree"]
+members = ["depth 1, 2, 3, 4, 5, 6", "two sibling relations at each of the first three levels", "expected statement count = number of tree nodes + 1 (through relations declared separately)", "every child attached to the right parent with integer, uuid, string and composite keys", "a level with zero rows stops lower levels without a statement carrying an empty IN"]
+expect = "exact"
+
+[[S]]
+id = "tree.self_ref_50"
+def = "self-referencing hierarchy"
+facets = ["selfref"]
+requires = ["selfref"]
+members = ["chain of depth 50", "wide level: one node with 10,000 children", "root with NULL parent", "a row that is its own parent, and a 2-cycle: recursion terminates with a typed error or a declared bound", "recursive CTE and repeated self-preload give the same tree"]
+expect = "exact"
+
+[[S]]
+id = "rel.fanout"
+def = "relation multiplicities"
+facets = ["fanout"]
+members = ["parent with 0 children, 1 child, 10,000 children", "has_one where two children exist (declared: which one, or error)", "child whose foreign key points at no row (no constraint)", "duplicate rows in a link table", "100,000 parents each with one child", "through relation where the middle row is soft-deleted"]
+expect = "exact"
+
+[[S]]
+id = "rel.poly_unknown"
+def = "polymorphic type column contents versus the closed enum"
+facets = ["poly"]
+requires = ["poly"]
+members = ["every declared target type", "type value that names no variant: typed Decode error, no panic, other rows unaffected as declared", "NULL type with non-NULL id and the reverse", "two target types with different key kinds (integer and uuid)"]
+expect = "exact"
+
+[[S]]
+id = "soft.deleted_mix"
+def = "soft-deleted rows among live ones"
+facets = ["soft"]
+requires = ["soft"]
+members = ["50% of rows soft-deleted", "soft-deleted parent with live children and the reverse", "soft-deleted row holding a value a live row wants (unique index must be declared partial or composite; the outcome is stated)", "counts, exists, joins, preloads, update_all and delete_all all exclude them by default"]
+expect = "exact"
+
+# --- table shape and schema
+[[S]]
+id = "wide.120cols"
+def = "wide table"
+facets = ["model"]
+requires = ["wide"]
+members = ["120 columns of mixed types, 60 nullable", "row larger than 8 kB (postgres TOAST)", "create, load, changeset update of one column, bulk insert of 1,000 rows (120,000 binds)"]
+expect = "exact"
+
+[[S]]
+id = "col.db_default"
+def = "values the database assigns"
+facets = ["default"]
+members = ["column default constant and default expression (now(), gen_random_uuid())", "generated (stored) column", "trigger that rewrites a column on insert and update", "create returns the stored row, not the sent one, on every dialect", "omitted optional column versus explicit NULL"]
+expect = "exact"
+
+[[S]]
+id = "schema.drift"
+def = "live schema differs from model metadata"
+facets = ["drift", "model"]
+members = ["extra column in the database", "column missing in the database", "columns in a different physical order (rows decode by index: the select list must be explicit)", "nullable in the database, non-Option in the model, NULL present: Decode error", "type differs (int4 versus i64, varchar versus text)", "check_schema reports each; reads and writes give a typed error or work, never wrong data"]
+expect = "reject:Decode-or-exact"
+
+[[S]]
+id = "ddl.populated"
+def = "schema change on a table that holds rows and has dependents"
+facets = ["ddl"]
+members = ["10,000 rows present", "inbound foreign keys with ON DELETE CASCADE (sqlite table rebuild must not delete children)", "partial and expression indexes present, one with a newline in its SQL", "a view and a trigger that reference the table", "add NOT NULL column without default: typed error; with default: rows backfilled", "up then down leaves the schema dump and the row data unchanged"]
+expect = "exact"
+
+# ======================================================================================
+# Axis C — execution context. A run carries a LIST of C tags: exactly one of kind
+# "executor", plus any number of the others. Unstated kinds are at their base value
+# (isolation default, 1 task, pool size 10, primary, multi-thread runtime, session UTC).
+# ======================================================================================
+[C.values]
+"pool"              = { kind = "executor", def = "operation runs directly on the pool, autocommit", params = "max_connections = 10, acquire timeout 2 s" }
+"tx"                = { kind = "executor", def = "explicit transaction, dialect default isolation", params = "postgres READ COMMITTED, sqlite serializable by construction" }
+"savepoint.d1"      = { kind = "executor", def = "savepoint depth 1 inside a transaction", params = "depth = 1" }
+"savepoint.d2"      = { kind = "executor", def = "savepoint depth 2", params = "depth = 2; inner rolled back, outer committed, and the reverse" }
+"savepoint.d5"      = { kind = "executor", def = "savepoint depth 5", params = "depth = 5; rollback at depth 3 discards 3..5 only" }
+"tx.repeatable_read" = { kind = "isolation", def = "transaction at REPEATABLE READ", params = "set at begin", d = ["postgres"] }
+"tx.serializable"   = { kind = "isolation", def = "transaction at SERIALIZABLE", params = "set at begin", d = ["postgres"] }
+"tx.failed"         = { kind = "state", def = "operation issued on a transaction after a statement in it failed", params = "postgres: 25P02 until rollback or rollback-to-savepoint; sqlite: transaction still usable" }
+"conc.2"            = { kind = "concurrency", def = "2 tasks on one pool", params = "tasks = 2, barrier-choreographed and seeded-random schedules" }
+"conc.8"            = { kind = "concurrency", def = "8 tasks on one pool", params = "tasks = 8 < pool size 10" }
+"conc.32"           = { kind = "concurrency", def = "32 tasks on one pool", params = "tasks = 32 > pool size 10: waiters queue for connections" }
+"pool_size_1"       = { kind = "pool", def = "pool of one connection", params = "max_connections = 1; any nested acquire must time out with PoolTimeout, not hang" }
+"replica"           = { kind = "routing", def = "reader executor", params = "postgres: role with default_transaction_read_only; sqlite: read-only connection (mode=ro) to the same file. No replication lag is modelled." }
+"stmt_timeout"      = { kind = "modifier", def = "statement timeout set and not expiring", params = "100 ms; operations finish below it", d = ["postgres"] }
+"cancel"            = { kind = "modifier", def = "the operation's future is dropped after k polls", params = "every k from 1 to the poll count of an uncancelled run; cap 64 distinct k per operation, sampled evenly above that" }
+"stream.interleaved" = { kind = "modifier", def = "another operation is issued while a row stream is open", params = "inner operation on the same executor and on the pool; with pool_size_1 the pool variant must fail typed" }
+"stmt_cache.evict"  = { kind = "modifier", def = "more distinct statements than the prepared-statement cache holds", params = "cache capacity 100 (sqlx default, UNVERIFIED); 1,000 distinct statements, then the first again" }
+"rt.current_thread" = { kind = "modifier", def = "tokio current-thread runtime", params = "flavor = current_thread; base is multi_thread with 4 workers" }
+"tz.non_utc"        = { kind = "modifier", def = "non-UTC time zones around the ORM", params = "process TZ=Asia/Kolkata; server session zone America/New_York (postgres SET TIME ZONE); sqlite: process TZ only" }
+"sqlite.memory"     = { kind = "modifier", def = "in-memory SQLite", params = "sqlite::memory: with a pool: every connection must see the same database", d = ["sqlite"] }
+"sqlite.wal"        = { kind = "modifier", def = "SQLite in WAL journal mode", params = "journal_mode = WAL, busy_timeout 1 s; base is rollback journal", d = ["sqlite"] }
+"pg.schema"         = { kind = "modifier", def = "tables in a non-default schema reached by search_path", params = "schema app_1; a same-named table exists in public", d = ["postgres"] }
+
+# ======================================================================================
+# Axis E — failure mode. `op` = operation classes on which it can occur (faults.toml
+# expands op × E × dialect). `d` = dialects where it can be injected.
+# ======================================================================================
+[E.values]
+"none"                    = { def = "no fault", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
+# connection and server (fault proxy; not injectable on sqlite)
+"conn.drop_before_stmt"   = { def = "idle pooled connection is closed before the next statement is sent", params = "proxy: close all while idle; also server idle timeout", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"conn.drop_mid_stmt"      = { def = "connection cut after the statement is fully sent and before its completion message", params = "proxy: cut on next server message", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"conn.drop_mid_result"    = { def = "connection cut after part of the result rows arrived", params = "proxy: cut after 64 KiB of server data", op = ["single_read", "streamed_read", "preload", "single_write"], d = ["postgres"] }
+"conn.drop_mid_tx"        = { def = "connection cut between two statements of an open transaction", params = "proxy: close after statement i of n, every i", op = ["transaction", "savepoint", "bulk_write", "migration"], d = ["postgres"] }
+"conn.drop_during_commit" = { def = "connection cut after COMMIT is sent and before its reply", params = "proxy: cut on next server message after COMMIT", op = ["transaction", "bulk_write", "migration"], d = ["postgres"] }
+"conn.blackhole"          = { def = "packets silently discarded, no reset", params = "proxy: blackhole for 30 s; the operation must end within the client deadline (5 s)", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"net.delay"               = { def = "latency without loss", params = "proxy: 200 ms per message in both directions; no error expected", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"server.restart"          = { def = "server restarts while an operation is in flight", params = "postgres: pg_terminate_backend on all sessions (57P01) then proxy refuses for 2 s. A real process restart is in `omitted`.", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"server.down"             = { def = "connections are refused for the whole operation", params = "proxy: refuse for 5 s > acquire timeout 2 s", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+# locks and timeouts
+"deadlock"                = { def = "two transactions wait on each other; the database picks a victim", params = "barrier choreography: A locks r1, B locks r2, A wants r2, B wants r1; also two multi-row statements in opposite key order", op = ["single_write", "bulk_write", "transaction", "savepoint"], d = ["postgres"] }
+"serialization_failure"   = { def = "a serializable or repeatable-read transaction cannot be serialised", params = "postgres SQLSTATE 40001, at a statement or at COMMIT", op = ["transaction", "savepoint"], d = ["postgres"] }
+"lock_timeout"            = { def = "waiting for a row or table lock exceeds the limit", params = "postgres lock_timeout = 200 ms (55P03), also NOWAIT", op = ["single_read", "single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["postgres"] }
+"stmt_timeout"            = { def = "a statement runs longer than the statement timeout", params = "postgres statement_timeout = 100 ms against pg_sleep / a held lock (57014)", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"sqlite.busy"             = { def = "SQLITE_BUSY: another connection holds the write lock past busy_timeout", params = "second connection holds BEGIN IMMEDIATE; busy_timeout 200 ms; rollback-journal and WAL", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite"] }
+"sqlite.busy_snapshot"    = { def = "SQLITE_BUSY_SNAPSHOT: a read transaction tries to write after another connection committed (WAL)", params = "WAL; deferred transaction reads, peer commits, transaction writes; busy_timeout does not help", op = ["transaction", "savepoint"], d = ["sqlite"] }
+# constraint violations (deterministic)
+"violation.unique"        = { def = "unique or primary-key violation", params = "postgres 23505, sqlite 2067/1555; the error names the constraint or columns where the dialect gives them", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.fk"            = { def = "foreign-key violation, on insert of a child and on delete of a parent", params = "postgres 23503 (also at COMMIT for deferred constraints), sqlite 787 with PRAGMA foreign_keys = ON on every connection", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.not_null"      = { def = "NOT NULL violation that reaches the database", params = "postgres 23502, sqlite 1299; reachable through update_all, raw SQL, drift and migrations", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.check"         = { def = "CHECK constraint violation", params = "postgres 23514, sqlite 275", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.exclusion"     = { def = "exclusion constraint violation", params = "postgres 23P01 (booking overlap)", op = ["single_write", "bulk_write", "transaction"], d = ["postgres"] }
+# races (choreographed with barriers, then seeded random schedules)
+"race.unique"             = { def = "two tasks insert the same unique key concurrently", params = "barrier before INSERT in both tasks; 2 and 8 tasks", op = ["single_write", "bulk_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.fk"                 = { def = "a child is inserted while its parent is deleted", params = "barrier after both have read", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.stale"              = { def = "two tasks update the same optimistically locked row", params = "both load version v, both update", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.lost_update"        = { def = "concurrent increments or read-modify-write of one row", params = "8 tasks × 100 increments; atomic increment and select-for-update forms", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.double_claim"       = { def = "concurrent workers claim rows from a queue", params = "8 workers, 1,000 rows, each claimed exactly once", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+# pool
+"pool.exhausted"          = { def = "no connection becomes free within the acquire timeout", params = "pool size n, n tasks hold connections, task n+1 acquires; acquire timeout 500 ms", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
+"pool.closed"             = { def = "the pool is closed while operations are in flight or waiting", params = "close() from a second task", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
+# session and schema
+"read_only_write"         = { def = "a write reaches a read-only session", params = "the replica context; postgres 25006, sqlite SQLITE_READONLY (codes UNVERIFIED)", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"schema.changed_under_cache" = { def = "DDL changes a table that pooled connections hold prepared statements for", params = "add column; change column type; drop a selected column. postgres 0A000 'cached plan must not change result type', sqlite re-prepares", op = ["single_read", "streamed_read", "single_write", "bulk_write", "preload"], d = ["sqlite", "postgres"] }
+# migrations
+"migration.interrupted"   = { def = "the runner dies between two statements of a migration", params = "runner future dropped / connection closed after statement i of n, every i; then a fresh runner starts", op = ["migration"], d = ["sqlite", "postgres"] }
+"migration.failed_stmt"   = { def = "a statement in the middle of a migration fails", params = "raw SQL with a syntax error as statement 2 of 3", op = ["migration"], d = ["sqlite", "postgres"] }
+"migration.concurrent_runner" = { def = "two runners start on the same database", params = "barrier before lock acquisition; 2 runners", op = ["migration"], d = ["sqlite", "postgres"] }
+
+# ======================================================================================
+# Axis A — app archetype (§5A.3). The attributes below are PROVISIONAL, read off the
+# plan's table; M-O1 replaces them from each SPEC.md, which must declare the same four
+# lists. `uses` = F groups (first id component) beyond the core set; `has` = schema
+# carriers for S.requires; `contexts`, `faults` = C and E keys beyond the base set.
+# ======================================================================================
+[A]
+provisional_attributes = true
+core_groups = ["find", "filter", "order", "page", "write", "tx", "conn", "model", "type", "migrate", "runner", "valid", "select"]
+base_contexts = ["pool", "tx"]
+base_faults = ["none"]
+
+[A.values]
+saas      = { def = "multi-tenant SaaS: tenant scoping, roles, soft delete, audit log, per-tenant uniqueness", uses = ["soft", "rel", "preload", "agg", "join", "hook", "enumv"], has = ["soft", "enum"], contexts = ["conc.2", "conc.8", "savepoint.d1", "sqlite.memory"], faults = ["violation.unique", "race.unique", "violation.fk", "schema.changed_under_cache", "migration.interrupted", "migration.failed_stmt", "migration.concurrent_runner"] }
+commerce  = { def = "shop: decimal money, inventory under concurrency, orders and lines, optimistic locking, idempotency keys", uses = ["rel", "preload", "agg", "join", "lock", "bulk", "enumv", "hook"], has = ["enum"], contexts = ["conc.2", "conc.8", "conc.32", "savepoint.d1", "pool_size_1"], faults = ["race.stale", "race.lost_update", "race.unique", "violation.check", "deadlock", "lock_timeout", "conn.drop_before_stmt", "conn.drop_mid_stmt"] }
+cms       = { def = "content: polymorphic comments, tags, attachments, page tree, versions, publishing states, JSON metadata", uses = ["rel", "preload", "join", "cte", "soft", "enumv", "agg", "hook"], has = ["poly", "tree", "selfref", "soft", "enum", "array"], contexts = ["savepoint.d1", "savepoint.d2"], faults = ["violation.fk", "violation.unique"] }
+social    = { def = "social graph: self-join follows, many-to-many through, feeds, counter caches, blocks, keyset pagination", uses = ["rel", "preload", "join", "agg", "bulk", "set"], has = ["selfref", "tree"], contexts = ["conc.2", "conc.8", "conc.32"], faults = ["race.lost_update", "race.unique", "violation.unique", "race.fk", "deadlock"] }
+analytics = { def = "events: group by and time buckets, CTEs, window functions, large scans in batches, read replica", uses = ["agg", "cte", "window", "batch", "bulk", "join", "set"], has = [], contexts = ["replica", "stmt_timeout", "stream.interleaved", "tz.non_utc"], faults = ["stmt_timeout", "read_only_write", "conn.drop_mid_result", "server.restart", "server.down"] }
+jobs      = { def = "queue table: SKIP LOCKED, status transitions, retries, concurrent workers", uses = ["lock", "enumv", "batch", "agg"], has = ["enum"], contexts = ["conc.2", "conc.8", "conc.32", "pool_size_1", "cancel", "sqlite.wal", "rt.current_thread"], faults = ["race.double_claim", "lock_timeout", "deadlock", "pool.exhausted", "pool.closed", "sqlite.busy", "conn.drop_mid_tx"] }
+legacy    = { def = "inherited schema: reserved and odd identifiers, non-id keys, composite keys, no timestamps, fixed-width chars, nullable foreign keys, views", uses = ["rel", "preload", "join", "agg"], has = ["ident.reserved", "ident.odd", "key.string", "key.composite", "key.none", "wide"], contexts = ["pg.schema"], faults = ["violation.fk", "violation.not_null", "violation.check", "migration.interrupted", "migration.failed_stmt"] }
+ledger    = { def = "double-entry ledger: sum-to-zero invariant, serializable transactions with retry, savepoints", uses = ["agg", "lock", "rel", "bulk"], has = [], contexts = ["tx.serializable", "tx.repeatable_read", "savepoint.d1", "savepoint.d2", "savepoint.d5", "conc.2", "conc.8", "tx.failed"], faults = ["serialization_failure", "deadlock", "sqlite.busy_snapshot", "conn.drop_during_commit", "conn.drop_mid_tx", "violation.check"] }
+booking   = { def = "reservations: time zones and DST, overlap queries, uniqueness races, date arithmetic", uses = ["rel", "preload", "agg", "lock", "join"], has = [], contexts = ["conc.2", "conc.8", "tz.non_utc", "tx.serializable"], faults = ["race.unique", "violation.exclusion", "violation.unique", "serialization_failure"] }
+messaging = { def = "messages: uuid keys, append-heavy, unread counts, bulk insert and upsert, deep preload", uses = ["rel", "preload", "bulk", "agg", "batch", "join"], has = ["key.uuid", "tree"], contexts = ["conc.2", "conc.8", "stmt_cache.evict"], faults = ["race.unique", "violation.unique", "pool.exhausted", "conn.blackhole", "net.delay"] }
+holdout1  = { def = "hold-out app 1; domain unknown until M-H", pending = true }
+holdout2  = { def = "hold-out app 2; domain unknown until M-H", pending = true }
+
+# ======================================================================================
+# omitted — deliberately OUTSIDE the space. Nothing here counts for or against KPI 12.
+# A defect found in an omitted area still goes to bugs.jsonl; moving an item into the
+# space needs a decision entry (growth rule).
+# ======================================================================================
+[omitted]
+note = "Each entry: what is out, and why. 'boundary' gives the exact edge of what is in."
+
+[[omitted.item]]
+what = "table sizes above 10^6 rows; values above 1 MiB; rows wider than 120 columns; eager-load depth above 6; self-reference depth above 50; IN lists above 100,000"
+why = "PLAN §5A.2 ceilings; behaviour past them is extrapolated, not measured"
+boundary = "S.rows.large_1e6, S.str.large_1mb, S.blob.edge, S.wide.120cols, S.tree.eager_depth, S.tree.self_ref_50, S.in.over_bind_limit"
+
+[[omitted.item]]
+what = "operating-system and hardware faults: disk full, out of memory, file-descriptor exhaustion, fsync failure, power loss, clock jumps, corrupted database files"
+why = "not injectable deterministically here; the database, not the ORM, defines the outcome"
+boundary = "E stops at the socket and at SQL-visible errors"
+
+[[omitted.item]]
+what = "a real server process restart, crash recovery, failover, promotion of a replica"
+why = "E.server.restart terminates sessions and refuses connections; it does not restart the process"
+boundary = "E.server.restart, E.server.down"
+
+[[omitted.item]]
+what = "replication: lag, stale reads after a write, multi-region, logical replication, read-your-writes routing"
+why = "no replica is installed; C.replica is a read-only session on the same server"
+boundary = "C.replica"
+
+[[omitted.item]]
+what = "dialect versions other than those installed (postgres 16, bundled sqlite); MySQL and MariaDB (dropped by D31); CockroachDB, Yugabyte, Aurora, PlanetScale, Turso/libSQL and other wire-compatible servers"
+why = "PLAN §5A.2; each is a separate D value if ever added"
+boundary = "axis D"
+
+[[omitted.item]]
+what = "connection poolers and proxies between the ORM and the server (PgBouncer transaction mode, ProxySQL, RDS Proxy), and with them prepared-statement behaviour under a pooler"
+why = "none installed; known to break prepared-statement caching, so this is a named gap, not a judgement that it is safe"
+boundary = "C.stmt_cache.evict is the nearest covered value"
+
+[[omitted.item]]
+what = "TLS, authentication methods, certificate rotation, password change while connected, connection-string parsing beyond what the corpus uses"
+why = "driver territory (sqlx); the ORM adds no logic"
+boundary = "F.conn.connect with plain local connections"
+
+[[omitted.item]]
+what = "server configuration other than the pinned one: non-UTF8 postgres encodings, non-default postgres standard_conforming_strings, sqlite compile-time options"
+why = "the ORM asserts or sets its required session settings at connect; behaviour under other settings is undefined by design"
+boundary = "D.*.def; C.tz.non_utc is the one server setting that is varied"
+
+[[omitted.item]]
+what = "performance: latency, throughput, query-plan quality, index use, allocation counts"
+why = "not a maturity criterion in this plan; the only resource check is the RSS ceiling of S.rows.large_1e6"
+boundary = "S.rows.large_1e6"
+
+[[omitted.item]]
+what = "features excluded by design (PLAN §1.4): lazy loading, dynamic finders, string or hash conditions, STI, default_scope, implicit per-save transactions, object-graph autosave, nested attributes, runtime schema reflection"
+why = "not in the API; their absence is checked by KPI 6 and compile-fail tests, not by this space"
+boundary = "axis F"
+
+[[omitted.item]]
+what = "data types outside F.type.*: ranges, hstore, inet/cidr, geometric and spatial types, money, bit strings, intervals, xml, full-text types, citext, domains, composite types, user-defined types"
+why = "no column codec is planned for them; reachable only through raw SQL"
+boundary = "F.type.*; F.conn.raw_query"
+
+[[omitted.item]]
+what = "schema objects outside §1.5: partitioned tables, inheritance, materialised views, stored procedures, triggers as a managed object, sequences as a managed object, exclusion constraints as a migration operation, deferrable constraints as a migration operation, concurrent index builds, online-DDL algorithms, table and column comments"
+why = "expressible only through migrate.raw_sql; views, triggers and one exclusion constraint appear in the corpus as raw SQL fixtures, not as tested operations"
+boundary = "F.migrate.*"
+
+[[omitted.item]]
+what = "schema migrations from Sea-ORM / the old `migration` crate, and upgrade of existing production data"
+why = "D2: no coexistence, no backwards compatibility"
+boundary = "F.runner.*"
+
+[[omitted.item]]
+what = "more than one database per process beyond a writer and a reader: sharding, per-tenant databases, cross-database transactions, two-phase commit"
+why = "W5 names multiple databases; until the API index shows the leaf operations they have no F value. This item must be revisited at G1"
+boundary = "F.conn.replica_route"
+
+[[omitted.item]]
+what = "concurrency above 32 tasks; sustained load; soak runs longer than one round; process-level concurrency (several OS processes of the app) except two migration runners"
+why = "C ceilings; long-run resource leaks are checked only by the per-scenario 'pool serves a fresh query' and 'no idle-in-transaction session' criteria"
+boundary = "C.conc.32, E.migration.concurrent_runner"
+
+[[omitted.item]]
+what = "async runtimes other than tokio; blocking use; WASM targets; platforms other than Linux x86-64"
+why = "Loco runs on tokio; one platform is installed"
+boundary = "C.rt.current_thread and the multi-thread base"
+
+[[omitted.item]]
+what = "panics and aborts inside user closures (transaction bodies, hooks, validations) other than an Err return and a dropped future"
+why = "panic = unwind through a transaction body is a single designated fault scenario in faults.toml notes, not an axis value; panic = abort cannot be observed in-process"
+boundary = "C.cancel"
+
+[[omitted.item]]
+what = "adversarial input as a security question: SQL injection through raw fragments the caller wrote, privilege escalation, denial of service by query cost"
+why = "S.str.quoting and S.ident.* prove that typed values and identifiers cannot inject; raw SQL is the caller's responsibility by definition"
+boundary = "S.str.quoting, S.ident.reserved, S.ident.odd, F.filter.raw"
+
+[[omitted.item]]
+what = "interactions of three or more axis values other than F × D × S (for example F × C × E, S × C × E)"
+why = "the full product is not enumerable usefully; such interactions are sampled by the random schedules and the query generator, and their defects are logged, but no coverage figure is claimed"
+boundary = "coverage_levels"
+
+[[omitted.item]]
+what = "workloads nobody listed"
+why = "KPIS.md 'honest limit'; the novelty item of each round and the hold-out apps are the only guard"
+boundary = "axis A"

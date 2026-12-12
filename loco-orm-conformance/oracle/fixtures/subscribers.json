@@ -1,0 +1,67 @@
+{
+  "set": "subscribers",
+  "model_class": "Subscriber",
+  "table": "subscribers",
+  "labels": {
+    "first": "alterself",
+    "second": "webster132",
+    "third": "swistak"
+  },
+  "tables": [
+    {
+      "table": "subscribers",
+      "primary_key": [],
+      "columns": [
+        {
+          "name": "nick",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "books_count",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "update_count",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "nick": "alterself",
+          "name": "Luke Holden",
+          "id": null,
+          "books_count": 0,
+          "update_count": 0
+        },
+        {
+          "nick": "webster132",
+          "name": "David Heinemeier Hansson",
+          "id": null,
+          "books_count": 0,
+          "update_count": 0
+        },
+        {
+          "nick": "swistak",
+          "name": "Marcin Raczkowski",
+          "id": null,
+          "books_count": 0,
+          "update_count": 0
+        }
+      ],
+      "volatile_columns": []
+    }
+  ]
+}

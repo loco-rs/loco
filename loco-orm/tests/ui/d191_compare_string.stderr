@@ -1,0 +1,13 @@
+error[E0277]: column `book::last_read` is `LastRead`; it cannot be compared with `&str`
+  --> tests/ui/d191_compare_string.rs:17:34
+   |
+17 |     Book::filter(Book::last_read.eq("read"));
+   |                                  ^^ expected `LastRead` or an expression of that type
+   |
+   = help: the trait `__last_read_ordered<_, _>` is not implemented for `&str`
+note: required by a bound in `book::last_read::eq`
+  --> tests/ui/d191_compare_string.rs:9:1
+   |
+ 9 | #[model(table = "ui_books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `last_read::eq`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
