@@ -140,6 +140,16 @@ def _masked(rows, cols, spec):
     return rows, [cols.index(m) for m in spec if not m.startswith("!")]
 
 
+def _by_slug(rows, cols, slugs):
+    # cms.37: the racers that lose burn tag sequence values, so the id the "concurrency" tag gets
+    # (and with it taggings.tag_id) depends on scheduling (D1831). The unordered taggings are
+    # compared by the tag's slug, which names the same tag in both runs.
+    if "tag_id" not in cols or not slugs:
+        return rows
+    i = cols.index("tag_id")
+    return [tuple(slugs.get(v, v) if n == i else v for n, v in enumerate(r)) for r in rows]
+
+
 def _dump(path, unordered=(), mask=None):
     mask = mask or {}
     c = sqlite3.connect(path)
@@ -152,6 +162,8 @@ def _dump(path, unordered=(), mask=None):
             rows, idx = _masked(rows, cols, mask[t])
             rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
         elif t in unordered:
+            if t == "taggings":
+                rows = _by_slug(rows, cols, {i: f"{sid}:{slug}" for i, sid, slug in c.execute('select id, site_id, slug from tags')} if "tags" in [x[0] for x in c.execute("select name from sqlite_master where type='table'")] else {})
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
         res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[norm(x) for x in r] for r in rows]))
     return res
@@ -256,6 +268,8 @@ def pg_dump(url, unordered=(), mask=None):
                 rows, idx = _masked(rows, cols, mask[t])
                 rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
             elif t in unordered:
+                if t == "taggings" and "tags" in tables:
+                    rows = _by_slug(rows, cols, {i: f"{sid}:{slug}" for i, sid, slug in pg.execute('select id, site_id, slug from "tags"').fetchall()})
                 rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
             res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[x for x in r] for r in rows]))
     return res
