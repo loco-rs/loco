@@ -84,9 +84,9 @@ async fn adapters__postgresql__connection__test_set_session_variable_nil() {
     }
     let _cx = Cx::new(&[]).await;
     // `assert_nothing_raised { establish_connection(variables: { debug_print_plan: nil }) }`.
-    check(
+    loco_orm_conformance::oracle::check_holds(
         "L181",
-        &connect_with("debug_print_plan", SessionValue::Unset)
+        connect_with("debug_print_plan", SessionValue::Unset)
             .await
             .is_ok(),
     );
@@ -98,9 +98,9 @@ async fn adapters__postgresql__connection__test_set_session_variable_default() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check(
+    loco_orm_conformance::oracle::check_holds(
         "L190",
-        &connect_with("debug_print_plan", SessionValue::Default)
+        connect_with("debug_print_plan", SessionValue::Default)
             .await
             .is_ok(),
     );
