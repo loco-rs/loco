@@ -666,8 +666,9 @@ async fn migration__test_with_advisory_lock_closes_connection() {
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
     let after = idle().await;
-    // `assert_no_changes`: records nothing when the value is unchanged.
-    check("L1121", &(before != after).then_some(true));
+    // `assert_no_changes`: the idle advisory-lock sessions are the same before and after (the
+    // recorded value is nil, which `check` skips).
+    loco_orm_conformance::oracle::check_held("L1121", &["assert_no_changes"], before == after);
 }
 
 #[tokio::test]
