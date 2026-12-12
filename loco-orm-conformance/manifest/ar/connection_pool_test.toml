@@ -71,8 +71,9 @@ area = "adapters"
 ruby = "test_full_pool_blocks"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_full_pool_blocking_shares_load_interlock"
@@ -92,8 +93,9 @@ area = "adapters"
 ruby = "test_removing_releases_latch"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_reap_and_active"
@@ -314,6 +316,7 @@ area = "adapters"
 ruby = "test_keepalive_notices_problems"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
+dialects = ["postgres"]
 status = "port"
 
 [[test]]
@@ -384,8 +387,9 @@ area = "adapters"
 ruby = "test_checkout_fairness"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_checkout_fairness_by_group"
@@ -394,8 +398,9 @@ area = "adapters"
 ruby = "test_checkout_fairness_by_group"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_automatic_reconnect_restores_after_disconnect"
@@ -518,8 +523,9 @@ area = "adapters"
 ruby = "test_concurrent_connection_establishment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_checkout_queues_behind_maintenance_connections"
@@ -528,8 +534,9 @@ area = "adapters"
 ruby = "test_checkout_queues_behind_maintenance_connections"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_non_bang_disconnect_and_clear_reloadable_connections_throw_exception_if_threads_dont_return_their_conns"
@@ -548,8 +555,9 @@ area = "adapters"
 ruby = "test_disconnect_and_clear_reloadable_connections_attempt_to_wait_for_threads_to_return_their_conns"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_bang_versions_of_disconnect_and_clear_reloadable_connections_if_unable_to_acquire_all_connections_proceed_anyway"
@@ -568,8 +576,9 @@ area = "adapters"
 ruby = "test_disconnect_and_clear_reloadable_connections_are_able_to_preempt_other_waiting_threads"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_clear_reloadable_connections_creates_new_connections_for_waiting_threads_if_necessary"
@@ -578,8 +587,9 @@ area = "adapters"
 ruby = "test_clear_reloadable_connections_creates_new_connections_for_waiting_threads_if_necessary"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "port"
-tags = ["was:na(R07)", "unit:XO"]
+status = "na(R19)"
+decision = "D3760"
+tags = ["was:port", "unit:XD"]
 
 [[test]]
 id = "connection_pool__test_connection_pool_stat"
