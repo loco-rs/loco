@@ -52,10 +52,10 @@ async fn arel__table__test_equality_is_not_equal_with_different_ivars() {
 #[tokio::test]
 async fn arel__update_manager__test_set_chains() {
     let cx = Cx::arel().await;
-    // `um.set([[table[:id], 1], [table[:name], "hello"]])` returns the manager itself: the statement the chain
-    // builds (Rails cannot compile a manager with no table: it raises, so the check skips there).
-    let q = loco_orm::raw::update("users").set_sql("\"name\" = 'hello'");
-    check_node_sql("L106", &Sql::of(&q, cx.db().dialect()));
+    // `um.set([[table[:id], 1], [table[:name], "hello"]])` returns the manager itself, which has no table: Rails
+    // raises `UnsupportedVisitError` compiling it, and so does an `UPDATE` with no table (nothing is sent).
+    let q = loco_orm::raw::update("").set_sql("\"name\" = 'hello'");
+    check_node_sql("L106", &Sql::try_of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]

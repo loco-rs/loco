@@ -1,5 +1,15 @@
-error[E0599]: no associated function or constant named `table_name` found for struct `Base` in the current scope
-  --> tests/ui/misc_base__test_table_name_for_base_class.rs:13:21
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+  --> tests/ui/misc_base__test_table_name_for_base_class.rs:13:5
    |
 13 |     loco_orm::Base::table_name();
-   |                     ^^^^^^^^^^ associated function or constant not found in `Base`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^-- argument #1 of type `loco_orm::Base` is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/exec/routing.rs
+   |
+   |     pub const fn table_name(self) -> Option<&'static str> {
+   |                  ^^^^^^^^^^
+help: provide the argument
+   |
+13 |     loco_orm::Base::table_name(/* loco_orm::Base */);
+   |                                ++++++++++++++++++++
