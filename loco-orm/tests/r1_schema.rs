@@ -187,9 +187,9 @@ async fn precision_and_timestamps_options_sql() {
         plan(op, Dialect::Postgres).await,
         [
             "CREATE TABLE \"events\" ( \"id\" bigserial PRIMARY KEY, \"at\" timestamp(6) NOT NULL, \"plain\" timestamp NOT NULL, \
-          \"seen\" timestamp(3) with time zone NULL, \"e\" numeric NOT NULL, \
-          \"created_at\" timestamp(0) NULL, \
-          \"updated_at\" timestamp(0) NULL )"
+          \"seen\" timestamp(3) with time zone, \"e\" numeric NOT NULL, \
+          \"created_at\" timestamp(0), \
+          \"updated_at\" timestamp(0) )"
         ]
     );
     for db in dbs("r1_precision").await {
@@ -429,13 +429,9 @@ async fn morph_options_and_removal() {
         let (add, null) = if dialect == Dialect::Sqlite {
             ("ADD", "")
         } else {
-            ("ADD COLUMN", " NULL")
+            ("ADD COLUMN", "")
         };
-        let default = if dialect == Dialect::Sqlite {
-            " DEFAULT 'Photo'"
-        } else {
-            " NULL DEFAULT 'Photo'"
-        };
+        let default = " DEFAULT 'Photo'";
         assert_eq!(
             plan(op, dialect).await,
             [

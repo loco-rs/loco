@@ -102,7 +102,7 @@ async fn custom_range_rows() -> Result<()> {
     for want in [
         r#"CREATE TYPE "d1615_floatrange" AS RANGE (subtype = double precision, subtype_diff = float8mi)"#,
         r#"CREATE TYPE "d1615_stringrange" AS RANGE (subtype = varchar, collation = "C")"#,
-        r#""float_range" d1615_floatrange NULL"#,
+        r#""float_range" d1615_floatrange"#,
     ] {
         assert!(plan.contains(want), "{want}: {plan}");
     }

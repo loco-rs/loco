@@ -82,7 +82,7 @@ fn join_table_sql() {
     assert_eq!(
         plan(catalog, Dialect::Postgres),
         [
-            r#"CREATE TABLE "catalog" ( "music_id" bigint NULL, "artist_id" bigint NULL )"#,
+            r#"CREATE TABLE "catalog" ( "music_id" bigint, "artist_id" bigint )"#,
             r#"CREATE INDEX "index_catalog_on_artist_id_and_music_id" ON "catalog" ("artist_id", "music_id")"#,
         ]
     );
@@ -194,7 +194,7 @@ fn timestamps_sql() {
         plan(add, Dialect::Postgres),
         // One statement, as Rails' bulk `add_timestamps` (D229).
         [
-            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone NULL, ADD COLUMN "updated_at" timestamp(6) with time zone NULL"#,
+            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone, ADD COLUMN "updated_at" timestamp(6) with time zone"#,
         ]
     );
     assert_eq!(
@@ -290,8 +290,8 @@ fn morph_sql() {
     assert_eq!(
         plan(options, Dialect::Postgres),
         [
-            r#"ALTER TABLE "comments" ADD COLUMN "owner_type" varchar NULL DEFAULT 'Photo'"#,
-            r#"ALTER TABLE "comments" ADD COLUMN "owner_id" uuid NULL"#,
+            r#"ALTER TABLE "comments" ADD COLUMN "owner_type" varchar DEFAULT 'Photo'"#,
+            r#"ALTER TABLE "comments" ADD COLUMN "owner_id" uuid"#,
         ]
     );
 }

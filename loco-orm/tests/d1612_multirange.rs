@@ -70,7 +70,7 @@ async fn multirange_features() -> Result<()> {
     let plan = Migrator::new(&db, Migrations::new().add(1, "d1612", Create))
         .plan(Direction::Up, Dialect::Postgres)?
         .join(";");
-    assert!(plan.contains(r#""hours" int4multirange NULL"#), "{plan}");
+    assert!(plan.contains(r#""hours" int4multirange"#), "{plan}");
     raw::execute(
         "CREATE TABLE d1612_shifts (id bigserial PRIMARY KEY, name text NOT NULL, hours int4multirange)",
     )

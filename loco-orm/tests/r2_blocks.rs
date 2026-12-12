@@ -187,7 +187,7 @@ fn up_only_runs_going_up_only() {
     assert_eq!(
         plan(F(oldie)),
         [
-            r#"ALTER TABLE "horses" ADD COLUMN "oldie" integer NOT NULL DEFAULT 0"#,
+            r#"ALTER TABLE "horses" ADD COLUMN "oldie" integer DEFAULT 0 NOT NULL"#,
             "UPDATE horses SET oldie = 1",
         ]
     );
@@ -280,7 +280,7 @@ impl Change for NestedRevert {
     }
 }
 
-const CREATE: &str = r#"CREATE TABLE "ponies" ( "id" bigserial PRIMARY KEY, "content" text NULL )"#;
+const CREATE: &str = r#"CREATE TABLE "ponies" ( "id" bigserial PRIMARY KEY, "content" text )"#;
 const DROP: &str = r#"DROP TABLE "ponies""#;
 
 #[test]
