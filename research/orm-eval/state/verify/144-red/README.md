@@ -1,6 +1,6 @@
 # Verify 144 (base 8f8b926ee), proof run after verify 143's bulk round
 
-V0-V2 pass; V3/V4 had 7 failures in about 31,000 tests (failing.txt); V5 stopped by hand during the third determinism repeat (repeats 1 and 2 identical, 8622 lines); V5 cannot pass in any case: scripts/orm/mutants.sh and eval.sh have never existed.
+V0-V2 pass; V3/V4 had 6 failures in about 31,000 tests (failing.txt); V5 stopped by hand during the third determinism repeat (repeats 1 and 2 identical, 8622 lines); V5 cannot pass in any case: scripts/orm/mutants.sh and eval.sh have never existed.
 
 | binary set | ok | failed |
 |---|---|---|
