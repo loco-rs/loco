@@ -2466,7 +2466,7 @@ mod tests {
 
     const USERS: &str = "\"users\".\"id\", \"users\".\"name\", \"users\".\"bool\", \
         \"users\".\"created_at\", \"users\".\"karma\", \"users\".\"income\", \
-        \"users\".\"first_name\", \"users\".\"last_name\", \"users\".\"age\"";
+        \"users\".\"first_name\", \"users\".\"last_name\", \"users\".\"age\", \"users\".\"nickname\", \"users\".\"active\"";
 
     #[test]
     fn the_arel_schema_parses_in_order() {
@@ -2489,7 +2489,9 @@ mod tests {
                 "income",
                 "first_name",
                 "last_name",
-                "age"
+                "age",
+                "nickname",
+                "active"
             ]
         );
         assert_eq!(
