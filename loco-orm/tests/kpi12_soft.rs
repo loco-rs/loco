@@ -267,6 +267,13 @@ async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
 /// reports `Create` with the new title, a created-then-deleted one `Delete`); a rolled-back
 /// one never does.
 fn check_commits(tag: &str) {
+    check_commits_of(tag, None);
+}
+
+/// `check_commits`, with the number of batteries that ran to the end named by the caller. A test
+/// that cancels batteries mid-run cannot count them from `after_write`: a cancelled body reaches
+/// its writes (how far depends on how often the database answers before a poll) and rolls back.
+fn check_commits_of(tag: &str, completed: Option<usize>) {
     let seen = events_of(tag);
     let commits: Vec<(Op, String)> = seen
         .iter()
@@ -289,6 +296,7 @@ fn check_commits(tag: &str) {
         .iter()
         .filter(|(h, o, t)| *h == "after_write" && *o == Op::Create && t.ends_with("-okkeep"))
         .count();
+    let batteries = completed.unwrap_or(batteries);
     assert!(batteries > 0);
     assert_eq!(renamed, batteries, "{commits:?}");
     assert_eq!(deleted, batteries, "{commits:?}");
@@ -550,6 +558,7 @@ async fn s_tx_failed() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn s_cancel() {
     let tag = tag_test("kscn_");
+    let mut completed = 0;
     for (_, db) in each_db("cancel", |o| o.max_connections(1)).await {
         for k in 0..20u32 {
             let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
@@ -578,6 +587,7 @@ async fn s_cancel() {
             drop(body);
         }
         battery(&db).await.unwrap();
+        completed += 1;
     }
-    check_commits(&tag);
+    check_commits_of(&tag, Some(completed));
 }
