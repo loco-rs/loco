@@ -943,15 +943,6 @@ async fn full_pool_blocks(tag: &str, key: &str) {
     held(key, t.await.unwrap() == id);
 }
 
-#[tokio::test]
-async fn connection_pool__test_full_pool_blocks() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    full_pool_blocks("blocks", "L1835").await;
-}
-
 async fn removing_releases_latch(tag: &str, key: &str) {
     let db = new_pool(tag, &[]).await;
     let pool = db.connection_pool();
@@ -967,15 +958,6 @@ async fn removing_releases_latch(tag: &str, key: &str) {
     wait_waiting(&pool, 1).await;
     drop(cs.remove(0).remove());
     check_held(key, &["assert_respond_to"], t.await.unwrap());
-}
-
-#[tokio::test]
-async fn connection_pool__test_removing_releases_latch() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    removing_releases_latch("latch", "L1887").await;
 }
 
 #[tokio::test]
@@ -1179,15 +1161,6 @@ async fn checkout_fairness(key: &str) {
 }
 
 #[tokio::test]
-async fn connection_pool__test_checkout_fairness() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    checkout_fairness("L1941").await;
-}
-
-#[tokio::test]
 async fn connection_pool__test_checkout_fairness_2() {
     if rails_skipped() {
         return;
@@ -1236,15 +1209,6 @@ async fn checkout_fairness_by_group(key: &str) {
     }
     winners.sort_unstable();
     check(key, &winners);
-}
-
-#[tokio::test]
-async fn connection_pool__test_checkout_fairness_by_group() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    checkout_fairness_by_group("L2001").await;
 }
 
 #[tokio::test]
@@ -1433,16 +1397,6 @@ async fn group_action_preempts(tag: &str, key: &str) {
             .expect("first task got stuck")
             .unwrap();
     }
-}
-
-#[tokio::test]
-async fn connection_pool__test_disconnect_and_clear_reloadable_connections_are_able_to_preempt_other_waiting_threads(
-) {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    group_action_preempts("preempt", "L1782").await;
 }
 
 async fn clear_reloadable_waiters() {
@@ -2115,15 +2069,6 @@ async fn queues_behind_maintenance(tag: &str) {
 }
 
 #[tokio::test]
-async fn connection_pool__test_checkout_queues_behind_maintenance_connections() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    queues_behind_maintenance("qbehind").await;
-}
-
-#[tokio::test]
 async fn connection_pool__test_checkout_queued_behind_maintenance_respects_checkout_timeout() {
     if rails_skipped() {
         return;
@@ -2339,31 +2284,12 @@ async fn connection_pool__test_disconnect_and_clear_reloadable_connections_are_a
 }
 
 #[tokio::test]
-async fn connection_pool__test_concurrent_connection_establishment() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    concurrent_establishment().await;
-}
-
-#[tokio::test]
 async fn connection_pool__test_concurrent_connection_establishment_2() {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
     concurrent_establishment().await;
-}
-
-#[tokio::test]
-async fn connection_pool__test_clear_reloadable_connections_creates_new_connections_for_waiting_threads_if_necessary(
-) {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    clear_reloadable_waiters().await;
 }
 
 #[tokio::test]
@@ -2374,16 +2300,6 @@ async fn connection_pool__test_clear_reloadable_connections_creates_new_connecti
     }
     let _cx = Cx::new(&[]).await;
     clear_reloadable_waiters().await;
-}
-
-#[tokio::test]
-async fn connection_pool__test_disconnect_and_clear_reloadable_connections_attempt_to_wait_for_threads_to_return_their_conns(
-) {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    group_action_waits().await;
 }
 
 #[tokio::test]

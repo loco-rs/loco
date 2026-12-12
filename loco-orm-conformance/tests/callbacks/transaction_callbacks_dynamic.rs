@@ -94,9 +94,12 @@ async fn transaction_callbacks__test_before_commit_exception_should_pop_transact
     });
     let saved = first.change().update(cx.db()).await;
     // The save fails and `current_transaction` is the connection's null transaction again: nothing is left open on
-    // the pool. Rails records the transaction object (opaque), so the check below is a skip: it does not compare
-    // this value, the port only computes it.
-    check("L109", &(saved.is_err() && !cx.db().__in_transaction()));
+    // the pool. Rails records the transaction object (opaque), so the check is the comparison held.
+    check_held(
+        "L109",
+        &["assert_equal"],
+        saved.is_err() && !cx.db().__in_transaction(),
+    );
     tx::arm(Plan::default());
 }
 

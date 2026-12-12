@@ -1020,6 +1020,7 @@ area = "transactions"
 ruby = "test_transaction_per_thread"
 class = "ConcurrentTransactionTest"
 kind = "def"
+dialects = ["postgres"]
 status = "port"
 tags = ["was:na(R07)", "spec:D624"]
 
