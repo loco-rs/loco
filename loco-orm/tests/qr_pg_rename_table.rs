@@ -116,7 +116,12 @@ async fn adapters__postgresql__rename_table__renaming_a_table_with_uuid_primary_
     };
     // `uuid_generate_v4()` is the uuid-ossp extension (trusted since PostgreSQL 13); it is installed
     // once for the database, in `public`, which the test schema's search_path does not see.
-    raw::execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"")
+    // A previous test may have left it in its own schema (py_pg_rename_table creates it there): install it in `public`.
+    raw::execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" SCHEMA public")
         .run(&db)
         .await
         .unwrap();
