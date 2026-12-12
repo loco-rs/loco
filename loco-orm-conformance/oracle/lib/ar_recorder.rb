@@ -74,6 +74,7 @@ module Oracle
       @statements = []
       @schema_queries = 0
       @occ = Hash.new(0)
+      reset_object_labels
     end
 
     def on_test_end(_test, entry)

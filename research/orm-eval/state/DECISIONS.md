@@ -3040,3 +3040,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2314 | XD | Sprint: has_many/belongs_to rows that were na (R17/R09) ported on the typed API: snapshot reload/reset, build shapes | decisions/D2314.md |
 | D3693 | XK | Arel assertion occurrence is counted per line (recorder + 33 Arel traces corrected) | decisions/D3693.md |
 | D3750 | coord | KPI scoring credits compile-fail probes of every area prefix, not only six (145 rows were never counted) | decisions/D3750.md |
+| D3694 | XK | Recorder: type objects, Structs and value objects are recorded by class and state instead of __opaque (type_test, type_map_test, adapter_specific_registry_test re-recorded) | decisions/D3694.md |
+| D3695 | XK | Single-dialect rows carry dialects (PG exec_insert x4, cache_version x2); PG exec_insert/collision rows re-recorded on a fresh database | decisions/D3695.md |

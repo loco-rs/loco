@@ -53,6 +53,7 @@ class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "port"
 decision = "D255"
+dialects = ["sqlite"]
 
 [[test]]
 id = "cache_key__test_cache_version_does_not_truncate_zeros_when_timestamp_ends_in_zeros"
@@ -63,6 +64,7 @@ class = "ActiveRecord::CacheKeyTest"
 kind = "test"
 status = "port"
 decision = "D255"
+dialects = ["sqlite"]
 
 [[test]]
 id = "cache_key__test_cache_version_calls_updated_at_when_the_value_is_generated_at_create_time"
