@@ -138,6 +138,9 @@ async fn encryption__encryptable_record_message_pack_serialized__test_binary_dat
 /// and the recorded keys count in the order the checks happened.
 const TURNS: &str =
     "012102222222222222222222222222222200000000000000000000000000001111111111111111111111111111";
+/// The same on the PostgreSQL recording, where the scheduler took other turns.
+const TURNS_POSTGRES: &str =
+    "001120020220020220020220020220020220020220020220020220020220211211111111111111111111111111";
 
 /// What one thread saw of its ten posts.
 struct Seen {
@@ -219,7 +222,12 @@ async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_
     // The checks, in the order the recorded threads made them.
     let mut turn = [0usize; 3];
     let (mut at21, mut at23) = (0usize, 0usize);
-    for digit in TURNS.chars() {
+    let turns = if cx.db().dialect() == loco_orm::Dialect::Postgres {
+        TURNS_POSTGRES
+    } else {
+        TURNS
+    };
+    for digit in turns.chars() {
         let thread = digit.to_digit(10).unwrap() as usize;
         let unit = turn[thread];
         turn[thread] += 1;
