@@ -4,6 +4,7 @@ use chrono::{Datelike, Timelike};
 use loco_orm::multiparameter::{self, Tz, Zone};
 use loco_orm::{DefaultTimezone, Error};
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use std::ops::Not;
 
@@ -535,7 +536,7 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     )
     .expect("assign")
     .expect("values");
-    check("L346", &Same(address(values) == the_address()));
+    check_held("L346", &["assert_equal"], address(values) == the_address());
 }
 
 #[tokio::test]
@@ -552,7 +553,7 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     )
     .expect("assign")
     .expect("values");
-    check("L354", &Same(address(values) == the_address()));
+    check_held("L354", &["assert_equal"], address(values) == the_address());
 }
 
 #[tokio::test]
@@ -583,15 +584,14 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
     )
     .expect("assign")
     .expect("values");
-    check(
+    check_held(
         "L372",
-        &Same(
-            address(values)
-                == Address {
-                    street: None,
-                    ..the_address()
-                },
-        ),
+        &["assert_equal"],
+        address(values)
+            == Address {
+                street: None,
+                ..the_address()
+            },
     );
 }
 
