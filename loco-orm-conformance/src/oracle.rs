@@ -2234,6 +2234,17 @@ pub fn check_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, false, Part::All, false);
 }
 
+/// `sql` must match the SQL the Arel visitor the test itself built (`Arel::Visitors::PostgreSQL` in
+/// `postgres_test.rb`, which needs no PostgreSQL server) compiled at `key`, on every dialect's run: the port renders
+/// on that visitor's dialect.
+///
+/// # Panics
+/// On a mismatch, with both statements normalised.
+#[track_caller]
+pub fn check_sql_own(key: &str, sql: &Sql) {
+    check_sql_rec(key, sql, false, Part::All, false, NodeSource::CompileOwn);
+}
+
 /// `sql` must match the whole compiled SQL Rails recorded for the Arel node (or manager) an assertion at `key`
 /// compares or inspects (`observed: node_sql`): a node-equality, `chains` or state-reader row of the Arel suite.
 pub fn check_node_sql(key: &str, sql: &Sql) {
@@ -2256,6 +2267,8 @@ pub fn check_subject_sql(idx: usize, sql: &Sql) {
 /// Where `check_sql_rec` reads the recorded SQL from.
 #[derive(Clone, Copy)]
 enum NodeSource {
+    /// A `compiles` entry read at the visitor the test itself used (`own`), whatever the run's dialect.
+    CompileOwn,
     /// A `compiles` entry (`check_sql`).
     Compile,
     /// The node an assertion records.
@@ -2362,6 +2375,18 @@ fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool,
         NodeSource::Assertion => node_record(st, key),
         NodeSource::Subject(idx) => subject_record(st, idx),
         NodeSource::Compile => lookup(st, key, true),
+        NodeSource::CompileOwn => {
+            // The test names its own visitor (`Arel::Visitors::PostgreSQL`): the entry reads as if every
+            // dialect had compiled that text.
+            let mut rec = lookup(st, key, true);
+            let own = rec["own"]["value"].clone();
+            let mut dialects = serde_json::Map::new();
+            for d in ["postgresql", "mysql", "sqlite"] {
+                dialects.insert(d.to_owned(), json!({ "sql": own }));
+            }
+            rec["dialects"] = Value::Object(dialects);
+            rec
+        }
     };
     // Each Rails statement with the values it bound (Active Record only: Arel
     // traces inline their literals).
