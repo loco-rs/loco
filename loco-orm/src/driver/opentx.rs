@@ -116,18 +116,36 @@ macro_rules! open_tx {
                         runtime.spawn(async move {
                             // The database answering "no transaction is open" is fine (the
                             // `BEGIN` never went out); a lost or silent connection is not kept.
+                            //
+                            // A statement cancelled mid-flight leaves its reply unread: the
+                            // connection drains it before it sends anything, and that stale
+                            // error can come back as this call's own `Err(Database)` with the
+                            // `ROLLBACK` not yet sent (the transaction is still aborted). Only an
+                            // `Ok` proves the rollback ran, so a database error is answered with
+                            // one more attempt, which then runs on a drained connection.
                             let kept = {
-                                let run = sqlx::raw_sql("ROLLBACK").execute(&mut *conn);
-                                match &deadline {
-                                    Some((limit, _)) => {
-                                        tokio::time::timeout(*limit, run).await.map_or(false, |r| {
-                                            matches!(r, Ok(_) | Err(sqlx::Error::Database(_)))
-                                        })
-                                    }
-                                    None => {
-                                        matches!(run.await, Ok(_) | Err(sqlx::Error::Database(_)))
+                                let mut kept = false;
+                                for _ in 0..2 {
+                                    let run = sqlx::raw_sql("ROLLBACK").execute(&mut *conn);
+                                    let answer = match &deadline {
+                                        Some((limit, _)) => tokio::time::timeout(*limit, run)
+                                            .await
+                                            .unwrap_or(Err(sqlx::Error::PoolTimedOut)),
+                                        None => run.await,
+                                    };
+                                    match answer {
+                                        Ok(_) => {
+                                            kept = true;
+                                            break;
+                                        }
+                                        Err(sqlx::Error::Database(_)) => kept = true,
+                                        Err(_) => {
+                                            kept = false;
+                                            break;
+                                        }
                                     }
                                 }
+                                kept
                             };
                             if !kept {
                                 if let Some((_, lost)) = &deadline {
