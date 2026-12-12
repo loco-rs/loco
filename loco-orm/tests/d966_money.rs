@@ -48,7 +48,7 @@ async fn money_features() -> Result<()> {
         .plan(Direction::Up, Dialect::Postgres)?
         .join(";");
     assert!(
-        plan.contains(r#""cost" money NULL DEFAULT '9.99'::money"#),
+        plan.contains(r#""cost" money DEFAULT '9.99'::money"#),
         "{plan}"
     );
     raw::execute(

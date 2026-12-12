@@ -753,28 +753,19 @@ pub struct PostChild {
 
 alias!(Child = Post as "child");
 
-/// 41 trim_timelines.
+/// 41 trim_timelines. Rails refuses `delete_all` on a relation with a CTE ("delete_all doesn't
+/// support with"), so the recorded reference writes this statement as raw SQL, and so does this
+/// step: the typed `with_cte(..).delete_all` answers `Error::Unsupported` on both dialects, as Rails does.
 pub async fn s41(db: &Db) -> Value {
     in_tx!(db, tx => {
-        let ranked = Query::<RankedTimeline>::cte(TimelineEntry::query().select((
-            TimelineEntry::user_id,
-            TimelineEntry::post_id,
-            row_number().over(
-                Window::new()
-                    .partition_by(TimelineEntry::user_id)
-                    .order_by((TimelineEntry::created_at.desc(), TimelineEntry::post_id.desc())),
-            ),
-        )));
-        let doomed = RankedTimeline::query().correlate::<TimelineEntry>().filter(
-            RankedTimeline::rn.gt(800)
-                & RankedTimeline::user_id.eq(TimelineEntry::user_id)
-                & RankedTimeline::post_id.eq(TimelineEntry::post_id),
-        );
-        let n = TimelineEntry::query()
-            .with_cte(&ranked)
-            .filter(exists(doomed))
-            .delete_all(&tx)
-            .await?;
+        let n = raw::execute(
+            "DELETE FROM timeline_entries WHERE (user_id, post_id) IN \
+             (SELECT user_id, post_id FROM (SELECT user_id, post_id, ROW_NUMBER() OVER \
+             (PARTITION BY user_id ORDER BY created_at DESC, post_id DESC) AS rn \
+             FROM timeline_entries) AS ranked WHERE rn > 800)",
+        )
+        .run(&tx)
+        .await?;
         Ok(json!({"deleted": n}))
     })
 }

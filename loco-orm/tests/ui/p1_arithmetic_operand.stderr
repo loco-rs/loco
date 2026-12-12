@@ -5,11 +5,13 @@ error[E0277]: `post::votes` cannot be combined with `&str` in arithmetic
   |                         ^ expected a number of the same type, or a decimal, `f64` or integer to promote
   |
   = help: the trait `loco_orm::expr::ArithRhs<post::votes>` is not implemented for `&str`
-help: the trait `loco_orm::expr::ArithRhs<X>` is implemented for `&str`
+help: the trait `loco_orm::expr::ArithRhs<X>` is conditionally implemented for `&str`
  --> src/expr.rs
   |
   |               impl<X: IntoExpr<Type = $t>> ArithRhs<X> for $v {
-  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |               ^^^^^^^^^^^^^^^^^---------^^^^^^^^^^^^^^^^^^^^^
+  |                                |
+  |                                unsatisfied requirement introduced here: `<post::votes as loco_orm::expr::IntoExpr>::Type == std::string::String`
 ...
   | / arith_values! {
   | |     bool => [bool];

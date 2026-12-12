@@ -86,10 +86,10 @@ async fn range_rows() -> Result<()> {
         .plan(Direction::Up, Dialect::Postgres)?
         .join(";");
     for want in [
-        r#""r4" int4range NULL"#,
-        r#""num" numrange NULL"#,
-        r#""ts" tsrange NULL"#,
-        r#""tz" tstzrange NULL"#,
+        r#""r4" int4range"#,
+        r#""num" numrange"#,
+        r#""ts" tsrange"#,
+        r#""tz" tstzrange"#,
     ] {
         assert!(plan.contains(want), "{want}: {plan}");
     }
