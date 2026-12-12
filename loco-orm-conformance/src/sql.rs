@@ -67,6 +67,26 @@ impl Sql {
         }
     }
 
+    /// [`Sql::of`], but a dialect that has no spelling for the query (`Unsupported`) gives no statement at all, as a
+    /// query that was refused before anything was sent.
+    ///
+    /// # Panics
+    /// When the query fails to render for another reason.
+    #[must_use]
+    pub fn try_of(query: &impl Renders, dialect: loco_orm::Dialect) -> Self {
+        match query.render(dialect) {
+            Ok((text, binds)) => Self {
+                statements: vec![text],
+                binds: vec![binds],
+            },
+            Err(loco_orm::Error::Unsupported { .. }) => Self {
+                statements: Vec::new(),
+                binds: Vec::new(),
+            },
+            Err(e) => panic!("oracle: cannot render the query: {e}"),
+        }
+    }
+
     /// The binds of statement `i`; empty when it had none.
     #[must_use]
     pub fn binds_of(&self, i: usize) -> &[Value] {
@@ -98,8 +118,8 @@ impl Renders for loco_orm::raw::RawInsertValues {
 }
 
 impl Renders for loco_orm::raw::RawUpdate {
-    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
-        Ok((self.to_sql(), Vec::new()))
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.try_to_sql(dialect)?, Vec::new()))
     }
 }
 
