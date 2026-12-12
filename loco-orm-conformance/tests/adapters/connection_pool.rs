@@ -415,6 +415,7 @@ async fn connection_pool__test_max_age_with_jitter() {
             ("max_age", Some("20")),
             ("pool_jitter", Some("0")),
             ("reaping_frequency", None),
+            ("checkout_timeout", Some("5")),
         ],
     )
     .await;
@@ -1729,7 +1730,8 @@ async fn connection_pool__test_checkout_callback_error_does_not_affect_permanent
 }
 
 async fn pin_pool(tag: &str) -> Db {
-    new_pool(tag, &[]).await
+    // No pin test asserts a timeout; a cold PG connect under load must not trip the 0.2s default.
+    new_pool(tag, &[("checkout_timeout", Some("5"))]).await
 }
 
 #[tokio::test]
