@@ -3037,3 +3037,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1970 | coord | Sprint mode: units port every remaining row in batches and push even if some new ports fail (listed in coord/sprint/<unit>.txt); verify.sh ORM_KEEP_GOING=1 runs all tiers past a test failure; fix phase after | decisions/D1970.md |
 | D2314 | XD | Sprint: has_many/belongs_to rows that were na (R17/R09) ported on the typed API: snapshot reload/reset, build shapes | decisions/D2314.md |
 | D3693 | XK | Arel assertion occurrence is counted per line (recorder + 33 Arel traces corrected) | decisions/D3693.md |
+| D3694 | XK | Recorder: type objects, Structs and value objects are recorded by class and state instead of __opaque (type_test, type_map_test, adapter_specific_registry_test re-recorded) | decisions/D3694.md |
