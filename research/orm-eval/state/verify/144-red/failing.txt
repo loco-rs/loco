@@ -1,0 +1,6 @@
+tests-conformance-postgres: misc::encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_different_threads_concurrently
+tests-loco-orm-postgres: app_cms
+tests-loco-orm-postgres: pre_cancel
+tests-loco-orm-postgres: s_cancel
+tests-loco-orm-postgres: adapters__postgresql__rename_table__renaming_a_table_with_uuid_primary_key_and_uuid_generate_v4_default_also_renames_the_primary_key_index
+tests-loco-orm-sqlite: ui
