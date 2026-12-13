@@ -520,10 +520,8 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.unique {
         parts.push("UNIQUE".to_owned());
     }
-    if !sqlite {
-        if let Some(collation) = &column.collation {
-            parts.push(collation_sql(collation, dialect)?);
-        }
+    if let Some(collation) = column.collation.as_ref().filter(|_| !sqlite) {
+        parts.push(collation_sql(collation, dialect)?);
     }
     if let Some(check) = &column.check {
         parts.push(format!("CHECK ({check})"));
@@ -1102,7 +1100,7 @@ fn add_column(
 ) -> Result<String> {
     Ok(alter(
         table,
-        &format!(
+        format!(
             "ADD {}{}{} {} {}",
             // Rails' sqlite3 adapter writes `ADD "x" ..`.
             if dialect == Dialect::Sqlite {

@@ -130,6 +130,7 @@ impl<M: Model> Partial<M> {
     /// Rails `write_attribute` on a partial record: store `value` for the column, whether or not
     /// the query selected it (no `MissingAttributeError` on a write). The row now carries the
     /// column. In memory only.
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: C::Type) {
         let bind = Some(<C::Type as SqlType>::to_bind(&value));
         match self.cells.iter_mut().find(|(name, _)| *name == C::NAME) {
@@ -296,10 +297,8 @@ fn decode_partial<M: Model, P: PartialColumns<M>>(
     let mut cells = Vec::new();
     P::decode(row, index, &mut cells)?;
     // Rails: a record read without its key still has the attribute, as nil (`select(:name).first.id`).
-    if let Some(key) = M::SINGLE_KEY {
-        if !cells.iter().any(|(name, _)| *name == key) {
-            cells.push((key, None));
-        }
+    if let Some(key) = M::SINGLE_KEY.filter(|key| !cells.iter().any(|(name, _)| name == key)) {
+        cells.push((key, None));
     }
     Ok(Partial {
         cells,
