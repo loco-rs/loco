@@ -19,26 +19,47 @@ type Flag = Arc<AtomicBool>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Point {
+    /// Rails' `after_initialize`.
     AfterInitialize,
+    /// Rails' `after_find`.
     AfterFind,
+    /// Rails' `before_validation`.
     BeforeValidation,
+    /// Rails' `validate`.
     Validate,
+    /// Rails' `after_validation`.
     AfterValidation,
+    /// Rails' `before_save`.
     BeforeSave,
+    /// Rails' `around_save`.
     AroundSave,
+    /// Rails' `before_create`.
     BeforeCreate,
+    /// Rails' `around_create`.
     AroundCreate,
+    /// Rails' `after_create`.
     AfterCreate,
+    /// Rails' `before_update`.
     BeforeUpdate,
+    /// Rails' `around_update`.
     AroundUpdate,
+    /// Rails' `after_update`.
     AfterUpdate,
+    /// Rails' `after_save`.
     AfterSave,
+    /// Rails' `after_touch`.
     AfterTouch,
+    /// Rails' `before_destroy`.
     BeforeDestroy,
+    /// Rails' `around_destroy`.
     AroundDestroy,
+    /// Rails' `after_destroy`.
     AfterDestroy,
+    /// Rails' `before_commit`.
     BeforeCommit,
+    /// Rails' `after_commit`.
     AfterCommit,
+    /// Rails' `after_rollback`.
     AfterRollback,
 }
 
