@@ -3048,3 +3048,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3695 | XK | Single-dialect rows carry dialects (PG exec_insert x4, cache_version x2); PG exec_insert/collision rows re-recorded on a fresh database | decisions/D3695.md |
 | D3770 | XK | optimizer_hints_test (5) and virtual_column PG 18 rows (2) recorded on PostgreSQL 18 + pg_hint_plan and spliced alone; `replace_tests.rb --add` | decisions/D3770.md |
 | D3771 | XK | 7 PG rows ported on a PostgreSQL 18 server (`ORM_PG18_URL`, `Cx::pg18`, `Mig::pg18`, skip when unset); `Select::explain`; hinted count normalises | decisions/D3771.md |
+| D3780 | XF | driver prepares and keeps bound INSERT/UPDATE/DELETE (Rails registry unchanged); one-lock checkout of an idle slot; driver lints | decisions/D3780.md |
