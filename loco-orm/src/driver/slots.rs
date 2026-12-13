@@ -757,7 +757,9 @@ impl<C: SlotConn> SlotPool<C> {
             if lock_thread && pinned.lock.is_none() {
                 pinned.lock = Some(self.inner.next_lock.fetch_add(1, Ordering::Relaxed));
             }
-            pinned.depth
+            let depth = pinned.depth;
+            drop(guard);
+            depth
         };
         let sql = if depth == 1 {
             "BEGIN".to_owned()
@@ -767,10 +769,10 @@ impl<C: SlotConn> SlotPool<C> {
         self.with_pinned(async |lease| lease.run(&sql).await)
             .await
             .unwrap_or(Ok(()))?;
-        if depth == 1 {
-            if let Some(p) = lock(&self.inner.pinned).as_mut() {
-                p.txn_open = true;
-            }
+        if depth == 1
+            && let Some(p) = lock(&self.inner.pinned).as_mut()
+        {
+            p.txn_open = true;
         }
         Ok(())
     }
@@ -786,7 +788,9 @@ impl<C: SlotConn> SlotPool<C> {
             };
             let before = pinned.depth;
             pinned.depth -= 1;
-            (before, pinned.txn_open)
+            let state = (before, pinned.txn_open);
+            drop(guard);
+            state
         };
         let clean = open;
         if open {
@@ -889,7 +893,9 @@ impl<C: SlotConn> SlotPool<C> {
                 .iter()
                 .find(|(_, e)| e.lease.id == id)
                 .map(|(owner, _)| *owner);
-            owner.and_then(|o| leases.remove(&o))
+            let entry = owner.and_then(|o| leases.remove(&o));
+            drop(leases);
+            entry
         };
         drop(entry);
     }
@@ -903,7 +909,9 @@ impl<C: SlotConn> SlotPool<C> {
                 .iter()
                 .find(|(_, e)| e.lease.id == id)
                 .map(|(owner, _)| *owner);
-            owner.and_then(|o| leases.remove(&o))
+            let entry = owner.and_then(|o| leases.remove(&o));
+            drop(leases);
+            entry
         };
         drop(entry);
     }
@@ -916,7 +924,9 @@ impl<C: SlotConn> SlotPool<C> {
                 .iter()
                 .find(|(_, e)| e.lease.id == id)
                 .map(|(owner, _)| *owner);
-            owner.and_then(|o| leases.remove(&o).map(|e| (o, e)))
+            let taken = owner.and_then(|o| leases.remove(&o).map(|e| (o, e)));
+            drop(leases);
+            taken
         };
         let Some((owner, mut entry)) = taken else {
             return Ok(());
@@ -940,7 +950,9 @@ impl<C: SlotConn> SlotPool<C> {
                 .copied()
                 .find(|id| state.metas.iter().any(|m| m.id == *id && m.raw.is_some()))?;
             state.available.retain(|a| *a != pick);
-            (pick, Self::take_raw(&mut state, pick))
+            let raw = Self::take_raw(&mut state, pick);
+            drop(state);
+            (pick, raw)
         };
         Some(Lease {
             pool: self.clone(),
@@ -951,7 +963,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Close a connection in the background, counted until it is done.
-    fn close_later(&self, handle: tokio::runtime::Handle, conn: C) {
+    fn close_later(&self, handle: &tokio::runtime::Handle, conn: C) {
         let inner = Arc::clone(&self.inner);
         inner.closing.fetch_add(1, Ordering::AcqRel);
         handle.spawn(async move {
@@ -972,8 +984,53 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `pool.checkout`.
     pub(crate) async fn checkout(&self) -> Result<Lease<C>> {
+        // The common case, an idle live slot that needs no ping: no settings copy, no await.
+        if let Some(lease) = self.checkout_idle() {
+            return Ok(lease);
+        }
         let timeout = self.inner.settings().checkout_timeout;
         self.checkout_within(timeout).await
+    }
+
+    /// The slot [`acquire`](Self::acquire) and `verify_raw` would hand out for an idle, connected,
+    /// recently used slot (no ping, not past `max_age`), taken under one lock. `None` when any other
+    /// case applies: the slow path then does what it always did.
+    fn checkout_idle(&self) -> Option<Lease<C>> {
+        let (always_verify, max_age) = {
+            let settings = lock(&self.inner.settings);
+            (settings.always_verify, settings.max_age)
+        };
+        if always_verify || self.is_closed() {
+            return None;
+        }
+        let now = self.inner.now();
+        let mut state = lock(&self.inner.state);
+        if state.exclusive.is_some() {
+            return None;
+        }
+        let id = *state.available.last()?;
+        let meta = state.metas.iter_mut().find(|m| m.id == id)?;
+        let since = meta.connected_since?;
+        if !meta.raw.as_ref()?.is::<C>() {
+            return None;
+        }
+        let too_old =
+            max_age.is_some_and(|max| now - since >= max.as_secs_f64() * (1.0 - meta.jitter));
+        if too_old || now - meta.idle_since >= super::VERIFY_AFTER_IDLE.as_secs_f64() {
+            return None;
+        }
+        meta.in_use = true;
+        meta.last_activity = Some(now);
+        meta.verified = true;
+        let raw = meta.raw.take().and_then(|b| b.downcast::<C>().ok())?;
+        state.available.pop();
+        drop(state);
+        Some(Lease {
+            pool: self.clone(),
+            id,
+            conn: Some(*raw),
+            discard: false,
+        })
     }
 
     pub(crate) async fn checkout_within(&self, timeout: Duration) -> Result<Lease<C>> {
@@ -1060,6 +1117,7 @@ impl<C: SlotConn> SlotPool<C> {
             let waiter = state.next_waiter;
             state.next_waiter += 1;
             state.waiters.push_back((waiter, tx));
+            drop(state);
             (waiter, rx)
         };
         let mut queued = Queued { pool: self, rx };
@@ -1137,23 +1195,19 @@ impl<C: SlotConn> SlotPool<C> {
                 })
         };
         // A slot past `max_age` is replaced as it is handed out, as sqlx's `max_lifetime` did.
-        if too_old {
-            if let Some(old) = raw.take() {
-                old.close().await;
-            }
+        if too_old && let Some(old) = raw.take() {
+            old.close().await;
         }
-        if let Some(conn) = raw.as_mut() {
-            if (self.inner.settings().always_verify
+        if let Some(conn) = raw.as_mut()
+            && (self.inner.settings().always_verify
                 || idle_for >= super::VERIFY_AFTER_IDLE.as_secs_f64())
-                && !matches!(
-                    tokio::time::timeout(wait.left(), conn.ping()).await,
-                    Ok(true)
-                )
-            {
-                if let Some(dead) = raw.take() {
-                    dead.close().await;
-                }
-            }
+            && !matches!(
+                tokio::time::timeout(wait.left(), conn.ping()).await,
+                Ok(true)
+            )
+            && let Some(dead) = raw.take()
+        {
+            dead.close().await;
         }
         if raw.is_none() {
             match self.connect_until(wait).await {
@@ -1193,6 +1247,7 @@ impl<C: SlotConn> SlotPool<C> {
         state.metas.retain(|m| m.id != id);
         state.available.retain(|a| *a != id);
         self.make_room(&mut state);
+        drop(state);
     }
 
     /// A slot left the pool; the first waiter may make one.
@@ -1250,19 +1305,19 @@ impl<C: SlotConn> SlotPool<C> {
         let now = self.inner.now();
         if self.is_closed() {
             state.metas.retain(|m| m.id != id);
-            if let Some(conn) = conn {
-                if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                    self.close_later(handle, conn);
-                }
+            if let Some(conn) = conn
+                && let Ok(handle) = tokio::runtime::Handle::try_current()
+            {
+                self.close_later(&handle, conn);
             }
             return;
         }
         let Some(pos) = state.metas.iter().position(|m| m.id == id) else {
             // Removed while it was leased: nothing keeps it.
-            if let Some(conn) = conn {
-                if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                    self.close_later(handle, conn);
-                }
+            if let Some(conn) = conn
+                && let Ok(handle) = tokio::runtime::Handle::try_current()
+            {
+                self.close_later(&handle, conn);
             }
             return;
         };
@@ -1331,6 +1386,7 @@ impl<C: SlotConn> SlotPool<C> {
                 }
             }
             self.make_room(&mut state);
+            drop(state);
             out
         };
         let closed = removed.len();
@@ -1380,6 +1436,7 @@ impl<C: SlotConn> SlotPool<C> {
                     });
                     break;
                 }
+                drop(state);
             }
             if started.elapsed() >= timeout {
                 return Err(Error::ExclusiveConnectionTimeout { timeout });
@@ -1433,6 +1490,7 @@ impl<C: SlotConn> SlotPool<C> {
                     .metas
                     .iter()
                     .any(|m| !collected.contains(&m.id) && !own.contains(&m.id));
+                drop(state);
                 if !pending {
                     break;
                 }
@@ -1465,6 +1523,7 @@ impl<C: SlotConn> SlotPool<C> {
                 .filter(|m| !ids.contains(&m.id) && Some(m.id) != pinned)
                 .map(|m| m.id)
                 .collect();
+            drop(state);
             (collected, stranded, order)
         };
         if timed_out && !force {
@@ -1513,6 +1572,7 @@ impl<C: SlotConn> SlotPool<C> {
                 state.activated = false;
             }
             self.make_room(&mut state);
+            drop(state);
         }
         let taken: Vec<_> = {
             let mut leases = lock(&self.inner.leases);
@@ -1521,10 +1581,12 @@ impl<C: SlotConn> SlotPool<C> {
                 .filter(|(_, e)| stranded.contains(&e.lease.id))
                 .map(|(o, _)| *o)
                 .collect();
-            owners
+            let taken: Vec<_> = owners
                 .into_iter()
                 .filter_map(|o| leases.remove(&o))
-                .collect()
+                .collect();
+            drop(leases);
+            taken
         };
         drop(taken);
         // The pinned connection stays the pool's, disconnected: the next checkout reconnects it (Rails `disconnect!`).
@@ -1560,17 +1622,16 @@ impl<C: SlotConn> SlotPool<C> {
             if !was_removed && Some(id) != pinned {
                 continue;
             }
-            if stranded.contains(&id) {
-                if let Some(hook) = &before_checkin {
-                    if let Err(e) = hook() {
-                        report(&e);
-                    }
-                }
+            if stranded.contains(&id)
+                && let Some(hook) = &before_checkin
+                && let Err(e) = hook()
+            {
+                report(&e);
             }
-            if let Some(hook) = &on_disconnect {
-                if let Err(e) = hook(id) {
-                    report(&e);
-                }
+            if let Some(hook) = &on_disconnect
+                && let Err(e) = hook(id)
+            {
+                report(&e);
             }
             let pos = closing.iter().position(|(cid, _)| *cid == id);
             if let Some(pos) = pos {
@@ -1596,6 +1657,7 @@ impl<C: SlotConn> SlotPool<C> {
             state.metas.retain(|m| m.id != id);
         }
         self.make_room(&mut state);
+        drop(state);
     }
 
     /// Rails `prepopulate`: open slots until the pool has `min`, each allowed to preconnect.
@@ -1631,8 +1693,8 @@ impl<C: SlotConn> SlotPool<C> {
     /// (Rails `sequential_maintenance`). `work` returns whether to keep the connection.
     async fn maintain<S, W>(&self, select: S, work: W) -> usize
     where
-        S: Fn(&SlotInfo, usize) -> bool,
-        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch>,
+        S: Fn(&SlotInfo, usize) -> bool + Sync,
+        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch> + Sync,
     {
         let mut done = Vec::new();
         while self.maintain_step(&select, &work, &mut done, None).await {}
@@ -1651,8 +1713,8 @@ impl<C: SlotConn> SlotPool<C> {
         visit: Option<&(dyn Fn(SlotInfo, usize) -> Fut<'static, ()> + Sync)>,
     ) -> bool
     where
-        S: Fn(&SlotInfo, usize) -> bool,
-        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch>,
+        S: Fn(&SlotInfo, usize) -> bool + Sync,
+        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch> + Sync,
     {
         let (id, mut conn, seen) = {
             let mut state = lock(&self.inner.state);
@@ -1686,6 +1748,7 @@ impl<C: SlotConn> SlotPool<C> {
                 .iter()
                 .find(|m| m.id == id)
                 .map(|m| (self.inner.info(m), state.available.len()));
+            drop(state);
             (id, conn, seen)
         };
         if let (Some(visit), Some((info, available))) = (visit, seen) {
@@ -1724,6 +1787,7 @@ impl<C: SlotConn> SlotPool<C> {
         }
         // A checkout that queued behind the maintenance gets the slot first (Rails `return_from_maintenance`).
         Self::park_or_serve(&mut state, id);
+        drop(state);
         true
     }
 
@@ -1774,11 +1838,11 @@ impl<C: SlotConn> SlotPool<C> {
             move |conn| {
                 let connect = Arc::clone(&connect);
                 Box::pin(async move {
-                    if conn.is_none() {
-                        if let Ok(c) = connect().await {
-                            *conn = Some(c);
-                            return Touch::Connected;
-                        }
+                    if conn.is_none()
+                        && let Ok(c) = connect().await
+                    {
+                        *conn = Some(c);
+                        return Touch::Connected;
                     }
                     Touch::Nothing
                 })
@@ -1957,12 +2021,14 @@ impl<C: SlotConn> Lease<C> {
 impl<C: SlotConn> std::ops::Deref for Lease<C> {
     type Target = C;
     fn deref(&self) -> &C {
+        // reason: a `Lease` is built connected, and `conn` is taken only by `drop` and the consuming methods.
         self.conn.as_ref().expect("a leased slot is connected")
     }
 }
 
 impl<C: SlotConn> std::ops::DerefMut for Lease<C> {
     fn deref_mut(&mut self) -> &mut C {
+        // reason: as for `Deref`.
         self.conn.as_mut().expect("a leased slot is connected")
     }
 }
@@ -1972,10 +2038,10 @@ impl<C: SlotConn> Drop for Lease<C> {
         let conn = self.conn.take();
         if self.discard {
             self.pool.remove(self.id);
-            if let Some(conn) = conn {
-                if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                    self.pool.close_later(handle, conn);
-                }
+            if let Some(conn) = conn
+                && let Ok(handle) = tokio::runtime::Handle::try_current()
+            {
+                self.pool.close_later(&handle, conn);
             }
         } else {
             self.pool.checkin(self.id, conn);

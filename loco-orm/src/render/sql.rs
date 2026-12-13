@@ -2,10 +2,11 @@
 //! §2.4, step S1). Nothing routes through it yet.
 #![allow(dead_code)] // routed from S2 on
 
+use std::fmt::Write as _;
 use std::marker::PhantomData;
 
 use super::dialect::{with_digits, SqlDialect};
-use crate::ast::Statement;
+use crate::ast::{SqlText, Statement};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, Element, LogicalType};
 
@@ -67,11 +68,40 @@ impl<D: SqlDialect> Default for SqlBuf<D> {
     }
 }
 
+/// The last statement's text buffer, kept for the next render: a repeated shape writes into
+/// warm memory and only the shared copy the statement keeps is allocated. A render that finds
+/// it taken (another thread is mid-render) just allocates its own.
+static SCRATCH: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Largest buffer kept for reuse; a huge statement does not pin its memory.
+const SCRATCH_KEEP: usize = 16 * 1024;
+
+/// An empty buffer with room for `sql` bytes, reusing the kept scratch when it is free.
+fn take_scratch(sql: usize) -> String {
+    let mut buf = SCRATCH
+        .try_lock()
+        .map(|mut kept| std::mem::take(&mut *kept))
+        .unwrap_or_default();
+    buf.clear();
+    buf.reserve(sql);
+    buf
+}
+
+/// Keep `buf` for the next render.
+fn give_scratch(buf: String) {
+    if let Ok(mut kept) = SCRATCH.try_lock()
+        && buf.capacity() <= SCRATCH_KEEP
+        && kept.capacity() < buf.capacity()
+    {
+        *kept = buf;
+    }
+}
+
 impl<D: SqlDialect> SqlBuf<D> {
     /// `sql` bytes and `binds` entries reserved up front.
     pub fn with_capacity(sql: usize, binds: usize) -> Self {
         Self {
-            sql: String::with_capacity(sql),
+            sql: take_scratch(sql),
             binds: Vec::with_capacity(binds),
             deferred: None,
             inline: false,
@@ -84,7 +114,11 @@ impl<D: SqlDialect> SqlBuf<D> {
     pub fn finish(self) -> Statement {
         Statement {
             local: false,
-            sql: self.sql.into(),
+            sql: {
+                let text = SqlText::from(self.sql.as_str());
+                give_scratch(self.sql);
+                text
+            },
             binds: self.binds,
             reports: Vec::new(),
             skip_cache: false,
@@ -252,8 +286,7 @@ impl<D: SqlDialect> Sink for Inline<D> {
                     return Ok(());
                 }
                 Bind::Timestamp(v) if v.timestamp_subsec_micros() == 0 => {
-                    self.sql
-                        .push_str(&format!("'{}'", v.format("%Y-%m-%d %H:%M:%S")));
+                    let _ = write!(self.sql, "'{}'", v.format("%Y-%m-%d %H:%M:%S"));
                     return Ok(());
                 }
                 _ => {}

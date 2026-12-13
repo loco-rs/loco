@@ -57,8 +57,8 @@ pub(crate) fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Nod
 /// `(x OR 1=0)` that still runs (D1943); the result is `none` only when both sides are (D279).
 fn or_into(ast: &mut SelectAst, other: &SelectAst) {
     if ast.none && !other.none {
-        ast.filter = other.filter.clone();
-        ast.having = other.having.clone();
+        ast.filter.clone_from(&other.filter);
+        ast.having.clone_from(&other.having);
         ast.none = false;
         return;
     }
@@ -331,6 +331,7 @@ impl<S> super::Grouped<S> {
     /// `self` or `other`: Rails `or` over grouped relations (`groups.having(a).or(groups.having(b))`).
     /// Same rules as [`Query::or`]: the groups must be alike; only `WHERE` and `HAVING` differ.
     #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn or(mut self, other: Self) -> Self {
         combine_ast(&mut self.ast, &other.ast, "or", |ast, other| {
             or_into(ast, other);
@@ -492,6 +493,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `self` and `other` both: Rails `and`. The queries must differ only in their conditions;
     /// otherwise the query reports `Error::Configuration` when it runs.
     #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn and<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
         combine_checked(self, &other.ast, "and", |ast, other| {
             ast.filter = union_terms(ast.filter.take(), other.filter.clone());
@@ -504,6 +506,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// must differ only in their conditions; otherwise the query reports `Error::Configuration`
     /// when it runs.
     #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
         combine_checked(self, &other.ast, "or", |ast, other| {
             or_into(ast, other);

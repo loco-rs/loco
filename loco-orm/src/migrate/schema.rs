@@ -8,6 +8,7 @@ use crate::ast::ddl::{
 };
 use crate::error::Dialect;
 use crate::exec::Connection;
+use std::fmt::Write as _;
 
 use super::data::{DataFuture, DataStep};
 
@@ -54,10 +55,15 @@ impl From<&str> for DefaultValue {
 /// A referential action for `on_delete` / `on_update`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnDelete {
+    /// `ON DELETE RESTRICT` (Rails `:restrict`).
     Restrict,
+    /// `ON DELETE CASCADE` (Rails `:cascade`).
     Cascade,
+    /// `ON DELETE SET NULL` (Rails `:nullify`).
     SetNull,
+    /// `NO ACTION`, the database default.
     NoAction,
+    /// `SET DEFAULT`: the column falls back to its default.
     SetDefault,
 }
 
@@ -211,7 +217,7 @@ fn rails_hash(identifier: &str) -> String {
     let digest = Sha256::digest(identifier.as_bytes());
     let mut out = String::with_capacity(10);
     for byte in digest.iter().take(5) {
-        out.push_str(&format!("{byte:02x}"));
+        let _ = write!(out, "{byte:02x}");
     }
     out
 }
@@ -308,15 +314,15 @@ pub(super) fn singular(word: &str) -> String {
         }
     }
     // `ies` after a consonant (or `qu`) is `y`; after a vowel it is `ie` (`movies`, handled above)
-    if let Some(stem) = lower.strip_suffix("ies") {
-        if !stem.ends_with(['a', 'e', 'i', 'o', 'u', 'y']) || stem.ends_with("qu") {
-            return format!("{}y", &word[..stem.len()]);
-        }
+    if let Some(stem) = lower.strip_suffix("ies")
+        && (!stem.ends_with(['a', 'e', 'i', 'o', 'u', 'y']) || stem.ends_with("qu"))
+    {
+        return format!("{}y", &word[..stem.len()]);
     }
-    if let Some(stem) = lower.strip_suffix("ves") {
-        if !stem.ends_with('f') {
-            return format!("{}fe", &word[..stem.len()]);
-        }
+    if let Some(stem) = lower.strip_suffix("ves")
+        && !stem.ends_with('f')
+    {
+        return format!("{}fe", &word[..stem.len()]);
     }
     if let Some(stem) = lower.strip_suffix("ta") {
         return format!("{}tum", &word[..stem.len()]);
@@ -382,6 +388,7 @@ column_types! {
     big_integer => ColType::BigInt;
     /// `real` (`f32`).
     float => ColType::Float;
+    /// `real` (`f32`), the name PostgreSQL gives the same type.
     real => ColType::Real;
     /// `double precision` (`f64`).
     double => ColType::Double;
@@ -404,6 +411,7 @@ column_types! {
     uuid => ColType::Uuid;
     /// `jsonb` / `json`.
     json => ColType::Json;
+    /// `jsonb` (PostgreSQL's binary JSON).
     jsonb => ColType::Jsonb;
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     xml => ColType::Xml;

@@ -216,10 +216,10 @@ impl TimeZone {
     /// # Errors
     /// `ZoneError` for a name neither Rails nor the time zone database knows.
     pub fn named(name: &str) -> std::result::Result<Self, ZoneError> {
-        if let Some((_, id)) = FRIENDLY.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
-            if let Ok(tz) = id.parse::<chrono_tz::Tz>() {
-                return Ok(Self(Kind::Tz(tz)));
-            }
+        if let Some((_, id)) = FRIENDLY.iter().find(|(n, _)| n.eq_ignore_ascii_case(name))
+            && let Ok(tz) = id.parse::<chrono_tz::Tz>()
+        {
+            return Ok(Self(Kind::Tz(tz)));
         }
         name.parse::<chrono_tz::Tz>()
             .map(|tz| Self(Kind::Tz(tz)))
@@ -230,8 +230,7 @@ impl TimeZone {
     /// `hours` east of UTC (zones sorted by offset, then name), so `-2` is a named zone that
     /// may observe DST, as in Rails. A whole hour no named zone has is a fixed offset.
     ///
-    /// # Panics
-    /// When `hours` is beyond ±24.
+    /// An offset beyond ±24 hours is no zone: it reads as UTC.
     #[must_use]
     pub fn hours(hours: i32) -> Self {
         use chrono_tz::OffsetComponents;
@@ -248,11 +247,12 @@ impl TimeZone {
             })
             .collect();
         zones.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
-        match zones.iter().find(|z| z.0 == hours * 3600) {
+        let seconds = hours.saturating_mul(3600);
+        match zones.iter().find(|z| z.0 == seconds) {
             Some(z) => Self(Kind::Tz(z.2)),
-            None => Self(Kind::Fixed(
-                FixedOffset::east_opt(hours * 3600).expect("offset in range"),
-            )),
+            None => {
+                Self(FixedOffset::east_opt(seconds).map_or(Kind::Tz(chrono_tz::UTC), Kind::Fixed))
+            }
         }
     }
 
@@ -336,10 +336,10 @@ impl TimeZone {
             }
         }
         // `2008-01-01 00:00:00 UTC` (`Time#to_s` of a UTC time).
-        if let Some(rest) = text.strip_suffix(" UTC") {
-            if let Ok(w) = NaiveDateTime::parse_from_str(rest, "%Y-%m-%d %H:%M:%S%.f") {
-                return Some(self.show(w.and_utc()));
-            }
+        if let Some(rest) = text.strip_suffix(" UTC")
+            && let Ok(w) = NaiveDateTime::parse_from_str(rest, "%Y-%m-%d %H:%M:%S%.f")
+        {
+            return Some(self.show(w.and_utc()));
         }
         for f in [
             "%Y-%m-%d %H:%M:%S%.f",
@@ -574,6 +574,7 @@ impl AttributeType for ZonedTimeAttr {
         let zone = current();
         // A Rails `time` column carries no date: the wall time of day in the zone, on 2000-01-01.
         let day_one = |t: TimeWithZone| {
+            // reason: 2000-01-01 is a valid date.
             zone.at(NaiveDate::from_ymd_opt(2000, 1, 1)
                 .unwrap()
                 .and_time(t.time().time()))

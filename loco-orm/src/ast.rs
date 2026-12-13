@@ -137,20 +137,30 @@ pub enum RoundMode {
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TruncUnit {
+    /// Truncate to the hour.
     Hour,
+    /// Truncate to the day.
     Day,
+    /// Truncate to the month.
     Month,
+    /// Truncate to the year.
     Year,
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DatePart {
+    /// The year.
     Year,
+    /// The month, 1 to 12.
     Month,
+    /// The day of the month.
     Day,
+    /// The hour, 0 to 23.
     Hour,
+    /// The minute, 0 to 59.
     Minute,
+    /// The second, including fractions.
     Second,
     /// The day of the week, 0 (Sunday) to 6.
     DayOfWeek,

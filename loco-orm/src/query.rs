@@ -39,6 +39,7 @@ pub use compose::{
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
+use std::fmt::Write as _;
 use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
@@ -1156,6 +1157,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// join, as Rails turns `includes` into an eager load (`is_eager_loading`). `()` is the empty list, as in Rails
     /// `references([])`.
     #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn references<R: References>(mut self, tables: R) -> Self {
         let mut names = Vec::new();
         tables.tables(&mut names);
@@ -1358,7 +1360,10 @@ impl<M: Model, S, L> Query<M, S, L> {
             });
             if values.iter().any(is_null) {
                 let null = Node::IsNull(Box::new(column.clone()));
-                keep = Some(keep.map_or(null.clone(), |k| k.or(null)));
+                keep = Some(match keep {
+                    Some(k) => k.or(null),
+                    None => null,
+                });
             }
             if let Some(keep) = keep {
                 self.ast.and_filter(keep);
@@ -2330,6 +2335,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
     /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order_by` on the relation
     /// is not a join and is an error here (use `with`).
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn eager_load<E, I>(mut self, spec: E) -> Query<M, E::Inner, E::Out>
     where
         E: EagerArg<S, L, I>,
@@ -3161,7 +3167,7 @@ fn disabled_related_query<R: Relation>(
     let disabled = crate::load::disabled_joins(hops, key.to_bind());
     let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
     if let Some(last) = disabled.links.last() {
-        ast.order = last.order.clone();
+        ast.order.clone_from(&last.order);
         ast.distinct = last.distinct;
     }
     ast.pending = hops.iter().find_map(|hop| hop.scope.pending);
@@ -3652,6 +3658,7 @@ impl<S, T> Select<S, T> {
     /// record to hold the loaded target, so the join only joins: the target's columns join the
     /// scope, nullable, for conditions and order, and the rows are the projection's.
     #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn eager_load<E, I>(mut self, spec: E) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
     where
         E: crate::load::EagerSpec,
@@ -4627,13 +4634,14 @@ fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
             for row in rows {
                 let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
                 let detail = <String as crate::types::SqlType>::decode(row, 3)?;
-                plan.push_str(&format!(
-                    "{}|{}|{}|{}\n",
+                let _ = writeln!(
+                    plan,
+                    "{}|{}|{}|{}",
                     int(0)?.unwrap_or_default(),
                     int(1)?.unwrap_or_default(),
                     int(2)?.unwrap_or_default(),
                     detail.unwrap_or_default()
-                ));
+                );
             }
         }
         crate::exec::Dialect::Postgres => {
