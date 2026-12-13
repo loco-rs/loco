@@ -1,7 +1,8 @@
-//! Unit XF (corpus app `statements`, D1901): `prepared_statements(false)` writes the values into the SQL
-//! (Rails), the statement registry and the server's prepared statements hold reads only (Rails prepares and
-//! caches `SELECT`s; writes go through `exec_no_cache`), and `clear_statement_cache` takes effect at once even
-//! for the connection that has just finished a statement. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
+//! Unit XF (corpus app `statements`, D1901, D3780): `prepared_statements(false)` writes the values into the SQL
+//! (Rails); the Rails-visible statement registry holds reads only (Rails prepares and caches `SELECT`s; writes go
+//! through `exec_no_cache`); the driver also keeps a write that carries bound values prepared on the server (D3780:
+//! one `INSERT` and one `UPDATE` shape here); and `clear_statement_cache` takes effect at once even for the
+//! connection that has just finished a statement. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -113,7 +114,7 @@ async fn unprepared_statements_carry_their_values() {
 }
 
 #[tokio::test]
-async fn only_reads_are_prepared_and_remembered() {
+async fn only_reads_are_in_the_registry_and_bound_writes_are_prepared_by_the_driver() {
     for db in sessions("xf_stmt_reads", true).await {
         let w = Widget::new().name("a").qty(1).create(&db).await.unwrap();
         w.change().qty(2).update(&db).await.unwrap();
@@ -121,19 +122,18 @@ async fn only_reads_are_prepared_and_remembered() {
             db.prepared_statements().is_empty(),
             "writes are not in the registry"
         );
+        // D3780: the driver prepares a write that has bound values, once per shape (an INSERT and an UPDATE).
+        let pg = i64::from(db.dialect() == Dialect::Postgres);
         assert_eq!(
             server_side(&db).await,
-            0,
-            "writes are not prepared on the server"
+            2 * pg,
+            "bound writes are prepared by the driver, not listed by Rails"
         );
         for n in ["a", "b", "c"] {
             let _ = Widget::filter(Widget::name.eq(n)).all(&db).await.unwrap();
         }
         assert_eq!(db.prepared_statements().len(), 1, "one shape, one prepare");
-        assert_eq!(
-            server_side(&db).await,
-            i64::from(db.dialect() == Dialect::Postgres)
-        );
+        assert_eq!(server_side(&db).await, 3 * pg);
     }
 }
 
