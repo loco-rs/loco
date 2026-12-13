@@ -10,6 +10,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use std::collections::BTreeMap;
 
 use loco_orm::migrate::{Change, DumpOptions, Migrations, Migrator, Schema};
@@ -47,9 +48,9 @@ async fn run(db: &Db, version: i64, f: fn(&mut Schema)) -> Result<()> {
 }
 
 /// The test's `setup`: `enable_extension!("hstore")` and the `hstores` table.
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("ea_pg_hstore_LOCK");
 
-async fn setup() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
+async fn setup() -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("ea_pg_hstore: ORM_PG_URL is not set; the Postgres run is skipped");

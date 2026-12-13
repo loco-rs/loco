@@ -8,6 +8,7 @@
     non_snake_case
 )]
 
+use super::scratch;
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::pg::Citext;
 use loco_orm::prelude::*;
@@ -22,7 +23,7 @@ pub struct CitextRow {
     pub cival: Option<Citext>,
 }
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("hp_pg_citext_LOCK");
 
 async fn setup(name: &str) -> Option<Db> {
     let db = common::pg(name).await?;

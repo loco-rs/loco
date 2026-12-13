@@ -9,6 +9,9 @@
     clippy::too_many_lines
 )]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::encryption::ErrorKind;
 use loco_orm::encryption_context::without_encryption;
 use loco_orm::prelude::*;
@@ -305,7 +308,7 @@ pub struct OptedInCfgOffBook {
 
 // ---- harness -------------------------------------------------------------------------------
 
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("enc_rows_queries_PG_LOCK");
 
 async fn fresh(db: &Db, pg: bool) {
     let id = if pg {

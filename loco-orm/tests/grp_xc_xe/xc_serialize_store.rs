@@ -4,6 +4,7 @@
 //! (`color_changed?`, `color_was`, `saved_change_to_color`). SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
@@ -11,7 +12,7 @@ use loco_orm::raw;
 use loco_orm::{AsText, Key, Serialized};
 use serde::{Deserialize, Serialize};
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("xc_serialize_store_SERIAL");
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Settings {

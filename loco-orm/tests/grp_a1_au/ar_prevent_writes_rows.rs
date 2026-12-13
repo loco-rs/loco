@@ -22,7 +22,7 @@ async fn sqlite() -> Db {
     db
 }
 
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("ar_prevent_writes_rows_PG_LOCK");
 
 async fn pg() -> Option<Db> {
     let url = std::env::var("ORM_PG_URL").ok()?;

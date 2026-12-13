@@ -7,6 +7,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::common;
+use super::scratch;
 
 use common::F;
 use loco_orm::migrate::prelude::*;
@@ -14,7 +15,7 @@ use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::reflect::Reflect;
 use loco_orm::{raw, Db};
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("pg_extensions_cm_LOCK");
 
 async fn up(db: &Db, f: fn(&mut Schema)) -> loco_orm::Result<()> {
     Migrator::new(db, Migrations::new().add(1, "ext", F(f)))

@@ -9,12 +9,13 @@
     clippy::type_complexity
 )]
 
+use super::scratch;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("callbacks_chain_SERIAL");
 static HISTORY: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn log(event: &str) {

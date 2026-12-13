@@ -7,7 +7,8 @@
 //! `test_remove_index_when_schema_specified`. PostgreSQL only (`ORM_PG_URL`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+use super::scratch;
+static SERIAL: scratch::Serial = scratch::Serial::new("xc_pg_schema_qualified_SERIAL");
 
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::prelude::*;

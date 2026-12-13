@@ -7,10 +7,11 @@
     clippy::unwrap_in_result
 )]
 
+use super::scratch;
 use loco_orm::integrity::{check_all_foreign_keys_valid, disable_referential_integrity};
 use loco_orm::{raw, Db, Error};
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("qr_pg_integrity_SERIAL");
 
 async fn pg() -> Option<Db> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {

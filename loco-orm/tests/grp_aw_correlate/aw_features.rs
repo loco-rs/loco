@@ -5,6 +5,7 @@
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
@@ -78,7 +79,7 @@ pub struct Ship {
     pub captain_id: Option<Id<Captain>>,
 }
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("aw_features_SERIAL");
 
 #[derive(Clone, Default)]
 struct Seen(Arc<Mutex<Vec<String>>>);

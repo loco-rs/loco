@@ -9,6 +9,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::Bound;
 
@@ -42,10 +43,10 @@ fn d(y: i32, m: u32, day: u32) -> Date {
     Date::from_ymd_opt(y, m, day).unwrap()
 }
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("d960_features_LOCK");
 
 /// The tests share one table; the guard serialises them.
-async fn db() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
+async fn db() -> Option<(Db, scratch::SerialGuard)> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("d960_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return None;
@@ -268,9 +269,9 @@ pub struct Shape {
     pub tz: Option<Infinitable<Timestamp>>,
 }
 
-static SHAPES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SHAPES: scratch::Serial = scratch::Serial::new("d960_features_SHAPES");
 
-async fn shapes() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
+async fn shapes() -> Option<(Db, scratch::SerialGuard)> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         return None;
     };
@@ -597,7 +598,7 @@ async fn geometric_and_network_operators() -> Result<()> {
     Ok(())
 }
 
-async fn db_things() -> (Db, tokio::sync::MutexGuard<'static, ()>) {
+async fn db_things() -> (Db, scratch::SerialGuard) {
     db().await.unwrap()
 }
 

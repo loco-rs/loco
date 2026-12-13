@@ -4,13 +4,14 @@
 //! `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::Mutex;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
 static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("xc_morph_dependent_SERIAL");
 
 #[model(table = "xc_md_messages", callbacks)]
 pub struct Message {

@@ -10,6 +10,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use loco_orm::crypto::{
     Cipher, ErrorKind, Header, JsonSerializer, Key, Message, ENCRYPTED_DATA_KEY,
     ENCRYPTED_DATA_KEY_ID,
@@ -124,7 +125,7 @@ async fn setup(db: &Db, pg: bool) {
     .unwrap();
 }
 
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("enc_rows_providers_PG_LOCK");
 
 /// Run `body` on SQLite and, when `ORM_PG_URL` is set, on PostgreSQL.
 macro_rules! on_both {

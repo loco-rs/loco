@@ -7,7 +7,7 @@ use super::scratch;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Error, Isolation, TxOptions};
 
-async fn db(name: &str, shared: bool, conns: u32) -> Db {
+async fn db(name: &str, shared: bool, conns: u32) -> (Db, scratch::Scratch) {
     let d = scratch::path(format!("py_iso_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -23,7 +23,7 @@ async fn db(name: &str, shared: bool, conns: u32) -> Db {
         .run(&db)
         .await
         .unwrap();
-    db
+    (db, d)
 }
 
 async fn read_uncommitted(db: &impl loco_orm::Executor) -> i64 {
@@ -36,7 +36,7 @@ async fn read_uncommitted(db: &impl loco_orm::Executor) -> i64 {
 
 #[tokio::test]
 async fn needs_a_shared_cache() {
-    let db = db("nocache", false, 2).await;
+    let (db, _guard) = db("nocache", false, 2).await;
     let r: Result<(), Error> = db
         .transaction_with(
             TxOptions::new().isolation(Isolation::ReadUncommitted),
@@ -52,7 +52,7 @@ async fn needs_a_shared_cache() {
 
 #[tokio::test]
 async fn other_levels_are_refused() {
-    let db = db("levels", true, 2).await;
+    let (db, _guard) = db("levels", true, 2).await;
     for level in [
         Isolation::ReadCommitted,
         Isolation::RepeatableRead,
@@ -71,7 +71,7 @@ async fn other_levels_are_refused() {
 
 #[tokio::test]
 async fn reads_another_transactions_uncommitted_row_and_resets() {
-    let db = db("read", true, 2).await;
+    let (db, _guard) = db("read", true, 2).await;
     let outer: Result<(), Error> = db
         .transaction(async |tx| {
             raw::execute("INSERT INTO notes (body) VALUES ('draft')")
@@ -105,7 +105,7 @@ async fn reads_another_transactions_uncommitted_row_and_resets() {
 
 #[tokio::test]
 async fn a_rollback_resets_it_too() {
-    let db = db("rollback", true, 1).await;
+    let (db, _guard) = db("rollback", true, 1).await;
     let r: Result<(), Error> = db
         .transaction_with(
             TxOptions::new().isolation(Isolation::ReadUncommitted),

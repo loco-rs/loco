@@ -23,16 +23,17 @@ fn fresh() -> scratch::Scratch {
     scratch::path(format!("d970_{}_{n}", std::process::id()))
 }
 
-async fn open(shared: bool) -> Db {
+async fn open(shared: bool) -> scratch::Held<Db> {
     let dir = fresh();
     let _ = std::fs::remove_dir_all(&dir);
-    Db::connect_with(
+    let db = Db::connect_with(
         ConnectOptions::new(format!("sqlite://{}/t.sqlite3", dir.display()))
             .max_connections(1)
             .shared_cache(shared),
     )
     .await
-    .unwrap()
+    .unwrap();
+    scratch::Held::new(db, [dir])
 }
 
 fn ru() -> TxOptions {
@@ -65,14 +66,14 @@ async fn refused_without_shared_cache_or_for_other_levels() {
 #[tokio::test]
 async fn read_uncommitted_holds_for_the_transaction_only() {
     let db = open(true).await;
-    assert_eq!(pragma(&db).await, 0);
+    assert_eq!(pragma(&*db).await, 0);
     db.transaction_with(ru(), async |tx| {
         assert_eq!(pragma(tx).await, 1);
         Ok::<_, Error>(())
     })
     .await
     .unwrap();
-    assert_eq!(pragma(&db).await, 0, "reset after commit");
+    assert_eq!(pragma(&*db).await, 0, "reset after commit");
     let rolled: Result<(), Error> = db
         .transaction_with(ru(), async |tx| {
             assert_eq!(pragma(tx).await, 1);
@@ -80,7 +81,7 @@ async fn read_uncommitted_holds_for_the_transaction_only() {
         })
         .await;
     assert!(rolled.is_err());
-    assert_eq!(pragma(&db).await, 0, "reset after rollback");
+    assert_eq!(pragma(&*db).await, 0, "reset after rollback");
 }
 
 #[tokio::test]
@@ -114,7 +115,7 @@ async fn postgres_refuses_shared_cache() {
 #[tokio::test]
 async fn encoding_and_timeouts() {
     let db = open(false).await;
-    let (enc,): (String,) = raw::query("PRAGMA encoding").one(&db).await.unwrap();
+    let (enc,): (String,) = raw::query("PRAGMA encoding").one(&*db).await.unwrap();
     assert_eq!(enc, "UTF-8");
     // No busy timeout (Rails `timeout: nil`) and a typed one both connect; a bad value cannot be written.
     for timeout in [None, Some(std::time::Duration::from_millis(250))] {

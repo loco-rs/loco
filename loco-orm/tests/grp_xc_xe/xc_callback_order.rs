@@ -7,13 +7,14 @@
 //! `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::Mutex;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
 static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("xc_callback_order_SERIAL");
 
 fn log(name: &'static str) {
     LOG.lock().unwrap().push(name);

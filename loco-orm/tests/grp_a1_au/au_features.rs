@@ -12,6 +12,7 @@
     clippy::type_complexity
 )]
 
+use super::scratch;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
@@ -202,7 +203,7 @@ pub struct StrictPost {
 
 static TRACE: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 /// One run at a time: both dialects share the trace.
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("au_features_SERIAL");
 
 fn trace(event: &'static str) {
     TRACE.lock().unwrap().push(event);

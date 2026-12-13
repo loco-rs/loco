@@ -29,7 +29,7 @@ impl Post {
     }
 }
 
-async fn each_db() -> Vec<(&'static str, Db)> {
+async fn each_db() -> scratch::Held<Vec<(&'static str, Db)>> {
     let sqlite = "CREATE TABLE kq_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
         views INTEGER NOT NULL, deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)";
     let pg = "CREATE TABLE kq_posts (id bigserial PRIMARY KEY, title text NOT NULL, views bigint NOT NULL, \
@@ -59,7 +59,7 @@ async fn each_db() -> Vec<(&'static str, Db)> {
         raw::execute(pg).run(&db).await.unwrap();
         out.push(("postgres", db));
     }
-    out
+    scratch::Held::new(out, [path])
 }
 
 async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {

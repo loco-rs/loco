@@ -5,6 +5,7 @@
 //! whether the caller may run it again.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::time::Duration;
 
 use loco_orm::error::Phase;
@@ -42,9 +43,9 @@ async fn kill(admin: &Db, pid: i32) {
 
 /// The tests that call `setup` share one table and run in parallel threads of this
 /// binary; the guard keeps one at a time (D1831: verify 124 raced DROP/CREATE).
-static TABLE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static TABLE: scratch::Serial = scratch::Serial::new("ea_adapter_retry_TABLE");
 
-async fn setup(db: &Db) -> tokio::sync::MutexGuard<'static, ()> {
+async fn setup(db: &Db) -> scratch::SerialGuard {
     let guard = TABLE.lock().await;
     raw::execute("DROP TABLE IF EXISTS ea_ar_posts")
         .run(db)

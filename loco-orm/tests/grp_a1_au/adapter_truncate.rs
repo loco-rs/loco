@@ -3,6 +3,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]
 
+use super::scratch;
 use loco_orm::integrity::disable_referential_integrity;
 use loco_orm::migrate::DatabaseTasks;
 use loco_orm::prelude::*;
@@ -21,7 +22,7 @@ pub struct Movie {
     pub name: String,
 }
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("adapter_truncate_LOCK");
 
 async fn dbs() -> Vec<Db> {
     let mut out = vec![Db::connect("sqlite::memory:").await.unwrap()];

@@ -5,6 +5,7 @@
 //! `infinity` float and datetime rows.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::too_many_lines)]
 
+use super::scratch;
 use chrono::NaiveDate;
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::pg::{Cidr, Infinitable};
@@ -12,7 +13,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::NaiveDateTime;
 
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("cw_pg_partials_PG_LOCK");
 
 async fn pg() -> Option<Db> {
     let url = std::env::var("ORM_PG_URL").ok()?;

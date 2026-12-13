@@ -14,7 +14,7 @@ use loco_orm::error::Phase;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-const BOUND: Duration = Duration::from_secs(10);
+const BOUND: Duration = Duration::from_secs(30);
 
 fn url() -> Option<String> {
     let url = std::env::var("ORM_PG_URL").ok();

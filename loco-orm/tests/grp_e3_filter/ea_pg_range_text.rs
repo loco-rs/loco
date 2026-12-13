@@ -9,6 +9,7 @@
 //! it back at offset zero.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::ops::Bound::{self, Excluded, Included, Unbounded};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeZone, Utc};
@@ -18,7 +19,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use rust_decimal::Decimal;
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("ea_pg_range_text_LOCK");
 
 type Offset = DateTime<FixedOffset>;
 
@@ -216,7 +217,7 @@ pub struct Zoned {
     pub ts_ranges: Option<Vec<PgRange<NaiveDateTime>>>,
 }
 
-async fn setup() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
+async fn setup() -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("ea_pg_range_text: ORM_PG_URL is not set; the Postgres run is skipped");
