@@ -461,6 +461,7 @@ pub(crate) async fn run_asts<E: Executor>(
 }
 
 /// Fetch the rows of a bulk write, as [`run_asts`] does for counts.
+#[allow(clippy::future_not_send)] // reason: crate-internal and generic over the caller's decoder, which need not be `Send`
 pub(crate) async fn fetch_asts<E, T>(
     asts: Vec<InsertAst>,
     db: &E,
@@ -1543,7 +1544,7 @@ where
             if let Some(why) = hop
                 .scope
                 .pending
-                .or((!hop.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
+                .or_else(|| (!hop.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
             {
                 return Err(Error::Unsupported {
                     feature: why,
@@ -1665,7 +1666,7 @@ where
     if let Some(why) = join
         .scope
         .pending
-        .or((!join.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
+        .or_else(|| (!join.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
     {
         return Err(Error::Unsupported {
             feature: why,
@@ -1938,15 +1939,24 @@ pub(crate) fn stored_row<M: Model>(
     now: Timestamp,
     record: bool,
 ) -> (Vec<&'static str>, Vec<Bind>) {
-    let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
-    for (name, bind) in given {
-        // A `#[transient]` value is read by the validations and stored nowhere.
-        if name.starts_with('~') {
-            continue;
-        }
-        match values.iter_mut().find(|(seen, _)| *seen == name) {
-            Some(slot) => slot.1 = bind,
-            None => values.push((name, bind)),
+    // Worked in place on the caller's vector: room for the managed stamps and a lock column is
+    // reserved once, so the row costs no second vector.
+    let mut values = given;
+    values.reserve(4);
+    // A `#[transient]` value is read by the validations and stored nowhere.
+    values.retain(|(name, _)| !name.starts_with('~'));
+    // A column set twice keeps the first slot and the last value.
+    let mut at = 1;
+    while at < values.len() {
+        match values[..at]
+            .iter()
+            .position(|(seen, _)| *seen == values[at].0)
+        {
+            Some(first) => {
+                let (_, bind) = values.remove(at);
+                values[first].1 = bind;
+            }
+            None => at += 1,
         }
     }
     let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
@@ -2584,7 +2594,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        self.update_saved(db).await.map(Saved::into_record)
+        self.update_flow(db, false).await.map(|(record, _)| record)
     }
 
     /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
@@ -2644,9 +2654,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let (record, changes) = match pool_of::<M, E>(db) {
+        let (record, changes) = self.update_flow(db, true).await?;
+        Ok(Saved::new(record, changes))
+    }
+
+    /// The update inside its transaction or savepoint. `track` builds the saved changes; `update`
+    /// drops them, so it leaves them unbuilt (they cost a copy of every changed value).
+    async fn update_flow<E>(self, db: &E, track: bool) -> Result<(M, Vec<AttributeChange<M>>)>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        Ok(match pool_of::<M, E>(db) {
             Some(pool) => {
-                pool.transaction(async |tx| self.update_in(tx).await)
+                pool.transaction(async |tx| self.update_in(tx, track).await)
                     .await?
             }
             // A hooked update inside an open transaction runs in a savepoint, so a
@@ -2654,7 +2674,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             // (Rails' `save` is its own savepoint under a non-joinable transaction, D395).
             None if M::HOOKED => match db.__savepoint().await? {
                 Some(savepoint) => {
-                    let outcome = self.update_in(&savepoint).await;
+                    let outcome = self.update_in(&savepoint, track).await;
                     if outcome.is_ok() {
                         savepoint.commit().await?;
                     } else {
@@ -2662,11 +2682,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     }
                     outcome?
                 }
-                None => self.update_in(db).await?,
+                None => self.update_in(db, track).await?,
             },
-            None => self.update_in(db).await?,
-        };
-        Ok(Saved::new(record, changes))
+            None => self.update_in(db, track).await?,
+        })
     }
 
     /// Write from inside a callback hook (`Callbacks::after_write`): the hook's executor is the
@@ -2677,7 +2696,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Sync,
     {
-        let write: UpdateFuture<'_, M> = Box::pin(self.update_in(db));
+        let write: UpdateFuture<'_, M> = Box::pin(self.update_in(db, false));
         write.await.map(|(record, _)| record)
     }
 
@@ -2937,8 +2956,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
-    async fn update_in<E: Executor>(self, db: &E) -> Result<(M, Vec<AttributeChange<M>>)> {
-        self.update_in_with(db, &mut callbacks::NoKids).await
+    async fn update_in<E: Executor>(
+        self,
+        db: &E,
+        track: bool,
+    ) -> Result<(M, Vec<AttributeChange<M>>)> {
+        self.update_in_with(db, &mut callbacks::NoKids, track).await
     }
 
     /// [`update_in`](Self::update_in), handing `kids` control at each `autosave(relation)` marker.
@@ -2946,6 +2969,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self,
         db: &E,
         kids: &mut K,
+        track: bool,
     ) -> Result<(M, Vec<AttributeChange<M>>)> {
         let Self {
             mut sets,
@@ -3114,16 +3138,14 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), false, db).await?;
         }
-        let mut changes = dirty::diff::<M>(
-            &record.__binds(),
-            M::COLUMNS
-                .iter()
-                .map(|c| c.name)
-                .zip(stored.__binds().into_iter().map(Some)),
-        );
+        // `current` is the record as it was read: nothing wrote to it since, so it is the "was" side.
+        if !track {
+            return Ok((stored, Vec::new()));
+        }
+        let after = stored.__binds();
+        let mut changes = dirty::diff_binds::<M>(&current, &after);
         // `attribute_will_change!`: the forced column is a saved change with the same value on both
         // sides (Rails keeps `[v, v]` in `saved_changes`).
-        let after = stored.__binds();
         for (name, was) in &forced {
             if changes.iter().any(|c| c.column().name() == *name) {
                 continue;
@@ -3192,7 +3214,7 @@ impl<M: Writable> Changes<M, ManyRows> {
     pub fn rekey_with<X: crate::expr::IntoExpr>(self, expr: X) -> Self {
         let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
         let (Some(column), None) = (keys.next(), keys.next()) else {
-            panic!("rekey_with takes a single-column key");
+            panic!("rekey_with takes a single-column key"); // reason: documented misuse (`# Panics`); the model is fixed at compile time, not by runtime input
         };
         self.set(column.name, expr.into_node())
     }
@@ -3716,31 +3738,32 @@ async fn delete_body<M: Keyed, E: Executor>(
     // `dependents()`: the callbacks before the marker run now, the ones after it follow the cascade.
     let mut marker: Option<(usize, callbacks::Staged<M>)> = None;
     let mut begun = false;
-    if M::HOOKED {
-        if let Some(chain) = M::__chain() {
-            match chain.dependents_mark() {
-                Some(at) if M::DEPENDENTS => {
-                    let staged = chain
-                        .before_destroy_until(record, by_association, at)
-                        .map_err(not_destroyed)?;
-                    if staged.skipped().is_some() {
-                        return skipped_destroy(record, staged).map_err(not_destroyed);
-                    }
-                    marker = Some((at, staged));
+    if M::HOOKED
+        && let Some(chain) = M::__chain()
+    {
+        match chain.dependents_mark() {
+            Some(at) if M::DEPENDENTS => {
+                let staged = chain
+                    .before_destroy_until(record, by_association, at)
+                    .map_err(not_destroyed)?;
+                if staged.skipped().is_some() {
+                    return skipped_destroy(record, staged).map_err(not_destroyed);
                 }
-                _ if hooks_first => {
-                    pending = chain
-                        .begin_destroy(record, by_association)
-                        .map_err(not_destroyed)?;
-                    if pending.skipped().is_some() {
-                        return skipped_destroy(record, pending).map_err(not_destroyed);
-                    }
-                    begun = true;
-                }
-                _ => {}
+                marker = Some((at, staged));
             }
+            _ if hooks_first => {
+                pending = chain
+                    .begin_destroy(record, by_association)
+                    .map_err(not_destroyed)?;
+                if pending.skipped().is_some() {
+                    return skipped_destroy(record, pending).map_err(not_destroyed);
+                }
+                begun = true;
+            }
+            _ => {}
         }
     }
+
     if M::HOOKED && M::DEPENDENTS {
         defer_settled::<M, E>(record, Op::Delete, db)?;
         deferred = true;
@@ -3768,21 +3791,23 @@ async fn delete_body<M: Keyed, E: Executor>(
             return Err(error);
         }
     }
-    if M::HOOKED && !begun {
-        if let Some(chain) = M::__chain() {
-            pending = match marker.take() {
-                Some((at, staged)) => chain
-                    .begin_destroy_from(record, by_association, at, staged)
-                    .map_err(not_destroyed)?,
-                None => chain
-                    .begin_destroy(record, by_association)
-                    .map_err(not_destroyed)?,
-            };
-            if pending.skipped().is_some() {
-                return skipped_destroy(record, pending).map_err(not_destroyed);
-            }
+    if M::HOOKED
+        && !begun
+        && let Some(chain) = M::__chain()
+    {
+        pending = match marker.take() {
+            Some((at, staged)) => chain
+                .begin_destroy_from(record, by_association, at, staged)
+                .map_err(not_destroyed)?,
+            None => chain
+                .begin_destroy(record, by_association)
+                .map_err(not_destroyed)?,
+        };
+        if pending.skipped().is_some() {
+            return skipped_destroy(record, pending).map_err(not_destroyed);
         }
     }
+
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the
         // clock (D215). A row already marked is not stamped again.
@@ -4200,7 +4225,7 @@ where
     changes.skip_validation = true;
     changes.sets.push((marker, Node::Bind(Bind::Null(logical))));
     let counts = M::COUNTS;
-    let (stored, _) = changes.update_in(db).await?;
+    let (stored, _) = changes.update_in(db, false).await?;
     if counts {
         stored.__count_parents(None, 1, false, db).await?;
     }
@@ -4319,11 +4344,12 @@ where
         ids,
         Box::new(move |db| {
             Box::pin(async move {
-                if let Some(check) = check {
-                    if !check(db).await? {
-                        return Ok(0);
-                    }
+                if let Some(check) = check
+                    && !check(db).await?
+                {
+                    return Ok(0);
                 }
+
                 let mut destroyed = 0;
                 for key in keys {
                     match T::find(key, db).await {

@@ -65,7 +65,7 @@ fn is_collection<R: Relation>() -> bool {
 
 /// Rails' `reflection.validate?`.
 pub(crate) fn validates<R: Relation>() -> bool {
-    R::VALIDATE.unwrap_or(R::AUTOSAVE == Some(true) || is_collection::<R>())
+    R::VALIDATE.unwrap_or_else(|| R::AUTOSAVE == Some(true) || is_collection::<R>())
 }
 
 /// One attached record of a relation with `size(..)`: name, min, max, whether it counts (not
@@ -529,7 +529,7 @@ pub struct Shared<T: Keyed + Writable> {
 }
 
 enum SharedState<T: Keyed + Writable> {
-    Waiting(Option<Graph<T, ()>>),
+    Waiting(Option<Box<Graph<T, ()>>>),
     Saved(T),
 }
 
@@ -546,7 +546,7 @@ impl<T: Keyed + Writable> Shared<T> {
     pub fn new<N: PartialRow<T> + Send>(new: N) -> Self {
         Self {
             state: std::sync::Arc::new(std::sync::Mutex::new(SharedState::Waiting(Some(
-                Graph::create(new),
+                Box::new(Graph::create(new)),
             )))),
         }
     }
@@ -940,7 +940,6 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     /// Hand the record this graph saves to `sibling`, so another attachment of the same owner can
     /// refer to it (Rails builds `ship.parts.build(..)` and `ship.treasures.build(looter: part)`
     /// from one in-memory part). The attachment that reads it must come after this one.
-    #[must_use]
     pub fn saved_into(mut self, sibling: &Sibling<M>) -> Self {
         self.sibling = Some(sibling.clone());
         self
@@ -1248,6 +1247,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         R: Relation<Source = M>,
         R::Target: Keyed,
         E: Executor,
+        K: Sync,
     {
         let attached = self.targets(relation);
         // A single-record relation with a record attached is loaded as it stands.
@@ -1359,7 +1359,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// As [`save`](Self::save).
     pub async fn save_ref<E>(&self, db: &E) -> Result<M>
     where
-        Self: Clone,
+        Self: Clone + Sync,
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
         self.clone().save(db).await
@@ -1487,7 +1487,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 if skip {
                     changes = changes.skip_validation();
                 }
-                let (record, changed) = changes.update_in_with(db, &mut hook).await?;
+                let (record, changed) = changes.update_in_with(db, &mut hook, true).await?;
                 Saved::new(record, changed)
             }
         };
