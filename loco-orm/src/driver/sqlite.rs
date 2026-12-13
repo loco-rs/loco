@@ -359,7 +359,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
     };
-    let cached = super::is_cached_read(&text);
+    let cached = super::keeps_prepared(&text, !statement.binds.is_empty());
     let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text)).persistent(cached);
     for bind in statement.binds {
         query = match bind {
