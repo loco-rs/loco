@@ -61,11 +61,15 @@ impl ShardKey {
             .get_or_init(Mutex::default)
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        Self(
-            *keys
-                .entry(n)
-                .or_insert_with(|| Box::leak(n.to_string().into_boxed_str())),
-        )
+        let name: &'static str = if let Some(name) = keys.get(&n).copied() {
+            name
+        } else {
+            let leaked: &'static str = Box::leak(n.to_string().into_boxed_str());
+            keys.insert(n, leaked);
+            leaked
+        };
+        drop(keys);
+        Self(name)
     }
 
     /// The number of an integer key.
@@ -169,13 +173,13 @@ impl Registry {
     /// [`Error::Configuration`] (Rails `ArgumentError`) when another class is already the primary
     /// abstract class: there can only be one.
     pub fn primary_abstract_class(mut self, base: Base) -> Result<Self> {
-        if let Some(current) = self.primary_abstract {
-            if current != base {
-                return Err(Error::Configuration(format!(
-                    "The `primary_abstract_class` is already set to {}(abstract). There can only be one `primary_abstract_class` in an application.",
-                    current.0
-                )));
-            }
+        if let Some(current) = self.primary_abstract
+            && current != base
+        {
+            return Err(Error::Configuration(format!(
+                "The `primary_abstract_class` is already set to {}(abstract). There can only be one `primary_abstract_class` in an application.",
+                current.0
+            )));
         }
         self.primary_abstract = Some(base);
         Ok(self)

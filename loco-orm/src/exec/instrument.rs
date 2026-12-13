@@ -64,12 +64,15 @@ impl DeprecatedAssociations {
 /// returns it and a schema cache dump keeps it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CachedColumn {
+    /// The column's name.
     pub name: String,
     /// The declared type text (`INTEGER`, `character varying(255)`).
     pub sql_type: String,
+    /// Whether the column accepts NULL.
     pub null: bool,
     /// The default's text; `None` for no default.
     pub default: Option<String>,
+    /// Whether the column is part of the primary key.
     pub primary_key: bool,
 }
 
@@ -129,16 +132,18 @@ impl DynamicCallbacks {
         on: Option<crate::error::Op>,
         run: Arc<dyn Fn(&dyn std::any::Any, crate::error::Op) + Send + Sync>,
     ) {
-        let mut entries = self.entries();
-        entries.retain(|e| !(e.model == model && e.phase == phase && e.name == name));
-        entries.push(DynamicEntry {
-            model,
-            phase,
-            name: name.to_owned(),
-            on,
-            active: true,
-            run,
-        });
+        {
+            let mut entries = self.entries();
+            entries.retain(|e| !(e.model == model && e.phase == phase && e.name == name));
+            entries.push(DynamicEntry {
+                model,
+                phase,
+                name: name.to_owned(),
+                on,
+                active: true,
+                run,
+            });
+        }
         self.any.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
@@ -194,6 +199,9 @@ pub struct Hooks {
     pub dynamic: DynamicCallbacks,
     list: RwLock<Vec<Hook>>,
     fallible: RwLock<Vec<FallibleHook>>,
+    /// Whether `list` or `fallible` holds a subscriber: read on every statement, so it is kept beside them
+    /// instead of taking both locks (the fast path when nothing listens).
+    listening: std::sync::atomic::AtomicBool,
     /// Hooks that also see query-cache answers (`cached() == true`); a subset of `list`'s
     /// callbacks registered through `add_with_cached`, so plain hooks never count them.
     cached_list: RwLock<Vec<Hook>>,
@@ -255,16 +263,17 @@ impl Hooks {
 
     /// Begin this task's executor scope; `None` when it already has one (a nested wrap only runs its block).
     pub(crate) fn open_session(&self) -> Option<Arc<std::sync::atomic::AtomicBool>> {
+        let task = Self::task();
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let mut sessions = self
             .sessions
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let task = Self::task();
         if sessions.contains_key(&task) {
             return None;
         }
-        let flag = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        sessions.insert(task, flag.clone());
+        sessions.insert(task, Arc::clone(&flag));
+        drop(sessions);
         Some(flag)
     }
 
@@ -477,17 +486,18 @@ impl Hooks {
         if cap == 0 {
             return;
         }
-        let mut list = match self.prepared.lock() {
-            Ok(list) => list,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        let owned = sql.to_owned();
+        let mut list = self
+            .prepared
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(at) = list.iter().position(|s| s == sql) {
             list.remove(at);
         }
-        list.push(sql.to_owned());
-        while list.len() > cap {
-            list.remove(0);
-        }
+        list.push(owned);
+        let excess = list.len().saturating_sub(cap);
+        list.drain(..excess);
+        drop(list);
     }
 
     /// The registry, least recently used first.
@@ -511,11 +521,13 @@ impl Hooks {
         statement: &mut Statement,
         context: Option<&crate::query_logs::ContextSlot>,
     ) {
-        let active = match self.query_logs.read() {
-            Ok(slot) => slot.clone(),
-            Err(poisoned) => poisoned.into_inner().clone(),
-        };
-        if let Some(active) = active {
+        // Borrowed, not cloned: the common case is no query-log configuration at all.
+        if let Some(active) = self
+            .query_logs
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+        {
             active.tag(statement, context);
         }
         // `default_timezone :local` (D1849): the statement says so, and a timestamp is local wall time in
@@ -678,11 +690,22 @@ impl Hooks {
 
     /// Take `hook` off again (a scoped subscription, Rails `Notifications.subscribed`).
     pub fn remove(&self, hook: &Hook) {
-        let mut list = match self.list.write() {
-            Ok(list) => list,
-            Err(poisoned) => poisoned.into_inner(),
+        let none_left = {
+            let mut list = self
+                .list
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            list.retain(|h| !Arc::ptr_eq(h, hook));
+            list.is_empty()
         };
-        list.retain(|h| !Arc::ptr_eq(h, hook));
+        let any = !none_left
+            || !self
+                .fallible
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_empty();
+        self.listening
+            .store(any, std::sync::atomic::Ordering::Release);
     }
 
     pub fn add(&self, hook: Hook) {
@@ -690,6 +713,8 @@ impl Hooks {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
         }
+        self.listening
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// Register a subscriber whose `Err` is returned by the statement it saw (Rails does not
@@ -699,6 +724,8 @@ impl Hooks {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
         }
+        self.listening
+            .store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// Register `hook` for sent statements and for query-cache answers.
@@ -865,15 +892,7 @@ impl Hooks {
     }
 
     fn active(&self) -> bool {
-        let plain = match self.list.read() {
-            Ok(list) => !list.is_empty(),
-            Err(poisoned) => !poisoned.into_inner().is_empty(),
-        };
-        plain
-            || match self.fallible.read() {
-                Ok(list) => !list.is_empty(),
-                Err(poisoned) => !poisoned.into_inner().is_empty(),
-            }
+        self.listening.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// Start timing `statement`; `None` when nothing listens (the fast path) or a
@@ -1632,12 +1651,11 @@ fn has_in_list_of_binds(sql: &str) -> bool {
     let mut rest = sql;
     while let Some(at) = rest.find(" IN (") {
         let after = &rest[at + 5..];
-        if after.starts_with('?') || after.starts_with('$') {
-            if let Some(close) = after.find(')') {
-                if after[..close].contains(", ") {
-                    return true;
-                }
-            }
+        if (after.starts_with('?') || after.starts_with('$'))
+            && let Some(close) = after.find(')')
+            && after[..close].contains(", ")
+        {
+            return true;
         }
         rest = after;
     }
