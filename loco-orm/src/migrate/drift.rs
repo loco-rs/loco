@@ -9,9 +9,13 @@ use crate::types::{Bind, LogicalType};
 /// One difference between a model and its table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drift {
+    /// The table.
     pub table: String,
+    /// The column.
     pub column: Option<String>,
+    /// The kind.
     pub kind: DriftKind,
+    /// The detail.
     pub detail: String,
 }
 

@@ -2,6 +2,7 @@
 //! migration, the dirty state for non-transactional ones.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -47,7 +48,9 @@ pub enum Mark {
 /// A migration's state in `status`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MigrationState {
+    /// The pending case.
     Pending,
+    /// The applied case.
     Applied,
     /// A non-transactional migration stopped half way (§10.4).
     Dirty,
@@ -58,9 +61,13 @@ pub enum MigrationState {
 /// One line of `status`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
+    /// The version.
     pub version: i64,
+    /// The name.
     pub name: String,
+    /// The state.
     pub state: MigrationState,
+    /// The applied at.
     pub applied_at: Option<Timestamp>,
 }
 
@@ -112,9 +119,13 @@ fn humanize(name: &str) -> String {
 /// One migration that ran.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Applied {
+    /// The version.
     pub version: i64,
+    /// The name.
     pub name: String,
+    /// The direction.
     pub direction: Direction,
+    /// The elapsed.
     pub elapsed: Duration,
 }
 
@@ -132,7 +143,7 @@ fn banner(version: i64, name: &str, verb: &str, elapsed: Option<Duration>) -> St
         .collect();
     let mut text = format!("== {version} {camel}: {verb}");
     if let Some(e) = elapsed {
-        text.push_str(&format!(" ({:.1}s)", e.as_secs_f64()));
+        let _ = write!(text, " ({:.1}s)", e.as_secs_f64());
     }
     text.push(' ');
     while text.chars().count() < 79 {
@@ -145,24 +156,37 @@ fn banner(version: i64, name: &str, verb: &str, elapsed: Option<Duration>) -> St
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
+    /// The migration started case.
     MigrationStarted {
+        /// The version.
         version: i64,
+        /// The name.
         name: String,
+        /// The direction.
         direction: Direction,
     },
+    /// The migration finished case.
     MigrationFinished(Applied),
+    /// The operation started case.
     OperationStarted {
+        /// The version.
         version: i64,
+        /// The index.
         index: u32,
+        /// The description.
         description: String,
     },
     /// One operation ran: `statements` is how many SQL statements it sent (Rails'
     /// `assert_queries_count` around a schema call), `elapsed` how long they took
     /// (Rails' `-> 0.0012s` line). Bookkeeping of `schema_migrations` is not counted.
     OperationFinished {
+        /// The version.
         version: i64,
+        /// The index.
         index: u32,
+        /// The statements.
         statements: u32,
+        /// The elapsed.
         elapsed: Duration,
     },
 }
@@ -954,7 +978,7 @@ impl<'a> Migrator<'a> {
         out.push_str(&"-".repeat(50));
         out.push('\n');
         for s in self.status().await? {
-            out.push_str(&format!("{s}\n"));
+            let _ = writeln!(out, "{s}");
         }
         Ok(out)
     }

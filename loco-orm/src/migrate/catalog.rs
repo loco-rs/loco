@@ -761,12 +761,7 @@ impl Catalog {
     }
 
     /// The operation as the dialect runs it, recorded into the catalog. On SQLite an
-    /// operation `ALTER TABLE` cannot do becomes a table rebuild (§10.6).
-    pub fn resolve(&mut self, op: &DdlOp, dialect: Dialect) -> Result<Vec<DdlOp>> {
-        self.resolve_names(op, dialect, false)
-    }
-
-    /// [`resolve`](Self::resolve); `long_names` leaves the table names out of the length check
+    /// operation `ALTER TABLE` cannot do becomes a table rebuild (§10.6); `long_names` leaves the table names out of the length check
     /// (`Migration[7.0]` and older).
     pub fn resolve_names(
         &mut self,
@@ -891,7 +886,7 @@ impl Catalog {
             .iter()
             .find(|f| same_foreign_key(f, fk) && f.name != fk.name)?;
         let mut restored = fk.clone();
-        restored.name = held.name.clone();
+        restored.name.clone_from(&held.name);
         Some(DdlOp::AddForeignKey(restored))
     }
 

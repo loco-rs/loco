@@ -9,6 +9,7 @@
 
 pub mod quoting;
 
+use std::fmt::Write as _;
 use std::marker::PhantomData;
 
 use crate::ast::Statement;
@@ -377,9 +378,13 @@ impl<T: FromRow> RawQuery<T> {
 /// One value of a [`ResultSet`] row.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cast {
+    /// The null case.
     Null,
+    /// The int case.
     Int(i64),
+    /// The float case.
     Float(f64),
+    /// The text case.
     Text(String),
 }
 
@@ -388,6 +393,7 @@ pub enum Cast {
 /// (Rails' identity `Type::Value`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CastType {
+    /// The integer case.
     Integer,
     /// SQLite's integer column type (Rails `SQLite3Adapter::SQLite3Integer`).
     Sqlite3Integer,
@@ -395,6 +401,7 @@ pub enum CastType {
     Date,
     /// A `datetime` / `timestamp` column.
     DateTime,
+    /// The float case.
     Float,
     /// The value, unchanged.
     Identity,
@@ -1292,7 +1299,7 @@ impl RawInsertValues {
                 .iter()
                 .map(|c| quoting::quote_column_name(c))
                 .collect();
-            sql.push_str(&format!(" ({})", cols.join(", ")));
+            let _ = write!(sql, " ({})", cols.join(", "));
         }
         let mut binds = Vec::new();
         let rows: Vec<String> = self
@@ -1317,7 +1324,7 @@ impl RawInsertValues {
             })
             .collect();
         if let Some(select) = &self.select {
-            sql.push_str(&format!(" ({select})"));
+            let _ = write!(sql, " ({select})");
         } else if !rows.is_empty() {
             sql.push_str(" VALUES ");
             sql.push_str(&rows.join(", "));
@@ -1461,23 +1468,21 @@ impl RawUpdate {
         let ordered = !self.orders.is_empty() || self.limit.is_some();
         if let (Some(key), true) = (&self.key, ordered) {
             let table = quoting::quote_table_name(&self.table);
-            sql.push_str(&format!(
-                " WHERE {key} IN (SELECT {key} FROM {table}{inner}"
-            ));
+            let _ = write!(sql, " WHERE {key} IN (SELECT {key} FROM {table}{inner}");
             if !self.orders.is_empty() {
-                sql.push_str(&format!(" ORDER BY {}", self.orders.join(", ")));
+                let _ = write!(sql, " ORDER BY {}", self.orders.join(", "));
             }
             if let Some(n) = self.limit {
-                sql.push_str(&format!(" LIMIT {n}"));
+                let _ = write!(sql, " LIMIT {n}");
             }
             sql.push(')');
         } else {
             sql.push_str(&inner);
             if !self.orders.is_empty() {
-                sql.push_str(&format!(" ORDER BY {}", self.orders.join(", ")));
+                let _ = write!(sql, " ORDER BY {}", self.orders.join(", "));
             }
             if let Some(n) = self.limit {
-                sql.push_str(&format!(" LIMIT {n}"));
+                let _ = write!(sql, " LIMIT {n}");
             }
         }
         sql
@@ -1689,10 +1694,10 @@ impl RawSelect {
     pub fn to_sql_for(&self, dialect: crate::error::Dialect) -> String {
         let mut sql = "SELECT".to_owned();
         if let Some(comment) = &self.comment {
-            sql.push_str(&format!(" /* {comment} */"));
+            let _ = write!(sql, " /* {comment} */");
         }
         if let Some(on) = &self.distinct_on {
-            sql.push_str(&format!(" DISTINCT ON ( {on} )"));
+            let _ = write!(sql, " DISTINCT ON ( {on} )");
         } else if self.distinct {
             sql.push_str(" DISTINCT");
         }
@@ -1726,12 +1731,12 @@ impl RawSelect {
             sql.push_str(&self.orders.join(", "));
         }
         if let Some(n) = self.limit {
-            sql.push_str(&format!(" LIMIT {n}"));
+            let _ = write!(sql, " LIMIT {n}");
         } else if self.offset.is_some() && dialect == crate::error::Dialect::Sqlite {
             sql.push_str(" LIMIT -1");
         }
         if let Some(n) = self.offset {
-            sql.push_str(&format!(" OFFSET {n}"));
+            let _ = write!(sql, " OFFSET {n}");
         }
         if self.lock && dialect == crate::error::Dialect::Postgres {
             sql.push_str(" FOR UPDATE");
@@ -2289,7 +2294,7 @@ impl RawCond {
                 let inner = literal
                     .strip_prefix('\'')
                     .and_then(|l| l.strip_suffix('\''))
-                    .map_or(literal.clone(), str::to_owned);
+                    .map_or_else(|| literal.clone(), str::to_owned);
                 out.push_str(&inner);
             } else {
                 out.push(c);

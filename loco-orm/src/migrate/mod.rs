@@ -91,7 +91,9 @@ pub mod prelude {
 /// Which way a migration runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Direction {
+    /// The up case.
     Up,
+    /// The down case.
     Down,
 }
 

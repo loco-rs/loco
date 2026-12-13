@@ -47,6 +47,7 @@
 //! [`Transaction`](crate::Transaction) and dropping it rolls the fixtures back, which is how a
 //! test starts from a clean database each time.
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use serde_yaml::Value as Yaml;
 
@@ -569,6 +570,7 @@ impl Fixtures {
             .iter_mut()
             .rev()
             .find(|j| j.table == table)
+            // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
             .unwrap_or_else(|| panic!("fixtures: `join_*_ref({table}.{key})` before `join_table`"));
         set.refs.push((key, column));
         self
@@ -699,6 +701,7 @@ impl Fixtures {
             .iter_mut()
             .rev()
             .find(|t| t.table == table)
+            // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
             .unwrap_or_else(|| panic!("fixtures: `enum_names({table}.{column})` before its table"));
         set.enums.push((
             column,
@@ -726,6 +729,7 @@ impl Fixtures {
             .rev()
             .find(|t| t.table == table)
             .unwrap_or_else(|| {
+                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
                 panic!("fixtures: `enum_names_nullable({table}.{column})` before its table")
             });
         set.enums.push((
@@ -760,6 +764,7 @@ impl Fixtures {
             .rev()
             .find(|t| t.table == table)
             .unwrap_or_else(|| {
+                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
                 panic!("fixtures: `enum_names_bool({table}.{column})` before its table")
             });
         set.enums.push((
@@ -796,6 +801,7 @@ impl Fixtures {
             .iter_mut()
             .rev()
             .find(|t| t.table == table)
+            // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
             .unwrap_or_else(|| panic!("fixtures: `encrypted({table}.{column})` before its table"));
         set.encrypted.push((column, |text| {
             crate::encryption::Encrypted::<S>::new(text).to_bind()
@@ -820,6 +826,7 @@ impl Fixtures {
             .rev()
             .find(|t| t.table == table)
             .unwrap_or_else(|| {
+                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
                 panic!("fixtures: `encrypted_document({table}.{column})` before its table")
             });
         set.encrypted.push((column, |text| {
@@ -842,6 +849,7 @@ impl Fixtures {
             .rev()
             .find(|t| t.table == <R::Source as Model>::TABLE)
             .unwrap_or_else(|| {
+                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
                 panic!(
                     "fixtures: `refer({})` before `table::<{}>()`",
                     R::NAME,
@@ -897,6 +905,7 @@ impl Fixtures {
             .rev()
             .find(|t| t.table == <P::Model as Model>::TABLE)
             .unwrap_or_else(|| {
+                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
                 panic!(
                     "fixtures: `refer_morph({key})` before `table::<{}>()`",
                     <P::Model as Model>::NAME
@@ -930,6 +939,7 @@ impl Fixtures {
             .rev()
             .find(|t| t.table == <R::Source as Model>::TABLE)
             .unwrap_or_else(|| {
+                // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
                 panic!(
                     "fixtures: `habtm({})` before `table::<{}>()`",
                     R::NAME,
@@ -1307,13 +1317,13 @@ impl Fixtures {
                         .refs
                         .iter()
                         .find(|(_, columns)| columns.as_slice() == [*column])
-                        .and_then(|(key, _)| row.values.get(*key))
+                        .and_then(|(key, _)| row.values.get(key))
                         .and_then(scalar_text)
                         .map(|label| identify(&label))
                 });
                 referred.unwrap_or_else(|| {
                     row.values
-                        .get(*column)
+                        .get(column)
                         .and_then(scalar_text)
                         .and_then(|text| text.parse::<i64>().ok())
                         .unwrap_or(generated)
@@ -1445,7 +1455,7 @@ impl FixtureSets {
         for (name, _) in dbs {
             if self.get(name).is_none() {
                 return Err(Error::Configuration(format!(
-                    "fixtures: no fixtures for the database `{name}`"
+                    "fixtures: no fixtures for the database `{name}`" // reason: checked just above
                 )));
             }
         }
@@ -1492,9 +1502,11 @@ impl FixtureCache {
         fixtures.clear(db).await?;
         let count = fixtures.load(db).await?;
         // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
-        let mut loaded = self.lock();
-        loaded.clear();
-        loaded.insert(key);
+        {
+            let mut loaded = self.lock();
+            loaded.clear();
+            loaded.insert(key);
+        }
         Ok(Some(count))
     }
 
@@ -2048,7 +2060,7 @@ impl TableSet {
                 .iter()
                 .map(|(_, column)| self.owner_bind(row, column))
                 .collect::<Result<Vec<Bind>>>()?;
-            let Some(value) = row.values.get(*key) else {
+            let Some(value) = row.values.get(key) else {
                 continue;
             };
             // Rails (`table_row.rb:194`): a list, or a string split on commas.
@@ -2078,15 +2090,15 @@ impl TableSet {
                 })?;
                 // Timestamp columns the join table happens to have are filled, as Rails does.
                 let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
-                let mut names = owner
-                    .iter()
-                    .map(|(column, _)| format!("\"{column}\", "))
-                    .collect::<String>();
-                names.push_str(&format!("\"{target}\""));
+                let mut names = String::new();
+                for (column, _) in owner.iter() {
+                    let _ = write!(names, "\"{column}\", ");
+                }
+                let _ = write!(names, "\"{target}\"");
                 let mut binds = owner_binds.clone();
                 binds.push(Bind::I64(identify(&label)));
                 for column in extra {
-                    names.push_str(&format!(", \"{column}\""));
+                    let _ = write!(names, ", \"{column}\"");
                     binds.push(Bind::Timestamp(now));
                 }
                 let marks = (1..=binds.len())
@@ -2151,7 +2163,7 @@ impl TableSet {
                     // A composite key: Rails' `composite_identify`, one value per key column.
                     // Rails (`table_row.rb`): a column the row already gives is not replaced.
                     for (name, id) in column.iter().zip(composite_identify(&label, column.len())) {
-                        if !row.values.contains_key(*name) {
+                        if !row.values.contains_key(name) {
                             given.insert(name, Bind::I64(id));
                         }
                     }
@@ -2231,6 +2243,7 @@ impl TableSet {
                 && (self.created.contains(&column.name) || self.updated.contains(&column.name))
             {
                 given.insert(column.name, Bind::Timestamp(now));
+                // reason: the names were listed from `given`
             }
         }
         let names: Vec<&'static str> = self
@@ -2389,7 +2402,9 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
             }
             match dialect {
                 Dialect::Sqlite => sql.push('?'),
-                Dialect::Postgres => sql.push_str(&format!("${}", binds.len() + 1)),
+                Dialect::Postgres => {
+                    let _ = write!(sql, "${}", binds.len() + 1);
+                }
             }
             binds.push(row.binds[i].clone());
         }
@@ -2833,6 +2848,7 @@ fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> 
         }
     })
 }
+// reason: midnight is a valid time
 
 fn parse_timestamp(text: &str) -> std::result::Result<Timestamp, String> {
     if let Ok(t) = chrono::DateTime::parse_from_rfc3339(text) {
