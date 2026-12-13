@@ -45,6 +45,14 @@ let api_key = hash::random_string(40);
 
 `random_string(length)` returns an alphanumeric string of exactly `length` characters, suitable for password-reset tokens or per-user API keys — see [Protect a route with an API key](/docs/how-to/api-key-auth) for wiring a generated key into `Authenticable::find_by_api_key`.
 
+## Hashing in tests
+
+An app booted in the test environment, which is what `loco_rs::testing` boots, hashes with the minimum Argon2 cost: `m=8,t=1,p=1` instead of the default `m=19456,t=2,p=1`. In a debug build that takes one `hash_password` call from about 250 ms to under 1 ms, so a suite that creates a user per test does not spend its time hashing. Devise does the same in Rails with `config.stretches = 1` in the test environment.
+
+There is nothing to configure. `verify_password` reads the cost from the hash, so a fixture hashed at the default cost still verifies in a test, and a hash made in a test verifies anywhere.
+
+Hashes made in the test environment are cheap to brute-force. Do not run a deployment with `LOCO_ENV=test`.
+
 ## Verify it works
 
 A quick round-trip in a test or a scratch binary:

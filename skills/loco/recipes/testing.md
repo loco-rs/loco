@@ -115,6 +115,9 @@ database:
 `ForegroundBlocking` is the important one. With a real queue, `perform_later`
 returns before the job runs and your assertion races it.
 
+`hash::hash_password` uses the minimum Argon2 cost in the test environment, so
+creating a user per test is cheap. Do not add a hashing switch of your own.
+
 ## Fixtures and seeds
 
 Put YAML fixtures under `src/fixtures/` and load them:

@@ -400,6 +400,9 @@ pub async fn create_context<H: Hooks>(
              for production. disable with `logger.pretty_backtrace` in your config yaml)"
         );
     }
+    #[cfg(feature = "auth")]
+    crate::hash::configure(environment);
+
     #[cfg(feature = "with-db")]
     let db = db::connect(&config.database).await?;
 

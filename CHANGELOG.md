@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **Password hashing is fast in the test environment.** An app booted in `Environment::Test` hashes with the minimum Argon2 cost (`m=8,t=1,p=1`), like Devise's `stretches = 1` in a Rails test environment. In a debug build one `hash::hash_password` call takes under 1 ms instead of about 250 ms, so a suite that creates a user per test no longer spends most of its time hashing. `hash::verify_password` reads the cost from the hash, so fixtures and hashes made at the default cost verify as before. Every other environment hashes as before.
+
 ## 1.4.0 - 2026-11-30
 
 ### Security
