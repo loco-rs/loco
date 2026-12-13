@@ -45,10 +45,7 @@ macro_rules! open_tx {
 
             /// The pool slot this transaction's connection is checked out of.
             pub(super) fn slot(&self) -> u64 {
-                use super::slots::LeaseOps as _;
-                self.conn
-                    .as_ref()
-                    .map_or(0, |c| super::slots::LeaseOps::id(c))
+                self.conn.as_ref().map_or(0, super::slots::LeaseOps::id)
             }
 
             /// Close the connection without a word instead of rolling back (a connection Rails removes
@@ -88,6 +85,7 @@ macro_rules! open_tx {
         impl std::ops::Deref for $name {
             type Target = $conn;
             fn deref(&self) -> &$conn {
+                // reason: `conn` is taken only by `commit`/`rollback`/`throw_away`, which consume `self`.
                 self.conn.as_deref().expect("a live transaction connection")
             }
         }
@@ -95,6 +93,7 @@ macro_rules! open_tx {
         #[cfg(feature = $feature)]
         impl std::ops::DerefMut for $name {
             fn deref_mut(&mut self) -> &mut $conn {
+                // reason: as for `Deref`.
                 self.conn
                     .as_deref_mut()
                     .expect("a live transaction connection")
