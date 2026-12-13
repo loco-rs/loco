@@ -3,16 +3,13 @@
 //! `#[model]` generates everything listed in SPEC §2.5 for one struct; `#[db_enum]`
 //! maps a unit enum to a text column.
 
-// Token generators are long by nature and take token streams by value.
-#![allow(
-    clippy::too_many_lines,
-    clippy::struct_excessive_bools,
-    clippy::needless_pass_by_value
-)]
+// Token generators are long by nature.
+#![allow(clippy::too_many_lines, clippy::struct_excessive_bools)]
 
 mod inflector;
 #[cfg(test)]
 mod inflector_cases;
+mod inline_fns;
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
@@ -881,11 +878,14 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 for item in &list.elems {
                     match item {
                         Expr::Path(path) if path.path.is_ident("none") => out.implicit_only = true,
-                        Expr::Path(path)
-                            if path.path.get_ident().is_some() && !out.implicit_only =>
-                        {
-                            out.implicit
-                                .push(path.path.get_ident().cloned().expect("ident"));
+                        Expr::Path(path) if !out.implicit_only => {
+                            let Some(ident) = path.path.get_ident() else {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "`implicit_order` lists field names; `none` may only come last",
+                                ));
+                            };
+                            out.implicit.push(ident.clone());
                         }
                         _ => {
                             return Err(Error::new(
@@ -902,7 +902,10 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Tuple(_)) => {
                 let Expr::Tuple(tuple) = &pair.value else {
-                    unreachable!()
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`",
+                    ));
                 };
                 if !(2..=4).contains(&tuple.elems.len()) {
                     return Err(Error::new(
@@ -912,8 +915,13 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 }
                 for item in &tuple.elems {
                     match item {
-                        Expr::Path(path) if path.path.get_ident().is_some() => {
-                            let ident = path.path.get_ident().cloned().expect("ident");
+                        Expr::Path(path) => {
+                            let Some(ident) = path.path.get_ident().cloned() else {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a composite key lists field names: `key = (shop_id, id)`",
+                                ));
+                            };
                             if out.composite.contains(&ident) {
                                 return Err(Error::new(
                                     item.span(),
@@ -945,8 +953,13 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 }
                 for item in items {
                     match item {
-                        Expr::Path(path) if path.path.get_ident().is_some() => {
-                            let ident = path.path.get_ident().cloned().expect("ident");
+                        Expr::Path(path) => {
+                            let Some(ident) = path.path.get_ident().cloned() else {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "`query_constraints` lists field names: `query_constraints = (blog_id, id)`",
+                                ));
+                            };
                             if out.constraints.contains(&ident) {
                                 return Err(Error::new(
                                     item.span(),
@@ -1029,7 +1042,7 @@ fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
 
 /// The key a `belongs_to` over a composite foreign key reads from the record `recv`:
 /// `Some(CompositeKey((a, b)))`, `None` when a field is NULL.
-fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: Tokens) -> Tokens {
+fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: &Tokens) -> Tokens {
     let fields = relation
         .foreign_key
         .iter()
@@ -1790,7 +1803,7 @@ impl MorphInfo {
     }
 
     /// The bind of a key held in `expr` (a place expression of the target's key type).
-    fn bind_of(&self, p: &Tokens, expr: Tokens) -> Tokens {
+    fn bind_of(&self, p: &Tokens, expr: &Tokens) -> Tokens {
         if self.text_key() {
             quote!(#p::SqlType::to_bind(&::std::string::ToString::to_string(&#expr)))
         } else {
@@ -1812,7 +1825,7 @@ impl MorphInfo {
         &self,
         p: &Tokens,
         morph_target: &MorphTarget,
-        index: Tokens,
+        index: &Tokens,
         model_name: &str,
         id_column: &str,
     ) -> Tokens {
@@ -3579,6 +3592,7 @@ fn inject_implied_fields(
         if fields.iter().any(|f| f.ident.as_ref() == Some(name)) {
             return;
         }
+        // reason: `name` is an ident and `ty` a parsed type, so `pub name: ty` always parses.
         let parsed = syn::Field::parse_named
             .parse2(quote!(#attr pub #name: #ty))
             .expect("an implied field parses");
@@ -3932,12 +3946,14 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
         },
     );
+    // Every generated function is `#[inline]`: compiled where it is called, not as a root of
+    // the model's crate (D3790).
     let generated = generator.generate()?;
+    let generated = inline_fns::inline_fns(quote! { #debug #generated });
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
         #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
         #item
-        #debug
         #generated
     })
 }
@@ -4607,7 +4623,7 @@ impl<'a> Generator<'a> {
                             None => morph.read_key(
                                 &p,
                                 target,
-                                quote!(start + #id_offset),
+                                &quote!(start + #id_offset),
                                 model_name,
                                 &id_column,
                             ),
@@ -4700,7 +4716,7 @@ impl<'a> Generator<'a> {
                         .iter()
                         .map(|target| {
                             let variant = &target.variant;
-                            let bind = morph.bind_of(&p, quote!((*id)));
+                            let bind = morph.bind_of(&p, &quote!((*id)));
                             quote! { #key_enum::#variant(id) => #bind }
                         })
                         .collect();
@@ -4919,8 +4935,8 @@ impl<'a> Generator<'a> {
                 let target = &relation.target;
                 let (module, rname) = (&self.module, &relation.name);
                 if !relation.foreign_key_rest.is_empty() {
-                    let new = composite_fk_key(&p, relation, quote!(self));
-                    let old = composite_fk_key(&p, relation, quote!(old));
+                    let new = composite_fk_key(&p, relation, &quote!(self));
+                    let old = composite_fk_key(&p, relation, &quote!(old));
                     return quote! {
                         db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                         #p::touch_parent::<#target, _>(
@@ -5070,8 +5086,8 @@ impl<'a> Generator<'a> {
                 };
                 let merged = relation.touch;
                 if !relation.foreign_key_rest.is_empty() {
-                    let new = composite_fk_key(&p, relation, quote!(self));
-                    let was = composite_fk_key(&p, relation, quote!(__old));
+                    let new = composite_fk_key(&p, relation, &quote!(self));
+                    let was = composite_fk_key(&p, relation, &quote!(__old));
                     return Some(quote! {
                         {
                             let __column = #p::counter_column::<#target, _>(<#target>::#column);
@@ -6610,11 +6626,11 @@ impl<'a> Generator<'a> {
                     });
                     items.push(self.has_trait(
                         ident,
-                        quote!(#ident),
-                        quote!(T: #p::LoadSet<#model>),
-                        quote!(),
-                        quote!(#p::One),
-                        {
+                        &quote!(#ident),
+                        &quote!(T: #p::LoadSet<#model>),
+                        &quote!(),
+                        &quote!(#p::One),
+                        &{
                             let record = &morph.record_enum;
                             if field.nullable {
                                 // An optional reference loads as `Option<Record>`: NULL, or a
@@ -6905,6 +6921,7 @@ impl<'a> Generator<'a> {
                         "`foreign_key = (..)` does not combine with `as`",
                     ));
                 }
+                // reason: `parse_relation` fills `foreign_key_rest` only after `foreign_key`.
                 let mut fks = vec![relation
                     .foreign_key
                     .clone()
@@ -6952,7 +6969,12 @@ impl<'a> Generator<'a> {
                         let types: Vec<_> = fks
                             .iter()
                             .map(|fk| {
-                                let f = self.fields.iter().find(|f| &f.ident == fk).unwrap();
+                                // reason: the loop above returned an error for any `fk` that is not a field.
+                                let f = self
+                                    .fields
+                                    .iter()
+                                    .find(|f| &f.ident == fk)
+                                    .expect("checked above");
                                 f.ty.clone()
                             })
                             .collect();
@@ -7846,11 +7868,11 @@ impl<'a> Generator<'a> {
             }
             items.push(self.has_trait(
                 name,
-                quote!(#p::Include<#name, N>),
-                quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
-                quote!(N: #p::LoadSet<#target>),
-                card.clone(),
-                quote!(#p::Reached<#name, N>),
+                &quote!(#p::Include<#name, N>),
+                &quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
+                &quote!(N: #p::LoadSet<#target>),
+                &card,
+                &quote!(#p::Reached<#name, N>),
             ));
             if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
                 items.push(self.count_trait(name));
@@ -8068,11 +8090,11 @@ impl<'a> Generator<'a> {
     fn has_trait(
         &self,
         name: &Ident,
-        head: Tokens,
-        head_bounds: Tokens,
-        loader_bounds: Tokens,
-        card: Tokens,
-        item: Tokens,
+        head: &Tokens,
+        head_bounds: &Tokens,
+        loader_bounds: &Tokens,
+        card: &Tokens,
+        item: &Tokens,
     ) -> Tokens {
         let krate = &self.krate;
         let p = quote!(#krate::__private);
@@ -8270,7 +8292,7 @@ impl<'a> Generator<'a> {
             .map(|target| {
                 let variant = &target.variant;
                 let stored = &target.stored;
-                let bind = morph.bind_of(&p, quote!(__id));
+                let bind = morph.bind_of(&p, &quote!(__id));
                 quote! { #key_enum::#variant(__id) => (#stored, #bind) }
             })
             .collect::<Vec<_>>();
@@ -10063,7 +10085,7 @@ impl<'a> Generator<'a> {
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
-                        let bind = morph.bind_of(&p, quote!(id));
+                        let bind = morph.bind_of(&p, &quote!(id));
                         quote! { #key_enum::#variant(id) => (#stored, #bind) }
                     });
                     quote! {
@@ -10144,7 +10166,7 @@ impl<'a> Generator<'a> {
                 let arms = morph.targets.iter().map(|target| {
                     let variant = &target.variant;
                     let stored = &target.stored;
-                    let bind = morph.bind_of(&p, quote!(id));
+                    let bind = morph.bind_of(&p, &quote!(id));
                     quote! { #key_enum::#variant(id) => (#stored, #bind) }
                 });
                 optional.push(quote! {
@@ -10909,7 +10931,7 @@ impl<'a> Generator<'a> {
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
-                        let bind = morph.bind_of(&p, quote!(id));
+                        let bind = morph.bind_of(&p, &quote!(id));
                         quote! { #key_enum::#variant(id) => (#stored, #bind) }
                     });
                     if field.nullable {
@@ -11866,6 +11888,7 @@ fn derive_row_impl(input: Tokens) -> Result<Tokens> {
     let name_text = name.to_string();
     let mut reads = Vec::new();
     for field in &fields.named {
+        // reason: `fields` is `Fields::Named`, whose fields all have an ident.
         let ident = field.ident.as_ref().expect("named field");
         let mut column = ident.unraw().to_string();
         for attr in field.attrs.iter().filter(|a| a.path().is_ident("row")) {
@@ -11932,6 +11955,7 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut reads = Vec::new();
     let mut names = Vec::new();
     for field in &mut fields.named {
+        // reason: `fields` is `Fields::Named`, whose fields all have an ident.
         let ident = field.ident.clone().expect("named field");
         names.push(ident.to_string());
         let mut expr: Option<Expr> = None;
@@ -12132,16 +12156,18 @@ fn enum_methods(
         let value = given
             .clone()
             .unwrap_or_else(|| snake_case(&variant.unraw().to_string()));
-        if binding.scopes && binding.prefix.is_none() && binding.suffix.is_none() {
-            if let Some((_, source)) = RESERVED_CLASS_METHODS.iter().find(|(m, _)| *m == value) {
-                return Err(conflict(
-                    &column_text,
-                    "a class",
-                    &value,
-                    source,
-                    variant.span(),
-                ));
-            }
+        if binding.scopes
+            && binding.prefix.is_none()
+            && binding.suffix.is_none()
+            && let Some((_, source)) = RESERVED_CLASS_METHODS.iter().find(|(m, _)| *m == value)
+        {
+            return Err(conflict(
+                &column_text,
+                "a class",
+                &value,
+                source,
+                variant.span(),
+            ));
         }
         if binding.instance_methods
             && binding.prefix.is_none()
@@ -12191,7 +12217,7 @@ fn enum_methods(
                 }
             });
             let negative_name = format!("not_{name}");
-            if names.iter().any(|other| *other == negative_name) {
+            if names.contains(&negative_name) {
                 // Rails logs the clash and keeps the declared value's scope.
                 warnings.push(format!(
                     "Enum element '{negative_name}' in {model_text} uses the prefix 'not_'. This has caused a conflict with auto generated negative scopes. Avoid using enum elements starting with 'not' where the positive form is also an element."
@@ -12246,16 +12272,15 @@ fn enum_methods(
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
     // `snake_case` variant name for an integer or float one.
-    let item: ItemEnum = syn::parse2(input.clone())?;
+    let item: ItemEnum = syn::parse2(input)?;
     let mut by_name = false;
     let mut krate_path = None;
     let mut bindings = Vec::new();
     let mut kept = Vec::new();
     if !args.is_empty() {
-        for meta in syn::parse::Parser::parse2(
-            Punctuated::<Meta, Token![,]>::parse_terminated,
-            args.clone(),
-        )? {
+        for meta in
+            syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?
+        {
             match &meta {
                 Meta::List(list) if list.path.is_ident("on") => {
                     bindings.push(enum_binding(list)?);
@@ -12367,7 +12392,7 @@ fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     let name = &name;
     let name_text = name.to_string();
     if int {
-        return db_enum_int(item, &p);
+        return db_enum_int(&item, &p);
     }
     if float {
         return db_enum_float(item, &p);
@@ -12532,7 +12557,7 @@ fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
 
 /// `#[db_enum(int)]`: a unit-variant enum stored in an integer column. Every variant names
 /// its stored integer as its discriminant (`Reading = 2`), like Rails' `enum :x, { reading: 2 }`.
-fn db_enum_int(item: ItemEnum, p: &Tokens) -> Result<Tokens> {
+fn db_enum_int(item: &ItemEnum, p: &Tokens) -> Result<Tokens> {
     let name = &item.ident;
     let name_text = name.to_string();
     let mut variants = Vec::new();
