@@ -89,10 +89,11 @@ fn take_scratch(sql: usize) -> String {
 
 /// Keep `buf` for the next render.
 fn give_scratch(buf: String) {
-    if let Ok(mut kept) = SCRATCH.try_lock() {
-        if buf.capacity() <= SCRATCH_KEEP && kept.capacity() < buf.capacity() {
-            *kept = buf;
-        }
+    if let Ok(mut kept) = SCRATCH.try_lock()
+        && buf.capacity() <= SCRATCH_KEEP
+        && kept.capacity() < buf.capacity()
+    {
+        *kept = buf;
     }
 }
 
