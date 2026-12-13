@@ -528,6 +528,81 @@ where
         }
     }
 
+    /// The one record a select names, if the relation has one.
+    async fn fetch_current<E: Executor>(
+        select: Option<crate::ast::SelectAst>,
+        db: &E,
+    ) -> Result<Option<R::Target>> {
+        let Some(mut ast) = select else {
+            return Ok(None);
+        };
+        ast.limit = Some(1);
+        Ok(fetch_models::<R::Target, E>(ast, db)
+            .await?
+            .into_iter()
+            .next())
+    }
+
+    /// The key the relation links on, read off the saved owner.
+    fn owner_key_of<M: Model>(record: &R::Source) -> Result<R::Key> {
+        R::source_key(record).ok_or_else(|| {
+            Error::Configuration(format!(
+                "cannot save nested `{}` attributes: `{}` has no value for the key `{}` links to",
+                R::NAME,
+                <M as Model>::NAME,
+                R::NAME
+            ))
+        })
+    }
+
+    /// The written records, one slot per entry, in entry order.
+    fn targets_by_entry(&self, written: Vec<(usize, R::Target)>) -> Vec<Option<R::Target>> {
+        let mut target: Vec<Option<R::Target>> = (0..self.entries.len()).map(|_| None).collect();
+        for (index, saved) in written {
+            if let Some(slot) = target.get_mut(index) {
+                *slot = Some(saved);
+            }
+        }
+        target
+    }
+
+    /// Resolve and validate the entries when nothing prepared them earlier (the owner was saved
+    /// without `validate`).
+    async fn prepare_ops<E: Executor>(
+        &self,
+        owner_key: &str,
+        key: &R::Key,
+        skip: bool,
+        db: &E,
+    ) -> Result<(Vec<(usize, Op<R::Target>)>, Option<R::Target>)> {
+        let prepared = self.resolve_has(Some(key), owner_key, db).await?;
+        let mut errors = ValidationErrors::new();
+        self.validate_ops(&prepared.0, true, &mut errors);
+        if !skip && !errors.is_empty() {
+            return Err(Error::Validation(errors));
+        }
+        Ok(prepared)
+    }
+
+    /// A new `has_one` replaces the current one: it is deleted or set free.
+    async fn replace_old<E: Executor>(old: &R::Target, hop: &Hop, db: &E) -> Result<()> {
+        match R::REPLACE {
+            Some(Dependent::Delete | Dependent::DeleteAll) => {
+                delete_record::<R::Target, E>(old, db).await?;
+            }
+            _ => {
+                write_columns::<R::Target, E>(
+                    old,
+                    super::assoc::nullify_sets::<R::Target>(hop),
+                    true,
+                    db,
+                )
+                .await?;
+            }
+        }
+        Ok(())
+    }
+
     /// Entries -> operations, for a relation reaching one record at most. `current` is the
     /// select of that record; the second answer is the record a new one replaces.
     async fn resolve_one<E: Executor>(
@@ -544,16 +619,7 @@ where
             let rejected = self.rejected(params);
             let needs = R::UPDATE_ONLY || id.is_some() || !rejected;
             if needs && loaded.is_none() {
-                loaded = Some(match current() {
-                    Some(mut ast) => {
-                        ast.limit = Some(1);
-                        fetch_models::<R::Target, E>(ast, db)
-                            .await?
-                            .into_iter()
-                            .next()
-                    }
-                    None => None,
-                });
+                loaded = Some(Self::fetch_current(current(), db).await?);
             }
             let existing = if needs {
                 loaded.as_ref().and_then(Option::as_ref)
@@ -716,60 +782,105 @@ where
             .into_iter()
             .partition(|(_, op)| matches!(op, Op::Destroy(_)));
         for (index, op) in destroys {
-            if let Op::Destroy(mut record) = op {
-                if let Some(params) = self.entries.get(index) {
-                    <R::Target as NestedModel>::__assign_transients(params, &mut record);
-                }
-                match join {
-                    // A habtm destroys the join row only (Rails: `association.destroy(record)`
-                    // on the has-many-through behind it).
-                    Some((hops, owner)) => {
-                        habtm_unlink(hops, owner, Some(vec![record.key().to_bind()]), db).await?;
-                    }
-                    None => {
-                        delete_record::<R::Target, E>(&record, db).await?;
-                    }
-                }
-                written.push((index, record));
+            if let Op::Destroy(record) = op {
+                written.push((index, self.write_destroy(index, record, join, db).await?));
             }
         }
         for (index, op) in rest {
             match op {
-                Op::Create(mut values) => {
-                    values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
-                    values.extend(inject.iter().cloned());
-                    if join.is_some() {
-                        // A habtm's new record starts with the equalities of the relation's
-                        // scope (Rails builds it through `association.scope.scope_for_create`).
-                        values = with_scope_defaults::<R>(values);
-                    }
-                    if skip {
-                        values.push((super::SKIP_VALIDATION, Bind::Bool(true)));
-                    }
-                    // Rails runs `before_add` / `after_add` when the attributes are assigned,
-                    // before the record has a row: the member is still a draft (D392).
-                    before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
-                    after_add::<R>(owner, Member::New(NewValues::of(&values)))?;
-                    let saved = insert_in::<R::Target, E>(values, db).await?;
-                    if let Some((hops, link_owner)) = join {
-                        habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
-                    }
-                    self.children(index, &saved, db).await?;
+                Op::Create(values) => {
+                    let saved = self
+                        .write_create(owner, index, values, inject, join, skip, db)
+                        .await?;
                     written.push((index, saved));
                 }
-                Op::Update(mut record, mut values) => {
-                    values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
-                    if let Some(params) = self.entries.get(index) {
-                        <R::Target as NestedModel>::__assign_transients(params, &mut record);
-                    }
-                    let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
-                    self.children(index, &saved, db).await?;
+                Op::Update(record, values) => {
+                    let saved = self
+                        .write_update(index, record, values, inject, skip, db)
+                        .await?;
                     written.push((index, saved));
                 }
                 Op::Destroy(_) => {}
             }
         }
         Ok(written)
+    }
+
+    /// Remove one record of the relation: a habtm only drops its join row (Rails:
+    /// `association.destroy(record)` on the has-many-through behind it).
+    async fn write_destroy<E: Executor>(
+        &self,
+        index: usize,
+        mut record: R::Target,
+        join: Option<&JoinRows>,
+        db: &E,
+    ) -> Result<R::Target> {
+        if let Some(params) = self.entries.get(index) {
+            <R::Target as NestedModel>::__assign_transients(params, &mut record);
+        }
+        match join {
+            Some((hops, owner)) => {
+                habtm_unlink(hops, owner, Some(vec![record.key().to_bind()]), db).await?;
+            }
+            None => {
+                delete_record::<R::Target, E>(&record, db).await?;
+            }
+        }
+        Ok(record)
+    }
+
+    /// Insert one new record of the relation, link it when the relation is a habtm, and write its
+    /// own nested children.
+    #[allow(clippy::too_many_arguments)] // reason: the pieces of one write, as `write_has` holds them
+    async fn write_create<E: Executor>(
+        &self,
+        owner: &R::Source,
+        index: usize,
+        mut values: Vec<(&'static str, Bind)>,
+        inject: &[(&'static str, Bind)],
+        join: Option<&JoinRows>,
+        skip: bool,
+        db: &E,
+    ) -> Result<R::Target> {
+        values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
+        values.extend(inject.iter().cloned());
+        if join.is_some() {
+            // A habtm's new record starts with the equalities of the relation's
+            // scope (Rails builds it through `association.scope.scope_for_create`).
+            values = with_scope_defaults::<R>(values);
+        }
+        if skip {
+            values.push((super::SKIP_VALIDATION, Bind::Bool(true)));
+        }
+        // Rails runs `before_add` / `after_add` when the attributes are assigned,
+        // before the record has a row: the member is still a draft (D392).
+        before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
+        after_add::<R>(owner, Member::New(NewValues::of(&values)))?;
+        let saved = insert_in::<R::Target, E>(values, db).await?;
+        if let Some((hops, link_owner)) = join {
+            habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
+        }
+        self.children(index, &saved, db).await?;
+        Ok(saved)
+    }
+
+    /// Write the changed columns of one existing record of the relation and its nested children.
+    async fn write_update<E: Executor>(
+        &self,
+        index: usize,
+        mut record: R::Target,
+        mut values: Vec<(&'static str, Bind)>,
+        inject: &[(&'static str, Bind)],
+        skip: bool,
+        db: &E,
+    ) -> Result<R::Target> {
+        values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
+        if let Some(params) = self.entries.get(index) {
+            <R::Target as NestedModel>::__assign_transients(params, &mut record);
+        }
+        let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
+        self.children(index, &saved, db).await?;
+        Ok(saved)
     }
 }
 
@@ -997,14 +1108,7 @@ where
             }
             return Ok(());
         }
-        let Some(key) = R::source_key(record) else {
-            return Err(Error::Configuration(format!(
-                "cannot save nested `{}` attributes: `{}` has no value for the key `{}` links to",
-                R::NAME,
-                <M as Model>::NAME,
-                R::NAME
-            )));
-        };
+        let key = Self::owner_key_of::<M>(record)?;
         let join: Option<JoinRows> = if R::KIND == "has_and_belongs_to_many" {
             Some((through_hops::<R>(db.dialect())?, key.to_bind()))
         } else {
@@ -1020,42 +1124,16 @@ where
             Some(prepared) => prepared,
             None => {
                 let owner_key = bind_text(&record.key().to_bind());
-                let prepared = self.resolve_has(Some(&key), &owner_key, db).await?;
-                let mut errors = ValidationErrors::new();
-                self.validate_ops(&prepared.0, true, &mut errors);
-                if !skip && !errors.is_empty() {
-                    return Err(Error::Validation(errors));
-                }
-                prepared
+                self.prepare_ops(&owner_key, &key, skip, db).await?
             }
         };
         if let Some(old) = replaced {
-            // A new `has_one` replaces the current one: it is deleted or set free.
-            match R::REPLACE {
-                Some(Dependent::Delete | Dependent::DeleteAll) => {
-                    delete_record::<R::Target, E>(&old, db).await?
-                }
-                _ => {
-                    write_columns::<R::Target, E>(
-                        &old,
-                        super::assoc::nullify_sets::<R::Target>(&hop),
-                        true,
-                        db,
-                    )
-                    .await?;
-                }
-            }
+            Self::replace_old(&old, &hop, db).await?;
         }
         let written = self
             .write_has(record, ops, &inject, join.as_ref(), skip, db)
             .await?;
-        let mut target: Vec<Option<R::Target>> = (0..self.entries.len()).map(|_| None).collect();
-        for (index, saved) in written {
-            if let Some(slot) = target.get_mut(index) {
-                *slot = Some(saved);
-            }
-        }
-        self.target = target;
+        self.target = self.targets_by_entry(written);
         Ok(())
     }
 }

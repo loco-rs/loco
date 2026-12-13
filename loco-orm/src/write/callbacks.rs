@@ -1287,6 +1287,23 @@ impl<M: Model> Chain<M> {
 
     fn begin_steps(&self, draft: &mut Draft<'_, M>, op: Op, pending: &mut Staged<M>) -> Result<()> {
         pending.save.resize_with(self.around_save.len(), || None);
+        if self.begin_save_steps(draft, pending)? {
+            pending.skipped = Some(Skipped::Save);
+            return Ok(());
+        }
+        let skipped = if op == Op::Create {
+            self.begin_create_steps(draft, pending)?
+        } else {
+            self.begin_update_steps(draft, pending)?
+        };
+        if skipped {
+            pending.skipped = Some(Skipped::Write);
+        }
+        Ok(())
+    }
+
+    /// The `save` list up to the first around that did not yield. Whether one did not.
+    fn begin_save_steps(&self, draft: &mut Draft<'_, M>, pending: &mut Staged<M>) -> Result<bool> {
         for step in &self.save_order {
             match *step {
                 Step::Before(i) => self.before_save[i](draft)?,
@@ -1295,46 +1312,58 @@ impl<M: Model> Chain<M> {
                     if enter::<M>(self.around_save[i](draft), |finish| {
                         pending.save[i] = Some(finish);
                     })? {
-                        pending.skipped = Some(Skipped::Save);
-                        return Ok(());
+                        return Ok(true);
                     }
                 }
                 Step::After(_) | Step::Dependents => {}
             }
         }
-        if op == Op::Create {
-            for step in &self.create_order {
-                match *step {
-                    Step::Before(i) => self.before_create[i](draft)?,
-                    Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
-                    Step::Around(i) => {
-                        if enter::<M>(self.around_create[i](draft), |finish| {
-                            pending.write.push(Some(finish));
-                        })? {
-                            pending.skipped = Some(Skipped::Write);
-                            return Ok(());
-                        }
+        Ok(false)
+    }
+
+    /// The `create` list, as [`begin_save_steps`](Self::begin_save_steps) runs the `save` one.
+    fn begin_create_steps(
+        &self,
+        draft: &mut Draft<'_, M>,
+        pending: &mut Staged<M>,
+    ) -> Result<bool> {
+        for step in &self.create_order {
+            match *step {
+                Step::Before(i) => self.before_create[i](draft)?,
+                Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
+                Step::Around(i) => {
+                    if enter::<M>(self.around_create[i](draft), |finish| {
+                        pending.write.push(Some(finish));
+                    })? {
+                        return Ok(true);
                     }
-                    Step::After(_) | Step::Dependents => {}
                 }
-            }
-        } else {
-            for step in &self.update_order {
-                match *step {
-                    Step::Before(i) => self.before_update[i](draft)?,
-                    Step::Around(i) => {
-                        if enter::<M>(self.around_update[i](draft), |finish| {
-                            pending.write.push(Some(finish));
-                        })? {
-                            pending.skipped = Some(Skipped::Write);
-                            return Ok(());
-                        }
-                    }
-                    Step::Kids(_) | Step::After(_) | Step::Dependents => {}
-                }
+                Step::After(_) | Step::Dependents => {}
             }
         }
-        Ok(())
+        Ok(false)
+    }
+
+    /// The `update` list, as [`begin_save_steps`](Self::begin_save_steps) runs the `save` one.
+    fn begin_update_steps(
+        &self,
+        draft: &mut Draft<'_, M>,
+        pending: &mut Staged<M>,
+    ) -> Result<bool> {
+        for step in &self.update_order {
+            match *step {
+                Step::Before(i) => self.before_update[i](draft)?,
+                Step::Around(i) => {
+                    if enter::<M>(self.around_update[i](draft), |finish| {
+                        pending.write.push(Some(finish));
+                    })? {
+                        return Ok(true);
+                    }
+                }
+                Step::Kids(_) | Step::After(_) | Step::Dependents => {}
+            }
+        }
+        Ok(false)
     }
 
     /// The after half of a write: the around callbacks' after halves, `after_create|update`
@@ -1356,10 +1385,26 @@ impl<M: Model> Chain<M> {
             ..
         } = pending;
         let saved = SavedChanges::new(before.as_deref(), row.__binds());
-        let fresh = op == Op::Create;
         for finish in write.into_iter().rev().flatten() {
             finish(Some(row))?;
         }
+        self.run_after_callbacks(row, op, &saved, &mut built, kids, db)
+            .await?;
+        self.run_save_after_halves(row, save, &saved)
+    }
+
+    /// `after_create|update` in order, the attached records of a marked relation saved where its
+    /// marker stands, then the relations without a marker.
+    async fn run_after_callbacks<K: Interleaved<M>, E: Executor>(
+        &self,
+        row: &M,
+        op: Op,
+        saved: &SavedChanges<'_, M>,
+        built: &mut Pending<M>,
+        kids: &mut K,
+        db: &E,
+    ) -> Result<()> {
+        let fresh = op == Op::Create;
         let (after, marks) = match op {
             Op::Create => (&self.after_create, &self.marks_create),
             _ => (&self.after_update, &self.marks_update),
@@ -1367,19 +1412,27 @@ impl<M: Model> Chain<M> {
         let mut done = 0;
         for (at, relation) in marks {
             for callback in &after[done..*at] {
-                callback(row, &saved)?;
+                callback(row, saved)?;
             }
             done = *at;
             kids.__at(relation, row, db).await?;
             built.save(Some(relation), row, fresh, db).await?;
         }
         for callback in &after[done..] {
-            callback(row, &saved)?;
+            callback(row, saved)?;
         }
         // A relation without a marker: new children are saved after the row (Rails' default).
         built.save(None, row, fresh, db).await?;
-        // The `around_save` after halves and the `after_save` callbacks, back to front of the save list.
-        let mut save = save;
+        Ok(())
+    }
+
+    /// The `around_save` after halves and the `after_save` callbacks, back to front of the save list.
+    fn run_save_after_halves(
+        &self,
+        row: &M,
+        mut save: Vec<Option<Finish<M>>>,
+        saved: &SavedChanges<'_, M>,
+    ) -> Result<()> {
         for step in self.save_order.iter().rev() {
             match *step {
                 Step::Around(i) => {
@@ -1387,7 +1440,7 @@ impl<M: Model> Chain<M> {
                         finish(Some(row))?;
                     }
                 }
-                Step::After(i) => self.after_save[i](row, &saved)?,
+                Step::After(i) => self.after_save[i](row, saved)?,
                 Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
             }
         }
