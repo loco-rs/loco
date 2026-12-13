@@ -82,7 +82,9 @@ use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{AsPrimary, Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
-use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
+use crate::model::{
+    key_filter, Column, Draft, Keyed, Model, Morph, Op, Prepared, StaticKind, Writable,
+};
 use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
@@ -1046,15 +1048,7 @@ where
     }
     let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
     let kept = kept_decimals(&columns, &binds, db.dialect());
-    let ast = InsertAst {
-        table: M::TABLE,
-        columns,
-        rows: vec![binds],
-        conflict: None,
-        returning: column_names::<M>(),
-        returning_exprs: Vec::new(),
-    };
-    let statement = crate::render::insert(&ast, db.dialect())?
+    let statement = create_statement::<M>(columns, binds, db.dialect())?
         .labelled(M::NAME, crate::ast::StatementKind::Create);
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
@@ -1086,6 +1080,73 @@ where
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
     Ok(record)
+}
+
+/// The `INSERT` of a create: the model's compile-time text when the row sets every column the text
+/// names and each value is a plain bind (D3797), else the rendered statement.
+fn create_statement<M: Model>(
+    columns: Vec<&'static str>,
+    binds: Vec<Bind>,
+    dialect: Dialect,
+) -> Result<Statement> {
+    let sql = M::__static_sql().filter(|sql| {
+        columns.as_slice() == sql.columns(StaticKind::Insert)
+            && binds.iter().all(crate::model::plain_bind)
+    });
+    let prepared = sql.map(|sql| sql.prepared(StaticKind::Insert, dialect));
+    if let Some(Prepared::Ready(checked)) = &prepared {
+        return Ok(checked.statement(binds));
+    }
+    let ast = InsertAst {
+        table: M::TABLE,
+        columns,
+        rows: vec![binds],
+        conflict: None,
+        returning: column_names::<M>(),
+        returning_exprs: Vec::new(),
+    };
+    let statement = crate::render::insert(&ast, dialect)?;
+    if let (Some(sql), Some(Prepared::Unchecked), Some(row)) = (sql, &prepared, ast.rows.first()) {
+        sql.check(StaticKind::Insert, dialect, &statement, row);
+    }
+    Ok(statement)
+}
+
+/// The model's compile-time `UPDATE` text, when `sets` writes every column the text names, in its
+/// order, each to a plain bind, and the row is addressed by a plain key alone: no lock version, no
+/// `query_constraints`, no `all_queries` scope (D3797).
+fn static_update<M: Keyed>(
+    record: &M,
+    sets: &[(&'static str, Node)],
+) -> Option<&'static crate::model::StaticSql> {
+    if M::LOCK_VERSION.is_some() || M::ALL_QUERIES {
+        return None;
+    }
+    let sql = M::__static_sql()?;
+    let columns = sql.columns(StaticKind::Update);
+    let shaped = sets.len() == columns.len()
+        && sets.iter().zip(columns).all(|((name, node), column)| {
+            name == column && matches!(node, Node::Bind(bind) if crate::model::plain_bind(bind))
+        });
+    (shaped
+        && record.__address().is_none()
+        && crate::model::plain_bind(&crate::model::normalize_key_bind::<M>(
+            record.key().to_bind(),
+        )))
+    .then_some(sql)
+}
+
+/// The binds of a [`static_update`] statement: the set values in order, then the key.
+fn update_binds<M: Keyed>(sets: Vec<(&'static str, Node)>, record: &M) -> Vec<Bind> {
+    let mut binds: Vec<Bind> = Vec::with_capacity(sets.len() + 1);
+    binds.extend(sets.into_iter().filter_map(|(_, node)| match node {
+        Node::Bind(bind) => Some(bind),
+        _ => None,
+    }));
+    binds.push(crate::model::normalize_key_bind::<M>(
+        record.key().to_bind(),
+    ));
+    binds
 }
 
 /// `UPDATE parent SET updated_at = now WHERE key` for a `belongs_to(.., touch)` (and the
@@ -3139,17 +3200,36 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             sets.retain(|(name, _)| *name != column);
             sets.push((column, bumped::<M>(column, &current)));
         }
-        let ast = UpdateAst {
-            table: M::TABLE,
-            sets,
-            filter: Some(match scope {
-                Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
-                None => record_filter_expecting(&record, expect_lock),
-            }),
-            returning: column_names::<M>(),
+        let dialect = db.dialect();
+        let fast = scope
+            .is_none()
+            .then(|| static_update::<M>(&record, &sets))
+            .flatten();
+        let render = |sets: Vec<(&'static str, Node)>| {
+            let ast = UpdateAst {
+                table: M::TABLE,
+                sets,
+                filter: Some(match scope {
+                    Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
+                    None => record_filter_expecting(&record, expect_lock),
+                }),
+                returning: column_names::<M>(),
+            };
+            crate::render::update(&ast, dialect)
         };
-        let statement = crate::render::update(&ast, db.dialect())?
-            .labelled(M::NAME, crate::ast::StatementKind::Update);
+        let statement = match fast.map(|sql| (sql, sql.prepared(StaticKind::Update, dialect))) {
+            Some((_, Prepared::Ready(checked))) => {
+                checked.statement(update_binds::<M>(sets, &record))
+            }
+            Some((sql, Prepared::Unchecked)) => {
+                let binds = update_binds::<M>(sets.clone(), &record);
+                let statement = render(sets)?;
+                sql.check(StaticKind::Update, dialect, &statement, &binds);
+                statement
+            }
+            Some((_, Prepared::Refused)) | None => render(sets)?,
+        }
+        .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),

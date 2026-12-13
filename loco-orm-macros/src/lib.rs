@@ -10,6 +10,7 @@ mod inflector;
 #[cfg(test)]
 mod inflector_cases;
 mod inline_fns;
+mod static_sql;
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
@@ -4240,6 +4241,36 @@ impl<'a> Generator<'a> {
         self.key.is_some() || !self.composite.is_empty()
     }
 
+    /// `Model::__static_sql` (D3797): written for a model with one key column, plain columns, no
+    /// single-table inheritance, no soft delete, no `select_star` and no `query_constraints`; the others keep the
+    /// trait's default and render every statement.
+    fn static_sql(&self) -> Option<Tokens> {
+        let key = self.key?;
+        if !self.composite.is_empty()
+            || !self.constraints.is_empty()
+            || self.sti.is_some()
+            || self.sti_base.is_some()
+            || self.select_star
+            || self
+                .fields
+                .iter()
+                .any(|f| f.soft_delete || !matches!(f.kind, FieldKind::Plain))
+        {
+            return None;
+        }
+        let columns: Vec<static_sql::SqlColumn<'_>> = self
+            .fields
+            .iter()
+            .map(|f| static_sql::SqlColumn {
+                name: &f.column,
+                key: f.ident == key.ident,
+                generated: f.generated,
+                readonly: f.readonly,
+            })
+            .collect();
+        static_sql::static_sql_fn(&self.krate, &self.table, &key.column, &columns)
+    }
+
     fn generate(&self) -> Result<Tokens> {
         let model_impl = self.model_impl();
         let module = self.module()?;
@@ -4806,6 +4837,7 @@ impl<'a> Generator<'a> {
         }
 
         let bind_at = bind_at_fn(&p, &binds);
+        let static_sql = self.static_sql();
         let has_morph = self
             .fields
             .iter()
@@ -6423,6 +6455,8 @@ impl<'a> Generator<'a> {
                 }
 
                 #bind_at
+
+                #static_sql
 
                 #transient_binds
             }

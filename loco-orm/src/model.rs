@@ -882,6 +882,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         self.__binds().into_iter().nth(at)
     }
 
+    /// The find-by-key, insert-every-column and update-by-key statement text `#[model]` wrote at
+    /// compile time (D3797), or `None` for a model whose shape it does not write (a composite
+    /// key, single-table inheritance, `select_star`, polymorphic columns, ..).
+    #[doc(hidden)]
+    fn __static_sql() -> Option<&'static StaticSql> {
+        None
+    }
+
     /// The `#[transient]` attributes and their values, in declaration order.
     #[doc(hidden)]
     fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
@@ -1784,6 +1792,204 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
     crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
 }
 
+/// The three statements [`StaticSql`] holds the text of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StaticKind {
+    /// `SELECT <columns> FROM t WHERE t.key = ? LIMIT ?` (`find`).
+    Find = 0,
+    /// `INSERT INTO t (<every column but the key>) VALUES (..) RETURNING <columns>` (`create`).
+    Insert = 1,
+    /// `UPDATE t SET <every column but the key> WHERE t.key = ? RETURNING <columns>` (`update`).
+    Update = 2,
+}
+
+/// The statement text `#[model]` writes at compile time for one model (D3797): find-by-key,
+/// insert-every-column and update-by-key, for SQLite and PostgreSQL.
+///
+/// The text is used for a statement only once it has been seen to be byte-identical to what
+/// the renderer writes for the same shape: the first statement of each kind and dialect is
+/// rendered as before and compared with the text (and its binds with the binds the fast path
+/// would send). Equal, later statements of that shape skip the AST and the renderer and send
+/// the text as is; different, the model keeps the rendered path for that kind and dialect.
+#[doc(hidden)]
+pub struct StaticSql {
+    /// `[kind][dialect]`: the text for SQLite and for PostgreSQL of each [`StaticKind`].
+    text: [[&'static str; 2]; 3],
+    /// The columns of the `INSERT`, in `COLUMNS` order.
+    insert_columns: &'static [&'static str],
+    /// The columns the `UPDATE` sets, in `COLUMNS` order.
+    update_columns: &'static [&'static str],
+    /// `[kind][dialect]`: whether the text matched the renderer, once checked.
+    checked: [[std::sync::OnceLock<Option<CheckedSql>>; 2]; 3],
+}
+
+impl StaticSql {
+    /// The text of one model's statements, as `#[model]` writes it into the model's
+    /// `__static_sql`: each array is `[SQLite, PostgreSQL]`.
+    #[must_use]
+    pub const fn new(
+        find: [&'static str; 2],
+        insert: [&'static str; 2],
+        insert_columns: &'static [&'static str],
+        update: [&'static str; 2],
+        update_columns: &'static [&'static str],
+    ) -> Self {
+        Self {
+            text: [find, insert, update],
+            insert_columns,
+            update_columns,
+            checked: [const { [const { std::sync::OnceLock::new() }; 2] }; 3],
+        }
+    }
+
+    /// The columns a statement of `kind` writes (empty for a find).
+    pub(crate) const fn columns(&self, kind: StaticKind) -> &'static [&'static str] {
+        match kind {
+            StaticKind::Find => &[],
+            StaticKind::Insert => self.insert_columns,
+            StaticKind::Update => self.update_columns,
+        }
+    }
+
+    const fn slot(
+        &self,
+        kind: StaticKind,
+        dialect: crate::error::Dialect,
+    ) -> (&std::sync::OnceLock<Option<CheckedSql>>, &'static str) {
+        let at = match dialect {
+            crate::error::Dialect::Sqlite => 0,
+            crate::error::Dialect::Postgres => 1,
+        };
+        (
+            &self.checked[kind as usize][at],
+            self.text[kind as usize][at],
+        )
+    }
+
+    /// Whether the text of `kind` can be sent for `dialect`: [`Prepared::Ready`] once it was
+    /// seen equal to the rendered statement, [`Prepared::Unchecked`] before the first one.
+    pub(crate) fn prepared(
+        &self,
+        kind: StaticKind,
+        dialect: crate::error::Dialect,
+    ) -> Prepared<'_> {
+        match self.slot(kind, dialect).0.get() {
+            Some(Some(checked)) => Prepared::Ready(checked),
+            Some(None) => Prepared::Refused,
+            None => Prepared::Unchecked,
+        }
+    }
+
+    /// Compare the text of `kind` with `rendered`, the statement the renderer wrote for the same
+    /// shape, and `binds` with the binds the fast path would send: the text is used from now on
+    /// only when the SQL, the binds and every flag of the statement agree.
+    pub(crate) fn check(
+        &self,
+        kind: StaticKind,
+        dialect: crate::error::Dialect,
+        rendered: &crate::ast::Statement,
+        binds: &[Bind],
+    ) {
+        let (slot, text) = self.slot(kind, dialect);
+        if slot.get().is_some() {
+            return;
+        }
+        let same = rendered.sql.as_str() == text
+            && rendered.binds == binds
+            && rendered.reports.is_empty()
+            && !rendered.skip_cache
+            && !rendered.locked
+            && !rendered.internal
+            && !rendered.asynchronous
+            && !rendered.local;
+        let _ = slot.set(same.then(|| CheckedSql {
+            sql: crate::ast::SqlText::from(text),
+            label: rendered.label,
+        }));
+    }
+}
+
+/// Text of a [`StaticSql`] statement seen equal to the rendered one, shared by every statement
+/// that sends it.
+#[doc(hidden)]
+pub struct CheckedSql {
+    sql: crate::ast::SqlText,
+    label: Option<&'static crate::ast::Label>,
+}
+
+impl CheckedSql {
+    /// The statement with this text and `binds`, as the renderer would have written it.
+    pub(crate) fn statement(&self, binds: Vec<Bind>) -> crate::ast::Statement {
+        crate::ast::Statement {
+            local: false,
+            sql: self.sql.clone(),
+            binds,
+            reports: Vec::new(),
+            skip_cache: false,
+            locked: false,
+            internal: false,
+            label: self.label,
+            asynchronous: false,
+        }
+    }
+}
+
+/// [`StaticSql::prepared`]: whether a statement can be sent from the compile-time text.
+pub(crate) enum Prepared<'a> {
+    /// The text matched the renderer: send it.
+    Ready(&'a CheckedSql),
+    /// Not compared yet: render, then [`StaticSql::check`].
+    Unchecked,
+    /// The text differs from the renderer's for this model: render.
+    Refused,
+}
+
+/// A bind the renderer writes as a bare placeholder (`?`, `$n`) and sends unchanged; the others
+/// (arrays, enums, PostgreSQL types, rows, unencodable values) get a cast or are refused, so a
+/// statement holding one takes the rendered path.
+pub(crate) const fn plain_bind(bind: &Bind) -> bool {
+    !matches!(
+        bind,
+        Bind::Array(..)
+            | Bind::Pg(..)
+            | Bind::Enum(..)
+            | Bind::Unencodable(_)
+            | Bind::Held(_)
+            | Bind::Row(_)
+            | Bind::Null(LogicalType::Array(_) | LogicalType::Enum(_) | LogicalType::Pg(_))
+    )
+}
+
+/// `find` from the compile-time text: `None` when the key is not one plain bind or the text was
+/// refused, so the caller renders.
+fn static_find<M: Keyed>(
+    sql: &StaticSql,
+    key: &M::Key,
+    dialect: crate::error::Dialect,
+) -> Result<Option<crate::ast::Statement>> {
+    let key_bind = normalize_key_bind::<M>(key.to_bind());
+    if !plain_bind(&key_bind) {
+        return Ok(None);
+    }
+    match sql.prepared(StaticKind::Find, dialect) {
+        Prepared::Ready(checked) => Ok(Some(checked.statement(vec![key_bind, Bind::I64(1)]))),
+        Prepared::Refused => Ok(None),
+        Prepared::Unchecked => {
+            let mut ast = Query::<M>::new().into_ast();
+            ast.and_filter(key_filter::<M>(key));
+            ast.limit = Some(1);
+            let statement = crate::render::select(&ast, dialect)?;
+            sql.check(
+                StaticKind::Find,
+                dialect,
+                &statement,
+                &[key_bind, Bind::I64(1)],
+            );
+            Ok(Some(statement))
+        }
+    }
+}
+
 type FindCache = std::sync::RwLock<
     crate::error::fx::FxHashMap<
         (std::any::TypeId, crate::error::Dialect),
@@ -1802,6 +2008,11 @@ fn find_statement<M: Keyed>(
     static CACHE: std::sync::OnceLock<FindCache> = std::sync::OnceLock::new();
     if M::SCOPED || M::STI {
         return Ok(None);
+    }
+    if let Some(sql) = M::__static_sql()
+        && let Some(found) = static_find::<M>(sql, key, dialect)?
+    {
+        return Ok(Some(found));
     }
     // A NULL key component is `IS NULL`, a different shape from the cached `= ?` (D251).
     if let Bind::Row(items) = key.to_bind()
