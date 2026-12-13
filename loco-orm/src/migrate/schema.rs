@@ -313,6 +313,11 @@ pub(super) fn singular(word: &str) -> String {
             return format!("{}{append}", &word[..word.len() - strip]);
         }
     }
+    singular_fallback(word, &lower)
+}
+
+/// The low-priority singular rules of [`singular`], tried after the suffix table (`lower` is `word` lowercased).
+fn singular_fallback(word: &str, lower: &str) -> String {
     // `ies` after a consonant (or `qu`) is `y`; after a vowel it is `ie` (`movies`, handled above)
     if let Some(stem) = lower.strip_suffix("ies")
         && (!stem.ends_with(['a', 'e', 'i', 'o', 'u', 'y']) || stem.ends_with("qu"))
@@ -2562,6 +2567,13 @@ impl TableBuilder {
                 }
             }
         }
+        self.finish_duplicate_columns(&mut def, errors);
+        (def, indexes)
+    }
+
+    /// The duplicate-column pass of [`Self::definition`]: dedupes for `Migration[5.2]` and older, then
+    /// reports every column still defined twice.
+    fn finish_duplicate_columns(&self, def: &mut TableDef, errors: &mut Vec<String>) {
         // `Migration[5.2]` and older do not raise for a column defined twice (`raise_on_duplicate_column`
         // is a no-op there): the later definition replaces the earlier one in its place.
         if self.compat <= Compat::V5_2 {
@@ -2595,7 +2607,6 @@ impl TableBuilder {
                 },
             );
         }
-        (def, indexes)
     }
 
     /// Rails `raise_on_if_exist_options`: a `change_table` block refuses `if_exists` and
@@ -2636,90 +2647,119 @@ impl TableBuilder {
         let table = self.name.as_str();
         let mut ops = Vec::new();
         for item in &self.items {
-            let op = match item {
-                TableItem::RemoveTimestamps(i) => {
-                    let [(created, created_index), (updated, updated_index)] =
-                        self.timestamps[*i].columns(table, errors);
-                    // Rails: `remove_columns table, :updated_at, :created_at`.
-                    ops.push(add_column_op(table, updated, updated_index, false).invert());
-                    add_column_op(table, created, created_index, false).invert()
-                }
-                TableItem::RemoveReference(i) => {
-                    let reference = &self.references[*i];
-                    let (column, index, fk) = reference.finish(errors);
-                    let skip = reference.if_exists;
-                    reference_op(table, column, index, fk, &reference.ref_table, false, skip)
-                }
-                TableItem::Timestamps(i) => {
-                    let [(created, created_index), (updated, updated_index)] =
-                        self.timestamps[*i].columns(table, errors);
-                    ops.push(add_column_op(table, created, created_index, false));
-                    add_column_op(table, updated, updated_index, false)
-                }
-                TableItem::Morph(i) | TableItem::RemoveMorph(i) => {
-                    let (kind, id, index) = self.morphs[*i].finish(errors);
-                    let add = matches!(item, TableItem::Morph(_));
-                    let mut added = vec![
-                        add_column_op(table, kind, None, false),
-                        add_column_op(table, id, None, false),
-                    ];
-                    added.extend(index.map(|index| index_op(index, true)));
-                    if !add {
-                        added = added.iter().rev().map(Op::invert).collect();
-                    }
-                    let last = added.pop();
-                    ops.extend(added);
-                    match last {
-                        Some(op) => op,
-                        None => continue,
-                    }
-                }
-                TableItem::RemoveForeignKey(i) => {
-                    fk_op(self.foreign_keys[*i].finish(errors), false)
-                }
-                TableItem::RemoveCheck(name, sql) => check_op(table, name, sql, false, false, true),
-                TableItem::Unique(i, add, by_name) => unique_op(&self.uniques[*i], *add, *by_name),
-                TableItem::Exclusion(i, add, by_name) => {
-                    exclusion_op(&self.exclusions[*i], *add, *by_name)
-                }
-                TableItem::Column(i) => {
-                    let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index, false)
-                }
-                TableItem::Reference(i) => {
-                    let reference = &self.references[*i];
-                    let (column, index, fk) = reference.finish(errors);
-                    reference_op(
-                        table,
-                        column,
-                        index,
-                        fk,
-                        &reference.ref_table,
-                        true,
-                        reference.if_exists,
-                    )
-                }
-                TableItem::Index(i) => index_op(self.indexes[*i].finish(errors), true),
-                TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
-                TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), true),
-                TableItem::Check(name, sql) => check_op(table, name, sql, true, false, true),
-                TableItem::CheckNotValid(name, sql) => {
-                    check_op(table, name, sql, true, false, false)
-                }
-                TableItem::ValidateCheck(name) => validate_check_op(table, name),
-                TableItem::ValidateConstraint(name) => validate_constraint_op(table, name),
-                TableItem::Remove(name) => remove_column_op(table, name, false),
-                TableItem::Rename(from, to) => rename_column_op(table, from, to),
-                TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
-                TableItem::Change(i) => self.changes[*i].op(errors),
-                TableItem::Null(i) => self.nulls[*i].op(),
-                TableItem::Default(name, from, to) => {
-                    change_default_op(table, name, from.as_ref(), to)
-                }
+            if self.push_compound_ops(item, table, &mut ops, errors) {
+                continue;
+            }
+            let op = match self.constraint_op(item, table, errors) {
+                Some(op) => Some(op),
+                None => self.column_op(item, table, errors),
             };
-            ops.push(op);
+            ops.extend(op);
         }
         ops
+    }
+
+    /// The items of [`Self::change_ops`] that make more than one op (timestamps, morphs, removed
+    /// references): pushes them all onto `ops`; `false` when `item` is not one of them.
+    fn push_compound_ops(
+        &self,
+        item: &TableItem,
+        table: &str,
+        ops: &mut Vec<Op>,
+        errors: &mut Vec<String>,
+    ) -> bool {
+        let op = match item {
+            TableItem::RemoveTimestamps(i) => {
+                let [(created, created_index), (updated, updated_index)] =
+                    self.timestamps[*i].columns(table, errors);
+                // Rails: `remove_columns table, :updated_at, :created_at`.
+                ops.push(add_column_op(table, updated, updated_index, false).invert());
+                add_column_op(table, created, created_index, false).invert()
+            }
+            TableItem::RemoveReference(i) => {
+                let reference = &self.references[*i];
+                let (column, index, fk) = reference.finish(errors);
+                let skip = reference.if_exists;
+                reference_op(table, column, index, fk, &reference.ref_table, false, skip)
+            }
+            TableItem::Timestamps(i) => {
+                let [(created, created_index), (updated, updated_index)] =
+                    self.timestamps[*i].columns(table, errors);
+                ops.push(add_column_op(table, created, created_index, false));
+                add_column_op(table, updated, updated_index, false)
+            }
+            TableItem::Morph(i) | TableItem::RemoveMorph(i) => {
+                let (kind, id, index) = self.morphs[*i].finish(errors);
+                let add = matches!(item, TableItem::Morph(_));
+                let mut added = vec![
+                    add_column_op(table, kind, None, false),
+                    add_column_op(table, id, None, false),
+                ];
+                added.extend(index.map(|index| index_op(index, true)));
+                if !add {
+                    added = added.iter().rev().map(Op::invert).collect();
+                }
+                let last = added.pop();
+                ops.extend(added);
+                match last {
+                    Some(op) => op,
+                    None => return true,
+                }
+            }
+            _ => return false,
+        };
+        ops.push(op);
+        true
+    }
+
+    /// The index, foreign key and constraint items of [`Self::change_ops`]; `None` for any other item.
+    fn constraint_op(&self, item: &TableItem, table: &str, errors: &mut Vec<String>) -> Option<Op> {
+        Some(match item {
+            TableItem::RemoveForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), false),
+            TableItem::RemoveCheck(name, sql) => check_op(table, name, sql, false, false, true),
+            TableItem::Unique(i, add, by_name) => unique_op(&self.uniques[*i], *add, *by_name),
+            TableItem::Exclusion(i, add, by_name) => {
+                exclusion_op(&self.exclusions[*i], *add, *by_name)
+            }
+            TableItem::Index(i) => index_op(self.indexes[*i].finish(errors), true),
+            TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
+            TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), true),
+            TableItem::Check(name, sql) => check_op(table, name, sql, true, false, true),
+            TableItem::CheckNotValid(name, sql) => check_op(table, name, sql, true, false, false),
+            TableItem::ValidateCheck(name) => validate_check_op(table, name),
+            TableItem::ValidateConstraint(name) => validate_constraint_op(table, name),
+            _ => return None,
+        })
+    }
+
+    /// The column, reference and rename items of [`Self::change_ops`]; `None` for any other item.
+    fn column_op(&self, item: &TableItem, table: &str, errors: &mut Vec<String>) -> Option<Op> {
+        Some(match item {
+            TableItem::Column(i) => {
+                let (column, index) = self.columns[*i].finish(table, errors);
+                add_column_op(table, column, index, false)
+            }
+            TableItem::Reference(i) => {
+                let reference = &self.references[*i];
+                let (column, index, fk) = reference.finish(errors);
+                reference_op(
+                    table,
+                    column,
+                    index,
+                    fk,
+                    &reference.ref_table,
+                    true,
+                    reference.if_exists,
+                )
+            }
+            TableItem::Remove(name) => remove_column_op(table, name, false),
+            TableItem::Rename(from, to) => rename_column_op(table, from, to),
+            TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
+            TableItem::Change(i) => self.changes[*i].op(errors),
+            TableItem::Null(i) => self.nulls[*i].op(),
+            TableItem::Default(name, from, to) => change_default_op(table, name, from.as_ref(), to),
+            _ => return None,
+        })
     }
 }
 
@@ -5291,6 +5331,22 @@ pub(super) fn validate_with(
     table_limit: usize,
     errors: &mut Vec<String>,
 ) {
+    if validate_table_step(step, limit, table_limit, errors)
+        || validate_type_step(step, limit, table_limit, errors)
+        || validate_column_step(step, limit, table_limit, errors)
+    {
+        return;
+    }
+    validate_constraint_step(step, limit, errors);
+}
+
+/// The table, index and constraint rename, schema and extension steps of [`validate_with`]; `false` for any other step.
+fn validate_table_step(
+    step: &DdlOp,
+    limit: usize,
+    table_limit: usize,
+    errors: &mut Vec<String>,
+) -> bool {
     let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
     let check_name =
         |name: &str, errors: &mut Vec<String>| check_table_name(name, table_limit, errors);
@@ -5328,6 +5384,22 @@ pub(super) fn validate_with(
                 );
             }
         }
+        _ => return false,
+    }
+    true
+}
+
+/// The schema, enum, type, view and table rename/drop steps of [`validate_with`]; `false` for any other step.
+fn validate_type_step(
+    step: &DdlOp,
+    limit: usize,
+    table_limit: usize,
+    errors: &mut Vec<String>,
+) -> bool {
+    let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
+    let check_name =
+        |name: &str, errors: &mut Vec<String>| check_table_name(name, table_limit, errors);
+    match step {
         DdlOp::RenameSchema { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
@@ -5358,6 +5430,22 @@ pub(super) fn validate_with(
             check_name(from, errors);
             check_name(to, errors);
         }
+        _ => return false,
+    }
+    true
+}
+
+/// The column and index steps of [`validate_with`]; `false` for any other step.
+fn validate_column_step(
+    step: &DdlOp,
+    limit: usize,
+    table_limit: usize,
+    errors: &mut Vec<String>,
+) -> bool {
+    let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
+    let check_name =
+        |name: &str, errors: &mut Vec<String>| check_table_name(name, table_limit, errors);
+    match step {
         DdlOp::AddColumn { table, column, .. } | DdlOp::ChangeColumn { table, column, .. } => {
             check_name(table, errors);
             check_ident(&column.name, errors);
@@ -5384,6 +5472,15 @@ pub(super) fn validate_with(
                 errors.push(format!("index {}: no columns", index.name));
             }
         }
+        _ => return false,
+    }
+    true
+}
+
+/// The foreign key, constraint, comment and bulk steps of [`validate_with`] (the rest of them).
+fn validate_constraint_step(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
+    let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
+    match step {
         DdlOp::AddForeignKey(fk) | DdlOp::RemoveForeignKey(fk) => {
             check_ident(&fk.name, errors);
             check_ident(&fk.table, errors);
@@ -5430,6 +5527,6 @@ pub(super) fn validate_with(
                 validate(op, limit, errors);
             }
         }
-        DdlOp::Execute(_) | DdlOp::Data { .. } => {}
+        _ => {}
     }
 }

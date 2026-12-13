@@ -875,42 +875,46 @@ impl DatabaseTasks {
         let applied = match target {
             Some(target) if target < current => {
                 // The highest migration at or below the target stays applied.
-                let keep = runnable
-                    .list()
-                    .into_iter()
-                    .map(|m| m.0)
-                    .filter(|v| *v <= target)
-                    .max()
-                    .unwrap_or(0);
+                let keep = Self::highest_at_or_below(&runnable, target).unwrap_or(0);
                 migrator.down_to(keep).await?
             }
-            Some(target) => match runnable
-                .list()
-                .into_iter()
-                .map(|m| m.0)
-                .filter(|v| *v <= target)
-                .max()
-            {
+            Some(target) => match Self::highest_at_or_below(&runnable, target) {
                 Some(upto) => migrator.up_to(upto).await?,
                 None => Vec::new(),
             },
             None => migrator.up().await?,
         };
-        let mut lines = migrator.take_messages();
-        if options.verbose
-            && applied.is_empty()
-            && let Some(scope) = scope
-        {
-            lines.push(format!("No migrations ran. (using {scope} scope)"));
-        }
-        let output = if lines.is_empty() {
-            String::new()
-        } else {
-            format!("{}\n", lines.join("\n"))
-        };
+        let output = Self::migrate_output(
+            migrator.take_messages(),
+            options.verbose && applied.is_empty(),
+            scope,
+        );
         // Rails: `ActiveRecord::Base.schema_cache.clear!` after the migrations ran.
         db.clear_schema_cache();
         Ok(MigrateOutcome { applied, output })
+    }
+
+    /// The highest migration version of `runnable` at or below `target`.
+    fn highest_at_or_below(runnable: &Migrations, target: i64) -> Option<i64> {
+        runnable
+            .list()
+            .into_iter()
+            .map(|m| m.0)
+            .filter(|v| *v <= target)
+            .max()
+    }
+
+    /// The `migrate` output: the progress lines, plus the scope note when a verbose
+    /// scoped run applied nothing.
+    fn migrate_output(mut lines: Vec<String>, note_scope: bool, scope: Option<&str>) -> String {
+        if note_scope && let Some(scope) = scope {
+            lines.push(format!("No migrations ran. (using {scope} scope)"));
+        }
+        if lines.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n", lines.join("\n"))
+        }
     }
 
     /// Rails `migrate_status`: the table `db:migrate:status` prints.

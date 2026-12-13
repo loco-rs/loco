@@ -801,13 +801,7 @@ impl SelectAll {
             .map(|row| row.column_type_names())
             .unwrap_or_default();
         if db.dialect() == crate::error::Dialect::Postgres {
-            for name in &declared {
-                let name = name.to_ascii_lowercase();
-                if unrecognized_type(&name) && crate::driver::warnings::first_reload_of_type(&name)
-                {
-                    reload_type_map(db).await?;
-                }
-            }
+            reload_unrecognized_types(db, &declared).await?;
         }
         let columns = match rows.first() {
             Some(row) => row.column_names(),
@@ -816,43 +810,7 @@ impl SelectAll {
         };
         let rows = rows
             .iter()
-            .map(|row| {
-                (0..row.len())
-                    .map(|i| {
-                        // By the storage class the value holds: SQLite reads text as 0
-                        // through an integer getter when the column's declared type is unknown.
-                        if let Ok(key) = row.get_key(i) {
-                            match key {
-                                None => return Cast::Null,
-                                Some(Bind::I64(v)) => return Cast::Int(v),
-                                Some(Bind::F64(v)) => return Cast::Float(v),
-                                Some(Bind::Text(v)) => return Cast::Text(v),
-                                Some(Bind::Json(v)) => return Cast::Text(v.to_string()),
-                                Some(_) => {}
-                            }
-                        }
-                        if let Ok(v) = row.get_i64(i) {
-                            v.map_or(Cast::Null, Cast::Int)
-                        } else if let Ok(v) = row.get_f64(i) {
-                            v.map_or(Cast::Null, Cast::Float)
-                        } else if let Ok(v) = row.get_string(i) {
-                            v.map_or(Cast::Null, Cast::Text)
-                        } else if let Ok(Some(v)) = row.get_date(i) {
-                            // A date, time or timestamp column the server does not send as
-                            // text: its ISO text (Rails with `decode_dates` off).
-                            Cast::Text(v.to_string())
-                        } else if let Ok(Some(v)) = row.get_naive_datetime(i) {
-                            Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
-                        } else if let Ok(Some(v)) = row.get_time(i) {
-                            Cast::Text(v.format("%H:%M:%S%.f").to_string())
-                        } else if let Ok(Some(v)) = row.get_json(i) {
-                            Cast::Text(v.to_string())
-                        } else {
-                            Cast::Null
-                        }
-                    })
-                    .collect()
-            })
+            .map(|row| (0..row.len()).map(|i| cast_value(row, i)).collect())
             .collect();
         Ok(ResultSet {
             columns,
@@ -861,6 +819,60 @@ impl SelectAll {
             declared,
             affected_rows: None,
         })
+    }
+}
+
+/// The PostgreSQL step of [`SelectAll::run`]: the type map reloaded once per declared type it
+/// does not know.
+async fn reload_unrecognized_types<E: Executor>(db: &E, declared: &[String]) -> Result<()> {
+    for name in declared {
+        let name = name.to_ascii_lowercase();
+        if unrecognized_type(&name) && crate::driver::warnings::first_reload_of_type(&name) {
+            reload_type_map(db).await?;
+        }
+    }
+    Ok(())
+}
+
+/// The value at `i` of a row [`SelectAll::run`] read, as integer, then float, then text.
+fn cast_value(row: &Row, i: usize) -> Cast {
+    // By the storage class the value holds: SQLite reads text as 0
+    // through an integer getter when the column's declared type is unknown.
+    if let Ok(key) = row.get_key(i) {
+        match key {
+            None => return Cast::Null,
+            Some(Bind::I64(v)) => return Cast::Int(v),
+            Some(Bind::F64(v)) => return Cast::Float(v),
+            Some(Bind::Text(v)) => return Cast::Text(v),
+            Some(Bind::Json(v)) => return Cast::Text(v.to_string()),
+            Some(_) => {}
+        }
+    }
+    if let Ok(v) = row.get_i64(i) {
+        v.map_or(Cast::Null, Cast::Int)
+    } else if let Ok(v) = row.get_f64(i) {
+        v.map_or(Cast::Null, Cast::Float)
+    } else if let Ok(v) = row.get_string(i) {
+        v.map_or(Cast::Null, Cast::Text)
+    } else {
+        cast_temporal(row, i)
+    }
+}
+
+/// The tail of [`cast_value`]: a date, time, timestamp or JSON value, else NULL.
+fn cast_temporal(row: &Row, i: usize) -> Cast {
+    if let Ok(Some(v)) = row.get_date(i) {
+        // A date, time or timestamp column the server does not send as
+        // text: its ISO text (Rails with `decode_dates` off).
+        Cast::Text(v.to_string())
+    } else if let Ok(Some(v)) = row.get_naive_datetime(i) {
+        Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
+    } else if let Ok(Some(v)) = row.get_time(i) {
+        Cast::Text(v.format("%H:%M:%S%.f").to_string())
+    } else if let Ok(Some(v)) = row.get_json(i) {
+        Cast::Text(v.to_string())
+    } else {
+        Cast::Null
     }
 }
 
@@ -1140,25 +1152,46 @@ impl RawInsert {
         if let Some(id) = self.id_value {
             return Ok(Some(id));
         }
-        let Some((table, pk)) = self.sequence else {
-            return Ok(None);
-        };
-        let read = if db.dialect() == crate::error::Dialect::Postgres {
-            statement(
-                "SELECT currval(pg_get_serial_sequence($1, $2))".into(),
-                vec![Bind::Text(table), Bind::Text(pk)],
-            )
-        } else {
-            statement("SELECT last_insert_rowid()".into(), Vec::new())
-        };
-        match db.__fetch(read).await {
-            Ok(rows) => Ok(match rows.first() {
-                Some(row) => row.get_i64(0)?,
-                None => None,
-            }),
-            Err(Error::Database(_)) => Ok(None),
-            Err(e) => Err(e),
-        }
+        read_back(db, self.name, self.sequence).await
+    }
+}
+
+/// The tail of [`RawInsert::run_here`] for an insert with no `RETURNING` and no given id: the
+/// new id read back from the connection's own counter for `sequence` (`(table, key column)`).
+async fn read_back<E: Primary>(
+    db: &E,
+    name: Option<&'static str>,
+    sequence: Option<(String, String)>,
+) -> Result<Option<i64>> {
+    let statement = |sql: String, binds: Vec<Bind>| Statement {
+        locked: false,
+        local: false,
+        reports: Vec::new(),
+        skip_cache: false,
+        asynchronous: false,
+        internal: false,
+        label: raw_label(name),
+        sql: sql.into(),
+        binds,
+    };
+    let Some((table, pk)) = sequence else {
+        return Ok(None);
+    };
+    let read = if db.dialect() == crate::error::Dialect::Postgres {
+        statement(
+            "SELECT currval(pg_get_serial_sequence($1, $2))".into(),
+            vec![Bind::Text(table), Bind::Text(pk)],
+        )
+    } else {
+        statement("SELECT last_insert_rowid()".into(), Vec::new())
+    };
+    match db.__fetch(read).await {
+        Ok(rows) => Ok(match rows.first() {
+            Some(row) => row.get_i64(0)?,
+            None => None,
+        }),
+        Err(Error::Database(_)) => Ok(None),
+        Err(e) => Err(e),
     }
 }
 
@@ -1693,6 +1726,29 @@ impl RawSelect {
     #[must_use]
     pub fn to_sql_for(&self, dialect: crate::error::Dialect) -> String {
         let mut sql = "SELECT".to_owned();
+        self.push_select_from(&mut sql);
+        if !self.wheres.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&self.wheres.join(" AND "));
+        }
+        if !self.groups.is_empty() {
+            sql.push_str(" GROUP BY ");
+            sql.push_str(&self.groups.join(", "));
+        }
+        if !self.havings.is_empty() {
+            sql.push_str(" HAVING ");
+            sql.push_str(&self.havings.join(" AND "));
+        }
+        if !self.orders.is_empty() {
+            sql.push_str(" ORDER BY ");
+            sql.push_str(&self.orders.join(", "));
+        }
+        self.push_limit_lock(&mut sql, dialect);
+        sql
+    }
+
+    /// The `/* comment */`, `DISTINCT`, projections and `FROM` of [`Self::to_sql_for`].
+    fn push_select_from(&self, sql: &mut String) {
         if let Some(comment) = &self.comment {
             let _ = write!(sql, " /* {comment} */");
         }
@@ -1714,22 +1770,10 @@ impl RawSelect {
             sql.push_str(" FROM ");
             sql.push_str(&sources.join(" "));
         }
-        if !self.wheres.is_empty() {
-            sql.push_str(" WHERE ");
-            sql.push_str(&self.wheres.join(" AND "));
-        }
-        if !self.groups.is_empty() {
-            sql.push_str(" GROUP BY ");
-            sql.push_str(&self.groups.join(", "));
-        }
-        if !self.havings.is_empty() {
-            sql.push_str(" HAVING ");
-            sql.push_str(&self.havings.join(" AND "));
-        }
-        if !self.orders.is_empty() {
-            sql.push_str(" ORDER BY ");
-            sql.push_str(&self.orders.join(", "));
-        }
+    }
+
+    /// The `LIMIT`, `OFFSET` and `FOR UPDATE` of [`Self::to_sql_for`].
+    fn push_limit_lock(&self, sql: &mut String, dialect: crate::error::Dialect) {
         if let Some(n) = self.limit {
             let _ = write!(sql, " LIMIT {n}");
         } else if self.offset.is_some() && dialect == crate::error::Dialect::Sqlite {
@@ -1741,7 +1785,6 @@ impl RawSelect {
         if self.lock && dialect == crate::error::Dialect::Postgres {
             sql.push_str(" FOR UPDATE");
         }
-        sql
     }
 }
 
@@ -1821,6 +1864,161 @@ enum Piece {
     /// A list whose items are values or bound fragments of their own (Rails
     /// `Arel.sql("?", [1, 2, Arel.sql("?", 3)])`), each fragment already expanded.
     Items(Vec<(String, Vec<Bind>)>),
+}
+
+/// One piece of [`RawCond::expand`] written in place: `?` for each value, `NULL` for an empty list.
+fn put_piece(out: &mut String, binds: &mut Vec<Bind>, piece: Piece, list_sep: &str) {
+    match piece {
+        Piece::One(bind) => {
+            out.push('?');
+            binds.push(bind);
+        }
+        Piece::List(list) if list.is_empty() => out.push_str("NULL"),
+        Piece::Items(items) if items.is_empty() => out.push_str("NULL"),
+        Piece::Sql(sql) => out.push_str(&sql),
+        Piece::Items(items) => {
+            for (n, (text, item_binds)) in items.into_iter().enumerate() {
+                if n > 0 {
+                    out.push_str(list_sep);
+                }
+                out.push_str(&text);
+                binds.extend(item_binds);
+            }
+        }
+        Piece::List(list) => {
+            for (n, bind) in list.into_iter().enumerate() {
+                if n > 0 {
+                    out.push_str(list_sep);
+                }
+                out.push('?');
+                binds.push(bind);
+            }
+        }
+    }
+}
+
+/// The `:name` at `chars[i]` of [`RawCond::expand`]: its value written in place, else the name
+/// as written; the index after the name.
+fn put_named(
+    chars: &[char],
+    i: usize,
+    named: &[(String, Piece)],
+    out: &mut String,
+    binds: &mut Vec<Bind>,
+    list_sep: &str,
+) -> usize {
+    let start = i + 1;
+    let mut end = start;
+    while chars
+        .get(end)
+        .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
+    {
+        end += 1;
+    }
+    let name: String = chars[start..end].iter().collect();
+    match named.iter().find(|(n, _)| *n == name) {
+        Some((_, piece)) => put_piece(out, binds, piece.clone(), list_sep),
+        None => {
+            out.push(':');
+            out.push_str(&name);
+        }
+    }
+    end
+}
+
+/// The values [`RawCond::expand`] had no `?` for, kept in order.
+fn keep_leftover(binds: &mut Vec<Bind>, positional: std::vec::IntoIter<Piece>) {
+    for piece in positional {
+        match piece {
+            Piece::One(bind) => binds.push(bind),
+            Piece::List(list) => binds.extend(list),
+            Piece::Sql(_) => binds.push(Bind::Null(crate::types::LogicalType::Text)),
+            Piece::Items(items) => binds.extend(items.into_iter().flat_map(|(_, b)| b)),
+        }
+    }
+}
+
+/// One value of [`RawCond::bound`] as a literal in the dialect's quoting (a list joined with `,`,
+/// an empty one `NULL`).
+fn quote_piece(piece: &Piece, dialect: crate::error::Dialect) -> crate::error::Result<String> {
+    match piece {
+        Piece::One(bind) => {
+            crate::render::sanitize_fragment("?", std::slice::from_ref(bind), dialect)
+        }
+        Piece::Sql(sql) => Ok(sql.clone()),
+        Piece::List(list) if list.is_empty() => Ok("NULL".into()),
+        Piece::Items(items) if items.is_empty() => Ok("NULL".into()),
+        Piece::Items(items) => items
+            .iter()
+            .map(|(text, b)| crate::render::sanitize_fragment(text, b, dialect))
+            .collect::<crate::error::Result<Vec<_>>>()
+            .map(|v| v.join(",")),
+        Piece::List(list) => list
+            .iter()
+            .map(|b| crate::render::sanitize_fragment("?", std::slice::from_ref(b), dialect))
+            .collect::<crate::error::Result<Vec<_>>>()
+            .map(|v| v.join(",")),
+    }
+}
+
+/// [`RawCond::bound`] by position: every `?` of `text` takes the next of `pieces`, whose count
+/// must match.
+fn bound_positional(
+    text: &str,
+    pieces: &[Piece],
+    dialect: crate::error::Dialect,
+) -> crate::error::Result<String> {
+    let mut out = String::with_capacity(text.len());
+    let wanted = text.matches('?').count();
+    if wanted != pieces.len() {
+        return Err(crate::error::Error::Configuration(format!(
+            "wrong number of bind variables ({} for {wanted}) in: {text}",
+            pieces.len()
+        )));
+    }
+    let mut pieces = pieces.iter();
+    for c in text.chars() {
+        // The count was checked: every `?` has its value.
+        match (c, c == '?' && pieces.len() > 0) {
+            ('?', true) => {
+                if let Some(piece) = pieces.next() {
+                    out.push_str(&quote_piece(piece, dialect)?);
+                }
+            }
+            (c, _) => out.push(c),
+        }
+    }
+    Ok(out)
+}
+
+/// The `:name` at `chars[i]` of [`RawCond::bound`]: its value as a literal, or the "missing
+/// value" error; the index after the name.
+fn bound_named(
+    chars: &[char],
+    i: usize,
+    named: &[(String, Piece)],
+    text: &str,
+    dialect: crate::error::Dialect,
+    out: &mut String,
+) -> crate::error::Result<usize> {
+    let start = i + 1;
+    let mut end = start;
+    while chars
+        .get(end)
+        .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
+    {
+        end += 1;
+    }
+    let name: String = chars[start..end].iter().collect();
+    let piece = named
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, p)| p)
+        .ok_or_else(|| {
+            crate::error::Error::Configuration(format!("missing value for :{name} in {text}"))
+        })?;
+    out.push_str(&quote_piece(piece, dialect)?);
+    Ok(end)
 }
 
 /// One item of [`RawCond::bind_items`]: a value, or a raw condition with its own binds.
@@ -1975,32 +2173,8 @@ impl RawCond {
         let chars: Vec<char> = text.chars().collect();
         let mut i = 0;
         let mut quote: Option<char> = None;
-        let put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| match piece {
-            Piece::One(bind) => {
-                out.push('?');
-                binds.push(bind);
-            }
-            Piece::List(list) if list.is_empty() => out.push_str("NULL"),
-            Piece::Items(items) if items.is_empty() => out.push_str("NULL"),
-            Piece::Sql(sql) => out.push_str(&sql),
-            Piece::Items(items) => {
-                for (n, (text, item_binds)) in items.into_iter().enumerate() {
-                    if n > 0 {
-                        out.push_str(list_sep);
-                    }
-                    out.push_str(&text);
-                    binds.extend(item_binds);
-                }
-            }
-            Piece::List(list) => {
-                for (n, bind) in list.into_iter().enumerate() {
-                    if n > 0 {
-                        out.push_str(list_sep);
-                    }
-                    out.push('?');
-                    binds.push(bind);
-                }
-            }
+        let put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| {
+            put_piece(out, binds, piece, list_sep);
         };
         while i < chars.len() {
             let c = chars[i];
@@ -2030,23 +2204,7 @@ impl RawCond {
                     .get(i + 1)
                     .is_some_and(|n| n.is_ascii_alphabetic() || *n == '_') =>
                 {
-                    let start = i + 1;
-                    let mut end = start;
-                    while chars
-                        .get(end)
-                        .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
-                    {
-                        end += 1;
-                    }
-                    let name: String = chars[start..end].iter().collect();
-                    match named.iter().find(|(n, _)| *n == name) {
-                        Some((_, piece)) => put(&mut out, &mut binds, piece.clone()),
-                        None => {
-                            out.push(':');
-                            out.push_str(&name);
-                        }
-                    }
-                    i = end;
+                    i = put_named(&chars, i, &named, &mut out, &mut binds, list_sep);
                     continue;
                 }
                 _ => out.push(c),
@@ -2055,14 +2213,7 @@ impl RawCond {
         }
         // Values left over (Rails' `where("id=?", 2, 3, 4)`): kept, so the renderer reports
         // "too many binds" (Rails' `PreparedStatementInvalid`) instead of dropping them.
-        for piece in positional {
-            match piece {
-                Piece::One(bind) => binds.push(bind),
-                Piece::List(list) => binds.extend(list),
-                Piece::Sql(_) => binds.push(Bind::Null(crate::types::LogicalType::Text)),
-                Piece::Items(items) => binds.extend(items.into_iter().flat_map(|(_, b)| b)),
-            }
-        }
+        keep_leftover(&mut binds, positional);
         (out, binds)
     }
 
@@ -2101,52 +2252,11 @@ impl RawCond {
     /// # Errors
     /// `Error::Configuration` (Rails' `PreparedStatementInvalid`) as above.
     pub fn bound(self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
-        let quote = |piece: &Piece| -> crate::error::Result<String> {
-            match piece {
-                Piece::One(bind) => {
-                    crate::render::sanitize_fragment("?", std::slice::from_ref(bind), dialect)
-                }
-                Piece::Sql(sql) => Ok(sql.clone()),
-                Piece::List(list) if list.is_empty() => Ok("NULL".into()),
-                Piece::Items(items) if items.is_empty() => Ok("NULL".into()),
-                Piece::Items(items) => items
-                    .iter()
-                    .map(|(text, b)| crate::render::sanitize_fragment(text, b, dialect))
-                    .collect::<crate::error::Result<Vec<_>>>()
-                    .map(|v| v.join(",")),
-                Piece::List(list) => list
-                    .iter()
-                    .map(|b| {
-                        crate::render::sanitize_fragment("?", std::slice::from_ref(b), dialect)
-                    })
-                    .collect::<crate::error::Result<Vec<_>>>()
-                    .map(|v| v.join(",")),
-            }
-        };
         let text = &self.text;
-        let mut out = String::with_capacity(text.len());
         if self.named.is_empty() {
-            let wanted = text.matches('?').count();
-            if wanted != self.pieces.len() {
-                return Err(crate::error::Error::Configuration(format!(
-                    "wrong number of bind variables ({} for {wanted}) in: {text}",
-                    self.pieces.len()
-                )));
-            }
-            let mut pieces = self.pieces.iter();
-            for c in text.chars() {
-                // The count was checked: every `?` has its value.
-                match (c, c == '?' && pieces.len() > 0) {
-                    ('?', true) => {
-                        if let Some(piece) = pieces.next() {
-                            out.push_str(&quote(piece)?);
-                        }
-                    }
-                    (c, _) => out.push(c),
-                }
-            }
-            return Ok(out);
+            return bound_positional(text, &self.pieces, dialect);
         }
+        let mut out = String::with_capacity(text.len());
         let chars: Vec<char> = text.chars().collect();
         let mut i = 0;
         while i < chars.len() {
@@ -2172,27 +2282,7 @@ impl RawCond {
                 continue;
             }
             if starts_name(i) {
-                let start = i + 1;
-                let mut end = start;
-                while chars
-                    .get(end)
-                    .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
-                {
-                    end += 1;
-                }
-                let name: String = chars[start..end].iter().collect();
-                let piece = self
-                    .named
-                    .iter()
-                    .find(|(n, _)| *n == name)
-                    .map(|(_, p)| p)
-                    .ok_or_else(|| {
-                        crate::error::Error::Configuration(format!(
-                            "missing value for :{name} in {text}"
-                        ))
-                    })?;
-                out.push_str(&quote(piece)?);
-                i = end;
+                i = bound_named(&chars, i, &self.named, text, dialect, &mut out)?;
                 continue;
             }
             out.push(c);

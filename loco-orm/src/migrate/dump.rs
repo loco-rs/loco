@@ -433,57 +433,16 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
     let digits = params(text).and_then(|p| p.trim().parse::<u32>().ok());
     // `timestamp(3) with time zone` carries the precision before the zone words.
     let zone = text.contains("with time zone");
+    if let Some(ty) = pg_numeric_type(base, text) {
+        return ty;
+    }
+    if let Some(ty) = pg_textual_type(base, digits) {
+        return ty;
+    }
+    if let Some(kind) = pg_value_kind(base, text) {
+        return DumpType::Pg(kind);
+    }
     match base {
-        "boolean" => DumpType::Boolean,
-        "smallint" => DumpType::SmallInt,
-        "integer" => DumpType::Integer(None),
-        "bigint" => DumpType::BigInt,
-        "real" => DumpType::Real,
-        "double precision" => DumpType::Float,
-        "numeric" => DumpType::Decimal(params(text).and_then(|p| {
-            let mut it = p.split(',');
-            let precision = it.next()?.trim().parse().ok()?;
-            let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok())?;
-            Some((precision, scale))
-        })),
-        "character varying" => DumpType::Varchar(digits),
-        "character" => DumpType::Char(digits.unwrap_or(1)),
-        "text" => DumpType::Text,
-        "bytea" => DumpType::Binary,
-        "date" => DumpType::Date,
-        "uuid" => DumpType::Uuid,
-        "json" => DumpType::Json,
-        "jsonb" => DumpType::Jsonb,
-        "point" => DumpType::Pg("point"),
-        "line" => DumpType::Pg("line"),
-        "lseg" => DumpType::Pg("lseg"),
-        "box" => DumpType::Pg("box_"),
-        "path" => DumpType::Pg("path"),
-        "polygon" => DumpType::Pg("polygon"),
-        "circle" => DumpType::Pg("circle"),
-        "money" => DumpType::Pg("money"),
-        "interval" if params(text).is_none() => DumpType::Pg("interval"),
-        "inet" => DumpType::Pg("inet"),
-        "cidr" => DumpType::Pg("cidr"),
-        "macaddr" => DumpType::Pg("macaddr"),
-        "int4range" => DumpType::Pg("int4range"),
-        "int8range" => DumpType::Pg("int8range"),
-        "numrange" => DumpType::Pg("numrange"),
-        "daterange" => DumpType::Pg("daterange"),
-        "tsrange" => DumpType::Pg("tsrange"),
-        "tstzrange" => DumpType::Pg("tstzrange"),
-        "int4multirange" => DumpType::Pg("int4multirange"),
-        "int8multirange" => DumpType::Pg("int8multirange"),
-        "nummultirange" => DumpType::Pg("nummultirange"),
-        "datemultirange" => DumpType::Pg("datemultirange"),
-        "tsmultirange" => DumpType::Pg("tsmultirange"),
-        "tstzmultirange" => DumpType::Pg("tstzmultirange"),
-        "hstore" => DumpType::Pg("hstore"),
-        "xml" => DumpType::Pg("xml"),
-        "tsvector" => DumpType::Pg("tsvector"),
-        "oid" => DumpType::Pg("oid"),
-        "citext" => DumpType::Pg("citext"),
-        "ltree" => DumpType::Pg("ltree"),
         "bit" => DumpType::Bits(false, digits),
         "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
@@ -501,6 +460,85 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         _ => DumpType::Other(text.to_owned()),
     }
 }
+
+/// The boolean and numeric PostgreSQL types by base name; `None` for every other name.
+fn pg_numeric_type(base: &str, text: &str) -> Option<DumpType> {
+    Some(match base {
+        "boolean" => DumpType::Boolean,
+        "smallint" => DumpType::SmallInt,
+        "integer" => DumpType::Integer(None),
+        "bigint" => DumpType::BigInt,
+        "real" => DumpType::Real,
+        "double precision" => DumpType::Float,
+        "numeric" => DumpType::Decimal(params(text).and_then(|p| {
+            let mut it = p.split(',');
+            let precision = it.next()?.trim().parse().ok()?;
+            let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok())?;
+            Some((precision, scale))
+        })),
+        _ => return None,
+    })
+}
+
+/// The string, binary, date, uuid and JSON PostgreSQL types by base name; `None` for every other name.
+fn pg_textual_type(base: &str, digits: Option<u32>) -> Option<DumpType> {
+    Some(match base {
+        "character varying" => DumpType::Varchar(digits),
+        "character" => DumpType::Char(digits.unwrap_or(1)),
+        "text" => DumpType::Text,
+        "bytea" => DumpType::Binary,
+        "date" => DumpType::Date,
+        "uuid" => DumpType::Uuid,
+        "json" => DumpType::Json,
+        "jsonb" => DumpType::Jsonb,
+        _ => return None,
+    })
+}
+
+/// The DSL column of a PostgreSQL value type (`point`, `inet`, ranges) by base name.
+fn pg_value_kind(base: &str, text: &str) -> Option<&'static str> {
+    if base == "interval" && params(text).is_none() {
+        return Some("interval");
+    }
+    PG_VALUE_TYPES
+        .iter()
+        .find(|(name, _)| *name == base)
+        .map(|(_, kind)| *kind)
+}
+
+/// PostgreSQL value types with their own DSL column, by base name (`interval` only without a
+/// precision, so it is matched on its own).
+const PG_VALUE_TYPES: &[(&str, &str)] = &[
+    ("point", "point"),
+    ("line", "line"),
+    ("lseg", "lseg"),
+    ("box", "box_"),
+    ("path", "path"),
+    ("polygon", "polygon"),
+    ("circle", "circle"),
+    ("money", "money"),
+    ("inet", "inet"),
+    ("cidr", "cidr"),
+    ("macaddr", "macaddr"),
+    ("int4range", "int4range"),
+    ("int8range", "int8range"),
+    ("numrange", "numrange"),
+    ("daterange", "daterange"),
+    ("tsrange", "tsrange"),
+    ("tstzrange", "tstzrange"),
+    ("int4multirange", "int4multirange"),
+    ("int8multirange", "int8multirange"),
+    ("nummultirange", "nummultirange"),
+    ("datemultirange", "datemultirange"),
+    ("tsmultirange", "tsmultirange"),
+    ("tstzmultirange", "tstzmultirange"),
+    ("hstore", "hstore"),
+    ("xml", "xml"),
+    ("tsvector", "tsvector"),
+    ("oid", "oid"),
+    ("citext", "citext"),
+    ("ltree", "ltree"),
+];
 
 fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
     let mut text = raw.trim();
@@ -560,7 +598,36 @@ pub fn range_schema_literal<T: crate::pg_value::RangeBound>(
 /// `1...10`, `nil..10`, `-Float::INFINITY..Float::INFINITY`), or `None` when the text is a
 /// shape the DSL has no literal for (the default then stays `default_sql`).
 fn range_literal(kind: &str, body: &str) -> Option<String> {
-    let elem = match kind {
+    let elem = range_elem(kind)?;
+    let body = body.trim();
+    if body == "empty" {
+        return Some(format!("loco_orm::pg::PgRange::<{elem}>::empty()"));
+    }
+    let (lower_inc, upper_inc) = range_inclusivity(body)?;
+    let inner = body.get(1..body.len() - 1)?;
+    let (lo, hi) = split_bounds(inner)?;
+    // `numrange` takes infinite bounds too (PostgreSQL 14+; `Infinitable<Decimal>`).
+    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange" | "numrange");
+    let wrap = temporal
+        && [&lo, &hi]
+            .iter()
+            .any(|b| b.as_deref().is_some_and(is_infinite));
+    let (lo, hi) = (
+        range_bound(kind, lo.as_deref(), wrap)?,
+        range_bound(kind, hi.as_deref(), wrap)?,
+    );
+    let elem = if wrap {
+        format!("loco_orm::pg::Infinitable<{elem}>")
+    } else {
+        elem.to_owned()
+    };
+    let range = format!("loco_orm::pg::PgRange::<{elem}>");
+    Some(range_expr(&range, &lo, &hi, lower_inc, upper_inc))
+}
+
+/// The Rust element type of a range kind's literal; `None` for a kind the DSL has no literal for.
+fn range_elem(kind: &str) -> Option<&'static str> {
+    Some(match kind {
         "int4range" => "i32",
         "int8range" => "i64",
         "numrange" => "loco_orm::Decimal",
@@ -568,11 +635,11 @@ fn range_literal(kind: &str, body: &str) -> Option<String> {
         "tsrange" => "loco_orm::NaiveDateTime",
         "tstzrange" => "loco_orm::Timestamp",
         _ => return None,
-    };
-    let body = body.trim();
-    if body == "empty" {
-        return Some(format!("loco_orm::pg::PgRange::<{elem}>::empty()"));
-    }
+    })
+}
+
+/// Whether a range text's lower and upper bounds are inclusive (`[`/`]`) or exclusive (`(`/`)`).
+fn range_inclusivity(body: &str) -> Option<(bool, bool)> {
     let lower_inc = match body.chars().next()? {
         '[' => true,
         '(' => false,
@@ -583,40 +650,44 @@ fn range_literal(kind: &str, body: &str) -> Option<String> {
         ')' => false,
         _ => return None,
     };
-    let inner = body.get(1..body.len() - 1)?;
-    let (lo, hi) = split_bounds(inner)?;
-    // `numrange` takes infinite bounds too (PostgreSQL 14+; `Infinitable<Decimal>`).
-    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange" | "numrange");
-    let infinite = |t: &str| matches!(t, "infinity" | "-infinity");
-    let wrap = temporal
-        && [&lo, &hi]
-            .iter()
-            .any(|b| b.as_deref().is_some_and(infinite));
-    let bound = |text: &Option<String>| -> Option<Option<String>> {
-        let Some(text) = text else { return Some(None) };
-        if wrap && infinite(text) {
-            let v = if text == "infinity" {
-                "Infinity"
-            } else {
-                "NegInfinity"
-            };
-            return Some(Some(format!("loco_orm::pg::Infinitable::{v}")));
-        }
-        let value = bound_value(kind, text)?;
-        Some(Some(if wrap {
-            format!("loco_orm::pg::Infinitable::Finite({value})")
+    Some((lower_inc, upper_inc))
+}
+
+/// `infinity` or `-infinity`.
+fn is_infinite(t: &str) -> bool {
+    matches!(t, "infinity" | "-infinity")
+}
+
+/// One bound as a Rust expression (`Some(None)` when unbounded), wrapped in `Infinitable` when
+/// `wrap`; `None` for a bound the DSL cannot spell.
+fn range_bound(kind: &str, text: Option<&str>, wrap: bool) -> Option<Option<String>> {
+    let Some(text) = text else { return Some(None) };
+    if wrap && is_infinite(text) {
+        let v = if text == "infinity" {
+            "Infinity"
         } else {
-            value
-        }))
-    };
-    let (lo, hi) = (bound(&lo)?, bound(&hi)?);
-    let elem = if wrap {
-        format!("loco_orm::pg::Infinitable<{elem}>")
+            "NegInfinity"
+        };
+        return Some(Some(format!("loco_orm::pg::Infinitable::{v}")));
+    }
+    let value = bound_value(kind, text)?;
+    Some(Some(if wrap {
+        format!("loco_orm::pg::Infinitable::Finite({value})")
     } else {
-        elem.to_owned()
-    };
-    let range = format!("loco_orm::pg::PgRange::<{elem}>");
-    Some(match (&lo, &hi, lower_inc, upper_inc) {
+        value
+    }))
+}
+
+/// The `PgRange` constructor call for the bounds: a Rust range when one spells it, `new` with
+/// explicit `Bound`s otherwise.
+fn range_expr(
+    range: &str,
+    lo: &Option<String>,
+    hi: &Option<String>,
+    lower_inc: bool,
+    upper_inc: bool,
+) -> String {
+    match (lo, hi, lower_inc, upper_inc) {
         (None, None, ..) => format!("{range}::from(..)"),
         (Some(a), None, true, _) => format!("{range}::from({a}..)"),
         (None, Some(b), _, false) => format!("{range}::from(..{b})"),
@@ -630,11 +701,11 @@ fn range_literal(kind: &str, body: &str) -> Option<String> {
             };
             format!(
                 "{range}::new({}, {})",
-                edge(&lo, lower_inc),
-                edge(&hi, upper_inc)
+                edge(lo, lower_inc),
+                edge(hi, upper_inc)
             )
         }
-    })
+    }
 }
 
 /// `1,10` / `"a b","c"` / `,5` as its two bounds, `None` meaning unbounded.
@@ -667,59 +738,71 @@ fn bound_value(kind: &str, text: &str) -> Option<String> {
     match kind {
         "int4range" => text.parse::<i32>().ok().map(|n| format!("{n}_i32")),
         "int8range" => text.parse::<i64>().ok().map(|n| format!("{n}_i64")),
-        "numrange" => {
-            let (int, frac) = text.split_once('.').unwrap_or((text, ""));
-            let digits = int.strip_prefix('-').unwrap_or(int);
-            if digits.is_empty()
-                || !digits
-                    .chars()
-                    .chain(frac.chars())
-                    .all(|c| c.is_ascii_digit())
-            {
-                return None;
-            }
-            let mantissa: i64 = format!("{int}{frac}").parse().ok()?;
-            Some(format!(
-                "loco_orm::Decimal::new({mantissa}_i64, {})",
-                frac.len()
-            ))
-        }
+        "numrange" => numrange_value(text),
         "daterange" => {
             let (y, m, d) = ymd(text)?;
             Some(format!(
                 "loco_orm::Date::from_ymd_opt({y}, {m}, {d}).expect(\"date\")"
             ))
         }
-        "tsrange" | "tstzrange" => {
-            let text = if kind == "tstzrange" {
-                text.strip_suffix("+00").unwrap_or(text)
-            } else {
-                text
-            };
-            let (date, time) = text.split_once(' ')?;
-            let (y, m, d) = ymd(date)?;
-            let (hms, frac) = time.split_once('.').unwrap_or((time, ""));
-            let mut t = hms.split(':').map(|p| p.parse::<u32>().ok());
-            let (h, mi, s) = (t.next()??, t.next()??, t.next()??);
-            if t.next().is_some() || frac.len() > 6 || !frac.chars().all(|c| c.is_ascii_digit()) {
-                return None;
-            }
-            let micros: u32 = if frac.is_empty() {
-                0
-            } else {
-                format!("{frac:0<6}").parse().ok()?
-            };
-            let base = format!(
-                "loco_orm::Date::from_ymd_opt({y}, {m}, {d}).and_then(|d| d.and_hms_micro_opt({h}, {mi}, {s}, {micros})).expect(\"timestamp\")"
-            );
-            Some(if kind == "tstzrange" {
-                format!("{base}.and_utc()")
-            } else {
-                base
-            })
-        }
+        "tsrange" | "tstzrange" => timestamp_value(kind, text),
         _ => None,
     }
+}
+
+/// One finite `numrange` bound as a `Decimal` expression.
+fn numrange_value(text: &str) -> Option<String> {
+    let (int, frac) = text.split_once('.').unwrap_or((text, ""));
+    let digits = int.strip_prefix('-').unwrap_or(int);
+    if digits.is_empty()
+        || !digits
+            .chars()
+            .chain(frac.chars())
+            .all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    let mantissa: i64 = format!("{int}{frac}").parse().ok()?;
+    Some(format!(
+        "loco_orm::Decimal::new({mantissa}_i64, {})",
+        frac.len()
+    ))
+}
+
+/// One finite `tsrange`/`tstzrange` bound as a timestamp expression.
+fn timestamp_value(kind: &str, text: &str) -> Option<String> {
+    let text = if kind == "tstzrange" {
+        text.strip_suffix("+00").unwrap_or(text)
+    } else {
+        text
+    };
+    let (date, time) = text.split_once(' ')?;
+    let (y, m, d) = ymd(date)?;
+    let (h, mi, s, micros) = hms_micros(time)?;
+    let base = format!(
+        "loco_orm::Date::from_ymd_opt({y}, {m}, {d}).and_then(|d| d.and_hms_micro_opt({h}, {mi}, {s}, {micros})).expect(\"timestamp\")"
+    );
+    Some(if kind == "tstzrange" {
+        format!("{base}.and_utc()")
+    } else {
+        base
+    })
+}
+
+/// `hh:mm:ss[.ffffff]` as hours, minutes, seconds and microseconds.
+fn hms_micros(time: &str) -> Option<(u32, u32, u32, u32)> {
+    let (hms, frac) = time.split_once('.').unwrap_or((time, ""));
+    let mut t = hms.split(':').map(|p| p.parse::<u32>().ok());
+    let (h, mi, s) = (t.next()??, t.next()??, t.next()??);
+    if t.next().is_some() || frac.len() > 6 || !frac.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let micros: u32 = if frac.is_empty() {
+        0
+    } else {
+        format!("{frac:0<6}").parse().ok()?
+    };
+    Some((h, mi, s, micros))
 }
 
 fn ymd(text: &str) -> Option<(i32, u32, u32)> {
@@ -820,17 +903,10 @@ fn sqlite_type(text: &str) -> DumpType {
         .map(|p| p.split(',').filter_map(|v| v.trim().parse().ok()).collect())
         .unwrap_or_default();
     let first = numbers.first().copied();
+    if let Some(ty) = sqlite_numeric_type(base, &numbers) {
+        return ty;
+    }
     match base {
-        "boolean" | "bool" => DumpType::Boolean,
-        "smallint" => DumpType::SmallInt,
-        "integer" | "int" | "mediumint" | "tinyint" => DumpType::Integer(first),
-        "bigint" => DumpType::BigInt,
-        "float" => DumpType::Float,
-        "real" => DumpType::Real,
-        "double" | "double precision" => DumpType::Double,
-        "decimal" | "numeric" | "number" => {
-            DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
-        }
         "varchar" | "character varying" | "nvarchar" => DumpType::Varchar(first),
         "char" | "character" => DumpType::Char(first.unwrap_or(1)),
         "text" | "clob" => DumpType::Text,
@@ -844,6 +920,24 @@ fn sqlite_type(text: &str) -> DumpType {
         "jsonb" => DumpType::Jsonb,
         _ => DumpType::Other(text.trim().to_owned()),
     }
+}
+
+/// The boolean and numeric SQLite types by base name; `None` for every other name.
+fn sqlite_numeric_type(base: &str, numbers: &[u32]) -> Option<DumpType> {
+    let first = numbers.first().copied();
+    Some(match base {
+        "boolean" | "bool" => DumpType::Boolean,
+        "smallint" => DumpType::SmallInt,
+        "integer" | "int" | "mediumint" | "tinyint" => DumpType::Integer(first),
+        "bigint" => DumpType::BigInt,
+        "float" => DumpType::Float,
+        "real" => DumpType::Real,
+        "double" | "double precision" => DumpType::Double,
+        "decimal" | "numeric" | "number" => {
+            DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
+        }
+        _ => return None,
+    })
 }
 
 fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
@@ -922,8 +1016,55 @@ impl DumpColumn {
     fn render(&self, sole_key: bool, dialect: Dialect, timestamptz: bool) -> String {
         let n = rust_str(&self.name);
         let mut tail = String::new();
-        let mut call = match &self.ty {
-            DumpType::Boolean => format!("t.boolean({n})"),
+        let Some(mut call) = self.type_call(&n, sole_key, dialect, timestamptz, &mut tail) else {
+            // Written after the table, as an `ALTER TABLE .. ADD COLUMN`.
+            return String::new();
+        };
+        if call == "t.id()" {
+            return match &self.comment {
+                Some(c) => format!("{call}.comment({});", rust_str(c)),
+                None => format!("{call};"),
+            };
+        }
+        call.push_str(&tail);
+        self.push_modifiers(&mut call);
+        call.push(';');
+        call
+    }
+
+    /// The column's type call (`t.string("name")`), its type options pushed to `tail`; `None`
+    /// for a type the DSL has no name for.
+    fn type_call(
+        &self,
+        n: &str,
+        sole_key: bool,
+        dialect: Dialect,
+        timestamptz: bool,
+        tail: &mut String,
+    ) -> Option<String> {
+        Some(match &self.ty {
+            DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt => {
+                self.integer_call(n, sole_key, dialect, tail)
+            }
+            DumpType::Boolean
+            | DumpType::Float
+            | DumpType::Real
+            | DumpType::Double
+            | DumpType::Decimal(_) => self.number_call(n),
+            DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
+                self.temporal_call(n, timestamptz, tail)
+            }
+            DumpType::Pg(_) | DumpType::Bits(..) | DumpType::Enum(_) | DumpType::Array(_) => {
+                self.pg_call(n)
+            }
+            DumpType::Other(_) => return None,
+            _ => self.text_call(n, tail),
+        })
+    }
+
+    /// The call of a `SmallInt`, `Integer` or `BigInt` column (`t.id()` for the sole identity `id` key).
+    fn integer_call(&self, n: &str, sole_key: bool, dialect: Dialect, tail: &mut String) -> String {
+        match &self.ty {
             // Rails' sqlite3 adapter reads a `smallint` column as a plain `integer` (no limit), so its
             // `schema.rb` says `t.integer`; PostgreSQL keeps `limit: 2`.
             DumpType::SmallInt if dialect == Dialect::Sqlite => format!("t.integer({n})"),
@@ -943,23 +1084,39 @@ impl DumpColumn {
                 }
                 format!("t.integer({n})")
             }
-            DumpType::BigInt => {
-                if sole_key && self.name == "id" && self.primary_key && self.identity {
-                    // `t.id()` is a `bigserial` on PostgreSQL; an identity key says so.
-                    if dialect == Dialect::Postgres && !self.serial {
-                        "t.id().identity()".to_owned()
-                    } else {
-                        "t.id()".to_owned()
-                    }
-                } else {
-                    format!("t.big_integer({n})")
-                }
+            _ => self.big_integer_call(n, sole_key, dialect),
+        }
+    }
+
+    /// The call of a `BigInt` column (`t.id()` for the sole identity `id` key).
+    fn big_integer_call(&self, n: &str, sole_key: bool, dialect: Dialect) -> String {
+        if sole_key && self.name == "id" && self.primary_key && self.identity {
+            // `t.id()` is a `bigserial` on PostgreSQL; an identity key says so.
+            if dialect == Dialect::Postgres && !self.serial {
+                "t.id().identity()".to_owned()
+            } else {
+                "t.id()".to_owned()
             }
+        } else {
+            format!("t.big_integer({n})")
+        }
+    }
+
+    /// The call of a `Boolean`, `Float`, `Real`, `Double` or `Decimal` column.
+    fn number_call(&self, n: &str) -> String {
+        match &self.ty {
+            DumpType::Boolean => format!("t.boolean({n})"),
             DumpType::Float => format!("t.float({n})"),
             DumpType::Real => format!("t.real({n})"),
             DumpType::Double => format!("t.double({n})"),
             DumpType::Decimal(Some((p, sc))) => format!("t.decimal({n}, {p}, {sc})"),
-            DumpType::Decimal(None) => format!("t.decimal_unbounded({n})"),
+            _ => format!("t.decimal_unbounded({n})"),
+        }
+    }
+
+    /// The call of a string, binary, uuid or JSON column.
+    fn text_call(&self, n: &str, tail: &mut String) -> String {
+        match &self.ty {
             DumpType::Varchar(limit) => {
                 if let Some(l) = limit {
                     let _ = write!(tail, ".limit({l})");
@@ -969,6 +1126,15 @@ impl DumpColumn {
             DumpType::Char(l) => format!("t.char({n}, {l})"),
             DumpType::Text => format!("t.text({n})"),
             DumpType::Binary => format!("t.binary({n})"),
+            DumpType::Uuid => format!("t.uuid({n})"),
+            DumpType::Json => format!("t.json({n})"),
+            _ => format!("t.jsonb({n})"),
+        }
+    }
+
+    /// The call of a `Date`, `Time`, `Timestamp` or `DateTime` column.
+    fn temporal_call(&self, n: &str, timestamptz: bool, tail: &mut String) -> String {
+        match &self.ty {
             DumpType::Date => format!("t.date({n})"),
             DumpType::Time(p) => {
                 if let Some(p) = p {
@@ -999,9 +1165,13 @@ impl DumpColumn {
                     format!("t.datetime({n})")
                 }
             }
-            DumpType::Uuid => format!("t.uuid({n})"),
-            DumpType::Json => format!("t.json({n})"),
-            DumpType::Jsonb => format!("t.jsonb({n})"),
+            _ => String::new(),
+        }
+    }
+
+    /// The call of a PostgreSQL value, bit string, enum or array column.
+    fn pg_call(&self, n: &str) -> String {
+        match &self.ty {
             DumpType::Pg(method) => format!("t.{method}({n})"),
             DumpType::Bits(varying, limit) => match (varying, limit) {
                 (false, Some(l)) => format!("t.bit({n}, {l})"),
@@ -1011,53 +1181,21 @@ impl DumpColumn {
             },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
-                let element = match &**inner {
-                    DumpType::Boolean => "boolean",
-                    DumpType::SmallInt => "small_integer",
-                    DumpType::Integer(_) => "integer",
-                    DumpType::BigInt => "big_integer",
-                    DumpType::Float => "float",
-                    DumpType::Real => "real",
-                    DumpType::Double => "double",
-                    DumpType::Decimal(_) => "decimal_unbounded",
-                    DumpType::Varchar(_) => "string",
-                    DumpType::Text => "text",
-                    DumpType::Binary => "binary",
-                    DumpType::Date => "date",
-                    DumpType::Time(_) => "time",
-                    DumpType::Timestamp(_) => "timestamp",
-                    DumpType::DateTime(_) => "datetime",
-                    DumpType::Uuid => "uuid",
-                    DumpType::Json => "json",
-                    DumpType::Jsonb => "jsonb",
-                    _ => "text",
-                };
+                let element = array_element(inner);
                 if let DumpType::Decimal(Some((p, sc))) = &**inner {
                     format!("t.array({n}, |e| {{ e.decimal({p}, {sc}); }})")
                 } else {
                     format!("t.array({n}, |e| {{ e.{element}(); }})")
                 }
             }
-            // Written after the table, as an `ALTER TABLE .. ADD COLUMN`.
-            DumpType::Other(_) => return String::new(),
-        };
-        if call == "t.id()" {
-            return match &self.comment {
-                Some(c) => format!("{call}.comment({});", rust_str(c)),
-                None => format!("{call};"),
-            };
+            _ => String::new(),
         }
-        call.push_str(&tail);
+    }
+
+    /// Pushes the collation, key or null, default, generated and comment options to `call`.
+    fn push_modifiers(&self, call: &mut String) {
         if let Some(collation) = &self.collation {
-            // `BINARY` (SQLite) and `"C"` (PostgreSQL) are the one byte-order collation.
-            let named = if collation.eq_ignore_ascii_case("binary") || collation == "C" {
-                "Collation::Binary".to_owned()
-            } else if collation.eq_ignore_ascii_case("nocase") {
-                "Collation::NoCase".to_owned()
-            } else {
-                format!("Collation::Named({}.into())", rust_str(collation))
-            };
-            let _ = write!(call, ".collation({named})");
+            let _ = write!(call, ".collation({})", collation_name(collation));
         }
         if self.primary_key {
             call.push_str(".primary_key()");
@@ -1084,8 +1222,50 @@ impl DumpColumn {
         if let Some(c) = &self.comment {
             let _ = write!(call, ".comment({})", rust_str(c));
         }
-        call.push(';');
-        call
+    }
+}
+
+/// A collation as the DSL's `Collation` value.
+fn collation_name(collation: &str) -> String {
+    // `BINARY` (SQLite) and `"C"` (PostgreSQL) are the one byte-order collation.
+    if collation.eq_ignore_ascii_case("binary") || collation == "C" {
+        "Collation::Binary".to_owned()
+    } else if collation.eq_ignore_ascii_case("nocase") {
+        "Collation::NoCase".to_owned()
+    } else {
+        format!("Collation::Named({}.into())", rust_str(collation))
+    }
+}
+
+/// The DSL method of an array's element type (`text` for one it has no element for).
+fn array_element(inner: &DumpType) -> &'static str {
+    match inner {
+        DumpType::Boolean => "boolean",
+        DumpType::SmallInt => "small_integer",
+        DumpType::Integer(_) => "integer",
+        DumpType::BigInt => "big_integer",
+        DumpType::Float => "float",
+        DumpType::Real => "real",
+        DumpType::Double => "double",
+        DumpType::Decimal(_) => "decimal_unbounded",
+        _ => array_text_element(inner),
+    }
+}
+
+/// The DSL method of a non-numeric array element type (`text` for one it has no element for).
+fn array_text_element(inner: &DumpType) -> &'static str {
+    match inner {
+        DumpType::Varchar(_) => "string",
+        DumpType::Text => "text",
+        DumpType::Binary => "binary",
+        DumpType::Date => "date",
+        DumpType::Time(_) => "time",
+        DumpType::Timestamp(_) => "timestamp",
+        DumpType::DateTime(_) => "datetime",
+        DumpType::Uuid => "uuid",
+        DumpType::Json => "json",
+        DumpType::Jsonb => "jsonb",
+        _ => "text",
     }
 }
 
@@ -1303,6 +1483,40 @@ impl SchemaDump {
              use loco_orm::migrate::prelude::*;\n\n\
              pub fn schema(s: &mut Schema) {\n",
         );
+        self.render_preamble(&mut out);
+        let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();
+        for table in &self.tables {
+            self.render_table(table, &enum_names, &mut out);
+        }
+        for table in &self.tables {
+            for fk in &table.foreign_keys {
+                let _ = writeln!(out, "    {}", render_foreign_key(fk));
+            }
+        }
+        // Views read tables, so they come last (a materialized view is PostgreSQL's).
+        for view in &self.views {
+            let method = if view.materialized {
+                "create_materialized_view"
+            } else {
+                "create_view"
+            };
+            let _ = writeln!(
+                out,
+                "    s.{method}({}, {});",
+                rust_str(&view.name),
+                rust_str(&view.sql)
+            );
+        }
+        // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
+        while out.ends_with("\n\n") {
+            out.pop();
+        }
+        out.push_str("}\n");
+        out
+    }
+
+    /// Writes the schemas, extensions, enums and virtual tables that come before the tables.
+    fn render_preamble(&self, out: &mut String) {
         for schema in &self.schemas {
             let _ = writeln!(out, "    s.create_schema({});", rust_str(schema));
         }
@@ -1346,35 +1560,6 @@ impl SchemaDump {
         if !self.virtual_tables.is_empty() {
             out.push('\n');
         }
-        let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();
-        for table in &self.tables {
-            self.render_table(table, &enum_names, &mut out);
-        }
-        for table in &self.tables {
-            for fk in &table.foreign_keys {
-                let _ = writeln!(out, "    {}", render_foreign_key(fk));
-            }
-        }
-        // Views read tables, so they come last (a materialized view is PostgreSQL's).
-        for view in &self.views {
-            let method = if view.materialized {
-                "create_materialized_view"
-            } else {
-                "create_view"
-            };
-            let _ = writeln!(
-                out,
-                "    s.{method}({}, {});",
-                rust_str(&view.name),
-                rust_str(&view.sql)
-            );
-        }
-        // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
-        while out.ends_with("\n\n") {
-            out.pop();
-        }
-        out.push_str("}\n");
-        out
     }
 
     fn render_table(&self, table: &DbTable, enums: &[String], out: &mut String) {
@@ -1415,10 +1600,6 @@ impl SchemaDump {
         for index in &table.indexes {
             let _ = writeln!(out, "        {}", render_index(index));
         }
-        let check_name = |i: usize, check: &DbCheck| match &check.name {
-            Some(n) => n.clone(),
-            None => format!("check_{}", i + 1),
-        };
         for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| c.validated) {
             let _ = writeln!(
                 out,
@@ -1428,64 +1609,78 @@ impl SchemaDump {
             );
         }
         out.push_str("    });\n");
-        // A check added `NOT VALID` is written after the table (Rails `validate: false`).
-        for (i, check) in table
-            .checks
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| !c.validated)
-        {
-            let _ = writeln!(
-                out,
-                "    s.add_check_not_valid({}, {}, {});",
-                rust_str(&table.name),
-                rust_str(&check_name(i, check)),
-                rust_str(&check.expression)
-            );
-        }
-        for column in &columns {
-            if let DumpType::Other(ty) = &column.ty {
-                let mut sql = format!(
-                    "ALTER TABLE \"{}\" ADD COLUMN \"{}\" {ty}",
-                    table.name, column.name
-                );
-                if !column.null {
-                    sql.push_str(" NOT NULL");
-                }
-                if let Some(DumpDefault::Sql(d) | DumpDefault::Literal(d)) = &column.default {
-                    let _ = write!(sql, " DEFAULT {d}");
-                }
-                let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
-            }
-        }
-        for u in &table.uniques {
-            let cols: Vec<String> = u.columns.iter().map(|c| format!("\"{c}\"")).collect();
-            let sql = format!(
-                "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({}){}",
-                table.name,
-                u.name,
-                if u.nulls_not_distinct {
-                    " NULLS NOT DISTINCT"
-                } else {
-                    ""
-                },
-                cols.join(", "),
-                deferral(u.deferrable, u.initially_deferred)
-            );
-            let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
-        }
-        for e in &table.exclusions {
-            let mut sql = format!(
-                "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" EXCLUDE USING {} ({})",
-                table.name, e.name, e.using, e.expression
-            );
-            if let Some(w) = &e.where_clause {
-                let _ = write!(sql, " WHERE ({w})");
-            }
-            sql.push_str(deferral(e.deferrable, e.initially_deferred));
-            let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
-        }
+        render_after_table(table, &columns, out);
         out.push('\n');
+    }
+}
+
+/// A check's name, `check_<n>` (1-based) for an unnamed one.
+fn check_name(i: usize, check: &DbCheck) -> String {
+    match &check.name {
+        Some(n) => n.clone(),
+        None => format!("check_{}", i + 1),
+    }
+}
+
+/// Writes what follows a table's block: its `NOT VALID` checks and the columns and constraints
+/// the DSL cannot spell, as SQL.
+fn render_after_table(table: &DbTable, columns: &[DumpColumn], out: &mut String) {
+    // A check added `NOT VALID` is written after the table (Rails `validate: false`).
+    for (i, check) in table
+        .checks
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.validated)
+    {
+        let _ = writeln!(
+            out,
+            "    s.add_check_not_valid({}, {}, {});",
+            rust_str(&table.name),
+            rust_str(&check_name(i, check)),
+            rust_str(&check.expression)
+        );
+    }
+    for column in columns {
+        if let DumpType::Other(ty) = &column.ty {
+            let mut sql = format!(
+                "ALTER TABLE \"{}\" ADD COLUMN \"{}\" {ty}",
+                table.name, column.name
+            );
+            if !column.null {
+                sql.push_str(" NOT NULL");
+            }
+            if let Some(DumpDefault::Sql(d) | DumpDefault::Literal(d)) = &column.default {
+                let _ = write!(sql, " DEFAULT {d}");
+            }
+            let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
+        }
+    }
+    for u in &table.uniques {
+        let cols: Vec<String> = u.columns.iter().map(|c| format!("\"{c}\"")).collect();
+        let sql = format!(
+            "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({}){}",
+            table.name,
+            u.name,
+            if u.nulls_not_distinct {
+                " NULLS NOT DISTINCT"
+            } else {
+                ""
+            },
+            cols.join(", "),
+            deferral(u.deferrable, u.initially_deferred)
+        );
+        let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
+    }
+    for e in &table.exclusions {
+        let mut sql = format!(
+            "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" EXCLUDE USING {} ({})",
+            table.name, e.name, e.using, e.expression
+        );
+        if let Some(w) = &e.where_clause {
+            let _ = write!(sql, " WHERE ({w})");
+        }
+        sql.push_str(deferral(e.deferrable, e.initially_deferred));
+        let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
     }
 }
 
