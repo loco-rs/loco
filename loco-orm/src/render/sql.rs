@@ -424,29 +424,44 @@ fn out_of_range(n: u64) -> Error {
 /// becomes its PostgreSQL text form (the cast name is returned beside it); a null array
 /// becomes `Null(Text)` under the cast; `Unencodable` is a configuration error; an
 /// array on SQLite is `Unsupported`, before anything is written.
+/// An array bind as its text literal under the array type's cast (a null array stays null); an
+/// error on SQLite. `b` is an array or a null array.
+fn array_normalised(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
+    // Legacy builds the text form first, so a bad element is a configuration
+    // error even on SQLite.
+    let (bind, element) = match b {
+        Bind::Array(element, items) => (Bind::Text(array_literal(items)?), *element),
+        Bind::Null(LogicalType::Array(element)) => (Bind::Null(LogicalType::Text), *element),
+        other => return Ok((other.clone(), None)),
+    };
+    if dialect != Dialect::Postgres {
+        return Err(Error::Unsupported {
+            feature: "array columns",
+            dialect,
+        });
+    }
+    Ok((bind, Some(array_type(element))))
+}
+
+/// A PostgreSQL value-type bind as text under the kind's cast (a null stays null); an error on SQLite.
+fn pg_normalised(
+    kind: crate::pg_value::PgKind,
+    held: Option<&crate::types::Held>,
+    dialect: Dialect,
+) -> Result<(Bind, Option<&'static str>)> {
+    if dialect != Dialect::Postgres {
+        return Err(pg_unsupported(kind, dialect));
+    }
+    let bind = match held {
+        Some(held) => Bind::Text(held.message().to_owned()),
+        None => Bind::Null(LogicalType::Text),
+    };
+    Ok((bind, Some(kind.cast())))
+}
+
 pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
     Ok(match b {
-        Bind::Array(element, items) => {
-            // Legacy builds the text form first, so a bad element is a configuration
-            // error even on SQLite.
-            let text = array_literal(items)?;
-            if dialect != Dialect::Postgres {
-                return Err(Error::Unsupported {
-                    feature: "array columns",
-                    dialect,
-                });
-            }
-            (Bind::Text(text), Some(array_type(*element)))
-        }
-        Bind::Null(LogicalType::Array(element)) => {
-            if dialect != Dialect::Postgres {
-                return Err(Error::Unsupported {
-                    feature: "array columns",
-                    dialect,
-                });
-            }
-            (Bind::Null(LogicalType::Text), Some(array_type(*element)))
-        }
+        Bind::Array(..) | Bind::Null(LogicalType::Array(_)) => array_normalised(b, dialect)?,
         Bind::Enum(ty, label) => match dialect {
             Dialect::Postgres => (Bind::Text(label.clone()), Some(*ty)),
             _ => (Bind::Text(label.clone()), None),
@@ -455,18 +470,8 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
             Dialect::Postgres => (Bind::Null(LogicalType::Text), Some(*ty)),
             _ => (Bind::Null(LogicalType::Text), None),
         },
-        Bind::Pg(kind, held) => {
-            if dialect != Dialect::Postgres {
-                return Err(pg_unsupported(*kind, dialect));
-            }
-            (Bind::Text(held.message().to_owned()), Some(kind.cast()))
-        }
-        Bind::Null(LogicalType::Pg(kind)) => {
-            if dialect != Dialect::Postgres {
-                return Err(pg_unsupported(*kind, dialect));
-            }
-            (Bind::Null(LogicalType::Text), Some(kind.cast()))
-        }
+        Bind::Pg(kind, held) => pg_normalised(*kind, Some(held), dialect)?,
+        Bind::Null(LogicalType::Pg(kind)) => pg_normalised(*kind, None, dialect)?,
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
         Bind::Held(held) => return Err(Error::Configuration(held.message().to_owned())),
         other => (other.clone(), None),
@@ -514,63 +519,75 @@ fn array_type(element: Element) -> &'static str {
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
 pub(crate) fn array_literal(items: &[Bind]) -> Result<String> {
-    use std::fmt::Write as _;
     let mut out = String::from("{");
     for (n, item) in items.iter().enumerate() {
         if n > 0 {
             out.push(',');
         }
-        // Writing to a `String` cannot fail.
-        let _ = match item {
-            Bind::Null(_) => write!(out, "NULL"),
-            Bind::Array(_, inner) => {
-                out.push_str(&array_literal(inner)?);
-                Ok(())
-            }
-            Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
-            Bind::I16(v) => write!(out, "{v}"),
-            Bind::I32(v) => write!(out, "{v}"),
-            Bind::I64(v) => write!(out, "{v}"),
-            Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
-            Bind::F64(v) if v.is_infinite() => {
-                write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
-            }
-            Bind::F64(v) => write!(out, "{v:?}"),
-            Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Decimal(v) => write!(out, "{v}"),
-            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
-            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
-            Bind::Json(v) => {
-                out.push('"');
-                for c in v.to_string().chars() {
-                    if matches!(c, '"' | '\\') {
-                        out.push('\\');
-                    }
-                    out.push(c);
-                }
-                out.push('"');
-                Ok(())
-            }
-            Bind::Text(v) | Bind::Enum(_, v) => {
-                out.push('"');
-                for c in v.chars() {
-                    if matches!(c, '"' | '\\') {
-                        out.push('\\');
-                    }
-                    out.push(c);
-                }
-                out.push('"');
-                Ok(())
-            }
-            other => {
-                return Err(Error::Configuration(format!(
-                    "{other:?} cannot be an array element"
-                )))
-            }
-        };
+        array_element(&mut out, item)?;
     }
     out.push('}');
     Ok(out)
+}
+
+/// `value` as a double-quoted array element, `"` and `\` escaped.
+fn quoted_element(out: &mut String, value: &str) {
+    out.push('"');
+    for c in value.chars() {
+        if matches!(c, '"' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+}
+
+/// One element of an array literal.
+fn array_element(out: &mut String, item: &Bind) -> Result<()> {
+    // Writing to a `String` cannot fail.
+    let _ = match item {
+        Bind::Null(_) => write!(out, "NULL"),
+        Bind::Array(_, inner) => {
+            out.push_str(&array_literal(inner)?);
+            Ok(())
+        }
+        Bind::Json(v) => {
+            quoted_element(out, &v.to_string());
+            Ok(())
+        }
+        Bind::Text(v) | Bind::Enum(_, v) => {
+            quoted_element(out, v);
+            Ok(())
+        }
+        Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+        Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+        other => return scalar_element(out, other),
+    };
+    Ok(())
+}
+
+/// An array element that is a number, boolean, uuid or decimal.
+fn scalar_element(out: &mut String, item: &Bind) -> Result<()> {
+    // Writing to a `String` cannot fail.
+    let _ = match item {
+        Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
+        Bind::I16(v) => write!(out, "{v}"),
+        Bind::I32(v) => write!(out, "{v}"),
+        Bind::I64(v) => write!(out, "{v}"),
+        Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
+        Bind::F64(v) if v.is_infinite() => {
+            write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
+        }
+        Bind::F64(v) => write!(out, "{v:?}"),
+        Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+        Bind::Decimal(v) => write!(out, "{v}"),
+        other => {
+            return Err(Error::Configuration(format!(
+                "{other:?} cannot be an array element"
+            )))
+        }
+    };
+    Ok(())
 }
 
 #[cfg(test)]

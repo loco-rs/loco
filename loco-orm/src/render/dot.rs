@@ -207,6 +207,54 @@ fn order(o: &OrderAst) -> DotNode {
 /// The graph of an expression.
 pub(crate) fn node(n: &Node) -> DotNode {
     match n {
+        Node::Column { .. }
+        | Node::Bind(_)
+        | Node::Flat(_)
+        | Node::Const(_)
+        | Node::NoRows
+        | Node::Fragment { .. }
+        | Node::Call(..) => atom_node(n),
+        Node::CountStar
+        | Node::Keyed(..)
+        | Node::Key(_)
+        | Node::Aliased(..)
+        | Node::AliasRef(_)
+        | Node::Cast(..)
+        | Node::Collate(..)
+        | Node::Star
+        | Node::TableStar(_) => alias_node(n),
+        Node::Binary(..)
+        | Node::BitNot(_)
+        | Node::Not(_)
+        | Node::IsNull(_)
+        | Node::IsNotNull(_)
+        | Node::In { .. }
+        | Node::InQuery { .. }
+        | Node::Between { .. } => predicate_node(n),
+        Node::Like { .. }
+        | Node::StartsWith { .. }
+        | Node::EndsWith { .. }
+        | Node::Contains { .. }
+        | Node::Regexp { .. }
+        | Node::Distinct { .. }
+        | Node::Exists { .. } => pattern_node(n),
+        Node::Case { .. }
+        | Node::Func(..)
+        | Node::Over { .. }
+        | Node::Filter { .. }
+        | Node::Row(_)
+        | Node::Grouping(..)
+        | Node::Scalar(_) => compound_node(n),
+    }
+}
+
+/// The graph of an expression no family above claims; routing never sends one here.
+fn misrouted_node() -> DotNode {
+    nil()
+}
+
+fn atom_node(n: &Node) -> DotNode {
+    match n {
         Node::Column { table, column } => attribute(table, column),
         Node::Bind(b) => bind_param(b),
         Node::Flat(inner) => node(inner),
@@ -219,45 +267,96 @@ pub(crate) fn node(n: &Node) -> DotNode {
             .edge("name", string(name))
             .edge("expressions", array(args.iter().map(node).collect()))
             .edge("distinct", leaf("FalseClass", "false")),
-        Node::Binary(l, op, r) => match op {
-            BinOp::And | BinOp::Or => {
-                let mut items = Vec::new();
-                flatten(n, *op, &mut items);
-                let class = if *op == BinOp::And {
-                    "Arel::Nodes::And"
-                } else {
-                    "Arel::Nodes::Or"
-                };
-                let mut d = DotNode::new(class);
-                for (i, item) in items.into_iter().enumerate() {
-                    d.edges.push((i.to_string(), node(item)));
-                }
-                d
-            }
-            BinOp::Eq => binary("Arel::Nodes::Equality", node(l), node(r)),
-            BinOp::Ne => binary("Arel::Nodes::NotEqual", node(l), node(r)),
-            BinOp::Gt => binary("Arel::Nodes::GreaterThan", node(l), node(r)),
-            BinOp::Ge => binary("Arel::Nodes::GreaterThanOrEqual", node(l), node(r)),
-            BinOp::Lt => binary("Arel::Nodes::LessThan", node(l), node(r)),
-            BinOp::Le => binary("Arel::Nodes::LessThanOrEqual", node(l), node(r)),
-            BinOp::Add => infix("+", node(l), node(r)),
-            BinOp::Sub => infix("-", node(l), node(r)),
-            BinOp::Mul => infix("*", node(l), node(r)),
-            BinOp::Div => infix("/", node(l), node(r)),
-            BinOp::Mod => infix("%", node(l), node(r)),
-            BinOp::Concat => infix("||", node(l), node(r)),
-            BinOp::BitAnd => infix("&", node(l), node(r)),
-            BinOp::BitOr => infix("|", node(l), node(r)),
-            BinOp::BitXor => infix("^", node(l), node(r)),
-            BinOp::ShiftLeft => infix("<<", node(l), node(r)),
-            BinOp::ShiftRight => infix(">>", node(l), node(r)),
-            BinOp::ArrayContains => infix("@>", node(l), node(r)),
-            BinOp::ArrayOverlaps => infix("&&", node(l), node(r)),
-            BinOp::AnyOf => infix("= ANY", node(l), node(r)),
-            BinOp::AllOf => infix("= ALL", node(l), node(r)),
-            BinOp::JsonContains => infix("@>", node(l), node(r)),
-            BinOp::Pg(op) => infix(op, node(l), node(r)),
-        },
+        _ => misrouted_node(),
+    }
+}
+
+fn alias_node(n: &Node) -> DotNode {
+    match n {
+        Node::CountStar => function("Arel::Nodes::Count", &[], false),
+        Node::Keyed(e, _) => node(e),
+        Node::Key(i) => leaf("Arel::Nodes::SqlLiteral", &format!("__k{i}")),
+        Node::Aliased(e, name) => binary(
+            "Arel::Nodes::As",
+            node(e),
+            leaf("Arel::Nodes::SqlLiteral", name),
+        ),
+        Node::AliasRef(name) => leaf("Arel::Nodes::SqlLiteral", name),
+        Node::Cast(e, _) | Node::Collate(e, _) => node(e),
+        Node::Star => leaf("Arel::Nodes::SqlLiteral", "*"),
+        Node::TableStar(t) => leaf("Arel::Nodes::SqlLiteral", &format!("{t}.*")),
+        _ => misrouted_node(),
+    }
+}
+
+/// The class of a comparison operator, if it is one.
+const fn comparison_class(op: BinOp) -> Option<&'static str> {
+    match op {
+        BinOp::Eq => Some("Arel::Nodes::Equality"),
+        BinOp::Ne => Some("Arel::Nodes::NotEqual"),
+        BinOp::Gt => Some("Arel::Nodes::GreaterThan"),
+        BinOp::Ge => Some("Arel::Nodes::GreaterThanOrEqual"),
+        BinOp::Lt => Some("Arel::Nodes::LessThan"),
+        BinOp::Le => Some("Arel::Nodes::LessThanOrEqual"),
+        _ => None,
+    }
+}
+
+/// The infix symbol of an arithmetic operator, if it is one.
+fn infix_symbol(op: BinOp) -> Option<&'static str> {
+    match op {
+        BinOp::Add => Some("+"),
+        BinOp::Sub => Some("-"),
+        BinOp::Mul => Some("*"),
+        BinOp::Div => Some("/"),
+        BinOp::Mod => Some("%"),
+        BinOp::Concat => Some("||"),
+        BinOp::Pg(op) => Some(op),
+        _ => bit_symbol(op),
+    }
+}
+
+/// The infix symbol of a bit, array or JSON operator, if it is one.
+const fn bit_symbol(op: BinOp) -> Option<&'static str> {
+    match op {
+        BinOp::BitAnd => Some("&"),
+        BinOp::BitOr => Some("|"),
+        BinOp::BitXor => Some("^"),
+        BinOp::ShiftLeft => Some("<<"),
+        BinOp::ShiftRight => Some(">>"),
+        BinOp::ArrayContains | BinOp::JsonContains => Some("@>"),
+        BinOp::ArrayOverlaps => Some("&&"),
+        BinOp::AnyOf => Some("= ANY"),
+        BinOp::AllOf => Some("= ALL"),
+        _ => None,
+    }
+}
+
+/// The graph of a binary node `n` (`l op r`).
+fn binary_node(n: &Node, l: &Node, op: BinOp, r: &Node) -> DotNode {
+    if matches!(op, BinOp::And | BinOp::Or) {
+        let mut items = Vec::new();
+        flatten(n, op, &mut items);
+        let class = if op == BinOp::And {
+            "Arel::Nodes::And"
+        } else {
+            "Arel::Nodes::Or"
+        };
+        let mut d = DotNode::new(class);
+        for (i, item) in items.into_iter().enumerate() {
+            d.edges.push((i.to_string(), node(item)));
+        }
+        return d;
+    }
+    if let Some(class) = comparison_class(op) {
+        return binary(class, node(l), node(r));
+    }
+    infix(infix_symbol(op).unwrap_or(""), node(l), node(r))
+}
+
+fn predicate_node(n: &Node) -> DotNode {
+    match n {
+        Node::Binary(l, op, r) => binary_node(n, l, *op, r),
         Node::Not(e) => match &**e {
             // `not_in` / `does_not_match`: Arel has a node of its own for each.
             Node::In {
@@ -315,6 +414,12 @@ pub(crate) fn node(n: &Node) -> DotNode {
                 .edge("0", node(low))
                 .edge("1", node(high)),
         ),
+        _ => misrouted_node(),
+    }
+}
+
+fn pattern_node(n: &Node) -> DotNode {
+    match n {
         Node::Like {
             expr,
             pattern,
@@ -367,6 +472,22 @@ pub(crate) fn node(n: &Node) -> DotNode {
             node(left),
             node(right),
         ),
+        Node::Exists { query, negated } => {
+            let exists = DotNode::new("Arel::Nodes::Exists")
+                .edge("expressions", select(query))
+                .edge("distinct", leaf("FalseClass", "false"));
+            if *negated {
+                DotNode::new("Arel::Nodes::Not").edge("expr", exists)
+            } else {
+                exists
+            }
+        }
+        _ => misrouted_node(),
+    }
+}
+
+fn compound_node(n: &Node) -> DotNode {
+    match n {
         Node::Case {
             operand,
             arms,
@@ -392,28 +513,6 @@ pub(crate) fn node(n: &Node) -> DotNode {
         Node::Filter { aggregate, cond } => {
             binary("Arel::Nodes::Filter", node(aggregate), node(cond))
         }
-        Node::CountStar => function("Arel::Nodes::Count", &[], false),
-        Node::Keyed(e, _) => node(e),
-        Node::Key(i) => leaf("Arel::Nodes::SqlLiteral", &format!("__k{i}")),
-        Node::Aliased(e, name) => binary(
-            "Arel::Nodes::As",
-            node(e),
-            leaf("Arel::Nodes::SqlLiteral", name),
-        ),
-        Node::AliasRef(name) => leaf("Arel::Nodes::SqlLiteral", name),
-        Node::Exists { query, negated } => {
-            let exists = DotNode::new("Arel::Nodes::Exists")
-                .edge("expressions", select(query))
-                .edge("distinct", leaf("FalseClass", "false"));
-            if *negated {
-                DotNode::new("Arel::Nodes::Not").edge("expr", exists)
-            } else {
-                exists
-            }
-        }
-        Node::Cast(e, _) | Node::Collate(e, _) => node(e),
-        Node::Star => leaf("Arel::Nodes::SqlLiteral", "*"),
-        Node::TableStar(t) => leaf("Arel::Nodes::SqlLiteral", &format!("{t}.*")),
         Node::Row(items) => DotNode::new("Arel::Nodes::Grouping")
             .edge("expr", array(items.iter().map(node).collect())),
         Node::Grouping(kind, items) => DotNode::new(match kind {
@@ -423,6 +522,7 @@ pub(crate) fn node(n: &Node) -> DotNode {
         })
         .edge("expr", array(items.iter().map(node).collect())),
         Node::Scalar(q) => DotNode::new("Arel::Nodes::Grouping").edge("expr", select(q)),
+        _ => misrouted_node(),
     }
 }
 

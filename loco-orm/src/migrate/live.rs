@@ -100,6 +100,28 @@ async fn read_with<E: Executor>(exec: &E, table: &str, generated: bool) -> Resul
             indexes.push(index_def(table, u, true)?);
         }
     }
+    let views = views_reading(exec, table).await?;
+    // SQLite drops a table's triggers with it: the rebuild replays them (the 12-step ALTER).
+    let triggers = exec
+        .__fetch(text_stmt(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?1 \
+             AND sql IS NOT NULL ORDER BY rowid",
+            vec![Bind::Text(table.to_owned())],
+        ))
+        .await?
+        .iter()
+        .filter_map(|r| r.get_string(0).transpose())
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Some(Live {
+        def,
+        indexes,
+        views,
+        triggers,
+    }))
+}
+
+/// The views that read `table`, with their `SELECT`.
+async fn views_reading<E: Executor>(exec: &E, table: &str) -> Result<Vec<(String, String)>> {
     let mut views = Vec::new();
     for row in exec
         .__fetch(text_stmt(
@@ -120,23 +142,7 @@ async fn read_with<E: Executor>(exec: &E, table: &str, generated: bool) -> Resul
             views.push((name, select));
         }
     }
-    // SQLite drops a table's triggers with it: the rebuild replays them (the 12-step ALTER).
-    let triggers = exec
-        .__fetch(text_stmt(
-            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?1 \
-             AND sql IS NOT NULL ORDER BY rowid",
-            vec![Bind::Text(table.to_owned())],
-        ))
-        .await?
-        .iter()
-        .filter_map(|r| r.get_string(0).transpose())
-        .collect::<Result<Vec<_>>>()?;
-    Ok(Some(Live {
-        def,
-        indexes,
-        views,
-        triggers,
-    }))
+    Ok(views)
 }
 
 fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
@@ -262,25 +268,8 @@ fn normal(s: &str) -> String {
 /// without them its type must not gain the range and length checks Loco derives, or the
 /// copy could refuse rows the table holds.
 fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
-    let candidate = match c.ty {
-        DbColumnType::SmallInt => ColType::SmallInt,
-        DbColumnType::Integer => ColType::Integer,
-        DbColumnType::BigInt => ColType::BigInt,
-        DbColumnType::Real => ColType::Real,
-        DbColumnType::Double => ColType::Double,
-        DbColumnType::Numeric => ColType::Decimal(c.precision.zip(c.scale)),
-        DbColumnType::Varchar => ColType::String(c.limit),
-        DbColumnType::LongText => ColType::Text,
-        DbColumnType::Boolean => ColType::Boolean,
-        DbColumnType::Day => ColType::Date,
-        DbColumnType::TimeOfDay => ColType::Time,
-        DbColumnType::Moment => ColType::DateTime,
-        DbColumnType::MomentTz => ColType::Timestamp,
-        DbColumnType::Blob => ColType::Binary,
-        DbColumnType::Guid => ColType::Uuid,
-        DbColumnType::JsonPlain => ColType::Json,
-        DbColumnType::JsonBinary => ColType::Jsonb,
-        DbColumnType::Other => return ColType::Raw(c.sql_type.clone()),
+    let Some(candidate) = candidate_type(c) else {
+        return ColType::Raw(c.sql_type.clone());
     };
     let precision = match (&candidate, c.precision) {
         (ColType::Time | ColType::DateTime | ColType::Timestamp, Some(n)) => Precision::Digits(n),
@@ -293,18 +282,62 @@ fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
         candidate,
         ColType::SmallInt | ColType::Integer | ColType::BigInt | ColType::String(Some(_))
     );
-    let made_by_loco = sql.contains(&format!(
-        "\"{}\"",
-        short_name(&format!("loco_range_{table}_{}", c.name))
-    )) || sql.contains(&format!(
-        "\"{}\"",
-        short_name(&format!("loco_len_{table}_{}", c.name))
-    ));
+    let made_by_loco = made_by_loco(table, c, sql);
     if same && (!derived || made_by_loco || c.identity) {
         candidate
     } else {
         ColType::Raw(c.sql_type.clone())
     }
+}
+
+/// The type Loco would give a column of this reflected type; `None` for `Other`.
+fn candidate_type(c: &DbColumn) -> Option<ColType> {
+    Some(match c.ty {
+        DbColumnType::SmallInt
+        | DbColumnType::Integer
+        | DbColumnType::BigInt
+        | DbColumnType::Real
+        | DbColumnType::Double
+        | DbColumnType::Numeric
+        | DbColumnType::Boolean => number_type(c),
+        DbColumnType::Varchar => ColType::String(c.limit),
+        DbColumnType::LongText => ColType::Text,
+        DbColumnType::Day => ColType::Date,
+        DbColumnType::TimeOfDay => ColType::Time,
+        DbColumnType::Moment => ColType::DateTime,
+        DbColumnType::MomentTz => ColType::Timestamp,
+        DbColumnType::Blob => ColType::Binary,
+        DbColumnType::Guid => ColType::Uuid,
+        DbColumnType::JsonPlain => ColType::Json,
+        DbColumnType::JsonBinary => ColType::Jsonb,
+        DbColumnType::Other => return None,
+    })
+}
+
+/// `candidate_type` for the boolean and numeric types.
+fn number_type(c: &DbColumn) -> ColType {
+    match c.ty {
+        DbColumnType::SmallInt => ColType::SmallInt,
+        DbColumnType::Integer => ColType::Integer,
+        DbColumnType::BigInt => ColType::BigInt,
+        DbColumnType::Real => ColType::Real,
+        DbColumnType::Double => ColType::Double,
+        DbColumnType::Numeric => ColType::Decimal(c.precision.zip(c.scale)),
+        DbColumnType::Boolean => ColType::Boolean,
+        // reason: `candidate_type` routes only the types above here.
+        _ => ColType::Raw(c.sql_type.clone()),
+    }
+}
+
+/// The table's own SQL names Loco's `loco_range_` or `loco_len_` check on the column.
+fn made_by_loco(table: &str, c: &DbColumn, sql: &str) -> bool {
+    sql.contains(&format!(
+        "\"{}\"",
+        short_name(&format!("loco_range_{table}_{}", c.name))
+    )) || sql.contains(&format!(
+        "\"{}\"",
+        short_name(&format!("loco_len_{table}_{}", c.name))
+    ))
 }
 
 fn column_def(

@@ -411,6 +411,14 @@ impl Node {
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
             Self::IsNotNull(e) => Self::IsNotNull(sub(e)?),
+            _ => return self.retable_pattern(from, to),
+        })
+    }
+
+    /// [`Self::retable`] for `IN`, `BETWEEN`, `LIKE` and `REGEXP`.
+    fn retable_pattern(&self, from: &str, to: &'static str) -> Option<Self> {
+        let sub = |n: &Self| n.retable(from, to).map(Box::new);
+        Some(match self {
             Self::In {
                 expr,
                 list,
@@ -452,6 +460,14 @@ impl Node {
                 negated: *negated,
                 case_insensitive: *case_insensitive,
             },
+            _ => return self.retable_literal(from, to),
+        })
+    }
+
+    /// [`Self::retable`] for `STARTS WITH`, `ENDS WITH` and `CONTAINS`.
+    fn retable_literal(&self, from: &str, to: &'static str) -> Option<Self> {
+        let sub = |n: &Self| n.retable(from, to).map(Box::new);
+        Some(match self {
             Self::StartsWith { expr, literal } => Self::StartsWith {
                 expr: sub(expr)?,
                 literal: literal.clone(),

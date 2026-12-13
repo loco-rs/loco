@@ -9,6 +9,7 @@
 //! the same statements and the same types (D160).
 
 use std::collections::BTreeMap;
+use std::ops::ControlFlow;
 
 use crate::ast::Statement;
 use crate::driver::Row;
@@ -136,6 +137,13 @@ impl PgKind {
         let base = lower.trim_end_matches("[]");
         let head = base.split('(').next().unwrap_or(base).trim();
         let head = head.rsplit('.').next().unwrap_or(head).trim_matches('"');
+        Self::parse_geometric(head)
+            .or_else(|| Self::parse_scalar(head))
+            .or_else(|| Self::parse_range(head))
+    }
+
+    /// The geometric kind a bare type name names.
+    fn parse_geometric(head: &str) -> Option<Self> {
         Some(match head {
             "point" => Self::Point,
             "line" => Self::Line,
@@ -144,6 +152,13 @@ impl PgKind {
             "path" => Self::Path,
             "polygon" => Self::Polygon,
             "circle" => Self::Circle,
+            _ => return None,
+        })
+    }
+
+    /// The money, interval, network, text-extension or bit kind a bare type name names.
+    fn parse_scalar(head: &str) -> Option<Self> {
+        Some(match head {
             "money" => Self::Money,
             "interval" => Self::Interval,
             "inet" => Self::Inet,
@@ -153,6 +168,13 @@ impl PgKind {
             "citext" => Self::Citext,
             "bit" => Self::Bit,
             "bit varying" | "varbit" => Self::VarBit,
+            _ => return None,
+        })
+    }
+
+    /// The range kind a bare type name names.
+    fn parse_range(head: &str) -> Option<Self> {
+        Some(match head {
             "int4range" => Self::Int4Range,
             "int8range" => Self::Int8Range,
             "numrange" => Self::NumRange,
@@ -627,6 +649,379 @@ fn st(r: &Row, i: usize) -> Result<String> {
 
 fn flag(r: &Row, i: usize) -> Result<bool> {
     Ok(r.get_i64(i)?.unwrap_or(0) != 0)
+}
+
+/// One PostgreSQL column row of `load_columns`, with the table it belongs to.
+fn pg_column(r: &Row, table: String) -> Result<(String, DbColumn)> {
+    let identity = st(r, 5)?;
+    let default = r.get_string(4)?;
+    let draws_sequence = default
+        .as_deref()
+        .is_some_and(|d| d.starts_with("nextval("));
+    let serial = default
+        .as_deref()
+        .is_some_and(|d| is_serial_default(&table, &st(r, 1).unwrap_or_default(), d));
+    let mut c = pg_declared_column(r, default.as_deref())?;
+    c.default_sql.clone_from(&default);
+    c.auto_increment = !identity.is_empty()
+        || c.default_expression()
+            .is_some_and(|e| e.starts_with("nextval("));
+    c.identity = !identity.is_empty() || draws_sequence;
+    c.serial = serial && identity.is_empty();
+    // A composite type has no cast type of its own: Rails warns and treats the column
+    // as a string (`unknown OID 5653508: failed to recognize type of 'address'`).
+    if let Some(oid) = r.get_i64(11)? {
+        tracing::warn!(
+            "unknown OID {oid}: failed to recognize type of '{}'. It will be treated as String.",
+            c.name
+        );
+    }
+    let kind = st(r, 6)?;
+    if !kind.is_empty() {
+        c.generated = Some(default.unwrap_or_default());
+        c.generated_virtual = kind == "v";
+    }
+    if !identity.is_empty() {
+        c.default = None;
+    }
+    Ok((table, c))
+}
+
+/// The PostgreSQL column a row declares (type, comment, key, collation), a domain read as its base type.
+fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
+    let mut c = column_of(
+        st(r, 1)?,
+        &st(r, 2)?,
+        r.get_i64(3)?.unwrap_or(0) == 0,
+        default,
+    );
+    c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
+    c.primary_key = r.get_bool(8)?.unwrap_or(false);
+    c.collation = r.get_string(9)?;
+    // A domain reads as its base type (`custom_money` is a decimal, Rails
+    // `domain_test#test_column`) and keeps its own name as `sql_type`.
+    if let Some(base) = r.get_string(10)? {
+        let b = column_of(c.name.clone(), &base, c.null, None);
+        (c.ty, c.limit, c.precision, c.scale) = (b.ty, b.limit, b.precision, b.scale);
+        c.array = b.array;
+    }
+    Ok(c)
+}
+
+/// One SQLite column row of `load_columns`; `None` for a hidden column of a virtual table.
+fn sqlite_column(r: &Row, table: String) -> Result<Option<(String, DbColumn)>> {
+    let hidden = r.get_i64(6)?.unwrap_or(0);
+    if hidden == 1 {
+        return Ok(None); // a hidden column of a virtual table
+    }
+    let mut c = column_of(
+        st(r, 1)?,
+        &st(r, 2)?,
+        r.get_i64(3)?.unwrap_or(0) == 0,
+        r.get_string(4)?.as_deref(),
+    );
+    c.default_sql = r.get_string(4)?;
+    c.collation = r
+        .get_string(8)?
+        .and_then(|sql| sqlite_collation(&sql, &c.name));
+    sqlite_key_and_generated(r, &mut c, hidden)?;
+    c.collation = r
+        .get_string(8)?
+        .and_then(|sql| sqlite_collation(&sql, &c.name));
+    Ok(Some((table, c)))
+}
+
+/// Sets a SQLite column's key, auto-increment, identity and generated flags from its row.
+fn sqlite_key_and_generated(r: &Row, c: &mut DbColumn, hidden: i64) -> Result<()> {
+    c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
+    c.auto_increment = c.primary_key
+        && r.get_i64(7)?.unwrap_or(0) == 1
+        && c.sql_type.eq_ignore_ascii_case("integer");
+    c.identity = c.primary_key
+        && r.get_string(8)?
+            .is_some_and(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"));
+    if hidden >= 2 {
+        let sql = r.get_string(8)?.unwrap_or_default();
+        c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
+        c.generated_virtual = hidden == 2;
+    }
+    Ok(())
+}
+
+/// One PostgreSQL index row of `load_indexes_with`.
+fn pg_index(r: &Row) -> Result<DbIndex> {
+    let table = st(r, 0)?;
+    let parts = r.get_array_string(5)?.unwrap_or_default();
+    let flags: Vec<i32> = st(r, 6)?
+        .split_whitespace()
+        .filter_map(|v| v.parse().ok())
+        .collect();
+    let names: Vec<String> = parts.iter().map(|p| unquote(p)).collect();
+    // An expression key has `indkey = 0`; the catalog says so, no second read.
+    let all_columns = !flag(r, 9)?;
+    let key_names = names.clone();
+    let mut order: Vec<(String, String)> = Vec::new();
+    let (cols, expressions, desc) = if all_columns {
+        pg_index_column_keys(names, &flags, &mut order)
+    } else {
+        (
+            Vec::new(),
+            pg_index_expression_keys(&parts, &flags),
+            Vec::new(),
+        )
+    };
+    let method = st(r, 3)?;
+    Ok(DbIndex {
+        name: st(r, 1)?,
+        table,
+        columns: cols,
+        expressions,
+        unique: flag(r, 2)?,
+        where_clause: r.get_string(4)?,
+        comment: r.get_string(8)?,
+        using: (method != "btree").then_some(method),
+        desc,
+        order,
+        opclass: pg_index_opclass(r, all_columns, &key_names)?,
+        nulls_not_distinct: r.get_string(7)?.as_deref() == Some("true"),
+        include: r
+            .get_array_string(10)?
+            .unwrap_or_default()
+            .iter()
+            .map(|p| unquote(p))
+            .collect(),
+        valid: r.get_i64(12)?.unwrap_or(1) != 0,
+    })
+}
+
+/// The plain key columns of a PostgreSQL index, with their descending and `NULLS` placements.
+fn pg_index_column_keys(
+    names: Vec<String>,
+    flags: &[i32],
+    order: &mut Vec<(String, String)>,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
+    let nulls_first = |i: usize| flags.get(i).is_some_and(|f| f & 2 == 2);
+    // `pg_index.indoption`: bit 0 is DESC, bit 1 NULLS FIRST; the defaults are ASC NULLS LAST and
+    // DESC NULLS FIRST, so only the other two combinations are written out.
+    let mut desc = Vec::new();
+    for (i, n) in names.iter().enumerate() {
+        match (descending(i), nulls_first(i)) {
+            (false, true) => order.push((n.clone(), "NULLS FIRST".to_owned())),
+            (true, false) => order.push((n.clone(), "DESC NULLS LAST".to_owned())),
+            (true, true) => desc.push(n.clone()),
+            (false, false) => {}
+        }
+    }
+    (names, Vec::new(), desc)
+}
+
+/// The expression keys of a PostgreSQL index, whitespace-normalized, `DESC` appended.
+fn pg_index_expression_keys(parts: &[String], flags: &[i32]) -> Vec<String> {
+    let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
+    parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let p = p
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .replace("( ", "(")
+                .replace(" )", ")");
+            if descending(i) {
+                format!("{p} DESC")
+            } else {
+                p
+            }
+        })
+        .collect()
+}
+
+/// The non-default operator classes of a PostgreSQL index row, by key column.
+fn pg_index_opclass(
+    r: &Row,
+    all_columns: bool,
+    key_names: &[String],
+) -> Result<Vec<(String, String)>> {
+    let classes = r.get_array_string(11)?.unwrap_or_default();
+    Ok(classes
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.is_empty())
+        .filter_map(|(i, c)| {
+            let col = if all_columns { key_names.get(i) } else { None }?;
+            Some((col.clone(), unquote(c)))
+        })
+        .collect())
+}
+
+/// A SQLite index being assembled from its per-column rows.
+struct Found {
+    index: DbIndex,
+    partial: bool,
+    expression: bool,
+    sql: String,
+}
+
+/// The SQLite indexes of `load_indexes_with`: one row per key column, grouped by index in key order.
+fn sqlite_indexes(rows: &[Row], automatic: bool) -> Result<Vec<DbIndex>> {
+    let mut found: Vec<Found> = Vec::new();
+    for r in rows {
+        sqlite_index_row(&mut found, r, automatic)?;
+    }
+    let mut out = Vec::new();
+    for Found {
+        mut index,
+        partial,
+        expression,
+        sql,
+    } in found
+    {
+        // Rails reads the `CREATE INDEX` text: `ON <table> (<key>) [WHERE <predicate>] [/* comment */]`.
+        let (inner, rest) = index_text_parts(&sql);
+        if partial {
+            index.where_clause = rest;
+        }
+        if expression {
+            index.columns.clear();
+            index.desc.clear();
+            // Rails keeps the key text whole (`"id % 10,\n  max(id, number)"`).
+            index.expressions = inner.into_iter().collect();
+        }
+        out.push(index);
+    }
+    Ok(out)
+}
+
+/// Folds one SQLite index-column row into `found`, opening a new index when the name changes.
+fn sqlite_index_row(found: &mut Vec<Found>, r: &Row, automatic: bool) -> Result<()> {
+    let (table, name) = (st(r, 0)?, st(r, 1)?);
+    if st(r, 4)? == "pk" || (!automatic && name.starts_with("sqlite_autoindex")) {
+        return Ok(());
+    }
+    if found
+        .last()
+        .is_none_or(|f| f.index.table != table || f.index.name != name)
+    {
+        found.push(sqlite_found(r, table, name)?);
+    }
+    let Some(last) = found.last_mut() else {
+        return Ok(());
+    };
+    match r.get_string(5)? {
+        Some(c) => {
+            if r.get_i64(6)?.unwrap_or(0) == 1 {
+                last.index.desc.push(c.clone());
+            }
+            last.index.columns.push(c);
+        }
+        None => last.expression = true,
+    }
+    Ok(())
+}
+
+/// A new SQLite index, with no key columns yet, from its first row.
+fn sqlite_found(r: &Row, table: String, name: String) -> Result<Found> {
+    Ok(Found {
+        index: DbIndex {
+            name,
+            table,
+            columns: Vec::new(),
+            expressions: Vec::new(),
+            unique: flag(r, 2)?,
+            where_clause: None,
+            comment: None,
+            using: None,
+            desc: Vec::new(),
+            order: Vec::new(),
+            opclass: Vec::new(),
+            nulls_not_distinct: false,
+            include: Vec::new(),
+            valid: true,
+        },
+        partial: flag(r, 3)?,
+        expression: false,
+        sql: st(r, 7)?,
+    })
+}
+
+/// One PostgreSQL foreign-key row of `load_foreign_keys`.
+fn pg_foreign_key(r: &Row) -> Result<DbForeignKey> {
+    Ok(DbForeignKey {
+        name: Some(st(r, 1)?),
+        from_table: st(r, 0)?,
+        to_table: st(r, 2)?,
+        columns: r.get_array_string(8)?.unwrap_or_default(),
+        primary_keys: r.get_array_string(9)?.unwrap_or_default(),
+        on_update: pg_action(&st(r, 3)?),
+        on_delete: pg_action(&st(r, 4)?),
+        deferrable: flag(r, 5)?,
+        initially_deferred: flag(r, 6)?,
+        validated: flag(r, 7)?,
+    })
+}
+
+/// One column of a SQLite foreign key: to table, from column, to column, on update, on delete.
+type FkPart = (String, String, String, String, String);
+
+/// The SQLite foreign-key rows grouped by `(table, id)`, and each table's `CREATE TABLE` text.
+type FkGroups = (
+    BTreeMap<(String, i64), Vec<FkPart>>,
+    BTreeMap<String, String>,
+);
+
+/// The SQLite foreign keys of `load_foreign_keys`.
+fn sqlite_foreign_keys(rows: &[Row]) -> Result<Vec<DbForeignKey>> {
+    let mut out = Vec::new();
+    let (grouped, table_sql) = sqlite_foreign_key_groups(rows)?;
+    let mut texts: BTreeMap<String, SqliteTableText> = BTreeMap::new();
+    for ((table, _), key) in grouped {
+        if !texts.contains_key(&table) {
+            let parsed =
+                sqlite_table_text(table_sql.get(&table).map_or("", String::as_str), &table);
+            texts.insert(table.clone(), parsed);
+        }
+        let columns: Vec<String> = key.iter().map(|k| k.1.clone()).collect();
+        let text = texts
+            .get(&table)
+            .and_then(|x| x.foreign.iter().find(|f| f.0 == columns));
+        let deferrable = text.is_some_and(|f| f.2);
+        out.push(DbForeignKey {
+            name: text.and_then(|f| f.1.clone()),
+            from_table: table,
+            to_table: key[0].0.clone(),
+            primary_keys: key.iter().map(|k| k.2.clone()).collect(),
+            on_update: sqlite_action(&key[0].3),
+            on_delete: sqlite_action(&key[0].4),
+            deferrable,
+            // `f.3` is "immediate": deferrable and not `INITIALLY DEFERRED`.
+            initially_deferred: deferrable && text.is_some_and(|f| !f.3),
+            validated: true,
+            columns,
+        });
+    }
+    Ok(out)
+}
+
+/// One key per `(table, id)`, its columns in `seq` order, with each table's SQL text.
+fn sqlite_foreign_key_groups(rows: &[Row]) -> Result<FkGroups> {
+    let mut grouped: BTreeMap<(String, i64), Vec<FkPart>> = BTreeMap::new();
+    let mut table_sql: BTreeMap<String, String> = BTreeMap::new();
+    for r in rows {
+        table_sql.entry(st(r, 0)?).or_insert(st(r, 8)?);
+        grouped
+            .entry((st(r, 0)?, r.get_i64(1)?.unwrap_or(0)))
+            .or_default()
+            .push((
+                st(r, 3)?,
+                st(r, 4)?,
+                r.get_string(5)?.unwrap_or_else(|| "id".to_owned()),
+                st(r, 6)?,
+                st(r, 7)?,
+            ));
+    }
+    Ok((grouped, table_sql))
 }
 
 impl<E: Executor> SchemaReader<'_, E> {
@@ -1186,6 +1581,23 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
+        let mut tables = self.empty_tables(filter).await?;
+        self.attach_columns_and_keys(&mut tables, filter).await?;
+        self.attach_constraints(&mut tables, filter).await?;
+        // One read for every table's key order, composite or not, so the statement count
+        // does not depend on what else the database holds.
+        let mut keys = self.load_primary_keys(filter).await?;
+        let mut tables: Vec<DbTable> = tables.into_values().collect();
+        for t in &mut tables {
+            if t.columns.iter().filter(|c| c.primary_key).count() > 1 {
+                t.key_order = keys.remove(&t.name).unwrap_or_default();
+            }
+        }
+        Ok(tables)
+    }
+
+    /// The tables `filter` selects, by name, with their comment and options and no parts yet.
+    async fn empty_tables(&self, filter: Option<&str>) -> Result<BTreeMap<String, DbTable>> {
         let mut tables: BTreeMap<String, DbTable> = BTreeMap::new();
         for r in self.rows(Read::Tables, &[filter]).await? {
             let name = st(&r, 0)?;
@@ -1205,6 +1617,15 @@ impl<E: Executor> SchemaReader<'_, E> {
                 },
             );
         }
+        Ok(tables)
+    }
+
+    /// Loads the columns, indexes and foreign keys into the tables they belong to.
+    async fn attach_columns_and_keys(
+        &self,
+        tables: &mut BTreeMap<String, DbTable>,
+        filter: Option<&str>,
+    ) -> Result<()> {
         for (table, c) in self.load_columns(filter, None).await? {
             if let Some(t) = tables.get_mut(&table) {
                 t.columns.push(c);
@@ -1220,6 +1641,15 @@ impl<E: Executor> SchemaReader<'_, E> {
                 t.foreign_keys.push(k);
             }
         }
+        Ok(())
+    }
+
+    /// Loads the check, unique and exclusion constraints into the tables they belong to.
+    async fn attach_constraints(
+        &self,
+        tables: &mut BTreeMap<String, DbTable>,
+        filter: Option<&str>,
+    ) -> Result<()> {
         for c in self.load_checks(filter).await? {
             if let Some(t) = tables.get_mut(&c.table) {
                 t.checks.push(c);
@@ -1235,16 +1665,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 t.exclusions.push(e);
             }
         }
-        // One read for every table's key order, composite or not, so the statement count
-        // does not depend on what else the database holds.
-        let mut keys = self.load_primary_keys(filter).await?;
-        let mut tables: Vec<DbTable> = tables.into_values().collect();
-        for t in &mut tables {
-            if t.columns.iter().filter(|c| c.primary_key).count() > 1 {
-                t.key_order = keys.remove(&t.name).unwrap_or_default();
-            }
-        }
-        Ok(tables)
+        Ok(())
     }
 
     /// Rails' `connection.columns(table)`, in table order. A table the connection cannot
@@ -1307,84 +1728,9 @@ impl<E: Executor> SchemaReader<'_, E> {
         for r in &rows {
             let table = st(r, 0)?;
             if self.postgres() {
-                let identity = st(r, 5)?;
-                let default = r.get_string(4)?;
-                let draws_sequence = default
-                    .as_deref()
-                    .is_some_and(|d| d.starts_with("nextval("));
-                let serial = default
-                    .as_deref()
-                    .is_some_and(|d| is_serial_default(&table, &st(r, 1).unwrap_or_default(), d));
-                let mut c = column_of(
-                    st(r, 1)?,
-                    &st(r, 2)?,
-                    r.get_i64(3)?.unwrap_or(0) == 0,
-                    default.as_deref(),
-                );
-                c.default_sql.clone_from(&default);
-                c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
-                c.primary_key = r.get_bool(8)?.unwrap_or(false);
-                c.collation = r.get_string(9)?;
-                // A domain reads as its base type (`custom_money` is a decimal, Rails
-                // `domain_test#test_column`) and keeps its own name as `sql_type`.
-                if let Some(base) = r.get_string(10)? {
-                    let b = column_of(c.name.clone(), &base, c.null, None);
-                    (c.ty, c.limit, c.precision, c.scale) = (b.ty, b.limit, b.precision, b.scale);
-                    c.array = b.array;
-                }
-                c.auto_increment = !identity.is_empty()
-                    || c.default_expression()
-                        .is_some_and(|e| e.starts_with("nextval("));
-                c.identity = !identity.is_empty() || draws_sequence;
-                c.serial = serial && identity.is_empty();
-                // A composite type has no cast type of its own: Rails warns and treats the column
-                // as a string (`unknown OID 5653508: failed to recognize type of 'address'`).
-                if let Some(oid) = r.get_i64(11)? {
-                    tracing::warn!(
-                        "unknown OID {oid}: failed to recognize type of '{}'. It will be treated as String.",
-                        c.name
-                    );
-                }
-                let kind = st(r, 6)?;
-                if !kind.is_empty() {
-                    c.generated = Some(default.unwrap_or_default());
-                    c.generated_virtual = kind == "v";
-                }
-                if !identity.is_empty() {
-                    c.default = None;
-                }
-                out.push((table, c));
-            } else {
-                let hidden = r.get_i64(6)?.unwrap_or(0);
-                if hidden == 1 {
-                    continue; // a hidden column of a virtual table
-                }
-                let mut c = column_of(
-                    st(r, 1)?,
-                    &st(r, 2)?,
-                    r.get_i64(3)?.unwrap_or(0) == 0,
-                    r.get_string(4)?.as_deref(),
-                );
-                c.default_sql = r.get_string(4)?;
-                c.collation = r
-                    .get_string(8)?
-                    .and_then(|sql| sqlite_collation(&sql, &c.name));
-                c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
-                c.auto_increment = c.primary_key
-                    && r.get_i64(7)?.unwrap_or(0) == 1
-                    && c.sql_type.eq_ignore_ascii_case("integer");
-                c.identity = c.primary_key
-                    && r.get_string(8)?
-                        .is_some_and(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"));
-                if hidden >= 2 {
-                    let sql = r.get_string(8)?.unwrap_or_default();
-                    c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
-                    c.generated_virtual = hidden == 2;
-                }
-                c.collation = r
-                    .get_string(8)?
-                    .and_then(|sql| sqlite_collation(&sql, &c.name));
-                out.push((table, c));
+                out.push(pg_column(r, table)?);
+            } else if let Some(entry) = sqlite_column(r, table)? {
+                out.push(entry);
             }
         }
         Ok(out)
@@ -1497,164 +1843,14 @@ impl<E: Executor> SchemaReader<'_, E> {
         automatic: bool,
     ) -> Result<Vec<DbIndex>> {
         let rows = self.rows(Read::Indexes, &[filter]).await?;
-        let mut out = Vec::new();
         if self.postgres() {
+            let mut out = Vec::new();
             for r in &rows {
-                let table = st(r, 0)?;
-                let parts = r.get_array_string(5)?.unwrap_or_default();
-                let flags: Vec<i32> = st(r, 6)?
-                    .split_whitespace()
-                    .filter_map(|v| v.parse().ok())
-                    .collect();
-                let names: Vec<String> = parts.iter().map(|p| unquote(p)).collect();
-                // An expression key has `indkey = 0`; the catalog says so, no second read.
-                let all_columns = !flag(r, 9)?;
-                let key_names = names.clone();
-                let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
-                let nulls_first = |i: usize| flags.get(i).is_some_and(|f| f & 2 == 2);
-                let mut order: Vec<(String, String)> = Vec::new();
-                let (cols, expressions, desc) = if all_columns {
-                    // `pg_index.indoption`: bit 0 is DESC, bit 1 NULLS FIRST; the defaults are ASC NULLS LAST and
-                    // DESC NULLS FIRST, so only the other two combinations are written out.
-                    let mut desc = Vec::new();
-                    for (i, n) in names.iter().enumerate() {
-                        match (descending(i), nulls_first(i)) {
-                            (false, true) => order.push((n.clone(), "NULLS FIRST".to_owned())),
-                            (true, false) => order.push((n.clone(), "DESC NULLS LAST".to_owned())),
-                            (true, true) => desc.push(n.clone()),
-                            (false, false) => {}
-                        }
-                    }
-                    (names, Vec::new(), desc)
-                } else {
-                    let texts = parts
-                        .iter()
-                        .enumerate()
-                        .map(|(i, p)| {
-                            let p = p
-                                .split_whitespace()
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                                .replace("( ", "(")
-                                .replace(" )", ")");
-                            if descending(i) {
-                                format!("{p} DESC")
-                            } else {
-                                p
-                            }
-                        })
-                        .collect();
-                    (Vec::new(), texts, Vec::new())
-                };
-                let method = st(r, 3)?;
-                out.push(DbIndex {
-                    name: st(r, 1)?,
-                    table,
-                    columns: cols,
-                    expressions,
-                    unique: flag(r, 2)?,
-                    where_clause: r.get_string(4)?,
-                    comment: r.get_string(8)?,
-                    using: (method != "btree").then_some(method),
-                    desc,
-                    order,
-                    opclass: {
-                        let classes = r.get_array_string(11)?.unwrap_or_default();
-                        classes
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, c)| !c.is_empty())
-                            .filter_map(|(i, c)| {
-                                let col = if all_columns { key_names.get(i) } else { None }?;
-                                Some((col.clone(), unquote(c)))
-                            })
-                            .collect()
-                    },
-                    nulls_not_distinct: r.get_string(7)?.as_deref() == Some("true"),
-                    include: r
-                        .get_array_string(10)?
-                        .unwrap_or_default()
-                        .iter()
-                        .map(|p| unquote(p))
-                        .collect(),
-                    valid: r.get_i64(12)?.unwrap_or(1) != 0,
-                });
+                out.push(pg_index(r)?);
             }
             return Ok(out);
         }
-        // SQLite: one row per key column; group them by index, keeping the key order.
-        struct Found {
-            index: DbIndex,
-            partial: bool,
-            expression: bool,
-            sql: String,
-        }
-        let mut found: Vec<Found> = Vec::new();
-        for r in &rows {
-            let (table, name) = (st(r, 0)?, st(r, 1)?);
-            if st(r, 4)? == "pk" || (!automatic && name.starts_with("sqlite_autoindex")) {
-                continue;
-            }
-            if found
-                .last()
-                .is_none_or(|f| f.index.table != table || f.index.name != name)
-            {
-                found.push(Found {
-                    index: DbIndex {
-                        name,
-                        table,
-                        columns: Vec::new(),
-                        expressions: Vec::new(),
-                        unique: flag(r, 2)?,
-                        where_clause: None,
-                        comment: None,
-                        using: None,
-                        desc: Vec::new(),
-                        order: Vec::new(),
-                        opclass: Vec::new(),
-                        nulls_not_distinct: false,
-                        include: Vec::new(),
-                        valid: true,
-                    },
-                    partial: flag(r, 3)?,
-                    expression: false,
-                    sql: st(r, 7)?,
-                });
-            }
-            let Some(last) = found.last_mut() else {
-                continue;
-            };
-            match r.get_string(5)? {
-                Some(c) => {
-                    if r.get_i64(6)?.unwrap_or(0) == 1 {
-                        last.index.desc.push(c.clone());
-                    }
-                    last.index.columns.push(c);
-                }
-                None => last.expression = true,
-            }
-        }
-        for Found {
-            mut index,
-            partial,
-            expression,
-            sql,
-        } in found
-        {
-            // Rails reads the `CREATE INDEX` text: `ON <table> (<key>) [WHERE <predicate>] [/* comment */]`.
-            let (inner, rest) = index_text_parts(&sql);
-            if partial {
-                index.where_clause = rest;
-            }
-            if expression {
-                index.columns.clear();
-                index.desc.clear();
-                // Rails keeps the key text whole (`"id % 10,\n  max(id, number)"`).
-                index.expressions = inner.into_iter().collect();
-            }
-            out.push(index);
-        }
-        Ok(out)
+        sqlite_indexes(&rows, automatic)
     }
 
     /// One index by name.
@@ -1695,68 +1891,14 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     async fn load_foreign_keys(&self, filter: Option<&str>) -> Result<Vec<DbForeignKey>> {
         let rows = self.rows(Read::ForeignKeys, &[filter]).await?;
-        let mut out = Vec::new();
         if self.postgres() {
+            let mut out = Vec::new();
             for r in &rows {
-                out.push(DbForeignKey {
-                    name: Some(st(r, 1)?),
-                    from_table: st(r, 0)?,
-                    to_table: st(r, 2)?,
-                    columns: r.get_array_string(8)?.unwrap_or_default(),
-                    primary_keys: r.get_array_string(9)?.unwrap_or_default(),
-                    on_update: pg_action(&st(r, 3)?),
-                    on_delete: pg_action(&st(r, 4)?),
-                    deferrable: flag(r, 5)?,
-                    initially_deferred: flag(r, 6)?,
-                    validated: flag(r, 7)?,
-                });
+                out.push(pg_foreign_key(r)?);
             }
             return Ok(out);
         }
-        // One key per `(table, id)`, its columns in `seq` order.
-        type Part = (String, String, String, String, String);
-        let mut grouped: BTreeMap<(String, i64), Vec<Part>> = BTreeMap::new();
-        let mut table_sql: BTreeMap<String, String> = BTreeMap::new();
-        for r in &rows {
-            table_sql.entry(st(r, 0)?).or_insert(st(r, 8)?);
-            grouped
-                .entry((st(r, 0)?, r.get_i64(1)?.unwrap_or(0)))
-                .or_default()
-                .push((
-                    st(r, 3)?,
-                    st(r, 4)?,
-                    r.get_string(5)?.unwrap_or_else(|| "id".to_owned()),
-                    st(r, 6)?,
-                    st(r, 7)?,
-                ));
-        }
-        let mut texts: BTreeMap<String, SqliteTableText> = BTreeMap::new();
-        for ((table, _), key) in grouped {
-            if !texts.contains_key(&table) {
-                let parsed =
-                    sqlite_table_text(table_sql.get(&table).map_or("", String::as_str), &table);
-                texts.insert(table.clone(), parsed);
-            }
-            let columns: Vec<String> = key.iter().map(|k| k.1.clone()).collect();
-            let text = texts
-                .get(&table)
-                .and_then(|x| x.foreign.iter().find(|f| f.0 == columns));
-            let deferrable = text.is_some_and(|f| f.2);
-            out.push(DbForeignKey {
-                name: text.and_then(|f| f.1.clone()),
-                from_table: table,
-                to_table: key[0].0.clone(),
-                primary_keys: key.iter().map(|k| k.2.clone()).collect(),
-                on_update: sqlite_action(&key[0].3),
-                on_delete: sqlite_action(&key[0].4),
-                deferrable,
-                // `f.3` is "immediate": deferrable and not `INITIALLY DEFERRED`.
-                initially_deferred: deferrable && text.is_some_and(|f| !f.3),
-                validated: true,
-                columns,
-            });
-        }
-        Ok(out)
+        sqlite_foreign_keys(&rows)
     }
 
     /// Rails' `foreign_key_exists?(from, to)`: any key from `table` to `to_table`.
@@ -2368,11 +2510,9 @@ fn is_serial_default(table: &str, column: &str, default: &str) -> bool {
     name == format!("{table}_{column}_{suffix}")
 }
 
-fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) -> DbColumn {
-    let lower = sql_type.trim().to_ascii_lowercase();
-    let array = lower.ends_with("[]");
-    let base = lower.trim_end_matches("[]");
-    let (head, args) = match base.find('(') {
+/// A declared type's head (its name, a trailing qualifier kept) and its numeric arguments.
+fn type_head_args(base: &str) -> (String, Vec<u32>) {
+    match base.find('(') {
         Some(open) => {
             let close = base.rfind(')').unwrap_or(base.len());
             let tail = base[close + 1..].trim();
@@ -2394,8 +2534,15 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
             )
         }
         None => (base.trim().to_owned(), Vec::new()),
-    };
-    let (ty, limit, precision, scale) = match head.as_str() {
+    }
+}
+
+/// A column's type, limit, precision and scale.
+type TypeShape = (DbColumnType, Option<u32>, Option<u32>, Option<u32>);
+
+/// The shape of an integer, floating-point or numeric type head; `None` for every other head.
+fn numeric_shape(head: &str, args: &[u32]) -> Option<TypeShape> {
+    Some(match head {
         "smallint" | "int2" => (DbColumnType::SmallInt, None, None, None),
         "integer" | "int" | "int4" | "mediumint" => (DbColumnType::Integer, None, None, None),
         "bigint" | "int8" => (DbColumnType::BigInt, None, None, None),
@@ -2407,6 +2554,13 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
             args.first().copied(),
             args.get(1).copied(),
         ),
+        _ => return None,
+    })
+}
+
+/// The shape of a non-numeric type head (`Other` for an unknown one).
+fn other_shape(head: &str, args: &[u32]) -> TypeShape {
+    match head {
         "character varying" | "varchar" | "character" | "char" | "nvarchar"
         | "varying character" => (DbColumnType::Varchar, args.first().copied(), None, None),
         "text" | "clob" => (DbColumnType::LongText, None, None, None),
@@ -2431,7 +2585,16 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
         _ => (DbColumnType::Other, None, None, None),
-    };
+    }
+}
+
+fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) -> DbColumn {
+    let lower = sql_type.trim().to_ascii_lowercase();
+    let array = lower.ends_with("[]");
+    let base = lower.trim_end_matches("[]");
+    let (head, args) = type_head_args(base);
+    let (ty, limit, precision, scale) =
+        numeric_shape(&head, &args).unwrap_or_else(|| other_shape(&head, &args));
     DbColumn {
         name,
         sql_type: sql_type.to_owned(),
@@ -2459,6 +2622,17 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
 fn sqlite_collation(create: &str, column: &str) -> Option<String> {
     let open = create.find('(')?;
     let body = &create[open + 1..];
+    for part in top_level_parts(body) {
+        if let ControlFlow::Break(found) = part_collation(part, column) {
+            return found;
+        }
+    }
+    None
+}
+
+/// The column-list entries of a `CREATE TABLE` body, split at top-level commas and ended at the
+/// closing parenthesis; quoted text is skipped.
+fn top_level_parts(body: &str) -> Vec<&str> {
     let (mut depth, mut start, mut quote) = (0i32, 0usize, None::<char>);
     let mut parts = Vec::new();
     for (at, ch) in body.char_indices() {
@@ -2479,29 +2653,43 @@ fn sqlite_collation(create: &str, column: &str) -> Option<String> {
             _ => {}
         }
     }
-    for part in parts {
-        let def = part.trim();
-        let name_end = match def.chars().next()? {
-            q @ ('"' | '`' | '\'') => def[1..].find(q).map(|i| i + 2)?,
-            '[' => def.find(']')? + 1,
-            _ => def.find(char::is_whitespace).unwrap_or(def.len()),
-        };
-        let name = def[..name_end].trim_matches(['"', '`', '\'', '[', ']']);
-        if !name.eq_ignore_ascii_case(column) {
-            continue;
-        }
-        let rest = &def[name_end..];
-        let upper = rest.to_ascii_uppercase();
-        let at = upper.find("COLLATE")? + "COLLATE".len();
-        let word: String = rest[at..]
-            .trim_start()
-            .trim_start_matches(['"', '`', '\''])
-            .chars()
-            .take_while(|c| c.is_alphanumeric() || *c == '_')
-            .collect();
-        return (!word.is_empty()).then_some(word);
+    parts
+}
+
+/// The collation of `column` when `part` defines it (`Break`, `None` for none or an unreadable
+/// entry), `Continue` when `part` is another column's.
+fn part_collation(part: &str, column: &str) -> ControlFlow<Option<String>> {
+    let def = part.trim();
+    let Some(name_end) = part_name_end(def) else {
+        return ControlFlow::Break(None);
+    };
+    let name = def[..name_end].trim_matches(['"', '`', '\'', '[', ']']);
+    if !name.eq_ignore_ascii_case(column) {
+        return ControlFlow::Continue(());
     }
-    None
+    ControlFlow::Break(collate_word(&def[name_end..]))
+}
+
+/// The byte length of the (possibly quoted) column name a column-list entry starts with.
+fn part_name_end(def: &str) -> Option<usize> {
+    Some(match def.chars().next()? {
+        q @ ('"' | '`' | '\'') => def[1..].find(q).map(|i| i + 2)?,
+        '[' => def.find(']')? + 1,
+        _ => def.find(char::is_whitespace).unwrap_or(def.len()),
+    })
+}
+
+/// The collation name after `COLLATE` in the rest of a column definition.
+fn collate_word(rest: &str) -> Option<String> {
+    let upper = rest.to_ascii_uppercase();
+    let at = upper.find("COLLATE")? + "COLLATE".len();
+    let word: String = rest[at..]
+        .trim_start()
+        .trim_start_matches(['"', '`', '\''])
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    (!word.is_empty()).then_some(word)
 }
 
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).
@@ -2517,11 +2705,8 @@ fn hex_text(h: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// Rails' `column.default`: the literal without quotes or a cast. A `binary` column's
-/// default is printed as hex (`x'..'` on SQLite, `'\x..'::bytea` on PostgreSQL); it reads
-/// back as the bytes' text.
-fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
-    let mut s = raw.trim();
+/// A default's text with PostgreSQL's wrapping parentheses and casts peeled off.
+fn peel_casts(mut s: &str) -> &str {
     // PostgreSQL wraps a literal in parentheses and casts (`('some text'::pg_catalog.text)::text`): peel both until
     // neither is left.
     loop {
@@ -2539,6 +2724,14 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
         }
         s = head;
     }
+    s
+}
+
+/// Rails' `column.default`: the literal without quotes or a cast. A `binary` column's
+/// default is printed as hex (`x'..'` on SQLite, `'\x..'::bytea` on PostgreSQL); it reads
+/// back as the bytes' text.
+fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
+    let s = peel_casts(raw.trim());
     let s = s.trim();
     if s.eq_ignore_ascii_case("null") {
         return None;

@@ -156,44 +156,14 @@ fn strip_order_modifiers(order: &str) -> String {
 /// Remove every `\s+WORD\b` (or, with `nulls`, `\s+NULLS\s+WORD\b`) match, ASCII case-insensitive.
 fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
     let bytes = text.as_bytes();
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i].is_ascii_whitespace() {
-            let mut j = i;
-            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
-                j += 1;
-            }
-            let mut k = j;
-            let mut ok = true;
-            if nulls {
-                ok = text[k..].len() >= 5 && text[k..k + 5].eq_ignore_ascii_case("NULLS");
-                if ok {
-                    k += 5;
-                    let ws = k;
-                    while k < bytes.len() && bytes[k].is_ascii_whitespace() {
-                        k += 1;
-                    }
-                    ok = k > ws;
-                }
-            }
-            if ok {
-                for w in words {
-                    let end = k + w.len();
-                    if end <= bytes.len()
-                        && text.is_char_boundary(end)
-                        && text[k..end].eq_ignore_ascii_case(w)
-                        && bytes.get(end).is_none_or(|b| !is_word(*b))
-                    {
-                        i = end;
-                        break;
-                    }
-                }
-                if i >= k {
-                    continue;
-                }
-            }
+        if bytes[i].is_ascii_whitespace()
+            && let Some(end) = keyword_end(text, i, words, nulls)
+        {
+            i = end;
+            continue;
         }
         // reason: the loop runs while `i < text.len()` on a char boundary
         let ch = text[i..].chars().next().unwrap();
@@ -201,6 +171,44 @@ fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
         i += ch.len_utf8();
     }
     out
+}
+
+/// The match of [`remove_keyword`] starting at the whitespace `text[i]`: the index just past it,
+/// or `None` when no keyword follows.
+fn keyword_end(text: &str, i: usize, words: &[&str], nulls: bool) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut j = i;
+    while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+        j += 1;
+    }
+    let mut k = j;
+    let mut ok = true;
+    if nulls {
+        ok = text[k..].len() >= 5 && text[k..k + 5].eq_ignore_ascii_case("NULLS");
+        if ok {
+            k += 5;
+            let ws = k;
+            while k < bytes.len() && bytes[k].is_ascii_whitespace() {
+                k += 1;
+            }
+            ok = k > ws;
+        }
+    }
+    if !ok {
+        return None;
+    }
+    for w in words {
+        let end = k + w.len();
+        if end <= bytes.len()
+            && text.is_char_boundary(end)
+            && text[k..end].eq_ignore_ascii_case(w)
+            && bytes.get(end).is_none_or(|b| !is_word(*b))
+        {
+            return Some(end);
+        }
+    }
+    None
 }
 
 /// `table_alias_length`: the longest table alias the dialect accepts (PostgreSQL 63, SQLite 64).

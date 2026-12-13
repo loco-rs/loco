@@ -208,28 +208,12 @@ impl MessageVerifier {
         now: Timestamp,
         on_rotation: Option<&(dyn Fn() + Send + Sync)>,
     ) -> std::result::Result<T, &'static str> {
-        const DIGEST: &str = "mismatched digest";
-        let (body, signature) = token.rsplit_once("--").ok_or(DIGEST)?;
-        let signature = hex_decode(signature).ok_or(DIGEST)?;
-        let position = self
-            .secrets
-            .iter()
-            .position(|secret| verify_signature(secret, body.as_bytes(), &signature))
-            .ok_or(DIGEST)?;
-        let bytes = base64url_decode(body).ok_or("invalid message")?;
-        let envelope: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|_| "invalid message")?;
+        let (position, envelope) = self.verified_envelope(token)?;
         let inner = envelope.get("_rails").ok_or("invalid message")?;
         if inner.get("pur").and_then(serde_json::Value::as_str) != purpose {
             return Err("mismatched purpose");
         }
-        if let Some(text) = inner.get("exp").and_then(serde_json::Value::as_str) {
-            let expires =
-                chrono::DateTime::parse_from_rfc3339(text).map_err(|_| "invalid message")?;
-            if now >= expires {
-                return Err("expired");
-            }
-        }
+        check_expiry(inner, now)?;
         let message = inner.get("message").cloned().ok_or("invalid message")?;
         let value = serde_json::from_value(message).map_err(|_| "invalid message")?;
         if position > 0 {
@@ -242,6 +226,41 @@ impl MessageVerifier {
         }
         Ok(value)
     }
+}
+
+impl MessageVerifier {
+    /// The token's signature checked against each secret (the position of the one that matched, as a rotation
+    /// shows), and the envelope it signs.
+    fn verified_envelope(
+        &self,
+        token: &str,
+    ) -> std::result::Result<(usize, serde_json::Value), &'static str> {
+        const DIGEST: &str = "mismatched digest";
+        let (body, signature) = token.rsplit_once("--").ok_or(DIGEST)?;
+        let signature = hex_decode(signature).ok_or(DIGEST)?;
+        let position = self
+            .secrets
+            .iter()
+            .position(|secret| verify_signature(secret, body.as_bytes(), &signature))
+            .ok_or(DIGEST)?;
+        let bytes = base64url_decode(body).ok_or("invalid message")?;
+        let envelope = serde_json::from_slice(&bytes).map_err(|_| "invalid message")?;
+        Ok((position, envelope))
+    }
+}
+
+/// `Err("expired")` when the envelope carries an `exp` that `now` has reached.
+fn check_expiry(
+    inner: &serde_json::Value,
+    now: Timestamp,
+) -> std::result::Result<(), &'static str> {
+    if let Some(text) = inner.get("exp").and_then(serde_json::Value::as_str) {
+        let expires = chrono::DateTime::parse_from_rfc3339(text).map_err(|_| "invalid message")?;
+        if now >= expires {
+            return Err("expired");
+        }
+    }
+    Ok(())
 }
 
 fn mac_for(secret: &[u8]) -> Result<HmacSha256> {

@@ -3928,6 +3928,7 @@ where
 
 /// Rails `encrypt` / `decrypt` on a record: every encrypted column rewritten by key as ciphertext
 /// (`plain` false) or plaintext (`plain` true), with no callbacks, validation or timestamps.
+#[cfg(feature = "encryption")]
 pub(crate) async fn rewrite_encrypted<M, E>(record: &M, plain: bool, db: &E) -> Result<M>
 where
     M: Keyed + Writable,

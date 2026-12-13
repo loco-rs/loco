@@ -83,6 +83,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3633 | XL | group G2: 42 PG geometric/xml/unlogged/rename_table/timestamp rows ported with oracle checks | decisions/D3633.md |
 | D3761 | XL | REMAINING XL rows: volatile/opaque values via check_held; invalidates_transaction_on_rollback_error ported | decisions/D3761.md |
 | D3762 | XL | adapter_test invalidates_transaction_on_rollback_error is MySQL/Trilogy-only: na(R15), port removed | decisions/D3762.md |
+| D3763 | XL | verify.sh uses cargo-nextest for plain test packages when installed (nextest_libtest.py converter, fallback cargo test); harness/corpus scratch cleanup | decisions/D3763.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
@@ -3050,7 +3051,10 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3771 | XK | 7 PG rows ported on a PostgreSQL 18 server (`ORM_PG18_URL`, `Cx::pg18`, `Mig::pg18`, skip when unset); `Select::explain`; hinted count normalises | decisions/D3771.md |
 | D3792 | XP | scripts/orm/mutants.sh (cargo-mutants shard over render/ and write.rs -> mutants.json) and eval.sh (fresh-agent attempts -> eval.json), written, not run | decisions/D3792.md |
 | D3790 | XI | macro expansion size cut: `#[model]` marks its generated functions `#[inline]` (no codegen roots), 30-model build 16.75 s → 11.57 s; macro lints 0 | decisions/D3790.md |
+| D3796 | XB | batch 2: insert_all/upsert_all are one multi-row statement per batch and PostgreSQL already uses COPY above 5,000 rows (D145); no change | decisions/D3796.md |
 | D3781 | XJ | loco-orm-bench `--allocs` counts raw sqlx too (ratios); serde_json >=1.0.157 / non-yanked serde; chrono, chrono-tz, unsafe-libyaml stay (no drop-in, reasons) | decisions/D3781.md |
 | D3780 | XF | driver prepares and keeps bound INSERT/UPDATE/DELETE (Rails registry unchanged); one-lock checkout of an idle slot; driver lints | decisions/D3780.md |
 | D3793 | XJ | `scripts/orm/cargo.sh` uses sccache as RUSTC_WRAPPER when installed (opt-out ORM_NO_SCCACHE=1) | decisions/D3792.md |
-| D3791 | XJ | bench batch 2: concurrent 8/32/128 + bulk-1000 vs sqlx (`--extra`), PG `--allocs` reseeds per contender, duplicate crate versions all upstream/loco-orm-owned | decisions/D3791.md |
+| D3797 | XJ | bench batch 2: concurrent 8/32/128 + bulk-1000 vs sqlx (`--extra`), PG `--allocs` reseeds per contender, duplicate crate versions all upstream/loco-orm-owned | decisions/D3791.md |
+| D3795 | XC | PostgreSQL `IN` lists of >= 100 same-typed binds render as one `= ANY($1)` array bind (one statement text per shape); text of shorter lists unchanged | decisions/D3795.md |
+| D3791 | XF | typed pool slots (no Box<dyn Any> per checkout); SQLite inline_limit without temporaries; SQLite defaults confirmed as Rails 8 | decisions/D3791.md |

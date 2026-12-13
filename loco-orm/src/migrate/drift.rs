@@ -163,50 +163,68 @@ fn compare(
             ));
             continue;
         };
-        if !type_fits(column.logical, &found.ty, dialect) {
-            out.push(drift(
-                table,
-                column.name,
-                DriftKind::TypeMismatch,
-                format!(
-                    "the model has {:?}, the column is `{}`",
-                    column.logical, found.ty
-                ),
-            ));
-        }
-        if column.nullable != found.nullable {
-            out.push(drift(
-                table,
-                column.name,
-                DriftKind::NullabilityMismatch,
-                if column.nullable {
-                    "the model accepts None, the column is NOT NULL".to_owned()
-                } else {
-                    "the column accepts NULL, the model's field is not an Option".to_owned()
-                },
-            ));
-        }
-        if column.primary_key != found.primary_key {
-            out.push(drift(
-                table,
-                column.name,
-                DriftKind::KeyMismatch,
-                if column.primary_key {
-                    "the model's key column is not in the table's primary key".to_owned()
-                } else {
-                    "the column is in the table's primary key, the model's key is not".to_owned()
-                },
-            ));
-        }
-        if column.has_default && !found.has_default && !managed.contains(&Some(column.name)) {
-            out.push(drift(
-                table,
-                column.name,
-                DriftKind::DefaultMismatch,
-                "the model expects a database default; the column has none".to_owned(),
-            ));
-        }
+        compare_column(&mut out, table, column, found, managed, dialect);
     }
+    extra_columns(&mut out, table, columns, live);
+    out
+}
+
+/// Pushes the type, nullability, key and default drifts of one model column found in the table.
+fn compare_column(
+    out: &mut Vec<Drift>,
+    table: &str,
+    column: &ColumnInfo,
+    found: &Live,
+    managed: &[Option<&str>],
+    dialect: Dialect,
+) {
+    if !type_fits(column.logical, &found.ty, dialect) {
+        out.push(drift(
+            table,
+            column.name,
+            DriftKind::TypeMismatch,
+            format!(
+                "the model has {:?}, the column is `{}`",
+                column.logical, found.ty
+            ),
+        ));
+    }
+    if column.nullable != found.nullable {
+        out.push(drift(
+            table,
+            column.name,
+            DriftKind::NullabilityMismatch,
+            if column.nullable {
+                "the model accepts None, the column is NOT NULL".to_owned()
+            } else {
+                "the column accepts NULL, the model's field is not an Option".to_owned()
+            },
+        ));
+    }
+    if column.primary_key != found.primary_key {
+        out.push(drift(
+            table,
+            column.name,
+            DriftKind::KeyMismatch,
+            if column.primary_key {
+                "the model's key column is not in the table's primary key".to_owned()
+            } else {
+                "the column is in the table's primary key, the model's key is not".to_owned()
+            },
+        ));
+    }
+    if column.has_default && !found.has_default && !managed.contains(&Some(column.name)) {
+        out.push(drift(
+            table,
+            column.name,
+            DriftKind::DefaultMismatch,
+            "the model expects a database default; the column has none".to_owned(),
+        ));
+    }
+}
+
+/// Pushes an `ExtraColumn` drift for every live column the model does not declare.
+fn extra_columns(out: &mut Vec<Drift>, table: &str, columns: &[ColumnInfo], live: &[Live]) {
     for extra in live {
         if columns.iter().any(|c| c.name == extra.name) {
             continue;
@@ -227,46 +245,66 @@ fn compare(
             },
         ));
     }
-    out
 }
 
 fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
     let ty = ty.to_ascii_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| ty.contains(w));
     if dialect == Dialect::Postgres {
-        return match logical {
-            LogicalType::Bool => ty == "boolean",
-            LogicalType::SmallInt => ty == "smallint",
-            LogicalType::Integer => ty == "integer",
-            // The driver widens smaller integers into i64.
-            LogicalType::BigInt => matches!(ty.as_str(), "bigint" | "integer" | "smallint"),
-            LogicalType::Real => ty == "real",
-            LogicalType::Double => ty == "double precision",
-            LogicalType::Decimal => ty == "numeric",
-            LogicalType::Text => {
-                matches!(
-                    ty.as_str(),
-                    "text" | "character varying" | "character" | "user-defined"
-                )
-            }
-            LogicalType::Bytes => ty == "bytea",
-            // A `DateTime<Utc>` field reads both (a plain `timestamp` as UTC, D1861).
-            LogicalType::Timestamp => {
-                matches!(
-                    ty.as_str(),
-                    "timestamp with time zone" | "timestamp without time zone"
-                )
-            }
-            LogicalType::NaiveDateTime => ty == "timestamp without time zone",
-            LogicalType::Date => ty == "date",
-            LogicalType::Time => ty == "time without time zone",
-            LogicalType::Uuid => ty == "uuid",
-            LogicalType::Json => matches!(ty.as_str(), "json" | "jsonb"),
-            LogicalType::Enum(_) => ty == "user-defined",
-            LogicalType::Array(_) => ty == "array",
-            LogicalType::Pg(kind) => kind.reflects(&ty),
-        };
+        return pg_type_fits(logical, &ty);
     }
+    sqlite_type_fits(logical, &ty)
+}
+
+/// Whether a lowercased Postgres `data_type` holds the logical type.
+fn pg_type_fits(logical: LogicalType, ty: &str) -> bool {
+    if let Some(fits) = pg_scalar_fits(logical, ty) {
+        return fits;
+    }
+    match logical {
+        LogicalType::Text => {
+            matches!(
+                ty,
+                "text" | "character varying" | "character" | "user-defined"
+            )
+        }
+        LogicalType::Bytes => ty == "bytea",
+        // A `DateTime<Utc>` field reads both (a plain `timestamp` as UTC, D1861).
+        LogicalType::Timestamp => {
+            matches!(
+                ty,
+                "timestamp with time zone" | "timestamp without time zone"
+            )
+        }
+        LogicalType::NaiveDateTime => ty == "timestamp without time zone",
+        LogicalType::Date => ty == "date",
+        LogicalType::Time => ty == "time without time zone",
+        LogicalType::Uuid => ty == "uuid",
+        LogicalType::Json => matches!(ty, "json" | "jsonb"),
+        LogicalType::Enum(_) => ty == "user-defined",
+        LogicalType::Array(_) => ty == "array",
+        LogicalType::Pg(kind) => kind.reflects(ty),
+        _ => false,
+    }
+}
+
+/// The Postgres fit of the boolean and numeric types; `None` for every other type.
+fn pg_scalar_fits(logical: LogicalType, ty: &str) -> Option<bool> {
+    Some(match logical {
+        LogicalType::Bool => ty == "boolean",
+        LogicalType::SmallInt => ty == "smallint",
+        LogicalType::Integer => ty == "integer",
+        // The driver widens smaller integers into i64.
+        LogicalType::BigInt => matches!(ty, "bigint" | "integer" | "smallint"),
+        LogicalType::Real => ty == "real",
+        LogicalType::Double => ty == "double precision",
+        LogicalType::Decimal => ty == "numeric",
+        _ => return None,
+    })
+}
+
+/// Whether a lowercased SQLite declared type is of the logical type's affinity family.
+fn sqlite_type_fits(logical: LogicalType, ty: &str) -> bool {
+    let has = |words: &[&str]| words.iter().any(|w| ty.contains(w));
     // SQLite stores by affinity; the declared type is checked by family.
     match logical {
         LogicalType::Bool | LogicalType::SmallInt | LogicalType::Integer | LogicalType::BigInt => {

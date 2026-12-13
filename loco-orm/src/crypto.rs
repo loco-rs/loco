@@ -276,6 +276,26 @@ impl JsonSerializer {
         Self::parse(&v, 0)
     }
 
+    /// One header of a JSON message: binary ones are base64, a nested object is a message (one level deep).
+    fn parse_header(k: &str, val: &serde_json::Value, depth: usize) -> Res<Header> {
+        let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
+        let enc = |m: &str| EncryptionError::of(ErrorKind::Encoding, m);
+        Ok(match val {
+            serde_json::Value::String(s) if BINARY_HEADERS.contains(&k) => {
+                Header::Bytes(B64.decode(s).map_err(|_| enc("header is not base64"))?)
+            }
+            serde_json::Value::String(s) => Header::Str(s.clone()),
+            serde_json::Value::Bool(b) => Header::Bool(*b),
+            serde_json::Value::Number(n) => {
+                Header::Int(n.as_i64().ok_or_else(|| bad("header is not an integer"))?)
+            }
+            serde_json::Value::Object(_) if depth == 0 => {
+                Header::Message(Box::new(Self::parse(val, depth + 1)?))
+            }
+            _ => return Err(bad("unsupported header type or nesting")),
+        })
+    }
+
     fn parse(v: &serde_json::Value, depth: usize) -> Res<Message> {
         let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
         let enc = |m: &str| EncryptionError::of(ErrorKind::Encoding, m);
@@ -297,21 +317,7 @@ impl JsonSerializer {
                 .as_object()
                 .ok_or_else(|| bad("headers must be an object"))?;
             for (k, val) in h {
-                let header = match val {
-                    serde_json::Value::String(s) if BINARY_HEADERS.contains(&k.as_str()) => {
-                        Header::Bytes(B64.decode(s).map_err(|_| enc("header is not base64"))?)
-                    }
-                    serde_json::Value::String(s) => Header::Str(s.clone()),
-                    serde_json::Value::Bool(b) => Header::Bool(*b),
-                    serde_json::Value::Number(n) => {
-                        Header::Int(n.as_i64().ok_or_else(|| bad("header is not an integer"))?)
-                    }
-                    serde_json::Value::Object(_) if depth == 0 => {
-                        Header::Message(Box::new(Self::parse(val, depth + 1)?))
-                    }
-                    _ => return Err(bad("unsupported header type or nesting")),
-                };
-                message.headers.add(k, header)?;
+                message.headers.add(k, Self::parse_header(k, val, depth)?)?;
             }
         }
         Ok(message)

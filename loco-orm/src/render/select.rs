@@ -29,9 +29,10 @@ type Out<T> = crate::error::Result<T>;
 ///
 /// This is [`redundant_wrapper_with`] of `ast` as if its own set operations were empty (`cleared`): the
 /// first arm of a compound is the select without them.
-pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
-    let inner = ast.from.as_deref()?;
-    let plain = ast.joins.is_empty()
+/// Whether the select adds nothing to its inner select but the columns: no joins, conditions,
+/// grouping, order, limit, distinct, lock or `WITH`.
+fn bare_wrapper(ast: &SelectAst) -> bool {
+    ast.joins.is_empty()
         && ast.raw_joins.is_empty()
         && ast.filter.is_none()
         && ast.group_by.is_empty()
@@ -41,8 +42,12 @@ pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&
         && ast.offset.is_none()
         && !ast.distinct
         && ast.lock.is_none()
-        && (cleared || ast.set_ops.is_empty())
-        && ast.ctes.is_empty();
+        && ast.ctes.is_empty()
+}
+
+pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
+    let inner = ast.from.as_deref()?;
+    let plain = bare_wrapper(ast) && (cleared || ast.set_ops.is_empty());
     let same_columns = inner.columns == ast.columns
         && inner.table == ast.table
         && inner
@@ -167,18 +172,32 @@ fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &
 }
 
 fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    select_list::<D, S>(ast, out)?;
+    from_clause::<D, S>(ast, out)?;
+    join_clauses::<D, S>(ast, out)?;
+    filter_clauses::<D, S>(ast, out)?;
+    order_clause::<D, S>(ast, out)?;
+    limit_clause::<D, S>(ast, out)
+}
+
+/// Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
+fn optimizer_hints<S: Sink>(hints: &[&str], out: &mut S) {
+    out.push("/*+ ");
+    for (at, hint) in hints.iter().enumerate() {
+        if at > 0 {
+            out.push(" ");
+        }
+        out.push(&comment_text(hint));
+    }
+    out.push(" */ ");
+}
+
+/// `SELECT [hints] [DISTINCT] columns`.
+fn select_list<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     let bare = ast.bare && ast.optimizer_hints.is_empty() && !ast.distinct;
     out.push(if bare { "SELECT" } else { "SELECT " });
     if S::WRITES_SQL && !ast.optimizer_hints.is_empty() {
-        // Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
-        out.push("/*+ ");
-        for (at, hint) in ast.optimizer_hints.iter().enumerate() {
-            if at > 0 {
-                out.push(" ");
-            }
-            out.push(&comment_text(hint));
-        }
-        out.push(" */ ");
+        optimizer_hints(&ast.optimizer_hints, out);
     }
     if !ast.distinct_on.is_empty() {
         if D::DIALECT != Dialect::Postgres {
@@ -194,15 +213,25 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push("DISTINCT ");
     }
     if bare {
-    } else if ast.columns.is_empty() {
-        out.push(if ast.probe { "1 AS one" } else { "1" });
-    } else {
-        if ast.kind == crate::ast::StatementKind::EagerLoad {
-            eager_columns::<D, S>(ast, out)?;
-        } else {
-            list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
-        }
+        return Ok(());
     }
+    column_list::<D, S>(ast, out)
+}
+
+/// The select list: the columns, `1` for a bare existence read, or the aliased eager columns.
+fn column_list<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    if ast.columns.is_empty() {
+        out.push(if ast.probe { "1 AS one" } else { "1" });
+        Ok(())
+    } else if ast.kind == crate::ast::StatementKind::EagerLoad {
+        eager_columns::<D, S>(ast, out)
+    } else {
+        list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))
+    }
+}
+
+/// ` FROM ..`: a derived table, an aliased table, raw text or the table.
+fn from_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     match &ast.from {
         Some(inner) => {
             out.push(" FROM (");
@@ -231,6 +260,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             table_ref(out, ast.table);
         }
     }
+    Ok(())
+}
+
+/// The joins and the raw join text.
+fn join_clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     for join in &ast.joins {
         out.push(if join.full {
             " FULL OUTER JOIN "
@@ -262,6 +296,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push(" ");
         out.push(text);
     }
+    Ok(())
+}
+
+/// `WHERE`, `GROUP BY`, `HAVING`, `WINDOW` and the annotations.
+fn filter_clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if let Some(filter) = &ast.filter {
         out.push(" WHERE ");
         condition::<D, S>(filter, out)?;
@@ -293,6 +332,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             out.push(" */");
         }
     }
+    Ok(())
+}
+
+/// `ORDER BY`, with `DISTINCT ON` expressions first.
+fn order_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     let on = &ast.distinct_on;
     let led = ast.order.len() >= on.len() && ast.order.iter().zip(on).all(|(o, n)| &o.expr == n);
     let order: std::borrow::Cow<'_, [crate::ast::OrderAst]> = if on.is_empty() || led {
@@ -332,6 +376,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             Ok(())
         })?;
     }
+    Ok(())
+}
+
+/// `LIMIT`, `OFFSET` and the lock clause.
+fn limit_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if let Some(limit) = ast.limit {
         out.push(" LIMIT ");
         out.bind_u64_deferred(limit)?;

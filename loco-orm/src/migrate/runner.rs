@@ -730,46 +730,9 @@ impl<'a> Migrator<'a> {
             _ => ("0", "timestamp"),
         };
         if dialect == Dialect::Postgres && self.db.advisory_locks_enabled() {
-            let rows = session
-                .fetch("SELECT current_database()::text", Vec::new())
-                .await?;
-            let database = match rows.first() {
-                Some(row) => row.get_string(0)?.unwrap_or_default(),
-                None => String::new(),
-            };
-            session.lock_id = advisory_lock_id(&database);
-            let started = Instant::now();
-            loop {
-                let rows = session
-                    .fetch(
-                        format!("SELECT pg_try_advisory_lock({})", session.lock_id),
-                        Vec::new(),
-                    )
-                    .await?;
-                let locked = match rows.first() {
-                    Some(row) => row.get_bool(0)?.unwrap_or(false),
-                    None => false,
-                };
-                if locked {
-                    break;
-                }
-                if started.elapsed() >= self.lock_timeout {
-                    return Err(Error::MigrationLocked);
-                }
-                tokio::time::sleep(POLL.min(self.lock_timeout)).await;
-            }
+            self.take_advisory_lock(&mut session).await?;
         } else {
-            let rows = session.fetch("PRAGMA busy_timeout", Vec::new()).await?;
-            session.busy_timeout = match rows.first() {
-                Some(row) => row.get_i64(0)?,
-                None => None,
-            };
-            session
-                .execute(format!(
-                    "PRAGMA busy_timeout = {}",
-                    millis(self.lock_timeout)
-                ))
-                .await?;
+            self.set_busy_timeout(&mut session).await?;
         }
         let table = quote(&self.ledger);
         let created = session
@@ -793,6 +756,55 @@ impl<'a> Migrator<'a> {
                 Err(e)
             }
         }
+    }
+
+    /// `open` on PostgreSQL: wait for the database's advisory lock, up to the lock timeout.
+    async fn take_advisory_lock(&self, session: &mut Session) -> Result<()> {
+        let rows = session
+            .fetch("SELECT current_database()::text", Vec::new())
+            .await?;
+        let database = match rows.first() {
+            Some(row) => row.get_string(0)?.unwrap_or_default(),
+            None => String::new(),
+        };
+        session.lock_id = advisory_lock_id(&database);
+        let started = Instant::now();
+        loop {
+            let rows = session
+                .fetch(
+                    format!("SELECT pg_try_advisory_lock({})", session.lock_id),
+                    Vec::new(),
+                )
+                .await?;
+            let locked = match rows.first() {
+                Some(row) => row.get_bool(0)?.unwrap_or(false),
+                None => false,
+            };
+            if locked {
+                break;
+            }
+            if started.elapsed() >= self.lock_timeout {
+                return Err(Error::MigrationLocked);
+            }
+            tokio::time::sleep(POLL.min(self.lock_timeout)).await;
+        }
+        Ok(())
+    }
+
+    /// `open` without advisory locks: note the busy timeout and set the lock timeout in its place.
+    async fn set_busy_timeout(&self, session: &mut Session) -> Result<()> {
+        let rows = session.fetch("PRAGMA busy_timeout", Vec::new()).await?;
+        session.busy_timeout = match rows.first() {
+            Some(row) => row.get_i64(0)?,
+            None => None,
+        };
+        session
+            .execute(format!(
+                "PRAGMA busy_timeout = {}",
+                millis(self.lock_timeout)
+            ))
+            .await?;
+        Ok(())
     }
 
     /// Run `f` with a session, releasing the lock afterwards.
@@ -1236,22 +1248,9 @@ impl<'a> Migrator<'a> {
             .migrations
             .catalog_for(entry, direction, &ops, dialect)?;
         if dialect == Dialect::Sqlite {
-            // A table no migration created (or `execute()` changed) that SQLite has to
-            // rebuild is read from the database (§10.6).
-            let steps = ops.iter().flat_map(|op| op.steps.iter());
-            for table in catalog.unknown_rebuilds(steps) {
-                if let Some(live) = super::live::read(&s.conn, &table).await? {
-                    catalog.adopt(live.def, live.indexes, live.views, live.triggers);
-                }
-            }
+            Self::adopt_unknown_rebuilds(s, &ops, &mut catalog).await?;
         }
-        let before = if direction == Direction::Down {
-            self.migrations
-                .catalog_before(entry.version, false, dialect)
-                .ok()
-        } else {
-            None
-        };
+        let before = self.catalog_before_down(entry, direction, dialect);
         let planned = plan_entry(
             entry,
             &ops,
@@ -1270,17 +1269,12 @@ impl<'a> Migrator<'a> {
         if fk_off {
             s.foreign_keys(false).await?;
         }
-        let ran = if entry.transactional(&ops, dialect) {
-            self.run_transactional(s, entry, direction, &planned, fk_off)
-                .await
-        } else {
-            self.run_dirty(s, entry, direction, &planned, fk_off).await
-        };
+        let transactional = entry.transactional(&ops, dialect);
+        let ran = self
+            .run_planned(s, entry, direction, &planned, fk_off, transactional)
+            .await;
         if fk_off {
-            let restored = s.foreign_keys(true).await;
-            if ran.is_ok() {
-                restored?;
-            }
+            Self::restore_foreign_keys(s, ran.is_ok()).await?;
         }
         // Rails clears the schema cache after a migration: what an index check read is stale.
         self.db.clear_schema_cache();
@@ -1295,6 +1289,66 @@ impl<'a> Migrator<'a> {
         };
         self.emit(&Event::MigrationFinished(applied.clone()));
         Ok(Some(applied))
+    }
+
+    /// Run the planned statements, in one transaction when the migration allows it.
+    async fn run_planned(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        planned: &[Planned],
+        fk_off: bool,
+        transactional: bool,
+    ) -> Result<bool> {
+        if transactional {
+            self.run_transactional(s, entry, direction, planned, fk_off)
+                .await
+        } else {
+            self.run_dirty(s, entry, direction, planned, fk_off).await
+        }
+    }
+
+    /// Going down, the catalog before `entry` (`None` when it cannot be built); going up, `None`.
+    fn catalog_before_down(
+        &self,
+        entry: &Entry,
+        direction: Direction,
+        dialect: Dialect,
+    ) -> Option<super::catalog::Catalog> {
+        if direction == Direction::Down {
+            self.migrations
+                .catalog_before(entry.version, false, dialect)
+                .ok()
+        } else {
+            None
+        }
+    }
+
+    /// A table no migration created (or `execute()` changed) that SQLite has to
+    /// rebuild is read from the database (§10.6).
+    async fn adopt_unknown_rebuilds(
+        s: &Session,
+        ops: &[super::schema::Op],
+        catalog: &mut super::catalog::Catalog,
+    ) -> Result<()> {
+        let steps = ops.iter().flat_map(|op| op.steps.iter());
+        for table in catalog.unknown_rebuilds(steps) {
+            if let Some(live) = super::live::read(&s.conn, &table).await? {
+                catalog.adopt(live.def, live.indexes, live.views, live.triggers);
+            }
+        }
+        Ok(())
+    }
+
+    /// Turn SQLite's foreign keys back on after a rebuild; its failure counts only when the
+    /// migration itself succeeded.
+    async fn restore_foreign_keys(s: &Session, ran_ok: bool) -> Result<()> {
+        let restored = s.foreign_keys(true).await;
+        if ran_ok {
+            restored?;
+        }
+        Ok(())
     }
 
     async fn run_ops(
@@ -1412,73 +1466,17 @@ impl<'a> Migrator<'a> {
     }
 
     async fn drop_everything(&self, s: &Session) -> Result<()> {
-        let names = async |sql: &str| -> Result<Vec<String>> {
-            let rows = s.fetch(sql, Vec::new()).await?;
-            let mut out = Vec::with_capacity(rows.len());
-            for row in rows {
-                if let Some(name) = row.get_string(0)? {
-                    out.push(name);
-                }
-            }
-            Ok(out)
-        };
-        let mut statements = Vec::new();
-        if s.dialect == Dialect::Postgres {
-            for view in names(
-                "SELECT table_name::text FROM information_schema.views \
-                 WHERE table_schema = current_schema()",
-            )
-            .await?
-            {
-                statements.push(format!("DROP VIEW IF EXISTS {} CASCADE", quote(&view)));
-            }
-            for table in
-                names("SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()")
-                    .await?
-            {
-                statements.push(format!("DROP TABLE IF EXISTS {} CASCADE", quote(&table)));
-            }
-            for ty in names(
-                "SELECT t.typname::text FROM pg_type t \
-                 JOIN pg_namespace n ON n.oid = t.typnamespace \
-                 WHERE n.nspname = current_schema() AND t.typtype = 'e'",
-            )
-            .await?
-            {
-                statements.push(format!("DROP TYPE IF EXISTS {} CASCADE", quote(&ty)));
-            }
+        let statements = if s.dialect == Dialect::Postgres {
+            Self::postgres_drops(s).await?
         } else {
-            for view in names("SELECT name FROM sqlite_master WHERE type = 'view'").await? {
-                statements.push(format!("DROP VIEW IF EXISTS {}", quote(&view)));
-            }
-            for table in names(
-                "SELECT name FROM sqlite_master WHERE type = 'table' \
-                 AND name NOT LIKE 'sqlite_%'",
-            )
-            .await?
-            {
-                statements.push(format!("DROP TABLE IF EXISTS {}", quote(&table)));
-            }
-        }
+            Self::sqlite_drops(s).await?
+        };
         let sqlite = s.dialect == Dialect::Sqlite;
         if sqlite {
             s.foreign_keys(false).await?;
         }
         s.begin().await?;
-        let mut dropped = Ok(());
-        for sql in statements {
-            if let Err(e) = s.execute(sql).await {
-                dropped = Err(e);
-                break;
-            }
-        }
-        let dropped = match dropped {
-            Ok(()) => s.execute("COMMIT").await.map(|_| ()),
-            Err(e) => {
-                s.rollback().await;
-                Err(e)
-            }
-        };
+        let dropped = Self::run_drops(s, statements).await;
         if sqlite {
             s.foreign_keys(true).await?;
         }
@@ -1496,5 +1494,86 @@ impl<'a> Migrator<'a> {
         ))
         .await?;
         Ok(())
+    }
+
+    /// The names the first column of `sql`'s rows holds, skipping `NULL`s.
+    async fn names(s: &Session, sql: &str) -> Result<Vec<String>> {
+        let rows = s.fetch(sql, Vec::new()).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            if let Some(name) = row.get_string(0)? {
+                out.push(name);
+            }
+        }
+        Ok(out)
+    }
+
+    /// `drop_everything` on PostgreSQL: the views, tables and enum types of the current schema.
+    async fn postgres_drops(s: &Session) -> Result<Vec<String>> {
+        let mut statements = Vec::new();
+        for view in Self::names(
+            s,
+            "SELECT table_name::text FROM information_schema.views \
+             WHERE table_schema = current_schema()",
+        )
+        .await?
+        {
+            statements.push(format!("DROP VIEW IF EXISTS {} CASCADE", quote(&view)));
+        }
+        for table in Self::names(
+            s,
+            "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
+        )
+        .await?
+        {
+            statements.push(format!("DROP TABLE IF EXISTS {} CASCADE", quote(&table)));
+        }
+        for ty in Self::names(
+            s,
+            "SELECT t.typname::text FROM pg_type t \
+             JOIN pg_namespace n ON n.oid = t.typnamespace \
+             WHERE n.nspname = current_schema() AND t.typtype = 'e'",
+        )
+        .await?
+        {
+            statements.push(format!("DROP TYPE IF EXISTS {} CASCADE", quote(&ty)));
+        }
+        Ok(statements)
+    }
+
+    /// `drop_everything` on SQLite: the views and tables, leaving SQLite's own.
+    async fn sqlite_drops(s: &Session) -> Result<Vec<String>> {
+        let mut statements = Vec::new();
+        for view in Self::names(s, "SELECT name FROM sqlite_master WHERE type = 'view'").await? {
+            statements.push(format!("DROP VIEW IF EXISTS {}", quote(&view)));
+        }
+        for table in Self::names(
+            s,
+            "SELECT name FROM sqlite_master WHERE type = 'table' \
+             AND name NOT LIKE 'sqlite_%'",
+        )
+        .await?
+        {
+            statements.push(format!("DROP TABLE IF EXISTS {}", quote(&table)));
+        }
+        Ok(statements)
+    }
+
+    /// Run the drops in the open transaction: committed when all succeed, else rolled back.
+    async fn run_drops(s: &Session, statements: Vec<String>) -> Result<()> {
+        let mut dropped = Ok(());
+        for sql in statements {
+            if let Err(e) = s.execute(sql).await {
+                dropped = Err(e);
+                break;
+            }
+        }
+        match dropped {
+            Ok(()) => s.execute("COMMIT").await.map(|_| ()),
+            Err(e) => {
+                s.rollback().await;
+                Err(e)
+            }
+        }
     }
 }

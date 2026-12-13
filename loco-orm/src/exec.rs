@@ -1517,6 +1517,73 @@ pub fn disable_prepared_statements() -> bool {
     DISABLE_PREPARED_STATEMENTS.load(std::sync::atomic::Ordering::Acquire)
 }
 
+/// The server-side statement timeout: PostgreSQL's default is 30 s unless the options set it (or `None` for none);
+/// SQLite has no such setting.
+fn statement_timeout_for(dialect: Dialect, setting: Option<Option<Duration>>) -> Option<Duration> {
+    match dialect {
+        Dialect::Postgres => setting.unwrap_or(Some(Duration::from_secs(30))),
+        Dialect::Sqlite => None,
+    }
+}
+
+/// The statements kept prepared per connection: none when prepared statements are disabled for the process.
+fn statement_cache_capacity_for(requested: usize) -> usize {
+    if disable_prepared_statements() {
+        0
+    } else {
+        requested
+    }
+}
+
+/// Rails' SQLite3Adapter: a configuration with no database is an `ArgumentError`.
+fn require_sqlite_database(url: &str) -> Result<()> {
+    let rest = url.trim_start_matches("sqlite:");
+    let path = rest
+        .trim_start_matches("//")
+        .split('?')
+        .next()
+        .unwrap_or("");
+    if path.is_empty() {
+        return Err(Error::Configuration(
+            "No database file specified. Missing argument: database".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// Ping the pool's idle connections every `every` until it closes (`keepalive_interval`).
+fn spawn_keepalive(pool: driver::Pool, every: Duration) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(every);
+        tick.tick().await;
+        while !pool.is_closed() {
+            tick.tick().await;
+            pool.ping_idle().await;
+        }
+    });
+}
+
+/// The pool reads go to (`replica_url`): the same settings against another URL, of the same dialect, with its own
+/// connection cap when `replica_max_connections` is set.
+async fn connect_replica(
+    config: &mut PoolConfig,
+    url: String,
+    max_connections: Option<u32>,
+    dialect: Dialect,
+) -> Result<driver::Pool> {
+    if driver::dialect_of(&url)? != dialect {
+        return Err(Error::Configuration(
+            "the replica URL names a different dialect than the primary".to_owned(),
+        ));
+    }
+    config.url = url;
+    if let Some(n) = max_connections {
+        config.max_connections = n;
+        config.min_connections = config.min_connections.min(n);
+    }
+    driver::Pool::connect(config).await
+}
+
 /// What opening the pool failed with, as Rails raises it: a missing database (`3D000`) is `NoDatabase`; a server that
 /// refuses the login or cannot be reached (`28xxx`, `08xxx`) is `ConnectionLost` before anything was sent
 /// (`DatabaseConnectionError`, a `ConnectionNotEstablished`).
@@ -1843,18 +1910,7 @@ impl Db {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
         if dialect == Dialect::Sqlite {
-            // Rails' SQLite3Adapter: a configuration with no database is an `ArgumentError`.
-            let rest = options.url.trim_start_matches("sqlite:");
-            let path = rest
-                .trim_start_matches("//")
-                .split('?')
-                .next()
-                .unwrap_or("");
-            if path.is_empty() {
-                return Err(Error::Configuration(
-                    "No database file specified. Missing argument: database".to_string(),
-                ));
-            }
+            require_sqlite_database(&options.url)?;
         }
         let read_uncommitted = options
             .pragmas
@@ -1868,12 +1924,7 @@ impl Db {
             idle_timeout: options.idle_timeout,
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
-            statement_timeout: match dialect {
-                Dialect::Postgres => options
-                    .statement_timeout
-                    .unwrap_or(Some(Duration::from_secs(30))),
-                Dialect::Sqlite => None,
-            },
+            statement_timeout: statement_timeout_for(dialect, options.statement_timeout),
             test_before_acquire: options.test_before_acquire,
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
@@ -1885,11 +1936,9 @@ impl Db {
                 .unwrap_or_else(strict_strings_by_default),
             read_only: options.read_only,
             shared_cache: options.shared_cache,
-            statement_cache_capacity: if disable_prepared_statements() {
-                0
-            } else {
-                options.statement_cache_capacity
-            },
+            statement_cache_capacity: statement_cache_capacity_for(
+                options.statement_cache_capacity,
+            ),
             local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1911,30 +1960,12 @@ impl Db {
             pool.prepopulate(config.min_connections).await?;
         }
         if let Some(every) = options.keepalive_interval {
-            let pool = pool.share();
-            tokio::spawn(async move {
-                let mut tick = tokio::time::interval(every);
-                tick.tick().await;
-                while !pool.is_closed() {
-                    tick.tick().await;
-                    pool.ping_idle().await;
-                }
-            });
+            spawn_keepalive(pool.share(), every);
         }
         let replica = match options.replica_url {
-            Some(url) => {
-                if driver::dialect_of(&url)? != dialect {
-                    return Err(Error::Configuration(
-                        "the replica URL names a different dialect than the primary".to_owned(),
-                    ));
-                }
-                config.url = url;
-                if let Some(n) = options.replica_max_connections {
-                    config.max_connections = n;
-                    config.min_connections = config.min_connections.min(n);
-                }
-                Some(driver::Pool::connect(&config).await?)
-            }
+            Some(url) => Some(
+                connect_replica(&mut config, url, options.replica_max_connections, dialect).await?,
+            ),
             None => None,
         };
         let hooks = Arc::new(Hooks::default());
@@ -3658,20 +3689,7 @@ impl Connection {
         }
         let was_disconnected = self.disconnected.load(std::sync::atomic::Ordering::Acquire);
         if self.dialect == Dialect::Sqlite && !was_disconnected {
-            // A SQLite connection is a file handle: nothing kills it under the pool, and the pool
-            // may hold only this one, so there is no second one to swap in. Its transaction is what is reset.
-            if was.materialized && !restore {
-                conn.execute(plain("ROLLBACK".to_owned())).await.ok();
-            } else if restore {
-                *lock(&self.tx) = was;
-                if was.materialized
-                    && let Some(events) = lock(&self.events).clone()
-                {
-                    events.statement("MATERIALIZE");
-                }
-            }
-            self.disconnected
-                .store(false, std::sync::atomic::Ordering::Release);
+            self.reset_sqlite_transaction(&mut conn, was, restore).await;
             return Ok(());
         }
         #[cfg(feature = "sqlite")]
@@ -3693,16 +3711,40 @@ impl Connection {
         self.disconnected
             .store(false, std::sync::atomic::Ordering::Release);
         if restore && was.open {
-            *lock(&self.tx) = ConnTx {
-                open: true,
-                materialized: false,
-                dirty: false,
-            };
-            if was.materialized {
-                self.materialize(&mut conn).await?;
-            }
+            self.restore_transaction(&mut conn, was).await?;
         }
         drop(conn);
+        Ok(())
+    }
+
+    /// `reconnect!` on a SQLite connection that is still open: a file handle nothing kills under the pool (which may
+    /// hold only this one, so there is no second to swap in). Its transaction is what is reset.
+    async fn reset_sqlite_transaction(&self, conn: &mut driver::Conn, was: ConnTx, restore: bool) {
+        if was.materialized && !restore {
+            conn.execute(plain("ROLLBACK".to_owned())).await.ok();
+        } else if restore {
+            *lock(&self.tx) = was;
+            if was.materialized
+                && let Some(events) = lock(&self.events).clone()
+            {
+                events.statement("MATERIALIZE");
+            }
+        }
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
+    }
+
+    /// `reconnect!(restore_transactions: true)` on a new connection: the open transaction begun again (sent at once
+    /// when it had been sent, still lazy when it had not).
+    async fn restore_transaction(&self, conn: &mut driver::Conn, was: ConnTx) -> Result<()> {
+        *lock(&self.tx) = ConnTx {
+            open: true,
+            materialized: false,
+            dirty: false,
+        };
+        if was.materialized {
+            self.materialize(conn).await?;
+        }
         Ok(())
     }
 
@@ -3782,6 +3824,124 @@ impl Executor for Connection {
     }
 }
 impl Primary for Connection {}
+
+/// Send what savepoints that were dropped unfinished queued; the first failure stops it.
+async fn send_queued(
+    tx: &mut driver::Tx,
+    open: &TxOpen,
+    dialect: Dialect,
+    queued: Vec<String>,
+) -> Result<()> {
+    for sql in queued {
+        let statement = bare(sql);
+        let traced = open.hooks.start(&statement, dialect);
+        instrument::executed(traced, tx.execute(statement).await)?;
+    }
+    Ok(())
+}
+
+/// Send the queued `touch_later` updates, once per record; the first failure stops it.
+async fn send_later(
+    tx: &mut driver::Tx,
+    open: &TxOpen,
+    dialect: Dialect,
+    later: Vec<Later>,
+) -> Result<()> {
+    for entry in later {
+        let mut statement = entry.statement;
+        // Tagged like any statement: query logs and `default_timezone` apply (D1849).
+        open.hooks.tag(&mut statement, open.context.as_deref());
+        let traced = open.hooks.start(&statement, dialect);
+        instrument::executed(traced, tx.execute(statement).await)?;
+    }
+    Ok(())
+}
+
+/// Run each row's `before_commit`; the first error is the commit's.
+fn before_committing_all(deferred: &mut [Deferred]) -> Result<()> {
+    for d in deferred {
+        d.before_committing()?;
+    }
+    Ok(())
+}
+
+/// End the transaction: `COMMIT` when it began and nothing failed, else `ROLLBACK` (nothing when its `BEGIN` never
+/// went out). Armed faults stand in for a `COMMIT` or `ROLLBACK` that raises.
+async fn end_commit(
+    mut tx: driver::Tx,
+    open: TxOpen,
+    pool: &Db,
+    sent: Result<()>,
+    begun: bool,
+) -> Result<()> {
+    match sent {
+        Ok(()) if begun => {
+            let text = open.control_text("COMMIT");
+            let rollback = open.control_text("ROLLBACK");
+            let (hooks, dialect) = (open.hooks.clone(), open.dialect);
+            let faults = &pool.inner.tx_faults;
+            let committed = if let Some(message) = faults.take(TxStep::Commit) {
+                // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
+                if let Some(rolled) = faults.take(TxStep::Rollback) {
+                    faults.fire(TxStep::Rollback, tx.slot_id());
+                    tx.throw_away();
+                    Err(Error::Configuration(rolled))
+                } else {
+                    tx.rollback().await.ok();
+                    Err(Error::Configuration(message))
+                }
+            } else {
+                open.close(&text.clone(), tx.commit_with(text)).await
+            };
+            if committed.is_err()
+                && let Some(p) = hooks.start_control(&rollback, dialect)
+            {
+                // The driver rolled the failed commit back; the log sees that statement too
+                // (Rails calls `rollback_db_transaction` after a `COMMIT` that raised).
+                let _ = p.finished(&Ok(()));
+            }
+            committed
+        }
+        Ok(()) => tx.commit().await,
+        Err(e) => {
+            if begun {
+                let text = open.control_text("ROLLBACK");
+                if pool.inner.tx_faults.take(TxStep::Rollback).is_some() {
+                    pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
+                    tx.throw_away();
+                } else {
+                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
+                }
+            }
+            Err(e)
+        }
+    }
+}
+
+/// The `after_commit` callbacks of each row, in order. The first error is the error of the commit; the callbacks after
+/// it do not run (Rails: the raise unwinds the chain). Then the error a rolled-back savepoint's callbacks left.
+async fn after_commit_callbacks(
+    deferred: Vec<Deferred>,
+    pool: &Db,
+    callback_error: StdMutex<Option<Error>>,
+) -> Result<()> {
+    for mut d in deferred {
+        let after = d.take_after_in();
+        let done = d.committed();
+        let done = match (done, after) {
+            (Ok(()), Some((op, f))) => f(op, pool).await,
+            (done, _) => done,
+        };
+        done?;
+    }
+    match callback_error
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
+}
 
 /// A statement on a held connection that has not finished: dropped before it does (a cancelled
 /// future, Rails' non-`StandardError` interrupt), the connection is distrusted and checked before its
@@ -4682,35 +4842,8 @@ impl Transaction<'_> {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
-        // A queued `touch_later` is a write: the transaction begins for it even though nothing
-        // else was sent (D262).
-        if !lock(&self.core.later).is_empty() {
-            let mut guard = self.core.tx.lock().await;
-            if guard.is_pending() {
-                self.core.materialize(&mut guard).await?;
-            }
-        }
-        // `before_commit_in` hooks write inside this transaction, once per row; what they
-        // queue does not run its own.
-        let mut hooked = Ok(());
-        {
-            let taken = std::mem::take(&mut *lock(&self.core.deferred));
-            let mut taken = Deferred::dedupe(taken);
-            let hooks: Vec<_> = taken
-                .iter_mut()
-                .filter_map(|d| d.before_in.take().map(|f| (d.op, f)))
-                .collect();
-            lock(&self.core.deferred).extend(taken);
-            for (op, f) in hooks {
-                if let Err(e) = f(op, &self).await {
-                    hooked = Err(e);
-                    break;
-                }
-            }
-            lock(&self.core.deferred)
-                .iter_mut()
-                .for_each(|d| d.before_in = None);
-        }
+        self.begin_for_touch_later().await?;
+        let hooked = self.run_before_commit_in().await;
         let TxCore {
             tx,
             pending,
@@ -4726,53 +4859,31 @@ impl Transaction<'_> {
             ..
         } = self.core;
         let mut tx = tx.into_inner();
-        let queued = match pending.into_inner() {
-            Ok(queued) => queued,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        let mut deferred = match deferred.into_inner() {
-            Ok(deferred) => deferred,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        deferred = Deferred::dedupe(deferred);
+        let queued = pending
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let deferred = deferred
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut deferred = Deferred::dedupe(deferred);
         let mut sent = hooked;
         let queued = if tx.is_pending() { Vec::new() } else { queued };
-        for sql in queued {
-            let statement = bare(sql);
-            let traced = open.hooks.start(&statement, dialect);
-            if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
-                sent = Err(e);
-                break;
-            }
+        if let Err(e) = send_queued(&mut tx, &open, dialect, queued).await {
+            sent = Err(e);
         }
         // `touch_later`: the queued touches go out now, once per record (Rails
         // `before_committed!`).
         if sent.is_ok() {
-            let later = match later.into_inner() {
-                Ok(later) => later,
-                Err(poisoned) => poisoned.into_inner(),
-            };
-            for entry in later {
-                let mut statement = entry.statement;
-                // Tagged like any statement: query logs and `default_timezone` apply (D1849).
-                open.hooks.tag(&mut statement, open.context.as_deref());
-                let traced = open.hooks.start(&statement, dialect);
-                if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
-                    sent = Err(e);
-                    break;
-                }
-            }
+            let later = later
+                .into_inner()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            sent = send_later(&mut tx, &open, dialect, later).await;
         }
         // `before_commit` runs ahead of the `COMMIT`; an error of one takes the
         // transaction back and is the error of the commit (Rails: the exception rolls
         // the transaction back and propagates).
         if sent.is_ok() {
-            for d in &mut deferred {
-                if let Err(e) = d.before_committing() {
-                    sent = Err(e);
-                    break;
-                }
-            }
+            sent = before_committing_all(&mut deferred);
         }
         // A transaction whose `BEGIN` never went out ends without a word.
         let begun = !tx.is_pending();
@@ -4781,48 +4892,7 @@ impl Transaction<'_> {
                 tx.execute(bare(sql.clone())).await.ok();
             }
         }
-        let outcome = match sent {
-            Ok(()) if begun => {
-                let text = open.control_text("COMMIT");
-                let rollback = open.control_text("ROLLBACK");
-                let (hooks, dialect) = (open.hooks.clone(), open.dialect);
-                let faults = &pool.inner.tx_faults;
-                let committed = if let Some(message) = faults.take(TxStep::Commit) {
-                    // A `COMMIT` that raises is followed by a `ROLLBACK`, which may raise too.
-                    if let Some(rolled) = faults.take(TxStep::Rollback) {
-                        faults.fire(TxStep::Rollback, tx.slot_id());
-                        tx.throw_away();
-                        Err(Error::Configuration(rolled))
-                    } else {
-                        tx.rollback().await.ok();
-                        Err(Error::Configuration(message))
-                    }
-                } else {
-                    open.close(&text.clone(), tx.commit_with(text)).await
-                };
-                if committed.is_err()
-                    && let Some(p) = hooks.start_control(&rollback, dialect)
-                {
-                    // The driver rolled the failed commit back; the log sees that statement too
-                    // (Rails calls `rollback_db_transaction` after a `COMMIT` that raised).
-                    let _ = p.finished(&Ok(()));
-                }
-                committed
-            }
-            Ok(()) => tx.commit().await,
-            Err(e) => {
-                if begun {
-                    let text = open.control_text("ROLLBACK");
-                    if pool.inner.tx_faults.take(TxStep::Rollback).is_some() {
-                        pool.inner.tx_faults.fire(TxStep::Rollback, tx.slot_id());
-                        tx.throw_away();
-                    } else {
-                        open.close(&text.clone(), tx.rollback_with(text)).await.ok();
-                    }
-                }
-                Err(e)
-            }
-        };
+        let outcome = end_commit(tx, open, &pool, sent, begun).await;
         state.store(if outcome.is_ok() { 1 } else { 2 }, Ordering::Relaxed);
         events.close(
             0,
@@ -4833,32 +4903,7 @@ impl Transaction<'_> {
             },
         );
         match outcome {
-            // The first `after_commit` error is the error of the commit; the
-            // callbacks after it do not run (Rails: the raise unwinds the chain).
-            Ok(()) => {
-                let mut first = Ok(());
-                for mut d in deferred {
-                    let after = d.take_after_in();
-                    let done = d.committed();
-                    let done = match (done, after) {
-                        (Ok(()), Some((op, f))) => f(op, &pool).await,
-                        (done, _) => done,
-                    };
-                    if let Err(e) = done {
-                        first = Err(e);
-                        break;
-                    }
-                }
-                first.and_then(|()| {
-                    match callback_error
-                        .into_inner()
-                        .unwrap_or_else(|p| p.into_inner())
-                    {
-                        Some(e) => Err(e),
-                        None => Ok(()),
-                    }
-                })
-            }
+            Ok(()) => after_commit_callbacks(deferred, &pool, callback_error).await,
             Err(error) => {
                 Deferred::dedupe(deferred).into_iter().for_each(|d| {
                     d.rolled_back().ok();
@@ -4866,6 +4911,40 @@ impl Transaction<'_> {
                 Err(error)
             }
         }
+    }
+
+    /// A queued `touch_later` is a write: the transaction begins for it even though nothing else was sent (D262).
+    async fn begin_for_touch_later(&self) -> Result<()> {
+        if !lock(&self.core.later).is_empty() {
+            let mut guard = self.core.tx.lock().await;
+            if guard.is_pending() {
+                self.core.materialize(&mut guard).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `before_commit_in` hooks write inside this transaction, once per row; what they queue does not run its own.
+    /// The first error is the one returned; the rest do not run.
+    async fn run_before_commit_in(&self) -> Result<()> {
+        let mut hooked = Ok(());
+        let taken = std::mem::take(&mut *lock(&self.core.deferred));
+        let mut taken = Deferred::dedupe(taken);
+        let hooks: Vec<_> = taken
+            .iter_mut()
+            .filter_map(|d| d.before_in.take().map(|f| (d.op, f)))
+            .collect();
+        lock(&self.core.deferred).extend(taken);
+        for (op, f) in hooks {
+            if let Err(e) = f(op, self).await {
+                hooked = Err(e);
+                break;
+            }
+        }
+        lock(&self.core.deferred)
+            .iter_mut()
+            .for_each(|d| d.before_in = None);
+        hooked
     }
 
     /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`; the first

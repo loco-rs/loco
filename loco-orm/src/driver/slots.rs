@@ -183,7 +183,7 @@ pub(crate) struct SlotInfo {
     pub pool_jitter: f64,
 }
 
-struct Meta {
+struct Meta<C> {
     id: u64,
     in_use: bool,
     /// The owner of a lease that its task abandoned without returning it (Rails: a dead thread).
@@ -197,7 +197,7 @@ struct Meta {
     verified: bool,
     jitter: f64,
     /// Held while the slot is idle and connected.
-    raw: Option<Box<dyn std::any::Any + Send>>,
+    raw: Option<C>,
 }
 
 /// What a waiter is given.
@@ -216,7 +216,7 @@ struct Exclusive<C> {
 }
 
 struct State<C> {
-    metas: Vec<Meta>,
+    metas: Vec<Meta<C>>,
     exclusive: Option<Exclusive<C>>,
     /// Group actions blocked waiting for connections to come back: Rails queues them like a checkout.
     group_waiting: usize,
@@ -334,6 +334,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl<C: SlotConn> Inner<C> {
     fn now(&self) -> f64 {
+        // Cloned out: a test's clock may call back into the pool.
         let clock = lock(&self.clock).clone();
         clock()
     }
@@ -354,7 +355,7 @@ impl<C: SlotConn> Inner<C> {
         (x >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    fn new_meta(&self, max_jitter: f64) -> Meta {
+    fn new_meta(&self, max_jitter: f64) -> Meta<C> {
         Meta {
             id: self.next_id.fetch_add(1, Ordering::Relaxed),
             in_use: true,
@@ -370,7 +371,7 @@ impl<C: SlotConn> Inner<C> {
         }
     }
 
-    fn info(&self, m: &Meta) -> SlotInfo {
+    fn info(&self, m: &Meta<C>) -> SlotInfo {
         let now = self.now();
         let connected = m.connected_since.is_some();
         SlotInfo {
@@ -1011,9 +1012,7 @@ impl<C: SlotConn> SlotPool<C> {
         let id = *state.available.last()?;
         let meta = state.metas.iter_mut().find(|m| m.id == id)?;
         let since = meta.connected_since?;
-        if !meta.raw.as_ref()?.is::<C>() {
-            return None;
-        }
+        meta.raw.as_ref()?;
         let too_old =
             max_age.is_some_and(|max| now - since >= max.as_secs_f64() * (1.0 - meta.jitter));
         if too_old || now - meta.idle_since >= super::VERIFY_AFTER_IDLE.as_secs_f64() {
@@ -1022,13 +1021,13 @@ impl<C: SlotConn> SlotPool<C> {
         meta.in_use = true;
         meta.last_activity = Some(now);
         meta.verified = true;
-        let raw = meta.raw.take().and_then(|b| b.downcast::<C>().ok())?;
+        let raw = meta.raw.take()?;
         state.available.pop();
         drop(state);
         Some(Lease {
             pool: self.clone(),
             id,
-            conn: Some(*raw),
+            conn: Some(raw),
             discard: false,
         })
     }
@@ -1142,10 +1141,7 @@ impl<C: SlotConn> SlotPool<C> {
     fn take_raw(state: &mut State<C>, id: u64) -> Option<C> {
         let m = state.metas.iter_mut().find(|m| m.id == id)?;
         m.in_use = true;
-        m.raw
-            .take()
-            .and_then(|b| b.downcast::<C>().ok())
-            .map(|b| *b)
+        m.raw.take()
     }
 
     /// Connect, retrying a connection that fails until the checkout's time is up (sqlx's pool
@@ -1344,7 +1340,7 @@ impl<C: SlotConn> SlotPool<C> {
             }
         }
         state.metas[pos].in_use = false;
-        state.metas[pos].raw = conn.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
+        state.metas[pos].raw = conn;
         state.available.push(id);
     }
 
@@ -1382,7 +1378,7 @@ impl<C: SlotConn> SlotPool<C> {
                 state.available.retain(|a| *a != id);
                 if let Some(pos) = state.metas.iter().position(|m| m.id == id) {
                     let m = state.metas.remove(pos);
-                    out.push(m.raw.and_then(|b| b.downcast::<C>().ok()).map(|b| *b));
+                    out.push(m.raw);
                 }
             }
             self.make_room(&mut state);
@@ -1443,7 +1439,7 @@ impl<C: SlotConn> SlotPool<C> {
             }
             tokio::time::sleep(Duration::from_millis(2)).await;
         }
-        let matches = |m: &Meta| !reloadable_only || m.reloadable;
+        let matches = |m: &Meta<C>| !reloadable_only || m.reloadable;
         let mut timed_out = false;
         let mut counted = false;
         loop {
@@ -1471,11 +1467,7 @@ impl<C: SlotConn> SlotPool<C> {
                     let mut raw = None;
                     if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                         m.in_use = true;
-                        raw = m
-                            .raw
-                            .take()
-                            .and_then(|b| b.downcast::<C>().ok())
-                            .map(|b| *b);
+                        raw = m.raw.take();
                     }
                     if let Some(ex) = state.exclusive.as_mut() {
                         ex.collected.push((id, raw));
@@ -1532,7 +1524,7 @@ impl<C: SlotConn> SlotPool<C> {
                 let mut state = lock(&self.inner.state);
                 if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                     m.in_use = false;
-                    m.raw = conn.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
+                    m.raw = conn;
                     Self::park_or_serve(&mut state, id);
                 }
             }
@@ -1555,7 +1547,7 @@ impl<C: SlotConn> SlotPool<C> {
                     // Not part of this action: back where it was.
                     if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                         m.in_use = false;
-                        m.raw = conn.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
+                        m.raw = conn;
                     }
                     Self::park_or_serve(&mut state, id);
                 } else {
@@ -1762,7 +1754,7 @@ impl<C: SlotConn> SlotPool<C> {
         if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
             match conn {
                 Some(c) => {
-                    m.raw = Some(Box::new(c));
+                    m.raw = Some(c);
                     match touched {
                         Touch::Connected => {
                             m.connected_since = Some(now);
@@ -1800,7 +1792,7 @@ impl<C: SlotConn> SlotPool<C> {
                 Err(Grant::Slot(_, back)) => {
                     if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                         m.in_use = false;
-                        m.raw = back.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
+                        m.raw = back;
                     }
                 }
                 Err(Grant::Room(_)) => {}
@@ -1909,7 +1901,7 @@ impl<C: SlotConn> SlotPool<C> {
             let metas = std::mem::take(&mut state.metas);
             for m in metas {
                 if !m.in_use {
-                    out.push(m.raw.and_then(|b| b.downcast::<C>().ok()).map(|b| *b));
+                    out.push(m.raw);
                 } else {
                     state.metas.push(m);
                 }
@@ -2011,7 +2003,7 @@ impl<C: SlotConn> Lease<C> {
                 .iter_mut()
                 .find(|m| m.id == self.id)
             {
-                m.raw = Some(Box::new(conn));
+                m.raw = Some(conn);
             }
         }
         std::mem::forget(self);

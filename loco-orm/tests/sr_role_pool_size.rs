@@ -2,20 +2,20 @@
 //! its own; the primary keeps its settings. SQLite files (the pools are dialect-independent).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::{ConnectOptions, Db};
 
 #[tokio::test]
 async fn replica_pool_has_its_own_size() {
-    let dir = std::env::temp_dir();
     let p = format!(
         "sqlite://{}?mode=rwc",
-        dir.join(format!("sr_rp_p_{}.db", std::process::id()))
-            .display()
+        scratch::path(format!("sr_rp_p_{}.db", std::process::id())).display()
     );
     let r = format!(
         "sqlite://{}?mode=rwc",
-        dir.join(format!("sr_rp_r_{}.db", std::process::id()))
-            .display()
+        scratch::path(format!("sr_rp_r_{}.db", std::process::id())).display()
     );
     let db = Db::connect_with(
         ConnectOptions::new(&p)

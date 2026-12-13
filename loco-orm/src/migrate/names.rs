@@ -67,6 +67,43 @@ impl TableNames {
     /// One step with its table names affixed. A name derived from a table follows it; a
     /// name given stays.
     fn step(&self, op: DdlOp) -> DdlOp {
+        match op {
+            DdlOp::CreateTable { .. }
+            | DdlOp::Rebuild { .. }
+            | DdlOp::Bulk { .. }
+            | DdlOp::DropTable { .. }
+            | DdlOp::RenameTable { .. } => self.step_table(op),
+            DdlOp::AddColumn { .. }
+            | DdlOp::RemoveColumn { .. }
+            | DdlOp::RenameColumn { .. }
+            | DdlOp::ChangeColumn { .. }
+            | DdlOp::ChangeNull { .. }
+            | DdlOp::ChangeDefault { .. }
+            | DdlOp::Backfill { .. }
+            | DdlOp::SetTableComment { .. }
+            | DdlOp::SetColumnComment { .. } => self.step_column(op),
+            DdlOp::AddIndex(_)
+            | DdlOp::RemoveIndex(_)
+            | DdlOp::RenameIndex { .. }
+            | DdlOp::RenameIndexTo { .. }
+            | DdlOp::AddForeignKey(_)
+            | DdlOp::RemoveForeignKey(_)
+            | DdlOp::ValidateForeignKey(_) => self.step_index(op),
+            DdlOp::ValidateConstraint { .. }
+            | DdlOp::AddCheck { .. }
+            | DdlOp::RemoveCheck { .. }
+            | DdlOp::RenameConstraint { .. }
+            | DdlOp::ValidateCheck { .. }
+            | DdlOp::AddUnique(_)
+            | DdlOp::RemoveUnique(_)
+            | DdlOp::AddExclusion(_)
+            | DdlOp::RemoveExclusion(_) => self.step_constraint(op),
+            other => other,
+        }
+    }
+
+    /// `step` for the operations on whole tables.
+    fn step_table(&self, op: DdlOp) -> DdlOp {
         let t = |name: String| self.table(&name);
         match op {
             DdlOp::CreateTable { def, indexes, cond } => DdlOp::CreateTable {
@@ -91,6 +128,14 @@ impl TableNames {
                 from: t(from),
                 to: t(to),
             },
+            other => other,
+        }
+    }
+
+    /// `step` for the operations on columns, and comments.
+    fn step_column(&self, op: DdlOp) -> DdlOp {
+        let t = |name: String| self.table(&name);
+        match op {
             DdlOp::AddColumn {
                 table,
                 column,
@@ -142,6 +187,32 @@ impl TableNames {
                 column,
                 value,
             },
+            DdlOp::SetTableComment {
+                table,
+                comment,
+                alter,
+            } => DdlOp::SetTableComment {
+                table: t(table),
+                comment,
+                alter,
+            },
+            DdlOp::SetColumnComment {
+                table,
+                column,
+                comment,
+            } => DdlOp::SetColumnComment {
+                table: t(table),
+                column,
+                comment,
+            },
+            other => other,
+        }
+    }
+
+    /// `step` for the operations on indexes and foreign keys.
+    fn step_index(&self, op: DdlOp) -> DdlOp {
+        let t = |name: String| self.table(&name);
+        match op {
             DdlOp::AddIndex(i) => DdlOp::AddIndex(self.index(i)),
             DdlOp::RemoveIndex(i) => DdlOp::RemoveIndex(self.index(i)),
             DdlOp::RenameIndex { from, to } => DdlOp::RenameIndex {
@@ -151,6 +222,19 @@ impl TableNames {
             DdlOp::AddForeignKey(fk) => DdlOp::AddForeignKey(self.foreign_key(fk)),
             DdlOp::RemoveForeignKey(fk) => DdlOp::RemoveForeignKey(self.foreign_key(fk)),
             DdlOp::ValidateForeignKey(fk) => DdlOp::ValidateForeignKey(self.foreign_key(fk)),
+            DdlOp::RenameIndexTo { table, from, to } => DdlOp::RenameIndexTo {
+                table: t(table),
+                from,
+                to,
+            },
+            other => other,
+        }
+    }
+
+    /// `step` for the operations on checks, `UNIQUE` and exclusion constraints.
+    fn step_constraint(&self, op: DdlOp) -> DdlOp {
+        let t = |name: String| self.table(&name);
+        match op {
             DdlOp::ValidateConstraint { table, name } => DdlOp::ValidateConstraint {
                 table: t(table),
                 name,
@@ -164,11 +248,6 @@ impl TableNames {
                 check,
             },
             DdlOp::RenameConstraint { table, from, to } => DdlOp::RenameConstraint {
-                table: t(table),
-                from,
-                to,
-            },
-            DdlOp::RenameIndexTo { table, from, to } => DdlOp::RenameIndexTo {
                 table: t(table),
                 from,
                 to,
@@ -193,24 +272,6 @@ impl TableNames {
                 e.table = t(e.table);
                 DdlOp::RemoveExclusion(e)
             }
-            DdlOp::SetTableComment {
-                table,
-                comment,
-                alter,
-            } => DdlOp::SetTableComment {
-                table: t(table),
-                comment,
-                alter,
-            },
-            DdlOp::SetColumnComment {
-                table,
-                column,
-                comment,
-            } => DdlOp::SetColumnComment {
-                table: t(table),
-                column,
-                comment,
-            },
             other => other,
         }
     }

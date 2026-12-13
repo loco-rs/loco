@@ -2,6 +2,9 @@
 //! `connection_pool_test` `stat` / `flush!` / `prepopulate`, on SQLite and (with `ORM_PG_URL`) Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db};
@@ -64,7 +67,7 @@ async fn fill(url: &str) {
 #[tokio::test]
 async fn sqlite_counters_and_flush() {
     // a file database: every `:memory:` connection would be its own database
-    let dir = std::env::temp_dir().join(format!("be_pool_{}.db", std::process::id()));
+    let dir = scratch::path(format!("be_pool_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     cycle(&url).await;
     fill(&url).await;
@@ -155,7 +158,7 @@ async fn flush_keeps(url: &str) {
 
 #[tokio::test]
 async fn sqlite_waiting_and_flush_keep() {
-    let dir = std::env::temp_dir().join(format!("be_pool_w_{}.db", std::process::id()));
+    let dir = scratch::path(format!("be_pool_w_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     waiting(&url).await;
     flush_keeps(&url).await;
@@ -207,7 +210,7 @@ async fn postgres_keepalive_timer_replaces_a_killed_connection() {
 
 #[tokio::test]
 async fn sqlite_keepalive_timer_leaves_live_connections() {
-    let dir = std::env::temp_dir().join(format!("be_pool_k_{}.db", std::process::id()));
+    let dir = scratch::path(format!("be_pool_k_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     let db = Db::connect_with(
         ConnectOptions::new(&url)

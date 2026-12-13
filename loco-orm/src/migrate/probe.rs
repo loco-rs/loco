@@ -156,6 +156,44 @@ fn step_effect(
 ) {
     use crate::migrate::DdlOp as D;
     match step {
+        D::CreateTable { .. }
+        | D::DropTable { .. }
+        | D::DropTableCascade { .. }
+        | D::RenameTable { .. } => table_effect(table, seed, before, step, state),
+        D::AddColumn { .. } | D::RemoveColumn { .. } | D::RenameColumn { .. } => {
+            if let Some(s) = state {
+                column_effect(table, step, s);
+            }
+        }
+        D::AddIndex(_) | D::RemoveIndex(_) | D::AddCheck { .. } | D::RemoveCheck { .. } => {
+            if let Some(s) = state {
+                index_effect(table, step, s);
+            }
+        }
+        D::AddForeignKey(_) | D::RemoveForeignKey(_) => {
+            if let Some(s) = state {
+                foreign_key_effect(table, step, s);
+            }
+        }
+        D::Bulk { ops, .. } => {
+            for inner in ops {
+                step_effect(table, seed, before, inner, state);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `step_effect` for the operations that create, drop or rename a table.
+fn table_effect(
+    table: &str,
+    seed: &dyn Fn(&str) -> Option<TableState>,
+    before: &[super::schema::Op],
+    step: &crate::migrate::DdlOp,
+    state: &mut Option<TableState>,
+) {
+    use crate::migrate::DdlOp as D;
+    match step {
         D::CreateTable { def, indexes, cond } if def.name == table => {
             if !(cond.skip && state.is_some()) {
                 *state = Some(TableState {
@@ -172,74 +210,75 @@ fn step_effect(
             *state = None;
         }
         D::RenameTable { from, to } if to == table => *state = fold(from, seed, before),
+        _ => {}
+    }
+}
+
+/// `step_effect` for the column operations, on a table that exists.
+fn column_effect(table: &str, step: &crate::migrate::DdlOp, s: &mut TableState) {
+    use crate::migrate::DdlOp as D;
+    match step {
         D::AddColumn {
             table: t, column, ..
         } if t == table => {
-            if let Some(s) = state {
-                s.columns.insert(column.name.clone());
-            }
+            s.columns.insert(column.name.clone());
         }
         D::RemoveColumn { table: t, name, .. } if t == table => {
-            if let Some(s) = state {
-                s.columns.remove(name);
-                s.indexes.retain(|columns| !columns.contains(name));
-                s.foreign_keys.retain(|k| !k.columns.contains(name));
-            }
+            s.columns.remove(name);
+            s.indexes.retain(|columns| !columns.contains(name));
+            s.foreign_keys.retain(|k| !k.columns.contains(name));
         }
         D::RenameColumn { table: t, from, to } if t == table => {
-            if let Some(s) = state {
-                if s.columns.remove(from) {
-                    s.columns.insert(to.clone());
-                }
-                for columns in &mut s.indexes {
-                    for column in columns.iter_mut().filter(|c| *c == from) {
-                        column.clone_from(to);
-                    }
+            if s.columns.remove(from) {
+                s.columns.insert(to.clone());
+            }
+            for columns in &mut s.indexes {
+                for column in columns.iter_mut().filter(|c| *c == from) {
+                    column.clone_from(to);
                 }
             }
         }
+        _ => {}
+    }
+}
+
+/// `step_effect` for the index and check operations, on a table that exists.
+fn index_effect(table: &str, step: &crate::migrate::DdlOp, s: &mut TableState) {
+    use crate::migrate::DdlOp as D;
+    match step {
         D::AddIndex(i) if i.table == table => {
-            if let Some(s) = state {
-                s.indexes.push(i.columns.clone());
-            }
+            s.indexes.push(i.columns.clone());
         }
         D::RemoveIndex(i) if i.table == table => {
-            if let Some(s) = state
-                && let Some(at) = s.indexes.iter().position(|c| *c == i.columns)
-            {
+            if let Some(at) = s.indexes.iter().position(|c| *c == i.columns) {
                 s.indexes.remove(at);
             }
         }
-        D::AddForeignKey(f) if f.table == table => {
-            if let Some(s) = state {
-                s.foreign_keys.push(fk_state(f));
-            }
-        }
-        D::RemoveForeignKey(f) if f.table == table => {
-            if let Some(s) = state {
-                let at = s.foreign_keys.iter().position(|k| {
-                    (!f.name.is_empty() && k.name.as_deref() == Some(f.name.as_str()))
-                        || (k.to_table == f.ref_table
-                            && (f.columns.is_empty() || k.columns == f.columns))
-                });
-                if let Some(at) = at {
-                    s.foreign_keys.remove(at);
-                }
-            }
-        }
         D::AddCheck { table: t, check } if t == table => {
-            if let Some(s) = state {
-                s.checks.push(check.name.clone());
-            }
+            s.checks.push(check.name.clone());
         }
         D::RemoveCheck { table: t, check } if t == table => {
-            if let Some(s) = state {
-                s.checks.retain(|n| *n != check.name);
-            }
+            s.checks.retain(|n| *n != check.name);
         }
-        D::Bulk { ops, .. } => {
-            for inner in ops {
-                step_effect(table, seed, before, inner, state);
+        _ => {}
+    }
+}
+
+/// `step_effect` for the foreign key operations, on a table that exists.
+fn foreign_key_effect(table: &str, step: &crate::migrate::DdlOp, s: &mut TableState) {
+    use crate::migrate::DdlOp as D;
+    match step {
+        D::AddForeignKey(f) if f.table == table => {
+            s.foreign_keys.push(fk_state(f));
+        }
+        D::RemoveForeignKey(f) if f.table == table => {
+            let at = s.foreign_keys.iter().position(|k| {
+                (!f.name.is_empty() && k.name.as_deref() == Some(f.name.as_str()))
+                    || (k.to_table == f.ref_table
+                        && (f.columns.is_empty() || k.columns == f.columns))
+            });
+            if let Some(at) = at {
+                s.foreign_keys.remove(at);
             }
         }
         _ => {}
