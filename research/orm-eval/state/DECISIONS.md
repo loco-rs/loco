@@ -3059,3 +3059,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3797 | XJ | bench batch 2: concurrent 8/32/128 + bulk-1000 vs sqlx (`--extra`), PG `--allocs` reseeds per contender, duplicate crate versions all upstream/loco-orm-owned | decisions/D3791.md |
 | D3795 | XC | PostgreSQL `IN` lists of >= 100 same-typed binds render as one `= ANY($1)` array bind (one statement text per shape); text of shorter lists unchanged | decisions/D3795.md |
 | D3791 | XF | typed pool slots (no Box<dyn Any> per checkout); SQLite inline_limit without temporaries; SQLite defaults confirmed as Rails 8 | decisions/D3791.md |
+| D3796 | XC | D3795 reverted: PG IN lists keep one bind per value (ANY($1) generic plan scans linearly: b5 5.7 ms -> 77-240 ms); D262 literals at the bind limit stand | decisions/D3796.md |
