@@ -123,7 +123,8 @@ fn update_with_list(n: usize) -> UpdateAst {
 fn boundary<D: SqlDialect>(dialect: Dialect) {
     // The SET value is one bind, so `LIMIT - 1` list items make exactly `LIMIT` binds.
     let at = update(&update_with_list(D::BIND_LIMIT - 1), dialect).unwrap();
-    assert_eq!(at.binds.len(), D::BIND_LIMIT);
+    // PostgreSQL sends a list this long as one array bind (D3795): the SET value and the array.
+    assert_eq!(at.binds.len(), if D::ARRAYS { 2 } else { D::BIND_LIMIT });
     // One more crosses it: the statement is rendered with literals and keeps only the SET bind.
     let over = update(&update_with_list(D::BIND_LIMIT), dialect).unwrap();
     assert_eq!(
