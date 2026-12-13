@@ -1410,7 +1410,9 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
         return Ok(());
     }
     // A long list of one type is a single array bind: `x = ANY($1)`, `x <> ALL($1)`.
-    let wide = D::DIALECT == Dialect::Postgres && list.len() >= ANY_LIST_MIN;
+    // A list at or past the driver's variable limit keeps D262's literal rewrite.
+    let wide =
+        D::DIALECT == Dialect::Postgres && (ANY_LIST_MIN..D::BIND_LIMIT).contains(&list.len());
     if let Some(array) = wide
         .then(|| any_array(list))
         .flatten()
