@@ -4,11 +4,14 @@
 //! table in guide §304). SQLite always; PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::migrate::{DatabaseTasks, DbConfig};
 use loco_orm::{structure, CreateDatabase, Db};
 
-fn scratch(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("st_rows_{tag}_{}", std::process::id()));
+fn scratch(tag: &str) -> scratch::Scratch {
+    let dir = scratch::path(format!("st_rows_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

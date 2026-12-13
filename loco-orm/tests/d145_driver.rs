@@ -6,6 +6,9 @@
 
 #[path = "w4_support/common.rs"]
 mod common;
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 
 use common::{pg, F};
 
@@ -36,8 +39,8 @@ pub struct Item {
     pub qty: i32,
 }
 
-fn file_url(tag: &str) -> (String, std::path::PathBuf) {
-    let path = std::env::temp_dir().join(format!("loco-orm-d145-{tag}-{}.db", std::process::id()));
+fn file_url(tag: &str) -> (String, scratch::Scratch) {
+    let path = scratch::path(format!("loco-orm-d145-{tag}-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
     (format!("sqlite://{}", path.display()), path)
 }
