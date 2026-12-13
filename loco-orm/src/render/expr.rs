@@ -1336,46 +1336,6 @@ fn match_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
-/// Past this many bound values a PostgreSQL `IN` list is one array bind (`= ANY($1)`), so every
-/// list length shares one statement text (and one prepared statement).
-const ANY_LIST_MIN: usize = 100;
-
-/// The values of an `IN` list as one array bind, when they are all non-null integers or all
-/// text; `None` otherwise.
-fn any_array(list: &[Node]) -> Option<Bind> {
-    let mut items = Vec::with_capacity(list.len());
-    let mut element = None;
-    for node in list {
-        let Node::Bind(bind) = node else { return None };
-        let this = match bind {
-            Bind::I64(_) => Element::BigInt,
-            Bind::I32(_) => Element::Integer,
-            Bind::Text(_) => Element::Text,
-            _ => return None,
-        };
-        if *element.get_or_insert(this) != this {
-            return None;
-        }
-        items.push(bind.clone());
-    }
-    Some(Bind::Array(element?, items))
-}
-
-/// `expr = ANY($n)` / `expr <> ALL($n)` over one array bind.
-fn in_any<D: SqlDialect, S: Sink>(inner: &Node, array: Bind, negated: bool, out: &mut S) -> R {
-    binary(
-        out,
-        if negated { Op::Ne } else { Op::Eq },
-        (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
-        (Prec::Atom, |o: &mut S| {
-            o.push(if negated { "ALL(" } else { "ANY(" });
-            o.bind_owned(array)?;
-            o.push_char(')');
-            Ok(())
-        }),
-    )
-}
-
 /// `expr IN (1, 2, 'a')` with the values written as literals.
 fn in_literals<D: SqlDialect, S: Sink>(
     inner: &Node,
@@ -1408,17 +1368,6 @@ fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, o
         // Rails writes them without spaces or parentheses (`1=0`, `1=1`).
         out.push(if negated { "1=1" } else { "1=0" });
         return Ok(());
-    }
-    // A long list of one type is a single array bind: `x = ANY($1)`, `x <> ALL($1)`.
-    // A list at or past the driver's variable limit keeps D262's literal rewrite.
-    let wide =
-        D::DIALECT == Dialect::Postgres && (ANY_LIST_MIN..D::BIND_LIMIT).contains(&list.len());
-    if let Some(array) = wide
-        .then(|| any_array(list))
-        .flatten()
-        .filter(|_| !out.inline_lists())
-    {
-        return in_any::<D, S>(inner, array, negated, out);
     }
     // A statement past the driver's variable limit is written again with its lists as
     // literals (D262): only integers and text, which have an exact literal form.
