@@ -6,9 +6,9 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Dialect {
-    /// SQLite.
+    /// SQLite: the embedded database, one file or memory.
     Sqlite,
-    /// PostgreSQL.
+    /// PostgreSQL: the server database.
     Postgres,
 }
 
@@ -107,52 +107,52 @@ pub enum ErrorKind {
     Accepted,
     /// `length(min)`: shorter than `count`.
     TooShort {
-        /// The number the rule compares against.
+        /// The shortest length the rule accepts (Rails `minimum`), interpolated into the message as `%{count}`.
         count: usize,
     },
     /// `length(max)`: longer than `count`.
     TooLong {
-        /// The number the rule compares against.
+        /// The longest length the rule accepts (Rails `maximum`), interpolated into the message as `%{count}`.
         count: usize,
     },
     /// `length(is)`: not exactly `count`.
     WrongLength {
-        /// The number the rule compares against.
+        /// The exact length the rule demands (Rails `is`), interpolated into the message as `%{count}`.
         count: usize,
     },
     /// `numericality(in = a..=b)`: outside the range (Rails `:in`, "must be in 1..5").
     In {
-        /// The number the rule compares against.
+        /// The accepted range as written in the message (`1..5`).
         count: String,
     },
     /// `range(min)`: not above or at the bound.
     GreaterThanOrEqualTo {
-        /// The number the rule compares against.
+        /// The lower bound, inclusive, as the message prints it (Rails `greater_than_or_equal_to`).
         count: String,
     },
     /// `range(max)`: above the bound.
     LessThanOrEqualTo {
-        /// The number the rule compares against.
+        /// The upper bound, inclusive, as the message prints it (Rails `less_than_or_equal_to`).
         count: String,
     },
     /// `numericality(greater_than)`: not above the bound (Rails `:greater_than`).
     GreaterThan {
-        /// The number the rule compares against.
+        /// The lower bound, exclusive, as the message prints it (Rails `greater_than`).
         count: String,
     },
     /// `numericality(less_than)`: not below the bound (Rails `:less_than`).
     LessThan {
-        /// The number the rule compares against.
+        /// The upper bound, exclusive, as the message prints it (Rails `less_than`).
         count: String,
     },
     /// `numericality(equal_to)`: not the value (Rails `:equal_to`).
     EqualTo {
-        /// The number the rule compares against.
+        /// The one value the number may have, as the message prints it (Rails `equal_to`).
         count: String,
     },
     /// `numericality(other_than)`: the forbidden value (Rails `:other_than`).
     OtherThan {
-        /// The number the rule compares against.
+        /// The one value the number may not have, as the message prints it (Rails `other_than`).
         count: String,
     },
     /// `numericality(odd)`: the number is even.
@@ -174,16 +174,16 @@ pub enum ErrorKind {
     /// `numericality`: the value is not a number; `value` is what was rejected (`None` for the
     /// NULL of a typed number column, Rails' `value: nil`).
     NotANumber {
-        /// The value that is not a number.
+        /// The text that failed to parse as a number; `None` when there was no text to show.
         value: Option<String>,
     },
     /// `dependent: :restrict_with_error`: the owner still has `relation` rows (`many`: a
     /// collection, else a single row). The message names the relation, so a message catalog can
     /// rename it (`activerecord.attributes.<model>.<relation>`).
     Restricted {
-        /// The association's name.
+        /// The name of the association whose rows still exist (the one `dependent: :restrict_with_error` guards).
         relation: &'static str,
-        /// Whether the association is a collection.
+        /// `true` for a `has_many` (`restrict_dependent_destroy.has_many`), `false` for a `has_one`.
         many: bool,
     },
     /// A message of the caller's own (`errors.add(column, "text")`, a `custom` rule).
@@ -835,7 +835,7 @@ pub enum MethodKind {
 pub struct AssociationUse {
     /// The model the association is declared on.
     pub model: &'static str,
-    /// The association's name.
+    /// The name of the association that was assigned.
     pub association: &'static str,
     /// Why it was reached.
     pub context: UseContext,
@@ -962,9 +962,9 @@ pub enum Error {
     /// A column of a [`Partial`](crate::Partial) record was read that the select did not name (Rails
     /// `MissingAttributeError`).
     MissingAttribute {
-        /// The model's name.
+        /// The model the partial record belongs to.
         model: &'static str,
-        /// The column's name.
+        /// The column the select did not name.
         column: &'static str,
     },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
@@ -998,36 +998,36 @@ pub enum Error {
     },
     /// `one()` matched more than one row.
     MultipleRows {
-        /// The model's name.
+        /// The model whose query matched more than one row.
         model: &'static str,
     },
     /// A class with no table (Rails `TableNotSpecified`): `columns_hash` of an abstract class.
     TableNotSpecified {
-        /// The class that has no table.
+        /// The abstract class (`Base`) that was asked for its table.
         class: &'static str,
     },
     /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
     Stale {
-        /// The model's name.
+        /// The model of the record that changed under the writer.
         model: &'static str,
-        /// The record's key.
+        /// The record's primary key, printed as the message prints it.
         key: String,
-        /// The attempted action (`update`, `destroy`, `touch`).
+        /// The write that was attempted: `update`, `destroy` or `touch` (Rails `attempted_action`).
         action: &'static str,
     },
     /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
     /// `save!` raises `RecordNotSaved`). No statement was sent.
     Aborted {
-        /// The model's name.
+        /// The model whose write a `before_*` hook stopped.
         model: &'static str,
-        /// The operation that was attempted.
+        /// The write that was stopped: create, update or destroy.
         operation: Op,
     },
     /// Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a
     /// failed validation or a `before_*` hook that stopped it (Rails `RecordNotSaved`). The
     /// replacement is undone. Labelled `aborted`, like [`Error::Aborted`].
     ReplaceNotSaved {
-        /// The association's name.
+        /// The association being replaced (`firm.accounts = [..]`).
         association: &'static str,
     },
     /// Assigning a `has_one` target (`pirate.ship = ship`) could not save the new record
@@ -1036,17 +1036,17 @@ pub enum Error {
     /// foreign key was set to nil.`); Rails `RecordNotSaved`. The assignment is undone.
     /// Labelled `aborted`.
     HasOneNotSaved {
-        /// The association's name.
+        /// The `has_one` association being assigned.
         association: &'static str,
-        /// Whether the member was already stored.
+        /// `true` when the record that could not be released is the existing target; `false` when the new record could not be saved.
         existing: bool,
     },
     /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
     /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
     NotDestroyed {
-        /// The model's name.
+        /// The model of the record that was not destroyed.
         model: &'static str,
-        /// The record's key.
+        /// The record's primary key, printed as the message prints it.
         key: String,
     },
     /// Validation failed before any statement was sent.
@@ -1061,11 +1061,11 @@ pub enum Error {
     },
     /// A stored value could not be decoded into the declared Rust type.
     Decode {
-        /// The model's name.
+        /// The model whose row was being read.
         model: &'static str,
-        /// The column's name.
+        /// The column whose stored value did not fit the declared type.
         column: String,
-        /// The database's message.
+        /// What the decoder said about the value.
         message: String,
     },
     /// Unique or primary-key violation.
@@ -1080,16 +1080,16 @@ pub enum Error {
     ExclusionViolation(Violation),
     /// A numeric or date value is outside the column's range.
     ValueOutOfRange {
-        /// The column's name.
+        /// The column the value was written to; `None` when the database does not name it.
         column: Option<String>,
-        /// The database's message.
+        /// The database's own message (`integer out of range`).
         message: String,
     },
     /// A string is longer than the column allows.
     ValueTooLong {
-        /// The column's name.
+        /// The column the value was written to; `None` when the database does not name it.
         column: Option<String>,
-        /// The database's message.
+        /// The database's own message (`value too long for type character varying(5)`).
         message: String,
     },
     /// The database chose this statement as a deadlock victim.
@@ -1100,7 +1100,7 @@ pub enum Error {
     LockTimeout,
     /// The statement ran past its deadline.
     StatementTimeout {
-        /// What set the timeout.
+        /// What set the deadline that passed: the pool's statement timeout or the query's own.
         by: TimeoutSource,
     },
     /// The PostgreSQL transaction is aborted; only rollback is accepted.
@@ -1109,13 +1109,13 @@ pub enum Error {
     /// is `Write query attempted while in readonly mode: <sql>`). `sql` is empty when the
     /// database itself refused the write.
     ReadOnly {
-        /// The statement.
+        /// The statement that was refused; empty when the database itself refused the write.
         sql: String,
     },
     /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
     /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
     Suppressed {
-        /// The model's name.
+        /// The model whose save was suppressed.
         model: &'static str,
     },
     /// A transaction isolation level cannot be applied: a block already inside a
@@ -1126,7 +1126,7 @@ pub enum Error {
     RolledBack,
     /// The connection was lost.
     ConnectionLost {
-        /// Where the connection was lost.
+        /// Where in the statement's life the connection went: before it was sent, while it ran, or after.
         phase: Phase,
     },
     /// The database the URL names does not exist (Rails `NoDatabaseError`; PostgreSQL `3D000`).
@@ -1169,26 +1169,26 @@ pub enum Error {
     /// A file could not be read, written or removed (migration files, the schema dump and
     /// cache): the path and what the operating system said (D250).
     Io {
-        /// The path involved.
+        /// The file or directory that could not be used.
         path: String,
-        /// The I/O error kind.
+        /// The operating system's error kind (`NotFound`, `PermissionDenied`, ..).
         kind: std::io::ErrorKind,
-        /// The database's message.
+        /// What the operating system said.
         message: String,
     },
     /// `delete_all` or `update_all` on a query with no filter, without `.all_rows()`.
     UnfilteredWrite {
-        /// The operation that was attempted.
+        /// The write that was refused: `delete_all` or `update_all`.
         operation: &'static str,
     },
     /// Nested attributes named more records than the relation's `limit` allows (Rails
     /// `NestedAttributes::TooManyRecords`).
     TooManyRecords {
-        /// The association's name.
+        /// The association the nested attributes were given for.
         relation: &'static str,
-        /// The most the rule allows.
+        /// The `limit` the association allows (Rails `accepts_nested_attributes_for limit:`).
         limit: usize,
-        /// How many were given.
+        /// How many records were named.
         given: usize,
     },
     /// A signed message did not verify (Rails `ActiveSupport::MessageVerifier::InvalidSignature`,
@@ -1197,31 +1197,31 @@ pub enum Error {
     /// A reflection asked for the primary key of a model that has none (Rails
     /// `ActiveRecord::UnknownPrimaryKey`: "Unknown primary key for table edges in model Edge.").
     UnknownPrimaryKey {
-        /// The model's name.
+        /// The model that has no primary key.
         model: &'static str,
-        /// The table's name.
+        /// The table that has none.
         table: &'static str,
     },
     /// `dependent: :restrict_with_exception`: the record still has `relation` rows
     /// (Rails `ActiveRecord::DeleteRestrictionError`, "Cannot delete record because of dependent
     /// `relation`"); the delete did not happen.
     DeleteRestricted {
-        /// The association's name.
+        /// The association whose rows still exist (`dependent: :restrict_with_exception`).
         relation: &'static str,
     },
     /// A string attribute name no column, alias or attribute of the model answers to (Rails
     /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
     UnknownAttribute {
-        /// The model's name.
+        /// The model that was asked for the attribute.
         model: &'static str,
-        /// The attribute's name.
+        /// The name that no column, alias or attribute answers to.
         name: String,
     },
     /// Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`).
     NoMethod {
-        /// The model's name.
+        /// The model the method was called on.
         model: &'static str,
-        /// The attribute's name.
+        /// The attribute method that is not defined.
         name: String,
     },
     /// Multiparameter attributes that could not be assigned (Rails `ActiveRecord::MultiparameterAssignmentErrors`).
@@ -1229,29 +1229,29 @@ pub enum Error {
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
-        /// The association's name.
+        /// The association the nested attributes were given for.
         relation: &'static str,
-        /// The model's name.
+        /// The model of the record that was named but is not there.
         model: &'static str,
-        /// The record's key.
+        /// The id the nested attributes named.
         id: String,
-        /// The owner model's name.
+        /// The model that owns the association.
         owner: &'static str,
-        /// The owner record's key.
+        /// The owner record's id.
         owner_id: String,
     },
     /// The dialect cannot do this.
     Unsupported {
-        /// The feature that is missing.
+        /// What was asked for (`sequences`, `schemas`, ..).
         feature: &'static str,
         /// The dialect that lacks it.
         dialect: Dialect,
     },
     /// A migration cannot be reversed.
     Irreversible {
-        /// The migration's version.
+        /// The version of the migration that cannot be reversed.
         version: i64,
-        /// The operation that was attempted.
+        /// The operation inside it that has no inverse.
         operation: String,
     },
     /// Another process holds the migration lock.
@@ -1262,15 +1262,15 @@ pub enum Error {
     /// A destructive task against a database whose stored environment is protected
     /// (Rails `ProtectedEnvironmentError`, D229).
     ProtectedEnvironment {
-        /// The environment named.
+        /// The protected environment the database was last run in (`production`).
         environment: String,
     },
     /// A destructive task against a database last run in another environment than the
     /// current one (Rails `EnvironmentMismatchError`, D229).
     EnvironmentMismatch {
-        /// The environment the database is in now.
+        /// The environment the task is running in.
         current: String,
-        /// The environment stored in the database.
+        /// The environment recorded in the database's `ar_internal_metadata`.
         stored: String,
     },
     /// The database has migrations but no stored environment
@@ -1278,31 +1278,31 @@ pub enum Error {
     NoEnvironmentInSchema,
     /// A migration stopped half way.
     MigrationDirty {
-        /// The migration's version.
+        /// The version of the migration that stopped half way.
         version: i64,
-        /// How many operations had completed.
+        /// How many of its operations had run when it stopped.
         completed_operations: u32,
     },
     /// `up_to`, `down_to` or `Migrator::run` named a version that is not in the code
     /// (Rails `UnknownMigrationVersionError`).
     UnknownMigrationVersion {
-        /// The migration's version.
+        /// The version that is not in the code.
         version: i64,
     },
     /// A migration's version is not a `YYYYMMDDHHMMSS` timestamp below tomorrow's (Rails
     /// `InvalidMigrationTimestampError`, D239). `limit` is that bound as a number.
     InvalidMigrationTimestamp {
-        /// The migration's version.
+        /// The version that is not a valid timestamp.
         version: i64,
-        /// The attribute's name.
+        /// The migration's name.
         name: String,
-        /// The most the rule allows.
+        /// Tomorrow's date as `YYYYMMDDHHMMSS`, the bound the version must stay below.
         limit: i64,
     },
     /// `Migrator::check_pending` found migrations that are not applied (Rails
     /// `PendingMigrationError`); `versions` in order.
     PendingMigrations {
-        /// The versions that are pending.
+        /// The versions that are not applied, in the order they would run.
         versions: Vec<i64>,
     },
     /// Any other database error.
