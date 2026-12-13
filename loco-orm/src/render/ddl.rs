@@ -96,6 +96,16 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
             None => (None, name.to_owned()),
         };
     }
+    let mut parts = split_quoted_parts(name);
+    if parts.len() == 1 {
+        return (None, parts.remove(0));
+    }
+    let schema = parts.remove(0);
+    (Some(schema), parts.join("."))
+}
+
+/// The `.`-separated parts of a name that has quoted parts, with the quotes removed.
+fn split_quoted_parts(name: &str) -> Vec<String> {
     let mut parts: Vec<String> = vec![String::new()];
     let mut quoted = false;
     let mut chars = name.chars().peekable();
@@ -122,11 +132,7 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
             }
         }
     }
-    if parts.len() == 1 {
-        return (None, parts.remove(0));
-    }
-    let schema = parts.remove(0);
-    (Some(schema), parts.join("."))
+    parts
 }
 
 /// A table name, quoted per part: `schema.t` is `"schema"."t"`; parts already quoted are kept
@@ -182,50 +188,88 @@ fn array_literal(items: &[Bind]) -> Result<String> {
         if n > 0 {
             out.push(',');
         }
-        // Writing to a `String` cannot fail.
-        let _ = match item {
-            Bind::Null(_) => write!(out, "NULL"),
-            Bind::Array(_, inner) => {
-                out.push_str(&array_literal(inner)?);
-                Ok(())
-            }
-            Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
-            Bind::I16(v) => write!(out, "{v}"),
-            Bind::I32(v) => write!(out, "{v}"),
-            Bind::I64(v) => write!(out, "{v}"),
-            Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
-            Bind::F64(v) if v.is_infinite() => {
-                write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
-            }
-            Bind::F64(v) => write!(out, "{v:?}"),
-            Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Decimal(v) => write!(out, "{v}"),
-            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
-            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
-            Bind::Text(v) | Bind::Enum(_, v) => {
-                out.push('"');
-                for c in v.chars() {
-                    if matches!(c, '"' | '\\') {
-                        out.push('\\');
-                    }
-                    out.push(c);
-                }
-                out.push('"');
-                Ok(())
-            }
-            other => {
-                return Err(Error::Configuration(format!(
-                    "{other:?} cannot be an array element"
-                )))
-            }
-        };
+        match item {
+            Bind::Array(_, inner) => out.push_str(&array_literal(inner)?),
+            other => write_array_scalar(&mut out, other)?,
+        }
     }
     out.push('}');
     Ok(out)
 }
 
+/// One non-array element of [`array_literal`].
+fn write_array_scalar(out: &mut String, item: &Bind) -> Result<()> {
+    // Writing to a `String` cannot fail.
+    let _ = match item {
+        Bind::Null(_) => write!(out, "NULL"),
+        Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
+        Bind::I16(v) => write!(out, "{v}"),
+        Bind::I32(v) => write!(out, "{v}"),
+        Bind::I64(v) => write!(out, "{v}"),
+        Bind::F64(v) => write_array_float(out, *v),
+        Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+        Bind::Decimal(v) => write!(out, "{v}"),
+        Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+        Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+        Bind::Text(v) | Bind::Enum(_, v) => {
+            out.push('"');
+            for c in v.chars() {
+                if matches!(c, '"' | '\\') {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+            out.push('"');
+            Ok(())
+        }
+        other => {
+            return Err(Error::Configuration(format!(
+                "{other:?} cannot be an array element"
+            )));
+        }
+    };
+    Ok(())
+}
+
+fn write_array_float(out: &mut String, v: f64) -> std::fmt::Result {
+    if v.is_nan() {
+        write!(out, "NaN")
+    } else if v.is_infinite() {
+        write!(out, "{}Infinity", if v < 0.0 { "-" } else { "" })
+    } else {
+        write!(out, "{v:?}")
+    }
+}
+
 /// A value written into DDL (defaults, backfills).
 pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    match bind {
+        Bind::Null(_)
+        | Bind::Bool(_)
+        | Bind::I16(_)
+        | Bind::I32(_)
+        | Bind::I64(_)
+        | Bind::F32(_)
+        | Bind::F64(_)
+        | Bind::Decimal(_)
+        | Bind::Numeric(_) => numeric_literal(bind, dialect),
+        Bind::Text(_) | Bind::Bytes(_) | Bind::Uuid(_) | Bind::Json(_) | Bind::Enum(..) => {
+            textual_literal(bind, dialect)
+        }
+        Bind::Timestamp(_) | Bind::NaiveDateTime(_) | Bind::Date(_) | Bind::Time(_) => {
+            temporal_literal(bind, dialect)
+        }
+        Bind::Pg(..) | Bind::Array(..) | Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) => {
+            special_literal(bind, dialect)
+        }
+    }
+}
+
+fn misrouted_literal() -> Error {
+    Error::Configuration("a value was routed to the wrong literal renderer".to_owned())
+}
+
+fn numeric_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     let sqlite = dialect == Dialect::Sqlite;
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
@@ -238,18 +282,32 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::I16(v) => v.to_string(),
         Bind::I32(v) => v.to_string(),
         Bind::I64(v) => v.to_string(),
-        Bind::F32(v) if v.is_finite() => format!("{v:?}"),
-        Bind::F64(v) if v.is_finite() => format!("{v:?}"),
-        // PostgreSQL spells them as quoted words (Rails `quote(Float::NAN)` is `'NaN'`).
-        Bind::F32(_) | Bind::F64(_) if sqlite => {
-            return Err(unsupported("a non-finite float in DDL", dialect));
-        }
-        Bind::F32(v) => nonfinite_literal(f64::from(*v)),
-        Bind::F64(v) => nonfinite_literal(*v),
+        Bind::F32(_) | Bind::F64(_) => return float_literal(bind, dialect),
         Bind::Decimal(v) if sqlite => text_literal(&v.to_string()),
         Bind::Decimal(v) => v.to_string(),
         // A bare literal on both dialects, as Rails writes a `BigDecimal` or a big integer.
         Bind::Numeric(v) => v.clone(),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn float_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    Ok(match bind {
+        Bind::F32(v) if v.is_finite() => format!("{v:?}"),
+        Bind::F64(v) if v.is_finite() => format!("{v:?}"),
+        // PostgreSQL spells them as quoted words (Rails `quote(Float::NAN)` is `'NaN'`).
+        Bind::F32(_) | Bind::F64(_) if dialect == Dialect::Sqlite => {
+            return Err(unsupported("a non-finite float in DDL", dialect));
+        }
+        Bind::F32(v) => nonfinite_literal(f64::from(*v)),
+        Bind::F64(v) => nonfinite_literal(*v),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn textual_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    let sqlite = dialect == Dialect::Sqlite;
+    Ok(match bind {
         Bind::Text(v) => text_literal(v),
         Bind::Bytes(v) => {
             let mut out = String::from(if sqlite { "X'" } else { "'\\x" });
@@ -259,6 +317,17 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
             out.push('\'');
             out
         }
+        Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
+        Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Enum(_, label) if sqlite => text_literal(label),
+        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn temporal_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    let sqlite = dialect == Dialect::Sqlite;
+    Ok(match bind {
         Bind::Timestamp(v) if sqlite => {
             text_literal(&v.naive_utc().format(SQLITE_TIMESTAMP).to_string())
         }
@@ -267,13 +336,13 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Date(v) => text_literal(&v.format("%Y-%m-%d").to_string()),
         Bind::Time(v) if sqlite => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Time(v) => text_literal(&v.format("%H:%M:%S%.6f").to_string()),
-        Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
-        Bind::Json(v) => text_literal(&v.to_string()),
-        Bind::Enum(ty, label) if sqlite => {
-            let _ = ty;
-            text_literal(label)
-        }
-        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
+        _ => return Err(misrouted_literal()),
+    })
+}
+
+fn special_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    let sqlite = dialect == Dialect::Sqlite;
+    Ok(match bind {
         Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
         Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
@@ -283,8 +352,9 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Row(_) => {
             return Err(Error::Configuration(
                 "a row value is not a column default".to_owned(),
-            ))
+            ));
         }
+        _ => return Err(misrouted_literal()),
     })
 }
 
@@ -348,18 +418,60 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
             }
         )));
     }
-    let digits = |default: Option<u32>| match precision {
+    match ty {
+        ColType::Boolean
+        | ColType::SmallInt
+        | ColType::EnumInt(_)
+        | ColType::Integer
+        | ColType::BigInt
+        | ColType::JoinKey => Ok(integer_type_sql(ty, pg)),
+        ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_) => {
+            Ok(fractional_type_sql(ty, pg))
+        }
+        ColType::String(Some(_))
+        | ColType::Char(_)
+        | ColType::Binary
+        | ColType::Date
+        | ColType::Uuid
+        | ColType::Text => Ok(plain_type_sql(ty, pg)),
+        ColType::Time | ColType::Timestamp | ColType::DateTime => {
+            Ok(temporal_type_sql(ty, precision, pg))
+        }
+        ColType::Pg(_) | ColType::Bits { .. } | ColType::Json | ColType::Jsonb => {
+            special_type_sql(ty, precision, dialect)
+        }
+        ColType::Xml
+        | ColType::EnumNative { .. }
+        | ColType::String(None)
+        | ColType::EnumText(_)
+        | ColType::Array(_)
+        | ColType::Raw(_) => composite_type_sql(ty, dialect),
+    }
+}
+
+/// The fractional-second digits a temporal type writes under `precision`.
+const fn digits_for(precision: Precision, default: Option<u32>) -> Option<u32> {
+    match precision {
         Precision::Default => default,
         Precision::Unset => None,
         Precision::Digits(n) => Some(n),
-    };
-    Ok(match ty {
-        ColType::Boolean => "boolean".to_owned(),
-        ColType::SmallInt | ColType::EnumInt(_) => "smallint".to_owned(),
-        ColType::Integer => "integer".to_owned(),
-        ColType::BigInt => "bigint".to_owned(),
-        ColType::JoinKey if pg => "bigint".to_owned(),
-        ColType::JoinKey => "integer".to_owned(),
+    }
+}
+
+fn integer_type_sql(ty: &ColType, pg: bool) -> String {
+    match ty {
+        ColType::Boolean => "boolean",
+        ColType::SmallInt | ColType::EnumInt(_) => "smallint",
+        ColType::BigInt => "bigint",
+        ColType::JoinKey if pg => "bigint",
+        ColType::JoinKey => "integer",
+        _ => "integer",
+    }
+    .to_owned()
+}
+
+fn fractional_type_sql(ty: &ColType, pg: bool) -> String {
+    match ty {
         ColType::Float if pg => "double precision".to_owned(),
         ColType::Float => "float".to_owned(),
         ColType::Real => "real".to_owned(),
@@ -370,12 +482,26 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         // Rails writes `decimal(10,2)` on SQLite, and its reader finds the scale in that spelling only
         // (`extract_scale` does not skip a space): a Rails model over `decimal(10, 2)` has no scale.
         ColType::Decimal(Some((p, s))) => format!("decimal({p},{s})"),
-        ColType::Decimal(None) => "decimal".to_owned(),
+        _ => "decimal".to_owned(),
+    }
+}
+
+fn plain_type_sql(ty: &ColType, pg: bool) -> String {
+    match ty {
         ColType::String(Some(n)) => format!("varchar({n})"),
         ColType::Char(n) => format!("char({n})"),
         ColType::Binary if pg => "bytea".to_owned(),
         ColType::Binary => "blob".to_owned(),
         ColType::Date => "date".to_owned(),
+        ColType::Uuid if pg => "uuid".to_owned(),
+        ColType::Uuid => "char(36)".to_owned(),
+        _ => "text".to_owned(),
+    }
+}
+
+fn temporal_type_sql(ty: &ColType, precision: Precision, pg: bool) -> String {
+    let digits = |default: Option<u32>| digits_for(precision, default);
+    match ty {
         ColType::Time if pg => with_digits("time", digits(Some(6))),
         ColType::Time => with_digits("time", digits(None)),
         ColType::Timestamp if pg => {
@@ -386,11 +512,15 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         }
         ColType::DateTime if pg => with_digits("timestamp", digits(Some(6))),
         // SQLite: the declared type Rails gives a datetime column (`datetime(6)`).
-        ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
-        ColType::Uuid if pg => "uuid".to_owned(),
-        ColType::Uuid => "char(36)".to_owned(),
+        _ => with_digits("datetime", digits(Some(6))),
+    }
+}
+
+fn special_type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match ty {
         // `interval(p)`: the fractional-second digits of the seconds field.
-        ColType::Pg(PgKind::Interval) if pg => match digits(None) {
+        ColType::Pg(PgKind::Interval) if pg => match digits_for(precision, None) {
             Some(n) => format!("interval({n})"),
             None => "interval".to_owned(),
         },
@@ -406,20 +536,23 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
                 dialect,
             ));
         }
-        ColType::Xml if pg => "xml".to_owned(),
-        ColType::Xml => return Err(unsupported("xml columns", dialect)),
         ColType::Jsonb if pg => "jsonb".to_owned(),
-        ColType::Json | ColType::Jsonb => "json".to_owned(),
+        _ => "json".to_owned(),
+    })
+}
+
+fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match ty {
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
-        ColType::String(None) | ColType::EnumText(_) | ColType::EnumNative { .. } => {
-            "varchar".to_owned()
-        }
-        ColType::Text => "text".to_owned(),
         ColType::Array(element) if pg => {
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
         ColType::Raw(declared) => declared.clone(),
+        ColType::Xml if pg => "xml".to_owned(),
+        ColType::Xml => return Err(unsupported("xml columns", dialect)),
+        _ => "varchar".to_owned(),
     })
 }
 
@@ -465,21 +598,7 @@ fn derived_checks(column: &ColumnDef, dialect: Dialect) -> Vec<String> {
 fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     let mut parts: Vec<String> = Vec::new();
     if column.identity {
-        if dialect == Dialect::Sqlite {
-            if !column.primary_key {
-                return Err(unsupported("identity on a non-key column", dialect));
-            }
-            // Rails' sqlite3 adapter: `"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL`.
-            parts.push("PRIMARY KEY AUTOINCREMENT NOT NULL".to_owned());
-        } else if column.serial && column.primary_key {
-            // Rails' default `id`: `bigserial primary key`.
-            parts.push("PRIMARY KEY".to_owned());
-        } else {
-            parts.push("NOT NULL GENERATED BY DEFAULT AS IDENTITY".to_owned());
-            if column.primary_key {
-                parts.push("PRIMARY KEY".to_owned());
-            }
-        }
+        identity_spec(column, dialect, &mut parts)?;
         return Ok(parts.join(" "));
     }
     // Rails writes `type [DEFAULT ..] [NOT NULL]` (the sqlite3 adapter puts `COLLATE ..` before the default): a nullable column says nothing.
@@ -488,20 +607,7 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         parts.push(collation_sql(collation, dialect)?);
     }
     if let Some(default) = &column.default {
-        let mut text = default_sql(default, dialect)?;
-        // Rails writes a whole number given as the default of a float or decimal column as `0.0`.
-        if matches!(
-            column.ty,
-            ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
-        ) && !text.is_empty()
-            && text
-                .trim_start_matches('-')
-                .bytes()
-                .all(|b| b.is_ascii_digit())
-        {
-            text.push_str(".0");
-        }
-        parts.push(format!("DEFAULT {text}"));
+        parts.push(column_default(column, default, dialect)?);
     }
     if let Some(generated) = &column.generated {
         let kind = if column.generated_virtual {
@@ -511,6 +617,19 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         };
         parts.push(format!("GENERATED ALWAYS AS ({generated}) {kind}"));
     }
+    constraint_flags(column, &mut parts);
+    if let Some(collation) = column.collation.as_ref().filter(|_| !sqlite) {
+        parts.push(collation_sql(collation, dialect)?);
+    }
+    if let Some(check) = &column.check {
+        parts.push(format!("CHECK ({check})"));
+    }
+    parts.extend(derived_checks(column, dialect));
+    Ok(parts.join(" "))
+}
+
+/// `NOT NULL`, `PRIMARY KEY` and `UNIQUE`, as the column asks.
+fn constraint_flags(column: &ColumnDef, parts: &mut Vec<String>) {
     if !column.null {
         parts.push("NOT NULL".to_owned());
     }
@@ -520,14 +639,44 @@ fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.unique {
         parts.push("UNIQUE".to_owned());
     }
-    if let Some(collation) = column.collation.as_ref().filter(|_| !sqlite) {
-        parts.push(collation_sql(collation, dialect)?);
+}
+
+/// The spec of an identity column.
+fn identity_spec(column: &ColumnDef, dialect: Dialect, parts: &mut Vec<String>) -> Result<()> {
+    if dialect == Dialect::Sqlite {
+        if !column.primary_key {
+            return Err(unsupported("identity on a non-key column", dialect));
+        }
+        // Rails' sqlite3 adapter: `"id" integer PRIMARY KEY AUTOINCREMENT NOT NULL`.
+        parts.push("PRIMARY KEY AUTOINCREMENT NOT NULL".to_owned());
+    } else if column.serial && column.primary_key {
+        // Rails' default `id`: `bigserial primary key`.
+        parts.push("PRIMARY KEY".to_owned());
+    } else {
+        parts.push("NOT NULL GENERATED BY DEFAULT AS IDENTITY".to_owned());
+        if column.primary_key {
+            parts.push("PRIMARY KEY".to_owned());
+        }
     }
-    if let Some(check) = &column.check {
-        parts.push(format!("CHECK ({check})"));
+    Ok(())
+}
+
+/// `DEFAULT ..` for a column.
+fn column_default(column: &ColumnDef, default: &DefaultDef, dialect: Dialect) -> Result<String> {
+    let mut text = default_sql(default, dialect)?;
+    // Rails writes a whole number given as the default of a float or decimal column as `0.0`.
+    if matches!(
+        column.ty,
+        ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
+    ) && !text.is_empty()
+        && text
+            .trim_start_matches('-')
+            .bytes()
+            .all(|b| b.is_ascii_digit())
+    {
+        text.push_str(".0");
     }
-    parts.extend(derived_checks(column, dialect));
-    Ok(parts.join(" "))
+    Ok(format!("DEFAULT {text}"))
 }
 
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
@@ -662,25 +811,7 @@ fn create_table(
     if !def.primary_key.is_empty() {
         items.push(format!("PRIMARY KEY ({})", quote_list(&def.primary_key)));
     }
-    let mut later = Vec::new();
-    // Deferrable keys on SQLite go inline after the checks; on PostgreSQL (and a key
-    // that is not validated) they are an ALTER TABLE after the CREATE.
-    let mut inline = Vec::new();
-    for fk in &def.foreign_keys {
-        if fk.deferrable && dialect == Dialect::Sqlite {
-            inline.push(format!(
-                "CONSTRAINT {} {}",
-                quote(&fk.name),
-                foreign_key_clause(fk, dialect)
-            ));
-            continue;
-        }
-        if fk.deferrable || (!fk.validate && dialect == Dialect::Postgres) {
-            later.push(add_foreign_key(fk, dialect));
-            continue;
-        }
-        items.push(inline_foreign_key(fk, dialect)?);
-    }
+    let (inline, later) = foreign_key_items(def, dialect, &mut items)?;
     for check in &def.checks {
         // Rails' sqlite3 adapter writes the name as given: `CONSTRAINT age_ok CHECK (age >= 0)`.
         let name = if dialect == Dialect::Sqlite {
@@ -707,20 +838,7 @@ fn create_table(
         if if_not_exists { "IF NOT EXISTS " } else { "" },
         quote_table(as_name)
     );
-    if !items.is_empty() {
-        let mut first = true;
-        // Rails' sqlite3 adapter writes `("id" .., "x" ..)`, the other dialects keep ` ( .. )` (Q8).
-        let (open, close) = if dialect == Dialect::Sqlite {
-            (" (", ")")
-        } else {
-            (" ( ", " )")
-        };
-        statement.push_str(open);
-        for item in &items {
-            push_item(&mut statement, &mut first, item);
-        }
-        statement.push_str(close);
-    }
+    push_table_body(&mut statement, &items, dialect);
     if let Some(options) = &def.options {
         statement.push(' ');
         statement.push_str(options);
@@ -729,6 +847,54 @@ fn create_table(
     out.extend(later);
     out.extend(comments(as_name, &def.columns, dialect));
     Ok(out)
+}
+
+/// The parenthesised body of a `CREATE TABLE`, when there are items.
+fn push_table_body(statement: &mut String, items: &[String], dialect: Dialect) {
+    if items.is_empty() {
+        return;
+    }
+    let mut first = true;
+    // Rails' sqlite3 adapter writes `("id" .., "x" ..)`, the other dialects keep ` ( .. )` (Q8).
+    let (open, close) = if dialect == Dialect::Sqlite {
+        (" (", ")")
+    } else {
+        (" ( ", " )")
+    };
+    statement.push_str(open);
+    for item in items {
+        push_item(statement, &mut first, item);
+    }
+    statement.push_str(close);
+}
+
+/// The foreign keys of a `CREATE TABLE`: inline ones are pushed to `items`; the result is the
+/// (deferrable SQLite keys, `ALTER TABLE` statements for the rest).
+fn foreign_key_items(
+    def: &TableDef,
+    dialect: Dialect,
+    items: &mut Vec<String>,
+) -> Result<(Vec<String>, Vec<String>)> {
+    let mut later = Vec::new();
+    // Deferrable keys on SQLite go inline after the checks; on PostgreSQL (and a key
+    // that is not validated) they are an ALTER TABLE after the CREATE.
+    let mut inline = Vec::new();
+    for fk in &def.foreign_keys {
+        if fk.deferrable && dialect == Dialect::Sqlite {
+            inline.push(format!(
+                "CONSTRAINT {} {}",
+                quote(&fk.name),
+                foreign_key_clause(fk, dialect)
+            ));
+            continue;
+        }
+        if fk.deferrable || (!fk.validate && dialect == Dialect::Postgres) {
+            later.push(add_foreign_key(fk, dialect));
+            continue;
+        }
+        items.push(inline_foreign_key(fk, dialect)?);
+    }
+    Ok((inline, later))
 }
 
 /// A comment's text, or `NULL` for none; a blank one is none, as in Rails.
@@ -777,6 +943,30 @@ fn create_index_with_comment(
     Ok(out)
 }
 
+/// One column of an index: quoted, with its operator class and order.
+fn index_column_text(index: &IndexDef, c: &String, dialect: Dialect) -> String {
+    let mut text = quote(c);
+    if let Some((_, class)) = index
+        .opclass
+        .iter()
+        .find(|(col, _)| col == c && dialect == Dialect::Postgres)
+    {
+        text = format!("{text} {class}");
+    }
+    if let Some((_, order)) = index
+        .order_text
+        .iter()
+        .find(|(col, _)| col == c && dialect == Dialect::Postgres)
+    {
+        text = format!("{text} {order}");
+    } else if index.desc.contains(c) {
+        text.push_str(" DESC");
+    } else if let (Some(order), true) = (&index.order_all, dialect == Dialect::Postgres) {
+        text = format!("{text} {order}");
+    }
+    text
+}
+
 fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     let mut sql = String::from("CREATE ");
@@ -806,29 +996,7 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
         let columns: Vec<String> = index
             .columns
             .iter()
-            .map(|c| {
-                let mut text = quote(c);
-                if let Some((_, class)) = index
-                    .opclass
-                    .iter()
-                    .find(|(col, _)| col == c && dialect == Dialect::Postgres)
-                {
-                    text = format!("{text} {class}");
-                }
-                if let Some((_, order)) = index
-                    .order_text
-                    .iter()
-                    .find(|(col, _)| col == c && dialect == Dialect::Postgres)
-                {
-                    text = format!("{text} {order}");
-                } else if index.desc.contains(c) {
-                    text.push_str(" DESC");
-                } else if let (Some(order), true) = (&index.order_all, dialect == Dialect::Postgres)
-                {
-                    text = format!("{text} {order}");
-                }
-                text
-            })
+            .map(|c| index_column_text(index, c, dialect))
             .collect();
         let _ = write!(sql, " ({})", columns.join(", "));
     }
@@ -1211,10 +1379,9 @@ fn rebuild(
     Ok(out)
 }
 
-/// The statements for one operation, as text.
-// One arm per operation, so the table reads like SPEC §10.2.
+/// Renders the table operations.
 #[allow(clippy::too_many_lines)]
-pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+fn render_table_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
     let pg = dialect == Dialect::Postgres;
     Ok(match op {
         DdlOp::CreateTable { def, indexes, cond } => {
@@ -1249,6 +1416,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             }
             out
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the column operations.
+#[allow(clippy::too_many_lines)]
+fn render_column_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::AddColumn {
             table,
             column,
@@ -1294,6 +1470,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 }
             )]
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the default, backfill and comment operations.
+#[allow(clippy::too_many_lines)]
+fn render_default_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::ChangeDefault { table, column, to } => {
             pg_only("change_default without a rebuild", dialect)?;
             vec![match to {
@@ -1320,26 +1505,6 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             ddl_literal(value, dialect)?,
             c = quote(column)
         )],
-        DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
-        DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
-        DdlOp::RenameIndex { from, to } if pg => vec![format!(
-            "ALTER INDEX {} RENAME TO {}",
-            index_ref(&to.table, from),
-            quote(&to.name)
-        )],
-        DdlOp::RenameIndex { from, to } => vec![
-            format!("DROP INDEX {}", quote(from)),
-            create_index(to, dialect, false)?,
-        ],
-        DdlOp::AddForeignKey(fk) => {
-            pg_only("add_foreign_key without a rebuild", dialect)?;
-            vec![add_foreign_key(fk, dialect)]
-        }
-        DdlOp::RemoveForeignKey(fk) => {
-            pg_only("remove_foreign_key without a rebuild", dialect)?;
-            vec![drop_constraint(&fk.table, &fk.name)]
-        }
-        DdlOp::Bulk { table, ops } => render_bulk(table, ops, dialect)?,
         DdlOp::SetTableComment {
             table,
             comment,
@@ -1375,8 +1540,71 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 return Err(unsupported("change_column_comment", dialect));
             }
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the index operations.
+#[allow(clippy::too_many_lines)]
+fn render_index_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
+        DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
+        DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
+        DdlOp::RenameIndex { from, to } if pg => vec![format!(
+            "ALTER INDEX {} RENAME TO {}",
+            index_ref(&to.table, from),
+            quote(&to.name)
+        )],
+        DdlOp::RenameIndex { from, to } => vec![
+            format!("DROP INDEX {}", quote(from)),
+            create_index(to, dialect, false)?,
+        ],
+        DdlOp::RenameIndexTo { table, from, to } if pg => vec![format!(
+            "ALTER INDEX {} RENAME TO {}",
+            index_ref(table, from),
+            quote(to)
+        )],
+        DdlOp::RenameIndexTo { .. } => {
+            return Err(unsupported(
+                "rename_index of a table the migrations did not make",
+                dialect,
+            ))
+        }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the foreign key and constraint-name operations.
+#[allow(clippy::too_many_lines)]
+fn render_foreign_key_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
+        DdlOp::AddForeignKey(fk) => {
+            pg_only("add_foreign_key without a rebuild", dialect)?;
+            vec![add_foreign_key(fk, dialect)]
+        }
+        DdlOp::RemoveForeignKey(fk) => {
+            pg_only("remove_foreign_key without a rebuild", dialect)?;
+            vec![drop_constraint(&fk.table, &fk.name)]
+        }
         DdlOp::ValidateForeignKey(fk) => validate_constraint(&fk.table, &fk.name, dialect),
         DdlOp::ValidateConstraint { table, name } => validate_constraint(table, name, dialect),
+        DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
+            "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
+            quote_table(table),
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameConstraint { .. } => return Err(unsupported("rename_constraint", dialect)),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the unique, exclusion and check operations.
+#[allow(clippy::too_many_lines)]
+fn render_key_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    Ok(match op {
         DdlOp::AddUnique(u) => {
             pg_only("unique constraints", dialect)?;
             vec![add_unique(u)]
@@ -1409,6 +1637,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 quote(name)
             )]
         }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the enum operations.
+#[allow(clippy::too_many_lines)]
+fn render_enum_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::CreateEnum { name, values } if pg => {
             let list: Vec<String> = values.iter().map(|v| text_literal(v)).collect();
             // Rails' `create_enum` creates the type only when it is not there (a guarded `DO` block).
@@ -1421,6 +1658,41 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 list.join(", ")
             )]
         }
+        DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
+            "DROP TYPE {}{}",
+            if *if_exists { "IF EXISTS " } else { "" },
+            quote_table(name)
+        )],
+        DdlOp::AddEnumValue { name, value } if pg => vec![format!(
+            "ALTER TYPE {} ADD VALUE {}",
+            quote_table(name),
+            text_literal(value)
+        )],
+        DdlOp::RenameEnum { from, to } if pg => vec![format!(
+            "ALTER TYPE {} RENAME TO {}",
+            quote_table(from),
+            quote(to.rsplit_once('.').map_or(to.as_str(), |(_, t)| t))
+        )],
+        DdlOp::RenameEnumValue { name, from, to } if pg => vec![format!(
+            "ALTER TYPE {} RENAME VALUE {} TO {}",
+            quote_table(name),
+            text_literal(from),
+            text_literal(to)
+        )],
+        // SQLite has no enum types: `enum_native` columns carry a CHECK instead.
+        DdlOp::CreateEnum { .. }
+        | DdlOp::DropEnum { .. }
+        | DdlOp::AddEnumValue { .. }
+        | DdlOp::RenameEnum { .. }
+        | DdlOp::RenameEnumValue { .. } => Vec::new(),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the type and domain operations.
+#[allow(clippy::too_many_lines)]
+fn render_type_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    Ok(match op {
         DdlOp::CreateType { name, fields } => {
             pg_only("create_type", dialect)?;
             let list = fields
@@ -1439,6 +1711,62 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 list.join(", ")
             )]
         }
+        DdlOp::DropType { name } => {
+            pg_only("drop_type", dialect)?;
+            vec![format!("DROP TYPE {}", quote_table(name))]
+        }
+        DdlOp::CreateDomain { name, base } => {
+            pg_only("create_domain", dialect)?;
+            vec![format!(
+                "CREATE DOMAIN {} AS {}",
+                quote_table(name),
+                type_sql(base, Precision::Default, dialect)?
+            )]
+        }
+        DdlOp::DropDomain { name } => {
+            pg_only("drop_domain", dialect)?;
+            vec![format!("DROP DOMAIN {}", quote_table(name))]
+        }
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the views, raw SQL, virtual tables and rebuilds.
+#[allow(clippy::too_many_lines)]
+fn render_raw_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
+        DdlOp::Bulk { table, ops } => render_bulk(table, ops, dialect)?,
+        DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
+
+        // `module` and `args` are raw SQL, as in Rails.
+        DdlOp::CreateVirtualTable { name, module, args } if !pg => vec![format!(
+            "CREATE VIRTUAL TABLE {} USING {module}({})",
+            quote_table(name),
+            args.join(", ")
+        )],
+        DdlOp::DropVirtualTable { name } if !pg => {
+            vec![format!("DROP TABLE {}", quote_table(name))]
+        }
+        DdlOp::CreateVirtualTable { .. } => {
+            return Err(unsupported("create_virtual_table", dialect));
+        }
+        DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
+        DdlOp::CreateView { name, sql } => {
+            vec![format!("CREATE VIEW {} AS {sql}", quote(name))]
+        }
+        DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
+        DdlOp::Execute(sql) => vec![sql.clone()],
+        DdlOp::Data { .. } => Vec::new(),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the extension and range type operations.
+#[allow(clippy::too_many_lines)]
+fn render_extension_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::CreateRangeType {
             name,
             subtype,
@@ -1462,45 +1790,6 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 opts.join(", ")
             )]
         }
-        DdlOp::DropType { name } => {
-            pg_only("drop_type", dialect)?;
-            vec![format!("DROP TYPE {}", quote_table(name))]
-        }
-        DdlOp::CreateDomain { name, base } => {
-            pg_only("create_domain", dialect)?;
-            vec![format!(
-                "CREATE DOMAIN {} AS {}",
-                quote_table(name),
-                type_sql(base, Precision::Default, dialect)?
-            )]
-        }
-        DdlOp::DropDomain { name } => {
-            pg_only("drop_domain", dialect)?;
-            vec![format!("DROP DOMAIN {}", quote_table(name))]
-        }
-        DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
-            "DROP TYPE {}{}",
-            if *if_exists { "IF EXISTS " } else { "" },
-            quote_table(name)
-        )],
-        DdlOp::AddEnumValue { name, value } if pg => vec![format!(
-            "ALTER TYPE {} ADD VALUE {}",
-            quote_table(name),
-            text_literal(value)
-        )],
-        // `module` and `args` are raw SQL, as in Rails.
-        DdlOp::CreateVirtualTable { name, module, args } if !pg => vec![format!(
-            "CREATE VIRTUAL TABLE {} USING {module}({})",
-            quote_table(name),
-            args.join(", ")
-        )],
-        DdlOp::DropVirtualTable { name } if !pg => {
-            vec![format!("DROP TABLE {}", quote_table(name))]
-        }
-        DdlOp::CreateVirtualTable { .. } => {
-            return Err(unsupported("create_virtual_table", dialect));
-        }
-        DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
         DdlOp::EnableExtension { name } if pg => {
             // Rails: `schema.name` is `CREATE EXTENSION IF NOT EXISTS "name" SCHEMA schema`.
             let (schema, ext) = match name.rsplit_once('.') {
@@ -1519,6 +1808,17 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             quote(name.rsplit('.').next().unwrap_or(name)),
             if *cascade { " CASCADE" } else { "" }
         )],
+        DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
+        DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// Renders the schema operations.
+#[allow(clippy::too_many_lines)]
+fn render_schema_op(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    let pg = dialect == Dialect::Postgres;
+    Ok(match op {
         DdlOp::CreateSchema {
             name,
             if_not_exists,
@@ -1545,54 +1845,74 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             quote(from),
             quote(to)
         )],
-        DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
-        DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
-        DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
-            "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
-            quote_table(table),
-            quote(from),
-            quote(to)
-        )],
-        DdlOp::RenameConstraint { .. } => return Err(unsupported("rename_constraint", dialect)),
-        DdlOp::RenameEnum { from, to } if pg => vec![format!(
-            "ALTER TYPE {} RENAME TO {}",
-            quote_table(from),
-            quote(to.rsplit_once('.').map_or(to.as_str(), |(_, t)| t))
-        )],
-        DdlOp::RenameEnumValue { name, from, to } if pg => vec![format!(
-            "ALTER TYPE {} RENAME VALUE {} TO {}",
-            quote_table(name),
-            text_literal(from),
-            text_literal(to)
-        )],
-        DdlOp::RenameIndexTo { table, from, to } if pg => vec![format!(
-            "ALTER INDEX {} RENAME TO {}",
-            index_ref(table, from),
-            quote(to)
-        )],
-        DdlOp::RenameIndexTo { .. } => {
-            return Err(unsupported(
-                "rename_index of a table the migrations did not make",
-                dialect,
-            ))
-        }
-        // SQLite has no enum types: `enum_native` columns carry a CHECK instead.
+        _ => return Err(misrouted_op()),
+    })
+}
+
+/// The statements for one operation, as text.
+pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+    match op {
+        DdlOp::CreateTable { .. }
+        | DdlOp::DropTable { .. }
+        | DdlOp::DropTableCascade { .. }
+        | DdlOp::CreateTableAs { .. }
+        | DdlOp::RenameTable { .. } => render_table_op(op, dialect),
+        DdlOp::AddColumn { .. }
+        | DdlOp::RemoveColumn { .. }
+        | DdlOp::RenameColumn { .. }
+        | DdlOp::ChangeColumn { .. }
+        | DdlOp::ChangeNull { .. } => render_column_op(op, dialect),
+        DdlOp::ChangeDefault { .. }
+        | DdlOp::Backfill { .. }
+        | DdlOp::SetTableComment { .. }
+        | DdlOp::SetColumnComment { .. } => render_default_op(op, dialect),
+        DdlOp::AddIndex(_)
+        | DdlOp::RemoveIndex(_)
+        | DdlOp::RenameIndex { .. }
+        | DdlOp::RenameIndexTo { .. } => render_index_op(op, dialect),
+        DdlOp::AddForeignKey(_)
+        | DdlOp::RemoveForeignKey(_)
+        | DdlOp::ValidateForeignKey(_)
+        | DdlOp::ValidateConstraint { .. }
+        | DdlOp::RenameConstraint { .. } => render_foreign_key_op(op, dialect),
+        DdlOp::AddUnique(_)
+        | DdlOp::RemoveUnique(_)
+        | DdlOp::AddExclusion(_)
+        | DdlOp::RemoveExclusion(_)
+        | DdlOp::AddCheck { .. }
+        | DdlOp::RemoveCheck { .. }
+        | DdlOp::ValidateCheck { .. } => render_key_op(op, dialect),
         DdlOp::CreateEnum { .. }
         | DdlOp::DropEnum { .. }
         | DdlOp::AddEnumValue { .. }
         | DdlOp::RenameEnum { .. }
-        | DdlOp::RenameEnumValue { .. } => Vec::new(),
-        DdlOp::CreateView { name, sql } => {
-            vec![format!("CREATE VIEW {} AS {sql}", quote(name))]
+        | DdlOp::RenameEnumValue { .. } => render_enum_op(op, dialect),
+        DdlOp::CreateType { .. }
+        | DdlOp::DropType { .. }
+        | DdlOp::CreateDomain { .. }
+        | DdlOp::DropDomain { .. } => render_type_op(op, dialect),
+        DdlOp::CreateView { .. }
+        | DdlOp::DropView { .. }
+        | DdlOp::Execute(_)
+        | DdlOp::Data { .. }
+        | DdlOp::CreateVirtualTable { .. }
+        | DdlOp::DropVirtualTable { .. }
+        | DdlOp::Rebuild { .. }
+        | DdlOp::Bulk { .. } => render_raw_op(op, dialect),
+        DdlOp::EnableExtension { .. }
+        | DdlOp::DisableExtension { .. }
+        | DdlOp::CreateRangeType { .. } => render_extension_op(op, dialect),
+        DdlOp::CreateSchema { .. } | DdlOp::DropSchema { .. } | DdlOp::RenameSchema { .. } => {
+            render_schema_op(op, dialect)
         }
-        DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
-        DdlOp::Execute(sql) => vec![sql.clone()],
-        DdlOp::Data { .. } => Vec::new(),
-        DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
-    })
+    }
+}
+
+fn misrouted_op() -> Error {
+    Error::Configuration("an operation was routed to the wrong renderer".to_owned())
 }
 
 #[cfg(test)]

@@ -59,32 +59,76 @@ pub(crate) enum Op {
 impl Op {
     fn text(self) -> &'static str {
         match self {
+            Self::Eq | Self::Ne | Self::Gt | Self::Ge | Self::Lt | Self::Le => {
+                self.comparison_text()
+            }
+            Self::Add | Self::Sub | Self::Mul | Self::Div | Self::Mod => self.arithmetic_text(),
+            Self::BitAnd | Self::BitOr | Self::Shl | Self::Shr => self.bit_text(),
+            Self::And | Self::Or | Self::Not => self.logic(),
+            Self::Like | Self::NotLike | Self::Escape => self.pattern(),
+            Self::Is | Self::IsNot | Self::In | Self::NotIn => self.membership(),
+            Self::Raw(s) => s,
+        }
+    }
+
+    fn comparison_text(self) -> &'static str {
+        match self {
             Self::Eq => "=",
             Self::Ne => "<>",
             Self::Gt => ">",
             Self::Ge => ">=",
             Self::Lt => "<",
-            Self::Le => "<=",
-            Self::And => "AND",
-            Self::Or => "OR",
+            // `text` routes only `Le` here besides the five above.
+            _ => "<=",
+        }
+    }
+
+    fn arithmetic_text(self) -> &'static str {
+        match self {
             Self::Add => "+",
             Self::Sub => "-",
             Self::Mul => "*",
             Self::Div => "/",
-            Self::Mod => "%",
-            Self::Like => "LIKE",
-            Self::NotLike => "NOT LIKE",
-            Self::Is => "IS",
-            Self::IsNot => "IS NOT",
-            Self::In => "IN",
-            Self::NotIn => "NOT IN",
-            Self::Escape => "ESCAPE",
+            // `text` routes only `Mod` here besides the four above.
+            _ => "%",
+        }
+    }
+
+    fn bit_text(self) -> &'static str {
+        match self {
             Self::BitAnd => "&",
             Self::BitOr => "|",
             Self::Shl => "<<",
-            Self::Shr => ">>",
-            Self::Raw(s) => s,
-            Self::Not => "NOT",
+            // `text` routes only `Shr` here besides the three above.
+            _ => ">>",
+        }
+    }
+
+    fn logic(self) -> &'static str {
+        match self {
+            Self::And => "AND",
+            Self::Or => "OR",
+            // `text` routes only the unary `Not` here besides the two above.
+            _ => "NOT",
+        }
+    }
+
+    fn pattern(self) -> &'static str {
+        match self {
+            Self::Like => "LIKE",
+            Self::NotLike => "NOT LIKE",
+            // `text` routes only `Escape` here besides the two above.
+            _ => "ESCAPE",
+        }
+    }
+
+    fn membership(self) -> &'static str {
+        match self {
+            Self::Is => "IS",
+            Self::IsNot => "IS NOT",
+            Self::In => "IN",
+            // `text` routes only `NotIn` here besides the three above.
+            _ => "NOT IN",
         }
     }
 
@@ -182,6 +226,37 @@ pub(crate) fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
 
 fn bin_op(op: BinOp) -> Op {
     match op {
+        BinOp::Eq
+        | BinOp::Ne
+        | BinOp::Gt
+        | BinOp::Ge
+        | BinOp::Lt
+        | BinOp::Le
+        | BinOp::And
+        | BinOp::Or => logic_op(op),
+        BinOp::Add
+        | BinOp::Sub
+        | BinOp::Mul
+        | BinOp::Div
+        | BinOp::Mod
+        | BinOp::BitAnd
+        | BinOp::BitOr
+        | BinOp::ShiftLeft
+        | BinOp::ShiftRight => math_op(op),
+        BinOp::Concat
+        | BinOp::BitXor
+        | BinOp::ArrayContains
+        | BinOp::JsonContains
+        | BinOp::ArrayOverlaps
+        | BinOp::Pg(_)
+        | BinOp::AnyOf
+        | BinOp::AllOf => raw_op(op),
+    }
+}
+
+/// Comparisons and `AND`/`OR`; `bin_op` routes exactly these here.
+const fn logic_op(op: BinOp) -> Op {
+    match op {
         BinOp::Eq => Op::Eq,
         BinOp::Ne => Op::Ne,
         BinOp::Gt => Op::Gt,
@@ -189,36 +264,54 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::Lt => Op::Lt,
         BinOp::Le => Op::Le,
         BinOp::And => Op::And,
-        BinOp::Or => Op::Or,
+        _ => Op::Or,
+    }
+}
+
+/// Arithmetic, bit operations and shifts; `bin_op` routes exactly these here.
+const fn math_op(op: BinOp) -> Op {
+    match op {
         BinOp::Add => Op::Add,
         BinOp::Sub => Op::Sub,
         BinOp::Mul => Op::Mul,
         BinOp::Div => Op::Div,
         BinOp::Mod => Op::Mod,
-        BinOp::Concat => Op::Raw("||"),
         BinOp::BitAnd => Op::BitAnd,
         BinOp::BitOr => Op::BitOr,
-        BinOp::BitXor => Op::Raw("#"),
         BinOp::ShiftLeft => Op::Shl,
-        BinOp::ShiftRight => Op::Shr,
+        _ => Op::Shr,
+    }
+}
+
+/// Operators written as given text; `bin_op` routes exactly these here.
+const fn raw_op(op: BinOp) -> Op {
+    match op {
+        BinOp::Concat => Op::Raw("||"),
+        BinOp::BitXor => Op::Raw("#"),
         BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
         BinOp::ArrayOverlaps => Op::Raw("&&"),
         BinOp::Pg(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
-        BinOp::AllOf => Op::Raw("= ALL"),
+        _ => Op::Raw("= ALL"),
     }
 }
 
 /// What `legacy::expr` builds for `node` on `D`, computed without rendering.
 pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
     match node {
-        Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
-            Prec::Atom
-        }
-        Node::Bind(_) | Node::NoRows | Node::Fragment { .. } | Node::Call(..) | Node::Flat(_) => {
-            Prec::Atom
-        }
+        Node::Column { .. }
+        | Node::AliasRef(_)
+        | Node::Key(_)
+        | Node::Cast(..)
+        | Node::Row(_)
+        | Node::Bind(_)
+        | Node::NoRows
+        | Node::Fragment { .. }
+        | Node::Call(..)
+        | Node::Flat(_)
+        | Node::Scalar(_)
+        | Node::Grouping(..) => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
         | Node::Between { .. }
@@ -227,73 +320,84 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Collate(..)
         | Node::CountStar
         | Node::Star
-        | Node::TableStar(_) => Prec::Custom,
+        | Node::TableStar(_)
+        | Node::Regexp { .. } => Prec::Custom,
+        Node::Binary(..)
+        | Node::Not(_)
+        | Node::IsNull(_)
+        | Node::IsNotNull(_)
+        | Node::In { .. }
+        | Node::InQuery { .. } => operator_prec::<D>(node),
+        Node::Like { .. }
+        | Node::Contains { .. }
+        | Node::StartsWith { .. }
+        | Node::EndsWith { .. }
+        | Node::Distinct { .. } => text_prec::<D>(node),
+        Node::Case { .. }
+        | Node::Func(..)
+        | Node::Keyed(..)
+        | Node::Aliased(..)
+        | Node::Exists { .. } => other_prec::<D>(node),
+    }
+}
+
+/// [`prec`] of the operator nodes; `prec` routes only those here (anything else is `Custom`, which
+/// parenthesises).
+fn operator_prec<D: SqlDialect>(node: &Node) -> Prec {
+    match node {
         Node::Binary(_, BinOp::BitXor, _) if D::DIALECT == Dialect::Sqlite => Prec::Binary(Op::Sub),
         Node::Binary(_, BinOp::AnyOf | BinOp::AllOf, _) => Prec::Custom,
         Node::Binary(_, op, _) => Prec::Binary(bin_op(*op)),
         Node::Not(_) => Prec::Unary,
         Node::IsNull(_) => Prec::Binary(Op::Is),
         Node::IsNotNull(_) => Prec::Binary(Op::IsNot),
-        Node::In { list, negated, .. } => {
-            if list.is_empty() {
-                Prec::Custom
-            } else {
-                Prec::Binary(if *negated { Op::NotIn } else { Op::In })
-            }
+        Node::In { list, negated, .. } if !list.is_empty() => {
+            Prec::Binary(if *negated { Op::NotIn } else { Op::In })
         }
+        Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
+        _ => Prec::Custom,
+    }
+}
+
+/// [`prec`] of the text-matching nodes; `prec` routes only those here.
+fn text_prec<D: SqlDialect>(node: &Node) -> Prec {
+    match node {
         Node::Like {
             negated,
             case_insensitive,
             ..
-        } => {
-            if *case_insensitive && D::DIALECT == Dialect::Postgres {
-                Prec::Custom
-            } else {
-                Prec::Binary(if *negated { Op::NotLike } else { Op::Like })
-            }
+        } if !(*case_insensitive && D::DIALECT == Dialect::Postgres) => {
+            Prec::Binary(if *negated { Op::NotLike } else { Op::Like })
         }
-        Node::Regexp { .. } => Prec::Custom,
-        Node::Contains { literal, .. } => {
-            if literal.is_empty() {
-                Prec::Custom
-            } else {
-                Prec::Binary(Op::Gt)
-            }
+        Node::Contains { literal, .. } if !literal.is_empty() => Prec::Binary(Op::Gt),
+        Node::StartsWith { literal, .. } | Node::EndsWith { literal, .. }
+            if !literal.is_empty() =>
+        {
+            Prec::Binary(Op::Eq)
         }
-        Node::StartsWith { literal, .. } | Node::EndsWith { literal, .. } => {
-            if literal.is_empty() {
-                Prec::Custom
-            } else {
-                Prec::Binary(Op::Eq)
-            }
+        Node::Distinct { negated, .. } if D::DIALECT == Dialect::Sqlite => {
+            Prec::Binary(if *negated { Op::Is } else { Op::IsNot })
         }
-        Node::Distinct { negated, .. } => match D::DIALECT {
-            Dialect::Sqlite => Prec::Binary(if *negated { Op::Is } else { Op::IsNot }),
-            Dialect::Postgres => Prec::Custom,
-        },
-        Node::Case { operand, .. } => {
-            if operand.is_some() {
-                Prec::Custom
-            } else {
-                Prec::Atom
-            }
+        _ => Prec::Custom,
+    }
+}
+
+/// [`prec`] of `CASE`, functions, aliases and `EXISTS`; `prec` routes only those here.
+fn other_prec<D: SqlDialect>(node: &Node) -> Prec {
+    match node {
+        Node::Case { operand, .. } if operand.is_none() => Prec::Atom,
+        Node::Func(func, _)
+            if !matches!(
+                func,
+                Func::SumDistinct | Func::AvgDistinct | Func::MinDistinct | Func::MaxDistinct
+            ) =>
+        {
+            Prec::Atom
         }
-        Node::Func(func, _) => match func {
-            Func::SumDistinct | Func::AvgDistinct | Func::MinDistinct | Func::MaxDistinct => {
-                Prec::Custom
-            }
-            _ => Prec::Atom,
-        },
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => prec::<D>(inner),
-        Node::Exists { negated, .. } => {
-            if *negated {
-                Prec::Unary
-            } else {
-                Prec::Atom
-            }
-        }
-        Node::Scalar(_) | Node::Grouping(..) => Prec::Atom,
-        Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
+        Node::Exists { negated, .. } if !*negated => Prec::Atom,
+        Node::Exists { .. } => Prec::Unary,
+        _ => Prec::Custom,
     }
 }
 
@@ -575,48 +679,65 @@ pub(crate) fn window_body<D: SqlDialect, S: Sink>(window: &WindowAst, out: &mut 
         if any {
             out.push_char(' ');
         }
-        out.push("ORDER BY ");
-        list_w(out, &window.order, |o, term| {
-            atom::<D, S>(&term.expr, o)?;
-            o.push(if term.desc { " DESC" } else { " ASC" });
-            match term.nulls {
-                None => {}
-                Some(Nulls::First) => o.push(" NULLS FIRST"),
-                Some(Nulls::Last) => o.push(" NULLS LAST"),
-            }
-            Ok(())
-        })?;
+        window_order::<D, S>(&window.order, out)?;
         any = true;
     }
     if let Some((unit, start, end)) = window.frame {
-        // A frame runs forwards; the databases reject one that cannot.
-        if start == FrameBound::UnboundedFollowing && end.is_some()
-            || end == Some(FrameBound::UnboundedPreceding)
-        {
-            return Err(Error::Configuration(
-                "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
-                    .to_string(),
-            ));
+        window_frame(unit, start, end, any, out)?;
+    }
+    Ok(())
+}
+
+/// `ORDER BY a ASC, b DESC NULLS LAST` inside a window.
+fn window_order<D: SqlDialect, S: Sink>(order: &[crate::ast::OrderAst], out: &mut S) -> R {
+    out.push("ORDER BY ");
+    list_w(out, order, |o, term| {
+        atom::<D, S>(&term.expr, o)?;
+        o.push(if term.desc { " DESC" } else { " ASC" });
+        match term.nulls {
+            None => {}
+            Some(Nulls::First) => o.push(" NULLS FIRST"),
+            Some(Nulls::Last) => o.push(" NULLS LAST"),
         }
-        if any {
+        Ok(())
+    })
+}
+
+/// `ROWS BETWEEN a AND b` (or `ROWS a`); `lead` says a clause precedes it and needs a space.
+fn window_frame<S: Sink>(
+    unit: FrameUnit,
+    start: FrameBound,
+    end: Option<FrameBound>,
+    lead: bool,
+    out: &mut S,
+) -> R {
+    // A frame runs forwards; the databases reject one that cannot.
+    if start == FrameBound::UnboundedFollowing && end.is_some()
+        || end == Some(FrameBound::UnboundedPreceding)
+    {
+        return Err(Error::Configuration(
+            "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
+                .to_string(),
+        ));
+    }
+    if lead {
+        out.push_char(' ');
+    }
+    out.push(match unit {
+        FrameUnit::Rows => "ROWS",
+        FrameUnit::Range => "RANGE",
+        FrameUnit::Groups => "GROUPS",
+    });
+    match end {
+        Some(end) => {
+            out.push(" BETWEEN ");
+            frame_bound(out, start);
+            out.push(" AND ");
+            frame_bound(out, end);
+        }
+        None => {
             out.push_char(' ');
-        }
-        out.push(match unit {
-            FrameUnit::Rows => "ROWS",
-            FrameUnit::Range => "RANGE",
-            FrameUnit::Groups => "GROUPS",
-        });
-        match end {
-            Some(end) => {
-                out.push(" BETWEEN ");
-                frame_bound(out, start);
-                out.push(" AND ");
-                frame_bound(out, end);
-            }
-            None => {
-                out.push_char(' ');
-                frame_bound(out, start);
-            }
+            frame_bound(out, start);
         }
     }
     Ok(())
@@ -701,8 +822,58 @@ pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
+/// Writes one expression. Routes by node family so no function has more than a dozen arms; the
+/// match is exhaustive, so a new [`Node`] variant must be placed in a family here.
 pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
-    let dialect = D::DIALECT;
+    match node {
+        Node::Column { .. }
+        | Node::Bind(_)
+        | Node::Flat(_)
+        | Node::Const(_)
+        | Node::NoRows
+        | Node::Fragment { .. }
+        | Node::CountStar
+        | Node::Star
+        | Node::TableStar(_)
+        | Node::AliasRef(_)
+        | Node::Key(_)
+        | Node::Keyed(..)
+        | Node::Aliased(..) => leaf_node::<D, S>(node, out),
+        Node::Call(..)
+        | Node::Func(..)
+        | Node::Over { .. }
+        | Node::Filter { .. }
+        | Node::Grouping(..)
+        | Node::Row(_)
+        | Node::Case { .. } => call_node::<D, S>(node, out),
+        Node::Exists { .. } | Node::Scalar(_) | Node::Cast(..) | Node::Collate(..) => {
+            wrapped_node::<D, S>(node, out)
+        }
+        Node::Binary(left, op, right) => binary_node::<D, S>(left, *op, right, out),
+        Node::BitNot(_)
+        | Node::Not(_)
+        | Node::IsNull(_)
+        | Node::IsNotNull(_)
+        | Node::In { .. }
+        | Node::InQuery { .. }
+        | Node::Between { .. } => predicate_node::<D, S>(node, out),
+        Node::Like { .. }
+        | Node::Regexp { .. }
+        | Node::Distinct { .. }
+        | Node::Contains { .. }
+        | Node::StartsWith { .. }
+        | Node::EndsWith { .. } => match_node::<D, S>(node, out),
+    }
+}
+
+/// The error for a node handed to the wrong family function: `expr` routes exhaustively, so this
+/// is not reachable from a caller.
+fn misrouted() -> Error {
+    Error::Configuration("internal error: expression node routed to the wrong renderer".into())
+}
+
+/// Columns, values, fragments, stars and names.
+fn leaf_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     match node {
         Node::Column { table, column } => {
             col_ref(out, table, column);
@@ -720,120 +891,353 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         }
         // Rails wraps an interpolated string condition in parentheses.
         Node::Fragment { text, binds, .. } => fragment(text, binds, out),
-        // SQLite has no XOR operator: the bits of either side less the bits of both.
-        Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
-            let (lp, rp) = (prec::<D>(left), prec::<D>(right));
-            binary(
-                out,
-                Op::Sub,
-                (Prec::Binary(Op::BitOr), |o: &mut S| {
-                    binary(
-                        o,
-                        Op::BitOr,
-                        (lp, |o: &mut S| expr::<D, S>(left, o)),
-                        (rp, |o: &mut S| expr::<D, S>(right, o)),
-                    )
-                }),
-                (Prec::Binary(Op::BitAnd), |o: &mut S| {
-                    binary(
-                        o,
-                        Op::BitAnd,
-                        (lp, |o: &mut S| expr::<D, S>(left, o)),
-                        (rp, |o: &mut S| expr::<D, S>(right, o)),
-                    )
-                }),
-            )
+        Node::CountStar => {
+            out.push("COUNT(*)");
+            Ok(())
         }
+        Node::Star => {
+            out.push_char('*');
+            Ok(())
+        }
+        Node::TableStar(table) => {
+            out.ident(table);
+            out.push(".*");
+            Ok(())
+        }
+        Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr::<D, S>(inner, out),
+        Node::AliasRef(name) => {
+            out.ident(name);
+            Ok(())
+        }
+        Node::Key(n) => {
+            out.push("\"__k");
+            out.uint(*n as u64);
+            out.push_char('"');
+            Ok(())
+        }
+        _ => Err(misrouted()),
+    }
+}
+
+/// Function calls, windows, groupings, row values and `CASE`.
+fn call_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
+        Node::Case {
+            operand,
+            arms,
+            otherwise,
+        } => case_node::<D, S>(operand.as_deref(), arms, otherwise.as_deref(), out),
+        Node::Call(name, args) => {
+            out.push(name);
+            out.push_char('(');
+            list_w(out, args, |o, arg| expr::<D, S>(arg, o))?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::Func(func, args) => function::<D, S>(*func, args, out),
+        Node::Over { func, window } => over::<D, S>(func, window, out),
+        Node::Filter { aggregate, cond } => {
+            expr::<D, S>(aggregate, out)?;
+            out.push(" FILTER (WHERE ");
+            expr::<D, S>(cond, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::Grouping(kind, items) => grouping_node::<D, S>(*kind, items, out),
+        Node::Row(items) => {
+            out.push_char('(');
+            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
+            out.push_char(')');
+            Ok(())
+        }
+        _ => Err(misrouted()),
+    }
+}
+
+/// Subqueries, `CAST` and `COLLATE`.
+fn wrapped_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
+        Node::Exists { query, negated } => {
+            if *negated {
+                out.push("NOT ");
+            }
+            out.push("EXISTS(");
+            select_into::<D, S>(query, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::Scalar(query) => {
+            out.push_char('(');
+            select_into::<D, S>(query, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::Collate(inner, collation) => collate_node::<D, S>(inner, collation, out),
+        Node::Cast(inner, to) => cast_node::<D, S>(inner, to, out),
+        _ => Err(misrouted()),
+    }
+}
+
+/// `CASE`, simple (`CASE x WHEN ..`) or searched (`(CASE WHEN .. END)`).
+fn case_node<D: SqlDialect, S: Sink>(
+    operand: Option<&Node>,
+    arms: &[(Node, Node)],
+    otherwise: Option<&Node>,
+    out: &mut S,
+) -> R {
+    let Some(operand) = operand else {
+        out.push("(CASE");
+        for (cond, value) in arms {
+            out.push(" WHEN (");
+            expr::<D, S>(cond, out)?;
+            out.push(") THEN ");
+            expr::<D, S>(value, out)?;
+        }
+        if let Some(value) = otherwise {
+            out.push(" ELSE ");
+            expr::<D, S>(value, out)?;
+        }
+        out.push(" END)");
+        return Ok(());
+    };
+    out.push("CASE ");
+    atom::<D, S>(operand, out)?;
+    for (candidate, value) in arms {
+        out.push(" WHEN ");
+        atom::<D, S>(candidate, out)?;
+        out.push(" THEN ");
+        atom::<D, S>(value, out)?;
+    }
+    if let Some(value) = otherwise {
+        out.push(" ELSE ");
+        atom::<D, S>(value, out)?;
+    }
+    out.push(" END");
+    Ok(())
+}
+
+/// `CUBE (..)`, `ROLLUP (..)` or `GROUPING SETS (..)`; PostgreSQL only.
+fn grouping_node<D: SqlDialect, S: Sink>(kind: GroupingKind, items: &[Node], out: &mut S) -> R {
+    let (name, open) = match kind {
+        GroupingKind::Cube => ("CUBE", "CUBE ("),
+        GroupingKind::Rollup => ("ROLLUP", "ROLLUP ("),
+        GroupingKind::Sets => ("GROUPING SETS", "GROUPING SETS ("),
+    };
+    if D::DIALECT == Dialect::Sqlite {
+        return Err(unsupported(name, D::DIALECT));
+    }
+    out.push(open);
+    list_w(out, items, |out, item| expr::<D, S>(item, out))?;
+    out.push_char(')');
+    Ok(())
+}
+
+/// `expr COLLATE name`.
+fn collate_node<D: SqlDialect, S: Sink>(inner: &Node, collation: &CollationDef, out: &mut S) -> R {
+    let dialect = D::DIALECT;
+    let name = match (collation, dialect) {
+        (CollationDef::Binary, Dialect::Postgres) => "\"C\"".to_owned(),
+        (CollationDef::Binary, _) => "BINARY".to_owned(),
+        (CollationDef::NoCase, Dialect::Postgres) => {
+            return Err(unsupported(
+                "Collation::NoCase (use lower(col) or a nondeterministic collation)",
+                dialect,
+            ));
+        }
+        (CollationDef::NoCase, _) => "NOCASE".to_owned(),
+        (CollationDef::Named(name), _) => {
+            let mut quoted = SqlBuf::<D>::default();
+            quoted.ident(name);
+            quoted.as_sql().to_owned()
+        }
+    };
+    operand(out, prec::<D>(inner) != Prec::Atom, |o| {
+        expr::<D, S>(inner, o)
+    })?;
+    out.push(" COLLATE ");
+    out.push(&name);
+    Ok(())
+}
+
+/// `CAST(expr AS type)`.
+fn cast_node<D: SqlDialect, S: Sink>(inner: &Node, to: &LogicalType, out: &mut S) -> R {
+    let dialect = D::DIALECT;
+    let name = match to {
+        LogicalType::BigInt => "BIGINT",
+        LogicalType::Integer => "INTEGER",
+        LogicalType::Double => "DOUBLE PRECISION",
+        LogicalType::Text => "TEXT",
+        LogicalType::Bool => "BOOLEAN",
+        // PostgreSQL only: a text array, so a `varchar[]` column compares with a bound
+        // `text[]` (there is no `varchar[] = text[]` operator).
+        LogicalType::Array(Element::Text) if dialect == Dialect::Postgres => "text[]",
+        // SQLite has no exact decimal storage: `REAL` is a double (about 15-17
+        // significant digits), and the decode reads it back as its shortest decimal form.
+        LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
+        LogicalType::Decimal => "NUMERIC",
+        _ => return Err(unsupported("cast to this type", dialect)),
+    };
+    call(out, "CAST", |o| {
+        operand(o, prec::<D>(inner) != Prec::Atom, |o| {
+            expr::<D, S>(inner, o)
+        })?;
+        o.push(" AS ");
+        o.push(name);
+        Ok(())
+    })
+}
+
+/// The operators only PostgreSQL has, refused on SQLite.
+fn binary_unsupported(op: BinOp, dialect: Dialect) -> Option<Error> {
+    if dialect == Dialect::Postgres {
+        return None;
+    }
+    match op {
+        BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf | BinOp::AllOf => {
+            Some(unsupported("array operators", dialect))
+        }
+        BinOp::Pg(_) => Some(unsupported("PostgreSQL value-type operators", dialect)),
+        BinOp::JsonContains => Some(unsupported("jsonb containment", dialect)),
+        _ => None,
+    }
+}
+
+/// SQLite has no XOR operator: the bits of either side less the bits of both.
+fn sqlite_xor<D: SqlDialect, S: Sink>(left: &Node, right: &Node, out: &mut S) -> R {
+    let (lp, rp) = (prec::<D>(left), prec::<D>(right));
+    binary(
+        out,
+        Op::Sub,
+        (Prec::Binary(Op::BitOr), |o: &mut S| {
+            binary(
+                o,
+                Op::BitOr,
+                (lp, |o: &mut S| expr::<D, S>(left, o)),
+                (rp, |o: &mut S| expr::<D, S>(right, o)),
+            )
+        }),
+        (Prec::Binary(Op::BitAnd), |o: &mut S| {
+            binary(
+                o,
+                Op::BitAnd,
+                (lp, |o: &mut S| expr::<D, S>(left, o)),
+                (rp, |o: &mut S| expr::<D, S>(right, o)),
+            )
+        }),
+    )
+}
+
+/// `left op right` where a `none` side of an `OR` is the bare `1=0` (Arel's `WhereClause#or`
+/// writes `(x OR 1=0)`; the parentheses of `(1=0)` are the ones a lone string condition gets).
+fn or_with_none<D: SqlDialect, S: Sink>(left: &Node, right: &Node, out: &mut S) -> R {
+    let side = |n: &Node, o: &mut S| {
+        if matches!(n, Node::NoRows) {
+            o.push("1=0");
+            Ok(())
+        } else {
+            expr::<D, S>(n, o)
+        }
+    };
+    binary(
+        out,
+        Op::Or,
+        (prec::<D>(left), |o: &mut S| side(left, o)),
+        (prec::<D>(right), |o: &mut S| side(right, o)),
+    )
+}
+
+/// Arithmetic in a grouped statement: an integer operand is written into the SQL, as Arel does
+/// (`year / 10`), so the select list, `GROUP BY` and `ORDER BY` carry the same expression, which
+/// PostgreSQL needs (`$1` and `$2` are different expressions).
+fn inline_arithmetic<D: SqlDialect, S: Sink>(
+    left: &Node,
+    op: BinOp,
+    right: &Node,
+    out: &mut S,
+) -> R {
+    let side = |node: &Node, o: &mut S| match arith_literal(node) {
+        Some(n) => {
+            o.push(&n);
+            Ok(())
+        }
+        None => expr::<D, S>(node, o),
+    };
+    binary(
+        out,
+        bin_op(op),
+        (prec::<D>(left), |o: &mut S| side(left, o)),
+        (prec::<D>(right), |o: &mut S| side(right, o)),
+    )
+}
+
+/// `varchar[] @> text[]` has no operator: a text-array operand is compared as `text[]`, so the
+/// column (a `varchar[]` from `e.string()` or a `text[]`) is cast to meet it.
+fn text_array_operator<D: SqlDialect, S: Sink>(
+    left: &Node,
+    op: BinOp,
+    right: &Node,
+    out: &mut S,
+) -> R {
+    let cast = Node::Cast(Box::new(left.clone()), LogicalType::Array(Element::Text));
+    binary(
+        out,
+        bin_op(op),
+        (prec::<D>(&cast), |o: &mut S| expr::<D, S>(&cast, o)),
+        (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+    )
+}
+
+/// `value = ANY(array)` / `value = ALL(array)`.
+fn any_all<D: SqlDialect, S: Sink>(value: &Node, op: BinOp, array: &Node, out: &mut S) -> R {
+    atom::<D, S>(value, out)?;
+    out.push(if matches!(op, BinOp::AnyOf) {
+        " = ANY("
+    } else {
+        " = ALL("
+    });
+    expr::<D, S>(array, out)?;
+    out.push_char(')');
+    Ok(())
+}
+
+/// A binary operator node, with the dialect gates and the special renderings.
+fn binary_node<D: SqlDialect, S: Sink>(left: &Node, op: BinOp, right: &Node, out: &mut S) -> R {
+    if let Some(error) = binary_unsupported(op, D::DIALECT) {
+        return Err(error);
+    }
+    match op {
+        BinOp::BitXor if D::DIALECT == Dialect::Sqlite => sqlite_xor::<D, S>(left, right, out),
+        BinOp::AnyOf | BinOp::AllOf => any_all::<D, S>(left, op, right, out),
+        BinOp::ArrayContains | BinOp::ArrayOverlaps
+            if matches!(right, Node::Bind(Bind::Array(Element::Text, _))) =>
+        {
+            text_array_operator::<D, S>(left, op, right, out)
+        }
+        BinOp::Or if matches!(left, Node::NoRows) || matches!(right, Node::NoRows) => {
+            or_with_none::<D, S>(left, right, out)
+        }
+        BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod
+            if out.arith_inline()
+                && (arith_literal(left).is_some() || arith_literal(right).is_some()) =>
+        {
+            inline_arithmetic::<D, S>(left, op, right, out)
+        }
+        _ => binary(
+            out,
+            bin_op(op),
+            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+        ),
+    }
+}
+
+/// `NOT`, `IS NULL`, `IN` and `BETWEEN`.
+fn predicate_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
         Node::BitNot(inner) => {
             out.push_char('~');
             atom::<D, S>(inner, out)
         }
-        Node::Binary(
-            _,
-            BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf | BinOp::AllOf,
-            _,
-        ) if dialect != Dialect::Postgres => Err(unsupported("array operators", dialect)),
-        Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
-            Err(unsupported("PostgreSQL value-type operators", dialect))
-        }
-        Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
-            Err(unsupported("jsonb containment", dialect))
-        }
-        Node::Binary(value, op @ (BinOp::AnyOf | BinOp::AllOf), array) => {
-            atom::<D, S>(value, out)?;
-            out.push(if matches!(op, BinOp::AnyOf) {
-                " = ANY("
-            } else {
-                " = ALL("
-            });
-            expr::<D, S>(array, out)?;
-            out.push_char(')');
-            Ok(())
-        }
-        // `varchar[] @> text[]` has no operator: a text-array operand is compared as `text[]`, so
-        // the column (a `varchar[]` from `e.string()` or a `text[]`) is cast to meet it.
-        Node::Binary(left, op @ (BinOp::ArrayContains | BinOp::ArrayOverlaps), right)
-            if matches!(&**right, Node::Bind(Bind::Array(Element::Text, _))) =>
-        {
-            let cast = Node::Cast(left.clone(), LogicalType::Array(Element::Text));
-            binary(
-                out,
-                bin_op(*op),
-                (prec::<D>(&cast), |o: &mut S| expr::<D, S>(&cast, o)),
-                (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
-            )
-        }
-        // A `none` side of an `OR` is the bare `1=0` (Arel's `WhereClause#or` writes `(x OR 1=0)`; the
-        // parentheses of `(1=0)` are the ones a lone string condition gets).
-        Node::Binary(left, BinOp::Or, right)
-            if matches!(**left, Node::NoRows) || matches!(**right, Node::NoRows) =>
-        {
-            let side = |n: &Node, o: &mut S| {
-                if matches!(n, Node::NoRows) {
-                    o.push("1=0");
-                    Ok(())
-                } else {
-                    expr::<D, S>(n, o)
-                }
-            };
-            binary(
-                out,
-                Op::Or,
-                (prec::<D>(left), |o: &mut S| side(left, o)),
-                (prec::<D>(right), |o: &mut S| side(right, o)),
-            )
-        }
-        // In a grouped statement an integer operand of arithmetic is written into the SQL, as Arel
-        // does (`year / 10`): the select list, `GROUP BY` and `ORDER BY` then carry the same
-        // expression, which PostgreSQL needs (`$1` and `$2` are different expressions).
-        Node::Binary(left, op, right)
-            if out.arith_inline()
-                && matches!(
-                    op,
-                    BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod
-                )
-                && (arith_literal(left).is_some() || arith_literal(right).is_some()) =>
-        {
-            let side = |node: &Node, o: &mut S| match arith_literal(node) {
-                Some(n) => {
-                    o.push(&n);
-                    Ok(())
-                }
-                None => expr::<D, S>(node, o),
-            };
-            binary(
-                out,
-                bin_op(*op),
-                (prec::<D>(left), |o: &mut S| side(left, o)),
-                (prec::<D>(right), |o: &mut S| side(right, o)),
-            )
-        }
-        Node::Binary(left, op, right) => binary(
-            out,
-            bin_op(*op),
-            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
-            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
-        ),
         Node::Not(inner) => {
             out.push("NOT ");
             operand(
@@ -862,334 +1266,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             expr: inner,
             list,
             negated,
-        } => {
-            if list.is_empty() {
-                // `x IN ()` is not SQL; an empty list matches nothing.
-                // Rails writes them without spaces or parentheses (`1=0`, `1=1`).
-                out.push(if *negated { "1=1" } else { "1=0" });
-                return Ok(());
-            }
-            // A statement past the driver's variable limit is written again with its lists as
-            // literals (D262): only integers and text, which have an exact literal form.
-            let inline: Option<Vec<String>> = out
-                .inline_lists()
-                .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
-                .flatten();
-            if let Some(literals) = inline {
-                return binary(
-                    out,
-                    if *negated { Op::NotIn } else { Op::In },
-                    (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
-                    (Prec::Atom, |o: &mut S| {
-                        o.push_char('(');
-                        for (i, lit) in literals.iter().enumerate() {
-                            if i > 0 {
-                                o.push(", ");
-                            }
-                            o.push(lit);
-                        }
-                        o.push_char(')');
-                        Ok(())
-                    }),
-                );
-            }
-            // Legacy renders the list before the operand, so its error wins.
-            let head = binary(
-                out,
-                if *negated { Op::NotIn } else { Op::In },
-                (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
-                (Prec::Atom, |o: &mut S| {
-                    o.push_char('(');
-                    list_w(o, list, |o, item| expr::<D, S>(item, o))?;
-                    o.push_char(')');
-                    Ok(())
-                }),
-            );
-            match head {
-                Err(first) => {
-                    for item in list {
-                        check::<D>(item)?;
-                    }
-                    Err(first)
-                }
-                other => other,
-            }
-        }
-        Node::Between {
-            expr: inner,
-            low,
-            high,
-        } => {
-            atom::<D, S>(inner, out)?;
-            out.push(" BETWEEN ");
-            atom::<D, S>(low, out)?;
-            out.push(" AND ");
-            atom::<D, S>(high, out)
-        }
-        Node::Like {
-            expr: inner,
-            pattern,
-            negated,
-            case_insensitive,
-            escape,
-        } => like::<D, S>(inner, pattern, *negated, *case_insensitive, *escape, out),
-        Node::Regexp {
-            expr: inner,
-            pattern,
-            negated,
-            case_insensitive,
-        } => {
-            // Arel's visitor raises NotImplementedError off PostgreSQL; the typed
-            // layer reports `Unsupported` before anything is written.
-            if dialect != Dialect::Postgres {
-                return Err(Error::Unsupported {
-                    feature: "regexp match (~)",
-                    dialect,
-                });
-            }
-            atom::<D, S>(inner, out)?;
-            out.push(match (negated, case_insensitive) {
-                (false, false) => " ~ ",
-                (false, true) => " ~* ",
-                (true, false) => " !~ ",
-                (true, true) => " !~* ",
-            });
-            atom::<D, S>(pattern, out)
-        }
-        // D56: these three never use LIKE, so they need no escaping and are
-        // case-sensitive on both dialects.
-        Node::Contains {
-            expr: inner,
-            literal,
-        } => {
-            if literal.is_empty() {
-                out.push("TRUE");
-                return Ok(());
-            }
-            let name = if dialect == Dialect::Sqlite {
-                "instr"
-            } else {
-                "strpos"
-            };
-            binary(
-                out,
-                Op::Gt,
-                (Prec::Atom, |o: &mut S| {
-                    call(o, name, |o| {
-                        expr::<D, S>(inner, o)?;
-                        o.push(", ");
-                        text_bind(o, literal)
-                    })
-                }),
-                (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
-            )
-        }
-        Node::StartsWith {
-            expr: inner,
-            literal,
-        } => {
-            if literal.is_empty() {
-                out.push("TRUE");
-                return Ok(());
-            }
-            binary(
-                out,
-                Op::Eq,
-                (Prec::Atom, |o: &mut S| match dialect {
-                    Dialect::Sqlite => call(o, "substr", |o| {
-                        expr::<D, S>(inner, o)?;
-                        o.push(", ");
-                        bind_owned_atom(o, Bind::I32(1))?;
-                        o.push(", ");
-                        length_of(o, literal)
-                    }),
-                    Dialect::Postgres => call(o, "left", |o| {
-                        expr::<D, S>(inner, o)?;
-                        o.push(", ");
-                        length_of(o, literal)
-                    }),
-                }),
-                (Prec::Atom, |o: &mut S| text_bind(o, literal)),
-            )
-        }
-        Node::EndsWith {
-            expr: inner,
-            literal,
-        } => {
-            if literal.is_empty() {
-                out.push("TRUE");
-                return Ok(());
-            }
-            binary(
-                out,
-                Op::Eq,
-                (Prec::Atom, |o: &mut S| match dialect {
-                    Dialect::Sqlite => call(o, "substr", |o| {
-                        expr::<D, S>(inner, o)?;
-                        o.push(", ");
-                        binary(
-                            o,
-                            Op::Sub,
-                            (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
-                            (Prec::Atom, |o: &mut S| length_of(o, literal)),
-                        )
-                    }),
-                    Dialect::Postgres => call(o, "right", |o| {
-                        expr::<D, S>(inner, o)?;
-                        o.push(", ");
-                        length_of(o, literal)
-                    }),
-                }),
-                (Prec::Atom, |o: &mut S| text_bind(o, literal)),
-            )
-        }
-        Node::Distinct {
-            left,
-            right,
-            negated,
-        } => match dialect {
-            // SQLite's `IS` and `IS NOT` compare any two values NULL-safely.
-            Dialect::Sqlite => binary(
-                out,
-                if *negated { Op::Is } else { Op::IsNot },
-                (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
-                (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
-            ),
-            Dialect::Postgres => {
-                atom::<D, S>(left, out)?;
-                out.push(if *negated {
-                    " IS NOT DISTINCT FROM "
-                } else {
-                    " IS DISTINCT FROM "
-                });
-                atom::<D, S>(right, out)
-            }
-        },
-        Node::Case {
-            operand: Some(operand),
-            arms,
-            otherwise,
-        } => {
-            out.push("CASE ");
-            atom::<D, S>(operand, out)?;
-            for (candidate, value) in arms {
-                out.push(" WHEN ");
-                atom::<D, S>(candidate, out)?;
-                out.push(" THEN ");
-                atom::<D, S>(value, out)?;
-            }
-            if let Some(value) = otherwise {
-                out.push(" ELSE ");
-                atom::<D, S>(value, out)?;
-            }
-            out.push(" END");
-            Ok(())
-        }
-        Node::Case {
-            operand: None,
-            arms,
-            otherwise,
-        } => {
-            out.push("(CASE");
-            for (cond, value) in arms {
-                out.push(" WHEN (");
-                expr::<D, S>(cond, out)?;
-                out.push(") THEN ");
-                expr::<D, S>(value, out)?;
-            }
-            if let Some(value) = otherwise {
-                out.push(" ELSE ");
-                expr::<D, S>(value, out)?;
-            }
-            out.push(" END)");
-            Ok(())
-        }
-        Node::Call(name, args) => {
-            out.push(name);
-            out.push_char('(');
-            for (i, arg) in args.iter().enumerate() {
-                if i > 0 {
-                    out.push(", ");
-                }
-                expr::<D, S>(arg, out)?;
-            }
-            out.push_char(')');
-            Ok(())
-        }
-        Node::Func(func, args) => function::<D, S>(*func, args, out),
-        Node::Over { func, window } => over::<D, S>(func, window, out),
-        Node::Filter { aggregate, cond } => {
-            expr::<D, S>(aggregate, out)?;
-            out.push(" FILTER (WHERE ");
-            expr::<D, S>(cond, out)?;
-            out.push_char(')');
-            Ok(())
-        }
-        Node::CountStar => {
-            out.push("COUNT(*)");
-            Ok(())
-        }
-        Node::Star => {
-            out.push_char('*');
-            Ok(())
-        }
-        Node::TableStar(table) => {
-            out.ident(table);
-            out.push(".*");
-            Ok(())
-        }
-        Node::Grouping(kind, items) => {
-            if D::DIALECT == Dialect::Sqlite {
-                return Err(unsupported(
-                    match kind {
-                        GroupingKind::Cube => "CUBE",
-                        GroupingKind::Rollup => "ROLLUP",
-                        GroupingKind::Sets => "GROUPING SETS",
-                    },
-                    D::DIALECT,
-                ));
-            }
-            out.push(match kind {
-                GroupingKind::Cube => "CUBE (",
-                GroupingKind::Rollup => "ROLLUP (",
-                GroupingKind::Sets => "GROUPING SETS (",
-            });
-            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
-            out.push_char(')');
-            Ok(())
-        }
-        Node::Row(items) => {
-            out.push_char('(');
-            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
-            out.push_char(')');
-            Ok(())
-        }
-        Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr::<D, S>(inner, out),
-        Node::AliasRef(name) => {
-            out.ident(name);
-            Ok(())
-        }
-        Node::Key(n) => {
-            out.push("\"__k");
-            out.uint(*n as u64);
-            out.push_char('"');
-            Ok(())
-        }
-        Node::Exists { query, negated } => {
-            if *negated {
-                out.push("NOT ");
-            }
-            out.push("EXISTS(");
-            select_into::<D, S>(query, out)?;
-            out.push_char(')');
-            Ok(())
-        }
-        Node::Scalar(query) => {
-            out.push_char('(');
-            select_into::<D, S>(query, out)?;
-            out.push_char(')');
-            Ok(())
-        }
+        } => in_list::<D, S>(inner, list, *negated, out),
         Node::InQuery {
             expr: inner,
             query,
@@ -1205,58 +1282,333 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 Ok(())
             }),
         ),
-        Node::Collate(inner, collation) => {
-            let name = match (collation, dialect) {
-                (CollationDef::Binary, Dialect::Postgres) => "\"C\"".to_owned(),
-                (CollationDef::Binary, _) => "BINARY".to_owned(),
-                (CollationDef::NoCase, Dialect::Postgres) => {
-                    return Err(unsupported(
-                        "Collation::NoCase (use lower(col) or a nondeterministic collation)",
-                        dialect,
-                    ));
-                }
-                (CollationDef::NoCase, _) => "NOCASE".to_owned(),
-                (CollationDef::Named(name), _) => {
-                    let mut quoted = SqlBuf::<D>::default();
-                    quoted.ident(name);
-                    quoted.as_sql().to_owned()
-                }
-            };
-            operand(out, prec::<D>(inner) != Prec::Atom, |o| {
-                expr::<D, S>(inner, o)
-            })?;
-            out.push(" COLLATE ");
-            out.push(&name);
+        Node::Between {
+            expr: inner,
+            low,
+            high,
+        } => {
+            atom::<D, S>(inner, out)?;
+            out.push(" BETWEEN ");
+            atom::<D, S>(low, out)?;
+            out.push(" AND ");
+            atom::<D, S>(high, out)
+        }
+        _ => Err(misrouted()),
+    }
+}
+
+/// `LIKE`, regexp, `IS DISTINCT FROM` and the text matches.
+fn match_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    match node {
+        Node::Like {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+            escape,
+        } => like::<D, S>(inner, pattern, *negated, *case_insensitive, *escape, out),
+        Node::Regexp {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+        } => regexp_node::<D, S>(inner, pattern, *negated, *case_insensitive, out),
+        Node::Distinct {
+            left,
+            right,
+            negated,
+        } => distinct_node::<D, S>(left, right, *negated, out),
+        // D56: these three never use LIKE, so they need no escaping and are
+        // case-sensitive on both dialects.
+        Node::Contains {
+            expr: inner,
+            literal,
+        } => contains_node::<D, S>(inner, literal, out),
+        Node::StartsWith {
+            expr: inner,
+            literal,
+        } => affix_node::<D, S>(inner, literal, Affix::Starts, out),
+        Node::EndsWith {
+            expr: inner,
+            literal,
+        } => affix_node::<D, S>(inner, literal, Affix::Ends, out),
+        _ => Err(misrouted()),
+    }
+}
+
+/// Past this many bound values a PostgreSQL `IN` list is one array bind (`= ANY($1)`), so every
+/// list length shares one statement text (and one prepared statement).
+const ANY_LIST_MIN: usize = 100;
+
+/// The values of an `IN` list as one array bind, when they are all non-null integers or all
+/// text; `None` otherwise.
+fn any_array(list: &[Node]) -> Option<Bind> {
+    let mut items = Vec::with_capacity(list.len());
+    let mut element = None;
+    for node in list {
+        let Node::Bind(bind) = node else { return None };
+        let this = match bind {
+            Bind::I64(_) => Element::BigInt,
+            Bind::I32(_) => Element::Integer,
+            Bind::Text(_) => Element::Text,
+            _ => return None,
+        };
+        if *element.get_or_insert(this) != this {
+            return None;
+        }
+        items.push(bind.clone());
+    }
+    Some(Bind::Array(element?, items))
+}
+
+/// `expr = ANY($n)` / `expr <> ALL($n)` over one array bind.
+fn in_any<D: SqlDialect, S: Sink>(inner: &Node, array: Bind, negated: bool, out: &mut S) -> R {
+    binary(
+        out,
+        if negated { Op::Ne } else { Op::Eq },
+        (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+        (Prec::Atom, |o: &mut S| {
+            o.push(if negated { "ALL(" } else { "ANY(" });
+            o.bind_owned(array)?;
+            o.push_char(')');
             Ok(())
-        }
-        Node::Cast(inner, to) => {
-            let name = match to {
-                LogicalType::BigInt => "BIGINT",
-                LogicalType::Integer => "INTEGER",
-                LogicalType::Double => "DOUBLE PRECISION",
-                LogicalType::Text => "TEXT",
-                LogicalType::Bool => "BOOLEAN",
-                // PostgreSQL only: a text array, so a `varchar[]` column compares with a bound
-                // `text[]` (there is no `varchar[] = text[]` operator).
-                LogicalType::Array(crate::types::Element::Text) if dialect == Dialect::Postgres => {
-                    "text[]"
+        }),
+    )
+}
+
+/// `expr IN (1, 2, 'a')` with the values written as literals.
+fn in_literals<D: SqlDialect, S: Sink>(
+    inner: &Node,
+    literals: &[String],
+    negated: bool,
+    out: &mut S,
+) -> R {
+    binary(
+        out,
+        if negated { Op::NotIn } else { Op::In },
+        (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+        (Prec::Atom, |o: &mut S| {
+            o.push_char('(');
+            for (i, lit) in literals.iter().enumerate() {
+                if i > 0 {
+                    o.push(", ");
                 }
-                // SQLite has no exact decimal storage: `REAL` is a double (about 15-17
-                // significant digits), and the decode reads it back as its shortest decimal form.
-                LogicalType::Decimal if dialect == Dialect::Sqlite => "REAL",
-                LogicalType::Decimal => "NUMERIC",
-                LogicalType::Array(Element::Text) if dialect == Dialect::Postgres => "text[]",
-                _ => return Err(unsupported("cast to this type", dialect)),
-            };
-            call(out, "CAST", |o| {
-                operand(o, prec::<D>(inner) != Prec::Atom, |o| {
-                    expr::<D, S>(inner, o)
-                })?;
-                o.push(" AS ");
-                o.push(name);
-                Ok(())
-            })
+                o.push(lit);
+            }
+            o.push_char(')');
+            Ok(())
+        }),
+    )
+}
+
+/// `expr IN (a, b, ..)`, or `NOT IN`.
+fn in_list<D: SqlDialect, S: Sink>(inner: &Node, list: &[Node], negated: bool, out: &mut S) -> R {
+    if list.is_empty() {
+        // `x IN ()` is not SQL; an empty list matches nothing.
+        // Rails writes them without spaces or parentheses (`1=0`, `1=1`).
+        out.push(if negated { "1=1" } else { "1=0" });
+        return Ok(());
+    }
+    // A long list of one type is a single array bind: `x = ANY($1)`, `x <> ALL($1)`.
+    let wide = D::DIALECT == Dialect::Postgres && list.len() >= ANY_LIST_MIN;
+    if let Some(array) = wide
+        .then(|| any_array(list))
+        .flatten()
+        .filter(|_| !out.inline_lists())
+    {
+        return in_any::<D, S>(inner, array, negated, out);
+    }
+    // A statement past the driver's variable limit is written again with its lists as
+    // literals (D262): only integers and text, which have an exact literal form.
+    let inline: Option<Vec<String>> = out
+        .inline_lists()
+        .then(|| list.iter().map(inline_literal).collect::<Option<Vec<_>>>())
+        .flatten();
+    if let Some(literals) = inline {
+        return in_literals::<D, S>(inner, &literals, negated, out);
+    }
+    // Legacy renders the list before the operand, so its error wins.
+    let head = binary(
+        out,
+        if negated { Op::NotIn } else { Op::In },
+        (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+        (Prec::Atom, |o: &mut S| {
+            o.push_char('(');
+            list_w(o, list, |o, item| expr::<D, S>(item, o))?;
+            o.push_char(')');
+            Ok(())
+        }),
+    );
+    match head {
+        Err(first) => {
+            for item in list {
+                check::<D>(item)?;
+            }
+            Err(first)
         }
+        other => other,
+    }
+}
+
+/// `expr ~ pattern` and its variants; PostgreSQL only.
+fn regexp_node<D: SqlDialect, S: Sink>(
+    inner: &Node,
+    pattern: &Node,
+    negated: bool,
+    case_insensitive: bool,
+    out: &mut S,
+) -> R {
+    // Arel's visitor raises NotImplementedError off PostgreSQL; the typed
+    // layer reports `Unsupported` before anything is written.
+    if D::DIALECT != Dialect::Postgres {
+        return Err(Error::Unsupported {
+            feature: "regexp match (~)",
+            dialect: D::DIALECT,
+        });
+    }
+    atom::<D, S>(inner, out)?;
+    out.push(match (negated, case_insensitive) {
+        (false, false) => " ~ ",
+        (false, true) => " ~* ",
+        (true, false) => " !~ ",
+        (true, true) => " !~* ",
+    });
+    atom::<D, S>(pattern, out)
+}
+
+/// `IS [NOT] DISTINCT FROM`; SQLite spells it `IS NOT` / `IS`.
+fn distinct_node<D: SqlDialect, S: Sink>(
+    left: &Node,
+    right: &Node,
+    negated: bool,
+    out: &mut S,
+) -> R {
+    match D::DIALECT {
+        // SQLite's `IS` and `IS NOT` compare any two values NULL-safely.
+        Dialect::Sqlite => binary(
+            out,
+            if negated { Op::Is } else { Op::IsNot },
+            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+        ),
+        Dialect::Postgres => {
+            atom::<D, S>(left, out)?;
+            out.push(if negated {
+                " IS NOT DISTINCT FROM "
+            } else {
+                " IS DISTINCT FROM "
+            });
+            atom::<D, S>(right, out)
+        }
+    }
+}
+
+/// `instr(expr, 'lit') > 0` (SQLite) or `strpos(expr, 'lit') > 0`; an empty literal is `TRUE`.
+fn contains_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, out: &mut S) -> R {
+    if literal.is_empty() {
+        out.push("TRUE");
+        return Ok(());
+    }
+    let name = if D::DIALECT == Dialect::Sqlite {
+        "instr"
+    } else {
+        "strpos"
+    };
+    binary(
+        out,
+        Op::Gt,
+        (Prec::Atom, |o: &mut S| {
+            call(o, name, |o| {
+                expr::<D, S>(inner, o)?;
+                o.push(", ");
+                text_bind(o, literal)
+            })
+        }),
+        (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
+    )
+}
+
+/// Which end of a text a prefix/suffix match looks at.
+#[derive(Clone, Copy)]
+enum Affix {
+    Starts,
+    Ends,
+}
+
+/// `left(expr, n) = 'lit'` (prefix) or `right(expr, n) = 'lit'` (suffix), `substr` on SQLite; an
+/// empty literal is `TRUE`.
+fn affix_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, which: Affix, out: &mut S) -> R {
+    if literal.is_empty() {
+        out.push("TRUE");
+        return Ok(());
+    }
+    binary(
+        out,
+        Op::Eq,
+        (Prec::Atom, |o: &mut S| match (D::DIALECT, which) {
+            (Dialect::Sqlite, Affix::Starts) => call(o, "substr", |o| {
+                expr::<D, S>(inner, o)?;
+                o.push(", ");
+                bind_owned_atom(o, Bind::I32(1))?;
+                o.push(", ");
+                length_of(o, literal)
+            }),
+            (Dialect::Sqlite, Affix::Ends) => call(o, "substr", |o| {
+                expr::<D, S>(inner, o)?;
+                o.push(", ");
+                binary(
+                    o,
+                    Op::Sub,
+                    (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
+                    (Prec::Atom, |o: &mut S| length_of(o, literal)),
+                )
+            }),
+            (Dialect::Postgres, which) => call(
+                o,
+                if matches!(which, Affix::Starts) {
+                    "left"
+                } else {
+                    "right"
+                },
+                |o| {
+                    expr::<D, S>(inner, o)?;
+                    o.push(", ");
+                    length_of(o, literal)
+                },
+            ),
+        }),
+        (Prec::Atom, |o: &mut S| text_bind(o, literal)),
+    )
+}
+
+/// The `strftime` code that reads `part` on SQLite (`%s` for the epoch).
+const fn strftime_code(part: DatePart) -> &'static str {
+    match part {
+        DatePart::Year => "%Y",
+        DatePart::Month => "%m",
+        DatePart::Day => "%d",
+        DatePart::Hour => "%H",
+        DatePart::Minute => "%M",
+        DatePart::Second => "%S",
+        DatePart::DayOfWeek => "%w",
+        DatePart::DayOfYear => "%j",
+        _ => "%s",
+    }
+}
+
+/// The field name `EXTRACT(.. FROM ..)` takes for `part` on PostgreSQL.
+const fn extract_field(part: DatePart) -> &'static str {
+    match part {
+        DatePart::Year => "YEAR",
+        DatePart::Month => "MONTH",
+        DatePart::Day => "DAY",
+        DatePart::Hour => "HOUR",
+        DatePart::Minute => "MINUTE",
+        DatePart::Second => "SECOND",
+        DatePart::DayOfWeek => "DOW",
+        DatePart::DayOfYear => "DOY",
+        DatePart::Epoch => "EPOCH",
+        DatePart::Date => "DATE",
     }
 }
 
@@ -1276,35 +1628,14 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
             return Ok(());
         }
         out.push("CAST(strftime('");
-        out.push(match part {
-            DatePart::Year => "%Y",
-            DatePart::Month => "%m",
-            DatePart::Day => "%d",
-            DatePart::Hour => "%H",
-            DatePart::Minute => "%M",
-            DatePart::Second => "%S",
-            DatePart::DayOfWeek => "%w",
-            DatePart::DayOfYear => "%j",
-            _ => "%s",
-        });
+        out.push(strftime_code(part));
         out.push("', ");
         expr::<D, S>(arg, out)?;
         out.push(") AS INTEGER)");
         return Ok(());
     }
     out.push("EXTRACT(");
-    out.push(match part {
-        DatePart::Year => "YEAR",
-        DatePart::Month => "MONTH",
-        DatePart::Day => "DAY",
-        DatePart::Hour => "HOUR",
-        DatePart::Minute => "MINUTE",
-        DatePart::Second => "SECOND",
-        DatePart::DayOfWeek => "DOW",
-        DatePart::DayOfYear => "DOY",
-        DatePart::Epoch => "EPOCH",
-        DatePart::Date => "DATE",
-    });
+    out.push(extract_field(part));
     out.push(" FROM ");
     expr::<D, S>(arg, out)?;
     out.push_char(')');
@@ -1328,54 +1659,75 @@ fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R 
     if names.is_empty() {
         return Err(bad());
     }
-    let lit = |t: &str| format!("'{}'", t.replace('\'', "''"));
     match D::DIALECT {
-        Dialect::Sqlite => {
-            let path = lit(&format!(
-                "${}",
-                names.iter().fold(String::new(), |mut s, k| {
-                    let _ = write!(s, ".\"{k}\"");
-                    s
-                })
-            ));
-            out.push("CASE WHEN json_type(");
-            expr::<D, S>(doc, out)?;
-            out.push(&format!(", {path}) "));
-            out.push(match kind {
-                Func::JsonNumberAt => "IN ('integer', 'real')",
-                Func::JsonBoolAt => "IN ('true', 'false')",
-                _ => "= 'text'",
-            });
-            out.push(" THEN json_extract(");
-            expr::<D, S>(doc, out)?;
-            out.push(&format!(", {path}) END"));
-        }
-        Dialect::Postgres => {
-            let keys = names.iter().fold(String::new(), |mut s, k| {
-                let _ = write!(s, ", {}", lit(k));
-                s
-            });
-            out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
-            expr::<D, S>(doc, out)?;
-            out.push(&format!(
-                "{keys})) = '{}' THEN jsonb_extract_path_text(",
-                match kind {
-                    Func::JsonNumberAt => "number",
-                    Func::JsonBoolAt => "boolean",
-                    _ => "string",
-                }
-            ));
-            expr::<D, S>(doc, out)?;
-            out.push(&format!(
-                "{keys}){} END",
-                match kind {
-                    Func::JsonNumberAt => "::float8",
-                    Func::JsonBoolAt => "::boolean",
-                    _ => "",
-                }
-            ));
-        }
+        Dialect::Sqlite => json_at_sqlite::<D, S>(kind, doc, &names, out),
+        Dialect::Postgres => json_at_postgres::<D, S>(kind, doc, &names, out),
     }
+}
+
+/// A SQL string literal.
+fn sql_literal(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
+/// `json_extract` behind a `json_type` guard.
+fn json_at_sqlite<D: SqlDialect, S: Sink>(
+    kind: Func,
+    doc: &Node,
+    names: &[&str],
+    out: &mut S,
+) -> R {
+    let path = sql_literal(&format!(
+        "${}",
+        names.iter().fold(String::new(), |mut s, k| {
+            let _ = write!(s, ".\"{k}\"");
+            s
+        })
+    ));
+    out.push("CASE WHEN json_type(");
+    expr::<D, S>(doc, out)?;
+    out.push(&format!(", {path}) "));
+    out.push(match kind {
+        Func::JsonNumberAt => "IN ('integer', 'real')",
+        Func::JsonBoolAt => "IN ('true', 'false')",
+        _ => "= 'text'",
+    });
+    out.push(" THEN json_extract(");
+    expr::<D, S>(doc, out)?;
+    out.push(&format!(", {path}) END"));
+    Ok(())
+}
+
+/// `jsonb_extract_path[_text]` behind a `jsonb_typeof` guard.
+fn json_at_postgres<D: SqlDialect, S: Sink>(
+    kind: Func,
+    doc: &Node,
+    names: &[&str],
+    out: &mut S,
+) -> R {
+    let keys = names.iter().fold(String::new(), |mut s, k| {
+        let _ = write!(s, ", {}", sql_literal(k));
+        s
+    });
+    out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
+    expr::<D, S>(doc, out)?;
+    out.push(&format!(
+        "{keys})) = '{}' THEN jsonb_extract_path_text(",
+        match kind {
+            Func::JsonNumberAt => "number",
+            Func::JsonBoolAt => "boolean",
+            _ => "string",
+        }
+    ));
+    expr::<D, S>(doc, out)?;
+    out.push(&format!(
+        "{keys}){} END",
+        match kind {
+            Func::JsonNumberAt => "::float8",
+            Func::JsonBoolAt => "::boolean",
+            _ => "",
+        }
+    ));
     Ok(())
 }
 
@@ -1425,150 +1777,141 @@ fn ts_config<D: SqlDialect, S: Sink>(name: &str, args: &[Node], out: &mut S) -> 
 }
 
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
-    if let Func::Extract(part) = func {
-        return extract::<D, S>(part, args, out);
-    }
-    if matches!(
-        func,
-        Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt
-    ) {
-        return json_at::<D, S>(func, args, out);
-    }
-    if let Func::TsSetWeight(weight) = func {
-        if D::DIALECT != Dialect::Postgres {
-            return Err(unsupported("full-text search", D::DIALECT));
+    match func {
+        Func::Extract(part) => extract::<D, S>(part, args, out),
+        Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt => {
+            json_at::<D, S>(func, args, out)
         }
-        let Some(vector) = args.first() else {
-            return Err(Error::Configuration(
-                "function called without an argument".to_string(),
-            ));
-        };
-        out.push("setweight(");
-        expr::<D, S>(vector, out)?;
-        out.push(&format!(", '{weight}')"));
-        return Ok(());
-    }
-    if let Func::MultirangeRead = func {
-        let Some(x) = args.first() else {
-            return Err(Error::Configuration(
-                "function called without an argument".to_string(),
-            ));
-        };
-        if D::DIALECT != Dialect::Postgres {
-            return Err(unsupported("multirange columns", D::DIALECT));
+        Func::TsSetWeight(weight) => ts_set_weight::<D, S>(weight, args, out),
+        Func::MultirangeRead => multirange_read::<D, S>(args, out),
+        Func::TsConfig(name) => ts_config::<D, S>(name, args, out),
+        Func::DaysBetween => days_between::<D, S>(args, out),
+        Func::AddDays(days) => add_days::<D, S>(days, args, out),
+        Func::RoundMode(mode, digits) => {
+            let x = args.first().ok_or_else(missing_argument)?;
+            render_round_mode::<D, S>(mode, digits, x, out)
         }
-        out.push("CASE WHEN ");
-        expr::<D, S>(x, out)?;
-        out.push(" IS NULL THEN NULL ELSE ARRAY(SELECT unnest(");
-        expr::<D, S>(x, out)?;
-        out.push(")) END");
-        return Ok(());
+        Func::SecondsBetween => seconds_between::<D, S>(args, out),
+        Func::DateTrunc(unit) => date_trunc::<D, S>(unit, args, out),
+        Func::Date => date_of::<D, S>(args, out),
+        _ => named_call::<D, S>(func, args, out),
     }
-    if let Func::TsConfig(name) = func {
-        return ts_config::<D, S>(name, args, out);
+}
+
+/// The error for a function written without its first argument.
+fn missing_argument() -> Error {
+    Error::Configuration("function called without an argument".to_string())
+}
+
+/// `setweight(vector, 'A')`; PostgreSQL only.
+fn ts_set_weight<D: SqlDialect, S: Sink>(weight: char, args: &[Node], out: &mut S) -> R {
+    if D::DIALECT != Dialect::Postgres {
+        return Err(unsupported("full-text search", D::DIALECT));
     }
-    if let Func::DaysBetween = func {
-        return days_between::<D, S>(args, out);
+    let vector = args.first().ok_or_else(missing_argument)?;
+    out.push("setweight(");
+    expr::<D, S>(vector, out)?;
+    out.push(&format!(", '{weight}')"));
+    Ok(())
+}
+
+/// A multirange read as an array; PostgreSQL only.
+fn multirange_read<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let x = args.first().ok_or_else(missing_argument)?;
+    if D::DIALECT != Dialect::Postgres {
+        return Err(unsupported("multirange columns", D::DIALECT));
     }
-    let missing = || Error::Configuration("function called without an argument".to_string());
-    if let Func::AddDays(days) = func {
-        let Some(date) = args.first() else {
-            return Err(missing());
-        };
-        match D::DIALECT {
-            Dialect::Sqlite => {
-                out.push("date(");
-                expr::<D, S>(date, out)?;
-                out.push(&format!(", '{days:+} day')"));
-            }
-            Dialect::Postgres => {
-                out.push("CAST(");
-                expr::<D, S>(date, out)?;
-                out.push(&format!(" + INTERVAL '{days} day' AS DATE)"));
-            }
+    out.push("CASE WHEN ");
+    expr::<D, S>(x, out)?;
+    out.push(" IS NULL THEN NULL ELSE ARRAY(SELECT unnest(");
+    expr::<D, S>(x, out)?;
+    out.push(")) END");
+    Ok(())
+}
+
+/// `date(x, '+n day')` or `CAST(x + INTERVAL 'n day' AS DATE)`.
+fn add_days<D: SqlDialect, S: Sink>(days: i32, args: &[Node], out: &mut S) -> R {
+    let date = args.first().ok_or_else(missing_argument)?;
+    match D::DIALECT {
+        Dialect::Sqlite => {
+            out.push("date(");
+            expr::<D, S>(date, out)?;
+            out.push(&format!(", '{days:+} day')"));
         }
-        return Ok(());
-    }
-    if let Func::RoundMode(mode, digits) = func {
-        let Some(x) = args.first() else {
-            return Err(missing());
-        };
-        return render_round_mode::<D, S>(mode, digits, x, out);
-    }
-    if func == Func::SecondsBetween {
-        let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
-            return Err(missing());
-        };
-        match D::DIALECT {
-            Dialect::Sqlite => {
-                out.push("CAST(ROUND((julianday(");
-                expr::<D, S>(later, out)?;
-                out.push(") - julianday(");
-                expr::<D, S>(earlier, out)?;
-                // Round to the millisecond first: a julian day is a double with ~40 microseconds of
-                // resolution, so a whole 5 seconds comes out as 4.99996 and truncates to 4.
-                out.push(")) * 86400000.0) / 1000 AS INTEGER)");
-            }
-            Dialect::Postgres => {
-                out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
-                expr::<D, S>(later, out)?;
-                out.push(" - ");
-                expr::<D, S>(earlier, out)?;
-                out.push("))) AS BIGINT)");
-            }
+        Dialect::Postgres => {
+            out.push("CAST(");
+            expr::<D, S>(date, out)?;
+            out.push(&format!(" + INTERVAL '{days} day' AS DATE)"));
         }
-        return Ok(());
     }
-    if let Func::DateTrunc(unit) = func {
-        let Some(arg) = args.first() else {
-            return Err(missing());
-        };
-        match D::DIALECT {
-            Dialect::Sqlite => {
-                out.push(match unit {
-                    TruncUnit::Hour => "strftime('%Y-%m-%d %H:00:00', ",
-                    TruncUnit::Day => "strftime('%Y-%m-%d 00:00:00', ",
-                    TruncUnit::Month => "strftime('%Y-%m-01 00:00:00', ",
-                    TruncUnit::Year => "strftime('%Y-01-01 00:00:00', ",
-                });
-                expr::<D, S>(arg, out)?;
-                out.push_char(')');
-            }
-            Dialect::Postgres => {
-                out.push(match unit {
-                    TruncUnit::Hour => "date_trunc('hour', ",
-                    TruncUnit::Day => "date_trunc('day', ",
-                    TruncUnit::Month => "date_trunc('month', ",
-                    TruncUnit::Year => "date_trunc('year', ",
-                });
-                expr::<D, S>(arg, out)?;
-                out.push_char(')');
-            }
+    Ok(())
+}
+
+/// Whole seconds between two timestamps.
+fn seconds_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
+        return Err(missing_argument());
+    };
+    match D::DIALECT {
+        Dialect::Sqlite => {
+            out.push("CAST(ROUND((julianday(");
+            expr::<D, S>(later, out)?;
+            out.push(") - julianday(");
+            expr::<D, S>(earlier, out)?;
+            // Round to the millisecond first: a julian day is a double with ~40 microseconds of
+            // resolution, so a whole 5 seconds comes out as 4.99996 and truncates to 4.
+            out.push(")) * 86400000.0) / 1000 AS INTEGER)");
         }
-        return Ok(());
+        Dialect::Postgres => {
+            out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
+            expr::<D, S>(later, out)?;
+            out.push(" - ");
+            expr::<D, S>(earlier, out)?;
+            out.push("))) AS BIGINT)");
+        }
     }
-    if func == Func::Date {
-        let Some(arg) = args.first() else {
-            return Err(missing());
-        };
-        return match D::DIALECT {
-            Dialect::Sqlite => {
-                out.push("date(");
-                expr::<D, S>(arg, out)?;
-                out.push_char(')');
-                Ok(())
-            }
-            Dialect::Postgres => {
-                out.push("CAST(");
-                expr::<D, S>(arg, out)?;
-                out.push(" AS DATE)");
-                Ok(())
-            }
-        };
+    Ok(())
+}
+
+/// A timestamp cut to `unit`: `strftime` on SQLite, `date_trunc` on PostgreSQL.
+fn date_trunc<D: SqlDialect, S: Sink>(unit: TruncUnit, args: &[Node], out: &mut S) -> R {
+    let arg = args.first().ok_or_else(missing_argument)?;
+    out.push(match (D::DIALECT, unit) {
+        (Dialect::Sqlite, TruncUnit::Hour) => "strftime('%Y-%m-%d %H:00:00', ",
+        (Dialect::Sqlite, TruncUnit::Day) => "strftime('%Y-%m-%d 00:00:00', ",
+        (Dialect::Sqlite, TruncUnit::Month) => "strftime('%Y-%m-01 00:00:00', ",
+        (Dialect::Sqlite, TruncUnit::Year) => "strftime('%Y-01-01 00:00:00', ",
+        (Dialect::Postgres, TruncUnit::Hour) => "date_trunc('hour', ",
+        (Dialect::Postgres, TruncUnit::Day) => "date_trunc('day', ",
+        (Dialect::Postgres, TruncUnit::Month) => "date_trunc('month', ",
+        (Dialect::Postgres, TruncUnit::Year) => "date_trunc('year', ",
+    });
+    expr::<D, S>(arg, out)?;
+    out.push_char(')');
+    Ok(())
+}
+
+/// The date part of a timestamp: `date(x)` or `CAST(x AS DATE)`.
+fn date_of<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let arg = args.first().ok_or_else(missing_argument)?;
+    match D::DIALECT {
+        Dialect::Sqlite => {
+            out.push("date(");
+            expr::<D, S>(arg, out)?;
+            out.push_char(')');
+        }
+        Dialect::Postgres => {
+            out.push("CAST(");
+            expr::<D, S>(arg, out)?;
+            out.push(" AS DATE)");
+        }
     }
-    // Legacy renders every argument, then uses the first (or all, for COALESCE) and
-    // drops the rest: the dropped ones are checked for errors and written nowhere.
-    let (name, distinct, used) = match func {
+    Ok(())
+}
+
+/// Aggregates by name: `(name, distinct, arguments used)`.
+const fn aggregate_shape(func: Func) -> Option<(&'static str, bool, usize)> {
+    Some(match func {
         Func::Count => ("COUNT", false, 1),
         Func::CountDistinct => ("COUNT", true, 1),
         Func::Sum => ("SUM", false, 1),
@@ -1579,6 +1922,13 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::MinDistinct => ("MIN", true, 1),
         Func::Max => ("MAX", false, 1),
         Func::MaxDistinct => ("MAX", true, 1),
+        _ => return None,
+    })
+}
+
+/// Scalar text and number functions by name: `(name, distinct, arguments used)`.
+const fn scalar_shape(func: Func) -> Option<(&'static str, bool, usize)> {
+    Some(match func {
         Func::Lower => ("LOWER", false, 1),
         Func::Upper => ("UPPER", false, 1),
         Func::RTrim => ("RTRIM", false, 1),
@@ -1587,6 +1937,13 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Length => ("length", false, 1),
         Func::Abs => ("ABS", false, 1),
         Func::Round => ("ROUND", false, 2),
+        _ => return None,
+    })
+}
+
+/// Window functions by name: `(name, distinct, arguments used)`.
+const fn window_shape(func: Func) -> Option<(&'static str, bool, usize)> {
+    Some(match func {
         Func::RowNumber => ("ROW_NUMBER", false, 0),
         Func::Rank => ("RANK", false, 0),
         Func::DenseRank => ("DENSE_RANK", false, 0),
@@ -1597,26 +1954,18 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::FirstValue => ("FIRST_VALUE", false, 1),
         Func::LastValue => ("LAST_VALUE", false, 1),
         Func::Ntile => ("NTILE", false, 1),
+        _ => return None,
+    })
+}
+
+/// The functions that take every argument: `(name, distinct, arguments used)`.
+fn variadic_shape<D: SqlDialect>(func: Func) -> Result<(&'static str, bool, usize)> {
+    Ok(match func {
         Func::Pg(name) => {
             if D::DIALECT != Dialect::Postgres {
                 return Err(unsupported("PostgreSQL functions", D::DIALECT));
             }
             (name, false, usize::MAX)
-        }
-        Func::Date
-        | Func::Extract(_)
-        | Func::JsonNumberAt
-        | Func::JsonTextAt
-        | Func::JsonBoolAt
-        | Func::DateTrunc(_)
-        | Func::DaysBetween
-        | Func::SecondsBetween
-        | Func::RoundMode(..)
-        | Func::TsConfig(_)
-        | Func::TsSetWeight(_)
-        | Func::MultirangeRead
-        | Func::AddDays(_) => {
-            unreachable!("rendered above")
         }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
@@ -1628,6 +1977,20 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
             Dialect::Sqlite => ("MIN", false, usize::MAX),
             Dialect::Postgres => ("LEAST", false, usize::MAX),
         },
+        _ => return Err(misrouted()),
+    })
+}
+
+/// `NAME([DISTINCT] arg, ..)` for the functions that are a plain call.
+fn named_call<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
+    // Legacy renders every argument, then uses the first (or all, for COALESCE) and
+    // drops the rest: the dropped ones are checked for errors and written nowhere.
+    let (name, distinct, used) = match aggregate_shape(func)
+        .or_else(|| scalar_shape(func))
+        .or_else(|| window_shape(func))
+    {
+        Some(shape) => shape,
+        None => variadic_shape::<D>(func)?,
     };
     let used = used.min(args.len());
     if used == 0 && !matches!(func, Func::RowNumber | Func::Rank | Func::DenseRank) {
@@ -1635,7 +1998,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         for arg in args {
             check::<D>(arg)?;
         }
-        return Err(missing());
+        return Err(missing_argument());
     }
     out.push(name);
     out.push_char('(');
