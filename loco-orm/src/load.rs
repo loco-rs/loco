@@ -27,9 +27,11 @@ const BIND_CHUNK: usize = 10_000;
 /// is the same, as before; the integer case just skips the `String`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum BindKey {
-    /// A `smallint`, `integer` or `bigint` key: which one (they stay distinct) and the value.
+    /// A `smallint` (0), `integer` (1) or `bigint` (2) key and its value; the width is kept because a
+    /// `smallint` 5 and a `bigint` 5 are different binds.
     Int(u8, i64),
-    /// Any other bind, as its `Debug` text.
+    /// Any other bind (text, uuid, composite part, ...), as its `Debug` text, which tells the type
+    /// and the value apart.
     Text(String),
 }
 
@@ -1988,7 +1990,8 @@ type Pooled<R> = (
     Vec<<R as Relation>::Key>,
 );
 
-/// A `has_and_belongs_to_many` relation.
+/// A `has_and_belongs_to_many` relation (Rails `has_and_belongs_to_many`): a many-to-many link read
+/// through a join table that has no model of its own.
 pub trait Habtm: Relation {}
 
 /// The scope of a query over a `through` relation's target: the target and the middle table the
@@ -5565,6 +5568,8 @@ where
                     if !ast.is_empty_set() {
                         let statement = crate::render::select(&ast, db.dialect())?;
                         let read = db.__fetch(statement).await?;
+                        // One growth to the size the statement returned, not a doubling per fill.
+                        rows.reserve(read.len());
                         for row in &read {
                             rows.push((
                                 <R::Target as Model>::__found(row, 0)?,
@@ -5589,9 +5594,14 @@ where
                 _ => self.nested.load(&targets, db).await?,
             };
             let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
+            // Each owner's rows start at the average size, so a group is not grown 4, 8, 16, ...
+            let average = (targets.len() / keys.len().max(1)).max(1);
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                 if let Some(key) = owner {
-                    groups.entry(key).or_default().push((target, value));
+                    groups
+                        .entry(key)
+                        .or_insert_with(|| Vec::with_capacity(average))
+                        .push((target, value));
                 }
             }
             // The last parent that holds a key takes its rows by move; only a key two parents

@@ -416,9 +416,18 @@ fn cached_column(c: super::reflect::DbColumn) -> CachedColumn {
     }
 }
 
+/// Without the `yaml` feature a dump Rails wrote as YAML cannot be read: the answer says which feature to turn on.
+#[cfg(not(feature = "yaml"))]
+fn rails_yaml(_text: &[u8]) -> crate::error::Result<CacheFile> {
+    Err(crate::error::Error::Configuration(
+        "schema cache: a YAML dump needs the `yaml` feature of loco-orm".to_owned(),
+    ))
+}
+
 /// A dump Rails wrote as YAML (`!ruby/object:ActiveRecord::ConnectionAdapters::SchemaCache`): the object tags are
 /// dropped and the members read as plain data. `columns_hash` and `version` are ignored (a 5.1 dump has no indexes;
 /// that table then misses the cache and is read from the database).
+#[cfg(feature = "yaml")]
 fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
     use serde_yaml::Value;
     fn plain(v: Value) -> Value {

@@ -8,7 +8,15 @@ license = "Apache-2.0"
 publish = false
 
 [features]
-default = ["sqlite", "postgres"]
+default = ["sqlite", "postgres", "yaml", "msgpack", "encryption", "fixtures"]
+# YAML: the `Yaml` column coder and Rails-written schema cache dumps; off drops `serde_yaml_ng` and its parser.
+yaml = ["dep:serde_yaml"]
+# Fixtures (`loco_orm::fixtures`, one YAML file per table, encrypted columns included).
+fixtures = ["yaml", "encryption"]
+# Rails `coder: ActiveRecord::Coders::MessagePack` text columns (`loco_orm::msgpack`); reads Rails' YAML header, so it needs `yaml`.
+msgpack = ["yaml", "encryption"]
+# Rails `encrypts` (`loco_orm::encryption`, `key_provider`, `crypto`, `Encrypted<S>`); off drops AES-GCM.
+encryption = ["dep:aes-gcm"]
 # The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
 guide = []
 sqlite = ["sqlx/sqlite", "dep:loco-orm-sqlite-ffi"]
@@ -39,7 +47,7 @@ uuid = { version = "1.29.3", features = ["serde", "v4", "v5"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
 # D802: fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
-serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
+serde_yaml = { package = "serde_yaml_ng", version = "0.10", optional = true }
 # D241: signed ids. Both are in the lock already through sqlx.
 hmac = "0.13.0"
 sha1 = "0.11.0"
@@ -48,7 +56,7 @@ sha2 = "0.11.3"
 md-5 = "0.11.0"
 # D255: has_secure_password digests are bcrypt, as Rails.
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
-aes-gcm = "0.10.3"
+aes-gcm = { version = "0.10.3", optional = true }
 base64 = "0.22.1"
 flate2 = "1.1.11"
 

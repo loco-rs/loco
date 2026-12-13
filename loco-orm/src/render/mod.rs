@@ -126,6 +126,16 @@ pub fn insert_select_ignore(
 ///
 /// # Errors
 /// A value with no literal form; the caller then sends the statement as it was.
+/// The digits after a `$` placeholder as a number; the iterator stops after them.
+fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {
+    let mut n = 0usize;
+    while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {
+        n = n * 10 + d as usize;
+        chars.next();
+    }
+    n
+}
+
 pub(crate) fn inline_binds(
     sql: &str,
     binds: &[crate::types::Bind],
@@ -157,11 +167,7 @@ pub(crate) fn inline_binds(
                 if dialect != crate::error::Dialect::Sqlite
                     && chars.peek().is_some_and(char::is_ascii_digit) =>
             {
-                let mut n = 0usize;
-                while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {
-                    n = n * 10 + d as usize;
-                    chars.next();
-                }
+                let n = dollar_number(&mut chars);
                 let bind = binds
                     .get(n.wrapping_sub(1))
                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;

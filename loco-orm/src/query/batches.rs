@@ -232,7 +232,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 }
 
-impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
+impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
     /// The batch size (`batch_size`).
     pub const fn batch_size(&self) -> u64 {
         self.of
@@ -374,45 +374,20 @@ impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
         node
     }
 
-    /// Visit every batch; `each` answers whether to go on. Answers how many batches ran.
-    async fn drive<E: Executor>(
-        self,
-        db: &E,
-        mut each: impl AsyncFnMut(Batch<M>) -> Result<bool>,
-    ) -> Result<u64> {
-        if !self.query.ast.order.is_empty() {
-            let default = db.__hooks().is_some_and(|h| h.error_on_ignored_order());
-            act_on_ignored_order(self.error_on_ignore.unwrap_or(default))?;
-        }
-        let directions = self.directions()?;
-        if !C::PRIMARY {
-            check_cursor::<M, E>(&C::columns(), db).await?;
-        }
-        let original = self.query.ast.clone();
-        let empty_scope = original == Query::<M>::new().into_ast();
-        // A cursor other than the key has no `key IN (..)` form: its batches are ranges.
-        let ranges = !C::PRIMARY
-            || match self.use_ranges {
-                Some(ranges) => ranges,
-                None => empty_scope,
-            };
-        let mut remaining = original.limit;
-        if remaining == Some(0) {
-            return Ok(0);
-        }
-        let mut batch_limit = self.of.max(1);
-        if let Some(r) = remaining {
-            batch_limit = batch_limit.min(r);
-        }
-        // `relation`: the query with the walk's order, the batch limit and the start and
-        // finish bounds; `current`: the same, past the keys already handed over.
+    /// The query with the walk's order, the batch limit and the start and finish bounds.
+    fn walk_relation(
+        &self,
+        original: &SelectAst,
+        batch_limit: u64,
+        directions: &[BatchOrder],
+    ) -> SelectAst {
         let mut relation = original.clone();
         relation.offset = None;
         relation.limit = Some(batch_limit);
         // Every key column in turn: SQLite has no row value in `ORDER BY`.
         relation.order = C::columns()
             .iter()
-            .zip(&directions)
+            .zip(directions)
             .map(|(column, order)| OrderAst {
                 expr: Node::column(M::TABLE, column),
                 desc: *order == BatchOrder::Desc,
@@ -422,84 +397,172 @@ impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
             .collect();
         relation.skip_cache = true;
         if let Some(start) = &self.start {
-            relation.and_filter(self.bound_node(Bound::From, start, &directions));
+            relation.and_filter(self.bound_node(Bound::From, start, directions));
         }
         if let Some(finish) = &self.finish {
-            relation.and_filter(self.bound_node(Bound::Through, finish, &directions));
+            relation.and_filter(self.bound_node(Bound::Through, finish, directions));
         }
+        relation
+    }
+
+    /// One batch read with its rows: its size, last key and the batch to hand over.
+    async fn read_loaded<E: Executor>(
+        &self,
+        db: &E,
+        original: &SelectAst,
+        current: &SelectAst,
+        directions: &[BatchOrder],
+    ) -> Result<(u64, Option<C::Key>, Batch<M>)> {
+        let rows = fetch_models::<M, E>(current.clone(), db).await?;
+        let size = rows.len() as u64;
+        let keys: Option<Vec<C::Key>> = rows.iter().map(C::of_row).collect();
+        if let Some(keys) = keys {
+            let last = keys.last().cloned();
+            let yielded = Batch {
+                relation: self.in_relation(original, &keys),
+                rows: Some(rows),
+                len: size,
+            };
+            return Ok((size, last, yielded));
+        }
+        // A cursor other than the key: its last value is one more read.
+        let mut peek = current.clone();
+        peek.limit = Some(1);
+        peek.offset = Some(size.saturating_sub(1));
+        let last = if size == 0 {
+            None
+        } else {
+            pluck_cursor::<M, C, E>(peek, db).await?.pop()
+        };
+        let yielded = Batch {
+            relation: last.as_ref().map_or_else(
+                || self.in_relation(original, &[]),
+                |last| self.range_relation(current, last, directions),
+            ),
+            rows: Some(rows),
+            len: size,
+        };
+        Ok((size, last, yielded))
+    }
+
+    /// One batch read as a range of keys: its size, last key and the batch to hand over.
+    async fn read_ranged<E: Executor>(
+        &self,
+        db: &E,
+        original: &SelectAst,
+        current: &SelectAst,
+        want: u64,
+        directions: &[BatchOrder],
+    ) -> Result<(u64, Option<C::Key>, Batch<M>)> {
+        // The last key of the batch: `LIMIT 1 OFFSET size-1`.
+        let mut peek = current.clone();
+        peek.limit = Some(1);
+        peek.offset = Some(want - 1);
+        let mut found = pluck_cursor::<M, C, E>(peek, db).await?.pop();
+        let mut got = want;
+        if found.is_none() {
+            // At most one more, shorter, batch: read it whole.
+            let keys = pluck_cursor::<M, C, E>(current.clone(), db).await?;
+            got = keys.len() as u64;
+            found = keys.last().cloned();
+        }
+        let size = if found.is_some() { got } else { 0 };
+        let yielded = Batch {
+            relation: found.as_ref().map_or_else(
+                || self.in_relation(original, &[]),
+                |last| self.range_relation(current, last, directions),
+            ),
+            rows: None,
+            len: size,
+        };
+        Ok((size, found, yielded))
+    }
+
+    /// One batch read as its keys: its size, last key and the batch to hand over.
+    async fn read_keyed<E: Executor>(
+        &self,
+        db: &E,
+        original: &SelectAst,
+        current: &SelectAst,
+    ) -> Result<(u64, Option<C::Key>, Batch<M>)> {
+        let keys = pluck_cursor::<M, C, E>(current.clone(), db).await?;
+        let size = keys.len() as u64;
+        let last = keys.last().cloned();
+        let yielded = Batch {
+            relation: self.in_relation(original, &keys),
+            rows: None,
+            len: size,
+        };
+        Ok((size, last, yielded))
+    }
+
+    /// Check the query and the cursor before a walk: the directions, one per key column.
+    async fn validate<E: Executor>(&self, db: &E) -> Result<Vec<BatchOrder>> {
+        if !self.query.ast.order.is_empty() {
+            let default = db.__hooks().is_some_and(|h| h.error_on_ignored_order());
+            act_on_ignored_order(self.error_on_ignore.unwrap_or(default))?;
+        }
+        let directions = self.directions()?;
+        if !C::PRIMARY {
+            check_cursor::<M, E>(&C::columns(), db).await?;
+        }
+        Ok(directions)
+    }
+
+    /// Whether the batches are ranges. A cursor other than the key has no `key IN (..)` form.
+    fn uses_ranges(&self, original: &SelectAst) -> bool {
+        !C::PRIMARY
+            || match self.use_ranges {
+                Some(ranges) => ranges,
+                None => *original == Query::<M>::new().into_ast(),
+            }
+    }
+
+    /// Read the next batch the way the walk was set up (`load`, `ranges`): its size, last key
+    /// and the batch to hand over. `shape` is `(ranges, rows wanted)`.
+    async fn read_batch<E: Executor>(
+        &self,
+        db: &E,
+        original: &SelectAst,
+        current: &SelectAst,
+        shape: (bool, u64),
+        directions: &[BatchOrder],
+    ) -> Result<(u64, Option<C::Key>, Batch<M>)> {
+        if self.load {
+            self.read_loaded(db, original, current, directions).await
+        } else if shape.0 {
+            self.read_ranged(db, original, current, shape.1, directions)
+                .await
+        } else {
+            self.read_keyed(db, original, current).await
+        }
+    }
+
+    /// Visit every batch; `each` answers whether to go on. Answers how many batches ran.
+    async fn drive<E: Executor>(
+        self,
+        db: &E,
+        mut each: impl AsyncFnMut(Batch<M>) -> Result<bool>,
+    ) -> Result<u64> {
+        let directions = self.validate(db).await?;
+        let original = self.query.ast.clone();
+        let ranges = self.uses_ranges(&original);
+        let mut remaining = original.limit;
+        if remaining == Some(0) {
+            return Ok(0);
+        }
+        let mut batch_limit = self.of.max(1);
+        if let Some(r) = remaining {
+            batch_limit = batch_limit.min(r);
+        }
+        let mut relation = self.walk_relation(&original, batch_limit, &directions);
         let mut current = relation.clone();
         let mut batches = 0;
         loop {
-            let size;
-            let last: Option<C::Key>;
-            let yielded: Batch<M>;
-            if self.load {
-                let rows = fetch_models::<M, E>(current.clone(), db).await?;
-                size = rows.len() as u64;
-                let keys: Option<Vec<C::Key>> = rows.iter().map(C::of_row).collect();
-                match keys {
-                    Some(keys) => {
-                        last = keys.last().cloned();
-                        yielded = Batch {
-                            relation: self.in_relation(&original, &keys),
-                            rows: Some(rows),
-                            len: size,
-                        };
-                    }
-                    None => {
-                        // A cursor other than the key: its last value is one more read.
-                        let mut peek = current.clone();
-                        peek.limit = Some(1);
-                        peek.offset = Some(size.saturating_sub(1));
-                        last = if size == 0 {
-                            None
-                        } else {
-                            pluck_cursor::<M, C, E>(peek, db).await?.pop()
-                        };
-                        yielded = Batch {
-                            relation: last.as_ref().map_or_else(
-                                || self.in_relation(&original, &[]),
-                                |last| self.range_relation(&current, last, &directions),
-                            ),
-                            rows: Some(rows),
-                            len: size,
-                        };
-                    }
-                }
-            } else if ranges {
-                // The last key of the batch: `LIMIT 1 OFFSET size-1`.
-                let want = remaining.map_or(batch_limit, |r| r.min(batch_limit));
-                let mut peek = current.clone();
-                peek.limit = Some(1);
-                peek.offset = Some(want - 1);
-                let mut found = pluck_cursor::<M, C, E>(peek, db).await?.pop();
-                let mut got = want;
-                if found.is_none() {
-                    // At most one more, shorter, batch: read it whole.
-                    let keys = pluck_cursor::<M, C, E>(current.clone(), db).await?;
-                    got = keys.len() as u64;
-                    found = keys.last().cloned();
-                }
-                size = if found.is_some() { got } else { 0 };
-                last = found;
-                yielded = Batch {
-                    relation: last.as_ref().map_or_else(
-                        || self.in_relation(&original, &[]),
-                        |last| self.range_relation(&current, last, &directions),
-                    ),
-                    rows: None,
-                    len: size,
-                };
-            } else {
-                let keys = pluck_cursor::<M, C, E>(current.clone(), db).await?;
-                size = keys.len() as u64;
-                last = keys.last().cloned();
-                yielded = Batch {
-                    relation: self.in_relation(&original, &keys),
-                    rows: None,
-                    len: size,
-                };
-            }
+            let want = remaining.map_or(batch_limit, |r| r.min(batch_limit));
+            let (size, last, yielded) = self
+                .read_batch(db, &original, &current, (ranges, want), &directions)
+                .await?;
             if size == 0 {
                 break;
             }
@@ -510,14 +573,8 @@ impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
             if size < batch_limit {
                 break;
             }
-            if let Some(r) = &mut remaining {
-                *r -= size;
-                if *r == 0 {
-                    break;
-                }
-                if *r < batch_limit {
-                    relation.limit = Some(*r);
-                }
+            if !advance(&mut remaining, size, batch_limit, &mut relation) {
+                break;
             }
             let Some(last) = last else { break };
             current = relation.clone();
@@ -656,7 +713,7 @@ impl<M: Keyed, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
     }
 }
 
-impl<M: Keyed + Writable, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
+impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
     /// One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`).
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>
     where
@@ -952,4 +1009,24 @@ impl<T: Keyed> crate::query::Loaded<T> {
             orders: vec![BatchOrder::Asc],
         })
     }
+}
+
+/// Account for a batch of `size` rows against the walk's `limit`: whether to go on. Narrows the
+/// next batch (`relation.limit`) to what is left.
+fn advance(
+    remaining: &mut Option<u64>,
+    size: u64,
+    batch_limit: u64,
+    relation: &mut SelectAst,
+) -> bool {
+    if let Some(r) = remaining {
+        *r -= size;
+        if *r == 0 {
+            return false;
+        }
+        if *r < batch_limit {
+            relation.limit = Some(*r);
+        }
+    }
+    true
 }
