@@ -180,12 +180,14 @@ async fn reap_loop(key: Key, frequency: f64, alive: Arc<AtomicBool>) {
                 alive.store(false, Ordering::SeqCst);
                 return;
             }
-            entry
+            let live: Vec<Arc<dyn Maintainable>> = entry
                 .pools
                 .iter()
                 .filter_map(Weak::upgrade)
                 .filter(|p| p.maintainable())
-                .collect()
+                .collect();
+            drop(reg);
+            live
         };
         for pool in pools {
             pool.reap().await;
