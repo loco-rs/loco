@@ -4,6 +4,11 @@ use std::fmt;
 
 use super::*;
 
+/// The indices of the entries a `strict` rule filed. Boxed in [`ValidationErrors`] so an error set without one
+/// stays one pointer wide: `Error` carries a `ValidationErrors` inline.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(super) struct StrictMarks(Vec<usize>);
+
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -19,7 +24,7 @@ pub struct ValidationErrors {
     /// by index. `values` is the subset Rails prints in `errors.details`.
     pub(super) attempts: Vec<(usize, serde_json::Value)>,
     /// Entries a `strict` rule filed, by index: Rails raises `StrictValidationFailed` on the first.
-    pub(super) strict: Vec<usize>,
+    pub(super) strict: Option<Box<StrictMarks>>,
 }
 
 impl ValidationErrors {
@@ -39,14 +44,17 @@ impl ValidationErrors {
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
     pub fn mark_strict(&mut self, from: usize) {
-        self.strict.extend(from..self.errors.len());
+        self.strict
+            .get_or_insert_with(Box::default)
+            .0
+            .extend(from..self.errors.len());
     }
 
     /// The full message of the first failure a `strict` rule filed: what Rails raises as
     /// `ActiveModel::StrictValidationFailed`. A write that meets one answers [`Error::StrictValidation`].
     #[must_use]
     pub fn strict_failure(&self) -> Option<String> {
-        let at = *self.strict.iter().min()?;
+        let at = *self.strict.as_deref()?.0.iter().min()?;
         self.full_messages().into_iter().nth(at)
     }
 
