@@ -81,6 +81,7 @@ impl Bench {
         let list = |n: u64| Post::query().order_by(Post::id).limit(n);
         // Queries are built outside the counted region; only the render is counted.
         let queries: Vec<_> = (1..=1000).map(find).collect();
+        // reason: `queries` was just built from `1..=1000`, so index 0 exists.
         let _ = queries[0].render_counts(dialect);
         let mut i = 1;
         out.push((
@@ -91,6 +92,7 @@ impl Bench {
             }),
         ));
         let lists: Vec<_> = (1..=1000).map(list).collect();
+        // reason: `lists` was just built from `1..=1000`, so index 0 exists.
         let _ = lists[0].render_counts(dialect);
         let mut i = 1;
         out.push((
@@ -109,14 +111,19 @@ impl Bench {
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
         let sink = seen.clone();
         self.db.on_statement(move |e| {
-            let mut v = sink.lock().unwrap();
+            let mut v = sink
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             let line = format!("{}  [{} binds]", e.sql(), e.binds().len());
             if !v.contains(&line) {
                 v.push(line);
             }
         });
         self.pass(op, 1).await?;
-        let out = seen.lock().unwrap().clone();
+        let out = seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         Ok(out)
     }
 
@@ -139,6 +146,7 @@ impl Bench {
                     .all(db)
                     .await
                     .map_err(e)?;
+                // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
                 assert_eq!(posts.len(), 100);
                 assert_eq!(posts[0].id.get(), &1);
                 sums(posts.iter()).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
