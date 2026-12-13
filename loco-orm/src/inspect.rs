@@ -19,6 +19,23 @@ use crate::model::{Column, Model};
 use crate::types::Bind;
 use crate::write::dirty::ColumnRef;
 
+/// The escape Ruby's `String#inspect` writes for a character that has a short one.
+fn simple_escape(c: char) -> Option<&'static str> {
+    Some(match c {
+        '"' => "\\\"",
+        '\\' => "\\\\",
+        '\n' => "\\n",
+        '\t' => "\\t",
+        '\r' => "\\r",
+        '\u{1b}' => "\\e",
+        '\u{7}' => "\\a",
+        '\u{8}' => "\\b",
+        '\u{c}' => "\\f",
+        '\u{b}' => "\\v",
+        _ => return None,
+    })
+}
+
 /// Ruby's `String#inspect` of `text`.
 #[must_use]
 pub fn string(text: &str) -> String {
@@ -27,18 +44,9 @@ pub fn string(text: &str) -> String {
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
-            '\u{1b}' => out.push_str("\\e"),
-            '\u{7}' => out.push_str("\\a"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\u{b}' => out.push_str("\\v"),
             '#' if matches!(chars.peek(), Some('{' | '$' | '@')) => out.push_str("\\#"),
             '\u{7f}' => out.push_str("\\x7F"),
+            c if simple_escape(c).is_some() => out.push_str(simple_escape(c).unwrap_or_default()),
             c if (c as u32) < 0x20 => {
                 let _ = write!(out, "\\u{:04X}", c as u32);
             }
@@ -131,24 +139,47 @@ fn json(v: &serde_json::Value) -> String {
     }
 }
 
-/// `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)`
-/// text.
-#[must_use]
-pub fn literal(bind: &Bind) -> String {
+/// A boolean or number as Ruby prints it.
+fn number_literal(bind: &Bind) -> String {
     match bind {
-        Bind::Null(_) => "nil".to_owned(),
         Bind::Bool(b) => b.to_string(),
         Bind::I16(n) => n.to_string(),
         Bind::I32(n) => n.to_string(),
         Bind::I64(n) => n.to_string(),
         Bind::F32(f) => float(f.to_string().parse().unwrap_or_else(|_| f64::from(*f))),
         Bind::F64(f) => float(*f),
-        Bind::Text(t) => string(t),
-        Bind::Bytes(b) => bytes(b),
+        other => format!("{other:?}"),
+    }
+}
+
+/// A date or time as the quoted `to_fs(:inspect)` text.
+fn time_literal(bind: &Bind) -> String {
+    match bind {
         Bind::Timestamp(t) => format!("\"{}\"", t.format("%Y-%m-%d %H:%M:%S%.9f +0000")),
         Bind::NaiveDateTime(t) => format!("\"{}\"", t.format("%Y-%m-%d %H:%M:%S%.9f +0000")),
         Bind::Date(d) => format!("\"{}\"", d.format("%Y-%m-%d")),
         Bind::Time(t) => format!("\"2000-01-01 {} +0000\"", t.format("%H:%M:%S%.9f")),
+        other => format!("{other:?}"),
+    }
+}
+
+/// `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)`
+/// text.
+#[must_use]
+pub fn literal(bind: &Bind) -> String {
+    match bind {
+        Bind::Null(_) => "nil".to_owned(),
+        Bind::Bool(_)
+        | Bind::I16(_)
+        | Bind::I32(_)
+        | Bind::I64(_)
+        | Bind::F32(_)
+        | Bind::F64(_) => number_literal(bind),
+        Bind::Text(t) => string(t),
+        Bind::Bytes(b) => bytes(b),
+        Bind::Timestamp(_) | Bind::NaiveDateTime(_) | Bind::Date(_) | Bind::Time(_) => {
+            time_literal(bind)
+        }
         Bind::Uuid(u) => string(&u.to_string()),
         Bind::Decimal(d) => big_decimal(&d.to_string()),
         Bind::Numeric(n) => big_decimal(n),

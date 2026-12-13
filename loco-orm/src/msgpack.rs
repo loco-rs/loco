@@ -163,16 +163,13 @@ fn read_val(r: &mut Reader, depth: usize) -> Res<Val> {
         0xc3 => Val::Bool(true),
         0x00..=0x7f => Val::Int(i64::from(tag)),
         0xa0..=0xbf => Val::Str(str_of(r, usize::from(tag & 0x1f))?),
-        0xd9 => {
-            let n = r.be(1)?;
-            Val::Str(str_of(r, n)?)
-        }
-        0xda => {
-            let n = r.be(2)?;
-            Val::Str(str_of(r, n)?)
-        }
-        0xdb => {
-            let n = r.be(4)?;
+        0xd9..=0xdb => {
+            // str 8, str 16, str 32: a one, two or four byte length.
+            let n = r.be(match tag {
+                0xd9 => 1,
+                0xda => 2,
+                _ => 4,
+            })?;
             Val::Str(str_of(r, n)?)
         }
         0xc4..=0xc6 => {
@@ -187,21 +184,24 @@ fn read_val(r: &mut Reader, depth: usize) -> Res<Val> {
             let n = r.be(2)?;
             read_map(r, n, depth)?
         }
-        0xc7..=0xc9 => {
-            let n = r.be(1 << (tag - 0xc7))?;
-            let kind = r.u8()? as i8;
-            let body = r.take(n)?;
-            if kind != EXT_MESSAGE {
-                return Err(bad("unsupported extension type"));
-            }
-            if depth > 0 {
-                return Err(bad("nested messages deeper than one level"));
-            }
-            let mut inner = Reader { bytes: body, at: 0 };
-            Val::Msg(read_message(&mut inner, depth + 1)?)
-        }
+        0xc7..=0xc9 => read_ext(r, tag, depth)?,
         _ => return Err(bad("unsupported MessagePack type")),
     })
+}
+
+/// An extension value (`ext 8/16/32`): the one kind this format uses is a nested message.
+fn read_ext(r: &mut Reader, tag: u8, depth: usize) -> Res<Val> {
+    let n = r.be(1 << (tag - 0xc7))?;
+    let kind = r.u8()? as i8;
+    let body = r.take(n)?;
+    if kind != EXT_MESSAGE {
+        return Err(bad("unsupported extension type"));
+    }
+    if depth > 0 {
+        return Err(bad("nested messages deeper than one level"));
+    }
+    let mut inner = Reader { bytes: body, at: 0 };
+    Ok(Val::Msg(read_message(&mut inner, depth + 1)?))
 }
 
 fn read_map(r: &mut Reader, n: usize, depth: usize) -> Res<Val> {
