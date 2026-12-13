@@ -411,6 +411,8 @@ impl<T: Serialize, M: Model> Serializable<'_, T, M> {
     }
 }
 
+// `map_err` hands the error over by value.
+#[allow(clippy::needless_pass_by_value)]
 fn decode_error<M: Model>(e: serde_json::Error) -> Error {
     Error::Configuration(format!("{} could not be serialized: {e}", M::NAME))
 }
