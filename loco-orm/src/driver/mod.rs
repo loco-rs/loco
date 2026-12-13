@@ -1558,39 +1558,6 @@ impl std::fmt::Debug for Row {
     }
 }
 
-#[cfg(test)]
-mod by_code_tests {
-    use super::*;
-
-    #[test]
-    fn sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation() {
-        // SQLITE_CONSTRAINT_TRIGGER (1811) is what `ON DELETE RESTRICT` raises.
-        let e = by_code(
-            Some("1811".into()),
-            "FOREIGN KEY constraint failed".into(),
-            Dialect::Sqlite,
-        );
-        assert_eq!(e.label(), "foreign_key_violation");
-        // Any other 1811 stays a plain database error.
-        let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
-        assert_eq!(e.label(), "database");
-    }
-}
-
-/// A pool acquire timed out: fill in what Rails' `ConnectionTimeoutError` message names, the
-/// timeout and how long the caller waited.
-pub(super) fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
-    match error {
-        Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
-        other => other,
-    }
-}
-
-#[cfg(feature = "sqlite")]
-async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
-    pool.checkout().await
-}
-
 /// Whether the text starts with one of `words` (ASCII, any case) after leading blanks. No allocation.
 fn starts_with_word(sql: &str, words: &[&str]) -> bool {
     let head = sql.trim_start().as_bytes();
@@ -1614,4 +1581,37 @@ pub(crate) fn is_cached_read(sql: &str) -> bool {
 pub(crate) fn keeps_prepared(sql: &str, has_binds: bool) -> bool {
     is_cached_read(sql)
         || (has_binds && starts_with_word(sql, &["insert", "update", "delete", "replace"]))
+}
+
+/// A pool acquire timed out: fill in what Rails' `ConnectionTimeoutError` message names, the
+/// timeout and how long the caller waited.
+pub(super) fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
+    match error {
+        Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
+        other => other,
+    }
+}
+
+#[cfg(feature = "sqlite")]
+async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
+    pool.checkout().await
+}
+
+#[cfg(test)]
+mod by_code_tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation() {
+        // SQLITE_CONSTRAINT_TRIGGER (1811) is what `ON DELETE RESTRICT` raises.
+        let e = by_code(
+            Some("1811".into()),
+            "FOREIGN KEY constraint failed".into(),
+            Dialect::Sqlite,
+        );
+        assert_eq!(e.label(), "foreign_key_violation");
+        // Any other 1811 stays a plain database error.
+        let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
+        assert_eq!(e.label(), "database");
+    }
 }
