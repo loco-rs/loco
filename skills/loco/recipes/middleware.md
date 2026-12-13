@@ -84,6 +84,24 @@ server:
       source: RightmostXForwardedFor
 ```
 
+## Secrets in the request log: `logger.filter_parameters`
+
+Rails' `config.filter_parameters`. The `logger` middleware logs a query or route
+parameter as `[FILTERED]` when its name contains `passw`, `email`, `secret`,
+`token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv` or `cvc`,
+ignoring case. `/verify/{token}` is logged as `/verify/[FILTERED]`.
+
+So name a secret route parameter after what it is: `{token}`, never `{id}` or
+`{code}`. To filter more names, set the whole list (it replaces the default):
+
+```yaml
+server:
+  middlewares:
+    logger:
+      enable: true
+      filter_parameters: [passw, email, secret, token, _key, code]
+```
+
 ## Forms and CSRF: `forgery_protection`
 
 Rails' `protect_from_forgery`. Off by default; the server-rendered starter turns
