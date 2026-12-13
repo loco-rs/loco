@@ -508,3 +508,10 @@ it they report a skip. Every full verify must set it. Two of them (optimizer_hin
 ExplainProxy); the port compares the SQL Rails sent (D3771).
 Next: a full verify to confirm no regression across all bins; quality report KPIs 20-29 list the
 performance work (prepare writes in the driver: PG insert/update 1.4-1.5x raw sqlx).
+
+## 2026-12-13 01:50 — verify 146 confirms 9,494 / 9,494
+
+See state/verify/146-green/README.md. Machine note: after the PG 18 install, pg_dump/psql/pg_restore/pg_dumpall
+in /usr/local/bin are links to the PG 16 binaries, so structure dumps match the PG 16 test server. A fresh
+container must redo this (and start cluster `18 main` on 5433) before a verify. Run verify as nohup setsid
+plus a tracked watcher: an idle session is reclaimed and the container restarts.
