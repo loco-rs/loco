@@ -707,13 +707,13 @@ pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
 /// `col.eq(PgNumeric::NaN)` finds the rows holding `NaN`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PgNumeric {
-    /// A finite value.
+    /// An ordinary `numeric` value, exactly as stored (Rails `BigDecimal`).
     Finite(Decimal),
-    /// `NaN`.
+    /// The special `NaN` value (Rails `BigDecimal("NaN")`); it equals itself, as in PostgreSQL.
     NaN,
-    /// `Infinity`.
+    /// PostgreSQL 14+ `Infinity` (Rails `BigDecimal("Infinity")`).
     Infinity,
-    /// `-Infinity`.
+    /// PostgreSQL 14+ `-Infinity` (Rails `BigDecimal("-Infinity")`).
     NegInfinity,
 }
 

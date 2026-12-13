@@ -27,9 +27,11 @@ const BIND_CHUNK: usize = 10_000;
 /// is the same, as before; the integer case just skips the `String`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum BindKey {
-    /// A `smallint`, `integer` or `bigint` key: which one (they stay distinct) and the value.
+    /// A `smallint` (0), `integer` (1) or `bigint` (2) key and its value; the width is kept because a
+    /// `smallint` 5 and a `bigint` 5 are different binds.
     Int(u8, i64),
-    /// Any other bind, as its `Debug` text.
+    /// Any other bind (text, uuid, composite part, ...), as its `Debug` text, which tells the type
+    /// and the value apart.
     Text(String),
 }
 
@@ -1988,7 +1990,8 @@ type Pooled<R> = (
     Vec<<R as Relation>::Key>,
 );
 
-/// A `has_and_belongs_to_many` relation.
+/// A `has_and_belongs_to_many` relation (Rails `has_and_belongs_to_many`): a many-to-many link read
+/// through a join table that has no model of its own.
 pub trait Habtm: Relation {}
 
 /// The scope of a query over a `through` relation's target: the target and the middle table the
