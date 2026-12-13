@@ -199,7 +199,7 @@ impl<S> Cond<S> {
 impl<S> Clone for Cond<S> {
     fn clone(&self) -> Self {
         let mut cond = Self::from_node(self.node.clone());
-        cond.lifted = self.lifted.clone();
+        cond.lifted.clone_from(&self.lifted);
         cond
     }
 }

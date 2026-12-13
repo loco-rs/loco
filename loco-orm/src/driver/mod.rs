@@ -185,12 +185,17 @@ pub struct PoolConfig {
 /// SQLite `journal_mode`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JournalMode {
+    /// Roll back by deleting the journal file.
     Delete,
+    /// Roll back by truncating the journal file to zero length.
     Truncate,
+    /// Roll back by zeroing the journal header and keeping the file.
     Persist,
+    /// Keep the journal in memory.
     Memory,
     /// Write-ahead log: readers do not block the writer (the default for file databases).
     Wal,
+    /// No rollback journal.
     Off,
 }
 
@@ -210,12 +215,14 @@ impl JournalMode {
 /// SQLite `synchronous`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Synchronous {
+    /// Hand writes to the operating system and carry on.
     Off,
     /// With WAL, a power loss can lose the last commits but never corrupts (the default for
     /// file databases, as in Rails 8).
     Normal,
     /// SQLite's own default.
     Full,
+    /// `Full`, and also sync the directory holding the journal.
     Extra,
 }
 
@@ -763,7 +770,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => slots::LeaseOps::id(conn),
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn, _) => conn.as_ref().map_or(0, |c| slots::LeaseOps::id(c)),
+            Self::Postgres(conn, _) => conn.as_ref().map_or(0, slots::LeaseOps::id),
         }
     }
 
@@ -1584,14 +1591,27 @@ async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
     pool.checkout().await
 }
 
+/// Whether the text starts with one of `words` (ASCII, any case) after leading blanks. No allocation.
+fn starts_with_word(sql: &str, words: &[&str]) -> bool {
+    let head = sql.trim_start().as_bytes();
+    words
+        .iter()
+        .any(|w| head.len() >= w.len() && head[..w.len()].eq_ignore_ascii_case(w.as_bytes()))
+}
+
 /// Whether Rails prepares and remembers this statement: a read (`SELECT`, `WITH`). Writes go through
-/// the adapter's `exec_no_cache`: parameters are sent, nothing is kept (D1901).
+/// the adapter's `exec_no_cache`: parameters are sent, nothing is kept (D1901). This is the statement
+/// registry Rails shows ([`crate::Db::prepared_statements`]); what the driver keeps prepared is
+/// [`keeps_prepared`] (D3780).
 pub(crate) fn is_cached_read(sql: &str) -> bool {
-    let head = sql.trim_start();
-    let word: String = head
-        .chars()
-        .take(6)
-        .collect::<String>()
-        .to_ascii_lowercase();
-    word.starts_with("select") || word.starts_with("with")
+    starts_with_word(sql, &["select", "with"])
+}
+
+/// Whether the driver prepares this statement once per connection and reuses it: every read, and an
+/// `INSERT`/`UPDATE`/`DELETE` that carries bound values (D3780). A write with its values written into
+/// the text (`unprepared_statement`) is one-off and is not kept. Rails' own registry is unchanged
+/// ([`is_cached_read`]).
+pub(crate) fn keeps_prepared(sql: &str, has_binds: bool) -> bool {
+    is_cached_read(sql)
+        || (has_binds && starts_with_word(sql, &["insert", "update", "delete", "replace"]))
 }

@@ -6,9 +6,13 @@ use crate::types::Bind;
 /// A column's logical type, as the migration DSL names it (§10.3, §2.4).
 #[derive(Clone, Debug, PartialEq)]
 pub enum ColType {
+    /// `boolean`.
     Boolean,
+    /// `smallint` (2 bytes).
     SmallInt,
+    /// `integer` (4 bytes).
     Integer,
+    /// `bigint` (8 bytes).
     BigInt,
     /// A join table's key (`create_join_table`): `bigint`, which SQLite spells `integer` as
     /// Rails does (D441).
@@ -17,20 +21,27 @@ pub enum ColType {
     Float,
     /// `real` (4 bytes): a Rust `f32` column.
     Real,
+    /// `double` (8 bytes): a Rust `f64` column.
     Double,
     /// `numeric(p, s)`; `None` is unconstrained.
     Decimal(Option<(u32, u32)>),
     /// `varchar(n)`; `None` is unbounded.
     String(Option<u32>),
+    /// `char(n)`.
     Char(u32),
+    /// `text`.
     Text,
+    /// Binary data (`blob` / `bytea`).
     Binary,
+    /// A calendar date.
     Date,
+    /// A time of day.
     Time,
     /// With time zone.
     Timestamp,
     /// Without time zone.
     DateTime,
+    /// A UUID.
     Uuid,
     /// `json` (Rails `t.json`).
     Json,
@@ -38,21 +49,28 @@ pub enum ColType {
     Jsonb,
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     Xml,
+    /// A text column limited to the listed values.
     EnumText(Vec<String>),
+    /// An integer column limited to the listed values.
     EnumInt(Vec<i16>),
     /// A PostgreSQL enum type; on SQLite the values (filled in from the replayed
     /// `create_enum`) become a `CHECK`.
     EnumNative {
+        /// The PostgreSQL enum type's name.
         type_name: String,
+        /// The enum's values, in declaration order.
         values: Vec<String>,
     },
+    /// An array of the element type (PostgreSQL).
     Array(Box<Self>),
     /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
     /// on SQLite.
     Pg(crate::pg_value::PgKind),
     /// PostgreSQL `bit(n)` / `bit varying(n)`; `Error::Unsupported` on SQLite.
     Bits {
+        /// `true` for `bit varying(n)`.
         varying: bool,
+        /// The bit length, if constrained.
         length: Option<u32>,
     },
     /// A declared type kept as the database spelled it. A table no migration created
@@ -69,6 +87,7 @@ pub enum Precision {
     Default,
     /// No precision in the type (Rails `precision: nil`).
     Unset,
+    /// An explicit number of fractional-second digits.
     Digits(u32),
 }
 
@@ -275,7 +294,9 @@ pub struct Presence {
 /// :immediate` / `:deferred`); no value is `NOT DEFERRABLE`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deferral {
+    /// `DEFERRABLE INITIALLY IMMEDIATE`.
     Immediate,
+    /// `DEFERRABLE INITIALLY DEFERRED`.
     Deferred,
 }
 

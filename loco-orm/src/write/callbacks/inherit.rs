@@ -19,26 +19,47 @@ type Flag = Arc<AtomicBool>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Point {
+    /// Runs when a record is built, by `new` or by loading a row (`after_initialize`).
     AfterInitialize,
+    /// Runs after a row is read from the database (`after_find`), not for a record built with `new`.
     AfterFind,
+    /// Runs before validations on every `save`, and can stop the write (`before_validation`).
     BeforeValidation,
+    /// The validation step itself: the model's validators run here (`validate`).
     Validate,
+    /// Runs once validations passed (`after_validation`).
     AfterValidation,
+    /// Runs before an insert or an update; returning an error aborts the write (`before_save`).
     BeforeSave,
+    /// Wraps the insert or update; it must yield for the write to happen (`around_save`).
     AroundSave,
+    /// Runs before an insert only (`before_create`).
     BeforeCreate,
+    /// Wraps the insert only; it must yield for the row to be written (`around_create`).
     AroundCreate,
+    /// Runs after the insert, inside the transaction (`after_create`).
     AfterCreate,
+    /// Runs before an update only (`before_update`).
     BeforeUpdate,
+    /// Wraps the update only; it must yield for the row to be written (`around_update`).
     AroundUpdate,
+    /// Runs after the update, inside the transaction (`after_update`).
     AfterUpdate,
+    /// Runs after an insert or an update, inside the transaction (`after_save`).
     AfterSave,
+    /// Runs after `touch` stamps the record (`after_touch`).
     AfterTouch,
+    /// Runs before the row is deleted; returning an error aborts it (`before_destroy`).
     BeforeDestroy,
+    /// Wraps the delete; it must yield for the row to be removed (`around_destroy`).
     AroundDestroy,
+    /// Runs after the row is deleted, inside the transaction (`after_destroy`).
     AfterDestroy,
+    /// Runs just before the surrounding transaction commits (`before_commit`).
     BeforeCommit,
+    /// Runs once the surrounding transaction has committed (`after_commit`).
     AfterCommit,
+    /// Runs when the surrounding transaction rolls back (`after_rollback`).
     AfterRollback,
 }
 

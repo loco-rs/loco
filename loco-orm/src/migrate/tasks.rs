@@ -2,6 +2,7 @@
 //! reads the environment: Rails' `ENV["VERSION"]`, `ENV["SCOPE"]`, `ENV["VERBOSE"]` and
 //! `ENV["SCHEMA"]` are arguments here, and the output a task would print is returned.
 
+use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use super::{DumpOptions, Migrations, Migrator};
@@ -49,6 +50,7 @@ pub struct DbConfig {
     pub name: String,
     /// `sqlite://…` or `postgres://…`.
     pub url: String,
+    /// Where the schema is dumped (Rails `schema_dump:`): the default file, disabled, or a named file.
     pub schema_dump: SchemaFile,
     /// Where the schema cache is dumped (Rails `schema_cache_path`); the default beside the schema dump.
     pub schema_cache_path: Option<String>,
@@ -279,6 +281,7 @@ pub struct MigrateOptions {
 /// What `migrate` did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MigrateOutcome {
+    /// The migrations that ran, in order.
     pub applied: Vec<Applied>,
     /// The text Rails would have printed: empty unless `verbose`.
     pub output: String,
@@ -763,23 +766,25 @@ impl DatabaseTasks {
         let mut text = String::from("---\nversion: 1\ntables:\n");
         for table in db.schema().all_tables().await? {
             let key: Vec<String> = table.key_order.iter().map(|c| format!("{c:?}")).collect();
-            text.push_str(&format!(
+            let _ = write!(
+                text,
                 "  {:?}:\n    primary_key: [{}]\n    columns:\n",
                 table.name,
                 key.join(", ")
-            ));
+            );
             for column in &table.columns {
-                text.push_str(&format!(
+                let _ = write!(
+                    text,
                     "    - name: {:?}\n      type: {:?}\n      null: {}\n",
                     column.name, column.sql_type, column.null
-                ));
+                );
             }
             let indexes: Vec<String> = table
                 .indexes
                 .iter()
                 .map(|i| format!("{:?}", i.name))
                 .collect();
-            text.push_str(&format!("    indexes: [{}]\n", indexes.join(", ")));
+            let _ = writeln!(text, "    indexes: [{}]", indexes.join(", "));
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| super::files::io(dir, &e))?;

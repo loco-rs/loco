@@ -229,9 +229,13 @@ pub enum FallbackPolicy {
 /// executor when [`id`](Self::id) is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThreadPool {
+    /// The least number of threads kept.
     pub min_length: u32,
+    /// The most threads the executor runs.
     pub max_length: u32,
+    /// How many tasks may wait for a thread.
     pub max_queue: u32,
+    /// What happens to a task when the queue is full.
     pub fallback_policy: FallbackPolicy,
     /// The executor's identity.
     pub id: u64,

@@ -13,12 +13,19 @@ use super::schema::{Collation, DefaultValue, OnDelete};
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ColumnType {
+    /// `boolean` (Rails `t.boolean`).
     Boolean,
+    /// `smallint`, a Rust `i16` (Rails `t.integer limit: 2`).
     SmallInteger,
+    /// `integer`, a Rust `i32` (Rails `t.integer`).
     Integer,
+    /// `bigint`, a Rust `i64` (Rails `t.bigint`); also a join table's key columns.
     BigInteger,
+    /// Rails `t.float`: `double precision` on PostgreSQL, `float` on SQLite.
     Float,
+    /// `real` (4 bytes), a Rust `f32` column.
     Real,
+    /// `double precision` on PostgreSQL, `double` on SQLite.
     Double,
     /// `numeric(precision, scale)`; `None` is unconstrained.
     Decimal(Option<(u32, u32)>),
@@ -26,26 +33,43 @@ pub enum ColumnType {
     /// `Varchar`, not `String`: a public `String` variant would make rustc spell
     /// `std::string::String` in full in every diagnostic of the crate.
     Varchar(Option<u32>),
+    /// `char(n)`: fixed length `n`.
     Char(u32),
+    /// `text` (Rails `t.text`).
     Text,
+    /// `bytea` on PostgreSQL, `blob` on SQLite (Rails `t.binary`).
     Binary,
+    /// `date` (Rails `t.date`).
     Date,
+    /// `time` of day (Rails `t.time`).
     Time,
+    /// A timestamp with time zone: `timestamp with time zone` on PostgreSQL, `datetime(6)` on SQLite.
     Timestamp,
+    /// A timestamp without time zone (Rails `t.datetime`): `timestamp(6)` / SQLite `datetime(6)`.
     DateTime,
+    /// `uuid` on PostgreSQL, `char(36)` on SQLite.
     Uuid,
+    /// `json` (Rails `t.json`).
     Json,
+    /// `jsonb` on PostgreSQL (Rails `t.jsonb`), `json` on SQLite.
     Jsonb,
+    /// PostgreSQL `xml` (Rails `t.xml`); unsupported on SQLite.
     Xml,
+    /// `varchar` limited to these values by `CHECK (col IN (..))`.
     EnumText(Vec<String>),
+    /// `smallint` limited to these values by `CHECK (col IN (..))`.
     EnumInt(Vec<i16>),
+    /// A PostgreSQL enum type made by `create_enum`, by type name; `varchar` + `CHECK` on SQLite.
     EnumNative(String),
+    /// A PostgreSQL array of the element type (Rails `array: true`); unsupported on SQLite.
     Array(Box<Self>),
     /// A PostgreSQL value type, by its SQL name.
     Pg(&'static str),
     /// `bit(n)` / `bit varying(n)`.
     Bits {
+        /// `true` is `bit varying(n)`, `false` the fixed-length `bit(n)`.
         varying: bool,
+        /// The bit count `n`; `None` writes the type without a length.
         length: Option<u32>,
     },
 }
@@ -93,16 +117,27 @@ impl ColumnType {
 #[non_exhaustive]
 #[allow(clippy::struct_excessive_bools)]
 pub struct ColumnSpec {
+    /// The column name, as `t.column` / `add_column` gave it.
     pub name: String,
+    /// The column's logical type, as the migration named it.
     pub ty: ColumnType,
+    /// `true` accepts NULL (Rails `null: true`); Loco columns are NOT NULL unless `null()` is given.
     pub null: bool,
+    /// The column default (Rails `default:`): a value, SQL, or none.
     pub default: DefaultValue,
+    /// `PRIMARY KEY` on this column (Rails `primary_key: true`).
     pub primary_key: bool,
+    /// A column `UNIQUE` constraint (`unique()`).
     pub unique: bool,
+    /// The column collation (Rails `collation:`); `None` is the database's default.
     pub collation: Option<Collation>,
+    /// The column's own `CHECK` SQL (`check(..)`); enum checks derived from the type are not here.
     pub check: Option<String>,
+    /// The column comment (Rails `comment:`; PostgreSQL); `Some("")` removes one in `change_column`.
     pub comment: Option<String>,
+    /// A generated column's SQL expression (Rails `t.virtual as:`); `None` is an ordinary column.
     pub generated: Option<String>,
+    /// With `generated`: computed on read (`VIRTUAL`, Rails `stored: false`) rather than `STORED`.
     pub generated_virtual: bool,
 }
 
@@ -133,14 +168,23 @@ impl ColumnSpec {
 #[non_exhaustive]
 #[allow(clippy::struct_excessive_bools)]
 pub struct IndexSpec {
+    /// The indexed table (Rails `add_index` first argument).
     pub table: String,
+    /// The index name: `index_<table>_on_<columns>` unless `name(..)` gave one.
     pub name: String,
+    /// The indexed columns, in key order (Rails `add_index` column list).
     pub columns: Vec<String>,
+    /// An expression index's SQL (e.g. `lower(email)`), indexed in place of `columns`.
     pub expression: Option<String>,
+    /// A `UNIQUE` index (Rails `unique: true`).
     pub unique: bool,
+    /// A partial index's `WHERE` predicate (Rails `where:`); `None` indexes every row.
     pub where_: Option<String>,
+    /// `NULLS NOT DISTINCT` (Rails `nulls_not_distinct: true`; PostgreSQL 15+).
     pub nulls_not_distinct: bool,
+    /// `CREATE INDEX CONCURRENTLY` (Rails `algorithm: :concurrently`; PostgreSQL).
     pub concurrently: bool,
+    /// The index method (Rails `using:`, e.g. `gin`; PostgreSQL); `None` is the database's default.
     pub using: Option<String>,
     /// `INCLUDE (..)` columns.
     pub include: Vec<String>,
@@ -190,12 +234,19 @@ const fn on_delete(action: FkAction) -> OnDelete {
 #[non_exhaustive]
 #[allow(clippy::struct_excessive_bools)]
 pub struct ForeignKeySpec {
+    /// The table holding the referencing columns (Rails `from_table`).
     pub table: String,
+    /// The constraint name: `fk_rails_<hash>` unless one was given (Rails `name:`).
     pub name: String,
+    /// The referencing columns (Rails `column:`).
     pub columns: Vec<String>,
+    /// The referenced table (Rails `to_table`).
     pub ref_table: String,
+    /// The referenced columns (Rails `primary_key:`).
     pub ref_columns: Vec<String>,
+    /// The `ON DELETE` action (Rails `on_delete:`); `None` writes no clause.
     pub on_delete: Option<OnDelete>,
+    /// The `ON UPDATE` action (Rails `on_update:`); `None` writes no clause.
     pub on_update: Option<OnDelete>,
     /// `DEFERRABLE`, `INITIALLY DEFERRED` unless `initially_immediate`.
     pub deferrable: bool,
@@ -230,7 +281,9 @@ impl ForeignKeySpec {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct CheckSpec {
+    /// The constraint name (Rails `check_constraint .., name:`).
     pub name: String,
+    /// The check's SQL expression.
     pub sql: String,
 }
 
@@ -240,13 +293,19 @@ pub use crate::ast::ddl::Deferral;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct UniqueSpec {
+    /// The constrained table (Rails `add_unique_constraint` first argument).
     pub table: String,
     /// Rails' `uniq_rails_<hash>` unless `name(..)` was given.
     pub name: String,
+    /// `true` when `name(..)` set the name; `false` when it is the derived `uniq_rails_` one.
     pub name_given: bool,
+    /// The constrained columns, in key order.
     pub columns: Vec<String>,
+    /// `UNIQUE USING INDEX`: an existing unique index promoted to the constraint (Rails `using_index:`).
     pub using_index: Option<String>,
+    /// `NULLS NOT DISTINCT` (Rails `nulls_not_distinct: true`; PostgreSQL 15+).
     pub nulls_not_distinct: bool,
+    /// `DEFERRABLE INITIALLY IMMEDIATE` / `DEFERRED` (Rails `deferrable:`); `None` is not deferrable.
     pub deferrable: Option<Deferral>,
 }
 
@@ -254,13 +313,19 @@ pub struct UniqueSpec {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ExclusionSpec {
+    /// The constrained table (Rails `add_exclusion_constraint` first argument).
     pub table: String,
     /// Rails' `excl_rails_<hash>` unless `name(..)` was given.
     pub name: String,
+    /// `true` when `name(..)` set the name; `false` when it is the derived `excl_rails_` one.
     pub name_given: bool,
+    /// The `EXCLUDE` element list, e.g. `daterange(start_date, end_date) WITH &&`.
     pub expression: String,
+    /// The index method after `EXCLUDE USING` (Rails `using:`, e.g. `gist`); `None` writes none.
     pub using: Option<String>,
+    /// The `WHERE` predicate limiting the constraint (Rails `where:`).
     pub where_: Option<String>,
+    /// `DEFERRABLE INITIALLY IMMEDIATE` / `DEFERRED` (Rails `deferrable:`); `None` is not deferrable.
     pub deferrable: Option<Deferral>,
 }
 
@@ -268,11 +333,17 @@ pub struct ExclusionSpec {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct TableSpec {
+    /// The table name, as `create_table` gave it.
     pub name: String,
+    /// The table's columns, in the order defined.
     pub columns: Vec<ColumnSpec>,
+    /// A composite primary key (Rails `primary_key: [..]`); empty when a column carries `primary_key`.
     pub primary_key: Vec<String>,
+    /// The foreign keys created with the table (`t.foreign_key`, references).
     pub foreign_keys: Vec<ForeignKeySpec>,
+    /// The named table checks (Rails `t.check_constraint`).
     pub checks: Vec<CheckSpec>,
+    /// The indexes created with the table (`t.index`, a column's `index()`, references).
     pub indexes: Vec<IndexSpec>,
     /// `create_table(.., if_not_exists: true)`.
     pub if_not_exists: bool,
@@ -313,10 +384,15 @@ impl TableSpec {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ReferenceSpec {
+    /// The table that gets the `<name>_id` column.
     pub table: String,
+    /// The reference column, `<name>_id`.
     pub column: ColumnSpec,
+    /// The referenced table (its `id` is what `<name>_id` points at).
     pub ref_table: String,
+    /// The column's index; `None` with `index(false)`.
     pub index: Option<IndexSpec>,
+    /// The foreign key; `None` with `foreign_key(false)`.
     pub foreign_key: Option<ForeignKeySpec>,
     /// `if_not_exists: true` adding, `if_exists: true` removing.
     pub if_exists: bool,
@@ -327,8 +403,11 @@ pub struct ReferenceSpec {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct JoinTableSpec {
+    /// The two tables as passed to `create_join_table`.
     pub tables: [String; 2],
+    /// The `table_name(..)` override (Rails `table_name:`); `None` uses the derived name.
     pub table_name: Option<String>,
+    /// The table it creates, its two reference columns first.
     pub table: TableSpec,
 }
 
@@ -336,8 +415,11 @@ pub struct JoinTableSpec {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct TimestampsSpec {
+    /// The table `add_timestamps` / `remove_timestamps` changes.
     pub table: String,
+    /// The `created_at` column.
     pub created_at: ColumnSpec,
+    /// The `updated_at` column.
     pub updated_at: ColumnSpec,
 }
 
@@ -346,10 +428,15 @@ pub struct TimestampsSpec {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct MorphSpec {
+    /// The table that gets the `<name>_type` and `<name>_id` columns.
     pub table: String,
+    /// The polymorphic name: the prefix of `<name>_type` and `<name>_id`.
     pub name: String,
+    /// The `<name>_type` column.
     pub type_column: ColumnSpec,
+    /// The `<name>_id` column.
     pub id_column: ColumnSpec,
+    /// The index on `<name>_type` and `<name>_id`; `None` with `index(false)`.
     pub index: Option<IndexSpec>,
 }
 
@@ -359,10 +446,13 @@ pub struct MorphSpec {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum RecordedOp {
+    /// `create_table`: the table with its columns, keys, checks and indexes.
     CreateTable(TableSpec),
     /// `definition` is given by `drop_table_with`.
     DropTable {
+        /// The dropped table's name.
         name: String,
+        /// The table's definition (`drop_table_with`, or an inverted `create_table`); `None` otherwise.
         definition: Option<TableSpec>,
         /// `drop_table(.., if_exists: true)`.
         if_exists: bool,
@@ -370,226 +460,356 @@ pub enum RecordedOp {
     /// `create_table(name, as: query)`; `sql` is the query as PostgreSQL reads it (SQLite's
     /// text when only SQLite has one).
     CreateTableAs {
+        /// The created table's name.
         name: String,
+        /// The `AS` query's SQL.
         sql: String,
     },
+    /// `rename_table(from, to)`; the inverse swaps the names.
     RenameTable {
+        /// The table's current name.
         from: String,
+        /// The table's new name.
         to: String,
     },
+    /// `add_column`, with the index the column's `index()` asks for.
     AddColumn {
+        /// The table the column is added to (Rails `add_column` first argument).
         table: String,
+        /// The added column with its options (type, `null`, `default`, ..).
         column: ColumnSpec,
+        /// The column's index (`index()`); `None` without one.
         index: Option<IndexSpec>,
         /// `add_column(.., if_not_exists: true)`.
         if_not_exists: bool,
     },
     /// `column` is given by `remove_column_with` (or by inverting `add_column`).
     RemoveColumn {
+        /// The table the column is removed from (Rails `remove_column` first argument).
         table: String,
+        /// The removed column's name.
         name: String,
+        /// The column's definition (`remove_column_with`, or an inverted `add_column`); `None` otherwise.
         column: Option<ColumnSpec>,
+        /// The column's own index, removed before it; `None` when none was declared.
         index: Option<IndexSpec>,
         /// `remove_column(.., if_exists: true)`.
         if_exists: bool,
     },
+    /// `rename_column(table, from, to)`; the inverse swaps the names.
     RenameColumn {
+        /// The table holding the column (Rails `rename_column` first argument).
         table: String,
+        /// The column's current name.
         from: String,
+        /// The column's new name.
         to: String,
     },
     /// `rename_index`; the inverse swaps the names.
     RenameIndex {
+        /// The table holding the index (Rails `rename_index` first argument).
         table: String,
+        /// The index's current name.
         from: String,
+        /// The index's new name.
         to: String,
     },
     /// `from` is the previous definition, when given.
     ChangeColumn {
+        /// The table holding the changed column (Rails `change_column` first argument).
         table: String,
+        /// The column's new definition (type and options) that `change_column` applies.
         column: ColumnSpec,
+        /// The definition before the change, from `.from(|c| …)`; `None` leaves the change irreversible.
         from: Option<ColumnSpec>,
     },
+    /// `change_null` (Rails `change_column_null`): add or drop `NOT NULL`; the inverse flips `null`.
     ChangeNull {
+        /// The table that holds the column.
         table: String,
+        /// The column whose `NOT NULL` changes.
         column: String,
+        /// `true` allows NULL (drops `NOT NULL`); `false` adds `NOT NULL`.
         null: bool,
+        /// From `.backfill(value)`: what NULL rows are set to before `NOT NULL` is added.
         backfill: Option<Value>,
     },
     /// `from` is the previous default, when given (`change_default_to` does not).
     ChangeDefault {
+        /// The table that holds the column.
         table: String,
+        /// The column whose default changes.
         column: String,
+        /// The default before the change; `None` (from `change_default_to`) makes it irreversible.
         from: Option<DefaultValue>,
+        /// The default after the change.
         to: DefaultValue,
     },
+    /// `add_index`: the definition of the index it creates.
     AddIndex(IndexSpec),
+    /// `remove_index`: the definition of the index it drops.
     RemoveIndex(IndexSpec),
+    /// `add_foreign_key`: the foreign key constraint it adds.
     AddForeignKey(ForeignKeySpec),
+    /// `remove_foreign_key`: the foreign key constraint it drops.
     RemoveForeignKey(ForeignKeySpec),
     /// `validate_foreign_key`: no inverse.
     ValidateForeignKey(ForeignKeySpec),
     /// `validate_constraint`: no inverse.
     ValidateConstraint {
+        /// The table that holds the constraint.
         table: String,
+        /// The constraint's name, as given to `validate_constraint`.
         name: String,
     },
+    /// `add_reference`: the reference column (`t.references`) with its index and foreign key options.
     AddReference(ReferenceSpec),
+    /// `remove_reference`: the definition of the reference column it drops.
     RemoveReference(ReferenceSpec),
+    /// `create_join_table`: the two-key table behind a `has_and_belongs_to_many` association.
     CreateJoinTable(JoinTableSpec),
+    /// `drop_join_table`: the join table it drops, by the same definition.
     DropJoinTable(JoinTableSpec),
+    /// `add_timestamps`: the `created_at` / `updated_at` columns added to an existing table.
     AddTimestamps(TimestampsSpec),
+    /// `remove_timestamps`: drops the `created_at` / `updated_at` columns.
     RemoveTimestamps(TimestampsSpec),
+    /// `add_morph`: a polymorphic reference, `<name>_type` and `<name>_id` plus their index.
     AddMorph(MorphSpec),
+    /// `remove_morph`: drops a polymorphic reference's `<name>_type`, `<name>_id` and index.
     RemoveMorph(MorphSpec),
     /// `change_table(table, bulk: true) { .. }`: the operations of the block, which run as
     /// one statement where the database allows.
     ChangeTable {
+        /// The table the block changes.
         table: String,
+        /// The operations recorded inside the block, in order.
         ops: Vec<Self>,
     },
     /// `change_table_comment`: `from` and `to` (`None` is no comment).
     ChangeTableComment {
+        /// The table whose comment changes.
         table: String,
+        /// The comment before the change; `None` is no comment.
         from: Option<String>,
+        /// The comment after the change; `None` removes it.
         to: Option<String>,
     },
     /// `change_column_comment`.
     ChangeColumnComment {
+        /// The table that holds the column.
         table: String,
+        /// The column whose comment changes.
         column: String,
+        /// The comment before the change; `None` is no comment.
         from: Option<String>,
+        /// The comment after the change; `None` removes it.
         to: Option<String>,
     },
+    /// `add_unique_constraint` (PostgreSQL): a named `UNIQUE` constraint rather than an index.
     AddUniqueConstraint(UniqueSpec),
+    /// `remove_unique_constraint`: the unique constraint it drops.
     RemoveUniqueConstraint(UniqueSpec),
+    /// `add_exclusion_constraint` (PostgreSQL): an `EXCLUDE USING ..` constraint.
     AddExclusionConstraint(ExclusionSpec),
+    /// `remove_exclusion_constraint`: the exclusion constraint it drops.
     RemoveExclusionConstraint(ExclusionSpec),
+    /// `add_check` (Rails `add_check_constraint`): a named `CHECK`; the inverse is `remove_check`.
     AddCheck {
+        /// The table the check is on.
         table: String,
+        /// The check's name, as passed to `add_check`.
         name: String,
+        /// The check's boolean SQL expression.
         sql: String,
         /// `add_check_constraint(.., if_not_exists: true)`.
         if_not_exists: bool,
     },
+    /// `remove_check` (Rails `remove_check_constraint`); the inverse is `add_check`.
     RemoveCheck {
+        /// The table the check is on.
         table: String,
+        /// The check's name, as passed to `remove_check`.
         name: String,
+        /// The check's SQL expression, given so the inverse can add it back.
         sql: String,
         /// `remove_check_constraint(.., if_exists: true)`.
         if_exists: bool,
     },
     /// `validate_check`: no inverse.
     ValidateCheck {
+        /// The table the check is on.
         table: String,
+        /// The name of the check that was added `NOT VALID`.
         name: String,
     },
+    /// `create_enum` (PostgreSQL `CREATE TYPE .. AS ENUM`; nothing on SQLite); inverse `drop_enum`.
     CreateEnum {
+        /// The enum type's name.
         name: String,
+        /// The enum's values, in order.
         values: Vec<String>,
     },
+    /// `drop_enum`; the values are given so the inverse can create it again.
     DropEnum {
+        /// The enum type's name.
         name: String,
+        /// The enum's values, for the inverse `create_enum`.
         values: Vec<String>,
     },
+    /// `create_type` (PostgreSQL composite, `CREATE TYPE .. AS (..)`); inverse `drop_type`.
     CreateType {
+        /// The composite type's name.
         name: String,
+        /// The composite's fields: name and column type, in order.
         fields: Vec<(String, ColType)>,
     },
+    /// `drop_type`; the fields are given so the inverse can create it again.
     DropType {
+        /// The composite type's name.
         name: String,
+        /// The composite's fields, for the inverse `create_type`.
         fields: Vec<(String, ColType)>,
     },
+    /// `create_range_type` (PostgreSQL `CREATE TYPE .. AS RANGE`); inverse `drop_range_type`.
     CreateRangeType {
+        /// The range type's name.
         name: String,
+        /// The element type the range is over (`subtype = ..`).
         subtype: ColType,
+        /// `subtype_diff = ..`: the difference function GiST indexes use; `None` leaves it out.
         subtype_diff: Option<String>,
+        /// `collation = ..` for a text subtype; `None` leaves it out.
         collation: Option<String>,
     },
+    /// `drop_range_type`; the definition is given so the inverse can create it again.
     DropRangeType {
+        /// The range type's name.
         name: String,
+        /// The element type the range is over.
         subtype: ColType,
+        /// The `subtype_diff` function it was created with, if any.
         subtype_diff: Option<String>,
+        /// The collation it was created with, if any.
         collation: Option<String>,
     },
+    /// `create_domain` (PostgreSQL `CREATE DOMAIN name AS base`); inverse `drop_domain`.
     CreateDomain {
+        /// The domain's name.
         name: String,
+        /// The domain's base type.
         base: ColType,
     },
+    /// `drop_domain`; the base type is given so the inverse can create it again.
     DropDomain {
+        /// The domain's name.
         name: String,
+        /// The domain's base type, for the inverse `create_domain`.
         base: ColType,
     },
+    /// `add_enum_value` (PostgreSQL `ALTER TYPE .. ADD VALUE`): irreversible.
     AddEnumValue {
+        /// The enum type's name.
         name: String,
+        /// The value added.
         value: String,
     },
     /// `enable_extension`; the inverse is `disable_extension`.
     EnableExtension {
+        /// The extension's name (`CREATE EXTENSION IF NOT EXISTS name`).
         name: String,
     },
     /// `disable_extension` (`cascade` is Rails' `force: :cascade`); the inverse is
     /// `enable_extension`.
     DisableExtension {
+        /// The extension's name.
         name: String,
+        /// `DROP EXTENSION .. CASCADE` (Rails `force: :cascade`): also drops objects that depend on it.
         cascade: bool,
     },
     /// `create_schema`; the inverse is `drop_schema`.
     CreateSchema {
+        /// The schema's name.
         name: String,
+        /// `CREATE SCHEMA IF NOT EXISTS` (Rails `if_not_exists: true`).
         if_not_exists: bool,
+        /// Rails `force: true`: `DROP SCHEMA IF EXISTS .. CASCADE` first; exclusive with `if_not_exists`.
         force: bool,
     },
     /// `drop_schema`; the inverse is `create_schema`.
     DropSchema {
+        /// The schema's name.
         name: String,
+        /// `DROP SCHEMA IF EXISTS` (Rails `if_exists: true`).
         if_exists: bool,
     },
     /// `rename_schema`; the inverse renames back.
     RenameSchema {
+        /// The schema's current name.
         from: String,
+        /// The schema's new name.
         to: String,
     },
     /// `create_virtual_table`; the inverse is `drop_virtual_table` with the definition.
     CreateVirtualTable {
+        /// The virtual table's name.
         name: String,
+        /// The SQLite module, as raw SQL text (e.g. `fts5`).
         module: String,
+        /// The module's arguments as SQLite reads them (`"content"`, `"meta UNINDEXED"`).
         values: Vec<String>,
     },
     /// `drop_virtual_table`; `definition` (module and values) is given by
     /// `drop_virtual_table_with`, and without it there is no inverse.
     DropVirtualTable {
+        /// The virtual table's name.
         name: String,
+        /// The module and its arguments, from `drop_virtual_table_with`; `None` has no inverse.
         definition: Option<(String, Vec<String>)>,
     },
     /// `rename_enum`; the inverse swaps the names.
     RenameEnum {
+        /// The enum type's current name.
         from: String,
+        /// The enum type's new name.
         to: String,
     },
     /// `rename_enum_value`; the inverse swaps `from` and `to`.
     RenameEnumValue {
+        /// The enum type that holds the value.
         name: String,
+        /// The value's current name.
         from: String,
+        /// The value's new name.
         to: String,
     },
+    /// `create_view` (`CREATE VIEW name AS sql`); inverse `drop_view`.
     CreateView {
+        /// The view's name.
         name: String,
+        /// The view's `SELECT` query.
         sql: String,
     },
+    /// `drop_view`; the SQL is given so the inverse can create it again.
     DropView {
+        /// The view's name.
         name: String,
+        /// The view's query, for the inverse `create_view`.
         sql: String,
     },
     /// `down` is given by `execute_with_down`.
     Execute {
+        /// The raw SQL run going up.
         sql: String,
+        /// The SQL that undoes it, from `execute_with_down`; `None` (plain `execute`) is irreversible.
         down: Option<String>,
     },
     /// `run(|db| ..)` / `run_with_down(up, down)`: a Rust data step. `label` names the up
     /// closure; `down` names the down closure when there is one.
     Data {
+        /// The up closure's name (its Rust type name).
         label: String,
+        /// The down closure's name, from `run_with_down`; `None` (plain `run`) is irreversible.
         down: Option<String>,
     },
     /// The inverse of an operation that has none; running it fails with
@@ -602,7 +822,9 @@ pub enum RecordedOp {
     /// `revert_migration` records for a migration whose `down` has an operation with
     /// no inverse (`up` is that migration's `down`, `down` its `up`).
     Reversible {
+        /// The operations run going up (recorded by `dir.up`).
         up: Vec<Self>,
+        /// The operations run going down (recorded by `dir.down`).
         down: Vec<Self>,
     },
     /// `up_only(|s| …)`: runs going up and records nothing to run going down. Its

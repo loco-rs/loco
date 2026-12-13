@@ -124,6 +124,7 @@ impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
     }
 
     /// Also set `updated_at` and these timestamp columns (`touch: :written_on`).
+    #[allow(clippy::needless_pass_by_value)] // reason: columns are passed as a tuple value, `touch_columns((a, b))`
     pub fn touch_columns<C: StampColumns<M>>(mut self, columns: C) -> Self {
         self.touch
             .get_or_insert_with(Vec::new)

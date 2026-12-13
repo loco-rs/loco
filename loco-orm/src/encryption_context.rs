@@ -103,7 +103,7 @@ impl EncryptionContext {
     /// Whether encrypted attributes may not be modified (Rails `frozen_encryption?`).
     pub fn is_frozen(&self) -> bool {
         self.frozen
-            .unwrap_or(self.current_mode() == Mode::Protected)
+            .unwrap_or_else(|| self.current_mode() == Mode::Protected)
     }
 
     pub(crate) fn provider(&self) -> Option<&Arc<dyn KeyProvider>> {
@@ -130,6 +130,8 @@ pub async fn with_encryption_context<F: Future>(ctx: EncryptionContext, future: 
 }
 
 /// [`with_encryption_context`] for synchronous code.
+// The context is taken by value like `with_encryption_context`, so the two read alike at a call site.
+#[allow(clippy::needless_pass_by_value)]
 pub fn with_encryption_context_sync<R>(ctx: EncryptionContext, f: impl FnOnce() -> R) -> R {
     CURRENT.sync_scope(merged(&ctx), f)
 }

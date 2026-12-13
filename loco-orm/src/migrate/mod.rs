@@ -91,7 +91,9 @@ pub mod prelude {
 /// Which way a migration runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Direction {
+    /// Apply the migration (`db:migrate`): run `up`, or `change` forwards.
     Up,
+    /// Revert the migration (`db:rollback`): run `down`, or `change` inverted.
     Down,
 }
 

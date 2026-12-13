@@ -15,6 +15,7 @@ mod raw_sqlx;
 mod seaorm;
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use common::{Backend, Op, Target, OPS};
@@ -101,22 +102,22 @@ fn table(
         backend.name(),
         common::RUNS
     );
-    out += &format!("{:<32}", "operation");
+    let _ = write!(out, "{:<32}", "operation");
     for c in &cols {
-        out += &format!("{c:>20}");
+        let _ = write!(out, "{c:>20}");
     }
     out += "\n";
     out += &"-".repeat(32 + 20 * cols.len());
     out += "\n";
     for (k, (_, label, _)) in OPS.iter().enumerate() {
-        out += &format!("{label:<32}");
+        let _ = write!(out, "{label:<32}");
         for c in &cols {
             let v = results[&(backend, **c)][k].median;
             let cell = match results.get(&(backend, "sqlx")) {
                 Some(base) if **c != "sqlx" => format!("{v:.1} ({:.2}x)", v / base[k].median),
                 _ => format!("{v:.1}"),
             };
-            out += &format!("{cell:>20}");
+            let _ = write!(out, "{cell:>20}");
         }
         out += "\n";
     }
@@ -142,6 +143,78 @@ fn arg(name: &str) -> Option<String> {
         .cloned()
 }
 
+/// Exit code of a command that reports its failure as text.
+fn fail_on(result: Result<(), String>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `--sql`: the statements loco-orm and raw sqlx send for every operation, on every backend available.
+async fn print_sql() -> Result<(), String> {
+    let dir = std::env::temp_dir().join(format!("loco-orm-sql-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let mut targets = vec![common::prepare_sqlite(&dir, "sql").await?];
+    if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
+        targets.push(common::prepare_postgres(&url).await?);
+    }
+    for t in targets {
+        let mut b = loco::Bench::connect(&t).await?;
+        println!("== {}", t.backend.name());
+        for (k, (_, label, _)) in OPS.iter().enumerate() {
+            println!("-- {label}\n loco-orm:");
+            for l in b.sql_of(k).await? {
+                println!("    {l}");
+            }
+            println!(" sqlx:");
+            for l in raw_sqlx::sql_of(t.backend, k) {
+                println!("    {l}");
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+/// `--profile CONTENDER:OP_INDEX:ITERS`: one contender, one operation, one counted pass.
+async fn profile(spec: &str) -> Result<(), String> {
+    let mut parts = spec.split(':');
+    let (Some(name), Some(op), Some(iters)) = (parts.next(), parts.next(), parts.next()) else {
+        return Err(format!(
+            "--profile takes CONTENDER:OP_INDEX:ITERS, not {spec:?}"
+        ));
+    };
+    let op: usize = op
+        .parse()
+        .map_err(|e| format!("--profile op index {op:?}: {e}"))?;
+    let iters: usize = iters
+        .parse()
+        .map_err(|e| format!("--profile iterations {iters:?}: {e}"))?;
+    if op >= OPS.len() {
+        return Err(format!(
+            "--profile op index {op} is not one of the {} operations",
+            OPS.len()
+        ));
+    }
+    let dir = std::env::temp_dir().join(format!("loco-orm-prof-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let target = if std::env::args().any(|a| a == "--pg") {
+        common::prepare_postgres(&std::env::var("ORM_PG_URL").unwrap_or_default()).await
+    } else {
+        common::prepare_sqlite(&dir, name).await
+    }?;
+    let mut c = Contender::connect(name, &target).await?;
+    c.pass(op, 50).await?;
+    let us = c.pass(op, iters).await?;
+    eprintln!("{name} op {op}: {us:.1} us/op");
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(())
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
     #[cfg(feature = "alloc-count")]
@@ -150,52 +223,12 @@ async fn main() -> ExitCode {
     }
     // `--sql`: print the SQL loco-orm and raw sqlx send for every operation, then exit.
     if std::env::args().any(|a| a == "--sql") {
-        let dir = std::env::temp_dir().join(format!("loco-orm-sql-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let mut targets = vec![common::prepare_sqlite(&dir, "sql").await.expect("sqlite")];
-        if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
-            targets.push(common::prepare_postgres(&url).await.expect("pg"));
-        }
-        for t in targets {
-            let mut b = loco::Bench::connect(&t).await.expect("connect");
-            println!("== {}", t.backend.name());
-            for (k, (_, label, _)) in OPS.iter().enumerate() {
-                println!("-- {label}\n loco-orm:");
-                for l in b.sql_of(k).await.expect("sql_of") {
-                    println!("    {l}");
-                }
-                println!(" sqlx:");
-                for l in raw_sqlx::sql_of(t.backend, k) {
-                    println!("    {l}");
-                }
-            }
-        }
-        let _ = std::fs::remove_dir_all(&dir);
-        return ExitCode::SUCCESS;
+        return fail_on(print_sql().await);
     }
     // `--profile CONTENDER:OP_INDEX:ITERS` (sqlite, or postgres with `--pg`): one contender, one op, one
     // pass, for callgrind/perf. No JSON.
     if let Some(spec) = arg("--profile") {
-        let p: Vec<&str> = spec.split(':').collect();
-        let (name, op, iters) = (
-            p[0],
-            p[1].parse::<usize>().unwrap_or(0),
-            p[2].parse::<usize>().unwrap_or(1000),
-        );
-        let dir = std::env::temp_dir().join(format!("loco-orm-prof-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let target = if std::env::args().any(|a| a == "--pg") {
-            common::prepare_postgres(&std::env::var("ORM_PG_URL").unwrap_or_default()).await
-        } else {
-            common::prepare_sqlite(&dir, name).await
-        };
-        let target = target.expect("prepare");
-        let mut c = Contender::connect(name, &target).await.expect("connect");
-        c.pass(op, 50).await.expect("warm");
-        let us = c.pass(op, iters).await.expect("pass");
-        eprintln!("{name} op {op}: {us:.1} us/op");
-        let _ = std::fs::remove_dir_all(&dir);
-        return ExitCode::SUCCESS;
+        return fail_on(profile(&spec).await);
     }
     let Some(out_path) = arg("--out") else {
         eprintln!("usage: loco-orm-bench --out bench.json [--only loco-orm,sqlx,sea-orm,diesel] [--keep-db DIR]");
@@ -346,58 +379,101 @@ async fn main() -> ExitCode {
     }
 }
 
-/// `--allocs`: allocations per operation and per rendered statement, loco-orm only. Needs the
-/// `alloc-count` feature.
+/// `--allocs`: allocations per operation and per rendered statement, loco-orm and raw sqlx side by side
+/// (each on a freshly seeded database), with the loco-orm / sqlx ratio. Needs the `alloc-count` feature.
 #[cfg(feature = "alloc-count")]
 async fn allocs() -> ExitCode {
     let dir = std::env::temp_dir().join(format!("loco-orm-allocs-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
-    let mut targets = vec![common::prepare_sqlite(&dir, "loco-orm").await];
+    let mut backends = vec![(
+        common::prepare_sqlite(&dir, "loco-orm").await,
+        common::prepare_sqlite(&dir, "sqlx").await,
+    )];
     if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
-        targets.push(common::prepare_postgres(&url).await);
+        backends.push((
+            common::prepare_postgres(&url).await,
+            common::prepare_postgres(&url).await,
+        ));
     }
-    for target in targets {
-        let target = match target {
-            Ok(t) => t,
-            Err(e) => {
+    let mut status = ExitCode::SUCCESS;
+    for (loco_target, sqlx_target) in backends {
+        let (loco_target, sqlx_target) = match (loco_target, sqlx_target) {
+            (Ok(l), Ok(s)) => (l, s),
+            (Err(e), _) | (_, Err(e)) => {
                 eprintln!("prepare failed: {e}");
                 return ExitCode::FAILURE;
             }
         };
-        let mut bench = match loco::Bench::connect(&target).await {
-            Ok(b) => b,
+        match report_allocs(&loco_target, &sqlx_target).await {
+            Ok(()) => {}
             Err(e) => {
-                eprintln!("connect failed: {e}");
-                return ExitCode::FAILURE;
+                eprintln!("{e}");
+                status = ExitCode::FAILURE;
+                break;
             }
-        };
-        println!(
-            "\n{} (allocations and bytes per call)\n",
-            target.backend.name()
-        );
-        for (label, (a, b)) in bench.render_allocs(target.backend) {
-            println!("{label:<40}{a:>10.1} allocs{b:>12.0} bytes");
-        }
-        for (k, (_, label, iters)) in OPS.iter().enumerate() {
-            let n = (iters / 10).clamp(20, 500);
-            // Warm up (connections, prepared statements, the shape cache), then count.
-            if let Err(e) = bench.pass(k, n).await {
-                eprintln!("{label}: {e}");
-                return ExitCode::FAILURE;
-            }
-            let (a0, b0) = alloc::now();
-            if let Err(e) = bench.pass(k, n).await {
-                eprintln!("{label}: {e}");
-                return ExitCode::FAILURE;
-            }
-            let (a1, b1) = alloc::now();
-            println!(
-                "{label:<40}{:>10.1} allocs{:>12.0} bytes",
-                (a1 - a0) as f64 / n as f64,
-                (b1 - b0) as f64 / n as f64
-            );
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
-    ExitCode::SUCCESS
+    status
+}
+
+/// Allocations and bytes per call of every operation on one contender: a warm-up pass (connections,
+/// prepared statements, the shape cache), then a counted one.
+#[cfg(feature = "alloc-count")]
+async fn count_ops(name: &str, target: &Target) -> Result<Vec<(f64, f64)>, String> {
+    let mut contender = Contender::connect(name, target).await?;
+    let mut counts = Vec::with_capacity(OPS.len());
+    for (k, (_, label, iters)) in OPS.iter().enumerate() {
+        let n = (iters / 10).clamp(20, 500);
+        contender
+            .pass(k, n)
+            .await
+            .map_err(|e| format!("{name} {label}: {e}"))?;
+        let (a0, b0) = alloc::now();
+        contender
+            .pass(k, n)
+            .await
+            .map_err(|e| format!("{name} {label}: {e}"))?;
+        let (a1, b1) = alloc::now();
+        counts.push(((a1 - a0) as f64 / n as f64, (b1 - b0) as f64 / n as f64));
+    }
+    Ok(counts)
+}
+
+/// Print one backend's allocation table: loco-orm, raw sqlx, and loco-orm / sqlx.
+#[cfg(feature = "alloc-count")]
+async fn report_allocs(loco_target: &Target, sqlx_target: &Target) -> Result<(), String> {
+    let bench = loco::Bench::connect(loco_target).await?;
+    println!(
+        "\n{} (allocations and bytes per call)\n",
+        loco_target.backend.name()
+    );
+    for (label, (a, b)) in bench.render_allocs(loco_target.backend) {
+        println!("{label:<40}{a:>10.1} allocs{b:>12.0} bytes");
+    }
+    drop(bench);
+    let loco_counts = count_ops("loco-orm", loco_target).await?;
+    let sqlx_counts = count_ops("sqlx", sqlx_target).await?;
+    println!(
+        "\n{:<40}{:>12}{:>12}{:>9}{:>14}{:>14}{:>9}",
+        "operation", "loco allocs", "sqlx allocs", "ratio", "loco bytes", "sqlx bytes", "ratio"
+    );
+    for (((_, label, _), (la, lb)), (sa, sb)) in OPS.iter().zip(&loco_counts).zip(&sqlx_counts) {
+        println!(
+            "{label:<40}{la:>12.1}{sa:>12.1}{:>9.2}{lb:>14.0}{sb:>14.0}{:>9.2}",
+            ratio(*la, *sa),
+            ratio(*lb, *sb)
+        );
+    }
+    Ok(())
+}
+
+/// `loco / sqlx`, `NaN` when the floor allocates nothing.
+#[cfg(feature = "alloc-count")]
+fn ratio(loco: f64, sqlx: f64) -> f64 {
+    if sqlx > 0.0 {
+        loco / sqlx
+    } else {
+        f64::NAN
+    }
 }

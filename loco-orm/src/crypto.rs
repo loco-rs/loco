@@ -38,16 +38,17 @@ pub struct EncryptionError {
 }
 
 impl EncryptionError {
+    /// An error of `kind` with `message`.
     pub fn of(kind: ErrorKind, message: &str) -> Self {
         Self {
             kind,
             message: message.to_owned(),
         }
     }
+    /// A configuration error (`Errors::Configuration`) with `message`.
     pub fn new(message: &str) -> Self {
         Self::of(ErrorKind::Configuration, message)
     }
-    /// Which Rails error class this is.
     /// Rails `Encryptor#decrypt` rescues `Errors::Encoding` and raises `Errors::Decryption`.
     pub fn decrypting(self) -> Self {
         if self.kind == ErrorKind::Encoding {
@@ -56,6 +57,7 @@ impl EncryptionError {
             self
         }
     }
+    /// Which Rails error class this is.
     pub fn kind(&self) -> ErrorKind {
         self.kind
     }
@@ -392,8 +394,10 @@ impl KeyGenerator {
     pub fn random_hex_key(len: usize) -> String {
         Self::random_key(len)
             .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+            .fold(String::new(), |mut hex, b| {
+                let _ = std::fmt::Write::write_fmt(&mut hex, format_args!("{b:02x}"));
+                hex
+            })
     }
     /// A `len`-byte key from a password: PBKDF2-HMAC with 2^16 iterations, as Rails'
     /// `ActiveSupport::KeyGenerator#generate_key` (`active_support/key_generator.rb`), so a

@@ -374,7 +374,7 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
     let hint = &HINTS[usize::from(D::DIALECT == Dialect::Postgres)];
     let mut out = SqlBuf::<D>::with_capacity(
         hint.sql.load(Ordering::Relaxed).max(64),
-        hint.binds.load(Ordering::Relaxed).max(2),
+        hint.binds.load(Ordering::Relaxed),
     );
     select_into::<D, _>(ast, &mut out)?;
     if let Some(error) = out.take_deferred() {

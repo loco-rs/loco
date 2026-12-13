@@ -111,8 +111,11 @@ use std::path::Path;
 /// One index of a [`SchemaCache`]: what `schema_cache.indexes(table)` keeps of an `IndexDefinition`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CachedIndex {
+    /// The index name.
     pub name: String,
+    /// The indexed columns, in key order.
     pub columns: Vec<String>,
+    /// A unique index.
     pub unique: bool,
 }
 
@@ -445,8 +448,10 @@ fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
             .cloned()
             .unwrap_or_default()
     };
-    let mut file = CacheFile::default();
-    file.version = 1;
+    let mut file = CacheFile {
+        version: 1,
+        ..CacheFile::default()
+    };
     for (table, v) in member("primary_keys") {
         let Some(table) = text_of(Some(&table)) else {
             continue;

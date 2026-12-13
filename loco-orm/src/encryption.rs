@@ -200,7 +200,8 @@ impl Encryptor {
         if deterministic {
             return self.deterministic.as_ref();
         }
-        ctx.provider().map_or(self.primary.as_ref(), |p| p.as_ref())
+        ctx.provider()
+            .map_or_else(|| self.primary.as_ref(), |p| p.as_ref())
     }
 
     /// Encrypt `plaintext`. A deterministic encryption of equal text is equal.
@@ -224,6 +225,7 @@ impl Encryptor {
         key_provider::encrypt_with(self.codec(), provider, plaintext.as_bytes(), deterministic)
     }
 
+    /// The content encryptor the scheme encrypts the payload with.
     pub fn content(&self) -> &ContentEncryptor<Zlib> {
         &self.content
     }

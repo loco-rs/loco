@@ -372,6 +372,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     /// `entryable_type: "Message", entryable_attributes: { .. }` on a polymorphic `belongs_to` (a
     /// delegated type): a new `T` built from the params, saved before the owner and linked as
     /// [`belongs_to_morph`](Self::belongs_to_morph) links it.
+    #[allow(clippy::needless_pass_by_value)] // reason: params are built inline at the call site
     pub fn nested_morph<F, T>(
         self,
         field: F,

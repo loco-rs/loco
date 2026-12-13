@@ -141,19 +141,29 @@ pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
         NumCheck::Odd => (!odd).then_some(ErrorKind::Odd),
         NumCheck::Even => odd.then_some(ErrorKind::Even),
         NumCheck::Gt => bound
-            .filter(|b| !(v > *b))
+            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Greater)))
             .map(|_| ErrorKind::GreaterThan { count: count() }),
         NumCheck::Ge => bound
-            .filter(|b| !(v >= *b))
+            .filter(|b| {
+                !matches!(
+                    v.partial_cmp(b),
+                    Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
+                )
+            })
             .map(|_| ErrorKind::GreaterThanOrEqualTo { count: count() }),
         NumCheck::Eq => bound
-            .filter(|b| !(v == *b))
+            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Equal)))
             .map(|_| ErrorKind::EqualTo { count: count() }),
         NumCheck::Lt => bound
-            .filter(|b| !(v < *b))
+            .filter(|b| !matches!(v.partial_cmp(b), Some(std::cmp::Ordering::Less)))
             .map(|_| ErrorKind::LessThan { count: count() }),
         NumCheck::Le => bound
-            .filter(|b| !(v <= *b))
+            .filter(|b| {
+                !matches!(
+                    v.partial_cmp(b),
+                    Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+                )
+            })
             .map(|_| ErrorKind::LessThanOrEqualTo { count: count() }),
         NumCheck::Ne => bound
             .filter(|b| *b == v)
@@ -894,11 +904,13 @@ impl<R: crate::load::Relation> Holding for R {}
 impl crate::error::ValidationErrors {
     /// Check an owner's children against their relation's `validate` and `size(..)` (D221):
     /// `errors.children(Owner::pets.holding(&pets))`.
+    #[allow(clippy::needless_pass_by_value)] // reason: owned argument keeps the call site `errors.children(x.holding(&y))`
     pub fn children(&mut self, children: impl crate::validate::ChildCheck) {
         children.__check(self, None);
     }
 
     /// [`children`](Self::children) for an owner validated in `context` (D249).
+    #[allow(clippy::needless_pass_by_value)] // reason: owned argument, as in `children`
     pub fn children_in(
         &mut self,
         children: impl crate::validate::ChildCheck,

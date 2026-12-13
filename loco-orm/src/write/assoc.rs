@@ -518,7 +518,7 @@ pub(super) fn with_scope_defaults<R: Relation>(
 }
 
 pub(super) fn one_hop<R: Relation>() -> Hop {
-    R::hops().into_iter().next().expect("a relation has a link")
+    R::hops().into_iter().next().expect("a relation has a link") // reason: the relation macros emit at least one hop
 }
 
 /// The owner's columns that make up the link of `R`: its foreign key and, for a polymorphic
@@ -555,7 +555,7 @@ where
     if skip_validation {
         changes = changes.skip_validation();
     }
-    changes.update_in(db).await.map(|(record, _)| record)
+    changes.update_in(db, false).await.map(|(record, _)| record)
 }
 
 /// The rows of `R` that `owner` reaches, restricted to `only` keys when given.
@@ -761,7 +761,7 @@ where
         self,
         narrow: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
     ) -> ScopedMany<'a, R> {
-        let key = R::source_key(self.owner).expect("an owner has a key");
+        let key = R::source_key(self.owner).expect("an owner has a key"); // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
         ScopedMany {
             proxy: self,
             query: narrow(related_query::<R>(&key)),
@@ -798,7 +798,7 @@ where
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
-        R::source_key(self.owner).expect("an owner has a key")
+        R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
 
     /// A create shape with this owner's key set (`post.comments.build`); nothing is written.
@@ -1303,7 +1303,7 @@ where
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
-        R::source_key(self.owner).expect("an owner has a key")
+        R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
 
     /// `firm.reload_account`: the owner's current target, read again (`None` when it has none).
@@ -2113,7 +2113,7 @@ where
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
-        R::source_key(self.owner).expect("an owner has a key")
+        R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
 
     /// A create shape for the target (`post.people.build`) with the relation's `before_add` /
@@ -2619,7 +2619,7 @@ where
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
-        R::source_key(self.owner).expect("an owner has a key")
+        R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
 
     /// `member.reload_club`: the owner's current target through its join row, read again.
@@ -2637,7 +2637,7 @@ where
     R::Target: Keyed + Writable,
 {
     fn writer_key(&self) -> R::Key {
-        R::source_key(self.owner).expect("an owner has a key")
+        R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
 
     /// Point the owner's join row at `target` (`member.club = club`): an existing join row is
@@ -2963,7 +2963,6 @@ where
     }
 
     /// The new records in the target, in the order they were built (Rails `target.select(&:new_record?)`).
-    #[must_use]
     pub fn built(&self) -> &[Built<R::Target>] {
         &self.built
     }
@@ -3015,7 +3014,7 @@ where
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
         self.built.push(Built::new(values));
-        self.built.last().expect("just pushed")
+        self.built.last().expect("just pushed") // reason: the line above pushed one
     }
 
     /// The shape of one row of a bulk write through this collection: the owner's key wins over one the row names.
@@ -3132,7 +3131,7 @@ macro_rules! collection_reads {
             R::Target: Keyed,
         {
             fn owner_key(&self) -> R::Key {
-                R::source_key(self.owner).expect("an owner has a key")
+                R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
             }
 
             /// The collection as a query: what `post.related(Post::comments)` answers. Private,
@@ -3297,7 +3296,7 @@ where
     ) -> Result<Built<R::Target>> {
         let (_, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = new.__partial();
-        let key = <R::JoinRel as Relation>::source_key(self.owner).expect("an owner has a key");
+        let key = <R::JoinRel as Relation>::source_key(self.owner).expect("an owner has a key"); // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
         let middle = related_query::<R::JoinRel>(&key).first(db).await?;
         if let Some(middle) = middle {
             for (from, to) in to_target.source_cols().into_iter().zip(to_target.to_cols()) {
@@ -3520,7 +3519,7 @@ where
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
-        R::source_key(self.owner).expect("an owner has a key")
+        R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
     }
 
     /// A create shape for the target (`project.developers.build`) with the collection's

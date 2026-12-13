@@ -5,6 +5,7 @@ use super::instrument::StatementEvent;
 use crate::ast::StatementKind;
 use crate::error::Dialect;
 use crate::types::Value;
+use std::fmt::Write as _;
 
 /// The tracing target of the SQL log; enable it with `loco_orm::sql=debug`.
 pub const LOG_TARGET: &str = "loco_orm::sql";
@@ -312,7 +313,7 @@ impl StatementEvent<'_> {
                 Value::F64(n) => serde_json::json!(n),
                 Value::Text(t) => serde_json::json!(t),
                 Value::Bytes(b) => {
-                    serde_json::json!(b.iter().map(|x| format!("{x:02x}")).collect::<String>())
+                    serde_json::json!(hex(b))
                 }
                 Value::Date(d) => serde_json::json!(d.to_string()),
                 Value::Timestamp(t) => serde_json::json!(rails_time(&t.naive_utc())),
@@ -393,7 +394,7 @@ impl StatementEvent<'_> {
             line.push_str(&name);
             line.push(' ');
         }
-        line.push_str(&format!("({ms:.1}ms)  {}", self.sql()));
+        let _ = write!(line, "({ms:.1}ms)  {}", self.sql());
         let binds = self.loggable_binds();
         if !binds.is_empty() {
             line.push_str("  ");
@@ -526,10 +527,10 @@ pub fn verbose_query_logs() -> bool {
 #[must_use]
 pub fn sql_log_lines(entry: &SqlLogEntry<'_>, colorize: bool, source: Option<&str>) -> Vec<String> {
     let mut lines = vec![format_sql_log(entry, colorize)];
-    if verbose_query_logs() {
-        if let Some(source) = source {
-            lines.push(format!("  \u{21b3} {source}"));
-        }
+    if verbose_query_logs()
+        && let Some(source) = source
+    {
+        lines.push(format!("  \u{21b3} {source}"));
     }
     lines
 }
@@ -578,6 +579,16 @@ pub(crate) fn log_event(event: &StatementEvent<'_>) {
     if let Some(line) = event.log_line() {
         tracing::debug!(target: "loco_orm::sql", "{line}");
     }
+}
+
+/// The bytes as lowercase hex.
+fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@
 //! Divergences: a [`Key`]'s id is the first four hex digits of `SHA-256(secret)` (Rails: SHA-1),
 //! and an id the provider does not know yields no keys (so decryption fails with `Decryption`).
 
-use sha2::{Digest as _, Sha256};
+use sha2::Digest as _;
 
 use crate::crypto::{
     Cipher, ContentCodec, EncryptionError, ErrorKind, Header, JsonSerializer, Key, KeyGenerator,

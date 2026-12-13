@@ -239,7 +239,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         crate::inspect::listed::<Self>().map(|names| {
             names
                 .iter()
-                .map(|n| crate::write::dirty::ColumnRef::named(*n))
+                .map(|n| crate::write::dirty::ColumnRef::named(n))
                 .collect()
         })
     }
@@ -1253,8 +1253,8 @@ impl<'a, M: Model> Draft<'a, M> {
         f: impl FnOnce(&mut Draft<'_, N>) -> R,
     ) -> R {
         let slot = match &mut self.slot {
-            DraftSlot::Create(values) => DraftSlot::Create(&mut **values),
-            DraftSlot::Update(sets) => DraftSlot::Update(&mut **sets),
+            DraftSlot::Create(values) => DraftSlot::Create(values),
+            DraftSlot::Update(sets) => DraftSlot::Update(sets),
         };
         let mut view = Draft {
             slot,
@@ -1536,6 +1536,7 @@ impl<M: Keyed> Hash for ByKey<M> {
     }
 }
 
+/// A model with a primary key: the key type and its accessors.
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -2882,6 +2883,8 @@ impl<M: Model> DynColumn<M> {
     /// `column = value`. On an encrypted column `value` is the plaintext and the condition matches
     /// every stored form of it.
     #[must_use]
+    // By value, like every comparison operator on a column: `col.eq(5)`, `col.eq(name)`.
+    #[allow(clippy::needless_pass_by_value)]
     pub fn eq<V: SqlType>(self, value: V) -> Cond<M> {
         let column = Node::column(M::TABLE, self.info.name);
         let bind = value.to_bind();
