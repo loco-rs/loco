@@ -1,0 +1,8 @@
+//! One test binary for several integration-test files (loco-orm PERF batch 2): each file is a module.
+
+#[allow(dead_code)]
+#[path = "../w4_support/common.rs"]
+mod common;
+
+mod d971_pg_kinds;
+mod m_migrate;
