@@ -17,7 +17,7 @@ pub(crate) use graph::validates as validates_children;
 /// [`Joined::__remove`] for a keyed join (`assoc::remove_keyed_rows`), with its future declared
 /// `Send` here: the proof is made once for every model in loco-orm, so the impl `#[model]` writes
 /// per model reads it from this signature instead of proving it again through the whole write
-/// path (D3790, D3795).
+/// path (D3790, D3797).
 #[doc(hidden)]
 pub fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
     rows: &[J],
@@ -3971,6 +3971,7 @@ where
 
 /// Rails `encrypt` / `decrypt` on a record: every encrypted column rewritten by key as ciphertext
 /// (`plain` false) or plaintext (`plain` true), with no callbacks, validation or timestamps.
+#[cfg(feature = "encryption")]
 pub(crate) async fn rewrite_encrypted<M, E>(record: &M, plain: bool, db: &E) -> Result<M>
 where
     M: Keyed + Writable,

@@ -95,31 +95,128 @@ fn convert<M: Model, B: Model>(begun: Yield<B>) -> Yield<M> {
     }
 }
 
+macro_rules! before_like {
+    ($this:ident, $base:ident, $field:ident, $register:ident, $point:expr) => {
+        for i in 0..$base.$field.len() {
+            let flag = $this.flag($point, $base.name_at($point, i));
+            $this.$register(move |d: &mut Draft<'_, M>| {
+                if !on(&flag) {
+                    return Ok(());
+                }
+                let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
+                d.view_as::<B, _>(rec.as_ref(), |bd| ($base.$field[i])(bd))
+            });
+        }
+    };
+}
+macro_rules! before_on {
+    ($this:ident, $base:ident, $field:ident, $point:expr) => {
+        for i in 0..$base.$field.len() {
+            let flag = $this.flag($point, $base.name_at($point, i));
+            let on_op = $base.$field[i].0;
+            $this.$field.push((
+                on_op,
+                Box::new(move |d: &mut Draft<'_, M>| {
+                    if !on(&flag) {
+                        return Ok(());
+                    }
+                    let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
+                    d.view_as::<B, _>(rec.as_ref(), |bd| ($base.$field[i].1)(bd))
+                }),
+            ));
+        }
+    };
+}
+macro_rules! after_row {
+    ($this:ident, $base:ident, $field:ident, $register:ident, $point:expr) => {
+        for i in 0..$base.$field.len() {
+            let flag = $this.flag($point, $base.name_at($point, i));
+            $this.$register(move |row: &M| {
+                if !on(&flag) {
+                    return Ok(());
+                }
+                ($base.$field[i])(&row.becomes::<B>()?)
+            });
+        }
+    };
+}
+macro_rules! after_saved {
+    ($this:ident, $base:ident, $field:ident, $register:ident, $point:expr) => {
+        for i in 0..$base.$field.len() {
+            let flag = $this.flag($point, $base.name_at($point, i));
+            $this.$register(move |row: &M, saved: &SavedChanges<'_, M>| {
+                if !on(&flag) {
+                    return Ok(());
+                }
+                let before = saved.before.map(remap::<M, B>);
+                let converted =
+                    SavedChanges::<B>::new(before.as_deref(), remap::<M, B>(&saved.after));
+                ($base.$field[i])(&row.becomes::<B>()?, &converted)
+            });
+        }
+    };
+}
+macro_rules! around_write {
+    ($this:ident, $base:ident, $field:ident, $register:ident, $point:expr) => {
+        for i in 0..$base.$field.len() {
+            let flag = $this.flag($point, $base.name_at($point, i));
+            $this.$register(move |d: &mut Draft<'_, M>| {
+                let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
+                if !on(&flag) {
+                    return Ok(Yield::Run(
+                        Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>
+                    ));
+                }
+                let begun = d.view_as::<B, _>(rec.as_ref(), |bd| ($base.$field[i])(bd))?;
+                Ok(convert(begun))
+            });
+        }
+    };
+}
+macro_rules! settled {
+    ($this:ident, $base:ident, $field:ident, $point:expr) => {
+        for i in 0..$base.$field.len() {
+            let flag = $this.flag($point, $base.name_at($point, i));
+            let ops = $base.$field[i].0.clone();
+            $this.$field.push((
+                ops,
+                Box::new(move |row: &M, op: Op| {
+                    if !on(&flag) {
+                        return Ok(());
+                    }
+                    ($base.$field[i].1)(&row.becomes::<B>()?, op)
+                }),
+            ));
+        }
+    };
+}
+
 impl<M: Model> Chain<M> {
     fn count_at(&self, point: Point) -> usize {
-        match point {
-            Point::AfterInitialize => self.after_initialize.len(),
-            Point::AfterFind => self.after_find.len(),
-            Point::BeforeValidation => self.before_validation.len(),
-            Point::Validate => self.validate.len(),
-            Point::AfterValidation => self.after_validation.len(),
-            Point::BeforeSave => self.before_save.len(),
-            Point::AroundSave => self.around_save.len(),
-            Point::BeforeCreate => self.before_create.len(),
-            Point::AroundCreate => self.around_create.len(),
-            Point::AfterCreate => self.after_create.len(),
-            Point::BeforeUpdate => self.before_update.len(),
-            Point::AroundUpdate => self.around_update.len(),
-            Point::AfterUpdate => self.after_update.len(),
-            Point::AfterSave => self.after_save.len(),
-            Point::AfterTouch => self.after_touch.len(),
-            Point::BeforeDestroy => self.before_destroy.len(),
-            Point::AroundDestroy => self.around_destroy.len(),
-            Point::AfterDestroy => self.after_destroy.len(),
-            Point::BeforeCommit => self.before_commit.len(),
-            Point::AfterCommit => self.after_commit.len(),
-            Point::AfterRollback => self.after_rollback.len(),
-        }
+        // In the order the variants of `Point` are declared.
+        [
+            self.after_initialize.len(),
+            self.after_find.len(),
+            self.before_validation.len(),
+            self.validate.len(),
+            self.after_validation.len(),
+            self.before_save.len(),
+            self.around_save.len(),
+            self.before_create.len(),
+            self.around_create.len(),
+            self.after_create.len(),
+            self.before_update.len(),
+            self.around_update.len(),
+            self.after_update.len(),
+            self.after_save.len(),
+            self.after_touch.len(),
+            self.before_destroy.len(),
+            self.around_destroy.len(),
+            self.after_destroy.len(),
+            self.before_commit.len(),
+            self.after_commit.len(),
+            self.after_rollback.len(),
+        ][point as usize]
     }
 
     /// Name the callback registered last at `point` (Rails' `before_save :audit` names it `audit`), so a
@@ -175,108 +272,21 @@ impl<M: Model> Chain<M> {
     /// Take the callbacks of `B`, the model this one is a subtype of, as Rails' subclasses do: they run
     /// first, in the order `B` registered them, on this model's rows read as `B`'s (`becomes`). Call it
     /// before registering the subtype's own callbacks. A base without callbacks adds none.
-    #[allow(clippy::too_many_lines)]
     pub fn inherit<B: Model>(&mut self) -> &mut Self {
         let Some(base) = B::__chain() else {
             return self;
         };
         let base: &'static Chain<B> = base;
-        macro_rules! before_like {
-            ($field:ident, $register:ident, $point:expr) => {
-                for i in 0..base.$field.len() {
-                    let flag = self.flag($point, base.name_at($point, i));
-                    self.$register(move |d: &mut Draft<'_, M>| {
-                        if !on(&flag) {
-                            return Ok(());
-                        }
-                        let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
-                        d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i])(bd))
-                    });
-                }
-            };
-        }
-        macro_rules! before_on {
-            ($field:ident, $point:expr) => {
-                for i in 0..base.$field.len() {
-                    let flag = self.flag($point, base.name_at($point, i));
-                    let on_op = base.$field[i].0;
-                    self.$field.push((
-                        on_op,
-                        Box::new(move |d: &mut Draft<'_, M>| {
-                            if !on(&flag) {
-                                return Ok(());
-                            }
-                            let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
-                            d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i].1)(bd))
-                        }),
-                    ));
-                }
-            };
-        }
-        macro_rules! after_row {
-            ($field:ident, $register:ident, $point:expr) => {
-                for i in 0..base.$field.len() {
-                    let flag = self.flag($point, base.name_at($point, i));
-                    self.$register(move |row: &M| {
-                        if !on(&flag) {
-                            return Ok(());
-                        }
-                        (base.$field[i])(&row.becomes::<B>()?)
-                    });
-                }
-            };
-        }
-        macro_rules! after_saved {
-            ($field:ident, $register:ident, $point:expr) => {
-                for i in 0..base.$field.len() {
-                    let flag = self.flag($point, base.name_at($point, i));
-                    self.$register(move |row: &M, saved: &SavedChanges<'_, M>| {
-                        if !on(&flag) {
-                            return Ok(());
-                        }
-                        let before = saved.before.map(remap::<M, B>);
-                        let converted =
-                            SavedChanges::<B>::new(before.as_deref(), remap::<M, B>(&saved.after));
-                        (base.$field[i])(&row.becomes::<B>()?, &converted)
-                    });
-                }
-            };
-        }
-        macro_rules! around_write {
-            ($field:ident, $register:ident, $point:expr) => {
-                for i in 0..base.$field.len() {
-                    let flag = self.flag($point, base.name_at($point, i));
-                    self.$register(move |d: &mut Draft<'_, M>| {
-                        let rec = d.record().map(|r| r.becomes::<B>()).transpose()?;
-                        if !on(&flag) {
-                            return Ok(Yield::Run(
-                                Box::new(|_: Option<&M>| Ok(())) as super::Finish<M>
-                            ));
-                        }
-                        let begun = d.view_as::<B, _>(rec.as_ref(), |bd| (base.$field[i])(bd))?;
-                        Ok(convert(begun))
-                    });
-                }
-            };
-        }
-        macro_rules! settled {
-            ($field:ident, $point:expr) => {
-                for i in 0..base.$field.len() {
-                    let flag = self.flag($point, base.name_at($point, i));
-                    let ops = base.$field[i].0.clone();
-                    self.$field.push((
-                        ops,
-                        Box::new(move |row: &M, op: Op| {
-                            if !on(&flag) {
-                                return Ok(());
-                            }
-                            (base.$field[i].1)(&row.becomes::<B>()?, op)
-                        }),
-                    ));
-                }
-            };
-        }
+        self.inherit_reads(base);
+        self.inherit_validation(base);
+        self.inherit_writes(base);
+        self.inherit_destroy(base);
+        self.inherit_settled(base);
+        self
+    }
 
+    /// The `after_initialize` and `after_find` callbacks of the base.
+    fn inherit_reads<B: Model>(&mut self, base: &'static Chain<B>) {
         for i in 0..base.after_initialize.len() {
             let flag = self.flag(
                 Point::AfterInitialize,
@@ -306,7 +316,11 @@ impl<M: Model> Chain<M> {
                 }
             }));
         }
-        before_on!(before_validation, Point::BeforeValidation);
+    }
+
+    /// The validation callbacks of the base, in registration order.
+    fn inherit_validation<B: Model>(&mut self, base: &'static Chain<B>) {
+        before_on!(self, base, before_validation, Point::BeforeValidation);
         for i in 0..base.validate.len() {
             let flag = self.flag(Point::Validate, base.name_at(Point::Validate, i));
             let on_op = base.validate[i].0;
@@ -322,17 +336,67 @@ impl<M: Model> Chain<M> {
                 }),
             ));
         }
-        before_on!(after_validation, Point::AfterValidation);
-        before_like!(before_save, before_save, Point::BeforeSave);
-        around_write!(around_save, around_save_or_skip, Point::AroundSave);
-        before_like!(before_create, before_create, Point::BeforeCreate);
-        around_write!(around_create, around_create_or_skip, Point::AroundCreate);
-        after_saved!(after_create, after_create_changes, Point::AfterCreate);
-        before_like!(before_update, before_update, Point::BeforeUpdate);
-        around_write!(around_update, around_update_or_skip, Point::AroundUpdate);
-        after_saved!(after_update, after_update_changes, Point::AfterUpdate);
-        after_saved!(after_save, after_save_changes, Point::AfterSave);
-        after_row!(after_touch, after_touch, Point::AfterTouch);
+        before_on!(self, base, after_validation, Point::AfterValidation);
+    }
+
+    /// The save, create, update and touch callbacks of the base.
+    fn inherit_writes<B: Model>(&mut self, base: &'static Chain<B>) {
+        before_like!(self, base, before_save, before_save, Point::BeforeSave);
+        around_write!(
+            self,
+            base,
+            around_save,
+            around_save_or_skip,
+            Point::AroundSave
+        );
+        before_like!(
+            self,
+            base,
+            before_create,
+            before_create,
+            Point::BeforeCreate
+        );
+        around_write!(
+            self,
+            base,
+            around_create,
+            around_create_or_skip,
+            Point::AroundCreate
+        );
+        after_saved!(
+            self,
+            base,
+            after_create,
+            after_create_changes,
+            Point::AfterCreate
+        );
+        before_like!(
+            self,
+            base,
+            before_update,
+            before_update,
+            Point::BeforeUpdate
+        );
+        around_write!(
+            self,
+            base,
+            around_update,
+            around_update_or_skip,
+            Point::AroundUpdate
+        );
+        after_saved!(
+            self,
+            base,
+            after_update,
+            after_update_changes,
+            Point::AfterUpdate
+        );
+        after_saved!(self, base, after_save, after_save_changes, Point::AfterSave);
+        after_row!(self, base, after_touch, after_touch, Point::AfterTouch);
+    }
+
+    /// The destroy callbacks of the base.
+    fn inherit_destroy<B: Model>(&mut self, base: &'static Chain<B>) {
         for i in 0..base.before_destroy.len() {
             let flag = self.flag(Point::BeforeDestroy, base.name_at(Point::BeforeDestroy, i));
             self.before_destroy_by(move |row: &M, by: bool| {
@@ -354,36 +418,46 @@ impl<M: Model> Chain<M> {
                 Ok(convert(begun))
             });
         }
-        after_row!(after_destroy, after_destroy, Point::AfterDestroy);
-        settled!(before_commit, Point::BeforeCommit);
-        settled!(after_commit, Point::AfterCommit);
-        settled!(after_rollback, Point::AfterRollback);
-        self
+        after_row!(
+            self,
+            base,
+            after_destroy,
+            after_destroy,
+            Point::AfterDestroy
+        );
+    }
+
+    /// The commit and rollback callbacks of the base.
+    fn inherit_settled<B: Model>(&mut self, base: &'static Chain<B>) {
+        settled!(self, base, before_commit, Point::BeforeCommit);
+        settled!(self, base, after_commit, Point::AfterCommit);
+        settled!(self, base, after_rollback, Point::AfterRollback);
     }
 }
 
 const fn label(point: Point) -> &'static str {
-    match point {
-        Point::AfterInitialize => "after_initialize",
-        Point::AfterFind => "after_find",
-        Point::BeforeValidation => "before_validation",
-        Point::Validate => "validate",
-        Point::AfterValidation => "after_validation",
-        Point::BeforeSave => "before_save",
-        Point::AroundSave => "around_save",
-        Point::BeforeCreate => "before_create",
-        Point::AroundCreate => "around_create",
-        Point::AfterCreate => "after_create",
-        Point::BeforeUpdate => "before_update",
-        Point::AroundUpdate => "around_update",
-        Point::AfterUpdate => "after_update",
-        Point::AfterSave => "after_save",
-        Point::AfterTouch => "after_touch",
-        Point::BeforeDestroy => "before_destroy",
-        Point::AroundDestroy => "around_destroy",
-        Point::AfterDestroy => "after_destroy",
-        Point::BeforeCommit => "before_commit",
-        Point::AfterCommit => "after_commit",
-        Point::AfterRollback => "after_rollback",
-    }
+    // In the order the variants of `Point` are declared.
+    [
+        "after_initialize",
+        "after_find",
+        "before_validation",
+        "validate",
+        "after_validation",
+        "before_save",
+        "around_save",
+        "before_create",
+        "around_create",
+        "after_create",
+        "before_update",
+        "around_update",
+        "after_update",
+        "after_save",
+        "after_touch",
+        "before_destroy",
+        "around_destroy",
+        "after_destroy",
+        "before_commit",
+        "after_commit",
+        "after_rollback",
+    ][point as usize]
 }

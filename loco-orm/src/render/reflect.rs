@@ -123,6 +123,37 @@ macro_rules! sqlite_columns {
 }
 
 const fn postgres(what: Reflect) -> Option<&'static str> {
+    match what {
+        Reflect::Tables
+        | Reflect::Views
+        | Reflect::Columns
+        | Reflect::OneColumn
+        | Reflect::Extensions
+        | Reflect::Schemas
+        | Reflect::CurrentDatabase
+        | Reflect::Encoding
+        | Reflect::MaxIdentifierLength
+        | Reflect::Enums
+        | Reflect::Versions
+        | Reflect::ViewDefs
+        | Reflect::VirtualTables => postgres_catalog(what),
+        Reflect::Indexes
+        | Reflect::ForeignKeys
+        | Reflect::Checks
+        | Reflect::Uniques
+        | Reflect::Exclusions
+        | Reflect::PrimaryKeys => postgres_constraints(what),
+        Reflect::HasTable
+        | Reflect::ForeignTables
+        | Reflect::HasForeignTable
+        | Reflect::HasView
+        | Reflect::HasTableIn
+        | Reflect::HasIndex
+        | Reflect::HasIndexOn => postgres_lookup(what),
+    }
+}
+
+const fn postgres_catalog(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::Tables => {
             "SELECT c.relname::text, obj_description(c.oid, 'pg_class')::text, \
@@ -171,6 +202,22 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace \
              WHERE t.typtype = 'e' AND n.nspname = current_schema() ORDER BY t.typname"
         }
+        Reflect::Versions => {
+            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
+        }
+        Reflect::VirtualTables => return None,
+        Reflect::ViewDefs => {
+            "SELECT viewname::text, definition, 'v' FROM pg_views WHERE schemaname = current_schema() \
+             UNION ALL \
+             SELECT matviewname::text, definition, 'm' FROM pg_matviews WHERE schemaname = current_schema() \
+             ORDER BY 1"
+        }
+        _ => return None,
+    })
+}
+
+const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
+    Some(match what {
         Reflect::Indexes => {
             "SELECT t.relname::text, i.relname::text, ix.indisunique::int::int8, am.amname::text, \
                     pg_get_expr(ix.indpred, ix.indrelid)::text, \
@@ -266,9 +313,12 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
              ORDER BY t.relname"
         }
-        Reflect::Versions => {
-            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
-        }
+        _ => return None,
+    })
+}
+
+const fn postgres_lookup(what: Reflect) -> Option<&'static str> {
+    Some(match what {
         Reflect::HasTable => {
             "SELECT 1 FROM information_schema.tables \
              WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
@@ -310,17 +360,41 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              AND NOT EXISTS (SELECT 1 FROM generate_series(1, ix.indnkeyatts::int) AS k(n) \
                          WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
         }
-        Reflect::VirtualTables => return None,
-        Reflect::ViewDefs => {
-            "SELECT viewname::text, definition, 'v' FROM pg_views WHERE schemaname = current_schema() \
-             UNION ALL \
-             SELECT matviewname::text, definition, 'm' FROM pg_matviews WHERE schemaname = current_schema() \
-             ORDER BY 1"
-        }
+        _ => return None,
     })
 }
 
 const fn sqlite(what: Reflect) -> Option<&'static str> {
+    match what {
+        Reflect::Tables
+        | Reflect::VirtualTables
+        | Reflect::ForeignTables
+        | Reflect::HasForeignTable
+        | Reflect::ViewDefs
+        | Reflect::Views
+        | Reflect::Columns
+        | Reflect::OneColumn
+        | Reflect::Versions => sqlite_catalog(what),
+        Reflect::Indexes | Reflect::ForeignKeys | Reflect::PrimaryKeys | Reflect::Checks => {
+            sqlite_constraints(what)
+        }
+        Reflect::HasTable
+        | Reflect::HasView
+        | Reflect::HasIndex
+        | Reflect::HasIndexOn
+        | Reflect::HasTableIn
+        | Reflect::Extensions
+        | Reflect::Enums
+        | Reflect::Schemas
+        | Reflect::CurrentDatabase
+        | Reflect::Encoding
+        | Reflect::MaxIdentifierLength
+        | Reflect::Uniques
+        | Reflect::Exclusions => sqlite_lookup(what),
+    }
+}
+
+const fn sqlite_catalog(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::Tables => {
             "SELECT name, NULL, NULL FROM (SELECT type, name, sql FROM sqlite_master \
@@ -347,6 +421,15 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
         Reflect::OneColumn => {
             concat!(sqlite_columns!(), " AND p.name = ?2 ORDER BY m.name, p.cid")
         }
+        Reflect::Versions => {
+            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
+        }
+        _ => return None,
+    })
+}
+
+const fn sqlite_constraints(what: Reflect) -> Option<&'static str> {
+    Some(match what {
         Reflect::Indexes => {
             "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin, x.name, x.\"desc\", \
                     COALESCE((SELECT sql FROM sqlite_master WHERE type = 'index' AND name = l.name), \
@@ -373,17 +456,18 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
             "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
              AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) ORDER BY name"
         }
-        Reflect::Versions => {
-            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
-        }
+        _ => return None,
+    })
+}
+
+const fn sqlite_lookup(what: Reflect) -> Option<&'static str> {
+    Some(match what {
         Reflect::HasTable => {
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 \
              AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
         }
         Reflect::HasView => "SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?1",
-        Reflect::HasIndex => {
-            "SELECT 1 FROM pragma_index_list(?1) WHERE name = ?2 AND origin = 'c'"
-        }
+        Reflect::HasIndex => "SELECT 1 FROM pragma_index_list(?1) WHERE name = ?2 AND origin = 'c'",
         // an index whose keys are all plain columns and read, in order, as the second bind
         Reflect::HasIndexOn => {
             "SELECT 1 FROM pragma_index_list(?1) il WHERE il.origin = 'c' \
@@ -400,6 +484,7 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
         | Reflect::MaxIdentifierLength
         | Reflect::Uniques
         | Reflect::Exclusions => return None,
+        _ => return None,
     })
 }
 

@@ -61,6 +61,103 @@ fn duration(seconds: f64) -> Duration {
     Duration::from_secs_f64(seconds.max(0.0))
 }
 
+/// A count setting where a negative number reads as zero (`min_connections`, `min_threads`); unset is zero.
+fn non_negative<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>, key: &str) -> Result<u32> {
+    Ok(match get(key).flatten() {
+        None => 0,
+        Some(text) => u32::try_from(count(key, text)?.max(0)).unwrap_or(0),
+    })
+}
+
+/// `pool_jitter`: the share of `max_age` a slot's age may be off by, between 0 and 1; 0.2 when unset.
+fn pool_jitter_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<f64> {
+    Ok(match get("pool_jitter").flatten() {
+        None => 0.2,
+        Some(text) => secs("pool_jitter", text)?.clamp(0.0, 1.0),
+    })
+}
+
+/// `keepalive`: 600 s when unset, `false` or zero for none.
+fn keepalive_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<Option<Duration>> {
+    match get("keepalive") {
+        None | Some(None) => Ok(Some(Duration::from_secs(600))),
+        Some(Some("false")) => Ok(None),
+        Some(Some(text)) => positive("keepalive", text),
+    }
+}
+
+/// `idle_timeout`: 300 s when unset, a blank value or zero for none.
+fn idle_timeout_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<Option<Duration>> {
+    match get("idle_timeout") {
+        None => Ok(Some(Duration::from_secs(300))),
+        Some(None) => Ok(None),
+        Some(Some(text)) => positive("idle_timeout", text),
+    }
+}
+
+/// A setting that reads a number of seconds, where zero or less means "off".
+fn positive(key: &str, text: &str) -> Result<Option<Duration>> {
+    let v = secs(key, text)?;
+    Ok((v > 0.0).then(|| duration(v)))
+}
+
+/// `max_connections` (or its legacy name `pool`): `None` is unlimited; the two names set to different values, or
+/// `pool` beside `min_connections`, are Rails' "Ambiguous configuration".
+fn max_connections_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<Option<u32>> {
+    let pool = get("pool");
+    let max = get("max_connections");
+    if let (Some(Some(p)), Some(Some(m))) = (pool, max)
+        && count("pool", p)? != count("max_connections", m)?
+    {
+        return Err(bad(format!(
+            "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Prefer just 'max_connections'."
+        )));
+    }
+    if pool.is_some() && get("min_connections").is_some() {
+        return Err(bad(
+            "Ambiguous configuration: when setting 'min_connections', use 'max_connections' instead of 'pool'.".into(),
+        ));
+    }
+    Ok(match max.or(pool) {
+        None => Some(5),
+        Some(None) => None,
+        Some(Some(text)) => match count("max_connections", text)? {
+            n if n < 0 => None,
+            n => Some(u32::try_from(n).map_err(|_| bad(format!("`{text}` is too large")))?),
+        },
+    })
+}
+
+/// `reaping_frequency`, or Rails' `default_reaping_frequency` when it is not set:
+/// `[20, idle_timeout, max_age, keepalive].compact.min`. `others` are `idle_timeout`, `max_age` and `keepalive`.
+fn reaping_frequency_of<'a>(
+    get: &impl Fn(&str) -> Option<Option<&'a str>>,
+    others: [Option<Duration>; 3],
+) -> Result<Option<Duration>> {
+    let set = match get("reaping_frequency") {
+        None => Some(Duration::from_secs(20)),
+        Some(None) => None,
+        Some(Some(text)) => Some(duration(secs("reaping_frequency", text)?)),
+    };
+    if get("reaping_frequency").is_none() {
+        Ok([set, others[0], others[1], others[2]]
+            .into_iter()
+            .flatten()
+            .min())
+    } else {
+        Ok(set)
+    }
+}
+
+/// `max_threads`: the thread count (`None` when unset or zero) and whether zero turned the pool's threads off.
+fn threads_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<(Option<u32>, bool)> {
+    let Some(text) = get("max_threads").flatten() else {
+        return Ok((None, false));
+    };
+    let n = count("max_threads", text)?;
+    Ok((u32::try_from(n).ok().filter(|n| *n > 0), n == 0))
+}
+
 impl PoolSettings {
     /// Build from a configuration's raw pairs. `pool` is the legacy name of `max_connections`.
     ///
@@ -70,91 +167,23 @@ impl PoolSettings {
     /// `min_connections` (Rails: "Ambiguous configuration").
     pub fn from_pairs(pairs: &[(&str, Option<&str>)]) -> Result<Self> {
         let get = |key: &str| pairs.iter().find(|(k, _)| *k == key).map(|(_, v)| *v);
-        let pool = get("pool");
-        let max = get("max_connections");
-        if let (Some(Some(p)), Some(Some(m))) = (pool, max)
-            && count("pool", p)? != count("max_connections", m)?
-        {
-            return Err(bad(format!(
-                    "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Prefer just 'max_connections'."
-                )));
-        }
-        if pool.is_some() && get("min_connections").is_some() {
-            return Err(bad(
-                "Ambiguous configuration: when setting 'min_connections', use 'max_connections' instead of 'pool'.".into(),
-            ));
-        }
-        let max_connections = match max.or(pool) {
-            None => Some(5),
-            Some(None) => None,
-            Some(Some(text)) => match count("max_connections", text)? {
-                n if n < 0 => None,
-                n => Some(u32::try_from(n).map_err(|_| bad(format!("`{text}` is too large")))?),
-            },
-        };
-        let min_connections = match get("min_connections").flatten() {
-            None => 0,
-            Some(text) => u32::try_from(count("min_connections", text)?.max(0)).unwrap_or(0),
-        };
+        let max_connections = max_connections_of(&get)?;
+        let min_connections = non_negative(&get, "min_connections")?;
         let max_age = match get("max_age").flatten() {
             None => None,
             Some(text) => Some(duration(secs("max_age", text)?)),
         };
-        let keepalive = match get("keepalive") {
-            None | Some(None) => Some(Duration::from_secs(600)),
-            Some(Some("false")) => None,
-            Some(Some(text)) => {
-                let v = secs("keepalive", text)?;
-                (v > 0.0).then(|| duration(v))
-            }
-        };
+        let keepalive = keepalive_of(&get)?;
         let checkout_timeout = match get("checkout_timeout").flatten() {
             None => Duration::from_secs(5),
             Some(text) => duration(secs("checkout_timeout", text)?),
         };
-        let reaping_frequency = match get("reaping_frequency") {
-            None => Some(Duration::from_secs(20)),
-            Some(None) => None,
-            Some(Some(text)) => Some(duration(secs("reaping_frequency", text)?)),
-        };
-        let idle_timeout = match get("idle_timeout") {
-            None => Some(Duration::from_secs(300)),
-            Some(None) => None,
-            Some(Some(text)) => {
-                let v = secs("idle_timeout", text)?;
-                (v > 0.0).then(|| duration(v))
-            }
-        };
-        // Rails `default_reaping_frequency`: `[20, idle_timeout, max_age, keepalive].compact.min`.
-        let reaping_frequency = if get("reaping_frequency").is_none() {
-            [reaping_frequency, idle_timeout, max_age, keepalive]
-                .into_iter()
-                .flatten()
-                .min()
-        } else {
-            reaping_frequency
-        };
-        let threads = match get("max_threads").flatten() {
-            None => None,
-            Some(text) => u32::try_from(count("max_threads", text)?)
-                .ok()
-                .filter(|n| *n > 0),
-        };
-        let threads_disabled = matches!(
-            get("max_threads")
-                .flatten()
-                .map(|t| count("max_threads", t)),
-            Some(Ok(0))
-        );
-        let min_threads = match get("min_threads").flatten() {
-            None => 0,
-            Some(text) => u32::try_from(count("min_threads", text)?.max(0)).unwrap_or(0),
-        };
+        let idle_timeout = idle_timeout_of(&get)?;
+        let reaping_frequency = reaping_frequency_of(&get, [idle_timeout, max_age, keepalive])?;
+        let (threads, threads_disabled) = threads_of(&get)?;
+        let min_threads = non_negative(&get, "min_threads")?;
         let preconnect = matches!(get("preconnect").flatten(), Some("true" | "1"));
-        let pool_jitter = match get("pool_jitter").flatten() {
-            None => 0.2,
-            Some(text) => secs("pool_jitter", text)?.clamp(0.0, 1.0),
-        };
+        let pool_jitter = pool_jitter_of(&get)?;
         Ok(Self {
             preconnect,
             pool_jitter,

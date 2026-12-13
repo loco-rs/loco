@@ -188,6 +188,34 @@ PYEOF
   [ -n "$ONLY" ] && echo "only: $(echo $PLAN)"
 fi
 
+# cargo_test ARGS...: `cargo test ARGS...`, or `cargo nextest run` when cargo-nextest is installed and the run is a plain one
+# (no doctests, no libtest argument but --test-threads=N, no ORACLE_REPORT: the conformance harness writes its report per process).
+# nextest's libtest-json output is turned back into libtest text by nextest_libtest.py, so the report files keep their format.
+# ORM_NEXTEST=0 forces `cargo test`.
+cargo_test() {
+  local plain=1 a seen_sep=0 args=() threads=()
+  command -v cargo-nextest >/dev/null 2>&1 || plain=0
+  [ "${ORM_NEXTEST:-1}" != 0 ] || plain=0
+  [ -z "${ORACLE_REPORT:-}" ] || plain=0
+  for a in "$@"; do
+    if [ $seen_sep -eq 1 ]; then
+      case "$a" in --test-threads=*) threads=(--test-threads "${a#--test-threads=}") ;; *) plain=0 ;; esac
+    else
+      case "$a" in
+        --) seen_sep=1 ;;
+        --doc) plain=0 ;;
+        --all-targets) ;;
+        *) args+=("$a") ;;
+      esac
+    fi
+  done
+  if [ $plain -eq 0 ]; then "$CARGO" test "$@"; return; fi
+  NEXTEST_EXPERIMENTAL_LIBTEST_JSON=1 "$CARGO" nextest run "${args[@]}" ${threads[@]+"${threads[@]}"} --message-format libtest-json 2>&1 \
+    | $PY "$HERE/nextest_libtest.py"
+  local rc=("${PIPESTATUS[@]}")
+  [ "${rc[0]}" -eq 0 ] && [ "${rc[1]}" -eq 0 ]
+}
+
 # run_pkg PKG OUT ALLSEL [CARGO FLAGS...] [-- LIBTEST ARGS...]: `cargo test -p PKG` into OUT. Unfiltered
 # it uses ALLSEL (e.g. --all-targets); under --shard/--only only the planned binaries of PKG.
 run_pkg() {
@@ -197,7 +225,7 @@ run_pkg() {
   if [ "${1:-}" = -- ]; then ltsep=(--); shift; lt=("$@"); fi
   local rc=0
   if [ $FILTER -eq 0 ]; then
-    "$CARGO" test -p "$pkg" ${allsel:+"$allsel"} ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >"$out" 2>&1 || rc=1
+    cargo_test -p "$pkg" ${allsel:+"$allsel"} ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >"$out" 2>&1 || rc=1
     return $rc
   fi
   local sel=() doc=0 u b
@@ -212,7 +240,7 @@ run_pkg() {
   [ ${#sel[@]} -eq 0 ] && [ $doc -eq 0 ] && return 0  # nothing of this crate in this slice
   : >"$out"
   if [ ${#sel[@]} -gt 0 ]; then
-    "$CARGO" test -p "$pkg" "${sel[@]}" ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
+    cargo_test -p "$pkg" "${sel[@]}" ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
   fi
   if [ $doc -eq 1 ] && [ "${PREBUILD:-0}" -eq 0 ]; then
     "$CARGO" test -p "$pkg" --doc ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1

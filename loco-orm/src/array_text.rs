@@ -99,6 +99,44 @@ impl ArrayText {
         Ok(out)
     }
 
+    /// A double-quoted element, with `\\` escapes; `at` starts on the opening quote and ends after the closing one.
+    fn parse_quoted(chars: &[char], at: &mut usize, bad: &dyn Fn(&str) -> Error) -> Result<String> {
+        *at += 1;
+        let mut s = String::new();
+        loop {
+            match chars.get(*at) {
+                Some('\\') => {
+                    *at += 1;
+                    s.push(*chars.get(*at).ok_or_else(|| bad("unfinished escape"))?);
+                }
+                Some('"') => break,
+                Some(c) => s.push(*c),
+                None => return Err(bad("unterminated quote")),
+            }
+            *at += 1;
+        }
+        *at += 1;
+        Ok(s)
+    }
+
+    /// An unquoted element, up to the delimiter or `}`; a bare `NULL` is no value.
+    fn parse_bare(&self, chars: &[char], at: &mut usize) -> ArrayValue {
+        let start = *at;
+        while let Some(c) = chars.get(*at) {
+            if *c == self.delimiter || *c == '}' {
+                break;
+            }
+            *at += 1;
+        }
+        let s: String = chars[start..*at].iter().collect();
+        let s = s.trim().to_owned();
+        if s.eq_ignore_ascii_case("null") {
+            ArrayValue::Null
+        } else {
+            ArrayValue::Text(s)
+        }
+    }
+
     fn parse(&self, chars: &[char], at: &mut usize) -> Result<Vec<ArrayValue>> {
         let bad = |m: &str| Error::Configuration(format!("malformed array literal: {m}"));
         if chars.get(*at) != Some(&'{') {
@@ -113,40 +151,8 @@ impl ArrayText {
         loop {
             match chars.get(*at) {
                 Some('{') => items.push(ArrayValue::Array(self.parse(chars, at)?)),
-                Some('"') => {
-                    *at += 1;
-                    let mut s = String::new();
-                    loop {
-                        match chars.get(*at) {
-                            Some('\\') => {
-                                *at += 1;
-                                s.push(*chars.get(*at).ok_or_else(|| bad("unfinished escape"))?);
-                            }
-                            Some('"') => break,
-                            Some(c) => s.push(*c),
-                            None => return Err(bad("unterminated quote")),
-                        }
-                        *at += 1;
-                    }
-                    *at += 1;
-                    items.push(ArrayValue::Text(s));
-                }
-                Some(_) => {
-                    let start = *at;
-                    while let Some(c) = chars.get(*at) {
-                        if *c == self.delimiter || *c == '}' {
-                            break;
-                        }
-                        *at += 1;
-                    }
-                    let s: String = chars[start..*at].iter().collect();
-                    let s = s.trim().to_owned();
-                    items.push(if s.eq_ignore_ascii_case("null") {
-                        ArrayValue::Null
-                    } else {
-                        ArrayValue::Text(s)
-                    });
-                }
+                Some('"') => items.push(ArrayValue::Text(Self::parse_quoted(chars, at, &bad)?)),
+                Some(_) => items.push(self.parse_bare(chars, at)),
                 None => return Err(bad("unterminated array")),
             }
             match chars.get(*at) {

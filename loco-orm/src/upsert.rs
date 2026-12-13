@@ -464,19 +464,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     ) -> ConflictAst {
         let mut copy: Vec<&'static str> = self.copy.clone();
         if self.all {
-            for column in columns {
-                let info = M::COLUMNS.iter().find(|c| c.name == *column);
-                let keep = !self.target.contains(column)
-                    && !info.is_some_and(|c| c.primary_key || c.readonly)
-                    // A `created_at` the caller gave is a key like any other (Rails `updatable_columns` is
-                    // `keys - readonly - unique_by`); the one Loco stamps itself is not (D2005).
-                    && (!M::CREATED_AT.contains(column) || explicit_stamps.contains(column))
-                    && (!M::UPDATED_AT.contains(column) || explicit_stamps.contains(column))
-                    && !copy.contains(column);
-                if keep {
-                    copy.push(column);
-                }
-            }
+            self.copy_all(columns, explicit_stamps, &mut copy);
         }
         let mut sets: Vec<(&'static str, Node)> = copy
             .iter()
@@ -488,40 +476,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             // `ignore`, or nothing is left to write once the target and the key are set aside.
             ConflictAction::Nothing
         } else {
-            // Each update timestamp (`updated_at`, `updated_on`) moves only when a value
-            // the conflict writes changes; a value the row gave is kept as given.
-            let written = sets.clone();
-            // A custom update (`.set`, Rails' `on_duplicate: Arel.sql(..)`) is written as given and
-            // touches no timestamp (`postgresql_adapter.rb:672-675`, `sqlite3_adapter.rb:488`).
-            let stamps: &[&str] =
-                if self.record.unwrap_or(M::RECORD_TIMESTAMPS) && self.sets.is_empty() {
-                    M::UPDATED_AT
-                } else {
-                    &[]
-                };
-            for stamp in stamps.iter().copied() {
-                if sets.iter().any(|(name, _)| *name == stamp) {
-                    continue;
-                }
-                let unchanged = written
-                    .iter()
-                    .map(|(name, value)| Node::Distinct {
-                        left: Box::new(Node::column(M::TABLE, name)),
-                        right: Box::new(value.clone()),
-                        negated: true,
-                    })
-                    .reduce(|a, b| a.binary(BinOp::And, b));
-                if let Some(unchanged) = unchanged {
-                    sets.push((
-                        stamp,
-                        Node::Case {
-                            operand: None,
-                            arms: vec![(unchanged, Node::column(M::TABLE, stamp))],
-                            otherwise: Some(Box::new(Node::Bind(stamp_bind::<M>(stamp, now)))),
-                        },
-                    ));
-                }
-            }
+            self.push_update_stamps(&mut sets, now);
             ConflictAction::Update {
                 sets,
                 filter: self.filter.clone(),
@@ -532,6 +487,68 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             target_exprs: self.target_exprs.clone(),
             target_where: self.target_where.clone(),
             action,
+        }
+    }
+
+    /// The columns `all` adds to `copy` for [`Self::conflict`]: every inserted column but the
+    /// target, the key, read-only columns and the timestamps Loco stamps itself.
+    fn copy_all(
+        &self,
+        columns: &[&'static str],
+        explicit_stamps: &[&'static str],
+        copy: &mut Vec<&'static str>,
+    ) {
+        for column in columns {
+            let info = M::COLUMNS.iter().find(|c| c.name == *column);
+            let keep = !self.target.contains(column)
+                && !info.is_some_and(|c| c.primary_key || c.readonly)
+                // A `created_at` the caller gave is a key like any other (Rails `updatable_columns` is
+                // `keys - readonly - unique_by`); the one Loco stamps itself is not (D2005).
+                && (!M::CREATED_AT.contains(column) || explicit_stamps.contains(column))
+                && (!M::UPDATED_AT.contains(column) || explicit_stamps.contains(column))
+                && !copy.contains(column);
+            if keep {
+                copy.push(column);
+            }
+        }
+    }
+
+    /// The update timestamps of [`Self::conflict`]'s update: each set to now when a written value
+    /// changes, else kept.
+    fn push_update_stamps(&self, sets: &mut Vec<(&'static str, Node)>, now: Timestamp) {
+        // Each update timestamp (`updated_at`, `updated_on`) moves only when a value
+        // the conflict writes changes; a value the row gave is kept as given.
+        let written = sets.clone();
+        // A custom update (`.set`, Rails' `on_duplicate: Arel.sql(..)`) is written as given and
+        // touches no timestamp (`postgresql_adapter.rb:672-675`, `sqlite3_adapter.rb:488`).
+        let stamps: &[&str] = if self.record.unwrap_or(M::RECORD_TIMESTAMPS) && self.sets.is_empty()
+        {
+            M::UPDATED_AT
+        } else {
+            &[]
+        };
+        for stamp in stamps.iter().copied() {
+            if sets.iter().any(|(name, _)| *name == stamp) {
+                continue;
+            }
+            let unchanged = written
+                .iter()
+                .map(|(name, value)| Node::Distinct {
+                    left: Box::new(Node::column(M::TABLE, name)),
+                    right: Box::new(value.clone()),
+                    negated: true,
+                })
+                .reduce(|a, b| a.binary(BinOp::And, b));
+            if let Some(unchanged) = unchanged {
+                sets.push((
+                    stamp,
+                    Node::Case {
+                        operand: None,
+                        arms: vec![(unchanged, Node::column(M::TABLE, stamp))],
+                        otherwise: Some(Box::new(Node::Bind(stamp_bind::<M>(stamp, now)))),
+                    },
+                ));
+            }
         }
     }
 

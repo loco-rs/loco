@@ -1544,7 +1544,8 @@ impl<M: Keyed> Hash for ByKey<M> {
     }
 }
 
-/// A model with a primary key: the key type and its accessors.
+/// A model that has a primary key (Rails `primary_key`): `Key` is the type of that key (an `Id<Self>`
+/// unless the model says otherwise), and `key()` reads it from a record.
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;

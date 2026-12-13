@@ -43,15 +43,29 @@ fn node(n: &Node) -> bool {
         | Node::Aliased(a, _)
         | Node::Cast(a, _)
         | Node::Collate(a, _) => node(a),
+        Node::StartsWith { expr, .. }
+        | Node::EndsWith { expr, .. }
+        | Node::Contains { expr, .. } => node(expr),
+        _ => predicate(n),
+    }
+}
+
+/// [`node`] for the predicate nodes.
+fn predicate(n: &Node) -> bool {
+    match n {
         Node::In { expr, list, .. } => node(expr) && nodes(list),
         Node::Between { expr, low, high } => node(expr) && node(low) && node(high),
         Node::Like { expr, pattern, .. } | Node::Regexp { expr, pattern, .. } => {
             node(expr) && node(pattern)
         }
-        Node::StartsWith { expr, .. }
-        | Node::EndsWith { expr, .. }
-        | Node::Contains { expr, .. } => node(expr),
         Node::Distinct { left, right, .. } => node(left) && node(right),
+        _ => compound(n),
+    }
+}
+
+/// [`node`] for `CASE`, windows, subqueries and lists; any other node is safe.
+fn compound(n: &Node) -> bool {
+    match n {
         Node::Case {
             operand,
             arms,

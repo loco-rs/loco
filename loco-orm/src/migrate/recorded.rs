@@ -77,6 +77,44 @@ pub enum ColumnType {
 impl ColumnType {
     fn of(ty: &ColType) -> Self {
         match ty {
+            ColType::Boolean
+            | ColType::SmallInt
+            | ColType::Integer
+            | ColType::BigInt
+            | ColType::JoinKey
+            | ColType::Float
+            | ColType::Real
+            | ColType::Double
+            | ColType::Decimal(_) => Self::of_number(ty),
+            ColType::String(_)
+            | ColType::Char(_)
+            | ColType::Text
+            | ColType::Binary
+            | ColType::Date
+            | ColType::Time
+            | ColType::Timestamp
+            | ColType::DateTime
+            | ColType::Uuid
+            | ColType::Xml
+            | ColType::Json
+            | ColType::Jsonb => Self::of_text(ty),
+            ColType::EnumText(v) => Self::EnumText(v.clone()),
+            ColType::EnumInt(v) => Self::EnumInt(v.clone()),
+            ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
+            ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
+            ColType::Pg(kind) => Self::Pg(kind.cast()),
+            ColType::Bits { varying, length } => Self::Bits {
+                varying: *varying,
+                length: *length,
+            },
+            // Only a live-reflected SQLite table has one; no migration records it.
+            ColType::Raw(_) => Self::Text,
+        }
+    }
+
+    /// `of` for the boolean and numeric types.
+    fn of_number(ty: &ColType) -> Self {
+        match ty {
             ColType::Boolean => Self::Boolean,
             ColType::SmallInt => Self::SmallInteger,
             ColType::Integer => Self::Integer,
@@ -85,6 +123,14 @@ impl ColumnType {
             ColType::Real => Self::Real,
             ColType::Double => Self::Double,
             ColType::Decimal(p) => Self::Decimal(*p),
+            // reason: `of` routes only the types above here.
+            _ => Self::Text,
+        }
+    }
+
+    /// `of` for the string, binary, time and document types.
+    fn of_text(ty: &ColType) -> Self {
+        match ty {
             ColType::String(n) => Self::Varchar(*n),
             ColType::Char(n) => Self::Char(*n),
             ColType::Text => Self::Text,
@@ -97,17 +143,8 @@ impl ColumnType {
             ColType::Xml => Self::Xml,
             ColType::Json => Self::Json,
             ColType::Jsonb => Self::Jsonb,
-            ColType::EnumText(v) => Self::EnumText(v.clone()),
-            ColType::EnumInt(v) => Self::EnumInt(v.clone()),
-            ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
-            ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
-            ColType::Pg(kind) => Self::Pg(kind.cast()),
-            ColType::Bits { varying, length } => Self::Bits {
-                varying: *varying,
-                length: *length,
-            },
-            // Only a live-reflected SQLite table has one; no migration records it.
-            ColType::Raw(_) => Self::Text,
+            // reason: `of` routes only the types above here.
+            _ => Self::Text,
         }
     }
 }
@@ -838,34 +875,121 @@ impl RecordedOp {
     #[must_use]
     pub fn verb(&self) -> &'static str {
         match self {
+            Self::CreateTable(_)
+            | Self::DropTable { .. }
+            | Self::CreateTableAs { .. }
+            | Self::RenameTable { .. }
+            | Self::CreateJoinTable(_)
+            | Self::DropJoinTable(_)
+            | Self::ChangeTable { .. }
+            | Self::ChangeTableComment { .. }
+            | Self::CreateVirtualTable { .. }
+            | Self::DropVirtualTable { .. }
+            | Self::CreateView { .. }
+            | Self::DropView { .. } => self.verb_table(),
+            Self::AddColumn { .. }
+            | Self::RemoveColumn { .. }
+            | Self::RenameColumn { .. }
+            | Self::ChangeColumn { .. }
+            | Self::ChangeNull { .. }
+            | Self::ChangeDefault { .. }
+            | Self::AddReference(_)
+            | Self::RemoveReference(_)
+            | Self::AddTimestamps(_)
+            | Self::RemoveTimestamps(_)
+            | Self::AddMorph(_)
+            | Self::RemoveMorph(_)
+            | Self::ChangeColumnComment { .. } => self.verb_column(),
+            Self::RenameIndex { .. }
+            | Self::AddIndex(_)
+            | Self::RemoveIndex(_)
+            | Self::AddForeignKey(_)
+            | Self::RemoveForeignKey(_)
+            | Self::ValidateForeignKey(_)
+            | Self::ValidateConstraint { .. }
+            | Self::AddUniqueConstraint(_)
+            | Self::RemoveUniqueConstraint(_)
+            | Self::AddExclusionConstraint(_)
+            | Self::RemoveExclusionConstraint(_)
+            | Self::AddCheck { .. }
+            | Self::RemoveCheck { .. }
+            | Self::ValidateCheck { .. } => self.verb_constraint(),
+            Self::CreateEnum { .. }
+            | Self::DropEnum { .. }
+            | Self::CreateType { .. }
+            | Self::DropType { .. }
+            | Self::CreateRangeType { .. }
+            | Self::DropRangeType { .. }
+            | Self::CreateDomain { .. }
+            | Self::DropDomain { .. }
+            | Self::AddEnumValue { .. }
+            | Self::RenameEnum { .. }
+            | Self::RenameEnumValue { .. } => self.verb_type(),
+            Self::EnableExtension { .. }
+            | Self::DisableExtension { .. }
+            | Self::CreateSchema { .. }
+            | Self::DropSchema { .. }
+            | Self::RenameSchema { .. } => self.verb_schema(),
+            Self::Execute { .. } => "execute",
+            Self::Data { .. } => "run",
+            Self::Irreversible(op) => op.verb(),
+            Self::UpOnly => "change",
+            Self::Reversible { .. } => "reversible",
+            Self::UpOnlyBlock(_) => "up_only",
+        }
+    }
+
+    /// `verb` for the operations on whole tables and views.
+    const fn verb_table(&self) -> &'static str {
+        match self {
             Self::CreateTable(_) => "create_table",
             Self::DropTable { .. } => "drop_table",
             Self::CreateTableAs { .. } => "create_table",
             Self::RenameTable { .. } => "rename_table",
+            Self::CreateJoinTable(_) => "create_join_table",
+            Self::DropJoinTable(_) => "drop_join_table",
+            Self::ChangeTable { .. } => "change_table",
+            Self::ChangeTableComment { .. } => "change_table_comment",
+            Self::CreateVirtualTable { .. } => "create_virtual_table",
+            Self::DropVirtualTable { .. } => "drop_virtual_table",
+            Self::CreateView { .. } => "create_view",
+            Self::DropView { .. } => "drop_view",
+            // reason: `verb` routes only the variants above here.
+            _ => "",
+        }
+    }
+
+    /// `verb` for the operations on columns and the column sets Rails adds together.
+    const fn verb_column(&self) -> &'static str {
+        match self {
             Self::AddColumn { .. } => "add_column",
             Self::RemoveColumn { .. } => "remove_column",
             Self::RenameColumn { .. } => "rename_column",
-            Self::RenameIndex { .. } => "rename_index",
             Self::ChangeColumn { .. } => "change_column",
             Self::ChangeNull { .. } => "change_null",
             Self::ChangeDefault { .. } => "change_default",
+            Self::AddReference(_) => "add_reference",
+            Self::RemoveReference(_) => "remove_reference",
+            Self::AddTimestamps(_) => "add_timestamps",
+            Self::RemoveTimestamps(_) => "remove_timestamps",
+            Self::AddMorph(_) => "add_morph",
+            Self::RemoveMorph(_) => "remove_morph",
+            Self::ChangeColumnComment { .. } => "change_column_comment",
+            // reason: `verb` routes only the variants above here.
+            _ => "",
+        }
+    }
+
+    /// `verb` for the operations on indexes, foreign keys and constraints.
+    const fn verb_constraint(&self) -> &'static str {
+        match self {
+            Self::RenameIndex { .. } => "rename_index",
             Self::AddIndex(_) => "add_index",
             Self::RemoveIndex(_) => "remove_index",
             Self::AddForeignKey(_) => "add_foreign_key",
             Self::RemoveForeignKey(_) => "remove_foreign_key",
             Self::ValidateForeignKey(_) => "validate_foreign_key",
             Self::ValidateConstraint { .. } => "validate_constraint",
-            Self::AddReference(_) => "add_reference",
-            Self::RemoveReference(_) => "remove_reference",
-            Self::CreateJoinTable(_) => "create_join_table",
-            Self::DropJoinTable(_) => "drop_join_table",
-            Self::AddTimestamps(_) => "add_timestamps",
-            Self::RemoveTimestamps(_) => "remove_timestamps",
-            Self::AddMorph(_) => "add_morph",
-            Self::RemoveMorph(_) => "remove_morph",
-            Self::ChangeTable { .. } => "change_table",
-            Self::ChangeTableComment { .. } => "change_table_comment",
-            Self::ChangeColumnComment { .. } => "change_column_comment",
             Self::AddUniqueConstraint(_) => "add_unique_constraint",
             Self::RemoveUniqueConstraint(_) => "remove_unique_constraint",
             Self::AddExclusionConstraint(_) => "add_exclusion_constraint",
@@ -873,6 +997,14 @@ impl RecordedOp {
             Self::AddCheck { .. } => "add_check",
             Self::RemoveCheck { .. } => "remove_check",
             Self::ValidateCheck { .. } => "validate_check",
+            // reason: `verb` routes only the variants above here.
+            _ => "",
+        }
+    }
+
+    /// `verb` for the operations on enum, composite, range and domain types.
+    const fn verb_type(&self) -> &'static str {
+        match self {
             Self::CreateEnum { .. } => "create_enum",
             Self::DropEnum { .. } => "drop_enum",
             Self::CreateType { .. } => "create_type",
@@ -882,23 +1014,23 @@ impl RecordedOp {
             Self::CreateDomain { .. } => "create_domain",
             Self::DropDomain { .. } => "drop_domain",
             Self::AddEnumValue { .. } => "add_enum_value",
+            Self::RenameEnum { .. } => "rename_enum",
+            Self::RenameEnumValue { .. } => "rename_enum_value",
+            // reason: `verb` routes only the variants above here.
+            _ => "",
+        }
+    }
+
+    /// `verb` for the operations on extensions and schemas.
+    const fn verb_schema(&self) -> &'static str {
+        match self {
             Self::EnableExtension { .. } => "enable_extension",
             Self::DisableExtension { .. } => "disable_extension",
             Self::CreateSchema { .. } => "create_schema",
             Self::DropSchema { .. } => "drop_schema",
             Self::RenameSchema { .. } => "rename_schema",
-            Self::CreateVirtualTable { .. } => "create_virtual_table",
-            Self::DropVirtualTable { .. } => "drop_virtual_table",
-            Self::RenameEnum { .. } => "rename_enum",
-            Self::RenameEnumValue { .. } => "rename_enum_value",
-            Self::CreateView { .. } => "create_view",
-            Self::DropView { .. } => "drop_view",
-            Self::Execute { .. } => "execute",
-            Self::Data { .. } => "run",
-            Self::Irreversible(op) => op.verb(),
-            Self::UpOnly => "change",
-            Self::Reversible { .. } => "reversible",
-            Self::UpOnlyBlock(_) => "up_only",
+            // reason: `verb` routes only the variants above here.
+            _ => "",
         }
     }
 

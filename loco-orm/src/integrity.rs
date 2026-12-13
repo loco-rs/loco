@@ -26,10 +26,23 @@ where
     F: AsyncFnOnce() -> core::result::Result<T, Er>,
     Er: From<Error> + AsDbError,
 {
-    let dialect = db.dialect();
-    let mut tables = Vec::new();
-    let mut switched = true;
-    match dialect {
+    let (tables, switched) = switch_off(db).await?;
+    let outcome = f().await;
+    switch_on(db, &tables).await?;
+    // Rails warns whenever the block raises `InvalidForeignKey`, whether or not the switch
+    // worked, and names why it did not (`cause:`), then re-raises.
+    if let Err(e) = &outcome
+        && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_)))
+    {
+        warn_not_disabled(switched);
+    }
+    outcome
+}
+
+/// Turn foreign-key enforcement off. The tables whose triggers were disabled (PostgreSQL) and
+/// whether the switch worked (it does not without a superuser).
+async fn switch_off<E: Primary>(db: &E) -> Result<(Vec<String>, bool)> {
+    match db.dialect() {
         Dialect::Postgres => {
             let superuser = raw::query::<(i64,)>(
                 "SELECT CASE WHEN rolsuper THEN 1 ELSE 0 END::bigint \
@@ -38,25 +51,29 @@ where
             .first(db)
             .await?
             .is_some_and(|(n,)| n == 1);
-            if superuser {
-                tables = db.schema().tables().await?;
-                for table in &tables {
-                    raw::execute(&format!("ALTER TABLE {} DISABLE TRIGGER ALL", quote(table)))
-                        .run(db)
-                        .await?;
-                }
-            } else {
-                switched = false;
+            if !superuser {
+                return Ok((Vec::new(), false));
             }
+            let tables = db.schema().tables().await?;
+            for table in &tables {
+                raw::execute(&format!("ALTER TABLE {} DISABLE TRIGGER ALL", quote(table)))
+                    .run(db)
+                    .await?;
+            }
+            Ok((tables, true))
         }
         Dialect::Sqlite => {
             raw::execute("PRAGMA foreign_keys = OFF").run(db).await?;
+            Ok((Vec::new(), true))
         }
     }
-    let outcome = f().await;
-    match dialect {
+}
+
+/// Turn foreign-key enforcement back on for what [`switch_off`] switched.
+async fn switch_on<E: Primary>(db: &E, tables: &[String]) -> Result<()> {
+    match db.dialect() {
         Dialect::Postgres => {
-            for table in &tables {
+            for table in tables {
                 raw::execute(&format!("ALTER TABLE {} ENABLE TRIGGER ALL", quote(table)))
                     .run(db)
                     .await?;
@@ -66,24 +83,22 @@ where
             raw::execute("PRAGMA foreign_keys = ON").run(db).await?;
         }
     }
-    // Rails warns whenever the block raises `InvalidForeignKey`, whether or not the switch
-    // worked, and names why it did not (`cause:`), then re-raises.
-    if let Err(e) = &outcome
-        && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_)))
-    {
-        let cause = if switched {
-            ""
-        } else {
-            "PG::InsufficientPrivilege: ERROR: permission denied: the role is not a superuser"
-        };
-        tracing::warn!(
-            "WARNING: Rails was not able to disable referential integrity.\n\n\
-             This is most likely caused due to missing permissions.\n\
-             Rails needs superuser privileges to disable referential integrity.\n\n    \
-             cause: {cause}\n"
-        );
-    }
-    outcome
+    Ok(())
+}
+
+/// Rails' warning when a block raised a foreign-key error with the switch off or unavailable.
+fn warn_not_disabled(switched: bool) {
+    let cause = if switched {
+        ""
+    } else {
+        "PG::InsufficientPrivilege: ERROR: permission denied: the role is not a superuser"
+    };
+    tracing::warn!(
+        "WARNING: Rails was not able to disable referential integrity.\n\n\
+         This is most likely caused due to missing permissions.\n\
+         Rails needs superuser privileges to disable referential integrity.\n\n    \
+         cause: {cause}\n"
+    );
 }
 
 /// [`disable_referential_integrity`] on one connection taken from `db`: the block gets that
