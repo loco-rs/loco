@@ -518,10 +518,10 @@ macro_rules! collection_cache_api {
     };
 }
 
-impl<M: Model, S, L> Query<M, S, L> {
+impl<M: Model, S: Sync, L: Sync> Query<M, S, L> {
     collection_cache_api!();
 }
 
-impl<M: Model, T> Select<M, T> {
+impl<M: Model, T: Sync> Select<M, T> {
     collection_cache_api!();
 }

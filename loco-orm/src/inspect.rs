@@ -402,7 +402,10 @@ pub fn pretty_at<M: Model>(
     indent: usize,
 ) -> String {
     let head = format!("#<{}:0x{address:016x}", M::NAME);
-    let flat: String = lines.iter().map(|(n, v)| format!(" {n}: {v},")).collect();
+    let flat = lines.iter().fold(String::new(), |mut flat, (n, v)| {
+        let _ = std::fmt::Write::write_fmt(&mut flat, format_args!(" {n}: {v},"));
+        flat
+    });
     let flat = format!("{head}{}>", flat.strip_suffix(',').unwrap_or(&flat));
     if indent + flat.chars().count() <= WIDTH {
         return flat;
@@ -445,7 +448,7 @@ pub fn take_for_inspect(limit: Option<u64>) -> u64 {
 #[must_use]
 pub fn relation_text(mut entries: Vec<String>) -> String {
     if entries.len() == 11 {
-        entries[10] = "...".to_owned();
+        "...".clone_into(&mut entries[10]);
     }
     format!("#<ActiveRecord::Relation [{}]>", entries.join(", "))
 }

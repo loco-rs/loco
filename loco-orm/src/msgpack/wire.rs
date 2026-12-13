@@ -8,6 +8,8 @@
 //!
 //! A record is rebuilt from its named column values, so the model needs `#[model(wire)]`.
 
+use std::fmt::Write as _;
+
 use crate::error::{Error, Result};
 use crate::model::Model;
 use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
@@ -215,9 +217,10 @@ impl RailsYaml {
             .map(|(column, bind)| Ok((column.name, cell_of(bind)?)))
             .collect::<Result<Vec<_>>>()?;
         for (name, cell) in cells {
-            out.push_str(&format!(
-                "- !ruby/object:ActiveModel::Attribute::FromDatabase\n  name: {name}\n"
-            ));
+            let _ = writeln!(
+                out,
+                "- !ruby/object:ActiveModel::Attribute::FromDatabase\n  name: {name}"
+            );
             let value = match cell {
                 Cell::Nil => None,
                 Cell::Bool(b) => Some(i64::from(b).to_string()),
@@ -227,13 +230,14 @@ impl RailsYaml {
                 Cell::Bytes(b) => Some(yaml_scalar(&String::from_utf8_lossy(&b))),
             };
             if let Some(value) = value {
-                out.push_str(&format!("  value_before_type_cast: {value}\n"));
+                let _ = writeln!(out, "  value_before_type_cast: {value}");
             }
         }
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             "new_record: {new_record}\nactive_record_yaml_version: {}\n",
             Self::VERSION
-        ));
+        );
         Ok(out)
     }
 
@@ -243,7 +247,7 @@ impl RailsYaml {
     /// `Error::Configuration` (Rails' `RuntimeError`) with the message `Active Record doesn't know how to load YAML with this format.` for a
     /// document of another version.
     pub fn load<M: Model>(text: &str) -> Result<M> {
-        record_of::<M>(&Self::pairs::<M>(text)?)
+        record_of::<M>(&Self::pairs(text)?)
     }
 
     /// The column values (in column order) a document holds, for a record that is not saved and so is not a model value.
@@ -251,7 +255,7 @@ impl RailsYaml {
     /// # Errors
     /// As [`load`](Self::load).
     pub fn load_binds<M: Model>(text: &str) -> Result<Vec<Bind>> {
-        let pairs = Self::pairs::<M>(text)?;
+        let pairs = Self::pairs(text)?;
         M::COLUMNS
             .iter()
             .map(|column| {
@@ -264,7 +268,7 @@ impl RailsYaml {
             .collect()
     }
 
-    fn pairs<M: Model>(text: &str) -> Result<Vec<(String, Cell)>> {
+    fn pairs(text: &str) -> Result<Vec<(String, Cell)>> {
         let refuse = || {
             Error::Configuration(
                 "Active Record doesn't know how to load YAML with this format.".to_owned(),
