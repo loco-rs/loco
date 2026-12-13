@@ -161,7 +161,12 @@ impl ParamText for Option<String> {
 /// Rails' `ActiveSupport::Inflector.transliterate` for the Latin letters: other non-ASCII
 /// characters become `?`.
 fn transliterate(c: char) -> &'static str {
-    match c {
+    upper_latin(c).or_else(|| lower_latin(c)).unwrap_or("?")
+}
+
+/// The ASCII form of a capital Latin letter with a diacritic.
+fn upper_latin(c: char) -> Option<&'static str> {
+    Some(match c {
         'À'..='Å' => "A",
         'Æ' => "AE",
         'Ç' => "C",
@@ -172,6 +177,13 @@ fn transliterate(c: char) -> &'static str {
         'Ò'..='Ö' | 'Ø' => "O",
         'Ù'..='Ü' => "U",
         'Ý' => "Y",
+        _ => return None,
+    })
+}
+
+/// The ASCII form of a small Latin letter with a diacritic (and `ß`).
+fn lower_latin(c: char) -> Option<&'static str> {
+    Some(match c {
         'ß' => "ss",
         'à'..='å' => "a",
         'æ' => "ae",
@@ -182,8 +194,8 @@ fn transliterate(c: char) -> &'static str {
         'ò'..='ö' | 'ø' => "o",
         'ù'..='ü' => "u",
         'ý' | 'ÿ' => "y",
-        _ => "?",
-    }
+        _ => return None,
+    })
 }
 
 /// Rails `String#parameterize`: lower case, anything outside `a-z 0-9 - _` becomes one `-`,
@@ -385,18 +397,9 @@ fn default_stamp<M: Model>() -> Result<(&'static str, LogicalType)> {
     Ok((name, logical))
 }
 
-/// One statement: `COUNT(*)` and `MAX(timestamp)` of the rows the query selects (a derived
-/// table when the query has a limit, an offset, `DISTINCT` or a `GROUP BY`).
-async fn stats_of<M: Model, E: Executor>(
-    mut ast: SelectAst,
-    column: &'static str,
-    logical: LogicalType,
-    db: &E,
-) -> Result<(usize, Option<Timestamp>)> {
-    crate::query::resolve_disabled(&mut ast, db).await?;
-    if ast.is_empty_set() {
-        return Ok((0, None));
-    }
+/// The query reshaped to `COUNT(*)` and `MAX(column)` over its rows: wrapped as a derived table when it has a
+/// limit, an offset, `DISTINCT`, a `GROUP BY` or set operations, which a plain aggregate would change.
+fn stats_select<M: Model>(mut ast: SelectAst, column: &'static str) -> SelectAst {
     let windowed = ast.limit.is_some()
         || ast.offset.is_some()
         || ast.distinct
@@ -410,11 +413,27 @@ async fn stats_of<M: Model, E: Executor>(
         } else {
             vec![Node::column(M::TABLE, column)]
         };
-        ast = ast.wrapped(alias, vec![Node::CountStar, max(alias)]);
+        ast.wrapped(alias, vec![Node::CountStar, max(alias)])
     } else {
         ast.columns = vec![Node::CountStar, max(M::TABLE)];
         ast.order.clear();
+        ast
     }
+}
+
+/// One statement: `COUNT(*)` and `MAX(timestamp)` of the rows the query selects (a derived
+/// table when the query has a limit, an offset, `DISTINCT` or a `GROUP BY`).
+async fn stats_of<M: Model, E: Executor>(
+    mut ast: SelectAst,
+    column: &'static str,
+    logical: LogicalType,
+    db: &E,
+) -> Result<(usize, Option<Timestamp>)> {
+    crate::query::resolve_disabled(&mut ast, db).await?;
+    if ast.is_empty_set() {
+        return Ok((0, None));
+    }
+    let ast = stats_select::<M>(ast, column);
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let Some(row) = rows.first() else {

@@ -51,13 +51,20 @@ fn cell_of(bind: &Bind) -> Result<Cell> {
         Bind::F64(n) => Cell::Float(*n),
         Bind::Text(t) | Bind::Numeric(t) => Cell::Text(t.clone()),
         Bind::Bytes(b) => Cell::Bytes(b.clone()),
+        Bind::Uuid(u) => Cell::Text(u.to_string()),
+        Bind::Decimal(d) => Cell::Text(d.to_string()),
+        Bind::Json(v) => Cell::Text(v.to_string()),
+        other => return moment_cell(other),
+    })
+}
+
+/// A date or time as the text Rails stores it.
+fn moment_cell(bind: &Bind) -> Result<Cell> {
+    Ok(match bind {
         Bind::Timestamp(t) => Cell::Text(t.naive_utc().format(DATETIME).to_string()),
         Bind::NaiveDateTime(t) => Cell::Text(t.format(DATETIME).to_string()),
         Bind::Date(d) => Cell::Text(d.format("%Y-%m-%d").to_string()),
         Bind::Time(t) => Cell::TimeOfDay(t.format("%H:%M:%S%.f").to_string()),
-        Bind::Uuid(u) => Cell::Text(u.to_string()),
-        Bind::Decimal(d) => Cell::Text(d.to_string()),
-        Bind::Json(v) => Cell::Text(v.to_string()),
         _ => return Err(unsupported("this column type")),
     })
 }
@@ -78,60 +85,96 @@ fn bind_of(logical: LogicalType, cell: &Cell) -> Result<Bind> {
     }
     let bad = || Error::Configuration(format!("cannot read {cell:?} as {logical:?}"));
     let text = text_of(cell);
-    Ok(match logical {
+    if let Some(bind) = scalar_bind(logical, cell, &text, &bad) {
+        return bind;
+    }
+    if let Some(bind) = moment_bind(logical, &text, &bad) {
+        return bind;
+    }
+    Err(unsupported("this column type"))
+}
+
+/// A boolean, number, text or byte string; `None` for another logical type.
+fn scalar_bind(
+    logical: LogicalType,
+    cell: &Cell,
+    text: &Option<String>,
+    bad: &dyn Fn() -> Error,
+) -> Option<Result<Bind>> {
+    Some(match logical {
         LogicalType::Bool => match cell {
-            Cell::Bool(b) => Bind::Bool(*b),
-            Cell::Int(n) => Bind::Bool(*n != 0),
+            Cell::Bool(b) => Ok(Bind::Bool(*b)),
+            Cell::Int(n) => Ok(Bind::Bool(*n != 0)),
             _ => match text.as_deref() {
-                Some("1" | "t" | "true") => Bind::Bool(true),
-                Some("0" | "f" | "false") => Bind::Bool(false),
-                _ => return Err(bad()),
+                Some("1" | "t" | "true") => Ok(Bind::Bool(true)),
+                Some("0" | "f" | "false") => Ok(Bind::Bool(false)),
+                _ => Err(bad()),
             },
         },
-        LogicalType::SmallInt => Bind::I16(
-            int(cell, &text)
-                .and_then(|n| i16::try_from(n).ok())
-                .ok_or_else(bad)?,
-        ),
-        LogicalType::Integer => Bind::I32(
-            int(cell, &text)
-                .and_then(|n| i32::try_from(n).ok())
-                .ok_or_else(bad)?,
-        ),
-        LogicalType::BigInt => Bind::I64(int(cell, &text).ok_or_else(bad)?),
-        LogicalType::Real => Bind::F32(float(cell, &text).ok_or_else(bad)? as f32),
-        LogicalType::Double => Bind::F64(float(cell, &text).ok_or_else(bad)?),
-        LogicalType::Text => Bind::Text(text.ok_or_else(bad)?),
+        LogicalType::SmallInt => int(cell, text)
+            .and_then(|n| i16::try_from(n).ok())
+            .map(Bind::I16)
+            .ok_or_else(bad),
+        LogicalType::Integer => int(cell, text)
+            .and_then(|n| i32::try_from(n).ok())
+            .map(Bind::I32)
+            .ok_or_else(bad),
+        LogicalType::BigInt => int(cell, text).map(Bind::I64).ok_or_else(bad),
+        LogicalType::Real => float(cell, text)
+            .map(|f| Bind::F32(f as f32))
+            .ok_or_else(bad),
+        LogicalType::Double => float(cell, text).map(Bind::F64).ok_or_else(bad),
+        LogicalType::Text => text.clone().map(Bind::Text).ok_or_else(bad),
         LogicalType::Bytes => match cell {
-            Cell::Bytes(b) => Bind::Bytes(b.clone()),
-            _ => Bind::Bytes(text.ok_or_else(bad)?.into_bytes()),
+            Cell::Bytes(b) => Ok(Bind::Bytes(b.clone())),
+            _ => text
+                .clone()
+                .map(|t| Bind::Bytes(t.into_bytes()))
+                .ok_or_else(bad),
         },
-        LogicalType::Timestamp => {
-            Bind::Timestamp(datetime(&text.ok_or_else(bad)?).ok_or_else(bad)?.and_utc())
-        }
+        _ => return None,
+    })
+}
+
+/// A date, time, uuid, decimal or JSON value read from its text; `None` for another logical type.
+fn moment_bind(
+    logical: LogicalType,
+    text: &Option<String>,
+    bad: &dyn Fn() -> Error,
+) -> Option<Result<Bind>> {
+    let text = || text.clone().ok_or_else(bad);
+    Some(match logical {
+        LogicalType::Timestamp => text().and_then(|t| {
+            datetime(&t)
+                .map(|d| Bind::Timestamp(d.and_utc()))
+                .ok_or_else(bad)
+        }),
         LogicalType::NaiveDateTime => {
-            Bind::NaiveDateTime(datetime(&text.ok_or_else(bad)?).ok_or_else(bad)?)
+            text().and_then(|t| datetime(&t).map(Bind::NaiveDateTime).ok_or_else(bad))
         }
-        LogicalType::Date => Bind::Date(
-            Date::parse_from_str(text.ok_or_else(bad)?.as_str(), "%Y-%m-%d").map_err(|_| bad())?,
-        ),
-        LogicalType::Time => {
-            let t = text.ok_or_else(bad)?;
+        LogicalType::Date => text().and_then(|t| {
+            Date::parse_from_str(&t, "%Y-%m-%d")
+                .map(Bind::Date)
+                .map_err(|_| bad())
+        }),
+        LogicalType::Time => text().and_then(|t| {
             // Rails stores a time of day on 2000-01-01.
             let t = t.trim_end_matches('Z').trim_end();
-            let t = t.rsplit(' ').next().unwrap_or(t).to_owned();
-            Bind::Time(Time::parse_from_str(&t, "%H:%M:%S%.f").map_err(|_| bad())?)
+            let t = t.rsplit(' ').next().unwrap_or(t);
+            Time::parse_from_str(t, "%H:%M:%S%.f")
+                .map(Bind::Time)
+                .map_err(|_| bad())
+        }),
+        LogicalType::Uuid => {
+            text().and_then(|t| t.parse::<Uuid>().map(Bind::Uuid).map_err(|_| bad()))
         }
-        LogicalType::Uuid => Bind::Uuid(text.ok_or_else(bad)?.parse::<Uuid>().map_err(|_| bad())?),
-        LogicalType::Decimal => Bind::Decimal(
-            text.ok_or_else(bad)?
-                .parse::<Decimal>()
-                .map_err(|_| bad())?,
-        ),
+        LogicalType::Decimal => {
+            text().and_then(|t| t.parse::<Decimal>().map(Bind::Decimal).map_err(|_| bad()))
+        }
         LogicalType::Json => {
-            Bind::Json(serde_json::from_str(&text.ok_or_else(bad)?).map_err(|_| bad())?)
+            text().and_then(|t| serde_json::from_str(&t).map(Bind::Json).map_err(|_| bad()))
         }
-        _ => return Err(unsupported("this column type")),
+        _ => return None,
     })
 }
 
