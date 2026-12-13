@@ -26,7 +26,9 @@ PKG = "loco-orm-bench-models"
 
 
 def cargo(*args):
-    r = subprocess.run([CARGO, *args], cwd=ROOT, capture_output=True, text=True)
+    # A compile cache would serve the "clean" build from cache (0.09 s): switch it off.
+    env = {**os.environ, "RUSTC_WRAPPER": "", "SCCACHE_DISABLE": "1", "ORM_NO_SCCACHE": "1"}
+    r = subprocess.run([CARGO, *args], cwd=ROOT, capture_output=True, text=True, env=env)
     if r.returncode:
         sys.exit(f"cargo {' '.join(args)} failed:\n{r.stderr[-3000:]}")
     return r
