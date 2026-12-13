@@ -53,6 +53,10 @@ async fn main() {
                     println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
                 }
             }
+            // The replica and shard files `steps::prepare` made: nothing else removes them.
+            let _ = std::fs::remove_dir_all(
+                std::env::temp_dir().join(format!("mdb_{}", std::process::id())),
+            );
         }
         other => {
             eprintln!("unknown command {other}");

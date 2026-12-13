@@ -385,7 +385,25 @@ def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
 ISOLATE = {"jobs": [f"J{n:02d}" for n in range(37, 45)]}
 
 
+_OWNED = []
+
+
+def _mkwork(app):
+    """A scratch work directory this run owns: removed when `main` returns (a `--workdir` the caller gave is left alone)."""
+    d = tempfile.mkdtemp(prefix=f"corpus-{app}-")
+    _OWNED.append(d)
+    return d
+
+
 def main():
+    try:
+        return _main()
+    finally:
+        for d in _OWNED:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument("app")
     ap.add_argument("--steps", default="")
@@ -396,7 +414,7 @@ def main():
     _CTX.update(app=a.app, dialect="postgres" if a.pg else "sqlite")
     steps = [s for s in a.steps.split(",") if s]
     if a.app in ISOLATE and not steps:
-        base_wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
+        base_wd = a.workdir or _mkwork(a.app)
         rest = [f"J{n:02d}" for n in range(1, 37)]
         total = bad = 0
         for i, grp in enumerate([rest] + [[x] for x in ISOLATE[a.app]]):
@@ -410,7 +428,7 @@ def main():
                 sys.stderr.write(r.stderr[-2000:])
         print(f"{a.app}: {total} steps, {bad} differences")
         return 1 if bad else 0
-    wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
+    wd = a.workdir or _mkwork(a.app)
     base = os.path.join(wd, "snapshot.db")
     app_dir = os.path.join(ROOT, "loco-orm-corpus", "apps", a.app)
     exe = os.environ.get("CORPUS_BIN") or os.path.join(ROOT, "target", "debug", a.app)

@@ -522,6 +522,17 @@ impl Drop for Cx {
         // too); the permit must go back on that path as well, or every later test in
         // the process waits for it forever (D132). Locals drop during unwinding.
         let _release = Release;
+        if self.dialect == Dialect::Sqlite {
+            // The file database of an `isolated_file` test (`sqlite`): nothing else removes it.
+            let path = std::env::temp_dir().join(format!(
+                "loco-orm-cx-{}-{}.db",
+                std::process::id(),
+                self.id
+            ));
+            for suffix in ["", "-wal", "-shm", "-journal"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+            }
+        }
         if let Some(name) = self.private.take() {
             drop_private_on(self.private_cluster, &name);
         }
