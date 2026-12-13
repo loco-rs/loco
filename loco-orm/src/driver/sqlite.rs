@@ -331,24 +331,27 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
         (head, 1)
     };
     let at = statement.binds.len().checked_sub(count)?;
-    let ints: Vec<i64> = statement.binds[at..]
-        .iter()
-        .map(|b| match b {
-            Bind::I64(v) => Some(*v),
-            _ => None,
-        })
-        .collect::<Option<_>>()?;
+    // At most two integers: read without a vector.
+    let int = |b: &Bind| match b {
+        Bind::I64(v) => Some(*v),
+        _ => None,
+    };
+    let limit = int(&statement.binds[at])?;
+    let offset = match count {
+        2 => Some(int(&statement.binds[at + 1])?),
+        _ => None,
+    };
     // The placeholders left in the head must be exactly the binds left.
     if head.bytes().filter(|&c| c == b'?').count() != at {
         return None;
     }
+    use std::fmt::Write as _;
     let mut text = String::with_capacity(sql.len() + 24);
     text.push_str(head);
-    text.push_str(" LIMIT ");
-    text.push_str(&ints[0].to_string());
-    if let Some(offset) = ints.get(1) {
-        text.push_str(" OFFSET ");
-        text.push_str(&offset.to_string());
+    // reason: writing to a `String` cannot fail.
+    let _ = write!(text, " LIMIT {limit}");
+    if let Some(offset) = offset {
+        let _ = write!(text, " OFFSET {offset}");
     }
     statement.binds.truncate(at);
     Some(text)
