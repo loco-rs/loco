@@ -2421,14 +2421,8 @@ where
         // false)`); without `autosave` a new invalid child is left unsaved instead.
         let skip = skip || (mode::<R>() == Mode::On && !validates::<R>());
         if child.__marked() {
-            if mode_ == MODE_ON
-                && let Some(row) = &before
-            {
-                before_remove::<R>(record, Member::Stored(row))?;
-                child.__persist(inject, mode_, skip, db).await?;
-                return after_remove::<R>(record, Member::Stored(row));
-            }
-            return child.__persist(inject, mode_, skip, db).await.map(|_| ());
+            return persist_marked::<M, R, G, E>(record, child, before, inject, mode_, skip, db)
+                .await;
         }
         let adds = writes(before.is_some(), mode_) && !self.attached;
         if adds {
@@ -2443,6 +2437,84 @@ where
             },
         }
     }
+}
+
+/// A child marked for destruction under a `has_one` / `has_many`: under `autosave` its removal
+/// callbacks run around the write, otherwise the write alone.
+#[allow(clippy::too_many_arguments)] // reason: the facts `Has::__after` already holds, passed on
+async fn persist_marked<M, R, G, E>(
+    record: &M,
+    child: G,
+    before: Option<R::Target>,
+    inject: Vec<(&'static str, Bind)>,
+    mode_: u8,
+    skip: bool,
+    db: &E,
+) -> Result<()>
+where
+    M: Keyed + Writable,
+    R: Owns<Source = M>,
+    R::Target: Keyed + Writable,
+    G: Pending<R::Target>,
+    E: Executor,
+{
+    if mode_ == MODE_ON
+        && let Some(row) = &before
+    {
+        before_remove::<R>(record, Member::Stored(row))?;
+        child.__persist(inject, mode_, skip, db).await?;
+        return after_remove::<R>(record, Member::Stored(row));
+    }
+    child.__persist(inject, mode_, skip, db).await.map(|_| ())
+}
+
+/// A habtm child marked for destruction: only the join row goes.
+async fn habtm_destroy_marked<M, R, E>(
+    record: &M,
+    owner: &R::Key,
+    stored: Option<Bind>,
+    before: Option<R::Target>,
+    db: &E,
+) -> Result<()>
+where
+    M: Keyed + Writable,
+    R: crate::load::Habtm + Relation<Source = M>,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    let Some(target) = stored else {
+        return Ok(());
+    };
+    if let Some(row) = &before {
+        before_remove::<R>(record, Member::Stored(row))?;
+    }
+    habtm_remove::<R, E>(owner, target, db).await?;
+    match &before {
+        Some(row) => after_remove::<R>(record, Member::Stored(row)),
+        None => Ok(()),
+    }
+}
+
+/// A `has_many through` child marked for destruction: as a habtm, the join rows go and the
+/// target stays.
+async fn through_destroy_marked<M, R, E>(
+    record: &M,
+    owner: &R::Key,
+    before: Option<R::Target>,
+    db: &E,
+) -> Result<()>
+where
+    M: Keyed + Writable,
+    R: ThroughJoin + Relation<Source = M>,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    let Some(target) = before else {
+        return Ok(());
+    };
+    before_remove::<R>(record, Member::Stored(&target))?;
+    join_remove::<R, E>(owner, &target, db).await?;
+    after_remove::<R>(record, Member::Stored(&target))
 }
 
 /// A `belongs_to` attachment: saved before the child, its key becomes the foreign key.
@@ -2856,18 +2928,7 @@ where
         let shape: Vec<(&'static str, Bind)> =
             child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         if child.__marked() {
-            // A habtm destroys the join row only.
-            let Some(target) = stored else {
-                return Ok(());
-            };
-            if let Some(row) = &before {
-                before_remove::<R>(record, Member::Stored(row))?;
-            }
-            habtm_remove::<R, E>(&owner, target, db).await?;
-            return match &before {
-                Some(row) => after_remove::<R>(record, Member::Stored(row)),
-                None => Ok(()),
-            };
+            return habtm_destroy_marked::<M, R, E>(record, &owner, stored, before, db).await;
         }
         let mode_ = owned_mode::<R>(fresh);
         if !self.attached && !self.linked {
@@ -3026,13 +3087,7 @@ where
         let shape: Vec<(&'static str, Bind)> =
             child.__shape().map(<[_]>::to_vec).unwrap_or_default();
         if child.__marked() {
-            // As a habtm, a destroy takes the join rows out and leaves the target.
-            let Some(target) = before else {
-                return Ok(());
-            };
-            before_remove::<R>(record, Member::Stored(&target))?;
-            join_remove::<R, E>(&owner, &target, db).await?;
-            return after_remove::<R>(record, Member::Stored(&target));
+            return through_destroy_marked::<M, R, E>(record, &owner, before, db).await;
         }
         if !self.attached {
             before_add::<R>(record, member(before.as_ref(), &shape))?;
