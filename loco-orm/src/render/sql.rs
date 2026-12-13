@@ -68,27 +68,31 @@ impl<D: SqlDialect> Default for SqlBuf<D> {
     }
 }
 
-thread_local! {
-    /// The last statement's text buffer, kept for the next render: a repeated shape writes
-    /// into warm memory and only the shared copy the statement keeps is allocated.
-    static SCRATCH: std::cell::Cell<String> = const { std::cell::Cell::new(String::new()) };
-}
+/// The last statement's text buffer, kept for the next render: a repeated shape writes into
+/// warm memory and only the shared copy the statement keeps is allocated. A render that finds
+/// it taken (another thread is mid-render) just allocates its own.
+static SCRATCH: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
 /// Largest buffer kept for reuse; a huge statement does not pin its memory.
 const SCRATCH_KEEP: usize = 16 * 1024;
 
-/// An empty buffer with room for `sql` bytes, reusing the thread's scratch when it has one.
+/// An empty buffer with room for `sql` bytes, reusing the kept scratch when it is free.
 fn take_scratch(sql: usize) -> String {
-    let mut buf = SCRATCH.with(std::cell::Cell::take);
+    let mut buf = SCRATCH
+        .try_lock()
+        .map(|mut kept| std::mem::take(&mut *kept))
+        .unwrap_or_default();
     buf.clear();
     buf.reserve(sql);
     buf
 }
 
-/// Keep `buf` for the next render on this thread.
+/// Keep `buf` for the next render.
 fn give_scratch(buf: String) {
-    if buf.capacity() <= SCRATCH_KEEP {
-        SCRATCH.with(|slot| slot.set(buf));
+    if let Ok(mut kept) = SCRATCH.try_lock() {
+        if buf.capacity() <= SCRATCH_KEEP && kept.capacity() < buf.capacity() {
+            *kept = buf;
+        }
     }
 }
 
