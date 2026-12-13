@@ -64,7 +64,7 @@ impl DeprecatedAssociations {
 /// returns it and a schema cache dump keeps it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CachedColumn {
-    /// The column's name.
+    /// The column's name as the table spells it (the key of `schema_cache.columns_hash`).
     pub name: String,
     /// The declared type text (`INTEGER`, `character varying(255)`).
     pub sql_type: String,
@@ -486,15 +486,21 @@ impl Hooks {
         if cap == 0 {
             return;
         }
-        let owned = sql.to_owned();
         let mut list = self
             .prepared
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(at) = list.iter().position(|s| s == sql) {
-            list.remove(at);
+        // The same statement again and again (a hot loop, or many tasks on one query) changes nothing: it is
+        // already the most recently used, so no entry moves and nothing is allocated.
+        if list.last().is_some_and(|last| last == sql) {
+            return;
         }
-        list.push(owned);
+        // A statement seen before moves to the end as the string it already is; a new one is copied once.
+        let entry = match list.iter().rposition(|s| s == sql) {
+            Some(at) => list.remove(at),
+            None => sql.to_owned(),
+        };
+        list.push(entry);
         let excess = list.len().saturating_sub(cap);
         list.drain(..excess);
         drop(list);
@@ -1232,28 +1238,12 @@ impl StatementEvent<'_> {
     /// model owns the statement (raw SQL, transaction control).
     #[must_use]
     pub fn name(&self) -> Option<String> {
-        use crate::ast::StatementKind as K;
         let label = self.label?;
-        let verb = match label.kind {
-            K::Load => "Load",
-            K::EagerLoad => "Eager Load",
-            K::Exists => "Exists?",
-            K::Count => "Count",
-            K::Pluck => "Pluck",
-            K::Create => "Create",
-            K::Insert => "Insert",
-            K::BulkInsert => "Bulk Insert",
-            K::Upsert => "Upsert",
-            K::BulkUpsert => "Bulk Upsert",
-            K::Update => "Update",
-            K::Destroy => "Destroy",
-            K::UpdateAll => "Update All",
-            K::DeleteAll => "Delete All",
-            K::Schema => return Some("SCHEMA".into()),
-            K::Explain => return Some("EXPLAIN".into()),
-            K::Raw => return Some(label.model.into()),
-        };
-        Some(format!("{} {verb}", label.model))
+        match name_part(label.kind) {
+            NamePart::Verb(verb) => Some(format!("{} {verb}", label.model)),
+            NamePart::Whole(name) => Some(name.into()),
+            NamePart::Model => Some(label.model.into()),
+        }
     }
 
     /// The statement's verb, when a model owns it.
@@ -1660,4 +1650,54 @@ fn has_in_list_of_binds(sql: &str) -> bool {
         rest = after;
     }
     false
+}
+
+/// How a statement's name is made from its label.
+enum NamePart {
+    /// The model, then this verb (`Book Load`).
+    Verb(&'static str),
+    /// A name of its own, with no model (`SCHEMA`).
+    Whole(&'static str),
+    /// The model alone (raw SQL run through a model).
+    Model,
+}
+
+/// The part of `payload[:name]` that a statement kind decides.
+fn name_part(kind: crate::ast::StatementKind) -> NamePart {
+    use crate::ast::StatementKind as K;
+    match kind {
+        K::Schema => NamePart::Whole("SCHEMA"),
+        K::Explain => NamePart::Whole("EXPLAIN"),
+        K::Raw => NamePart::Model,
+        K::Load | K::EagerLoad | K::Exists | K::Count | K::Pluck => NamePart::Verb(read_verb(kind)),
+        _ => NamePart::Verb(write_verb(kind)),
+    }
+}
+
+/// The verb of a statement that reads.
+fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
+    use crate::ast::StatementKind as K;
+    match kind {
+        K::EagerLoad => "Eager Load",
+        K::Exists => "Exists?",
+        K::Count => "Count",
+        K::Pluck => "Pluck",
+        _ => "Load",
+    }
+}
+
+/// The verb of a statement that writes.
+fn write_verb(kind: crate::ast::StatementKind) -> &'static str {
+    use crate::ast::StatementKind as K;
+    match kind {
+        K::Insert => "Insert",
+        K::BulkInsert => "Bulk Insert",
+        K::Upsert => "Upsert",
+        K::BulkUpsert => "Bulk Upsert",
+        K::Update => "Update",
+        K::Destroy => "Destroy",
+        K::UpdateAll => "Update All",
+        K::DeleteAll => "Delete All",
+        _ => "Create",
+    }
 }

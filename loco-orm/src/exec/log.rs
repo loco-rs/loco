@@ -44,69 +44,68 @@ enum Tok {
     Other,
 }
 
+/// A quoted name starting at `i` (the quote is `chars[i]`): the identifier and where the scan goes on.
+fn quoted_ident(chars: &[char], i: usize) -> (Tok, usize) {
+    let quote = chars[i];
+    let mut j = i + 1;
+    let mut name = String::new();
+    while j < chars.len() && chars[j] != quote {
+        name.push(chars[j]);
+        j += 1;
+    }
+    (Tok::Ident(name), j + 1)
+}
+
+/// A string literal starting at `i`: where the scan goes on after its closing quote.
+fn skip_string(chars: &[char], i: usize) -> usize {
+    let mut j = i + 1;
+    while j < chars.len() && chars[j] != '\'' {
+        j += 1;
+    }
+    j + 1
+}
+
+/// A numbered placeholder (`$1`) starting at `i`: where the scan goes on after its digits.
+fn skip_numbered(chars: &[char], i: usize) -> usize {
+    let mut j = i + 1;
+    while chars.get(j).is_some_and(char::is_ascii_digit) {
+        j += 1;
+    }
+    j
+}
+
+/// A word starting at `i`, upper-cased, and where the scan goes on.
+fn word(chars: &[char], i: usize) -> (Tok, usize) {
+    let mut j = i;
+    let mut w = String::new();
+    while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_') {
+        w.push(chars[j]);
+        j += 1;
+    }
+    (Tok::Word(w.to_ascii_uppercase()), j)
+}
+
 fn tokenize(sql: &str) -> Vec<Tok> {
     let chars: Vec<char> = sql.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
-        match c {
-            '"' | '`' => {
-                let mut j = i + 1;
-                let mut name = String::new();
-                while j < chars.len() && chars[j] != c {
-                    name.push(chars[j]);
-                    j += 1;
-                }
-                out.push(Tok::Ident(name));
-                i = j + 1;
-            }
-            '\'' => {
-                let mut j = i + 1;
-                while j < chars.len() && chars[j] != '\'' {
-                    j += 1;
-                }
-                out.push(Tok::Other);
-                i = j + 1;
-            }
-            '?' => {
-                out.push(Tok::Placeholder);
-                i += 1;
-            }
+        let (tok, next) = match c {
+            '"' | '`' => quoted_ident(&chars, i),
+            '\'' => (Tok::Other, skip_string(&chars, i)),
+            '?' => (Tok::Placeholder, i + 1),
             '$' if chars.get(i + 1).is_some_and(char::is_ascii_digit) => {
-                i += 1;
-                while chars.get(i).is_some_and(char::is_ascii_digit) {
-                    i += 1;
-                }
-                out.push(Tok::Placeholder);
+                (Tok::Placeholder, skip_numbered(&chars, i))
             }
-            '(' => {
-                out.push(Tok::Open);
-                i += 1;
-            }
-            ')' => {
-                out.push(Tok::Close);
-                i += 1;
-            }
-            ',' => {
-                out.push(Tok::Comma);
-                i += 1;
-            }
-            c if c.is_alphanumeric() || c == '_' => {
-                let mut j = i;
-                let mut w = String::new();
-                while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_') {
-                    w.push(chars[j]);
-                    j += 1;
-                }
-                out.push(Tok::Word(w.to_ascii_uppercase()));
-                i = j;
-            }
-            _ => {
-                out.push(Tok::Other);
-                i += 1;
-            }
-        }
+            '(' => (Tok::Open, i + 1),
+            ')' => (Tok::Close, i + 1),
+            ',' => (Tok::Comma, i + 1),
+            c if c.is_alphanumeric() || c == '_' => word(&chars, i),
+            _ => (Tok::Other, i + 1),
+        };
+        out.push(tok);
+        i = next;
     }
     out
 }
@@ -115,24 +114,7 @@ fn tokenize(sql: &str) -> Vec<Tok> {
 /// `INSERT (cols) VALUES (?, ?)`, `LIMIT ?`; `None` where the SQL does not say.
 pub(crate) fn bind_names(sql: &str) -> Vec<Option<String>> {
     let toks = tokenize(sql);
-    let mut insert_cols: Vec<String> = Vec::new();
-    let mut values_at = None;
-    if matches!(toks.first(), Some(Tok::Word(w)) if w == "INSERT") {
-        values_at = toks
-            .iter()
-            .position(|t| matches!(t, Tok::Word(w) if w == "VALUES"));
-        if let Some(v) = values_at {
-            let mut in_list = false;
-            for t in &toks[..v] {
-                match t {
-                    Tok::Open => in_list = true,
-                    Tok::Close => in_list = false,
-                    Tok::Ident(n) if in_list => insert_cols.push(n.clone()),
-                    _ => {}
-                }
-            }
-        }
-    }
+    let (values_at, insert_cols) = insert_columns(&toks);
     let mut names = Vec::new();
     let mut in_values = 0usize;
     for (i, t) in toks.iter().enumerate() {
@@ -144,42 +126,61 @@ pub(crate) fn bind_names(sql: &str) -> Vec<Option<String>> {
             in_values += 1;
             continue;
         }
-        let mut name = None;
-        let mut crossed_operator = false;
-        for back in toks[..i].iter().rev() {
-            match back {
-                Tok::Ident(n) => {
-                    name = Some(n.clone());
-                    break;
-                }
-                // Raw SQL writes a bare column: `id = ?`. A word in front of an operator and the
-                // placeholder is that column, unless it is a keyword.
-                Tok::Word(w)
-                    if crossed_operator
-                        && ![
-                            "WHERE", "AND", "OR", "ON", "SET", "SELECT", "FROM", "WHEN", "THEN",
-                            "ELSE", "NOT", "IN", "BETWEEN", "LIKE", "ILIKE", "LIMIT", "OFFSET",
-                            "VALUES", "AS", "CAST", "IS", "NULL", "HAVING",
-                        ]
-                        .contains(&w.as_str()) =>
-                {
-                    name = Some(w.to_ascii_lowercase());
-                    break;
-                }
-                Tok::Word(w) if w == "LIMIT" || w == "OFFSET" => {
-                    name = Some(w.clone());
-                    break;
-                }
-                Tok::Word(w)
-                    if ["IN", "NOT", "AND", "BETWEEN", "LIKE", "ILIKE"].contains(&w.as_str()) => {}
-                Tok::Other => crossed_operator = true,
-                Tok::Placeholder | Tok::Open | Tok::Comma => {}
-                _ => break,
-            }
-        }
-        names.push(name);
+        names.push(column_before(&toks[..i]));
     }
     names
+}
+
+/// For an `INSERT`: where `VALUES` is, and the column names listed before it.
+fn insert_columns(toks: &[Tok]) -> (Option<usize>, Vec<String>) {
+    let mut insert_cols: Vec<String> = Vec::new();
+    if !matches!(toks.first(), Some(Tok::Word(w)) if w == "INSERT") {
+        return (None, insert_cols);
+    }
+    let values_at = toks
+        .iter()
+        .position(|t| matches!(t, Tok::Word(w) if w == "VALUES"));
+    if let Some(v) = values_at {
+        let mut in_list = false;
+        for t in &toks[..v] {
+            match t {
+                Tok::Open => in_list = true,
+                Tok::Close => in_list = false,
+                Tok::Ident(n) if in_list => insert_cols.push(n.clone()),
+                _ => {}
+            }
+        }
+    }
+    (values_at, insert_cols)
+}
+
+/// Words that sit before a placeholder without naming its column.
+const NOT_A_COLUMN: [&str; 23] = [
+    "WHERE", "AND", "OR", "ON", "SET", "SELECT", "FROM", "WHEN", "THEN", "ELSE", "NOT", "IN",
+    "BETWEEN", "LIKE", "ILIKE", "LIMIT", "OFFSET", "VALUES", "AS", "CAST", "IS", "NULL", "HAVING",
+];
+
+/// The column a placeholder belongs to, from the tokens before it: the nearest quoted name, `LIMIT` / `OFFSET`, or a
+/// bare column of raw SQL (`id = ?`).
+fn column_before(before: &[Tok]) -> Option<String> {
+    let mut crossed_operator = false;
+    for back in before.iter().rev() {
+        match back {
+            Tok::Ident(n) => return Some(n.clone()),
+            // Raw SQL writes a bare column: `id = ?`. A word in front of an operator and the
+            // placeholder is that column, unless it is a keyword.
+            Tok::Word(w) if crossed_operator && !NOT_A_COLUMN.contains(&w.as_str()) => {
+                return Some(w.to_ascii_lowercase());
+            }
+            Tok::Word(w) if w == "LIMIT" || w == "OFFSET" => return Some(w.clone()),
+            Tok::Word(w)
+                if ["IN", "NOT", "AND", "BETWEEN", "LIKE", "ILIKE"].contains(&w.as_str()) => {}
+            Tok::Other => crossed_operator = true,
+            Tok::Placeholder | Tok::Open | Tok::Comma => {}
+            _ => break,
+        }
+    }
+    None
 }
 
 /// A bind as Rails' log shows it (`type_casted_binds`): text, dates and times as quoted strings
@@ -189,50 +190,83 @@ fn show(value: &Value, dialect: Dialect) -> String {
     match value {
         Value::Null => "nil".into(),
         Value::Bytes(bytes) => format!("\"<{} bytes of binary data>\"", bytes.len()),
-        Value::Text(text) => match array_text(text).filter(|_| dialect == Dialect::Postgres) {
-            Some(shown) => format!("{shown:?}"),
-            None => format!("{text:?}"),
-        },
+        Value::Text(text) => show_text(text, dialect),
         Value::Bool(b) => match dialect {
             Dialect::Sqlite => i32::from(*b).to_string(),
             _ => b.to_string(),
         },
+        Value::I16(_) | Value::I32(_) | Value::I64(_) | Value::F32(_) | Value::F64(_) => {
+            show_number(value)
+        }
+        Value::Date(_)
+        | Value::Timestamp(_)
+        | Value::NaiveDateTime(_)
+        | Value::Time(_)
+        | Value::Uuid(_) => show_quoted(value),
+        Value::Decimal(d) => show_decimal(d, dialect),
+        Value::Numeric(text) => text.clone(),
+        Value::Json(j) => format!("{:?}", j.to_string()),
+        Value::Array(items) => show_array(items, dialect),
+    }
+}
+
+/// A number as its digits.
+fn show_number(value: &Value) -> String {
+    match value {
         Value::I16(n) => n.to_string(),
         Value::I32(n) => n.to_string(),
         Value::I64(n) => n.to_string(),
         Value::F32(n) => n.to_string(),
         Value::F64(n) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// A date, time or uuid as the quoted string Rails logs.
+fn show_quoted(value: &Value) -> String {
+    match value {
         Value::Date(d) => format!("\"{d}\""),
         Value::Timestamp(t) => format!("\"{}\"", rails_time(&t.naive_utc())),
         Value::NaiveDateTime(t) => format!("\"{}\"", rails_time(t)),
         Value::Time(t) => format!("\"{}\"", t.format("%H:%M:%S")),
         Value::Uuid(u) => format!("\"{u}\""),
-        Value::Decimal(d) => {
-            let mut text = d.normalize().to_string();
-            if !text.contains('.') {
-                text.push_str(".0");
-            }
-            // PostgreSQL's driver sends a `numeric` as text, which Rails logs as a string.
-            if dialect == Dialect::Postgres {
-                format!("{text:?}")
-            } else {
-                text
-            }
-        }
-        Value::Numeric(text) => text.clone(),
-        Value::Json(j) => format!("{:?}", j.to_string()),
-        Value::Array(items) => {
-            let inner: Vec<String> = items
-                .iter()
-                .map(|v| match v {
-                    Value::Text(t) if t.contains([' ', ',', '"', '{', '}']) => format!("{t:?}"),
-                    Value::Text(t) => t.clone(),
-                    other => show(other, dialect),
-                })
-                .collect();
-            format!("\"{{{}}}\"", inner.join(","))
-        }
+        _ => String::new(),
     }
+}
+
+/// A text bind: quoted, and on PostgreSQL an array literal shown as the array it spells.
+fn show_text(text: &str, dialect: Dialect) -> String {
+    match array_text(text).filter(|_| dialect == Dialect::Postgres) {
+        Some(shown) => format!("{shown:?}"),
+        None => format!("{text:?}"),
+    }
+}
+
+/// A decimal without trailing zeros (`1.5`, `2.0`); PostgreSQL's driver sends a `numeric` as text, which Rails logs
+/// as a string.
+fn show_decimal(d: &rust_decimal::Decimal, dialect: Dialect) -> String {
+    let mut text = d.normalize().to_string();
+    if !text.contains('.') {
+        text.push_str(".0");
+    }
+    if dialect == Dialect::Postgres {
+        format!("{text:?}")
+    } else {
+        text
+    }
+}
+
+/// An array bind as the `"{a,b}"` literal Rails logs.
+fn show_array(items: &[Value], dialect: Dialect) -> String {
+    let inner: Vec<String> = items
+        .iter()
+        .map(|v| match v {
+            Value::Text(t) if t.contains([' ', ',', '"', '{', '}']) => format!("{t:?}"),
+            Value::Text(t) => t.clone(),
+            other => show(other, dialect),
+        })
+        .collect();
+    format!("\"{{{}}}\"", inner.join(","))
 }
 
 /// A one-dimensional PostgreSQL array literal written with every element quoted (`{"a","b c"}`),
@@ -242,6 +276,12 @@ fn array_text(text: &str) -> Option<String> {
     if !inner.starts_with('"') {
         return None;
     }
+    let shown: Vec<String> = quoted_items(inner)?.iter().map(|i| array_item(i)).collect();
+    Some(format!("{{{}}}", shown.join(",")))
+}
+
+/// The items of `"a","b"` (the inside of a quoted array literal), unescaped; `None` when it is not that shape.
+fn quoted_items(inner: &str) -> Option<Vec<String>> {
     let mut items = Vec::new();
     let mut chars = inner.chars().peekable();
     while chars.peek().is_some() {
@@ -263,22 +303,19 @@ fn array_text(text: &str) -> Option<String> {
             Some(_) => return None,
         }
     }
-    let shown: Vec<String> = items
-        .iter()
-        .map(|item| {
-            let plain = !item.is_empty()
-                && !item.eq_ignore_ascii_case("null")
-                && !item.contains(|c: char| {
-                    c.is_whitespace() || matches!(c, ',' | '{' | '}' | '"' | '\\')
-                });
-            if plain {
-                item.clone()
-            } else {
-                format!("\"{}\"", item.replace('\\', "\\\\").replace('"', "\\\""))
-            }
-        })
-        .collect();
-    Some(format!("{{{}}}", shown.join(",")))
+    Some(items)
+}
+
+/// An array item as PostgreSQL writes it back: bare when it needs no quoting.
+fn array_item(item: &str) -> String {
+    let plain = !item.is_empty()
+        && !item.eq_ignore_ascii_case("null")
+        && !item.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}' | '"' | '\\'));
+    if plain {
+        item.to_owned()
+    } else {
+        format!("\"{}\"", item.replace('\\', "\\\\").replace('"', "\\\""))
+    }
 }
 
 /// `2026-03-01 12:00:00`, with `.ffffff` when the microseconds are not zero (Rails `quoted_date`).
@@ -300,41 +337,7 @@ impl StatementEvent<'_> {
         let dialect = self.dialect();
         self.binds()
             .iter()
-            .map(|value| match value {
-                Value::Null => serde_json::Value::Null,
-                Value::Bool(b) => match dialect {
-                    Dialect::Sqlite => serde_json::json!(i32::from(*b)),
-                    _ => serde_json::json!(b),
-                },
-                Value::I16(n) => serde_json::json!(n),
-                Value::I32(n) => serde_json::json!(n),
-                Value::I64(n) => serde_json::json!(n),
-                Value::F32(n) => serde_json::json!(n),
-                Value::F64(n) => serde_json::json!(n),
-                Value::Text(t) => serde_json::json!(t),
-                Value::Bytes(b) => {
-                    serde_json::json!(hex(b))
-                }
-                Value::Date(d) => serde_json::json!(d.to_string()),
-                Value::Timestamp(t) => serde_json::json!(rails_time(&t.naive_utc())),
-                Value::NaiveDateTime(t) => serde_json::json!(rails_time(t)),
-                Value::Time(t) => serde_json::json!(t.format("%H:%M:%S").to_string()),
-                Value::Uuid(u) => serde_json::json!(u.to_string()),
-                // SQLite has no decimal: Rails casts a BigDecimal to a float there.
-                Value::Decimal(d) if dialect == Dialect::Sqlite => {
-                    serde_json::json!(d.to_string().parse::<f64>().unwrap_or(0.0))
-                }
-                Value::Decimal(d) => {
-                    let mut text = d.normalize().to_string();
-                    if !text.contains('.') {
-                        text.push_str(".0");
-                    }
-                    serde_json::json!(text)
-                }
-                Value::Numeric(t) => serde_json::json!(t),
-                Value::Json(j) => serde_json::json!(j.to_string()),
-                Value::Array(_) => serde_json::json!(show(value, dialect)),
-            })
+            .map(|value| type_casted(value, dialect))
             .collect()
     }
 
@@ -578,6 +581,65 @@ pub(crate) fn log_event(event: &StatementEvent<'_>) {
     }
     if let Some(line) = event.log_line() {
         tracing::debug!(target: "loco_orm::sql", "{line}");
+    }
+}
+
+/// A number as the JSON number it is.
+fn cast_number(value: &Value) -> serde_json::Value {
+    match value {
+        Value::I16(n) => serde_json::json!(n),
+        Value::I32(n) => serde_json::json!(n),
+        Value::I64(n) => serde_json::json!(n),
+        Value::F32(n) => serde_json::json!(n),
+        Value::F64(n) => serde_json::json!(n),
+        _ => serde_json::Value::Null,
+    }
+}
+
+/// A date, time or uuid as the string Rails sends.
+fn cast_text(value: &Value) -> serde_json::Value {
+    match value {
+        Value::Date(d) => serde_json::json!(d.to_string()),
+        Value::Timestamp(t) => serde_json::json!(rails_time(&t.naive_utc())),
+        Value::NaiveDateTime(t) => serde_json::json!(rails_time(t)),
+        Value::Time(t) => serde_json::json!(t.format("%H:%M:%S").to_string()),
+        Value::Uuid(u) => serde_json::json!(u.to_string()),
+        _ => serde_json::Value::Null,
+    }
+}
+
+/// One bind as the JSON `type_casted_binds` holds: the value Rails would have sent.
+fn type_casted(value: &Value, dialect: Dialect) -> serde_json::Value {
+    match value {
+        Value::Null => serde_json::Value::Null,
+        Value::Bool(b) => match dialect {
+            Dialect::Sqlite => serde_json::json!(i32::from(*b)),
+            _ => serde_json::json!(b),
+        },
+        Value::I16(_) | Value::I32(_) | Value::I64(_) | Value::F32(_) | Value::F64(_) => {
+            cast_number(value)
+        }
+        Value::Text(t) => serde_json::json!(t),
+        Value::Bytes(b) => serde_json::json!(hex(b)),
+        Value::Date(_)
+        | Value::Timestamp(_)
+        | Value::NaiveDateTime(_)
+        | Value::Time(_)
+        | Value::Uuid(_) => cast_text(value),
+        // SQLite has no decimal: Rails casts a BigDecimal to a float there.
+        Value::Decimal(d) if dialect == Dialect::Sqlite => {
+            serde_json::json!(d.to_string().parse::<f64>().unwrap_or(0.0))
+        }
+        Value::Decimal(d) => {
+            let mut text = d.normalize().to_string();
+            if !text.contains('.') {
+                text.push_str(".0");
+            }
+            serde_json::json!(text)
+        }
+        Value::Numeric(t) => serde_json::json!(t),
+        Value::Json(j) => serde_json::json!(j.to_string()),
+        Value::Array(_) => serde_json::json!(show(value, dialect)),
     }
 }
 
