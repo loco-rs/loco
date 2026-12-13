@@ -41,7 +41,7 @@ fn ruby_to_i(text: &str) -> i128 {
     while !text.is_char_boundary(end) {
         end -= 1;
     }
-    let bytes = text[..end].as_bytes();
+    let bytes = &text.as_bytes()[..end];
     let mut i = 0;
     while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == 0x0b) {
         i += 1;
@@ -157,11 +157,11 @@ fn ruby_to_f(text: &str) -> f64 {
     let b = t.as_bytes();
     let mut i = 0;
     let mut s = String::new();
-    if let Some(&c) = b.first() {
-        if c == b'+' || c == b'-' {
-            s.push(c as char);
-            i += 1;
-        }
+    if let Some(&c) = b.first()
+        && (c == b'+' || c == b'-')
+    {
+        s.push(c as char);
+        i += 1;
     }
     let digits = |i: &mut usize, s: &mut String| {
         let mut any = false;
@@ -190,11 +190,11 @@ fn ruby_to_f(text: &str) -> f64 {
     if matches!(b.get(i), Some(b'e' | b'E')) {
         let mut j = i + 1;
         let mut exp = String::from("e");
-        if let Some(&c) = b.get(j) {
-            if c == b'+' || c == b'-' {
-                exp.push(c as char);
-                j += 1;
-            }
+        if let Some(&c) = b.get(j)
+            && (c == b'+' || c == b'-')
+        {
+            exp.push(c as char);
+            j += 1;
         }
         if b.get(j).is_some_and(u8::is_ascii_digit) {
             let mut k = j;
@@ -322,10 +322,11 @@ pub fn date(text: &str) -> Option<NaiveDate> {
     // `Date._parse` takes the date out of a longer text and accepts one-digit parts: `2020-1-2`,
     // `2020-01-02 10:00`.
     let head = t.split([' ', 'T']).next().unwrap_or(t);
-    if head.matches('-').count() == 2 && head.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
-        if let Ok(d) = NaiveDate::parse_from_str(head, "%Y-%m-%d") {
-            return ymd(d.year(), d.month(), d.day());
-        }
+    if head.matches('-').count() == 2
+        && head.bytes().all(|b| b.is_ascii_digit() || b == b'-')
+        && let Ok(d) = NaiveDate::parse_from_str(head, "%Y-%m-%d")
+    {
+        return ymd(d.year(), d.month(), d.day());
     }
     if all_digits(t, 8) {
         return ymd(
@@ -434,11 +435,11 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
         return None;
     }
     // A date in one of the free forms, then a clock: `04/07/2017 2:19pm`, `2017/07/04 14:19:00`.
-    if let Some((day_text, clock_text)) = text.trim().split_once(' ') {
-        if let (Some(d), Some((h, mi, s))) = (date(day_text), clock(clock_text)) {
-            let naive = d.and_hms_opt(h, mi, s)?;
-            return Some(Utc.from_utc_datetime(&naive));
-        }
+    if let Some((day_text, clock_text)) = text.trim().split_once(' ')
+        && let (Some(d), Some((h, mi, s))) = (date(day_text), clock(clock_text))
+    {
+        let naive = d.and_hms_opt(h, mi, s)?;
+        return Some(Utc.from_utc_datetime(&naive));
     }
     let d = date(text)?;
     Some(Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?))

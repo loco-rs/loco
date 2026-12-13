@@ -707,9 +707,13 @@ pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
 /// `col.eq(PgNumeric::NaN)` finds the rows holding `NaN`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PgNumeric {
+    /// A finite value.
     Finite(Decimal),
+    /// `NaN`.
     NaN,
+    /// `Infinity`.
     Infinity,
+    /// `-Infinity`.
     NegInfinity,
 }
 
@@ -762,7 +766,7 @@ fn read_numeric(c: &mut Cur<'_>) -> Result<PgNumeric> {
         if int_part.is_empty() {
             int_part.push_str(&d.to_string());
         } else {
-            int_part.push_str(&format!("{d:04}"));
+            let _ = write!(int_part, "{d:04}");
         }
     }
     if int_part.is_empty() {
@@ -776,7 +780,7 @@ fn read_numeric(c: &mut Cur<'_>) -> Result<PgNumeric> {
             .and_then(|i| digits.get(i))
             .copied()
             .unwrap_or(0);
-        frac.push_str(&format!("{d:04}"));
+        let _ = write!(frac, "{d:04}");
         i += 1;
     }
     frac.truncate(dscale);
@@ -876,7 +880,7 @@ impl PgInterval {
         let mut out = String::from("P");
         for (n, unit) in [(years, 'Y'), (months, 'M'), (self.days, 'D')] {
             if n != 0 {
-                out.push_str(&format!("{n}{unit}"));
+                let _ = write!(out, "{n}{unit}");
             }
         }
         if self.micros != 0 {
@@ -888,18 +892,18 @@ impl PgInterval {
             let sign = if neg { "-" } else { "" };
             out.push('T');
             if h != 0 {
-                out.push_str(&format!("{sign}{h}H"));
+                let _ = write!(out, "{sign}{h}H");
             }
             if min != 0 {
-                out.push_str(&format!("{sign}{min}M"));
+                let _ = write!(out, "{sign}{min}M");
             }
             if sec != 0 || frac != 0 {
                 let f = format!("{frac:06}");
                 let f = f.trim_end_matches('0');
                 if f.is_empty() {
-                    out.push_str(&format!("{sign}{sec}S"));
+                    let _ = write!(out, "{sign}{sec}S");
                 } else {
-                    out.push_str(&format!("{sign}{sec}.{f}S"));
+                    let _ = write!(out, "{sign}{sec}.{f}S");
                 }
             }
         }

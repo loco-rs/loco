@@ -378,7 +378,10 @@ impl Cardinality for One {
         (owner.clone(), nested)
     }
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
-        items.into_iter().next().ok_or(Error::not_found(model))
+        items
+            .into_iter()
+            .next()
+            .ok_or_else(|| Error::not_found(model))
     }
 }
 
@@ -914,6 +917,7 @@ pub fn scope_link<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
     let link = hops
         .iter_mut()
         .find(|hop| hop.to_table == M::TABLE)
+        // reason: the macro emits `scope_on` only for a model the declared relation reaches.
         .expect("`scope_on` names a model no link of the relation reaches");
     link.scope.merge_over(scope);
 }
@@ -950,7 +954,7 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
             .into_iter()
             .filter(|term| !base.contains(term))
             .collect();
-        scope.unscopable_joins = scope.joins.clone();
+        scope.unscopable_joins.clone_from(&scope.joins);
         scope
     } else if M::STI || M::SOFT_DELETE.is_some() {
         hop_scope_of(Query::<M>::raw().into_ast())
@@ -994,7 +998,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         order: ast.order,
         reordering: ast.reordering,
         distinct: ast.distinct,
-        pending: pending.or(owner_shaped.then_some(OWNER_ONLY)),
+        pending: pending.or_else(|| owner_shaped.then_some(OWNER_ONLY)),
         limit: ast.limit,
         offset: ast.offset,
         joins: ast.joins,
@@ -1963,6 +1967,7 @@ type Pooled<R> = (
     Vec<<R as Relation>::Key>,
 );
 
+/// A `has_and_belongs_to_many` relation.
 pub trait Habtm: Relation {}
 
 /// The scope of a query over a `through` relation's target: the target and the middle table the
@@ -3329,6 +3334,8 @@ pub fn before_add_count<R: Relation>(_relation: R) -> usize {
 }
 
 /// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).
+// The relation is a zero-sized witness that names the type: it is passed, never read.
+#[allow(clippy::needless_pass_by_value)]
 pub fn has_inverse<R: Reflected>(relation: R) -> bool {
     relation.__has_inverse()
 }
@@ -3362,11 +3369,15 @@ impl<R: Relation> Reflected for R {
 ///
 /// # Errors
 /// [`Error::Configuration`](crate::Error::Configuration) with Rails' sentence for a polymorphic relation.
+// The relation is a zero-sized witness that names the type: it is passed, never read.
+#[allow(clippy::needless_pass_by_value)]
 pub fn klass_of<R: Reflected>(relation: R) -> Result<&'static str> {
     relation.__klass()
 }
 
 /// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.
+// The relation is a zero-sized witness that names the type: it is passed, never read.
+#[allow(clippy::needless_pass_by_value)]
 pub fn inverse_of<R: Reflected>(relation: R) -> Option<RelationInfo> {
     relation.__inverse_of()
 }
@@ -4327,14 +4338,7 @@ where
                 self.shape(),
                 to_read.iter().map(SqlType::to_bind).collect(),
                 Box::new(move |chunk| {
-                    select_of::<R>(
-                        hops.clone(),
-                        filter.as_ref(),
-                        &order,
-                        deleted,
-                        per_parent,
-                        chunk,
-                    )
+                    select_of::<R>(&hops, filter.as_ref(), &order, deleted, per_parent, chunk)
                 }),
                 &tag,
             );
@@ -4627,7 +4631,7 @@ fn walk_stages<R: Relation>(
 
 /// The statement that reads the targets of `chunk`'s keys, owner key last.
 fn select_of<R: Relation>(
-    base: Vec<Hop>,
+    base: &[Hop],
     filter: Option<&Node>,
     order: &[OrderAst],
     deleted: Option<Deleted>,
@@ -4636,10 +4640,10 @@ fn select_of<R: Relation>(
 ) -> SelectAst {
     let mut columns = model_columns::<R::Target>();
     // Built once: a default scope is a function and a read applies it once (D246).
-    let mut hops = base.clone();
+    let mut hops = base.to_vec();
     apply_deleted(&mut hops, deleted);
     let (mut ast, first) = chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
-    if owner_slot::<R>(&base) == <R::Target as Model>::COLUMNS.len() {
+    if owner_slot::<R>(base) == <R::Target as Model>::COLUMNS.len() {
         columns.extend(flat_columns(first.clone()));
     }
     ast.columns = columns;
@@ -4651,8 +4655,8 @@ fn select_of<R: Relation>(
     if let Some(filter) = filter {
         ast.and_filter(filter.clone());
     }
-    apply_scope_shape(&mut ast, &base);
-    crate::query::lead_with_default_scope(&mut ast, &base);
+    apply_scope_shape(&mut ast, base);
+    crate::query::lead_with_default_scope(&mut ast, base);
     ast.order.extend(order.iter().cloned());
     match per_parent {
         Some(n) => windowed_per_parent::<R>(ast, partition, n),
@@ -4688,7 +4692,7 @@ fn windowed_per_parent<R: Relation>(
             func: Box::new(Node::Func(Func::RowNumber, Vec::new())),
             window: Box::new(WindowAst {
                 partition,
-                order: order.clone(),
+                order,
                 frame: None,
                 named: None,
             }),
@@ -4741,7 +4745,7 @@ where
     /// The statement of this include for `chunk`'s keys.
     fn select(&self, chunk: &[Bind]) -> SelectAst {
         select_of::<R>(
-            self.hops(),
+            &self.hops(),
             self.filter.as_ref(),
             &self.order,
             self.deleted,
@@ -4981,14 +4985,8 @@ where
             let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> =
                 Default::default();
             for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
-                let ast = select_of::<R>(
-                    rest.clone(),
-                    self.filter.as_ref(),
-                    &self.order,
-                    None,
-                    None,
-                    chunk,
-                );
+                let ast =
+                    select_of::<R>(&rest, self.filter.as_ref(), &self.order, None, None, chunk);
                 if ast.is_empty_set() {
                     continue;
                 }
@@ -5052,7 +5050,7 @@ where
         let stage = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(start));
         let ask = {
             let hops = hops.clone();
-            let owners = first_keys.clone();
+            let owners = first_keys;
             let stage = stage.clone();
             move |fetched: Option<&Fetched>, plan: &mut Plan| {
                 use std::sync::atomic::Ordering;
@@ -5188,7 +5186,6 @@ where
             Default::default();
         for (index, row) in fetched
             .rows(&stage_select::<R>(&hops, last, None))
-            .into_iter()
             .enumerate()
         {
             if let Some(key) = decode_last(row, width)? {
@@ -5386,7 +5383,7 @@ where
                         if scoped != blank {
                             return None;
                         }
-                        let mut stamp = blank.clone();
+                        let mut stamp = blank;
                         stamp.filter = filter;
                         stamp.order = order;
                         Some(stamp)
@@ -5426,6 +5423,7 @@ where
                 let mut read: Vec<(Vec<usize>, OwnedTargets<R>)> = Vec::new();
                 let width = owner_slot::<R>(&self.hops());
                 for (at, binds) in &shared {
+                    // reason: `shared` holds only owners whose `scopes` entry was `Some` above.
                     let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
                     let members: Vec<usize> = (0..parents.len())
                         .filter(|i| scopes[*i].as_ref() == Some(stamp))
@@ -6256,7 +6254,7 @@ pub trait Counted: Relation {
         key: &Self::Key,
         db: &E,
     ) -> impl Future<Output = Result<i64>> + Send {
-        async move { Ok(crate::query::related_query::<Self>(key).count(db).await?) }
+        async move { crate::query::related_query::<Self>(key).count(db).await }
     }
 }
 

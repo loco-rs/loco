@@ -1553,8 +1553,8 @@ pub fn pad_char_opt<const N: u32>(value: String) -> Option<String> {
 /// What a `#[column(char = N)]` read does: drop the padding (ActiveRecord's `char` strips it too).
 #[doc(hidden)]
 #[must_use]
-pub fn trim_char(value: String) -> String {
-    value.trim_end_matches(' ').to_owned()
+pub fn trim_char(value: impl AsRef<str>) -> String {
+    value.as_ref().trim_end_matches(' ').to_owned()
 }
 
 /// A decimal read from a `#[column(decimal(P, S))]` column, cast as Rails' decimal type casts it (D1854, activemodel
