@@ -3052,3 +3052,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3781 | XJ | loco-orm-bench `--allocs` counts raw sqlx too (ratios); serde_json >=1.0.157 / non-yanked serde; chrono, chrono-tz, unsafe-libyaml stay (no drop-in, reasons) | decisions/D3781.md |
 | D3780 | XF | driver prepares and keeps bound INSERT/UPDATE/DELETE (Rails registry unchanged); one-lock checkout of an idle slot; driver lints | decisions/D3780.md |
 | D3792 | XJ | `scripts/orm/cargo.sh` uses sccache as RUSTC_WRAPPER when installed (opt-out ORM_NO_SCCACHE=1) | decisions/D3792.md |
+| D3791 | XJ | bench batch 2: concurrent 8/32/128 + bulk-1000 vs sqlx (`--extra`), PG `--allocs` reseeds per contender, duplicate crate versions all upstream/loco-orm-owned | decisions/D3791.md |

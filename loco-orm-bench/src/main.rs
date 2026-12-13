@@ -1,6 +1,7 @@
 //! loco-orm-bench (D136): five operations on loco-orm, raw sqlx, Sea-ORM and Diesel.
 //!
 //!   loco-orm-bench --out bench.json [--only loco-orm,sqlx] [--keep-db DIR]
+//!   loco-orm-bench --extra --out bench-extra.json   (concurrent tasks and a 1,000-row bulk insert)
 //!
 //! SQLite always; PostgreSQL too when `ORM_PG_URL` is set (it recreates `bench_users` and
 //! `bench_posts` in that database). Build with `--release`. Each contender gets a freshly created
@@ -10,6 +11,7 @@
 mod alloc;
 mod common;
 mod diesel_bench;
+mod extra;
 mod loco;
 mod raw_sqlx;
 mod seaorm;
@@ -215,8 +217,37 @@ async fn profile(spec: &str) -> Result<(), String> {
     Ok(())
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    // `--extra --out FILE`: concurrency and bulk insert, on a multi-thread runtime so tasks really overlap.
+    if std::env::args().any(|a| a == "--extra") {
+        let Some(out) = arg("--out") else {
+            eprintln!("usage: loco-orm-bench --extra --out bench-extra.json");
+            return ExitCode::from(2);
+        };
+        return match tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(runtime) => fail_on(runtime.block_on(extra::run(&out))),
+            Err(e) => {
+                eprintln!("cannot start the runtime: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime.block_on(run_main()),
+        Err(e) => {
+            eprintln!("cannot start the runtime: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run_main() -> ExitCode {
     #[cfg(feature = "alloc-count")]
     if std::env::args().any(|a| a == "--allocs") {
         return allocs().await;
@@ -385,36 +416,36 @@ async fn main() -> ExitCode {
 async fn allocs() -> ExitCode {
     let dir = std::env::temp_dir().join(format!("loco-orm-allocs-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
-    let mut backends = vec![(
-        common::prepare_sqlite(&dir, "loco-orm").await,
-        common::prepare_sqlite(&dir, "sqlx").await,
-    )];
-    if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
-        backends.push((
-            common::prepare_postgres(&url).await,
-            common::prepare_postgres(&url).await,
-        ));
+    let pg_url = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty());
+    let mut backends = vec![Backend::Sqlite];
+    if pg_url.is_some() {
+        backends.push(Backend::Postgres);
     }
     let mut status = ExitCode::SUCCESS;
-    for (loco_target, sqlx_target) in backends {
-        let (loco_target, sqlx_target) = match (loco_target, sqlx_target) {
-            (Ok(l), Ok(s)) => (l, s),
-            (Err(e), _) | (_, Err(e)) => {
-                eprintln!("prepare failed: {e}");
-                return ExitCode::FAILURE;
-            }
-        };
-        match report_allocs(&loco_target, &sqlx_target).await {
-            Ok(()) => {}
-            Err(e) => {
-                eprintln!("{e}");
-                status = ExitCode::FAILURE;
-                break;
-            }
+    for backend in backends {
+        if let Err(e) = report_allocs(backend, &dir, pg_url.as_deref()).await {
+            eprintln!("{e}");
+            status = ExitCode::FAILURE;
+            break;
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
     status
+}
+
+/// A freshly created and seeded database for `backend`. PostgreSQL has one database for every contender,
+/// so each call reseeds it: prepare right before the contender that uses it, never ahead of time.
+#[cfg(feature = "alloc-count")]
+async fn fresh_target(
+    backend: Backend,
+    dir: &std::path::Path,
+    name: &str,
+    pg_url: Option<&str>,
+) -> Result<Target, String> {
+    match backend {
+        Backend::Sqlite => common::prepare_sqlite(dir, name).await,
+        Backend::Postgres => common::prepare_postgres(pg_url.ok_or("ORM_PG_URL is not set")?).await,
+    }
 }
 
 /// Allocations and bytes per call of every operation on one contender: a warm-up pass (connections,
@@ -440,20 +471,24 @@ async fn count_ops(name: &str, target: &Target) -> Result<Vec<(f64, f64)>, Strin
     Ok(counts)
 }
 
-/// Print one backend's allocation table: loco-orm, raw sqlx, and loco-orm / sqlx.
+/// Print one backend's allocation table: loco-orm, raw sqlx, and loco-orm / sqlx. Each contender gets the
+/// database reseeded right before its own counted passes.
 #[cfg(feature = "alloc-count")]
-async fn report_allocs(loco_target: &Target, sqlx_target: &Target) -> Result<(), String> {
-    let bench = loco::Bench::connect(loco_target).await?;
-    println!(
-        "\n{} (allocations and bytes per call)\n",
-        loco_target.backend.name()
-    );
-    for (label, (a, b)) in bench.render_allocs(loco_target.backend) {
+async fn report_allocs(
+    backend: Backend,
+    dir: &std::path::Path,
+    pg_url: Option<&str>,
+) -> Result<(), String> {
+    let loco_target = fresh_target(backend, dir, "loco-orm", pg_url).await?;
+    let bench = loco::Bench::connect(&loco_target).await?;
+    println!("\n{} (allocations and bytes per call)\n", backend.name());
+    for (label, (a, b)) in bench.render_allocs(backend) {
         println!("{label:<40}{a:>10.1} allocs{b:>12.0} bytes");
     }
     drop(bench);
-    let loco_counts = count_ops("loco-orm", loco_target).await?;
-    let sqlx_counts = count_ops("sqlx", sqlx_target).await?;
+    let loco_counts = count_ops("loco-orm", &loco_target).await?;
+    let sqlx_target = fresh_target(backend, dir, "sqlx", pg_url).await?;
+    let sqlx_counts = count_ops("sqlx", &sqlx_target).await?;
     println!(
         "\n{:<40}{:>12}{:>12}{:>9}{:>14}{:>14}{:>9}",
         "operation", "loco allocs", "sqlx allocs", "ratio", "loco bytes", "sqlx bytes", "ratio"
