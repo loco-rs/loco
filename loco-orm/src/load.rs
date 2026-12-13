@@ -22,6 +22,27 @@ use crate::types::{Bind, CompositeKey, SqlType};
 /// The most keys one preload statement binds (D170).
 const BIND_CHUNK: usize = 10_000;
 
+/// A bind as a map key, without formatting it: an integer key (every `Id`) is held as itself,
+/// anything else as its `Debug` text. Two binds are the same key exactly when their `Debug` text
+/// is the same, as before; the integer case just skips the `String`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum BindKey {
+    /// A `smallint`, `integer` or `bigint` key: which one (they stay distinct) and the value.
+    Int(u8, i64),
+    /// Any other bind, as its `Debug` text.
+    Text(String),
+}
+
+/// The [`BindKey`] of `bind`.
+pub(crate) fn bkey(bind: &Bind) -> BindKey {
+    match bind {
+        Bind::I16(v) => BindKey::Int(0, i64::from(*v)),
+        Bind::I32(v) => BindKey::Int(1, i64::from(*v)),
+        Bind::I64(v) => BindKey::Int(2, *v),
+        other => BindKey::Text(format!("{other:?}")),
+    }
+}
+
 /// Keys per statement for a key of `width` columns: a statement binds at most 32766 values on
 /// SQLite, so a composite key takes `30000 / width` keys (D206).
 pub(crate) fn chunk_of(width: usize) -> usize {
@@ -53,7 +74,7 @@ struct PlanEntry {
     tag: String,
     shape: SelectAst,
     keys: Vec<Bind>,
-    seen: std::collections::HashSet<String>,
+    seen: std::collections::HashSet<BindKey>,
     build: BuildFn,
     /// Sent already: a later ask for the same shape is a new statement.
     ran: bool,
@@ -103,7 +124,7 @@ impl Plan {
         };
         let entry = &mut self.entries[at];
         for key in keys {
-            if entry.seen.insert(format!("{key:?}")) {
+            if entry.seen.insert(bkey(&key)) {
                 entry.keys.push(key);
             }
         }
@@ -2674,20 +2695,20 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
             let hops = R::hops();
             let first = hops.first().ok_or_else(no_decoder)?;
             let decode = first.key.ok_or_else(no_decoder)?;
-            let keys: Vec<Option<String>> = parents
+            let keys: Vec<Option<BindKey>> = parents
                 .iter()
-                .map(|parent| R::source_key(parent).map(|key| format!("{:?}", key.to_bind())))
+                .map(|parent| R::source_key(parent).map(|key| bkey(&key.to_bind())))
                 .collect();
             let mut unique: Vec<Bind> = Vec::new();
             let mut seen = std::collections::HashSet::new();
             for key in parents.iter().filter_map(R::source_key) {
                 let bind = key.to_bind();
-                if seen.insert(format!("{bind:?}")) {
+                if seen.insert(bkey(&bind)) {
                     unique.push(bind);
                 }
             }
             let width = first.source_cols().len();
-            let mut counts: crate::error::fx::FxHashMap<String, i64> = Default::default();
+            let mut counts: crate::error::fx::FxHashMap<BindKey, i64> = Default::default();
             for chunk in unique.chunks(chunk_of(width)) {
                 let from = first.source_node(first.from_table);
                 let mut columns = flat_columns(from.clone());
@@ -2702,7 +2723,7 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
                         continue;
                     };
                     let n = row.get_i64(width)?.unwrap_or(0);
-                    counts.insert(format!("{key:?}"), n);
+                    counts.insert(bkey(&key), n);
                 }
             }
             Ok(keys
@@ -4587,8 +4608,7 @@ fn walk_stages<R: Relation>(
     let mut keys: Vec<Bind> = owners.to_vec();
     let mut levels = Vec::new();
     for k in from..stage.min(hops.len() - 1) {
-        let wanted: std::collections::HashSet<String> =
-            keys.iter().map(|b| format!("{b:?}")).collect();
+        let wanted: std::collections::HashSet<BindKey> = keys.iter().map(bkey).collect();
         let decode_match = hops[k].key.ok_or_else(no_decoder)?;
         let decode_next = hops[k + 1].key.ok_or_else(no_decoder)?;
         let mut pairs = Vec::new();
@@ -4612,12 +4632,12 @@ fn walk_stages<R: Relation>(
             else {
                 continue;
             };
-            if wanted.contains(&format!("{m:?}")) {
+            if wanted.contains(&bkey(&m)) {
                 // A `has_one` link hands one row per owner on (the first of its order).
-                if hops[k].scope.first && !taken.insert(format!("{m:?}")) {
+                if hops[k].scope.first && !taken.insert(bkey(&m)) {
                     continue;
                 }
-                if seen.insert(format!("{n:?}")) {
+                if seen.insert(bkey(&n)) {
                     next.push(n.clone());
                 }
                 pairs.push((m, n));
@@ -4775,8 +4795,8 @@ where
     }
 
     /// The pool row of `key` on the last link (the target's column the link compares).
-    fn pool_by_key(&self, hop: &Hop) -> crate::error::fx::FxHashMap<String, R::Target> {
-        let mut pooled: crate::error::fx::FxHashMap<String, R::Target> = Default::default();
+    fn pool_by_key(&self, hop: &Hop) -> crate::error::fx::FxHashMap<BindKey, R::Target> {
+        let mut pooled: crate::error::fx::FxHashMap<BindKey, R::Target> = Default::default();
         if !self.pool_applies_to(hop) {
             return pooled;
         }
@@ -4788,7 +4808,7 @@ where
         };
         for row in &self.pool {
             if let Some(bind) = row.__binds().get(at) {
-                pooled.insert(format!("{bind:?}"), row.clone());
+                pooled.insert(bkey(bind), row.clone());
             }
         }
         pooled
@@ -4812,19 +4832,17 @@ where
     /// every owner carries one (a partly loaded batch reads the chain as usual).
     fn middle_start(&self, owners: &[Bind]) -> Option<(usize, Vec<Bind>)> {
         let (at, pairs) = self.middle.as_ref()?;
-        let covered = owners.iter().all(|o| {
-            pairs
-                .iter()
-                .any(|(k, _)| format!("{k:?}") == format!("{o:?}"))
-        });
+        let covered = owners
+            .iter()
+            .all(|o| pairs.iter().any(|(k, _)| bkey(k) == bkey(o)));
         if !covered {
             return None;
         }
         let mut seen = std::collections::HashSet::new();
         let keys = pairs
             .iter()
-            .filter(|(k, _)| owners.iter().any(|o| format!("{o:?}") == format!("{k:?}")))
-            .filter(|(_, n)| seen.insert(format!("{n:?}")))
+            .filter(|(k, _)| owners.iter().any(|o| bkey(o) == bkey(k)))
+            .filter(|(_, n)| seen.insert(bkey(n)))
             .map(|(_, n)| n.clone())
             .collect();
         Some((*at + 1, keys))
@@ -4845,13 +4863,17 @@ where
                     .iter_mut()
                     .for_each(|targets| targets.truncate(n));
             }
-            let flat: Vec<R::Target> = per_parent.iter().flatten().cloned().collect();
+            // The targets move into one slice for the nested loads and back out by count: a
+            // clone of every loaded row (every `String` in it) would cost an allocation each.
+            let counts: Vec<usize> = per_parent.iter().map(Vec::len).collect();
+            let flat: Vec<R::Target> = per_parent.into_iter().flatten().collect();
             let values = self.nested.load(&flat, db).await?;
+            let mut flat = flat.into_iter();
             let mut at = 0;
             let mut out = Vec::with_capacity(parents.len());
-            for (parent, targets) in parents.iter().zip(per_parent) {
-                let mut items: Vec<Reached<R, N>> = Vec::with_capacity(targets.len());
-                for target in targets {
+            for (parent, count) in parents.iter().zip(counts) {
+                let mut items: Vec<Reached<R, N>> = Vec::with_capacity(count);
+                for target in flat.by_ref().take(count) {
                     <R::Inv as Inverse<R>>::found(&target, parent);
                     items.push(
                         <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
@@ -4943,7 +4965,7 @@ where
                 }
             }
             let key_width = hops[0].to_cols().len();
-            let mut links: crate::error::fx::FxHashMap<String, Vec<Bind>> = Default::default();
+            let mut links: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
             let mut next: Vec<Bind> = Vec::new();
             for (head, binds) in &groups {
                 let stamp = &stamps[*head];
@@ -4969,20 +4991,20 @@ where
                         else {
                             continue;
                         };
-                        if hops[0].scope.first && !taken.insert(format!("{m:?}")) {
+                        if hops[0].scope.first && !taken.insert(bkey(&m)) {
                             continue;
                         }
                         if !next.contains(&n) {
                             next.push(n.clone());
                         }
-                        links.entry(format!("{m:?}")).or_default().push(n);
+                        links.entry(bkey(&m)).or_default().push(n);
                     }
                 }
             }
             let rest = hops[1..].to_vec();
             // The key sits where the target's own column is when it has one (D542).
             let width = owner_slot::<R>(&rest);
-            let mut reached: crate::error::fx::FxHashMap<String, Vec<R::Target>> =
+            let mut reached: crate::error::fx::FxHashMap<BindKey, Vec<R::Target>> =
                 Default::default();
             for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
                 let ast =
@@ -4994,7 +5016,7 @@ where
                 for row in &db.__fetch(statement).await? {
                     if let Some(key) = decode_next(row, width)? {
                         reached
-                            .entry(format!("{key:?}"))
+                            .entry(bkey(&key))
                             .or_default()
                             .push(<R::Target as Model>::__found(row, 0)?);
                     }
@@ -5004,17 +5026,8 @@ where
             for parent in parents {
                 let mut found: Vec<R::Target> = Vec::new();
                 if let Some(key) = R::source_key(parent) {
-                    for link in links
-                        .get(&format!("{:?}", key.to_bind()))
-                        .into_iter()
-                        .flatten()
-                    {
-                        found.extend(
-                            reached
-                                .get(&format!("{link:?}"))
-                                .cloned()
-                                .unwrap_or_default(),
-                        );
+                    for link in links.get(&bkey(&key.to_bind())).into_iter().flatten() {
+                        found.extend(reached.get(&bkey(link)).cloned().unwrap_or_default());
                     }
                 }
                 if <R::Card as Cardinality>::SINGLE {
@@ -5036,14 +5049,14 @@ where
                 .iter()
                 .filter_map(R::source_key)
                 .map(|key| key.to_bind())
-                .filter(|bind| seen.insert(format!("{bind:?}")))
+                .filter(|bind| seen.insert(bkey(bind)))
                 .collect()
         };
         if owners.is_empty() {
             return;
         }
         let pooled = self.pool_by_key(&hops[hops.len() - 1]);
-        let pool_keys: std::collections::HashSet<String> = pooled.keys().cloned().collect();
+        let pool_keys: std::collections::HashSet<BindKey> = pooled.keys().cloned().collect();
         let (start, first_keys) = self
             .middle_start(&owners)
             .unwrap_or_else(|| (0, owners.clone()));
@@ -5070,7 +5083,7 @@ where
                 };
                 let keys: Vec<Bind> = if k + 1 == hops.len() {
                     keys.into_iter()
-                        .filter(|key| !pool_keys.contains(&format!("{key:?}")))
+                        .filter(|key| !pool_keys.contains(&bkey(key)))
                         .collect()
                 } else {
                     keys
@@ -5172,7 +5185,7 @@ where
                     let bind = key.to_bind();
                     (key, bind)
                 })
-                .filter(|(_, bind)| seen.insert(format!("{bind:?}")))
+                .filter(|(_, bind)| seen.insert(bkey(bind)))
                 .collect()
         };
         let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
@@ -5182,14 +5195,14 @@ where
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
         let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        let mut finals: crate::error::fx::FxHashMap<String, Vec<(usize, R::Target)>> =
+        let mut finals: crate::error::fx::FxHashMap<BindKey, Vec<(usize, R::Target)>> =
             Default::default();
         for (index, row) in fetched
             .rows(&stage_select::<R>(&hops, last, None))
             .enumerate()
         {
             if let Some(key) = decode_last(row, width)? {
-                let name = format!("{key:?}");
+                let name = bkey(&key);
                 finals
                     .entry(name)
                     .or_default()
@@ -5201,12 +5214,12 @@ where
         let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
         let distinct = hops.last().is_some_and(|h| h.scope.distinct);
         let pooled = self.pool_by_key(&hops[last]);
-        let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
+        let maps: Vec<crate::error::fx::FxHashMap<BindKey, Vec<Bind>>> = levels
             .into_iter()
             .map(|pairs| {
-                let mut map: crate::error::fx::FxHashMap<String, Vec<Bind>> = Default::default();
+                let mut map: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
                 for (m, n) in pairs {
-                    map.entry(format!("{m:?}")).or_default().push(n);
+                    map.entry(bkey(&m)).or_default().push(n);
                 }
                 map
             })
@@ -5216,7 +5229,7 @@ where
             let mut at: Vec<Bind> = match (&skipped, &self.middle) {
                 (Some(_), Some((_, pairs))) => pairs
                     .iter()
-                    .filter(|(k, _)| format!("{k:?}") == format!("{bind:?}"))
+                    .filter(|(k, _)| bkey(k) == bkey(&bind))
                     .map(|(_, n)| n.clone())
                     .collect(),
                 _ => vec![bind],
@@ -5224,12 +5237,12 @@ where
             for map in &maps {
                 at = at
                     .iter()
-                    .flat_map(|b| map.get(&format!("{b:?}")).cloned().unwrap_or_default())
+                    .flat_map(|b| map.get(&bkey(b)).cloned().unwrap_or_default())
                     .collect();
             }
             let mut mine: Vec<(usize, R::Target)> = Vec::new();
             for b in at {
-                let name = format!("{b:?}");
+                let name = bkey(&b);
                 if let Some(row) = pooled.get(&name) {
                     mine.push((0, row.clone()));
                 } else if let Some(list) = finals.get(&name) {
@@ -5581,11 +5594,33 @@ where
                     groups.entry(key).or_default().push((target, value));
                 }
             }
+            // The last parent that holds a key takes its rows by move; only a key two parents
+            // share is cloned (every cloned row costs an allocation per `String` in it).
+            let mut last: crate::error::fx::FxHashMap<&R::Key, usize> = Default::default();
+            for (at, key) in keys.iter().enumerate() {
+                if let Some(key) = key {
+                    last.insert(key, at);
+                }
+            }
             let mut out = Vec::with_capacity(keys.len());
-            for (parent, key) in parents.iter().zip(&keys) {
+            for (at, (parent, key)) in parents.iter().zip(&keys).enumerate() {
                 // Each parent's rows carry a copy of that parent in the inverse slot
                 // (`inverse_of`), so reading it back needs no statement.
                 let items: Vec<Reached<R, N>> = match key {
+                    Some(key) if last.get(key) == Some(&at) => groups
+                        .remove(key)
+                        .map(|rows| {
+                            rows.into_iter()
+                                .map(|(target, nested)| {
+                                    <R::Inv as Inverse<R>>::found(&target, parent);
+                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                                        target,
+                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested),
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     Some(key) => groups
                         .get(key)
                         .map(|rows| {
