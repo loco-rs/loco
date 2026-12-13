@@ -3053,3 +3053,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3790 | XI | macro expansion size cut: `#[model]` marks its generated functions `#[inline]` (no codegen roots), 30-model build 16.75 s → 11.57 s; macro lints 0 | decisions/D3790.md |
 | D3781 | XJ | loco-orm-bench `--allocs` counts raw sqlx too (ratios); serde_json >=1.0.157 / non-yanked serde; chrono, chrono-tz, unsafe-libyaml stay (no drop-in, reasons) | decisions/D3781.md |
 | D3780 | XF | driver prepares and keeps bound INSERT/UPDATE/DELETE (Rails registry unchanged); one-lock checkout of an idle slot; driver lints | decisions/D3780.md |
+| D3795 | XC | PostgreSQL `IN` lists of >= 100 same-typed binds render as one `= ANY($1)` array bind (one statement text per shape); text of shorter lists unchanged | decisions/D3795.md |

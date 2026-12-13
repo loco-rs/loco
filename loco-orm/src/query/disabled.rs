@@ -121,6 +121,96 @@ fn key_filter(cols: &[&'static str], table: &'static str, ids: &[Bind]) -> Node 
     in_keys(first, ids.iter().cloned())
 }
 
+/// The row's key at `from..from + width` as one bind (a `Row` for a composite key); `None` when
+/// a part is `NULL`.
+fn key_bind_at(row: &crate::driver::Row, from: usize, width: usize) -> Result<Option<Bind>> {
+    let mut parts = Vec::with_capacity(width);
+    for at in from..from + width {
+        match row.get_key(at)? {
+            Some(bind) => parts.push(bind),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(if width == 1 {
+        parts.remove(0)
+    } else {
+        Bind::Row(parts)
+    }))
+}
+
+/// The distinct keys the link reads from the rows whose key is in `ids`, in key order when the
+/// link has no order of its own.
+async fn next_ids<E: Executor>(
+    link: &crate::ast::DisabledLink,
+    ids: &[Bind],
+    db: &E,
+) -> Result<Vec<Bind>> {
+    let mut step = SelectAst::new(
+        link.table,
+        link.next_cols
+            .iter()
+            .map(|c| Node::column(link.table, c))
+            .collect(),
+    );
+    step.and_filter(key_filter(&link.key_cols, link.table, ids));
+    if let Some(filter) = &link.filter {
+        step.and_filter(filter.clone());
+    }
+    step.order = link.order.clone();
+    step.distinct = link.distinct;
+    let rows = db
+        .__fetch(crate::render::select(&step, db.dialect())?)
+        .await?;
+    let width = link.next_cols.len();
+    let mut next: Vec<Bind> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        if let Some(bind) = key_bind_at(row, 0, width)?
+            && !next.contains(&bind)
+        {
+            next.push(bind);
+        }
+    }
+    if link.order.is_empty() {
+        // No order was asked for: the ids go in key order, so the next statement does not
+        // depend on the order the database happened to return the rows in.
+        next.sort_by(compare_keys);
+    }
+    Ok(next)
+}
+
+/// Order `ast` by the position of its key among `ids`, as the in-memory order does.
+fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind]) {
+    let arms: Vec<(Node, Node)> = ids
+        .iter()
+        .enumerate()
+        .map(|(at, id)| {
+            let parts = match id {
+                Bind::Row(parts) => parts.clone(),
+                one => vec![one.clone()],
+            };
+            let test = key_cols
+                .iter()
+                .zip(parts)
+                .map(|(c, b)| {
+                    Node::column(ast.table, c).binary(crate::ast::BinOp::Eq, Node::Bind(b))
+                })
+                .reduce(Node::and)
+                .unwrap_or(Node::Const(false));
+            (test, Node::Bind(Bind::I64(at as i64 + 1)))
+        })
+        .collect();
+    ast.order.push(crate::ast::OrderAst {
+        expr: Node::Case {
+            operand: None,
+            arms,
+            otherwise: None,
+        },
+        desc: false,
+        nulls: None,
+        bare: false,
+    });
+}
+
 /// What a terminal does with the order, limit and offset of an ordered-link chain.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Window {
@@ -146,46 +236,7 @@ pub(crate) async fn resolve<E: Executor>(
     };
     let mut ids = vec![disabled.owner.clone()];
     for link in before {
-        let mut step = SelectAst::new(
-            link.table,
-            link.next_cols
-                .iter()
-                .map(|c| Node::column(link.table, c))
-                .collect(),
-        );
-        step.and_filter(key_filter(&link.key_cols, link.table, &ids));
-        if let Some(filter) = &link.filter {
-            step.and_filter(filter.clone());
-        }
-        step.order = link.order.clone();
-        step.distinct = link.distinct;
-        let rows = db
-            .__fetch(crate::render::select(&step, db.dialect())?)
-            .await?;
-        let width = link.next_cols.len();
-        let mut next: Vec<Bind> = Vec::with_capacity(rows.len());
-        'rows: for row in &rows {
-            let mut parts = Vec::with_capacity(width);
-            for at in 0..width {
-                match row.get_key(at)? {
-                    Some(bind) => parts.push(bind),
-                    None => continue 'rows,
-                }
-            }
-            let bind = if width == 1 {
-                parts.remove(0)
-            } else {
-                Bind::Row(parts)
-            };
-            if !next.contains(&bind) {
-                next.push(bind);
-            }
-        }
-        if link.order.is_empty() {
-            // No order was asked for: the ids go in key order, so the next statement does not
-            // depend on the order the database happened to return the rows in.
-            next.sort_by(compare_keys);
-        }
+        let next = next_ids(link, &ids, db).await?;
         if next.is_empty() {
             // Rails: `where(key: [])` is `none`: the last statement is not sent.
             ast.and_filter(Node::Const(false));
@@ -208,36 +259,7 @@ pub(crate) async fn resolve<E: Executor>(
         // Rows are not read, but a `limit` or `offset` still picks rows: order them by the
         // position of their key among the ids, as the in-memory order does, so the window holds
         // the same rows as Rails' (which loads, orders by the ids, then cuts).
-        let arms: Vec<(Node, Node)> = ids
-            .iter()
-            .enumerate()
-            .map(|(at, id)| {
-                let parts = match id {
-                    Bind::Row(parts) => parts.clone(),
-                    one => vec![one.clone()],
-                };
-                let test = last
-                    .key_cols
-                    .iter()
-                    .zip(parts)
-                    .map(|(c, b)| {
-                        Node::column(ast.table, c).binary(crate::ast::BinOp::Eq, Node::Bind(b))
-                    })
-                    .reduce(Node::and)
-                    .unwrap_or(Node::Const(false));
-                (test, Node::Bind(Bind::I64(at as i64 + 1)))
-            })
-            .collect();
-        ast.order.push(crate::ast::OrderAst {
-            expr: Node::Case {
-                operand: None,
-                arms,
-                otherwise: None,
-            },
-            desc: false,
-            nulls: None,
-            bare: false,
-        });
+        order_by_ids(ast, &last.key_cols, &ids);
         return Ok(None);
     }
     let shape = InMemory {
@@ -248,6 +270,81 @@ pub(crate) async fn resolve<E: Executor>(
     };
     ast.order.clear();
     Ok(Some(shape))
+}
+
+/// One `before` link of a preload: the `(from, to)` key pairs of the rows whose key is in
+/// `current`, and the distinct `to` keys.
+async fn read_layer<E: Executor>(
+    link: &crate::ast::DisabledLink,
+    current: &[Bind],
+    db: &E,
+) -> Result<(Vec<(Bind, Bind)>, Vec<Bind>)> {
+    let width = link.key_cols.len();
+    let mut columns: Vec<Node> = link
+        .key_cols
+        .iter()
+        .map(|c| Node::column(link.table, c))
+        .collect();
+    columns.extend(link.next_cols.iter().map(|c| Node::column(link.table, c)));
+    let mut step = SelectAst::new(link.table, columns);
+    step.and_filter(key_filter(&link.key_cols, link.table, current));
+    if let Some(f) = &link.filter {
+        step.and_filter(f.clone());
+    }
+    step.order = link.order.clone();
+    let rows = db
+        .__fetch(crate::render::select(&step, db.dialect())?)
+        .await?;
+    let mut pairs: Vec<(Bind, Bind)> = Vec::new();
+    let mut next: Vec<Bind> = Vec::new();
+    for row in &rows {
+        let (Some(from), Some(to)) = (
+            key_bind_at(row, 0, width)?,
+            key_bind_at(row, width, link.next_cols.len())?,
+        ) else {
+            continue;
+        };
+        if !has(&next, &to) {
+            next.push(to.clone());
+        }
+        pairs.push((from, to));
+    }
+    Ok((pairs, next))
+}
+
+/// The targets `ast` reads, each with its key (the `key_width` columns after the `width` model
+/// columns).
+async fn read_targets<T: Model, E: Executor>(
+    ast: &SelectAst,
+    width: usize,
+    key_width: usize,
+    db: &E,
+) -> Result<Vec<(T, Bind)>> {
+    let rows = db
+        .__fetch(crate::render::select(ast, db.dialect())?)
+        .await?;
+    let mut targets: Vec<(T, Bind)> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        if let Some(bind) = key_bind_at(row, width, key_width)? {
+            targets.push((T::__found(row, 0)?, bind));
+        }
+    }
+    Ok(targets)
+}
+
+/// The keys `owner` reaches by following each layer's `(from, to)` pairs in turn.
+fn walk_layers(owner: &Bind, layers: &[Vec<(Bind, Bind)>]) -> Vec<Bind> {
+    let mut ids = vec![owner.clone()];
+    for layer in layers {
+        let mut next: Vec<Bind> = Vec::new();
+        for (from, to) in layer {
+            if has(&ids, from) && !has(&next, to) {
+                next.push(to.clone());
+            }
+        }
+        ids = next;
+    }
+    ids
 }
 
 /// The `(target, owner key)` pairs a preload of a `disable_joins` relation reads for `keys`
@@ -268,20 +365,6 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
     let Some((last, before)) = disabled.links.split_last() else {
         return Ok(Vec::new());
     };
-    let key_bind = |row: &crate::driver::Row, from: usize, width: usize| -> Result<Option<Bind>> {
-        let mut parts = Vec::with_capacity(width);
-        for at in from..from + width {
-            match row.get_key(at)? {
-                Some(bind) => parts.push(bind),
-                None => return Ok(None),
-            }
-        }
-        Ok(Some(if width == 1 {
-            parts.remove(0)
-        } else {
-            Bind::Row(parts)
-        }))
-    };
     let mut layers: Vec<Vec<(Bind, Bind)>> = Vec::new();
     let mut current: Vec<Bind> = Vec::new();
     for key in keys {
@@ -293,36 +376,7 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
         if current.is_empty() {
             return Ok(Vec::new());
         }
-        let width = link.key_cols.len();
-        let mut columns: Vec<Node> = link
-            .key_cols
-            .iter()
-            .map(|c| Node::column(link.table, c))
-            .collect();
-        columns.extend(link.next_cols.iter().map(|c| Node::column(link.table, c)));
-        let mut step = SelectAst::new(link.table, columns);
-        step.and_filter(key_filter(&link.key_cols, link.table, &current));
-        if let Some(f) = &link.filter {
-            step.and_filter(f.clone());
-        }
-        step.order = link.order.clone();
-        let rows = db
-            .__fetch(crate::render::select(&step, db.dialect())?)
-            .await?;
-        let mut pairs: Vec<(Bind, Bind)> = Vec::new();
-        let mut next: Vec<Bind> = Vec::new();
-        for row in &rows {
-            let (Some(from), Some(to)) = (
-                key_bind(row, 0, width)?,
-                key_bind(row, width, link.next_cols.len())?,
-            ) else {
-                continue;
-            };
-            if !has(&next, &to) {
-                next.push(to.clone());
-            }
-            pairs.push((from, to));
-        }
+        let (pairs, next) = read_layer(link, &current, db).await?;
         layers.push(pairs);
         current = next;
     }
@@ -346,27 +400,10 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    let rows = db
-        .__fetch(crate::render::select(&ast, db.dialect())?)
-        .await?;
-    let mut targets: Vec<(R::Target, Bind)> = Vec::with_capacity(rows.len());
-    for row in &rows {
-        if let Some(bind) = key_bind(row, width, last.key_cols.len())? {
-            targets.push((<R::Target as Model>::__found(row, 0)?, bind));
-        }
-    }
+    let targets = read_targets::<R::Target, E>(&ast, width, last.key_cols.len(), db).await?;
     let mut out = Vec::new();
     for owner in keys {
-        let mut ids = vec![owner.clone()];
-        for layer in &layers {
-            let mut next: Vec<Bind> = Vec::new();
-            for (from, to) in layer {
-                if has(&ids, from) && !has(&next, to) {
-                    next.push(to.clone());
-                }
-            }
-            ids = next;
-        }
+        let ids = walk_layers(owner, &layers);
         let owner_key = <R::Key as SqlType>::from_bind(owner);
         for (target, key) in &targets {
             if has(&ids, key) {

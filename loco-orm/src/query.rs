@@ -2180,22 +2180,12 @@ impl<M: Model, S, L> Query<M, S, L> {
             .collect())
     }
 
-    /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
-    /// the joined targets; a parent that appears on several rows is one record.
-    async fn all_joined<E: Executor, T>(
-        mut self,
-        extra: Vec<Node>,
-        lead: Vec<Node>,
-        read_lead: &(dyn Fn(&Row, &mut usize) -> Result<T> + Sync),
-        db: &E,
-    ) -> Result<Vec<(L::Output, T)>>
+    /// Under a `limit` or `offset` over joined rows, narrow the statement to the parents the
+    /// window picks. `false` when the window picks none (no rows to read).
+    async fn window_to_parents<E: Executor>(&mut self, db: &E) -> Result<bool>
     where
         L: LoadSet<M>,
     {
-        let lead_len = lead.len();
-        if self.ast.is_empty_set() {
-            return Ok(Vec::new());
-        }
         if (self.ast.limit.is_some() || self.ast.offset.is_some())
             && (self.loads.eager_many() || self.ast.joins_collection)
         {
@@ -2229,7 +2219,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                     }
                 }
                 if ids.is_empty() {
-                    return Ok(Vec::new());
+                    return Ok(false);
                 }
                 self.ast.limit = None;
                 self.ast.offset = None;
@@ -2250,6 +2240,28 @@ impl<M: Model, S, L> Query<M, S, L> {
                 );
             }
         }
+        Ok(true)
+    }
+
+    /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
+    /// the joined targets; a parent that appears on several rows is one record.
+    async fn all_joined<E: Executor, T>(
+        mut self,
+        extra: Vec<Node>,
+        lead: Vec<Node>,
+        read_lead: &(dyn Fn(&Row, &mut usize) -> Result<T> + Sync),
+        db: &E,
+    ) -> Result<Vec<(L::Output, T)>>
+    where
+        L: LoadSet<M>,
+    {
+        let lead_len = lead.len();
+        if self.ast.is_empty_set() {
+            return Ok(Vec::new());
+        }
+        if !self.window_to_parents(db).await? {
+            return Ok(Vec::new());
+        }
         self.ast.eager_lead = lead_len;
         let mut columns = lead;
         columns.extend(model_columns::<M>());
@@ -2260,31 +2272,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         db.__instantiated(M::NAME, rows.len());
-        let mut parents: Vec<M> = Vec::new();
-        let mut groups: Vec<Vec<usize>> = Vec::new();
-        let mut keys: Vec<crate::types::Bind> = Vec::new();
-        let mut slots: Vec<usize> = Vec::new();
-        for (index, row) in rows.iter().enumerate() {
-            let parent = M::__found(row, lead_len)?;
-            let slot = match parent.__key_bind().map(|(_, bind)| bind) {
-                Some(key) => match keys.iter().position(|k| *k == key) {
-                    Some(at) => slots[at],
-                    None => {
-                        keys.push(key);
-                        slots.push(parents.len());
-                        parents.push(parent);
-                        groups.push(Vec::new());
-                        parents.len() - 1
-                    }
-                },
-                None => {
-                    parents.push(parent);
-                    groups.push(Vec::new());
-                    parents.len() - 1
-                }
-            };
-            groups[slot].push(index);
-        }
+        let (parents, groups) = group_parents::<M>(&rows, lead_len)?;
         let values = self
             .loads
             .load_rows(&parents, &groups, &rows, lead_len + M::COLUMNS.len(), db)
@@ -2938,18 +2926,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                 .map(|k| by_key.remove(k).ok_or_else(not_found))
                 .collect()
         } else {
-            let total = keys.len() as u64;
-            let (offset, limit) = (self.ast.offset, self.ast.limit);
-            let mut expected = match (limit, offset) {
-                (Some(l), _) if total > l => l,
-                (_, Some(o)) if total > o => total - o,
-                _ => total,
-            };
-            if let Some(o) = offset
-                && total.saturating_sub(o) < expected
-            {
-                expected = total.saturating_sub(o);
-            }
+            let expected = expected_rows(keys.len() as u64, self.ast.offset, self.ast.limit);
             self.ast.and_filter(in_list(&keys));
             let rows = self.all(db).await?;
             if rows.len() as u64 == expected {
@@ -3212,6 +3189,52 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
     query.all(db).await
 }
 
+/// The distinct parents of the joined `rows` (by key; a keyless parent is its own), and for each
+/// the indexes of the rows that carry it.
+fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec<Vec<usize>>)> {
+    let mut parents: Vec<M> = Vec::new();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut keys: Vec<crate::types::Bind> = Vec::new();
+    let mut slots: Vec<usize> = Vec::new();
+    for (index, row) in rows.iter().enumerate() {
+        let parent = M::__found(row, lead_len)?;
+        let slot = match parent.__key_bind().map(|(_, bind)| bind) {
+            Some(key) => match keys.iter().position(|k| *k == key) {
+                Some(at) => slots[at],
+                None => {
+                    keys.push(key);
+                    slots.push(parents.len());
+                    parents.push(parent);
+                    groups.push(Vec::new());
+                    parents.len() - 1
+                }
+            },
+            None => {
+                parents.push(parent);
+                groups.push(Vec::new());
+                parents.len() - 1
+            }
+        };
+        groups[slot].push(index);
+    }
+    Ok((parents, groups))
+}
+
+/// How many rows `total` keys give under the window `offset` and `limit`.
+fn expected_rows(total: u64, offset: Option<u64>, limit: Option<u64>) -> u64 {
+    let mut expected = match (limit, offset) {
+        (Some(l), _) if total > l => l,
+        (_, Some(o)) if total > o => total - o,
+        _ => total,
+    };
+    if let Some(o) = offset
+        && total.saturating_sub(o) < expected
+    {
+        expected = total.saturating_sub(o);
+    }
+    expected
+}
+
 /// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).
 fn key_bind_of(
     row: &Row,
@@ -3225,6 +3248,18 @@ fn key_bind_of(
         L::BigInt => row.get_i64(index)?.map(Bind::I64),
         L::Text => row.get_string(index)?.map(Bind::Text),
         L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
+        _ => return key_bind_of_temporal(row, index, logical),
+    })
+}
+
+/// [`key_bind_of`] for the date, decimal and timestamp keys.
+fn key_bind_of_temporal(
+    row: &Row,
+    index: usize,
+    logical: crate::types::LogicalType,
+) -> Result<Option<Bind>> {
+    use crate::types::LogicalType as L;
+    Ok(match logical {
         L::Date => row.get_date(index)?.map(Bind::Date),
         L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
         L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
@@ -4540,6 +4575,14 @@ fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
         crate::types::Value::F64(v) => Bind::F64(*v),
         crate::types::Value::Text(v) => Bind::Text(v.clone()),
         crate::types::Value::Bytes(v) => Bind::Bytes(v.clone()),
+        _ => return bind_of_other(value),
+    })
+}
+
+/// [`bind_of`] for the time, uuid, decimal and structured values.
+fn bind_of_other(value: &crate::types::Value) -> Option<crate::types::Bind> {
+    use crate::types::Bind;
+    Some(match value {
         crate::types::Value::Timestamp(v) => Bind::Timestamp(*v),
         crate::types::Value::NaiveDateTime(v) => Bind::NaiveDateTime(*v),
         crate::types::Value::Date(v) => Bind::Date(*v),
@@ -4548,7 +4591,7 @@ fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
         crate::types::Value::Decimal(v) => Bind::Decimal(*v),
         crate::types::Value::Numeric(v) => Bind::Numeric(v.clone()),
         crate::types::Value::Json(v) => Bind::Json(v.clone()),
-        crate::types::Value::Null | crate::types::Value::Array(_) => return None,
+        _ => return None,
     })
 }
 
