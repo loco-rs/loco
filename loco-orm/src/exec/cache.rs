@@ -173,11 +173,11 @@ impl State {
     }
 
     fn clear(&self) {
+        self.clears.fetch_add(1, Ordering::Relaxed);
         let mut entries = self.entries();
         entries.map.clear();
         entries.order.clear();
         entries.generation += 1;
-        self.clears.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -410,17 +410,20 @@ impl<'a, E: Executor> Cached<'a, E> {
     }
 
     fn lookup(&self, key: &str) -> Option<Vec<Row>> {
-        let mut entries = self.state.entries();
-        let rows: Vec<Row> = entries
-            .map
-            .get(key)?
-            .iter()
-            .map(|(inner, local)| Row::from_shared(Arc::clone(inner), *local))
-            .collect();
-        if let Some(at) = entries.order.iter().position(|k| k == key) {
-            let touched = entries.order.remove(at);
-            entries.order.extend(touched);
-        }
+        let rows: Vec<Row> = {
+            let mut entries = self.state.entries();
+            let rows: Vec<Row> = entries
+                .map
+                .get(key)?
+                .iter()
+                .map(|(inner, local)| Row::from_shared(Arc::clone(inner), *local))
+                .collect();
+            if let Some(at) = entries.order.iter().position(|k| k == key) {
+                let touched = entries.order.remove(at);
+                entries.order.extend(touched);
+            }
+            rows
+        };
         Some(rows)
     }
 
@@ -428,15 +431,22 @@ impl<'a, E: Executor> Cached<'a, E> {
     /// them). Nothing is stored, and the rows come back as they are, when a clear happened
     /// since the read started or the cache holds nothing.
     fn store(&self, key: String, rows: Vec<Row>, generation: u64) -> Vec<Row> {
-        let mut entries = self.state.entries();
-        if entries.generation != generation || entries.capacity == 0 {
-            return rows;
+        {
+            let entries = self.state.entries();
+            if entries.generation != generation || entries.capacity == 0 {
+                return rows;
+            }
         }
         let kept: Vec<(Arc<RowInner>, bool)> = rows.into_iter().map(Row::into_shared).collect();
         let rows: Vec<Row> = kept
             .iter()
             .map(|(inner, local)| Row::from_shared(Arc::clone(inner), *local))
             .collect();
+        let mut entries = self.state.entries();
+        // A clear may have happened since the first look: the check is made again under the lock that stores.
+        if entries.generation != generation || entries.capacity == 0 {
+            return rows;
+        }
         if entries.map.insert(key.clone(), kept).is_none() {
             entries.order.push_back(key);
             while entries.order.len() > entries.capacity {
@@ -445,6 +455,7 @@ impl<'a, E: Executor> Cached<'a, E> {
                 }
             }
         }
+        drop(entries);
         rows
     }
 }

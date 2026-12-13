@@ -2,6 +2,7 @@
 //! `ExplainRegistry`). The registry is a value you create and attach to a `Db`
 //! with [`Db::collect_explainable`]; there is no ambient one.
 
+use std::fmt::Write as _;
 use std::sync::Mutex;
 
 use crate::types::Value;
@@ -333,7 +334,7 @@ pub fn pretty_plan(header: &str, lines: &[String]) -> String {
         out.push('\n');
     }
     let label = if lines.len() == 1 { "row" } else { "rows" };
-    out.push_str(&format!("({} {label})\n", lines.len()));
+    let _ = writeln!(out, "({} {label})", lines.len());
     out
 }
 

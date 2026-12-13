@@ -91,10 +91,11 @@ pub struct ConnectionPoolStat {
     pub idle: usize,
     /// Callers waiting for a slot.
     pub waiting: usize,
+    /// How long a checkout waits for a slot before it times out.
     pub checkout_timeout: Duration,
 }
 
-fn info_of(s: crate::driver::slots::SlotInfo) -> ConnectionInfo {
+fn info_of(s: &crate::driver::slots::SlotInfo) -> ConnectionInfo {
     ConnectionInfo {
         id: s.id,
         in_use: s.in_use,
@@ -128,7 +129,7 @@ impl PoolHandle {
     /// Rails `pool.connections`.
     #[must_use]
     pub fn connections(&self) -> Vec<ConnectionInfo> {
-        self.ops().slots().into_iter().map(info_of).collect()
+        self.ops().slots().iter().map(info_of).collect()
     }
 
     /// Rails `pool.send(:sequential_maintenance, select) { |conn| .. }`, stepped: each [`Maintenance::step`] takes out
@@ -500,6 +501,7 @@ impl PoolHandle {
         let _ = self.ops().disconnect_all(true, true).await;
     }
 
+    /// Close every idle connection now, whatever its age; the number closed.
     pub async fn flush_all(&self) -> usize {
         self.ops().flush_all().await
     }
@@ -605,6 +607,7 @@ impl PoolConnection {
     fn lease(&self) -> &dyn LeaseOps {
         self.lease
             .as_deref()
+            // invariant: only `Drop` takes the lease out.
             .expect("a pool connection holds its lease until it is dropped")
     }
 
@@ -621,6 +624,7 @@ impl PoolConnection {
     pub async fn connect(&mut self) -> Result<()> {
         self.lease
             .as_mut()
+            // invariant: only `Drop` takes the lease out.
             .expect("a pool connection holds its lease until it is dropped")
             .connect()
             .await
@@ -642,6 +646,7 @@ impl PoolConnection {
     pub async fn active(&mut self) -> bool {
         self.lease
             .as_mut()
+            // invariant: only `Drop` takes the lease out.
             .expect("a pool connection holds its lease until it is dropped")
             .ping()
             .await
@@ -652,6 +657,7 @@ impl PoolConnection {
     pub async fn backend_pid(&mut self) -> Option<i64> {
         self.lease
             .as_mut()
+            // invariant: only `Drop` takes the lease out.
             .expect("a pool connection holds its lease until it is dropped")
             .backend_pid()
             .await
@@ -857,8 +863,8 @@ impl Maintenance {
             .ops()
             .maintenance_step(
                 &mut self.done,
-                &|slot, n| select(&info_of(slot.clone()), n),
-                &|slot, n| visit(info_of(slot), n),
+                &|slot, n| select(&info_of(slot), n),
+                &|slot, n| visit(info_of(&slot), n),
             )
             .await;
         self.pending = worked;

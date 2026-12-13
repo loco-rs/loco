@@ -13,8 +13,11 @@ use crate::error::{Dialect, Error, Result};
 pub enum Isolation {
     /// PostgreSQL runs it as `ReadCommitted`, as the standard allows. On SQLite it is the only level, and needs a shared-cache connection (D666).
     ReadUncommitted,
+    /// `READ COMMITTED`: each statement sees what was committed before it began.
     ReadCommitted,
+    /// `REPEATABLE READ`: the transaction sees one snapshot.
     RepeatableRead,
+    /// `SERIALIZABLE`: transactions behave as if they ran one after another.
     Serializable,
 }
 

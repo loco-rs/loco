@@ -108,12 +108,12 @@ impl SessionValue {
     }
 
     /// The right-hand side of `SET name TO ..`; `None` for a no-op.
-    fn set_rhs(&self) -> Option<String> {
+    fn into_rhs(self) -> Option<String> {
         let quoted = |t: &str| format!("'{}'", t.replace('\'', "''"));
         match self {
             Self::On => Some("'on'".to_owned()),
             Self::Off => Some("'off'".to_owned()),
-            Self::Text(t) => Some(quoted(t)),
+            Self::Text(t) => Some(quoted(&t)),
             Self::Default => Some("DEFAULT".to_owned()),
             Self::Unset => None,
         }
@@ -492,7 +492,7 @@ impl ConnectOptions {
     /// `Error::Unsupported` on SQLite.
     #[must_use]
     pub fn session_variable(mut self, name: impl Into<String>, value: SessionValue) -> Self {
-        if let Some(rhs) = value.set_rhs() {
+        if let Some(rhs) = value.into_rhs() {
             self.session_variables.push((name.into(), rhs));
         }
         self
@@ -1531,10 +1531,10 @@ fn connect_error(e: Error, url: &str) -> Error {
         return e;
     };
     let code = db.code.as_deref().unwrap_or_default();
-    if code == "3D000" {
-        if let Ok((_, name)) = postgres_admin(url) {
-            return Error::NoDatabase { name };
-        }
+    if code == "3D000"
+        && let Ok((_, name)) = postgres_admin(url)
+    {
+        return Error::NoDatabase { name };
     }
     if code.starts_with("28") || code.starts_with("08") {
         return Error::ConnectionLost {
@@ -1602,7 +1602,7 @@ impl CreateOptions {
         let template = self
             .template
             .as_deref()
-            .or(custom_locale.then_some("template0"));
+            .or_else(|| custom_locale.then_some("template0"));
         let mut parts = vec![format!(
             "ENCODING={}",
             lit(self.encoding.as_deref().unwrap_or("UTF8"))
@@ -2617,6 +2617,8 @@ impl Db {
     /// With `TxOptions::retry` the whole block runs again, in a new transaction, when it fails with an error for which
     /// `Error::is_retryable()` holds (never after an outcome-unknown error), so it must
     /// not have effects outside the database that it cannot repeat.
+    // Whether the future is `Send` is the caller's block's to say (`F`, `T`, `Er` are the caller's types).
+    #[allow(clippy::future_not_send)]
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
     where
         F: AsyncFn(&Transaction<'_>) -> Result<T, Er>,
@@ -2639,18 +2641,23 @@ impl Db {
                 }
             }
             .await;
-            let Err(error) = &outcome else {
+            let policy = match &outcome {
+                Ok(_) => None,
+                Err(error) => {
+                    let again = options.retry_policy().is_some_and(|r| {
+                        attempt < r.attempts_after_first()
+                            && r.deadline_budget().is_none_or(|d| started.elapsed() <= d)
+                    }) && error
+                        .as_db_error()
+                        .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
+                    options.retry_policy().filter(|_| again)
+                }
+            };
+            let Some(policy) = policy else {
                 return outcome;
             };
-            let again = options.retry_policy().is_some_and(|r| {
-                attempt < r.attempts_after_first()
-                    && r.deadline_budget().is_none_or(|d| started.elapsed() <= d)
-            }) && error
-                .as_db_error()
-                .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
-            let Some(policy) = options.retry_policy().filter(|_| again) else {
-                return outcome;
-            };
+            // Nothing of the failed attempt is held across the pause (the future stays `Send` for any `T`, `Er`).
+            drop(outcome);
             attempt += 1;
             tokio::time::sleep(policy.pause(attempt)).await;
         }
@@ -3409,6 +3416,7 @@ impl Connection {
         for (name, rhs) in &self.home.inner.session_variables {
             conn.fetch(plain(format!("SET {name} TO {rhs}"))).await?;
         }
+        drop(conn);
         Ok(())
     }
 
@@ -3458,7 +3466,7 @@ impl Connection {
     /// connection thinks.
     pub async fn raw_transaction_open(&self) -> bool {
         let mut conn = self.conn.lock().await;
-        match self.dialect {
+        let open = match self.dialect {
             // `SAVEPOINT` is only allowed inside a transaction block; the server says which it is.
             Dialect::Postgres => {
                 if conn
@@ -3484,7 +3492,9 @@ impl Connection {
                     Err(_) => true,
                 }
             }
-        }
+        };
+        drop(conn);
+        open
     }
 
     /// Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized).
@@ -3507,8 +3517,13 @@ impl Connection {
         let mut conn = self.conn.lock().await;
         let t = std::mem::take(&mut *lock(&self.tx));
         let events = lock(&self.events).take();
-        if t.materialized {
-            let sent = conn.execute(plain(verb.to_owned())).await;
+        let sent = if t.materialized {
+            Some(conn.execute(plain(verb.to_owned())).await)
+        } else {
+            None
+        };
+        drop(conn);
+        if let Some(sent) = sent {
             if let Some(events) = events {
                 events.close(
                     0,
@@ -3687,6 +3702,7 @@ impl Connection {
                 self.materialize(&mut conn).await?;
             }
         }
+        drop(conn);
         Ok(())
     }
 
@@ -3739,6 +3755,7 @@ impl Executor for Connection {
             let traced = self.hooks.start(&statement, self.dialect);
             let flight = InFlight::new(self);
             let out = instrument::fetched(traced, conn.fetch(statement).await);
+            drop(conn);
             flight.finish(&out);
             out
         }
@@ -3758,6 +3775,7 @@ impl Executor for Connection {
             let traced = self.hooks.start(&statement, self.dialect);
             let flight = InFlight::new(self);
             let out = instrument::executed(traced, conn.execute(statement).await);
+            drop(conn);
             flight.finish(&out);
             out
         }
@@ -4055,6 +4073,7 @@ impl TxCore {
             }
             false
         });
+        drop(later);
         found.then_some(columns)
     }
 
@@ -4130,11 +4149,12 @@ impl TxCore {
             .start(&statement, self.dialect)
             .map(|p| p.in_transaction(self.events.current()));
         let result = tx.fetch(statement).await;
-        if let Err(error) = &result {
-            if is_cached_plan_failure(error) {
-                self.cache_expired.store(true, Ordering::Relaxed);
-                self.pool.inner.hooks.clear_prepared();
-            }
+        drop(tx);
+        if let Err(error) = &result
+            && is_cached_plan_failure(error)
+        {
+            self.cache_expired.store(true, Ordering::Relaxed);
+            self.pool.inner.hooks.clear_prepared();
         }
         instrument::fetched(traced, result)
     }
@@ -4290,11 +4310,13 @@ impl TxCore {
             at -= 1;
         }
         let block = &blocks.stack[at];
-        if block.sent {
+        let plan = if block.sent {
             Undo::To(block.name.clone())
         } else {
             Undo::Nothing
-        }
+        };
+        drop(blocks);
+        plan
     }
 
     /// Undo the work of block `name`, leaving it open.
@@ -4331,6 +4353,7 @@ impl TxCore {
         if committed && mine.dirty {
             blocks.dirty_top();
         }
+        drop(blocks);
         Some(mine)
     }
 
@@ -5396,13 +5419,12 @@ pub(crate) fn strict_checked<'a, E: Executor>(
     db: &E,
 ) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
     if let (Some((owner, association, target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
+        && hooks.strict_log()
     {
-        if hooks.strict_log() {
-            hooks.strict_violated(owner, association, target);
-            let mut quiet = ast.clone();
-            quiet.strict_violation = None;
-            return std::borrow::Cow::Owned(quiet);
-        }
+        hooks.strict_violated(owner, association, target);
+        let mut quiet = ast.clone();
+        quiet.strict_violation = None;
+        return std::borrow::Cow::Owned(quiet);
     }
     std::borrow::Cow::Borrowed(ast)
 }
