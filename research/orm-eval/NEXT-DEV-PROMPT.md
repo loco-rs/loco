@@ -1,7 +1,15 @@
-You are taking over the Loco ORM build (crate `loco-orm`) in the loco-rs/loco repository.
+You are taking over the Loco ORM build (crate `loco-orm`, a port of Rails ActiveRecord) in loco-rs/loco. The unit of progress is Rails tests ported and passing. Sea-ORM is gone from loco-orm and stays gone.
 
-Read `research/orm-eval/HANDOFF-NEXT-DEV.md` first. It is the current handoff (2026-12-13): state, machine setup, how
-to run and score the checks, rules, and the ranked open items. Branch: `claude/zen-cerf-rrf4oa`.
+1. Check out and pull `claude/zen-cerf-rrf4oa` (the integration branch, at ea36e1515 or later).
+2. Read `research/orm-eval/HANDOFF-NEXT-DEV.md` start to finish. It has the state, machine setup (PostgreSQL 16 and 18, the pg_dump pin, tools), how to run and score checks, the rules, and the ranked open items.
+3. Do its "First thing to do" section:
+   - Run full verify 148 with `ORM_PG18_URL` set (more than 15 GB free disk; one cargo job at a time; `RUSTUP_TOOLCHAIN=1.98`).
+   - Score it with `research/orm-eval/coord/kit/coordinator/real2.py`. Expect all 9,494 Rails rows passing and loco-orm's own tests green with about 2,713 tests. If about 400 are missing, `RUST_MIN_STACK` is not reaching grp_aw_correlate and grp_in_m.
+   - Then run `scripts/orm/mutants.sh`, the bench (`--allocs`, `--extra`) and `loco-orm-bench/compile_time.py`.
+   - Fill in the bench and mutation rows of `research/orm-eval/state/QUALITY-2026-12-12.md`.
+4. Fix anything red forward. Never force-push or rebase, and never excuse a missing feature as n/a; build it. Protected files change only in their own commit with a DECISIONS.md row. No crate publishing, pull requests or issues unless the owner asks.
+
+Report to the owner in plain words, end results only.
 
 The text below this line is the previous prompt (batch b160, verify 118). It is kept for history and is out of date.
 
