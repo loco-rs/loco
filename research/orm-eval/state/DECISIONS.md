@@ -3048,8 +3048,9 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3695 | XK | Single-dialect rows carry dialects (PG exec_insert x4, cache_version x2); PG exec_insert/collision rows re-recorded on a fresh database | decisions/D3695.md |
 | D3770 | XK | optimizer_hints_test (5) and virtual_column PG 18 rows (2) recorded on PostgreSQL 18 + pg_hint_plan and spliced alone; `replace_tests.rb --add` | decisions/D3770.md |
 | D3771 | XK | 7 PG rows ported on a PostgreSQL 18 server (`ORM_PG18_URL`, `Cx::pg18`, `Mig::pg18`, skip when unset); `Select::explain`; hinted count normalises | decisions/D3771.md |
+| D3792 | XP | scripts/orm/mutants.sh (cargo-mutants shard over render/ and write.rs -> mutants.json) and eval.sh (fresh-agent attempts -> eval.json), written, not run | decisions/D3792.md |
 | D3790 | XI | macro expansion size cut: `#[model]` marks its generated functions `#[inline]` (no codegen roots), 30-model build 16.75 s → 11.57 s; macro lints 0 | decisions/D3790.md |
 | D3781 | XJ | loco-orm-bench `--allocs` counts raw sqlx too (ratios); serde_json >=1.0.157 / non-yanked serde; chrono, chrono-tz, unsafe-libyaml stay (no drop-in, reasons) | decisions/D3781.md |
 | D3780 | XF | driver prepares and keeps bound INSERT/UPDATE/DELETE (Rails registry unchanged); one-lock checkout of an idle slot; driver lints | decisions/D3780.md |
-| D3792 | XJ | `scripts/orm/cargo.sh` uses sccache as RUSTC_WRAPPER when installed (opt-out ORM_NO_SCCACHE=1) | decisions/D3792.md |
+| D3793 | XJ | `scripts/orm/cargo.sh` uses sccache as RUSTC_WRAPPER when installed (opt-out ORM_NO_SCCACHE=1) | decisions/D3792.md |
 | D3791 | XJ | bench batch 2: concurrent 8/32/128 + bulk-1000 vs sqlx (`--extra`), PG `--allocs` reseeds per contender, duplicate crate versions all upstream/loco-orm-owned | decisions/D3791.md |

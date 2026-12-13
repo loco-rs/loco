@@ -378,6 +378,39 @@ fn frexp(x: f64) -> (f64, i32) {
     )
 }
 
+/// Digits of `bytes` from `*i`, one `_` allowed between two digits: they are pushed to `out`
+/// and `*i` moves past them. Whether any digit was read.
+fn scan_digits(bytes: &[u8], i: &mut usize, out: &mut String) -> bool {
+    let start = *i;
+    while *i < bytes.len() {
+        match bytes[*i] {
+            b'0'..=b'9' => out.push(char::from(bytes[*i])),
+            b'_' if *i > start
+                && bytes[*i - 1].is_ascii_digit()
+                && bytes.get(*i + 1).is_some_and(u8::is_ascii_digit) => {}
+            _ => break,
+        }
+        *i += 1;
+    }
+    *i > start
+}
+
+/// The `e<sign><digits>` tail of a number at `bytes[i]`, appended to `out` when it has digits.
+fn scan_exponent(bytes: &[u8], i: usize, out: &mut String) {
+    if !matches!(bytes.get(i), Some(b'e' | b'E')) {
+        return;
+    }
+    let mut j = i + 1;
+    let mut exp = String::from("e");
+    if let Some(sign @ (b'+' | b'-')) = bytes.get(j) {
+        exp.push(char::from(*sign));
+        j += 1;
+    }
+    if scan_digits(bytes, &mut j, &mut exp) {
+        out.push_str(&exp);
+    }
+}
+
 /// Ruby's `String#to_d`: leading whitespace, a sign, digits with single `_` between digits, an
 /// optional fraction and exponent; whatever follows is ignored, and no number at all is `0`.
 fn string_to_d(text: &str) -> rust_decimal::Decimal {
@@ -391,44 +424,19 @@ fn string_to_d(text: &str) -> rust_decimal::Decimal {
         }
         i += 1;
     }
-    // digits, with one `_` allowed between two digits
-    let digits = |i: &mut usize, out: &mut String| -> bool {
-        let start = *i;
-        while *i < bytes.len() {
-            match bytes[*i] {
-                b'0'..=b'9' => out.push(char::from(bytes[*i])),
-                b'_' if *i > start
-                    && bytes[*i - 1].is_ascii_digit()
-                    && bytes.get(*i + 1).is_some_and(u8::is_ascii_digit) => {}
-                _ => break,
-            }
-            *i += 1;
-        }
-        *i > start
-    };
-    let mut any = digits(&mut i, &mut out);
+    let mut any = scan_digits(bytes, &mut i, &mut out);
     if bytes.get(i) == Some(&b'.') && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {
         i += 1;
         if !any {
             out.push('0');
         }
         out.push('.');
-        any = digits(&mut i, &mut out) || any;
+        any = scan_digits(bytes, &mut i, &mut out) || any;
     }
     if !any {
         return rust_decimal::Decimal::ZERO;
     }
-    if matches!(bytes.get(i), Some(b'e' | b'E')) {
-        let mut j = i + 1;
-        let mut exp = String::from("e");
-        if let Some(sign @ (b'+' | b'-')) = bytes.get(j) {
-            exp.push(char::from(*sign));
-            j += 1;
-        }
-        if digits(&mut j, &mut exp) {
-            out.push_str(&exp);
-        }
-    }
+    scan_exponent(bytes, i, &mut out);
     rust_decimal::Decimal::from_str(&out)
         .or_else(|_| rust_decimal::Decimal::from_scientific(&out))
         .unwrap_or(rust_decimal::Decimal::ZERO)
