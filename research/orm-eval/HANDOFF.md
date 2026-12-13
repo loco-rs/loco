@@ -1,5 +1,7 @@
 # ORM build — handoff
 
+> **2026-12-13:** the current handoff for a new developer is `HANDOFF-NEXT-DEV.md`. The takeover steps below describe an older state.
+
 You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this file.
 
 ## Takeover (start here if you are a new coordinator, possibly on another Claude account)

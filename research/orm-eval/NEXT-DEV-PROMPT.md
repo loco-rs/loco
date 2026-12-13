@@ -1,3 +1,12 @@
+You are taking over the Loco ORM build (crate `loco-orm`) in the loco-rs/loco repository.
+
+Read `research/orm-eval/HANDOFF-NEXT-DEV.md` first. It is the current handoff (2026-12-13): state, machine setup, how
+to run and score the checks, rules, and the ranked open items. Branch: `claude/zen-cerf-rrf4oa`.
+
+The text below this line is the previous prompt (batch b160, verify 118). It is kept for history and is out of date.
+
+---
+
 You are taking over the Loco ORM build (crate `loco-orm`) in the loco-rs/loco repository. The previous coordinator stopped all work and handed it to you.
 
 Start here:
