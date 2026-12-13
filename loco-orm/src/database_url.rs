@@ -277,7 +277,7 @@ impl DatabaseUrl {
         if self.database.is_some() || !self.params.iter().any(|(k, _)| k == "dbname") {
             self.database = Some(name.to_owned());
         } else if let Some((_, v)) = self.params.iter_mut().find(|(k, _)| k == "dbname") {
-            *v = name.to_owned();
+            name.clone_into(v);
         }
     }
 
@@ -569,17 +569,17 @@ impl DatabaseConfigs {
     /// so the order of the configurations does not change.
     pub fn rename_databases(&mut self, env: &str, mut rename: impl FnMut(&str) -> String) {
         for (name, url, _) in &mut self.envs {
-            if name == env {
-                if let Some(db) = url.database_name().map(str::to_owned) {
-                    url.set_database_name(&rename(&db));
-                }
+            if name == env
+                && let Some(db) = url.database_name().map(str::to_owned)
+            {
+                url.set_database_name(&rename(&db));
             }
         }
         for config in &mut self.named {
-            if config.env_name == env {
-                if let Some(db) = config.url.database_name().map(str::to_owned) {
-                    config.url.set_database_name(&rename(&db));
-                }
+            if config.env_name == env
+                && let Some(db) = config.url.database_name().map(str::to_owned)
+            {
+                config.url.set_database_name(&rename(&db));
             }
         }
     }
@@ -587,11 +587,9 @@ impl DatabaseConfigs {
     /// Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for.
     #[must_use]
     pub fn configs_for(&self, query: ConfigsFor<'_>) -> Vec<EnvConfig> {
-        let env = query.env_name.or(if query.name.is_some() {
-            query.current_env
-        } else {
-            None
-        });
+        let env = query
+            .env_name
+            .or_else(|| query.current_env.filter(|_| query.name.is_some()));
         self.configurations()
             .into_iter()
             .filter(|c| env.is_none_or(|e| c.env_name == e))

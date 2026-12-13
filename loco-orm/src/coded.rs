@@ -99,7 +99,7 @@ impl Codec for JsonText {
     fn load(text: Option<&str>) -> std::result::Result<serde_json::Value, String> {
         match text {
             None => Ok(serde_json::Value::Null),
-            Some(t) if t.is_empty() => Ok(serde_json::Value::Null),
+            Some("") => Ok(serde_json::Value::Null),
             Some(t) => serde_json::from_str(t).map_err(|e| e.to_string()),
         }
     }

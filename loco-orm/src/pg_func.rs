@@ -1438,7 +1438,7 @@ pub fn columns_for_distinct(columns: &str, orders: &[&str]) -> String {
         let mut at = 0;
         let mut cut = 0;
         for word in kept {
-            at += order[at..].find(word).map_or(0, |i| i) + word.len();
+            at += order[at..].find(word).unwrap_or(0) + word.len();
             cut = at;
         }
         order[..cut].trim_start().to_owned()

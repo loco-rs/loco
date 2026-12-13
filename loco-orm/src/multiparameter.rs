@@ -9,7 +9,6 @@
 use std::collections::BTreeMap;
 
 pub use chrono_tz::Tz;
-use std::fmt;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Offset, TimeZone, Timelike};
 
