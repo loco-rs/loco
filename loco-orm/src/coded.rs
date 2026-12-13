@@ -53,8 +53,10 @@ fn inspect_bind(value: serde_json::Value) -> Bind {
 /// Rails' `serialize :content` with its YAML coder (the `Psych` document form: `--- text` for a
 /// scalar, `---\n- a\n- b` for a list). NULL and a blank text read as `T::default()`; the value
 /// `inspect` shows is the decoded one.
+#[cfg(feature = "yaml")]
 pub struct Yaml<T>(std::marker::PhantomData<fn() -> T>);
 
+#[cfg(feature = "yaml")]
 impl<T> Codec for Yaml<T>
 where
     T: serde::Serialize + serde::de::DeserializeOwned + Default + Clone + Send + Sync + 'static,

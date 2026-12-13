@@ -29,20 +29,45 @@ mod render;
 
 pub mod coded;
 pub mod constraints;
+#[cfg(feature = "encryption")]
 pub mod crypto;
 pub mod database_url;
+#[cfg(feature = "encryption")]
 pub mod encryption;
+#[cfg(feature = "encryption")]
 pub mod encryption_case;
+/// What the rest of the crate calls into `encryption` and `encryption_context`, as no-ops when the
+/// `encryption` feature is off: no column can be encrypted then, so there is nothing to declare and
+/// nothing to protect.
+#[cfg(not(feature = "encryption"))]
+mod encryption {
+    /// Rails `ActiveRecord::Encryption` declares a model's encrypted attributes on first use; with none possible,
+    /// there is nothing to declare.
+    pub(crate) fn declare_encrypted_attributes<M: crate::model::Model>() {}
+}
+
+/// See `encryption` above: writes are never refused for an encrypted column when none can exist.
+#[cfg(not(feature = "encryption"))]
+mod encryption_context {
+    /// Rails `ActiveRecord::Encryption.context.check_writable`: always writable here.
+    pub(crate) fn ensure_writable() -> Result<(), std::convert::Infallible> {
+        Ok(())
+    }
+}
+
+#[cfg(feature = "encryption")]
 pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod filter;
+#[cfg(feature = "fixtures")]
 pub mod fixtures;
 pub mod insert_select;
 pub mod inspect;
 pub mod integration;
 pub mod integrity;
+#[cfg(feature = "encryption")]
 pub mod key_provider;
 pub mod load;
 pub mod migrate;
@@ -120,12 +145,16 @@ pub mod write;
 pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 
 pub use ast::ddl::{CreateDatabase, LocaleProvider};
-pub use coded::{Codec, Coded, CodedHstore, HstoreCodec, JsonEscaped, JsonText, Yaml};
+#[cfg(feature = "yaml")]
+pub use coded::Yaml;
+pub use coded::{Codec, Coded, CodedHstore, HstoreCodec, JsonEscaped, JsonText};
 pub use driver::{JournalMode, Synchronous};
+#[cfg(feature = "encryption")]
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError,
     Encryptor, Previous, Scheme, TextCodec,
 };
+#[cfg(feature = "encryption")]
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
@@ -198,7 +227,10 @@ pub use write::{
 /// traits whose methods the builders are made of. SQL functions are in [`sql`]
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
-    pub use crate::coded::{Codec, Coded, Yaml};
+    #[cfg(feature = "yaml")]
+    pub use crate::coded::Yaml;
+    pub use crate::coded::{Codec, Coded};
+    #[cfg(feature = "encryption")]
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
