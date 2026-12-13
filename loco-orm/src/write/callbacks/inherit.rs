@@ -19,47 +19,47 @@ type Flag = Arc<AtomicBool>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Point {
-    /// Rails' `after_initialize`.
+    /// Runs when a record is built, by `new` or by loading a row (`after_initialize`).
     AfterInitialize,
-    /// Rails' `after_find`.
+    /// Runs after a row is read from the database (`after_find`), not for a record built with `new`.
     AfterFind,
-    /// Rails' `before_validation`.
+    /// Runs before validations on every `save`, and can stop the write (`before_validation`).
     BeforeValidation,
-    /// Rails' `validate`.
+    /// The validation step itself: the model's validators run here (`validate`).
     Validate,
-    /// Rails' `after_validation`.
+    /// Runs once validations passed (`after_validation`).
     AfterValidation,
-    /// Rails' `before_save`.
+    /// Runs before an insert or an update; returning an error aborts the write (`before_save`).
     BeforeSave,
-    /// Rails' `around_save`.
+    /// Wraps the insert or update; it must yield for the write to happen (`around_save`).
     AroundSave,
-    /// Rails' `before_create`.
+    /// Runs before an insert only (`before_create`).
     BeforeCreate,
-    /// Rails' `around_create`.
+    /// Wraps the insert only; it must yield for the row to be written (`around_create`).
     AroundCreate,
-    /// Rails' `after_create`.
+    /// Runs after the insert, inside the transaction (`after_create`).
     AfterCreate,
-    /// Rails' `before_update`.
+    /// Runs before an update only (`before_update`).
     BeforeUpdate,
-    /// Rails' `around_update`.
+    /// Wraps the update only; it must yield for the row to be written (`around_update`).
     AroundUpdate,
-    /// Rails' `after_update`.
+    /// Runs after the update, inside the transaction (`after_update`).
     AfterUpdate,
-    /// Rails' `after_save`.
+    /// Runs after an insert or an update, inside the transaction (`after_save`).
     AfterSave,
-    /// Rails' `after_touch`.
+    /// Runs after `touch` stamps the record (`after_touch`).
     AfterTouch,
-    /// Rails' `before_destroy`.
+    /// Runs before the row is deleted; returning an error aborts it (`before_destroy`).
     BeforeDestroy,
-    /// Rails' `around_destroy`.
+    /// Wraps the delete; it must yield for the row to be removed (`around_destroy`).
     AroundDestroy,
-    /// Rails' `after_destroy`.
+    /// Runs after the row is deleted, inside the transaction (`after_destroy`).
     AfterDestroy,
-    /// Rails' `before_commit`.
+    /// Runs just before the surrounding transaction commits (`before_commit`).
     BeforeCommit,
-    /// Rails' `after_commit`.
+    /// Runs once the surrounding transaction has committed (`after_commit`).
     AfterCommit,
-    /// Rails' `after_rollback`.
+    /// Runs when the surrounding transaction rolls back (`after_rollback`).
     AfterRollback,
 }
 
