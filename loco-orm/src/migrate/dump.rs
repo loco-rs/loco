@@ -258,21 +258,21 @@ impl DumpOptions {
 /// A database's schema, read back and ready to render.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchemaDump {
-    /// The dialect.
+    /// The database the schema was read from; decides which dialect-only sections are written.
     pub dialect: Dialect,
     /// Write `create_table_force_cascade` ([`DumpOptions::force_cascade`]).
     pub force_cascade: bool,
     /// `datetime_type` the names below follow.
     pub datetime_type: super::DatetimeType,
-    /// The extensions.
+    /// PostgreSQL extensions, written as `enable_extension` lines; empty on SQLite.
     pub extensions: Vec<String>,
     /// The PostgreSQL schemas a [`DumpOptions::schemas`] dump creates (not `public`).
     pub schemas: Vec<String>,
-    /// The enums.
+    /// PostgreSQL enum types, written as `create_enum` before the tables.
     pub enums: Vec<DbEnum>,
     /// SQLite virtual tables (written as `create_virtual_table`).
     pub virtual_tables: Vec<DbVirtualTable>,
-    /// The tables.
+    /// The tables in name order, without `schema_migrations` / `ar_internal_metadata` or ignored ones.
     pub tables: Vec<DbTable>,
     /// Views and PostgreSQL materialized views, written after the tables
     /// (`create_view`, `create_materialized_view`).

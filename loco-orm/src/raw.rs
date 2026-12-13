@@ -378,13 +378,13 @@ impl<T: FromRow> RawQuery<T> {
 /// One value of a [`ResultSet`] row.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cast {
-    /// The null case.
+    /// SQL `NULL` (Ruby `nil`).
     Null,
-    /// The int case.
+    /// An integer (Ruby `Integer`).
     Int(i64),
-    /// The float case.
+    /// A floating-point number (Ruby `Float`).
     Float(f64),
-    /// The text case.
+    /// Text, or any value no cast type applies to (Ruby `String`).
     Text(String),
 }
 
@@ -393,7 +393,7 @@ pub enum Cast {
 /// (Rails' identity `Type::Value`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CastType {
-    /// The integer case.
+    /// Read with Ruby's `to_i` (Rails `Type::Integer`): leading digits, `0` when none.
     Integer,
     /// SQLite's integer column type (Rails `SQLite3Adapter::SQLite3Integer`).
     Sqlite3Integer,
@@ -401,7 +401,7 @@ pub enum CastType {
     Date,
     /// A `datetime` / `timestamp` column.
     DateTime,
-    /// The float case.
+    /// Read as a float (Rails `Type::Float`); `0.0` when it does not parse.
     Float,
     /// The value, unchanged.
     Identity,

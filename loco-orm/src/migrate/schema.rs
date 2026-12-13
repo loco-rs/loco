@@ -55,15 +55,15 @@ impl From<&str> for DefaultValue {
 /// A referential action for `on_delete` / `on_update`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnDelete {
-    /// The restrict case.
+    /// `ON DELETE RESTRICT` (Rails `:restrict`).
     Restrict,
-    /// The cascade case.
+    /// `ON DELETE CASCADE` (Rails `:cascade`).
     Cascade,
-    /// The set null case.
+    /// `ON DELETE SET NULL` (Rails `:nullify`).
     SetNull,
-    /// The no action case.
+    /// `NO ACTION`, the database default.
     NoAction,
-    /// The set default case.
+    /// `SET DEFAULT`: the column falls back to its default.
     SetDefault,
 }
 

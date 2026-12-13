@@ -9,13 +9,13 @@ use crate::types::{Bind, LogicalType};
 /// One difference between a model and its table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drift {
-    /// The table.
+    /// The model's table name (`Model::TABLE`).
     pub table: String,
-    /// The column.
+    /// The column that differs; `None` when the drift is about the whole table (`MissingTable`).
     pub column: Option<String>,
-    /// The kind.
+    /// What kind of difference this is.
     pub kind: DriftKind,
-    /// The detail.
+    /// A human-readable explanation, e.g. table `posts` does not exist.
     pub detail: String,
 }
 

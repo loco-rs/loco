@@ -111,11 +111,11 @@ use std::path::Path;
 /// One index of a [`SchemaCache`]: what `schema_cache.indexes(table)` keeps of an `IndexDefinition`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CachedIndex {
-    /// The name.
+    /// The index name.
     pub name: String,
-    /// The columns.
+    /// The indexed columns, in key order.
     pub columns: Vec<String>,
-    /// The unique.
+    /// A unique index.
     pub unique: bool,
 }
 

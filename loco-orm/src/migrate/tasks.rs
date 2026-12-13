@@ -50,7 +50,7 @@ pub struct DbConfig {
     pub name: String,
     /// `sqlite://…` or `postgres://…`.
     pub url: String,
-    /// The schema dump.
+    /// Where the schema is dumped (Rails `schema_dump:`): the default file, disabled, or a named file.
     pub schema_dump: SchemaFile,
     /// Where the schema cache is dumped (Rails `schema_cache_path`); the default beside the schema dump.
     pub schema_cache_path: Option<String>,
@@ -281,7 +281,7 @@ pub struct MigrateOptions {
 /// What `migrate` did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MigrateOutcome {
-    /// The applied.
+    /// The migrations that ran, in order.
     pub applied: Vec<Applied>,
     /// The text Rails would have printed: empty unless `verbose`.
     pub output: String,
