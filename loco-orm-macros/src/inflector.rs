@@ -3,6 +3,7 @@
 //! `apply_inflections` does: an uncountable word is returned as it is, otherwise the rules run
 //! newest first and the first one that matches rewrites the word. D1119.
 
+use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -27,13 +28,15 @@ fn rule_raw(pattern: &str, replacement: &str) -> (Regex, String) {
     while let Some(c) = chars.next() {
         match (c, chars.peek()) {
             ('\\', Some(d)) if d.is_ascii_digit() => {
-                out.push_str(&format!("${{{d}}}"));
+                // reason: writing to a `String` cannot fail.
+                let _ = write!(out, "${{{d}}}");
                 chars.next();
             }
             ('$', _) => out.push_str("$$"),
             _ => out.push(c),
         }
     }
+    // reason: the rules are the constant table above, each a valid regex.
     (Regex::new(pattern).expect("inflection rule"), out)
 }
 
@@ -154,6 +157,7 @@ fn build(extra: &[(&str, &str)]) -> Inflections {
     Inflections {
         plurals,
         singulars,
+        // reason: a constant alternation of plain words is a valid regex.
         uncountable: Regex::new(&format!(r"(?i)\b(?:{words})\z")).expect("uncountables"),
     }
 }

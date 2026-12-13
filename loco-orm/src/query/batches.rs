@@ -677,8 +677,10 @@ impl<M: Keyed + Writable, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
     pub async fn update_all<E, F, R>(self, db: &E, set: F) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
-        F: Fn(M::Changes<ManyRows>) -> R,
+        F: Fn(M::Changes<ManyRows>) -> R + Send + Sync,
         R: Into<Changes<M, ManyRows>>,
+        L: Send,
+        C: Send,
     {
         let mut total = 0;
         self.drive(db, async |batch| {

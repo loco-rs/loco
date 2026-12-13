@@ -2,6 +2,7 @@
 //! migration, the dirty state for non-transactional ones.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -47,7 +48,9 @@ pub enum Mark {
 /// A migration's state in `status`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MigrationState {
+    /// Not yet run (`down` in `db:migrate:status`).
     Pending,
+    /// Run and recorded in `schema_migrations` (`up` in `db:migrate:status`).
     Applied,
     /// A non-transactional migration stopped half way (§10.4).
     Dirty,
@@ -58,9 +61,13 @@ pub enum MigrationState {
 /// One line of `status`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
+    /// The migration's version number.
     pub version: i64,
+    /// The migration's name (`create_posts`); printed humanized.
     pub name: String,
+    /// Whether it has run.
     pub state: MigrationState,
+    /// When it was recorded as run; `None` for a migration that has not run.
     pub applied_at: Option<Timestamp>,
 }
 
@@ -112,9 +119,13 @@ fn humanize(name: &str) -> String {
 /// One migration that ran.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Applied {
+    /// The migration's version number.
     pub version: i64,
+    /// The migration's name (`create_posts`).
     pub name: String,
+    /// Whether it was applied (`up`) or reverted (`down`).
     pub direction: Direction,
+    /// How long the migration took (Rails' `migrated (0.0012s)` banner).
     pub elapsed: Duration,
 }
 
@@ -132,7 +143,7 @@ fn banner(version: i64, name: &str, verb: &str, elapsed: Option<Duration>) -> St
         .collect();
     let mut text = format!("== {version} {camel}: {verb}");
     if let Some(e) = elapsed {
-        text.push_str(&format!(" ({:.1}s)", e.as_secs_f64()));
+        let _ = write!(text, " ({:.1}s)", e.as_secs_f64());
     }
     text.push(' ');
     while text.chars().count() < 79 {
@@ -145,24 +156,37 @@ fn banner(version: i64, name: &str, verb: &str, elapsed: Option<Duration>) -> St
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event {
+    /// A migration is about to run (Rails' `== 20240101 CreatePosts: migrating` banner).
     MigrationStarted {
+        /// The migration's version number.
         version: i64,
+        /// The migration's name (`create_posts`).
         name: String,
+        /// Whether it is being applied or reverted.
         direction: Direction,
     },
+    /// A migration ran (Rails' `migrated` / `reverted` banner).
     MigrationFinished(Applied),
+    /// One operation of a migration is about to run (Rails' `-- create_table(:posts)` line).
     OperationStarted {
+        /// The migration's version number.
         version: i64,
+        /// The operation's position in the migration, from 0.
         index: u32,
+        /// The operation's verb and target (`create_table posts`).
         description: String,
     },
     /// One operation ran: `statements` is how many SQL statements it sent (Rails'
     /// `assert_queries_count` around a schema call), `elapsed` how long they took
     /// (Rails' `-> 0.0012s` line). Bookkeeping of `schema_migrations` is not counted.
     OperationFinished {
+        /// The migration's version number.
         version: i64,
+        /// The operation's position in the migration, from 0.
         index: u32,
+        /// How many SQL statements it sent.
         statements: u32,
+        /// How long its statements took.
         elapsed: Duration,
     },
 }
@@ -954,7 +978,7 @@ impl<'a> Migrator<'a> {
         out.push_str(&"-".repeat(50));
         out.push('\n');
         for s in self.status().await? {
-            out.push_str(&format!("{s}\n"));
+            let _ = writeln!(out, "{s}");
         }
         Ok(out)
     }

@@ -201,6 +201,8 @@ impl<M: Model, A: Params> StatementCache<M, A> {
         self.renders.load(Ordering::Relaxed)
     }
 
+    // reason: the render runs under the lock so concurrent first callers render once.
+    #[allow(clippy::significant_drop_tightening)]
     fn template(&self, dialect: Dialect) -> Result<Arc<Template>> {
         let cell = &self.templates[usize::from(dialect == Dialect::Postgres)];
         let mut cell = match cell.lock() {

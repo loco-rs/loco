@@ -10,6 +10,7 @@ use crate::ast::{
     UpdateAst, WindowAst,
 };
 use crate::types::Bind;
+use std::fmt::Write as _;
 
 /// One node of the graph: its class, its leaf values and its named edges.
 pub(crate) struct DotNode {
@@ -597,15 +598,12 @@ fn emit(n: &DotNode, next: &mut usize, nodes: &mut String, edges: &mut String) -
     let id = *next;
     let mut label = format!("<f0>{}", escape(&n.class));
     for (i, field) in n.fields.iter().enumerate() {
-        label.push_str(&format!("|<f{}>{}", i + 1, escape(field)));
+        let _ = write!(label, "|<f{}>{}", i + 1, escape(field));
     }
-    nodes.push_str(&format!("{id} [label=\"{label}\"];\n"));
+    let _ = writeln!(nodes, "{id} [label=\"{label}\"];");
     for (name, child) in &n.edges {
         let child_id = emit(child, next, nodes, edges);
-        edges.push_str(&format!(
-            "{id} -> {child_id} [label=\"{}\"];\n",
-            escape(name)
-        ));
+        let _ = writeln!(edges, "{id} -> {child_id} [label=\"{}\"];", escape(name));
     }
     id
 }

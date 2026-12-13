@@ -258,17 +258,21 @@ impl DumpOptions {
 /// A database's schema, read back and ready to render.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchemaDump {
+    /// The database the schema was read from; decides which dialect-only sections are written.
     pub dialect: Dialect,
     /// Write `create_table_force_cascade` ([`DumpOptions::force_cascade`]).
     pub force_cascade: bool,
     /// `datetime_type` the names below follow.
     pub datetime_type: super::DatetimeType,
+    /// PostgreSQL extensions, written as `enable_extension` lines; empty on SQLite.
     pub extensions: Vec<String>,
     /// The PostgreSQL schemas a [`DumpOptions::schemas`] dump creates (not `public`).
     pub schemas: Vec<String>,
+    /// PostgreSQL enum types, written as `create_enum` before the tables.
     pub enums: Vec<DbEnum>,
     /// SQLite virtual tables (written as `create_virtual_table`).
     pub virtual_tables: Vec<DbVirtualTable>,
+    /// The tables in name order, without `schema_migrations` / `ar_internal_metadata` or ignored ones.
     pub tables: Vec<DbTable>,
     /// Views and PostgreSQL materialized views, written after the tables
     /// (`create_view`, `create_materialized_view`).
@@ -935,7 +939,7 @@ impl DumpColumn {
             }
             DumpType::Integer(limit) => {
                 if let Some(l) = limit {
-                    tail.push_str(&format!(".limit({l})"));
+                    let _ = write!(tail, ".limit({l})");
                 }
                 format!("t.integer({n})")
             }
@@ -958,7 +962,7 @@ impl DumpColumn {
             DumpType::Decimal(None) => format!("t.decimal_unbounded({n})"),
             DumpType::Varchar(limit) => {
                 if let Some(l) = limit {
-                    tail.push_str(&format!(".limit({l})"));
+                    let _ = write!(tail, ".limit({l})");
                 }
                 format!("t.string({n})")
             }
@@ -968,7 +972,7 @@ impl DumpColumn {
             DumpType::Date => format!("t.date({n})"),
             DumpType::Time(p) => {
                 if let Some(p) = p {
-                    tail.push_str(&format!(".precision({p})"));
+                    let _ = write!(tail, ".precision({p})");
                 }
                 format!("t.time({n})")
             }
@@ -1053,7 +1057,7 @@ impl DumpColumn {
             } else {
                 format!("Collation::Named({}.into())", rust_str(collation))
             };
-            call.push_str(&format!(".collation({named})"));
+            let _ = write!(call, ".collation({named})");
         }
         if self.primary_key {
             call.push_str(".primary_key()");

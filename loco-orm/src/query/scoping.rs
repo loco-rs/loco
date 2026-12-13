@@ -125,6 +125,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
     ) -> crate::error::Result<M>
     where
         M: crate::model::Keyed,
+        L: Sync,
     {
         if !self.all_queries {
             return crate::model::Record::reload(record, db).await;
@@ -150,6 +151,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
     ) -> crate::error::Result<()>
     where
         M: crate::model::Keyed,
+        L: Sync,
     {
         crate::write::delete_scoped::<M, E>(record, self.all_queries_condition(), db).await
     }

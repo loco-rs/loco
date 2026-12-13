@@ -63,10 +63,19 @@ impl Probe {
 
     /// The real names of the tables the body asked about.
     pub(super) fn wanted(&self) -> Vec<String> {
-        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        state.wanted.iter().cloned().collect()
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .wanted
+            .iter()
+            .cloned()
+            .collect()
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "`f` borrows the table's state, so the lock must stay held while it runs"
+    )]
     fn with_table<T>(&self, table: &str, f: impl FnOnce(Option<&TableState>) -> T) -> T {
         let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         let real = state.names.table(table);
@@ -86,8 +95,11 @@ impl Probe {
 
     /// The real (affixed) name of `table`.
     pub(super) fn real(&self, table: &str) -> String {
-        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        state.names.table(table)
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .names
+            .table(table)
     }
 
     /// The live foreign keys of `table`.

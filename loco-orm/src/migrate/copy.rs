@@ -98,7 +98,7 @@ pub(super) async fn copy_table<E: Executor>(
     for index in &mut indexes {
         // An index name is the table's: `idx_<from>` copies as `idx_<from>_<to>`.
         index.name = format!("{}_{to}", index.name);
-        index.table = to.to_owned();
+        to.clone_into(&mut index.table);
         for column in &mut index.columns {
             *column = options.renamed(column).to_owned();
         }

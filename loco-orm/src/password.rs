@@ -224,6 +224,8 @@ pub fn password<C: SecurePassword>(column: C, secret: impl Secret) -> Passwords<
 impl<M: Model> Passwords<M> {
     /// Another password that must match too (`recovery_password: ..`).
     #[must_use]
+    // The secret is taken by value like `authenticate_by`'s, so a `&str` and a `String` both read alike.
+    #[allow(clippy::needless_pass_by_value)]
     pub fn and<C: SecurePassword<Model = M>>(mut self, _column: C, secret: impl Secret) -> Self {
         let at = M::COLUMNS
             .iter()

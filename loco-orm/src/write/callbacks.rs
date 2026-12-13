@@ -30,11 +30,11 @@ use crate::load::{Many, OptionalOne};
 use crate::model::Keyed;
 use crate::model::{Draft, Model};
 
-/// A callback that may read and change what a write sets.
 /// A `before_save` / `before_create` callback that may build children (D416).
 #[doc(hidden)]
 pub type BeforeKids<M> =
     Box<dyn Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync>;
+/// A callback that may read and change what a write sets.
 pub type Before<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync>;
 /// A callback that sees the stored row.
 pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
@@ -1277,10 +1277,10 @@ impl<M: Model> Chain<M> {
         }
         let mut save = std::mem::take(&mut pending.save);
         for step in self.save_order.iter().rev() {
-            if let Step::Around(i) = *step {
-                if let Some(finish) = save.get_mut(i).and_then(Option::take) {
-                    let _ = finish(None);
-                }
+            if let Step::Around(i) = *step
+                && let Some(finish) = save.get_mut(i).and_then(Option::take)
+            {
+                let _ = finish(None);
             }
         }
     }
@@ -1530,10 +1530,10 @@ impl<M: Model> Chain<M> {
     /// The after halves of the destroy arounds that began, innermost first, with no deleted row.
     pub(crate) fn unwind_destroy(&self, pending: &mut Staged<M>) {
         for step in self.destroy_order.iter().rev() {
-            if let Step::Around(i) = *step {
-                if let Some(finish) = pending.write.get_mut(i).and_then(Option::take) {
-                    let _ = finish(None);
-                }
+            if let Step::Around(i) = *step
+                && let Some(finish) = pending.write.get_mut(i).and_then(Option::take)
+            {
+                let _ = finish(None);
             }
         }
     }

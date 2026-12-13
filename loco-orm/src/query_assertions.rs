@@ -47,7 +47,9 @@ impl<F: Fn(&str) -> bool> QueryMatch for F {
 /// `SQLCounter#log`), `all` with the introspection ones (`include_schema: true`).
 #[derive(Debug, Clone, Default)]
 pub struct Captured {
+    /// The statements without introspection and query-cache answers.
     pub queries: Vec<String>,
+    /// Every statement, introspection included.
     pub all: Vec<String>,
 }
 
