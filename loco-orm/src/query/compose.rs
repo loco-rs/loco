@@ -41,10 +41,12 @@ fn sql_with_binds(ast: &SelectAst, dialect: Dialect) -> Result<(String, Vec<Valu
 fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
     if ast.order.is_empty() {
         fallback(ast);
-        if ast.order.is_empty() {
-            if let Some((_, terms)) = ast.reverse_fallback.clone() {
-                ast.order = terms;
-            }
+        if let Some((_, terms)) = ast
+            .reverse_fallback
+            .clone()
+            .filter(|_| ast.order.is_empty())
+        {
+            ast.order = terms;
         }
         if ast.order.is_empty() {
             ast.irreversible = Some(

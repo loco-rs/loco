@@ -18,6 +18,7 @@ use crate::ast::{
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, Element, LogicalType};
+use std::fmt::Write as _;
 
 pub(crate) type R = Result<()>;
 
@@ -395,19 +396,23 @@ pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
     // Only a part that BEGINS with a quote is pre-quoted (`"a.b"`, `s."a.b"`); a quote in the
     // middle of a name (`we"ird`) is an ordinary character that `ident` doubles.
     let pre_quoted = name.starts_with('"') || name.contains(".\"");
-    let (schema, table) = if pre_quoted {
-        super::ddl::split_table_name(name)
-    } else {
-        match name.split_once('.') {
-            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
-            None => (None, name.to_owned()),
+    if pre_quoted {
+        let (schema, table) = super::ddl::split_table_name(name);
+        if let Some(schema) = schema {
+            out.ident(&schema);
+            out.push_char('.');
         }
-    };
-    if let Some(schema) = schema {
-        out.ident(&schema);
-        out.push_char('.');
+        out.ident(&table);
+        return;
     }
-    out.ident(&table);
+    // The ordinary case borrows both parts: no allocation per column.
+    if let Some((schema, table)) = name.split_once('.') {
+        out.ident(schema);
+        out.push_char('.');
+        out.ident(table);
+    } else {
+        out.ident(name);
+    }
 }
 
 /// `a, b, c` with a writer error type of [`W`] (`SinkExt::list` carries `Error`).
@@ -1328,10 +1333,10 @@ fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R 
         Dialect::Sqlite => {
             let path = lit(&format!(
                 "${}",
-                names
-                    .iter()
-                    .map(|k| format!(".\"{k}\""))
-                    .collect::<String>()
+                names.iter().fold(String::new(), |mut s, k| {
+                    let _ = write!(s, ".\"{k}\"");
+                    s
+                })
             ));
             out.push("CASE WHEN json_type(");
             expr::<D, S>(doc, out)?;
@@ -1346,7 +1351,10 @@ fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R 
             out.push(&format!(", {path}) END"));
         }
         Dialect::Postgres => {
-            let keys: String = names.iter().map(|k| format!(", {}", lit(k))).collect();
+            let keys = names.iter().fold(String::new(), |mut s, k| {
+                let _ = write!(s, ", {}", lit(k));
+                s
+            });
             out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
             expr::<D, S>(doc, out)?;
             out.push(&format!(

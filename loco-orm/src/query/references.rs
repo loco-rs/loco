@@ -87,10 +87,8 @@ fn order(list: &[OrderAst], owner: &str, out: &mut Vec<String>) {
 pub(crate) fn values(ast: &SelectAst) -> Vec<String> {
     let mut out: Vec<String> = ast.references.clone();
     let mut tables = Vec::new();
-    for part in [&ast.filter, &ast.having] {
-        if let Some(node) = part {
-            columns(node, &mut tables);
-        }
+    for node in [&ast.filter, &ast.having].into_iter().flatten() {
+        columns(node, &mut tables);
     }
     out.extend(
         tables
