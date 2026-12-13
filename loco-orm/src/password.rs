@@ -171,7 +171,7 @@ fn stored_digest<C: Column>(record: &C::Model) -> Option<String> {
     let at = <C::Model as Model>::COLUMNS
         .iter()
         .position(|c| c.name == C::NAME)?;
-    match record.__binds().into_iter().nth(at)? {
+    match record.__bind_at(at)? {
         Bind::Text(text) => Some(text),
         _ => None,
     }

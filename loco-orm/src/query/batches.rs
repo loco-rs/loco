@@ -133,7 +133,7 @@ pub trait Cursor<M: Keyed>: Sized {
 /// The value a loaded row holds in column `name` (`None` for NULL or a column the row lacks).
 fn row_value<M: Keyed, T: SqlType>(row: &M, name: &str) -> Option<T> {
     let at = M::COLUMNS.iter().position(|c| c.name == name)?;
-    T::from_bind(row.__binds().get(at)?)
+    T::from_bind(&row.__bind_at(at)?)
 }
 
 /// The default cursor: the model's primary key.

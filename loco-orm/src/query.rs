@@ -4006,7 +4006,7 @@ impl<M: Model> OrNew<M> {
             Self::Found(found) => M::COLUMNS
                 .iter()
                 .position(|c| c.name == C::NAME)
-                .and_then(|at| found.__binds().into_iter().nth(at))
+                .and_then(|at| found.__bind_at(at))
                 .and_then(|bind| <C::Type as SqlType>::from_bind(&bind)),
             Self::New(built) => built.get(column),
         }

@@ -378,7 +378,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
         M::COLUMNS
             .iter()
             .position(|c| c.name == column)
-            .and_then(|at| row.__binds().into_iter().nth(at))
+            .and_then(|at| row.__bind_at(at))
     };
     let mut sets = Vec::new();
     let mut filter: Option<Node> = None;

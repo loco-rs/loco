@@ -348,6 +348,15 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
+    /// The bind for this value, consuming it: a `String`, `Vec<u8>` or JSON value moves into the
+    /// bind instead of being cloned (one allocation fewer per text or binary parameter).
+    #[doc(hidden)]
+    fn into_bind(self) -> Bind
+    where
+        Self: Sized,
+    {
+        self.to_bind()
+    }
     /// Read a value at a column position; `None` for SQL NULL.
     #[doc(hidden)]
     fn decode(row: &Row, index: usize) -> Result<Option<Self>>;
@@ -377,7 +386,7 @@ pub trait IntoBind {
 
 impl<T: SqlType> IntoBind for T {
     fn into_bind(self) -> Bind {
-        self.to_bind()
+        SqlType::into_bind(self)
     }
 }
 
@@ -393,6 +402,9 @@ macro_rules! simple_sql_type {
             const LOGICAL: LogicalType = LogicalType::$logical;
             fn to_bind(&self) -> Bind {
                 Bind::$variant(self.clone())
+            }
+            fn into_bind(self) -> Bind {
+                Bind::$variant(self)
             }
             fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
                 row.$getter(index)
@@ -464,6 +476,9 @@ impl SqlType for Numeric {
     const LOGICAL: LogicalType = LogicalType::Decimal;
     fn to_bind(&self) -> Bind {
         Bind::Numeric(self.0.clone())
+    }
+    fn into_bind(self) -> Bind {
+        Bind::Numeric(self.0)
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         Ok(row.get_decimal(index)?.map(|d| Self(d.to_string())))

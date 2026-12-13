@@ -4264,7 +4264,7 @@ impl<R: Relation, N> Include<R, N> {
         ) else {
             return self;
         };
-        let Some(next) = middle.__binds().get(next).cloned() else {
+        let Some(next) = middle.__bind_at(next) else {
             return self;
         };
         let pairs = &mut self.middle.get_or_insert_with(|| (at, Vec::new())).1;
@@ -4810,8 +4810,8 @@ where
             return pooled;
         };
         for row in &self.pool {
-            if let Some(bind) = row.__binds().get(at) {
-                pooled.insert(bkey(bind), row.clone());
+            if let Some(bind) = row.__bind_at(at) {
+                pooled.insert(bkey(&bind), row.clone());
             }
         }
         pooled
