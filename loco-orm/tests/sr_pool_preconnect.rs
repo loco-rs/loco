@@ -2,6 +2,9 @@
 //! preconnect / jitter, on SQLite and (with `ORM_PG_URL`) Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::{ConnectOptions, Db};
 
@@ -35,7 +38,7 @@ async fn preconnect(url: &str) {
 
 #[tokio::test]
 async fn sqlite_preconnect() {
-    let path = std::env::temp_dir().join(format!("sr_pre_{}.db", std::process::id()));
+    let path = scratch::path(format!("sr_pre_{}.db", std::process::id()));
     preconnect(&format!("sqlite://{}?mode=rwc", path.display())).await;
     std::fs::remove_file(path).ok();
 }

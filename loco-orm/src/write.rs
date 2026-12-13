@@ -17,7 +17,7 @@ pub(crate) use graph::validates as validates_children;
 /// [`Joined::__remove`] for a keyed join (`assoc::remove_keyed_rows`), with its future declared
 /// `Send` here: the proof is made once for every model in loco-orm, so the impl `#[model]` writes
 /// per model reads it from this signature instead of proving it again through the whole write
-/// path (D3790, D3797).
+/// path (D3790, D3798).
 #[doc(hidden)]
 pub fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
     rows: &[J],
@@ -1083,7 +1083,7 @@ where
 }
 
 /// The `INSERT` of a create: the model's compile-time text when the row sets every column the text
-/// names and each value is a plain bind (D3797), else the rendered statement.
+/// names and each value is a plain bind (D3798), else the rendered statement.
 fn create_statement<M: Model>(
     columns: Vec<&'static str>,
     binds: Vec<Bind>,
@@ -1114,7 +1114,7 @@ fn create_statement<M: Model>(
 
 /// The model's compile-time `UPDATE` text, when `sets` writes every column the text names, in its
 /// order, each to a plain bind, and the row is addressed by a plain key alone: no lock version, no
-/// `query_constraints`, no `all_queries` scope (D3797).
+/// `query_constraints`, no `all_queries` scope (D3798).
 fn static_update<M: Keyed>(
     record: &M,
     sets: &[(&'static str, Node)],

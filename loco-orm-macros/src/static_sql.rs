@@ -1,4 +1,4 @@
-//! The statement text `#[model]` writes at compile time (D3797): find-by-key, insert-every-column
+//! The statement text `#[model]` writes at compile time (D3798): find-by-key, insert-every-column
 //! and update-by-key, for SQLite and PostgreSQL, as the renderer of loco-orm writes them. The
 //! runtime sends a text only after it has compared it once with the rendered statement of the
 //! same shape (`loco_orm::model::StaticSql`), so a difference here costs speed, never SQL.

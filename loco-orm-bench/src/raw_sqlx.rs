@@ -9,7 +9,7 @@ use crate::timed;
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
-struct User {
+pub(crate) struct User {
     id: i64,
     name: String,
     email: String,
@@ -17,7 +17,7 @@ struct User {
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
-struct Post {
+pub(crate) struct Post {
     id: i64,
     user_id: i64,
     title: String,
@@ -28,7 +28,7 @@ struct Post {
 /// Rows first, decode after: `sqlx::query_as(..).fetch_all` decodes inside the row stream, which on SQLite
 /// ping-pongs with the worker thread per row and measured ~2x slower than fetching the rows and decoding
 /// them from the buffer (D226 audit). A competent hand-written program that cares uses this form.
-fn decode_all<R, T>(rows: &[R]) -> Result<Vec<T>, sqlx::Error>
+pub(crate) fn decode_all<R, T>(rows: &[R]) -> Result<Vec<T>, sqlx::Error>
 where
     R: sqlx::Row,
     T: for<'r> sqlx::FromRow<'r, R>,
@@ -36,7 +36,7 @@ where
     rows.iter().map(T::from_row).collect()
 }
 
-fn decode_one<R, T>(row: &R) -> Result<T, sqlx::Error>
+pub(crate) fn decode_one<R, T>(row: &R) -> Result<T, sqlx::Error>
 where
     R: sqlx::Row,
     T: for<'r> sqlx::FromRow<'r, R>,
@@ -200,6 +200,14 @@ macro_rules! contender {
 }
 
 async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
+    sqlite_pool_sized(t, None).await
+}
+
+/// [`sqlite_pool`] with `max` connections (sqlx's default when `None`).
+pub(crate) async fn sqlite_pool_sized(
+    t: &Target,
+    max: Option<u32>,
+) -> Result<sqlx::SqlitePool, sqlx::Error> {
     use sqlx::sqlite::SqliteConnectOptions;
     use std::str::FromStr;
     let mut o = SqliteConnectOptions::from_str(&t.url)?;
@@ -217,7 +225,10 @@ async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
             .pragma("journal_size_limit", "67108864")
             .pragma("cache_size", "2000");
     }
-    let pool = sqlx::sqlite::SqlitePoolOptions::new();
+    let mut pool = sqlx::sqlite::SqlitePoolOptions::new();
+    if let Some(max) = max {
+        pool = pool.max_connections(max);
+    }
     // loco-orm pings an idle-for-a-while connection only (driver::VERIFY_AFTER_IDLE); sqlx pings
     // on every acquire by default, a worker-thread round trip per call. Same policy for both.
     let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
@@ -229,7 +240,18 @@ async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
 }
 
 async fn postgres_pool(t: &Target) -> Result<sqlx::PgPool, sqlx::Error> {
-    let pool = sqlx::postgres::PgPoolOptions::new();
+    postgres_pool_sized(t, None).await
+}
+
+/// [`postgres_pool`] with `max` connections (sqlx's default when `None`).
+pub(crate) async fn postgres_pool_sized(
+    t: &Target,
+    max: Option<u32>,
+) -> Result<sqlx::PgPool, sqlx::Error> {
+    let mut pool = sqlx::postgres::PgPoolOptions::new();
+    if let Some(max) = max {
+        pool = pool.max_connections(max);
+    }
     let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
         pool.test_before_acquire(false)
     } else {

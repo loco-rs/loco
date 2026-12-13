@@ -4241,7 +4241,7 @@ impl<'a> Generator<'a> {
         self.key.is_some() || !self.composite.is_empty()
     }
 
-    /// `Model::__static_sql` (D3797): written for a model with one key column, plain columns, no
+    /// `Model::__static_sql` (D3798): written for a model with one key column, plain columns, no
     /// single-table inheritance, no soft delete, no `select_star` and no `query_constraints`; the others keep the
     /// trait's default and render every statement.
     fn static_sql(&self) -> Option<Tokens> {

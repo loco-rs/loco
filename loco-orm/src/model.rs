@@ -883,7 +883,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// The find-by-key, insert-every-column and update-by-key statement text `#[model]` wrote at
-    /// compile time (D3797), or `None` for a model whose shape it does not write (a composite
+    /// compile time (D3798), or `None` for a model whose shape it does not write (a composite
     /// key, single-table inheritance, `select_star`, polymorphic columns, ..).
     #[doc(hidden)]
     fn __static_sql() -> Option<&'static StaticSql> {
@@ -1803,7 +1803,7 @@ pub(crate) enum StaticKind {
     Update = 2,
 }
 
-/// The statement text `#[model]` writes at compile time for one model (D3797): find-by-key,
+/// The statement text `#[model]` writes at compile time for one model (D3798): find-by-key,
 /// insert-every-column and update-by-key, for SQLite and PostgreSQL.
 ///
 /// The text is used for a statement only once it has been seen to be byte-identical to what

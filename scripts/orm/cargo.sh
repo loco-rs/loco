@@ -10,6 +10,11 @@ T="$L/target"
 root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$L")
 [ "$root" != "$L" ] && T="$root/target"
 export CARGO_INCREMENTAL=0 RUST_BACKTRACE=0 CARGO_TARGET_DIR="$T"
+# D3793: share compiled crates across worktrees/targets when sccache is installed
+# (ORM_NO_SCCACHE=1 opts out; an explicit RUSTC_WRAPPER wins).
+if [ -z "${RUSTC_WRAPPER:-}" ] && [ "${ORM_NO_SCCACHE:-0}" != 1 ] && command -v sccache >/dev/null 2>&1; then
+  export RUSTC_WRAPPER=sccache
+fi
 if [ -f "$L/target" ]; then echo "cargo.sh: target is PARKED (no-build stretch). Run scripts/orm/park.sh unpark first." >&2; exit 3; fi
 mkdir -p "$L/target" "$T"
 # D1812: the session disk allowance fills with stale test binaries and stalls every

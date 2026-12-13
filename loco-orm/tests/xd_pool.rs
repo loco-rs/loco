@@ -3,13 +3,16 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
 use loco_orm::ConnectOptions;
 
 async fn pool(name: &str, max: u32, ms: u64) -> Db {
-    let path = std::env::temp_dir().join(format!("xd_pool_{name}_{}.db", std::process::id()));
+    let path = scratch::path(format!("xd_pool_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let opts = ConnectOptions::new(format!("sqlite:{}?mode=rwc", path.display()))
         .max_connections(max)
