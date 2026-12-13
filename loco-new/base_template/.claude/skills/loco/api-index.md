@@ -976,7 +976,7 @@ since they restate the trait's own API.
 - `variant` **Limit**
 ## `controller::middleware::logger`
 
-- `struct` **Config**` { enable: bool }`
+- `struct` **Config**` { enable: bool, filter_parameters: Vec<String> }`
 - `struct` **Middleware** — [`Middleware`] struct responsible for logging HTTP requests
 - `fn` **new**`(config: &Config, environment: &Environment) -> Middleware` — Creates a new instance of [`Middleware`] by cloning the [`Config`]
 ## `controller::middleware::powered_by`

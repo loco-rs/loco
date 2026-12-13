@@ -244,7 +244,7 @@ response that rendered the token. See
 
 ### 12. `logger`
 
-- **Config key:** `logger` · **Struct:** `logger::Config { enable }` → `logger::Middleware` via `logger::new(config, &env)` (`logger.rs:21-25, 36-42`)
+- **Config key:** `logger` · **Struct:** `logger::Config { enable, filter_parameters }` → `logger::Middleware` via `logger::new(config, &env)` (`logger.rs`)
 - **Default:** **enabled**.
 - **Purpose:** `TraceLayer`-based request logging (method, URI, version, user agent, request ID, environment).
 - **Knobs:**
@@ -252,6 +252,21 @@ response that rendered the token. See
 | Name | Type | Default |
 |---|---|---|
 | `enable` | `bool` | `true` (framework default when key absent) |
+| `filter_parameters` | `Vec<String>` | `[passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc]` |
+
+`filter_parameters` is Rails' `config.filter_parameters` for the logged URI. A
+query parameter or a route parameter whose name contains one of the names,
+ignoring case, is logged as `[FILTERED]`:
+
+| Route | Request | Logged `http.uri` |
+|---|---|---|
+| `/api/auth/verify/{token}` | `/api/auth/verify/abc123` | `/api/auth/verify/[FILTERED]` |
+| `/reset` | `/reset?reset_token=abc123&page=2` | `/reset?reset_token=[FILTERED]&page=2` |
+
+Setting the list replaces the default, and `filter_parameters: []` logs every
+value. A request that matches no route has no route parameters, so only its
+query string is filtered. Name a secret route parameter after what it is
+(`{token}`, not `{id}`) so that the filter finds it.
 
 ### 13. `request_id`
 

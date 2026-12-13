@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- **The request log hides sensitive parameters**, like Rails' `config.filter_parameters`. The `logger` middleware has a new `filter_parameters` list. A query parameter or a route parameter (the `{token}` of `/api/auth/verify/{token}`) whose name contains one of the names, ignoring case, is logged as `[FILTERED]` in `http.uri`. The default is the list a new Rails app filters: `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`. Until now the starter's email-verification and magic-link tokens were written to the log in full.
+
+  ```yaml
+  server:
+    middlewares:
+      logger:
+        enable: true
+        filter_parameters: [passw, token, code]   # replaces the default; [] logs every value
+  ```
+- **Upgrading:** `logger::Config` has a new `filter_parameters` field. Code that builds it as a struct literal must add `..Default::default()`. If you search logs by the value of a parameter in the default list, such as `?email=`, those values are now `[FILTERED]`; set `filter_parameters` to keep them.
+
 ## 1.4.0 - 2026-11-30
 
 ### Security

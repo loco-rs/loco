@@ -169,7 +169,10 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
                 &middlewares
                     .logger
                     .clone()
-                    .unwrap_or_else(|| logger::Config { enable: true }),
+                    .unwrap_or_else(|| logger::Config {
+                        enable: true,
+                        ..Default::default()
+                    }),
                 &ctx.environment,
             )),
             // Request ID middleware with a default if none
