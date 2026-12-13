@@ -287,10 +287,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn attribute_inspect<C: Column<Model = Self>>(&self, _column: C) -> String {
         let at = Self::COLUMNS.iter().position(|c| c.name == C::NAME);
-        match (at, self.__binds().get(at.unwrap_or(usize::MAX))) {
+        match (at, at.and_then(|i| self.__bind_at(i))) {
             (Some(i), Some(b)) => self.__inspect_attribute(
                 crate::write::dirty::ColumnRef::named(Self::COLUMNS[i].name),
-                crate::inspect::attribute::<Self>(Self::COLUMNS[i].field, b),
+                crate::inspect::attribute::<Self>(Self::COLUMNS[i].field, &b),
             ),
             _ => "nil".to_owned(),
         }
@@ -874,6 +874,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
 
+    /// The current value of the column at position `at` of `COLUMNS` (`None` past the end):
+    /// one column's bind, without building the whole [`Model::__binds`] row. `#[model]` writes
+    /// it per column; this default reads it from the row.
+    #[doc(hidden)]
+    fn __bind_at(&self, at: usize) -> Option<Bind> {
+        self.__binds().into_iter().nth(at)
+    }
+
     /// The `#[transient]` attributes and their values, in declaration order.
     #[doc(hidden)]
     fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
@@ -1355,7 +1363,7 @@ impl<'a, M: Model> Draft<'a, M> {
                     let stored = M::COLUMNS
                         .iter()
                         .position(|c| c.name == name)
-                        .and_then(|at| self.record.and_then(|r| r.__binds().into_iter().nth(at)));
+                        .and_then(|at| self.record.and_then(|r| r.__bind_at(at)));
                     !stored
                         .as_ref()
                         .is_some_and(|s| crate::write::same_value::<M>(name, s, bind))
@@ -1375,7 +1383,7 @@ impl<'a, M: Model> Draft<'a, M> {
             // sets (D2102).
             return self.bind_of(name).cloned();
         };
-        let stored = || self.record.and_then(|r| r.__binds().into_iter().nth(at));
+        let stored = || self.record.and_then(|r| r.__bind_at(at));
         match &self.slot {
             // A nullable column the write leaves unset is stored as NULL.
             DraftSlot::Create(_) => self.bind_of(name).cloned().or_else(|| {
@@ -2567,7 +2575,7 @@ pub trait SoftDelete: Record {
 #[must_use]
 pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
     let at = M::COLUMNS.iter().position(|c| c.name == name)?;
-    row.__binds().into_iter().nth(at)
+    row.__bind_at(at)
 }
 
 /// `Self` is a single-table-inheritance model whose query may be read as a query of `N`: `N`

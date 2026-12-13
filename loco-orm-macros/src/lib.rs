@@ -1906,6 +1906,30 @@ fn morph_split(p: &Tokens, id_columns: &[String], mask: &[bool]) -> Tokens {
     }
 }
 
+/// `Model::__bind_at`: the bind of the column at one position of `COLUMNS`, each arm the same
+/// expression `__binds` writes for that column, so reading one column clones one value.
+fn bind_at_fn(p: &Tokens, binds: &[Tokens]) -> Tokens {
+    if binds.is_empty() {
+        return quote! {
+            fn __bind_at(&self, _at: usize) -> ::core::option::Option<#p::Bind> {
+                ::core::option::Option::None
+            }
+        };
+    }
+    let arms = binds
+        .iter()
+        .enumerate()
+        .map(|(at, bind)| quote!(#at => #bind));
+    quote! {
+        fn __bind_at(&self, at: usize) -> ::core::option::Option<#p::Bind> {
+            ::core::option::Option::Some(match at {
+                #(#arms,)*
+                _ => return ::core::option::Option::None,
+            })
+        }
+    }
+}
+
 /// Which managed timestamp a field is (SPEC §2.3).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stamp {
@@ -4781,6 +4805,7 @@ impl<'a> Generator<'a> {
             offset += field.width();
         }
 
+        let bind_at = bind_at_fn(&p, &binds);
         let has_morph = self
             .fields
             .iter()
@@ -6396,6 +6421,8 @@ impl<'a> Generator<'a> {
                 fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
                     ::std::vec![#(#binds,)*]
                 }
+
+                #bind_at
 
                 #transient_binds
             }

@@ -8,12 +8,59 @@ pub(crate) mod graph;
 mod nested;
 mod unsaved;
 pub use assoc::{
-    remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf, JoinHooks,
-    Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin,
+    Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
+    JoinHooks, Joined, MorphVia, Owns, PartialRow, RelOf, ScopedMany, TargetMember, ThroughJoin,
     ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub(crate) use graph::validates as validates_children;
+
+/// [`Joined::__remove`] for a keyed join (`assoc::remove_keyed_rows`), with its future declared
+/// `Send` here: the proof is made once for every model in loco-orm, so the impl `#[model]` writes
+/// per model reads it from this signature instead of proving it again through the whole write
+/// path (D3790, D3795).
+#[doc(hidden)]
+pub fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
+    rows: &[J],
+    columns: &[&'static str],
+    how: Option<Dependent>,
+    db: &E,
+) -> impl Future<Output = Result<()>> + Send {
+    assoc::remove_keyed_rows::<J, E>(rows, columns, how, db)
+}
+
+/// [`Joined::__remove`] for a keyless join (`assoc::remove_unkeyed_rows`), its future declared
+/// `Send` once here for every model (see [`remove_keyed_rows`]).
+#[doc(hidden)]
+pub fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
+    rows: &[M],
+    columns: &[&'static str],
+    how: Option<Dependent>,
+    db: &E,
+) -> impl Future<Output = Result<()>> + Send {
+    assoc::remove_unkeyed_rows::<M, E>(rows, columns, how, db)
+}
+
+/// [`Joined::__retarget`] for a keyed join (`assoc::retarget_keyed_row`), its future declared
+/// `Send` once here for every model (see [`remove_keyed_rows`]).
+#[doc(hidden)]
+pub fn retarget_keyed_row<M: Keyed + Writable, E: Executor>(
+    row: &M,
+    sets: Vec<(&'static str, Bind)>,
+    db: &E,
+) -> impl Future<Output = Result<M>> + Send {
+    assoc::retarget_keyed_row::<M, E>(row, sets, db)
+}
+
+/// [`Joined::__retarget`] for a keyless join (`assoc::retarget_unkeyed_row`), its future declared
+/// `Send` once here for every model (see [`remove_keyed_rows`]).
+#[doc(hidden)]
+pub fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
+    row: &M,
+    sets: Vec<(&'static str, Bind)>,
+    db: &E,
+) -> impl Future<Output = Result<M>> + Send {
+    assoc::retarget_unkeyed_row::<M, E>(row, sets, db)
+}
 pub use graph::{
     Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
     IntoChild, Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending,
@@ -96,11 +143,7 @@ fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
 fn lock_value<M: Model>(record: &M) -> Option<(&'static str, Bind)> {
     let column = M::LOCK_VERSION?;
     let at = M::COLUMNS.iter().position(|c| c.name == column)?;
-    record
-        .__binds()
-        .into_iter()
-        .nth(at)
-        .map(|bind| (column, bind))
+    record.__bind_at(at).map(|bind| (column, bind))
 }
 
 /// The lock version a write expects: `expect` (as the column's integer width) when the caller
@@ -2868,7 +2911,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Some(Bind::Null(<C::Type as SqlType>::LOGICAL));
         }
         let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
-        record.__binds().get(at).cloned()
+        record.__bind_at(at)
     }
 
     /// Drop the pending change of a column (Rails `restore_attribute!`).
@@ -4124,8 +4167,7 @@ fn already_marked<M: Model>(record: &M) -> bool {
         return false;
     };
     record
-        .__binds()
-        .get(at)
+        .__bind_at(at)
         .is_some_and(|bind| !matches!(bind, Bind::Null(_)))
 }
 
