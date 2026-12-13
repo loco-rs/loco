@@ -40,25 +40,39 @@ impl PkSequence {
 /// A column's type, as the database reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DbColumnType {
+    /// The small int case.
     SmallInt,
+    /// The integer case.
     Integer,
+    /// The big int case.
     BigInt,
+    /// The real case.
     Real,
+    /// The double case.
     Double,
+    /// The numeric case.
     Numeric,
     /// `varchar(n)` / `character varying`.
     Varchar,
+    /// The long text case.
     LongText,
+    /// The boolean case.
     Boolean,
+    /// The day case.
     Day,
+    /// The time of day case.
     TimeOfDay,
     /// `timestamp` / `datetime`, without a zone.
     Moment,
     /// `timestamptz`.
     MomentTz,
+    /// The blob case.
     Blob,
+    /// The guid case.
     Guid,
+    /// The json plain case.
     JsonPlain,
+    /// The json binary case.
     JsonBinary,
     /// Anything else; `DbColumn::sql_type` has the declared text.
     Other,
@@ -68,29 +82,49 @@ pub enum DbColumnType {
 /// [`DbColumn::pg_kind`] reports for a column whose [`DbColumnType`] is `Other`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PgKind {
+    /// The point case.
     Point,
+    /// The line case.
     Line,
+    /// The lseg case.
     LSeg,
+    /// The box case.
     Box,
+    /// The path case.
     Path,
+    /// The polygon case.
     Polygon,
+    /// The circle case.
     Circle,
+    /// The money case.
     Money,
+    /// The interval case.
     Interval,
+    /// The inet case.
     Inet,
+    /// The cidr case.
     Cidr,
+    /// The mac addr case.
     MacAddr,
+    /// The hstore case.
     Hstore,
+    /// The citext case.
     Citext,
     /// `bit(n)`.
     Bit,
     /// `bit varying(n)`.
     VarBit,
+    /// The int4 range case.
     Int4Range,
+    /// The int8 range case.
     Int8Range,
+    /// The num range case.
     NumRange,
+    /// The ts range case.
     TsRange,
+    /// The ts tz range case.
     TsTzRange,
+    /// The date range case.
     DateRange,
 }
 
@@ -142,23 +176,29 @@ pub enum DbDefault {
 /// One column of a table or view, in table order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbColumn {
+    /// The name.
     pub name: String,
     /// The declared type text, as the database prints it (`character varying(255)`).
     pub sql_type: String,
+    /// The ty.
     pub ty: DbColumnType,
     /// `integer[]` and friends (PostgreSQL).
     pub array: bool,
+    /// The null.
     pub null: bool,
+    /// The default.
     pub default: Option<DbDefault>,
     /// `varchar(n)`'s `n`; `None` when the type has none.
     pub limit: Option<u32>,
     /// A decimal's total digits, or a timestamp's fractional digits.
     pub precision: Option<u32>,
+    /// The scale.
     pub scale: Option<u32>,
     /// Part of the primary key.
     pub primary_key: bool,
     /// An identity / serial / rowid-alias column.
     pub auto_increment: bool,
+    /// The comment.
     pub comment: Option<String>,
     /// The column's collation when it is not the type's default (`"C"`, `NOCASE`, `en_US`).
     pub collation: Option<String>,
@@ -255,15 +295,19 @@ impl DbColumn {
 /// One index (the primary key's is not listed), columns in key order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbIndex {
+    /// The name.
     pub name: String,
+    /// The table.
     pub table: String,
     /// Plain columns; an expression key is listed in `expressions` instead.
     pub columns: Vec<String>,
     /// Expression keys, as the database prints them.
     pub expressions: Vec<String>,
+    /// The unique.
     pub unique: bool,
     /// The predicate of a partial index.
     pub where_clause: Option<String>,
+    /// The comment.
     pub comment: Option<String>,
     /// The access method when it is not `btree` (PostgreSQL).
     pub using: Option<String>,
@@ -286,7 +330,9 @@ pub struct DbIndex {
 /// A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbVirtualTable {
+    /// The name.
     pub name: String,
+    /// The module.
     pub module: String,
     /// The module's arguments, as written.
     pub values: Vec<String>,
@@ -304,6 +350,7 @@ impl DbVirtualTable {
 /// A view read back: the name and the `SELECT` it is defined by.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbView {
+    /// The name.
     pub name: String,
     /// The defining query, without a trailing `;`.
     pub sql: String,
@@ -362,10 +409,15 @@ fn parse_virtual_table(name: &str, sql: &str) -> Option<DbVirtualTable> {
 /// What a foreign key does when the referenced row changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DbAction {
+    /// The no action case.
     NoAction,
+    /// The restrict case.
     Restrict,
+    /// The cascade case.
     Cascade,
+    /// The set null case.
     SetNull,
+    /// The set default case.
     SetDefault,
 }
 
@@ -374,13 +426,21 @@ pub enum DbAction {
 pub struct DbForeignKey {
     /// `None` on SQLite when the key is anonymous.
     pub name: Option<String>,
+    /// The from table.
     pub from_table: String,
+    /// The to table.
     pub to_table: String,
+    /// The columns.
     pub columns: Vec<String>,
+    /// The primary keys.
     pub primary_keys: Vec<String>,
+    /// The on delete.
     pub on_delete: DbAction,
+    /// The on update.
     pub on_update: DbAction,
+    /// The deferrable.
     pub deferrable: bool,
+    /// The initially deferred.
     pub initially_deferred: bool,
     /// `false` for a key added `NOT VALID` (PostgreSQL).
     pub validated: bool,
@@ -397,20 +457,28 @@ impl DbForeignKey {
 /// One `CHECK` constraint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbCheck {
+    /// The name.
     pub name: Option<String>,
+    /// The table.
     pub table: String,
     /// The expression without the outer parentheses.
     pub expression: String,
+    /// The validated.
     pub validated: bool,
 }
 
 /// One `UNIQUE` constraint (PostgreSQL; SQLite's are indexes).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbUnique {
+    /// The name.
     pub name: String,
+    /// The table.
     pub table: String,
+    /// The columns.
     pub columns: Vec<String>,
+    /// The deferrable.
     pub deferrable: bool,
+    /// The initially deferred.
     pub initially_deferred: bool,
     /// `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+): a null is equal to another null.
     pub nulls_not_distinct: bool,
@@ -419,21 +487,28 @@ pub struct DbUnique {
 /// One exclusion constraint (PostgreSQL).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbExclusion {
+    /// The name.
     pub name: String,
+    /// The table.
     pub table: String,
     /// `daterange(a, b) WITH &&`.
     pub expression: String,
+    /// The where clause.
     pub where_clause: Option<String>,
     /// The access method (`gist`).
     pub using: String,
+    /// The deferrable.
     pub deferrable: bool,
+    /// The initially deferred.
     pub initially_deferred: bool,
 }
 
 /// A PostgreSQL enum type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DbEnum {
+    /// The name.
     pub name: String,
+    /// The values.
     pub values: Vec<String>,
 }
 
@@ -441,16 +516,23 @@ pub struct DbEnum {
 /// returns and what the schema dump is made of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DbTable {
+    /// The name.
     pub name: String,
+    /// The comment.
     pub comment: Option<String>,
     /// PostgreSQL: `PARTITION BY LIST (kind)` or `INHERITS (a, b)`, as Rails' `table_options` dumps it.
     pub options: Option<String>,
+    /// The columns.
     pub columns: Vec<DbColumn>,
+    /// The indexes.
     pub indexes: Vec<DbIndex>,
     /// In constraint order (SQLite: oldest first, as the dump lists them).
     pub foreign_keys: Vec<DbForeignKey>,
+    /// The checks.
     pub checks: Vec<DbCheck>,
+    /// The uniques.
     pub uniques: Vec<DbUnique>,
+    /// The exclusions.
     pub exclusions: Vec<DbExclusion>,
     /// The primary key columns in key order (a composite key need not follow column order).
     pub key_order: Vec<String>,
@@ -1239,7 +1321,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     r.get_i64(3)?.unwrap_or(0) == 0,
                     default.as_deref(),
                 );
-                c.default_sql = default.clone();
+                c.default_sql.clone_from(&default);
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
                 c.collation = r.get_string(9)?;
@@ -1854,43 +1936,6 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 }
 
-/// `a, f(b, c), d` as its top-level parts: `["a", "f(b, c)", "d"]`.
-fn split_top_level(text: &str) -> Vec<String> {
-    let mut parts = Vec::new();
-    let (mut depth, mut quote, mut cur) = (0i32, None::<char>, String::new());
-    for c in text.chars() {
-        if let Some(q) = quote {
-            cur.push(c);
-            if c == q {
-                quote = None;
-            }
-            continue;
-        }
-        match c {
-            '\'' | '"' => {
-                quote = Some(c);
-                cur.push(c);
-            }
-            '(' => {
-                depth += 1;
-                cur.push(c);
-            }
-            ')' => {
-                depth -= 1;
-                cur.push(c);
-            }
-            ',' if depth == 0 => parts.push(std::mem::take(&mut cur)),
-            c => cur.push(c),
-        }
-    }
-    parts.push(cur);
-    parts
-        .into_iter()
-        .map(|p| p.trim().to_owned())
-        .filter(|p| !p.is_empty())
-        .collect()
-}
-
 /// The key group and the `WHERE` predicate of a SQLite `CREATE INDEX` text, as Rails' regexp
 /// `\bON\b\s*"?(\w+?)"?\s*\((expressions)\)(?:\s*WHERE\b\s*(where))?(?:\s*/\*.*\*/)?\s*\z` reads it.
 fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
@@ -1919,10 +1964,10 @@ fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
     // A trailing `/* .. */` comment is not part of the predicate.
     let strip_comment = |text: &str| -> String {
         let t = text.trim_end();
-        if t.ends_with("*/") {
-            if let Some(at) = t.rfind("/*") {
-                return t[..at].trim_end().to_owned();
-            }
+        if t.ends_with("*/")
+            && let Some(at) = t.rfind("/*")
+        {
+            return t[..at].trim_end().to_owned();
         }
         t.to_owned()
     };
@@ -2650,22 +2695,27 @@ pub fn rails_type_of(sql_type: &str) -> String {
 pub enum PgTypeKind {
     /// `int2` / `int4` / `int8`: the byte size of the limit.
     Integer {
+        /// The bytes.
         bytes: u32,
     },
     /// `type[]`.
     Array(Box<PgType>),
     /// `int4range`, `daterange`, ..
     Range(Box<PgType>),
+    /// The other case.
     Other,
 }
 
 /// One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PgType {
+    /// The oid.
     pub oid: u32,
+    /// The name.
     pub name: String,
     /// `pg_type.typdelim`: the separator between an array's elements (`,`, `;` for `box`).
     pub delimiter: char,
+    /// The kind.
     pub kind: PgTypeKind,
 }
 

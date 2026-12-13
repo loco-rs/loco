@@ -195,6 +195,7 @@ fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
                 }
             }
         }
+        // reason: the loop runs while `i < text.len()` on a char boundary
         let ch = text[i..].chars().next().unwrap();
         out.push(ch);
         i += ch.len_utf8();
