@@ -64,7 +64,7 @@ impl DeprecatedAssociations {
 /// returns it and a schema cache dump keeps it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CachedColumn {
-    /// The column's name.
+    /// The column's name as the table spells it (the key of `schema_cache.columns_hash`).
     pub name: String,
     /// The declared type text (`INTEGER`, `character varying(255)`).
     pub sql_type: String,
