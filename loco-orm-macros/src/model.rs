@@ -1,0 +1,803 @@
+//! `#[model]`: the entry (`model_impl`), the `Debug` impl and the `Generator` that writes the items.
+
+use crate::*;
+
+pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let args = parse_model_args(args)?;
+    let mut item: ItemStruct = syn::parse2(input)?;
+    if !item.generics.params.is_empty() {
+        return Err(Error::new(
+            item.generics.span(),
+            "`#[model]` structs cannot be generic",
+        ));
+    }
+
+    let mut relations = Vec::new();
+    let mut delegated = Vec::new();
+    let mut kept = Vec::new();
+    for attr in std::mem::take(&mut item.attrs) {
+        if attr.path().is_ident("delegated_type") {
+            delegated.push(parse_delegated(&attr)?);
+        } else if attr.path().is_ident("belongs_to") {
+            relations.push(parse_relation(&attr, RelationKind::BelongsTo)?);
+        } else if attr.path().is_ident("has_many") {
+            relations.push(parse_relation(&attr, RelationKind::HasMany)?);
+        } else if attr.path().is_ident("has_one") {
+            relations.push(parse_relation(&attr, RelationKind::HasOne)?);
+        } else if attr.path().is_ident("has_and_belongs_to_many") {
+            relations.push(parse_relation(&attr, RelationKind::Habtm)?);
+        } else {
+            kept.push(attr);
+        }
+    }
+    item.attrs = kept;
+
+    let Fields::Named(named) = &mut item.fields else {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[model]` needs a struct with named fields",
+        ));
+    };
+    inject_implied_fields(
+        &mut named.named,
+        &relations,
+        args.timestamps,
+        args.krate.as_ref(),
+    );
+    let mut parsed = Vec::new();
+    for field in &mut named.named {
+        // `id: Id<Self>` reads as the model's own key (D756).
+        replace_self_type(&mut field.ty, &item.ident);
+        parsed.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
+    }
+    let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
+        parsed.into_iter().partition(|f| !f.transient);
+    // A `#[morph_to]` over a column pair an earlier one stores is an alias of it (D447).
+    for at in 0..fields.len() {
+        let FieldKind::Morph(morph) = &fields[at].kind else {
+            continue;
+        };
+        let pair = (
+            morph.columns(&fields[at].column).0,
+            morph.key_columns(&fields[at].column),
+        );
+        let primary = (0..at).find(|&earlier| {
+            fields[earlier].alias_of.is_none()
+                && matches!(&fields[earlier].kind, FieldKind::Morph(other)
+                    if (other.columns(&fields[earlier].column).0, other.key_columns(&fields[earlier].column)) == pair)
+        });
+        if let Some(primary) = primary {
+            if !fields[at].nullable || !fields[primary].nullable {
+                return Err(Error::new(
+                    fields[at].ident.span(),
+                    "two `#[morph_to]` fields over one column pair must both be `Option`: \
+                     the pair can be unset",
+                ));
+            }
+            fields[at].alias_of = Some(primary);
+        }
+    }
+    // A key column of `id = (..)` that is also an ordinary field is read from the field (D447).
+    for at in 0..fields.len() {
+        let FieldKind::Morph(morph) = &fields[at].kind else {
+            continue;
+        };
+        if morph.id_columns.is_empty() {
+            continue;
+        }
+        let shared: Vec<Option<usize>> = morph
+            .id_columns
+            .iter()
+            .map(|name| {
+                fields.iter().position(|f| {
+                    matches!(f.kind, FieldKind::Plain) && !f.transient && f.column == *name
+                })
+            })
+            .collect();
+        if let FieldKind::Morph(morph) = &mut fields[at].kind {
+            morph.shared = shared;
+        }
+    }
+    if let Some(sti) = &args.sti {
+        match fields.iter_mut().find(|f| f.ident == sti.column) {
+            // The subtype writes its own kind on create: the field is optional there.
+            Some(field) => field.has_default = true,
+            None => {
+                return Err(Error::new(
+                    sti.column.span(),
+                    "`sti(column = ..)` names a field of this struct",
+                ));
+            }
+        }
+    }
+    if (args.keyless || args.view) && fields.iter().any(|f| f.soft_delete) {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[soft_delete]` needs a keyed table: not a view or a `key = none` model",
+        ));
+    }
+    if fields.iter().filter(|f| f.soft_delete).count() > 1 {
+        return Err(Error::new(
+            item.ident.span(),
+            "a model has one `#[soft_delete]` field",
+        ));
+    }
+    if fields.iter().filter(|f| f.lock_version).count() > 1 {
+        return Err(Error::new(
+            item.ident.span(),
+            "a model has one `#[lock_version]` field",
+        ));
+    }
+
+    if args.view && args.keyless {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[model(view)]` already has no key unless a field is marked `#[key]`; drop `key = none`",
+        ));
+    }
+    if !args.composite.is_empty() && (args.view || args.keyless) {
+        return Err(Error::new(
+            item.ident.span(),
+            "a composite `key = (..)` cannot go with `view` or `key = none`",
+        ));
+    }
+    if args.view || args.keyless || !args.composite.is_empty() {
+        // A view, keyless or composite-key table does not assume `id` is its key.
+        for field in &mut fields {
+            field.key = field.key_attr;
+        }
+    }
+    let keys: Vec<&FieldInfo> = fields.iter().filter(|f| f.key).collect();
+    let mut composite: Vec<&FieldInfo> = Vec::new();
+    for name in &args.composite {
+        let Some(field) = fields.iter().find(|f| &f.ident == name) else {
+            return Err(Error::new(
+                name.span(),
+                format!("`key = (..)` names `{name}`, which is not a field of this struct"),
+            ));
+        };
+        if field.key_attr
+            || !matches!(field.kind, FieldKind::Plain)
+            || matches!(field.ty, syn::Type::Tuple(_))
+        {
+            return Err(Error::new(
+                name.span(),
+                "a composite key field must be a plain column, without `#[key]` (the tuple names the key)",
+            ));
+        }
+        composite.push(field);
+    }
+    for name in &args.constraints {
+        let Some(field) = fields.iter().find(|f| &f.ident == name) else {
+            return Err(Error::new(
+                name.span(),
+                format!("`query_constraints` names `{name}`, which is not a field of this struct"),
+            ));
+        };
+        if !matches!(field.kind, FieldKind::Plain) || matches!(field.ty, syn::Type::Tuple(_)) {
+            return Err(Error::new(
+                name.span(),
+                "a `query_constraints` field must be a plain column field",
+            ));
+        }
+    }
+    // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints`
+    // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
+    // primary key; the key's place takes `<owner>_id` (`model_name.foreign_key`, whatever the key is
+    // called) and the other column keeps its name on the
+    // target. The link then runs over the constraints (`primary_key = (..)`, D206).
+    if !args.constraints.is_empty() {
+        let owner = item.ident.to_string();
+        let key_name = fields.iter().find(|f| f.key).map(|f| f.ident.clone());
+        for relation in relations.iter_mut().filter(|r| {
+            matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+                && r.foreign_key.is_none()
+                && r.through.is_none()
+                && r.morph_as.is_none()
+        }) {
+            if args.constraints.len() > 2 {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints list on the `{owner}` model has more than 2 attributes. loco-orm is unable to derive the query constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            }
+            let Some(key) = key_name.as_ref().filter(|k| args.constraints.contains(k)) else {
+                return Err(Error::new(
+                    relation.name.span(),
+                    format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
+                ));
+            };
+            let derived = format_ident!("{}_id", snake_case(&owner));
+            let fks: Vec<Ident> = args
+                .constraints
+                .iter()
+                .map(|c| if c == key { derived.clone() } else { c.clone() })
+                .collect();
+            if fks.len() == 1 {
+                // One constraint, the key: the ordinary one-column link.
+                relation.foreign_key = Some(fks[0].clone());
+            } else {
+                relation.foreign_key = Some(fks[0].clone());
+                relation.foreign_key_rest = fks[1..].to_vec();
+                if relation.primary_key.is_none() {
+                    relation.primary_key = Some(args.constraints[0].clone());
+                    relation.primary_key_rest = args.constraints[1..].to_vec();
+                }
+            }
+        }
+    }
+    if args.keyless && !keys.is_empty() {
+        return Err(Error::new(
+            keys[0].ident.span(),
+            "`#[key]` contradicts `#[model(key = none)]`",
+        ));
+    }
+    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty()) {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]` \
+             (or `#[model(key = none)]`, or `#[model(view)]`)",
+        ));
+    }
+    let key = keys.first().copied();
+    if !composite.is_empty()
+        && let Some(relation) = relations.iter().find(|r| {
+            !matches!(r.kind, RelationKind::BelongsTo)
+                && r.foreign_key_rest.is_empty()
+                && r.primary_key.is_none()
+                && r.through.is_none()
+        })
+    {
+        return Err(Error::new(
+            relation.name.span(),
+            "a `has_many` or `has_one` over a composite key names its foreign key as a \
+             tuple: `foreign_key = (shop_id, order_id)` (D206)",
+        ));
+    }
+    if let Some(key) = key
+        && (key.nullable || matches!(key.kind, FieldKind::Morph(_)))
+    {
+        return Err(Error::new(
+            key.ident.span(),
+            "the key field must be a plain NOT NULL column",
+        ));
+    }
+    if key.is_none()
+        && let Some(relation) = relations.iter().find(|r| {
+            !matches!(r.kind, RelationKind::BelongsTo)
+                // A composite-key model's relations carry a composite link (D206).
+                && (composite.is_empty()
+                    || (r.foreign_key_rest.is_empty()
+                        && r.primary_key.is_none()
+                        && r.through.is_none()))
+        })
+    {
+        return Err(Error::new(
+            relation.name.span(),
+            "`has_many` and `has_one` need the source model's key; this model has none",
+        ));
+    }
+    for relation in &relations {
+        let name = relation.name.to_string();
+        if RESERVED.contains(&name.as_str()) || fields.iter().any(|f| f.ident == relation.name) {
+            return Err(Error::new(
+                relation.name.span(),
+                format!("relation `{name}` collides with a field or a model verb"),
+            ));
+        }
+    }
+
+    let debug = if args.filter_debug {
+        debug_impl(&item, &fields, args.krate.as_ref())
+    } else {
+        quote!()
+    };
+    let derive_debug = if args.filter_debug {
+        quote!()
+    } else {
+        quote!(::core::fmt::Debug,)
+    };
+    let generator = Generator::new(
+        &item,
+        &args,
+        Parts {
+            fields: &fields,
+            transients: &transients,
+            relations: &relations,
+            delegated: &delegated,
+            key,
+            composite,
+            sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+        },
+    );
+    // Every generated function is `#[inline]`: compiled where it is called, not as a root of
+    // the model's crate (D3790).
+    let generated = generator.generate()?;
+    let generated = inline_fns::inline_fns(quote! { #debug #generated });
+    Ok(quote! {
+        #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
+        #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
+        #item
+        #generated
+    })
+}
+
+/// The `Debug` of a model (D254): the derived output, one `Show` hook per column for `filter_attributes`.
+pub(crate) fn debug_impl(
+    item: &ItemStruct,
+    fields: &[FieldInfo],
+    krate: Option<&syn::Path>,
+) -> Tokens {
+    let krate = crate_tokens(krate);
+    let p = quote!(#krate::__private);
+    let model = &item.ident;
+    let name = model.to_string();
+    let Fields::Named(named) = &item.fields else {
+        return quote!();
+    };
+    let steps = named.named.iter().filter_map(|field| {
+        let ident = field.ident.as_ref()?;
+        let label = ident.to_string();
+        let label = label.strip_prefix("r#").unwrap_or(&label).to_owned();
+        Some(match fields.iter().find(|f| f.ident == *ident) {
+            Some(f) if f.nullable => {
+                quote! { __d.field(#label, &__active.show_opt(#label, &self.#ident)); }
+            }
+            Some(_) => quote! { __d.field(#label, &__active.show(#label, &self.#ident)); },
+            None => quote! { __d.field(#label, &self.#ident); },
+        })
+    });
+    quote! {
+        impl ::core::fmt::Debug for #model {
+            fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let __active = #p::ActiveFilters::<#model>::of();
+                let mut __d = __f.debug_struct(#name);
+                #(#steps)*
+                __d.finish()
+            }
+        }
+    }
+}
+
+pub(crate) struct Generator<'a> {
+    pub(crate) vis: &'a Visibility,
+    pub(crate) model: &'a Ident,
+    pub(crate) model_name: String,
+    pub(crate) table: String,
+    pub(crate) module: Ident,
+    pub(crate) new_shape: Ident,
+    pub(crate) changes_trait: Ident,
+    pub(crate) loaded: Ident,
+    pub(crate) fields: &'a [FieldInfo],
+    /// `#[transient]` fields: not columns.
+    pub(crate) transients: &'a [FieldInfo],
+    pub(crate) relations: &'a [RelationDecl],
+    pub(crate) delegated: &'a [DelegatedDecl],
+    pub(crate) key: Option<&'a FieldInfo>,
+    /// The fields of a composite key (`key = (a, b)`), empty for any other model.
+    pub(crate) composite: Vec<&'a FieldInfo>,
+    /// The fields of `query_constraints = (..)`, in the order declared (D251).
+    pub(crate) constraints: Vec<&'a FieldInfo>,
+    /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
+    pub(crate) writable: bool,
+    /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
+    pub(crate) callbacks: bool,
+    /// `#[model(inspect)]`: `inspect` asks the application's `Inspect`.
+    pub(crate) inspect: bool,
+    pub(crate) wire: bool,
+    /// `#[model(enumerate_columns)]`: `to_sql` lists every column.
+    pub(crate) enumerate_columns: bool,
+    /// `#[model(select_star)]`: a read selects `"table".*`; a column the table lost reads as NULL.
+    pub(crate) select_star: bool,
+    /// `#[model(alias_attribute(..))]` pairs.
+    pub(crate) aliases: Vec<(String, String)>,
+    /// The path of the ORM crate.
+    pub(crate) krate: Tokens,
+    pub(crate) scopes: Vec<(Expr, bool)>,
+    pub(crate) default_load: Vec<Ident>,
+    pub(crate) default_eager: Vec<Ident>,
+    pub(crate) strict_by_default: bool,
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    pub(crate) n_plus_one: bool,
+    pub(crate) implicit: Vec<Ident>,
+    pub(crate) implicit_only: bool,
+    pub(crate) no_record_timestamps: bool,
+    pub(crate) database: Option<String>,
+    pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
+    pub(crate) params: bool,
+    pub(crate) join_hooks: bool,
+    pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
+    pub(crate) sti_within: Vec<syn::Path>,
+    pub(crate) sti_base: Option<syn::Path>,
+    pub(crate) sti_default: Option<Expr>,
+    pub(crate) filter: Option<Vec<Expr>>,
+    pub(crate) extras: Extras,
+}
+
+/// What `Generator::new` takes from the parsed struct besides the item and its arguments.
+pub(crate) struct Parts<'a> {
+    pub(crate) fields: &'a [FieldInfo],
+    pub(crate) transients: &'a [FieldInfo],
+    pub(crate) relations: &'a [RelationDecl],
+    pub(crate) delegated: &'a [DelegatedDecl],
+    pub(crate) key: Option<&'a FieldInfo>,
+    pub(crate) composite: Vec<&'a FieldInfo>,
+    pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
+}
+
+impl<'a> Generator<'a> {
+    pub(crate) fn new(item: &'a ItemStruct, args: &ModelArgs, parts: Parts<'a>) -> Self {
+        let Parts {
+            fields,
+            transients,
+            relations,
+            delegated,
+            key,
+            composite,
+            sti,
+        } = parts;
+        let model = &item.ident;
+        let model_name = model.to_string();
+        let snake = snake_case(&model_name);
+        let table = args.table.clone().unwrap_or_else(|| {
+            let base = if args.singular {
+                snake.clone()
+            } else {
+                pluralize(&snake)
+            };
+            format!(
+                "{}{base}{}",
+                args.table_prefix.as_deref().unwrap_or(""),
+                args.table_suffix.as_deref().unwrap_or("")
+            )
+        });
+        Self {
+            vis: &item.vis,
+            model,
+            model_name: model_name.clone(),
+            table,
+            module: Ident::new(&snake, model.span()),
+            new_shape: format_ident!("New{}", model_name),
+            changes_trait: format_ident!("{}Changes", model_name),
+            loaded: format_ident!("Loaded{}", model_name),
+            fields,
+            transients,
+            relations,
+            delegated,
+            key,
+            composite,
+            constraints: args
+                .constraints
+                .iter()
+                .filter_map(|name| fields.iter().find(|f| &f.ident == name))
+                .collect(),
+            writable: !args.view,
+            callbacks: args.callbacks,
+            inspect: args.inspect,
+            wire: args.wire,
+            enumerate_columns: args.enumerate_columns,
+            select_star: args.select_star,
+            aliases: args.aliases.clone(),
+            krate: crate_tokens(args.krate.as_ref()),
+            scopes: args.scopes.clone(),
+            default_load: args.default_load.clone(),
+            default_eager: args.default_eager.clone(),
+            strict_by_default: args.strict_by_default && !args.n_plus_one,
+            n_plus_one: args.strict_by_default && args.n_plus_one,
+            implicit: args.implicit.clone(),
+            implicit_only: args.implicit_only,
+            no_record_timestamps: args.no_record_timestamps,
+            database: args.database.clone(),
+            validators: args.validators.clone(),
+            params: args.params,
+            join_hooks: args.join_hooks,
+            sti,
+            filter: args.filter.clone(),
+            extras: args.extras.clone(),
+            // `base = Base` (D1836) names the model the polymorphic reference stores; it is the first
+            // widening target, as `within = [Base, ..]` would say.
+            sti_within: args
+                .sti
+                .as_ref()
+                .map(|s| {
+                    let mut within = s.within.clone();
+                    if let Some(base) = &s.base
+                        && !within
+                            .iter()
+                            .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
+                    {
+                        within.insert(0, base.clone());
+                    }
+                    within
+                })
+                .unwrap_or_default(),
+            sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
+            sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
+        }
+    }
+
+    /// The `Model` items of Rails' `Integration` (D255): cache key settings, the cache
+    /// timestamp and the `to_param` text.
+    pub(crate) fn integration_items(&self) -> Tokens {
+        let p = &self.krate;
+        let x = &self.extras;
+        let versioning = x.cache_versioning;
+        let collection = x.collection_cache_versioning;
+        let format = x
+            .cache_format
+            .as_ref()
+            .map_or_else(|| format_ident!("usec"), Clone::clone);
+        let variant = match format.to_string().as_str() {
+            "number" => format_ident!("Number"),
+            "nsec" => format_ident!("Nsec"),
+            "db" => format_ident!("Db"),
+            _ => format_ident!("Usec"),
+        };
+        let name = x
+            .cache_key
+            .clone()
+            .unwrap_or_else(|| pluralize(&snake_case(&self.model_name)));
+        let stamps: Vec<&Ident> = self
+            .fields
+            .iter()
+            .filter(|f| f.stamp == Some(Stamp::Updated))
+            .map(|f| &f.ident)
+            .collect();
+        let first_stamp = stamps.first().copied().cloned();
+        let timestamp = first_stamp.as_ref().map(|first_stamp| {
+            quote! {
+                fn __cache_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
+                    [#(#p::CacheStamp::cache_stamp(&self.#stamps)),*].into_iter().flatten().max()
+                }
+                fn __collection_timestamp(&self) -> ::core::option::Option<#p::Timestamp> {
+                    #p::CacheStamp::cache_stamp(&self.#first_stamp)
+                }
+            }
+        });
+        let ignored = x.ignored_columns;
+        let ignored_names = &x.ignored_names;
+        let delimiter = x.param_delimiter.as_ref().map(|d| {
+            quote! { const PARAM_DELIMITER: &'static str = #d; }
+        });
+        let suffix = x.to_param.as_ref().map(|field| {
+            quote! {
+                fn __param_suffix(&self) -> ::core::option::Option<::std::string::String> {
+                    #p::ParamText::param_text(&self.#field)
+                }
+            }
+        });
+        quote! {
+            const CACHE_VERSIONING: bool = #versioning;
+            const COLLECTION_CACHE_VERSIONING: bool = #collection;
+            const CACHE_FORMAT: #p::CacheFormat = #p::CacheFormat::#variant;
+            const CACHE_KEY_NAME: &'static str = #name;
+            const IGNORED_COLUMNS: bool = #ignored;
+            const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
+            #delimiter
+            #timestamp
+            #suffix
+        }
+    }
+
+    /// Whether the model implements `Keyed`: one key field or a composite key.
+    pub(crate) fn has_key(&self) -> bool {
+        self.key.is_some() || !self.composite.is_empty()
+    }
+
+    /// `Model::__static_sql` (D3798): written for a model with one key column, plain columns, no
+    /// single-table inheritance, no soft delete, no `select_star` and no `query_constraints`; the others keep the
+    /// trait's default and render every statement.
+    pub(crate) fn static_sql(&self) -> Option<Tokens> {
+        let key = self.key?;
+        if !self.composite.is_empty()
+            || !self.constraints.is_empty()
+            || self.sti.is_some()
+            || self.sti_base.is_some()
+            || self.select_star
+            || self
+                .fields
+                .iter()
+                .any(|f| f.soft_delete || !matches!(f.kind, FieldKind::Plain))
+        {
+            return None;
+        }
+        let columns: Vec<static_sql::SqlColumn<'_>> = self
+            .fields
+            .iter()
+            .map(|f| static_sql::SqlColumn {
+                name: &f.column,
+                key: f.ident == key.ident,
+                generated: f.generated,
+                readonly: f.readonly,
+            })
+            .collect();
+        static_sql::static_sql_fn(&self.krate, &self.table, &key.column, &columns)
+    }
+
+    pub(crate) fn generate(&self) -> Result<Tokens> {
+        let model_impl = self.model_impl();
+        let module = self.module()?;
+        let consts = self.consts();
+        let new_shape = self.writable.then(|| self.new_shape());
+        let changes = self.changes();
+        let loaded = self.loaded();
+        let morphs = self.morph_enums();
+        let delegates = self.delegated_items()?;
+        let context_enum = self.context_enum();
+        let params = (self.params && self.writable && self.has_key()).then(|| self.params_struct());
+        let scope_key = self.scope_key();
+        Ok(quote! {
+            #model_impl
+            #scope_key
+            #module
+            #consts
+            #new_shape
+            #changes
+            #loaded
+            #morphs
+            #delegates
+            #context_enum
+            #params
+        })
+    }
+
+    pub(crate) fn context_enum_name(&self) -> Ident {
+        format_ident!("{}Context", self.model_name)
+    }
+
+    /// The names `on = name` rules give, besides `Create` and `Update`.
+    pub(crate) fn named_contexts(&self) -> Vec<Ident> {
+        let mut names: Vec<Ident> = Vec::new();
+        let validator_contexts = self.validators.iter().flat_map(|(_, c)| c.iter());
+        let rule_contexts = self
+            .fields
+            .iter()
+            .chain(self.transients.iter())
+            .flat_map(|f| f.rules.iter())
+            .flat_map(|r| r.contexts.iter());
+        for c in rule_contexts.chain(validator_contexts) {
+            if c != "Create" && c != "Update" && !names.contains(c) {
+                names.push(c.clone());
+            }
+        }
+        names
+    }
+
+    pub(crate) fn has_rules(&self) -> bool {
+        self.fields
+            .iter()
+            .chain(self.transients.iter())
+            .any(|f| !f.rules.is_empty())
+            || !self.validators.is_empty()
+            || self
+                .relations
+                .iter()
+                .any(|r| r.required.is_some() || r.presence || r.required_one)
+            || self
+                .fields
+                .iter()
+                .any(|f| matches!(&f.kind, FieldKind::Morph(m) if m.required.is_some()))
+    }
+
+    /// `<Model>Context`: the contexts a write of this model can run its rules in.
+    pub(crate) fn context_enum(&self) -> Option<Tokens> {
+        if !self.has_rules() {
+            return None;
+        }
+        let vis = self.vis;
+        let name = self.context_enum_name();
+        let named = self.named_contexts();
+        let snakes: Vec<String> = named.iter().map(|n| snake_case(&n.to_string())).collect();
+        let indexes: Vec<u32> = (2..).take(named.len()).collect();
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        Some(quote! {
+            /// The validation contexts of this model (`on = ..`).
+            #[allow(dead_code)]
+            #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+            #vis enum #name {
+                /// An insert.
+                Create,
+                /// An update of a stored row.
+                Update,
+                #(#[doc = "A named context."] #named,)*
+            }
+
+            impl #p::ValidationContext for #name {
+                fn mask(self) -> u64 {
+                    1u64 << (self as u32)
+                }
+                fn context_name(self) -> #p::ContextName {
+                    #p::ContextName::__new(match self {
+                        Self::Create => "create",
+                        Self::Update => "update",
+                        #(Self::#named => #snakes,)*
+                    })
+                }
+            }
+
+            impl #name {
+                /// The bit of the context called `name` in this model's numbering (0 when the
+                /// model has no rule in that context).
+                #[doc(hidden)]
+                pub fn __mask_of(name: #p::ContextName) -> u64 {
+                    match name.__as_str() {
+                        "create" => 1,
+                        "update" => 2,
+                        #(#snakes => 1u64 << #indexes,)*
+                        _ => 0,
+                    }
+                }
+            }
+        })
+    }
+
+    pub(crate) fn required(&self) -> Vec<&FieldInfo> {
+        self.fields.iter().filter(|f| f.required()).collect()
+    }
+
+    // -- scope key and CTE shape (D71.1, D71.7) ---------------------------
+
+    /// `ScopeKey`: the table name's 64-bit FNV-1a hash as 32 base-4 digit types,
+    /// so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a
+    /// select must have to be this model's common table expression.
+    pub(crate) fn scope_key(&self) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let model = self.model;
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in self.table.bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        let mut key = quote!(#p::End);
+        for n in 0..32 {
+            let digit = match (hash >> (2 * n)) & 3 {
+                0 => quote!(#p::Q0),
+                1 => quote!(#p::Q1),
+                2 => quote!(#p::Q2),
+                _ => quote!(#p::Q3),
+            };
+            key = quote!(#p::H<#digit, #key>);
+        }
+        let shaped = if self
+            .fields
+            .iter()
+            .any(|f| matches!(f.kind, FieldKind::Morph(_)))
+        {
+            quote!()
+        } else {
+            let types: Vec<Tokens> = self
+                .fields
+                .iter()
+                .map(|f| {
+                    let ty = &f.ty;
+                    if f.nullable {
+                        quote!(::core::option::Option<#ty>)
+                    } else {
+                        quote!(#ty)
+                    }
+                })
+                .collect();
+            let row = if types.len() == 1 {
+                let only = &types[0];
+                quote!(#only)
+            } else {
+                quote!((#(#types,)*))
+            };
+            quote! {
+                impl #p::Shaped for #model {
+                    type Row = #row;
+                }
+            }
+        };
+        quote! {
+            impl #p::ScopeKey for #model {
+                type Key = #key;
+            }
+            #shaped
+        }
+    }
+
+    // -- impl Model, Keyed, Writable --------------------------------------
+}

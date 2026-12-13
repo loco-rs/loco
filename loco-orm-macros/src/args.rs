@@ -1,0 +1,672 @@
+//! `#[model(..)]` arguments: `ModelArgs` and its parsers.
+
+use crate::*;
+
+pub(crate) struct ModelArgs {
+    pub(crate) table: Option<String>,
+    /// `#[model(view)]`: read-only; keyed only by an explicit `#[key]`.
+    pub(crate) view: bool,
+    /// `#[model(key = none)]`: a writable table without a key.
+    pub(crate) keyless: bool,
+    /// `key = (a, b)`: the fields of a composite primary key, in key order.
+    pub(crate) composite: Vec<Ident>,
+    /// `query_constraints = (a, b)`: the fields a row is addressed by for `update`, `reload`,
+    /// `delete` and `destroy` when that is not its key (D251).
+    pub(crate) constraints: Vec<Ident>,
+    /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
+    pub(crate) callbacks: bool,
+    /// `#[model(inspect)]`: the application provides `impl Inspect for Model` (D3601).
+    pub(crate) inspect: bool,
+    /// `#[model(wire)]`: the record can be rebuilt from named column values (`Model::__from_named`), as the wire
+    /// formats (MessagePack, Rails' YAML) need.
+    pub(crate) wire: bool,
+    /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
+    /// `enumerate_columns_in_select_statements`).
+    pub(crate) enumerate_columns: bool,
+    /// `#[model(select_star)]`: a read selects `"table".*`, and a column the table no longer has
+    /// reads as NULL (Rails' cached columns after `remove_column`).
+    pub(crate) select_star: bool,
+    /// `#[model(alias_attribute(new_name = "name"))]`: Rails `alias_attribute :new_name, :name`.
+    pub(crate) aliases: Vec<(String, String)>,
+    /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
+    /// `table_name_suffix` and `pluralize_table_names = false`, fixed at the macro. They shape the
+    /// derived table name only; an explicit `table = ".."` is used as written.
+    pub(crate) table_prefix: Option<String>,
+    pub(crate) table_suffix: Option<String>,
+    pub(crate) singular: bool,
+    /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
+    pub(crate) krate: Option<syn::Path>,
+    /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
+    /// written; the flag is `all_queries` (D109).
+    pub(crate) scopes: Vec<(Expr, bool)>,
+    /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
+    pub(crate) default_load: Vec<Ident>,
+    /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
+    /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`, D1340).
+    pub(crate) default_eager: Vec<Ident>,
+    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`, D1345).
+    pub(crate) strict_by_default: bool,
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    pub(crate) n_plus_one: bool,
+    /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
+    pub(crate) params: bool,
+    /// `#[model(join_hooks)]`: a keyless join model runs `JoinHooks::after_destroy` on each row an association removes (D2808).
+    pub(crate) join_hooks: bool,
+    /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
+    /// order by before the key; a trailing `none` leaves the key out.
+    pub(crate) implicit: Vec<Ident>,
+    pub(crate) implicit_only: bool,
+    /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
+    pub(crate) no_record_timestamps: bool,
+    /// `#[model(database = "name")]`: the base (database) this model's queries route to.
+    pub(crate) database: Option<String>,
+    /// `#[model(timestamps)]` (D1971): injects `created_at` / `updated_at` unless listed.
+    pub(crate) timestamps: bool,
+    /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
+    /// the order written, each with the contexts it runs in (empty: every context).
+    pub(crate) validators: Vec<(syn::Path, Vec<Ident>)>,
+    /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
+    /// subtype (D116).
+    pub(crate) sti: Option<StiArgs>,
+    /// `#[model(filter_attributes = [..])]` (D254): the model's own `filter_attributes`.
+    pub(crate) filter: Option<Vec<Expr>>,
+    /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
+    /// (D254, opt-in: any other model keeps the derived `Debug`).
+    pub(crate) filter_debug: bool,
+    /// Cache keys, `to_param` and the param delimiter (D255).
+    pub(crate) extras: Extras,
+}
+
+/// `#[model(cache_versioning, collection_cache_versioning, cache_timestamp_format = f, cache_key = "..",
+/// to_param = field, param_delimiter = "..")]` (D255): Rails' class attributes of
+/// `ActiveRecord::Integration`, fixed per model.
+#[derive(Default, Clone)]
+pub(crate) struct Extras {
+    pub(crate) cache_versioning: bool,
+    pub(crate) collection_cache_versioning: bool,
+    pub(crate) cache_format: Option<Ident>,
+    pub(crate) cache_key: Option<String>,
+    /// `#[model(ignored_columns)]` (Rails `self.ignored_columns = [..]`): the struct leaves out
+    /// columns the table has, so Rails' `to_sql` lists the columns instead of `"t".*`.
+    pub(crate) ignored_columns: bool,
+    /// The names listed in `ignored_columns = [..]`, for reflection.
+    pub(crate) ignored_names: Vec<String>,
+    pub(crate) to_param: Option<Ident>,
+    pub(crate) param_delimiter: Option<String>,
+}
+
+/// A subtype's discriminator field and the kinds it covers: its own (the first) and its
+/// descendants'.
+pub(crate) struct StiArgs {
+    pub(crate) column: Ident,
+    pub(crate) kinds: Vec<Expr>,
+    /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
+    pub(crate) within: Vec<syn::Path>,
+    /// `base = Product`: the root of the hierarchy, whose name a polymorphic reference to this
+    /// subtype stores (Rails `polymorphic_name` is the `base_class` name, so `book.reviews`
+    /// asks for `reviewable_type = 'Product'`).
+    pub(crate) base: Option<syn::Path>,
+    /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
+    /// discriminator (Rails' `inheritance_column` default, D455).
+    pub(crate) default: Option<Expr>,
+}
+
+pub(crate) fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut column = None;
+    let mut kinds = Vec::new();
+    let mut within = Vec::new();
+    let mut base = None;
+    let mut default = None;
+    for meta in metas {
+        match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("base") => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`base = Product`"));
+                };
+                base = Some(path.path.clone());
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("default") => {
+                default = Some(pair.value.clone());
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("within") => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`within = [Base, Parent]`"));
+                };
+                for elem in &array.elems {
+                    let Expr::Path(path) = elem else {
+                        return Err(Error::new(elem.span(), "`within` lists model types"));
+                    };
+                    within.push(path.path.clone());
+                }
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("column") => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`column` names the discriminator field",
+                    ));
+                };
+                column = path.path.get_ident().cloned();
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("kinds") => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`kinds = [Kind::A, Kind::B]`",
+                    ));
+                };
+                kinds = array.elems.iter().cloned().collect();
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "expected `column = field`, `kinds = [Kind::A, ..]` or `default = Kind::A`",
+                ));
+            }
+        }
+    }
+    // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
+    match column {
+        Some(column) => {
+            if let (Some(default), false) = (&default, kinds.is_empty()) {
+                return Err(Error::new(
+                    default.span(),
+                    "`default = ..` belongs to the base of the hierarchy (no `kinds`)",
+                ));
+            }
+            Ok(StiArgs {
+                column,
+                kinds,
+                within,
+                base,
+                default,
+            })
+        }
+        None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
+    }
+}
+
+/// `dependent: ..` as an `Option<Dependent>`; any other word than `delete`, `delete_all` and
+/// `nullify` is `other`.
+pub(crate) fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Tokens {
+    let restrict_word = other;
+    let other = Ident::new(other, Span::call_site());
+    match dependent.map(ToString::to_string).as_deref() {
+        Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
+        Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
+        Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
+        Some("restrict_with_error") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::RestrictWithError))
+        }
+        Some("restrict_with_exception") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::RestrictWithException))
+        }
+        Some("destroy_async") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::DestroyAsync))
+        }
+        Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
+        None => quote!(::core::option::Option::None),
+    }
+}
+
+/// `crate = loco_rs::orm`: where the ORM crate is reachable from the application.
+pub(crate) fn crate_path(value: &Expr) -> Result<syn::Path> {
+    match value {
+        Expr::Path(path) => Ok(path.path.clone()),
+        other => Err(Error::new(
+            other.span(),
+            "`crate` takes a path, for example `crate = loco_rs::orm`",
+        )),
+    }
+}
+
+/// The path as a prefix for generated code; `::loco_orm` when none was given.
+pub(crate) fn crate_tokens(path: Option<&syn::Path>) -> Tokens {
+    path.map_or_else(|| quote!(::loco_orm), |path| quote!(#path))
+}
+
+pub(crate) fn string_value(expr: &Expr) -> Result<String> {
+    match expr {
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(text),
+            ..
+        }) => Ok(text.value()),
+        other => Err(Error::new(other.span(), "expected a string literal")),
+    }
+}
+
+/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])` (D221).
+pub(crate) fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut with = None;
+    let mut contexts = Vec::new();
+    for meta in &metas {
+        let Meta::NameValue(pair) = meta else {
+            return Err(Error::new(
+                meta.span(),
+                "expected `with = f` or `on = context`",
+            ));
+        };
+        if pair.path.is_ident("with") {
+            let Expr::Path(path) = &pair.value else {
+                return Err(Error::new(
+                    pair.value.span(),
+                    "`with` takes a function path",
+                ));
+            };
+            with = Some(path.path.clone());
+        } else if pair.path.is_ident("on") {
+            let names: Vec<&Expr> = match &pair.value {
+                Expr::Array(array) => array.elems.iter().collect(),
+                other => vec![other],
+            };
+            for name in names {
+                let id = match name {
+                    Expr::Path(path) => path.path.get_ident(),
+                    _ => None,
+                };
+                let Some(id) = id else {
+                    return Err(Error::new(
+                        name.span(),
+                        "expected a context name such as `create`",
+                    ));
+                };
+                contexts.push(context_variant(id));
+            }
+        } else {
+            return Err(Error::new(
+                pair.path.span(),
+                "`#[model(validate(..))]` takes `with = f` and `on = ..`",
+            ));
+        }
+    }
+    let Some(with) = with else {
+        return Err(Error::new(list.span(), "`validate(..)` needs `with = f`"));
+    };
+    Ok((with, contexts))
+}
+
+pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
+    let mut out = ModelArgs {
+        table: None,
+        view: false,
+        keyless: false,
+        composite: Vec::new(),
+        constraints: Vec::new(),
+        callbacks: false,
+        inspect: false,
+        wire: false,
+        enumerate_columns: false,
+        select_star: false,
+        aliases: Vec::new(),
+        table_prefix: None,
+        table_suffix: None,
+        singular: false,
+        krate: None,
+        scopes: Vec::new(),
+        default_load: Vec::new(),
+        default_eager: Vec::new(),
+        strict_by_default: false,
+        n_plus_one: false,
+        params: false,
+        join_hooks: false,
+        implicit: Vec::new(),
+        implicit_only: false,
+        no_record_timestamps: false,
+        database: None,
+        timestamps: false,
+        validators: Vec::new(),
+        sti: None,
+        filter: None,
+        filter_debug: false,
+        extras: Extras::default(),
+    };
+    if args.is_empty() {
+        return Ok(out);
+    }
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in metas {
+        let name = meta
+            .path()
+            .get_ident()
+            .map(std::string::ToString::to_string)
+            .unwrap_or_default();
+        match (name.as_str(), &meta) {
+            ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("database", Meta::NameValue(pair)) => out.database = Some(string_value(&pair.value)?),
+            ("table_prefix", Meta::NameValue(pair)) => {
+                out.table_prefix = Some(string_value(&pair.value)?);
+            }
+            ("table_suffix", Meta::NameValue(pair)) => {
+                out.table_suffix = Some(string_value(&pair.value)?);
+            }
+            ("singular", Meta::Path(_)) => out.singular = true,
+            ("view", Meta::Path(_)) => out.view = true,
+            ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
+            ("callbacks", Meta::Path(_)) => out.callbacks = true,
+            ("inspect", Meta::Path(_)) => out.inspect = true,
+            ("wire", Meta::Path(_)) => out.wire = true,
+            ("enumerate_columns", Meta::Path(_)) => out.enumerate_columns = true,
+            ("select_star", Meta::Path(_)) => out.select_star = true,
+            ("alias_attribute", Meta::List(list)) => {
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                for pair in pairs {
+                    let Meta::NameValue(pair) = &pair else {
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `alias_attribute(new_name = \"column\")`",
+                        ));
+                    };
+                    let alias = pair
+                        .path
+                        .get_ident()
+                        .map(std::string::ToString::to_string)
+                        .unwrap_or_default();
+                    out.aliases.push((alias, string_value(&pair.value)?));
+                }
+            }
+            ("cache_versioning", Meta::Path(_)) => out.extras.cache_versioning = true,
+            ("collection_cache_versioning", Meta::Path(_)) => {
+                out.extras.collection_cache_versioning = true;
+            }
+            ("cache_timestamp_format", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Path(path)
+                    if ["usec", "number", "nsec", "db"]
+                        .iter()
+                        .any(|f| path.path.is_ident(f)) =>
+                {
+                    out.extras.cache_format = path.path.get_ident().cloned();
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`cache_timestamp_format` is `usec`, `number`, `nsec` or `db`",
+                    ))
+                }
+            },
+            ("ignored_columns", Meta::Path(_)) => out.extras.ignored_columns = true,
+            ("ignored_columns", Meta::NameValue(pair)) => {
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`ignored_columns = [\"first_name\", ..]`",
+                    ));
+                };
+                out.extras.ignored_columns = true;
+                for elem in &list.elems {
+                    out.extras.ignored_names.push(string_value(elem)?);
+                }
+            }
+            ("cache_key", Meta::NameValue(pair)) => {
+                out.extras.cache_key = Some(string_value(&pair.value)?);
+            }
+            ("param_delimiter", Meta::NameValue(pair)) => {
+                out.extras.param_delimiter = Some(string_value(&pair.value)?);
+            }
+            ("to_param", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    out.extras.to_param = path.path.get_ident().cloned();
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`to_param` names a `String` field: `#[model(to_param = name)]`",
+                    ))
+                }
+            },
+            ("hooks", Meta::Path(_)) => {
+                return Err(Error::new(
+                    meta.span(),
+                    "`#[model(hooks)]` is now `#[model(callbacks)]` (and `impl Callbacks for Model`)",
+                ));
+            }
+            ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
+            ("params", Meta::Path(_)) => out.params = true,
+            ("join_hooks", Meta::Path(_)) => out.join_hooks = true,
+            ("strict_loading_mode", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(mode),
+                    ..
+                }) if mode.value() == "n_plus_one_only" => out.n_plus_one = true,
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(mode),
+                    ..
+                }) if mode.value() == "all" => out.n_plus_one = false,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`strict_loading_mode` takes \"all\" or \"n_plus_one_only\"",
+                    ))
+                }
+            },
+            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
+            ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(b),
+                    ..
+                }) => out.strict_by_default = b.value,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`strict_loading_by_default` takes `true` or `false`",
+                    ))
+                }
+            },
+            // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
+            ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
+            ("filter_attributes", Meta::NameValue(pair)) => {
+                out.filter_debug = true;
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`filter_attributes` takes a list of `AttrFilter`s: `filter_attributes = [AttrFilter::name_contains(\"token\")]`; `[]` filters nothing",
+                    ));
+                };
+                out.filter = Some(list.elems.iter().cloned().collect());
+            }
+            ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
+                if !matches!(&pair.value, Expr::Path(_) | Expr::Closure(_)) {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.join(..)` (a scope that joins, D1337)",
+                    ));
+                }
+                out.scopes
+                    .push((pair.value.clone(), name == "default_scope_all_queries"));
+            }
+            (name @ ("default_load" | "default_eager_load"), Meta::NameValue(pair)) => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        format!("`{name}` takes a list of relations of this model: `{name} = [projects]`"),
+                    ));
+                };
+                for item in &array.elems {
+                    let Expr::Path(path) = item else {
+                        return Err(Error::new(
+                            item.span(),
+                            format!("`{name}` names a relation of this model"),
+                        ));
+                    };
+                    let Some(ident) = path.path.get_ident() else {
+                        return Err(Error::new(
+                            item.span(),
+                            format!("`{name}` names a relation of this model"),
+                        ));
+                    };
+                    if name == "default_load" {
+                        out.default_load.push(ident.clone());
+                    } else {
+                        out.default_eager.push(ident.clone());
+                    }
+                }
+            }
+            ("timestamps", Meta::Path(_)) => out.timestamps = true,
+            ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(b),
+                    ..
+                }) => {
+                    out.no_record_timestamps = !b.value;
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`record_timestamps` takes `true` or `false`",
+                    ))
+                }
+            },
+            ("implicit_order", Meta::NameValue(pair)) => {
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`implicit_order` takes a list of field names: `implicit_order = [title, author_name]`; end it with `none` to leave the key out",
+                    ));
+                };
+                if !list
+                    .elems
+                    .iter()
+                    .any(|e| !matches!(e, Expr::Path(p) if p.path.is_ident("none")))
+                {
+                    return Err(Error::new(
+                        list.span(),
+                        "`implicit_order` needs at least one field before `none`",
+                    ));
+                }
+                for item in &list.elems {
+                    match item {
+                        Expr::Path(path) if path.path.is_ident("none") => out.implicit_only = true,
+                        Expr::Path(path) if !out.implicit_only => {
+                            let Some(ident) = path.path.get_ident() else {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "`implicit_order` lists field names; `none` may only come last",
+                                ));
+                            };
+                            out.implicit.push(ident.clone());
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "`implicit_order` lists field names; `none` may only come last",
+                            ))
+                        }
+                    }
+                }
+            }
+            ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
+            {
+                out.keyless = true;
+            }
+            ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Tuple(_)) => {
+                let Expr::Tuple(tuple) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`",
+                    ));
+                };
+                if !(2..=4).contains(&tuple.elems.len()) {
+                    return Err(Error::new(
+                        tuple.span(),
+                        "a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`",
+                    ));
+                }
+                for item in &tuple.elems {
+                    match item {
+                        Expr::Path(path) => {
+                            let Some(ident) = path.path.get_ident().cloned() else {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a composite key lists field names: `key = (shop_id, id)`",
+                                ));
+                            };
+                            if out.composite.contains(&ident) {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a field appears twice in the composite key",
+                                ));
+                            }
+                            out.composite.push(ident);
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "a composite key lists field names: `key = (shop_id, id)`",
+                            ))
+                        }
+                    }
+                }
+            }
+            ("query_constraints", Meta::NameValue(pair)) => {
+                let items: Vec<&Expr> = match &pair.value {
+                    Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+                    Expr::Paren(paren) => vec![&*paren.expr],
+                    other => vec![other],
+                };
+                if items.is_empty() || items.len() > 6 {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`query_constraints` names one to six fields: `#[model(query_constraints = (blog_id, id))]`",
+                    ));
+                }
+                for item in items {
+                    match item {
+                        Expr::Path(path) => {
+                            let Some(ident) = path.path.get_ident().cloned() else {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "`query_constraints` lists field names: `query_constraints = (blog_id, id)`",
+                                ));
+                            };
+                            if out.constraints.contains(&ident) {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a field appears twice in `query_constraints`",
+                                ));
+                            }
+                            out.constraints.push(ident);
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "`query_constraints` lists field names: `query_constraints = (blog_id, id)`",
+                            ))
+                        }
+                    }
+                }
+            }
+            ("key", _) => {
+                return Err(Error::new(
+                    meta.span(),
+                    "`#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`",
+                ));
+            }
+            ("validate", Meta::NameValue(pair)) => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`validate` takes the path of a `fn(&Validator<Self>)`",
+                    ));
+                };
+                out.validators.push((path.path.clone(), Vec::new()));
+            }
+            ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
+            ("schema", _) => {
+                // TODO(spec §2.2): schema.
+                return Err(Error::new(
+                    meta.span(),
+                    format!("`#[model({name})]` is not supported yet"),
+                ));
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `key = none`",
+                ));
+            }
+        }
+    }
+    Ok(out)
+}

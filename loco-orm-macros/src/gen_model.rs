@@ -1,0 +1,1342 @@
+//! `Generator::model_impl`: the `Model` impl and the traits around it.
+
+use crate::*;
+
+impl<'a> Generator<'a> {
+    pub(crate) fn model_impl(&self) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let model = self.model;
+        let model_name = &self.model_name;
+        let table = &self.table;
+        let loaded = &self.loaded;
+        let changes = &self.changes_trait;
+        let new_shape = &self.new_shape;
+        let within = &self.sti_within;
+
+        let mut infos = Vec::new();
+        let mut decodes = Vec::new();
+        let mut named = Vec::new();
+        let mut binds = Vec::new();
+        let mut offset = 0usize;
+        let mut offsets: Vec<usize> = Vec::new();
+        let starts: Vec<usize> = self
+            .fields
+            .iter()
+            .scan(0usize, |at, f| {
+                let start = *at;
+                *at += f.width();
+                Some(start)
+            })
+            .collect();
+        for field in self.fields {
+            offsets.push(offset);
+            let ident = &field.ident;
+            let field_name = ident.unraw().to_string();
+            let ty = &field.ty;
+            let column = &field.column;
+            let nullable = field.nullable;
+            let has_default = field.has_default || field.key || field.managed;
+            let is_key = field.key || self.composite.iter().any(|f| f.ident == field.ident);
+            let readonly_col = field.readonly;
+            let generated_col = field.generated;
+            match &field.kind {
+                FieldKind::Plain => {
+                    infos.push(quote! {
+                        #p::ColumnInfo {
+                            name: #column,
+                            field: #field_name,
+                            logical: <#ty as #p::SqlType>::LOGICAL,
+                            nullable: #nullable,
+                            has_default: #has_default,
+                            primary_key: #is_key,
+                            readonly: #readonly_col,
+                            generated: #generated_col,
+                            encryption: <#ty as #p::SqlType>::ENCRYPTION,
+                            changed: <#ty as #p::SqlType>::CHANGED,
+                            inspect: <#ty as #p::SqlType>::INSPECT,
+                        }
+                    });
+                    let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
+                        Some(quote!(#krate::types::trim_char))
+                    } else {
+                        field.decimal_pq.map(|(precision, scale)| {
+                            quote!(#krate::types::cast_decimal::<#precision, #scale>)
+                        })
+                    };
+                    let trimmed = post.is_some();
+                    named.push(match (nullable, trimmed) {
+                        (true, false) => {
+                            quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
+                        }
+                        (false, false) => {
+                            quote! { #ident: #p::named_required::<#ty>(__get, #model_name, #column)? }
+                        }
+                        (true, true) => quote! {
+                            #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)?
+                                .map(#post)
+                        },
+                        (false, true) => quote! {
+                            #ident: #post(
+                                #p::named_required::<#ty>(__get, #model_name, #column)?,
+                            )
+                        },
+                    });
+                    if nullable {
+                        // The discriminator of an STI family stays strict: an unknown class name is
+                        // an error (Rails `SubclassNotFound`), not NULL.
+                        let reader = if self
+                            .sti
+                            .is_some_and(|(sti_column, _)| *sti_column == field.ident)
+                        {
+                            quote!(decode_nullable_strict)
+                        } else if self.select_star {
+                            quote!(decode_nullable_lenient)
+                        } else {
+                            quote!(decode_nullable)
+                        };
+                        decodes.push(if trimmed {
+                            quote! {
+                                #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
+                                    .map(#post)
+                            }
+                        } else {
+                            quote! {
+                                #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
+                            }
+                        });
+                        binds.push(quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
+                                ::core::option::Option::None => {
+                                    #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
+                                }
+                            }
+                        });
+                    } else {
+                        decodes.push(if trimmed {
+                            quote! {
+                                #ident: #post(
+                                    #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?,
+                                )
+                            }
+                        } else {
+                            quote! {
+                                #ident: #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?
+                            }
+                        });
+                        binds.push(quote! { #p::SqlType::to_bind(&self.#ident) });
+                    }
+                }
+                FieldKind::Morph(morph) => {
+                    let (type_column, id_column) = morph.columns(column);
+                    let key_enum = &morph.key_enum;
+                    let first = &morph.targets[0].ty;
+                    let id_logical = morph.logical(&p, first);
+                    let id_columns = morph.key_columns(column);
+                    // An alias reads the pair its primary stores and owns no column (D447).
+                    let alias = field.alias_of.is_some();
+                    let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
+                    if !alias {
+                        infos.push(quote! {
+                            #p::ColumnInfo {
+                                name: #type_column,
+                                field: #field_name,
+                                logical: #p::LogicalType::Text,
+                                nullable: #nullable,
+                                has_default: false,
+                                primary_key: false,
+                                readonly: false,
+                                generated: false,
+                                encryption: ::core::option::Option::None,
+                                changed: ::core::option::Option::None,
+                                inspect: ::core::option::Option::None,
+                            }
+                        });
+                        let mask = morph.shared_mask();
+                        for (at, name) in id_columns.iter().enumerate() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
+                            infos.push(quote! {
+                                #p::ColumnInfo {
+                                    name: #name,
+                                    field: #field_name,
+                                    logical: #id_logical,
+                                    nullable: #nullable,
+                                    has_default: false,
+                                    primary_key: false,
+                                    readonly: false,
+                                    generated: false,
+                                    encryption: ::core::option::Option::None,
+                                changed: ::core::option::Option::None,
+                                inspect: ::core::option::Option::None,
+                                }
+                            });
+                        }
+                    }
+                    let id_offset = offset + 1;
+                    let mask = morph.shared_mask();
+                    // Key columns that are ordinary fields are read at the field's position (D447).
+                    let key_at: Option<Tokens> = mask.iter().any(|s| *s).then(|| {
+                        let mut owned = 0usize;
+                        let parts: Vec<Tokens> = mask
+                            .iter()
+                            .enumerate()
+                            .map(|(at, shared)| match morph.shared[at] {
+                                Some(index) if *shared => {
+                                    let position = starts[index];
+                                    quote!(start + #position)
+                                }
+                                _ => {
+                                    let position = id_offset + owned;
+                                    owned += 1;
+                                    quote!(start + #position)
+                                }
+                            })
+                            .collect();
+                        quote!(&[#(#parts),*])
+                    });
+                    let arms = morph.targets.iter().map(|target| {
+                        let stored = &target.stored;
+                        let variant = &target.variant;
+                        let read = match &key_at {
+                            Some(at) => {
+                                let ty = &target.ty;
+                                quote! {
+                                    match #p::decode_key_at::<<#ty as #p::Keyed>::Key>(
+                                        row, #at, #model_name, #id_column,
+                                    )? {
+                                        ::core::option::Option::Some(key) => key,
+                                        ::core::option::Option::None => {
+                                            return ::core::result::Result::Err(#p::Error::Decode {
+                                                model: #model_name,
+                                                column: ::std::string::String::from(#id_column),
+                                                message: ::std::string::String::from(
+                                                    "NULL in a column declared NOT NULL",
+                                                ),
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                            None => morph.read_key(
+                                &p,
+                                target,
+                                &quote!(start + #id_offset),
+                                model_name,
+                                &id_column,
+                            ),
+                        };
+                        quote! { #stored => #key_enum::#variant(#read) }
+                    });
+                    let arms: Vec<Tokens> = arms.collect();
+                    let unknown = quote! {
+                        other => {
+                            return ::core::result::Result::Err(#p::Error::Decode {
+                                model: #model_name,
+                                column: ::std::string::String::from(#type_column),
+                                message: ::std::format!("`{}` is not one of the declared targets", other),
+                            });
+                        }
+                    };
+                    if nullable {
+                        let first_key = morph.column_ty(&p, first);
+                        let probe = match &key_at {
+                            Some(at) => quote! {
+                                #p::decode_key_at::<#first_key>(row, #at, #model_name, #id_column)
+                            },
+                            None => quote! {
+                                #p::decode_nullable::<#first_key>(
+                                    row, start + #id_offset, #model_name, #id_column,
+                                )
+                            },
+                        };
+                        decodes.push(quote! {
+                            #ident: {
+                                let stored = #p::decode_nullable::<::std::string::String>(
+                                    row, start + #offset, #model_name, #type_column,
+                                )?;
+                                match stored {
+                                    ::core::option::Option::None => {
+                                        // Both columns are NULL together: a key without a kind
+                                        // is a half-set reference.
+                                        if #probe.is_ok_and(|id| id.is_some()) {
+                                            return ::core::result::Result::Err(#p::Error::Decode {
+                                                model: #model_name,
+                                                column: ::std::string::String::from(#id_column),
+                                                message: ::std::string::String::from(
+                                                    "the key is set but the type is NULL",
+                                                ),
+                                            });
+                                        }
+                                        ::core::option::Option::None
+                                    }
+                                    // An empty kind with no key is no reference either (Rails reads
+                                    // `sponsorable_type: ""` as nil).
+                                    ::core::option::Option::Some(stored)
+                                        if stored.is_empty()
+                                            && #probe.is_ok_and(|id| id.is_none()) =>
+                                    {
+                                        ::core::option::Option::None
+                                    }
+                                    ::core::option::Option::Some(stored) => {
+                                        ::core::option::Option::Some(match stored.as_str() {
+                                            #(#arms,)*
+                                            #unknown
+                                        })
+                                    }
+                                }
+                            }
+                        });
+                    } else {
+                        decodes.push(quote! {
+                            #ident: {
+                                let stored = #p::decode_required::<::std::string::String>(
+                                    row, start + #offset, #model_name, #type_column,
+                                )?;
+                                match stored.as_str() {
+                                    #(#arms,)*
+                                    #unknown
+                                }
+                            }
+                        });
+                    }
+                    let type_arms = morph.targets.iter().map(|target| {
+                        let stored = &target.stored;
+                        let variant = &target.variant;
+                        quote! {
+                            #key_enum::#variant(_) => {
+                                #p::Bind::Text(::std::string::String::from(#stored))
+                            }
+                        }
+                    });
+                    let id_arms: Vec<Tokens> = morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let variant = &target.variant;
+                            let bind = morph.bind_of(&p, &quote!((*id)));
+                            quote! { #key_enum::#variant(id) => #bind }
+                        })
+                        .collect();
+                    let composite = !morph.id_columns.is_empty();
+                    // A composite key binds as one row: the field's key columns take its parts.
+                    let part = |bind: Tokens, at: usize| {
+                        if composite {
+                            quote!(#p::morph_key_part(#bind, #at))
+                        } else {
+                            bind
+                        }
+                    };
+                    if alias {
+                    } else if nullable {
+                        binds.push(quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(__morph) => match __morph { #(#type_arms,)* },
+                                ::core::option::Option::None => #p::Bind::Null(#p::LogicalType::Text),
+                            }
+                        });
+                        for at in 0..id_columns.len() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
+                            let bind = part(
+                                quote! {
+                                    match __morph { #(#id_arms,)* }
+                                },
+                                at,
+                            );
+                            binds.push(quote! {
+                                match &self.#ident {
+                                    ::core::option::Option::Some(__morph) => #bind,
+                                    ::core::option::Option::None => #p::Bind::Null(
+                                        #id_logical,
+                                    ),
+                                }
+                            });
+                        }
+                    } else {
+                        binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
+                        for at in 0..id_columns.len() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
+                            let bind = part(
+                                quote! {
+                                    match __morph { #(#id_arms,)* }
+                                },
+                                at,
+                            );
+                            binds.push(quote! {
+                                {
+                                    let __morph = &self.#ident;
+                                    #bind
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+            offset += field.width();
+        }
+
+        let bind_at = bind_at_fn(&p, &binds);
+        let static_sql = self.static_sql();
+        let has_morph = self
+            .fields
+            .iter()
+            .any(|f| matches!(f.kind, FieldKind::Morph(_)));
+        // Only a hierarchy member is a `becomes` target: other models keep the default, which
+        // adds no further bound check to an unsupported column type.
+        let transient_defaults: Vec<Tokens> = self
+            .transients
+            .iter()
+            .map(|f| {
+                let ident = &f.ident;
+                match (&f.initial, f.nullable) {
+                    (Some(path), true) => quote! { #ident: ::core::option::Option::Some(#path()) },
+                    (Some(path), false) => quote! { #ident: #path() },
+                    (None, _) => quote! { #ident: ::core::default::Default::default() },
+                }
+            })
+            .collect();
+        let from_named = (!has_morph && (self.sti.is_some() || self.wire)).then(|| {
+            quote! {
+                fn __from_named(
+                    __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
+                ) -> #p::Result<Self> {
+                    ::core::result::Result::Ok(Self { #(#named,)* #(#transient_defaults,)* })
+                }
+            }
+        });
+        let managed = |which: Stamp| {
+            let columns = self
+                .fields
+                .iter()
+                .filter(|f| f.stamp == Some(which))
+                .map(|f| &f.column);
+            quote!(&[#(#columns),*])
+        };
+        let created_at = managed(Stamp::Created);
+        let updated_at = managed(Stamp::Updated);
+        let lock_version = self.fields.iter().find(|f| f.lock_version).map_or_else(
+            || quote!(::core::option::Option::None),
+            |field| {
+                let column = &field.column;
+                quote!(::core::option::Option::Some(#column))
+            },
+        );
+
+        let soft_delete = self.fields.iter().find(|f| f.soft_delete).map_or_else(
+            || quote!(::core::option::Option::None),
+            |field| {
+                let column = &field.column;
+                quote!(::core::option::Option::Some(#column))
+            },
+        );
+
+        let composite_keyed = (!self.composite.is_empty()).then(|| {
+            let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
+            // A nullable component is an `Option<T>` in the key: a NULL is a value, matched
+            // with `IS NULL` (Rails reads and writes `[nil, 5]`), D251.
+            let tys: Vec<Tokens> = self
+                .composite
+                .iter()
+                .map(|f| {
+                    let ty = &f.ty;
+                    if f.nullable { quote!(::core::option::Option<#ty>) } else { quote!(#ty) }
+                })
+                .collect();
+            let columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
+            quote! {
+                impl #p::Keyed for #model {
+                    type Key = #p::CompositeKey<(#(#tys,)*)>;
+                    const KEY_COLUMN: &'static str = ::core::panic!(
+                        "a composite-key model has no single key column: name a link to it with a tuple, `foreign_key = (a, b)` (an arity mismatch with the key, D243)"
+                    );
+                    const KEY_COLUMNS: &'static [&'static str] = &[#(#columns),*];
+                    fn key(&self) -> Self::Key {
+                        #p::CompositeKey((#(::core::clone::Clone::clone(&self.#idents),)*))
+                    }
+                }
+            }
+        });
+        let composite_columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
+        let ordered =
+            (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
+                .then(|| quote!(impl #p::Ordered for #model {}));
+        let single_key = match self.key {
+            Some(key) => {
+                let column = &key.column;
+                quote!(::core::option::Option::Some(#column))
+            }
+            None => quote!(::core::option::Option::None),
+        };
+        let keyed = self.key.map(|key| {
+            let key_ident = &key.ident;
+            let key_ty = &key.ty;
+            let key_column = &key.column;
+            quote! {
+                impl #p::Keyed for #model {
+                    type Key = #key_ty;
+                    const KEY_COLUMN: &'static str = #key_column;
+                    fn key(&self) -> #key_ty {
+                        ::core::clone::Clone::clone(&self.#key_ident)
+                    }
+                }
+            }
+        });
+        let touching = self.touch_parent_items();
+        let counting = self.counter_cache_items();
+        let dependents = self
+            .relations
+            .iter()
+            .filter_map(|relation| {
+                if relation.kind == RelationKind::Habtm {
+                    let (module, name) = (&self.module, &relation.name);
+                    return Some(quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_habtm::<#module::#name, E>(self, db, __force).await?;
+                    });
+                }
+                let how = relation.dependent.as_ref()?;
+                if relation.kind == RelationKind::BelongsTo {
+                    return None;
+                }
+                let variant = match how.to_string().as_str() {
+                    "delete" => quote!(Delete),
+                    "delete_all" => quote!(DeleteAll),
+                    "nullify" => quote!(Nullify),
+                    "restrict_with_error" => quote!(RestrictWithError),
+                    "restrict_with_exception" => quote!(RestrictWithException),
+                    "destroy_async" => quote!(DestroyAsync),
+                    _ => quote!(Restrict),
+                };
+                let module = &self.module;
+                let name = &relation.name;
+                Some(match &relation.through {
+                    Some(through) => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
+                    },
+                    None if *how == "destroy_async" => match &relation.ensuring_owner_was {
+                        Some((_, check)) => quote! {
+                            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                            #p::run_dependent_async_ensuring::<#module::#name, E>(self, db, #check).await?;
+                        },
+                        None => quote! {
+                            db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                            #p::run_dependent_async::<#module::#name, E>(self, db).await?;
+                        },
+                    },
+                    None => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
+                    },
+                })
+            })
+            .collect::<Vec<_>>();
+        let dependents_after = self
+            .relations
+            .iter()
+            .filter_map(|relation| {
+                if relation.kind != RelationKind::BelongsTo {
+                    return None;
+                }
+                let how = relation.dependent.as_ref()?;
+                let variant = match how.to_string().as_str() {
+                    "delete" => quote!(Delete),
+                    _ => quote!(DeleteAll),
+                };
+                let (module, name) = (&self.module, &relation.name);
+                Some(quote! {
+                    db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                    #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
+                })
+            })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                if !morph.dependent {
+                    return None;
+                }
+                let (ident, key_enum) = (&field.ident, &morph.key_enum);
+                let arms = morph.targets.iter().map(|t| {
+                    let (v, ty) = (&t.variant, &t.ty);
+                    quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(::core::clone::Clone::clone(__id), db).await? }
+                });
+                let body = if field.nullable {
+                    quote! { if let ::core::option::Option::Some(__key) = &self.#ident { match __key { #(#arms,)* } } }
+                } else {
+                    quote! { match &self.#ident { #(#arms,)* } }
+                };
+                Some(body)
+            }))
+            .collect::<Vec<_>>();
+        let depends_after = (!dependents_after.is_empty()).then(|| {
+            quote! {
+                const DEPENDENTS_AFTER: bool = true;
+                fn __dependents_after<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#dependents_after)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
+        let counted_parents: Vec<Tokens> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::BelongsTo)
+            .filter_map(|relation| {
+                let column = relation.counter_cache.as_ref()?;
+                let target = &relation.target;
+                Some(vec![quote! {
+                    (
+                        <#target as #p::Model>::TABLE,
+                        #p::counter_column::<#target, _>(<#target>::#column),
+                    )
+                }])
+            })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., counter_cache = col)]` moves `col` on every target it can point at.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                let column = morph.counter_cache.as_ref()?;
+                Some(
+                    morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let ty = &target.ty;
+                            quote! {
+                                (
+                                    <#ty as #p::Model>::TABLE,
+                                    #p::counter_column::<#ty, _>(<#ty>::#column),
+                                )
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }))
+            .flatten()
+            .collect();
+        // `has_many(.., counter_cache = col)` (active): the count columns this model keeps for its
+        // children (Rails `_counter_cache_columns`, D450).
+        let kept_columns: Vec<_> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::HasMany && !relation.counter_inactive)
+            .filter_map(|relation| relation.counter_cache.as_ref())
+            .map(|column| quote! { #p::counter_column::<Self, _>(<Self>::#column) })
+            .collect();
+        let kept_fn = (!kept_columns.is_empty()).then(|| {
+            quote! {
+                fn counter_cache_columns() -> ::std::vec::Vec<&'static str> {
+                    ::std::vec![#(#kept_columns),*]
+                }
+            }
+        });
+        let counted_fn = (!counted_parents.is_empty()).then(|| {
+            quote! {
+                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                    ::std::vec![#(#counted_parents),*]
+                }
+            }
+        });
+        let counts = (!counting.is_empty()).then(|| {
+            quote! {
+                const COUNTS: bool = true;
+                fn __count_parents<E: #p::Executor>(
+                    &self,
+                    __old: ::core::option::Option<&Self>,
+                    __delta: i8,
+                    __merge: bool,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#counting)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
+        let depends = (!dependents.is_empty()).then(|| {
+            quote! {
+                const DEPENDENTS: bool = true;
+                fn __dependents<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                    __force: bool,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#dependents)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
+        let write_kind = if self.callbacks
+            || !touching.is_empty()
+            || !counting.is_empty()
+            || !dependents.is_empty()
+            || !dependents_after.is_empty()
+        {
+            quote!(#p::MultiStatement)
+        } else {
+            quote!(#p::SingleStatement)
+        };
+        let touches = (!touching.is_empty()).then(|| {
+            quote! {
+                const TOUCHES: bool = true;
+                fn __touch_parents<E: #p::Executor>(
+                    &self,
+                    __old: ::core::option::Option<&Self>,
+                    __counted: bool,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#touching)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
+        // `belongs_to .. default = f` (D403): before validation, a NULL key takes what `f` names.
+        let defaults = {
+            let blocks: Vec<Tokens> = self
+                .relations
+                .iter()
+                .filter_map(|r| {
+                    let path = r.default.as_ref()?;
+                    let column = r.foreign_key.as_ref()?;
+                    Some(quote! {
+                        if !::core::matches!(
+                            __d.__effective(#krate::validate::column_name(Self::#column)),
+                            ::core::option::Option::Some(__b) if !::core::matches!(__b, #p::Bind::Null(_))
+                        ) {
+                            if let ::core::option::Option::Some(__v) = #path(&*__d, __db).await? {
+                                __d.set(Self::#column, __v);
+                            }
+                        }
+                    })
+                })
+                .collect();
+            (!blocks.is_empty()).then(|| {
+                quote! {
+                    const DEFAULTS: bool = true;
+                    fn __defaults<E: #p::Executor>(
+                        __d: &mut #p::Draft<'_, Self>,
+                        __db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        async move {
+                            #(#blocks)*
+                            ::core::result::Result::Ok(())
+                        }
+                    }
+                }
+            })
+        };
+        let validated = self.validation_items();
+        let key_bind = self.key.map(|key| {
+            let key_ident = &key.ident;
+            let key_column = &key.column;
+            quote! {
+                fn __key_bind(&self) -> ::core::option::Option<(&'static [&'static str], #p::Bind)> {
+                    ::core::option::Option::Some((&[#key_column], #p::SqlType::to_bind(&self.#key_ident)))
+                }
+            }
+        }).or_else(|| (!self.composite.is_empty()).then(|| {
+            let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
+            quote! {
+                fn __key_bind(&self) -> ::core::option::Option<(&'static [&'static str], #p::Bind)> {
+                    ::core::option::Option::Some((
+                        <Self as #p::Keyed>::KEY_COLUMNS,
+                        #p::SqlType::to_bind(&#p::CompositeKey((#(::core::clone::Clone::clone(&self.#idents),)*))),
+                    ))
+                }
+            }
+        }));
+        let address = (!self.constraints.is_empty()).then(|| {
+            let columns: Vec<&String> = self.constraints.iter().map(|f| &f.column).collect();
+            let binds: Vec<Tokens> = self
+                .constraints
+                .iter()
+                .map(|f| {
+                    let ident = &f.ident;
+                    let ty = &f.ty;
+                    if f.nullable {
+                        quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
+                                ::core::option::Option::None => {
+                                    #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
+                                }
+                            }
+                        }
+                    } else {
+                        quote! { #p::SqlType::to_bind(&self.#ident) }
+                    }
+                })
+                .collect();
+            quote! {
+                const CONSTRAINTS: &'static [&'static str] = &[#(#columns),*];
+                fn __address(&self) -> ::core::option::Option<::std::vec::Vec<(&'static str, #p::Bind)>> {
+                    ::core::option::Option::Some(::std::vec![
+                        #((#columns, #binds),)*
+                    ])
+                }
+            }
+        });
+        let unfilled: Vec<&Ident> = self
+            .fields
+            .iter()
+            .filter(|f| matches!(f.generate, Some(Generate::Callback)))
+            .map(|f| &f.ident)
+            .collect();
+        // `#[column(generate)]`: still unset when the INSERT is about to be sent is `Blank`.
+        let generated_check = (!unfilled.is_empty()).then(|| {
+            quote! {
+                const GENERATED: bool = true;
+                fn __check_generated(__d: &#p::Draft<'_, Self>) -> #p::Result<()> {
+                    let mut __e = #krate::error::ValidationErrors::new();
+                    #(
+                        if __d.get(Self::#unfilled).is_none() {
+                            __e.add_kind(Self::#unfilled, #krate::error::ErrorKind::Blank);
+                        }
+                    )*
+                    if __e.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(#p::Error::Validation(__e))
+                    }
+                }
+            }
+        });
+        let normalizers: Vec<&FieldInfo> = self
+            .fields
+            .iter()
+            .filter(|f| f.normalize.is_some())
+            .collect();
+        let normalized = (!normalizers.is_empty()).then(|| {
+            let arms = normalizers.iter().map(|f| {
+                let column = &f.column;
+                let ty = &f.ty;
+                let path = f.normalize.as_ref();
+                let call = if f.normalize_nil {
+                    quote!(#path(::core::option::Option::Some(__v)))
+                } else {
+                    quote!(#path(__v))
+                };
+                let rebind = if f.nullable {
+                    quote! {
+                        match #call {
+                            ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        }
+                    }
+                } else {
+                    quote! { #p::SqlType::to_bind(&#path(__v)) }
+                };
+                let on_null = if f.normalize_nil {
+                    quote! {
+                        match #path(::core::option::Option::None) {
+                            ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
+                            ::core::option::Option::None => __bind,
+                        }
+                    }
+                } else {
+                    quote!(__bind)
+                };
+                quote! {
+                    #column => match <#ty as #p::SqlType>::from_bind(&__bind) {
+                        ::core::option::Option::Some(__v) => #rebind,
+                        ::core::option::Option::None => #on_null,
+                    },
+                }
+            });
+            quote! {
+                const NORMALIZES: bool = true;
+                fn __normalize(__column: &str, __bind: #p::Bind) -> #p::Bind {
+                    match __column {
+                        #(#arms)*
+                        _ => __bind,
+                    }
+                }
+            }
+        });
+        let initial_values = {
+            let pairs: Vec<Tokens> = self
+                .fields
+                .iter()
+                .filter_map(|f| {
+                    let column = &f.column;
+                    let Some(path) = f.initial.as_ref() else {
+                        // A new record starts at version 0; a draft that holds it has not changed it.
+                        return f.lock_version.then(|| {
+                            if f.ty.to_token_stream().to_string().contains("i64") {
+                                quote! { (#column, #p::Bind::I64(0)) }
+                            } else {
+                                quote! { (#column, #p::Bind::I32(0)) }
+                            }
+                        });
+                    };
+                    Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
+                })
+                .collect();
+            (!pairs.is_empty() && self.writable).then(|| {
+                quote! {
+                    fn __initial() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                        ::std::vec![#(#pairs),*]
+                    }
+                }
+            })
+        };
+        let with_binds = {
+            let arms = self.fields.iter().filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
+                let ident = &f.ident;
+                let column = &f.column;
+                let ty = &f.ty;
+                if f.nullable {
+                    quote! { #column => { __row.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
+                } else {
+                    quote! {
+                        #column => {
+                            if let ::core::option::Option::Some(__v) = <#ty as #p::SqlType>::from_bind(__bind) {
+                                __row.#ident = __v;
+                            }
+                        }
+                    }
+                }
+            });
+            quote! {
+                fn __with_binds(&self, __sets: &[(&'static str, #p::Bind)]) -> Self {
+                    let mut __row = ::core::clone::Clone::clone(self);
+                    for (__name, __bind) in __sets {
+                        match *__name {
+                            #(#arms)*
+                            _ => {}
+                        }
+                    }
+                    __row
+                }
+            }
+        };
+        let model = self.model;
+        let hooked = self.callback_items();
+        let implicit_names = self
+            .implicit
+            .iter()
+            .map(|id| {
+                self.fields
+                    .iter()
+                    .find(|f| f.ident == *id)
+                    .map(|f| f.column.to_string())
+                    .ok_or_else(|| {
+                        Error::new(id.span(), "`implicit_order` names a field of the model")
+                    })
+            })
+            .collect::<std::result::Result<Vec<_>, _>>();
+        let implicit_names = match implicit_names {
+            Ok(names) => names,
+            Err(e) => return e.to_compile_error(),
+        };
+        let implicit_only = self.implicit_only;
+        let enumerate_columns = self.enumerate_columns;
+        let select_star = self.select_star;
+        // Rails defines `id_value` as an alias of `id` for a table with an `id` column and none named
+        // `id_value` (`attribute_methods.rb` `alias_attribute :id_value, :id`).
+        let id_value_alias = self.fields.iter().any(|f| f.column == "id")
+            && !self.fields.iter().any(|f| f.column == "id_value")
+            && !self.aliases.iter().any(|(a, _)| a == "id_value");
+        let mut alias_names: Vec<&str> = self.aliases.iter().map(|(a, _)| a.as_str()).collect();
+        let mut alias_targets: Vec<&str> = self.aliases.iter().map(|(_, t)| t.as_str()).collect();
+        if id_value_alias {
+            alias_names.push("id_value");
+            alias_targets.push("id");
+        }
+        let attribute_names: Vec<&str> = self
+            .fields
+            .iter()
+            .chain(self.transients.iter())
+            .map(|f| f.column.as_str())
+            .collect();
+        let filters = self.filter.as_ref().map(|list| {
+            // `..expr` splices an iterable of `AttrFilter`s (a parent trait's defaults, D1253).
+            let pushes = list.iter().map(|item| match item {
+                Expr::Range(range)
+                    if range.start.is_none()
+                        && range.end.is_some()
+                        && matches!(range.limits, syn::RangeLimits::HalfOpen(_)) =>
+                {
+                    let end = range.end.as_ref();
+                    quote!(__list.extend(#end);)
+                }
+                other => quote!(__list.push(#other);),
+            });
+            quote! {
+                fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
+                    static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
+                        ::std::sync::OnceLock::new();
+                    ::core::option::Option::Some(
+                        __FILTERS
+                            .get_or_init(|| {
+                                let mut __list: ::std::vec::Vec<#p::AttrFilter> =
+                                    ::std::vec::Vec::new();
+                                #(#pushes)*
+                                __list
+                            })
+                            .as_slice(),
+                    )
+                }
+            }
+        });
+        let record_ts = !self.no_record_timestamps;
+        let database = self.database.as_deref().map(|name| quote!(#p::Base(#name)));
+        let database_const = database.map(|b| quote!(const DATABASE: #p::Base = #b;));
+        // The `#[transient]` values, for `inspect` (Rails lists virtual attributes after the
+        // columns). Only a model that has one gets the method.
+        let transient_binds = (!self.transients.is_empty()).then(|| {
+            let pairs = self.transients.iter().map(|f| {
+                let ident = &f.ident;
+                let ty = &f.ty;
+                let name = f.column.as_str();
+                if f.nullable {
+                    quote! {
+                        (#name, match &self.#ident {
+                            ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        })
+                    }
+                } else {
+                    quote! { (#name, #p::SqlType::to_bind(&self.#ident)) }
+                }
+            });
+            quote! {
+                fn __transient_binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    ::std::vec![#(#pairs,)*]
+                }
+            }
+        });
+        let inspect_hooks = self.inspect.then(|| {
+            quote! {
+                fn __inspect_attribute(
+                    &self,
+                    column: #p::ColumnRef<Self>,
+                    shown: ::std::string::String,
+                ) -> ::std::string::String {
+                    <Self as #p::Inspect>::inspect_attribute(self, column, shown)
+                }
+                fn __inspect_override(&self) -> ::core::option::Option<::std::string::String> {
+                    <Self as #p::Inspect>::inspect_override(self)
+                }
+            }
+        });
+        let integration = self.integration_items();
+        let (default_loads_ty, default_loads_val) = {
+            let module = &self.module;
+            let mut ty = quote!(());
+            // Empty list: an empty body already evaluates to `()`, and a literal
+            // `()` tail expression trips `clippy::unused_unit` in every model.
+            let mut val = quote!();
+            for name in self.default_eager.iter().rev() {
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::__eager(), #rest));
+            }
+            for name in self.default_load.iter().rev() {
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
+            }
+            if self.strict_by_default {
+                ty = quote!((#p::StrictMark, #ty));
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                val = quote!((#p::StrictMark, #rest));
+            }
+            (ty, val)
+        };
+        // D1348: `query()` is over the tables the eager relations joined (up to three; more
+        // keep the model's own scope).
+        let query_scope_ty = if (1..=3).contains(&self.default_eager.len()) {
+            let module = &self.module;
+            let targets = self
+                .default_eager
+                .iter()
+                .map(|name| quote!(<#module::#name as #p::Relation>::Target));
+            quote!(#p::Eagered<#model, (#(#targets,)*)>)
+        } else {
+            quote!(#model)
+        };
+        let strict_default_const = self.strict_by_default;
+        let (by_default_ty, by_default_val) = if self.strict_by_default {
+            (quote!((#p::StrictMark, L)), quote!(((), __values)))
+        } else {
+            (quote!(L), quote!(__values))
+        };
+        let scoped = (!self.scopes.is_empty()).then(|| {
+            let all = self
+                .scopes
+                .iter()
+                .map(|(path, _)| quote!(let __q = #p::scoped(#path, __q);));
+            let some = self
+                .scopes
+                .iter()
+                .filter(|(_, all_queries)| *all_queries)
+                .map(|(path, _)| quote!(let __q = #p::scoped(#path, __q);));
+            let has_all = self.scopes.iter().any(|(_, all_queries)| *all_queries);
+            quote! {
+                const SCOPED: bool = true;
+                const ALL_QUERIES: bool = #has_all;
+                fn __default_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
+                    #(#all)*
+                    __q
+                }
+                fn __all_queries_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
+                    #(#some)*
+                    __q
+                }
+            }
+        });
+        let sti_items = self.sti.map(|(column, kinds)| {
+            if kinds.is_empty() {
+                // The base of the hierarchy: no condition, and `becomes_as` into it
+                // clears the discriminator.
+                let ty = self
+                    .fields
+                    .iter()
+                    .find(|f| f.ident == *column)
+                    .map(|f| f.ty.clone());
+                let column_name = self
+                    .fields
+                    .iter()
+                    .find(|f| f.ident == *column)
+                    .map(|f| f.column.clone())
+                    .unwrap_or_default();
+                let create_default = self.sti_default.as_ref().map(|kind| {
+                    quote! {
+                        fn __sti_create_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
+                            ::core::option::Option::Some((
+                                #column_name,
+                                #p::SqlType::to_bind(&#kind),
+                            ))
+                        }
+                    }
+                });
+                return quote! {
+                    fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
+                        ::core::option::Option::Some((
+                            #column_name,
+                            #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        ))
+                    }
+                    #create_default
+                };
+            }
+            let own = &kinds[0];
+            let base_name = match self.sti_within.first() {
+                Some(base) => quote!(::core::option::Option::Some(
+                    <#base as #p::Model>::NAME
+                )),
+                None => quote!(::core::option::Option::None),
+            };
+            let column_name = self
+                .fields
+                .iter()
+                .find(|f| f.ident == *column)
+                .map(|f| f.column.clone())
+                .unwrap_or_default();
+            // Rails writes one kind as `= ?` and several as `IN (?, ..)`.
+            let condition = if kinds.len() == 1 {
+                quote!(Self::#column.eq(#own))
+            } else {
+                quote!(Self::#column.in_list([#(#kinds),*]))
+            };
+            quote! {
+                const STI: bool = true;
+                fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
+                    __q.filter(#condition)
+                }
+                fn __sti_base_name() -> ::core::option::Option<&'static str> {
+                    #base_name
+                }
+                fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
+                    ::core::option::Option::Some((#column_name, #p::SqlType::to_bind(&#own)))
+                }
+            }
+        });
+        let state = self
+            .required()
+            .iter()
+            .map(|_| quote!(#p::Unset))
+            .collect::<Vec<_>>();
+        let state = quote!((#(#state,)*));
+        let remove = if self.has_key() {
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
+        } else {
+            if self.join_hooks {
+                quote!(async move {
+                    #p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db).await?;
+                    for row in rows {
+                        <Self as #p::JoinHooks>::after_destroy(row)?;
+                    }
+                    ::core::result::Result::Ok(())
+                })
+            } else {
+                quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
+            }
+        };
+        let retarget = if self.has_key() {
+            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
+        } else {
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
+        };
+        let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
+            .then(|| quote!(impl #p::SoftDelete for #model {}));
+        let writable = self.writable.then(|| {
+            quote! {
+                impl #p::Writable for #model {
+                    type New = #new_shape<#state>;
+                }
+
+                impl #p::Joined for #model {
+                    fn __remove<E: #p::Executor>(
+                        rows: &[Self],
+                        columns: &[&'static str],
+                        how: ::core::option::Option<#p::Dependent>,
+                        db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        #remove
+                    }
+
+                    fn __retarget<E: #p::Executor>(
+                        row: &Self,
+                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
+                        db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
+                        #retarget
+                    }
+                }
+            }
+        });
+
+        quote! {
+            impl #p::FoundRow for #model {
+                const MODEL: &'static str = #model_name;
+            }
+
+            impl<L: #p::LoadSet<#model>> #p::FoundRow for #loaded<L> {
+                const MODEL: &'static str = #model_name;
+            }
+
+            impl<L: #p::LoadSet<#model>> #p::LoadedRow for #loaded<L> {
+                type Model = #model;
+                type Set = L;
+                fn split(self) -> (#model, L::Values) {
+                    (self.model, self.values)
+                }
+            }
+
+            impl #p::Model for #model {
+                const NAME: &'static str = #model_name;
+                const TABLE: &'static str = #table;
+                const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
+                const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];
+                const ALIASES: &'static [(&'static str, &'static str)] =
+                    &[#((#alias_names, #alias_targets)),*];
+                const CREATED_AT: &'static [&'static str] = #created_at;
+                const UPDATED_AT: &'static [&'static str] = #updated_at;
+                const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
+                const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
+                const SINGLE_KEY: ::core::option::Option<&'static str> = #single_key;
+                const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
+                const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
+                const ENUMERATE_COLUMNS: bool = #enumerate_columns;
+                const SELECT_STAR: bool = #select_star;
+                const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
+                const RECORD_TIMESTAMPS: bool = #record_ts;
+                #database_const
+                #initial_values
+                #integration
+
+                #filters
+                #inspect_hooks
+
+                type Write = #write_kind;
+                #scoped
+                #sti_items
+                #hooked
+                #validated
+                #defaults
+                #generated_check
+                #normalized
+                #with_binds
+                #key_bind
+                #address
+                #touches
+                #counts
+                #counted_fn
+                #kept_fn
+                #depends
+                const STRICT_BY_DEFAULT: bool = #strict_default_const;
+                #depends_after
+                type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
+                type Changes<T> = #changes<T>;
+                type DefaultLoads = #default_loads_ty;
+                type QueryScope = #query_scope_ty;
+                type ByDefault<L: #p::LoadSet<Self>> = #by_default_ty;
+
+                fn __by_default<L: #p::LoadSet<Self>>(
+                    __values: L::Values,
+                ) -> <Self::ByDefault<L> as #p::LoadSet<Self>>::Values {
+                    #by_default_val
+                }
+
+                #[allow(clippy::unused_unit)]
+                fn __default_loads() -> Self::DefaultLoads {
+                    #default_loads_val
+                }
+
+                fn __loaded<L: #p::LoadSet<Self>>(model: Self, values: L::Values) -> #loaded<L> {
+                    #loaded { model, values }
+                }
+
+                fn __unloaded<L: #p::LoadSet<Self>>(loaded: #loaded<L>) -> (Self, L::Values) {
+                    (loaded.model, loaded.values)
+                }
+
+                fn __from_row(row: &#p::Row, start: usize) -> #p::Result<Self> {
+                    ::core::result::Result::Ok(Self { #(#decodes,)* #(#transient_defaults,)* })
+                }
+
+                #from_named
+
+                fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
+                    ::std::vec![#(#binds,)*]
+                }
+
+                #bind_at
+
+                #static_sql
+
+                #transient_binds
+            }
+
+            #keyed
+            #composite_keyed
+            #ordered
+
+            #writable
+            #soft_impl
+
+            #( impl #p::StiWithin<#within> for #model {} )*
+        }
+    }
+}
