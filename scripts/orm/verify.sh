@@ -191,11 +191,16 @@ fi
 # cargo_test ARGS...: `cargo test ARGS...`, or `cargo nextest run` when cargo-nextest is installed and the run is a plain one
 # (no doctests, no libtest argument but --test-threads=N, no ORACLE_REPORT: the conformance harness writes its report per process).
 # nextest's libtest-json output is turned back into libtest text by nextest_libtest.py, so the report files keep their format.
-# ORM_NEXTEST=0 forces `cargo test`.
+# ORM_NEXTEST=0 forces `cargo test`; ORM_NEXTEST_PKGS lists the packages that may use nextest (none by default).
 cargo_test() {
   local plain=1 a seen_sep=0 args=() threads=()
   command -v cargo-nextest >/dev/null 2>&1 || plain=0
   [ "${ORM_NEXTEST:-1}" != 0 ] || plain=0
+  # nextest runs one process per test: a test that serializes with an in-process static Mutex is no longer serialized (verify 147,
+  # be_fault_telemetry). Only the packages named in ORM_NEXTEST_PKGS (space separated; none by default) use it until those tests are audited.
+  local pkg=""
+  for a in "$@"; do [ "$pkg" = "?" ] && { pkg="$a"; break; }; [ "$a" = -p ] && pkg="?"; done
+  case " ${ORM_NEXTEST_PKGS:-} " in *" $pkg "*) ;; *) plain=0 ;; esac
   [ -z "${ORACLE_REPORT:-}" ] || plain=0
   for a in "$@"; do
     if [ $seen_sep -eq 1 ]; then
