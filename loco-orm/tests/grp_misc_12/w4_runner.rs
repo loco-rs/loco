@@ -10,6 +10,7 @@
 )]
 
 use super::common;
+use super::scratch;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -475,7 +476,7 @@ async fn plan_without_a_database() {
 
 #[tokio::test]
 async fn sqlite_lock_times_out() {
-    let path = std::env::temp_dir().join(format!("w4_lock_{}.db", std::process::id()));
+    let path = scratch::path(format!("w4_lock_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let url = format!("sqlite://{}?mode=rwc", path.display());
     let db = Db::connect(&url).await.unwrap();

@@ -3,6 +3,7 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, SessionValue};
 
@@ -34,7 +35,7 @@ async fn each_db() -> Vec<(&'static str, Db)> {
     let pg = "CREATE TABLE kq_posts (id bigserial PRIMARY KEY, title text NOT NULL, views bigint NOT NULL, \
         deleted_at timestamptz, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)";
     let mut out = Vec::new();
-    let path = std::env::temp_dir().join(format!("kq_{}.db", std::process::id()));
+    let path = scratch::path(format!("kq_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let db = Db::connect(&format!("sqlite://{}?mode=rwc", path.display()))
         .await

@@ -5,6 +5,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::common;
+use super::scratch;
 
 use std::path::Path;
 
@@ -14,8 +15,8 @@ use loco_orm::migrate::{
     class_name, copy_migrations, CopyOptions, MigrationState, Migrations, Migrator,
 };
 
-fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("mi-features-{}-{name}", std::process::id()));
+fn scratch(name: &str) -> scratch::Scratch {
+    let dir = scratch::path(format!("mi-features-{}-{name}", std::process::id()));
     std::fs::remove_dir_all(&dir).unwrap_or_default();
     std::fs::create_dir_all(&dir).unwrap();
     dir

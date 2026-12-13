@@ -3,6 +3,7 @@
 //! unknown column of a table reported in one error. Expectations are the Rails messages.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::fixtures::Fixtures;
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -13,8 +14,8 @@ pub struct Parrot {
     pub name: String,
 }
 
-fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("bef_{}_{name}", std::process::id()));
+fn scratch(name: &str) -> scratch::Scratch {
+    let dir = scratch::path(format!("bef_{}_{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

@@ -9,6 +9,7 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -150,8 +151,8 @@ impl Env {
     }
 }
 
-fn sqlite_path(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("kpi12e_{name}_{}.db", std::process::id()))
+fn sqlite_path(name: &str) -> scratch::Scratch {
+    scratch::path(format!("kpi12e_{name}_{}.db", std::process::id()))
 }
 
 async fn sqlite_env(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions) -> Env {

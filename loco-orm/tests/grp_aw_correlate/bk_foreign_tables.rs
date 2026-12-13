@@ -5,6 +5,7 @@
 //! the write rows (`test_insert_record` and friends) are not run: a file table is read-only); on SQLite the answers are empty / false.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -29,7 +30,7 @@ async fn postgres_foreign_tables() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    let csv = std::env::temp_dir().join("bk_foreign_professors.csv");
+    let csv = scratch::path("bk_foreign_professors.csv");
     std::fs::write(&csv, "1,Nicola\n").unwrap();
     for sql in [
         "DROP SERVER IF EXISTS bk_foreign_server CASCADE".to_owned(),

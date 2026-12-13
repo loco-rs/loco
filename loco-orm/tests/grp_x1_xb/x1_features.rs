@@ -11,6 +11,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use loco_orm::migrate::{
     Change, DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, Migrator, OnDelete,
     Schema, SchemaFile, SchemaFormat,
@@ -232,7 +233,7 @@ async fn tasks(db: &Db) -> Result<()> {
 
 #[tokio::test]
 async fn sqlite_files() -> Result<()> {
-    let dir = std::env::temp_dir().join(format!("x1-files-{}", std::process::id()));
+    let dir = scratch::path(format!("x1-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("app.db");

@@ -2,13 +2,14 @@
 //! `sqlite3_create_folder_test` rows as typed `ConnectOptions`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::time::Duration;
 
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Error};
 
-fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("py_sqlite_{name}_{}", std::process::id()));
+fn dir(name: &str) -> scratch::Scratch {
+    let d = scratch::path(format!("py_sqlite_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     d
 }

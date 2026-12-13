@@ -3,18 +3,19 @@
 //! flags, environment, failures and paths with spaces — against real SQLite and Postgres.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::raw;
 use loco_orm::structure::{self, IgnoreTable, StructureDump, StructureLoad};
 use loco_orm::{Db, Error};
 
-fn dir(tag: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("ag_struct_{tag}_{}", std::process::id()));
+fn dir(tag: &str) -> scratch::Scratch {
+    let d = scratch::path(format!("ag_struct_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
 }
 
-async fn sqlite(tag: &str, ddl: &[&str]) -> (String, std::path::PathBuf) {
+async fn sqlite(tag: &str, ddl: &[&str]) -> (String, scratch::Scratch) {
     let d = dir(tag);
     let url = format!("sqlite://{}", d.join("a.sqlite3").display());
     Db::create_database(&url, None).await.unwrap();

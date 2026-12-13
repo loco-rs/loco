@@ -4,6 +4,7 @@
 //! labels and ids (`FileTest#test_open` / `test_names` / `test_values`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::fixtures::Fixtures;
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -28,8 +29,8 @@ pub struct Owner {
     pub essay_name: Option<String>,
 }
 
-fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("bfr_{}_{name}", std::process::id()));
+fn scratch(name: &str) -> scratch::Scratch {
+    let dir = scratch::path(format!("bfr_{}_{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

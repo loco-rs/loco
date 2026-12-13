@@ -1,6 +1,7 @@
 //! `adapter_test#test_truncate`, `test_truncate_tables`, `test_reset_table_with_non_integer_pk` (ST, D1418).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::migrate::DatabaseTasks;
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -90,7 +91,7 @@ async fn run(url: &str) {
 
 #[tokio::test]
 async fn truncate_single_many_typed_and_text_pk() {
-    let dir = std::env::temp_dir().join(format!("st_tr_{}", std::process::id()));
+    let dir = scratch::path(format!("st_tr_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     run(&format!("sqlite://{}/t.sqlite3?mode=rwc", dir.display())).await;
     if let Ok(url) = std::env::var("ORM_PG_URL") {

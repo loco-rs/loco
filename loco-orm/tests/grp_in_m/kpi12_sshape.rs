@@ -11,6 +11,7 @@
 )]
 
 use super::common;
+use super::scratch;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -29,7 +30,7 @@ use loco_orm::{raw, ConnectOptions, Dialect, SessionValue, StatementEvent};
 /// `ddl(true)` is the SQLite script, `ddl(false)` the Postgres one.
 async fn each_db(name: &str, ddl: impl Fn(bool) -> Vec<String>) -> Vec<(&'static str, Db)> {
     let mut out = Vec::new();
-    let file = std::env::temp_dir().join(format!("kh_{name}_{}.db", std::process::id()));
+    let file = scratch::path(format!("kh_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let db = Db::connect_with(ConnectOptions::new(format!(
         "sqlite://{}?mode=rwc",

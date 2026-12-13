@@ -1,6 +1,10 @@
 //! One test binary for several integration-test files (loco-orm PERF batch 2): each file is a module.
 
 #[allow(dead_code)]
+#[path = "../w4_support/scratch.rs"]
+mod scratch;
+
+#[allow(dead_code)]
 #[path = "../w4_support/common.rs"]
 mod common;
 
@@ -13,23 +17,23 @@ mod d1838_routing_messages;
 mod d1838_schema_cache;
 mod d1838_seeded_morph;
 mod d1838_time_zone;
-mod d185_features;
 mod d1857_serializable;
+mod d185_features;
 mod d187_features;
 mod d1903_sti_morph;
 mod d1906_columns_hash;
-mod d191_features;
 mod d1918_unique_details;
+mod d191_features;
 mod d1927_assoc_ext;
 mod d1934_change_column_null;
 mod d1940_dependent;
 mod d1953_messages;
-mod d2_features;
 mod d2613_invert_where;
 mod d262_features;
 mod d2700_errors_values;
 mod d2701_json_order;
 mod d2702_query_assertions;
+mod d2_features;
 mod d643_json_path;
 mod d679_fulltext;
 mod d960_features;

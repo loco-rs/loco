@@ -3,6 +3,7 @@
 //! real SQLite file and (with `ORM_PG_URL`) a real Postgres database.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::raw;
 use loco_orm::structure::{self, IgnoreTable, StructureDump};
 use loco_orm::Db;
@@ -85,7 +86,7 @@ async fn round_trip(url: &str, file: &std::path::Path) {
 
 #[tokio::test]
 async fn sqlite_structure_round_trip() {
-    let dir = std::env::temp_dir().join(format!("st_structure_{}", std::process::id()));
+    let dir = scratch::path(format!("st_structure_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}", dir.join("db/foo.sqlite3").display());
     round_trip(&url, &dir.join("structure.sql")).await;
@@ -100,7 +101,7 @@ async fn postgres_structure_round_trip() {
     };
     let (head, _) = base.rsplit_once('/').unwrap();
     let url = format!("{head}/orm_st_structure");
-    let file = std::env::temp_dir().join(format!("st_structure_{}.sql", std::process::id()));
+    let file = scratch::path(format!("st_structure_{}.sql", std::process::id()));
     round_trip(&url, &file).await;
     let _ = std::fs::remove_file(&file);
 }

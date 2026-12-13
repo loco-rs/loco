@@ -4,6 +4,7 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -56,9 +57,8 @@ async fn every_check(a: &Db, b: &Db) -> Result<()> {
 
 #[tokio::test]
 async fn two_databases_stay_apart() -> Result<()> {
-    let dir = std::env::temp_dir();
     let pid = std::process::id();
-    let paths = ["a", "b"].map(|n| dir.join(format!("loco-orm-fmd-{n}-{pid}.db")));
+    let paths = ["a", "b"].map(|n| scratch::path(format!("loco-orm-fmd-{n}-{pid}.db")));
     for p in &paths {
         let _ = std::fs::remove_file(p);
     }

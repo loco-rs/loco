@@ -2,6 +2,7 @@
 //! `postgresql_rake_test` rows on `schema_search_path`, `dump_schemas` and hash-valued flags.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::raw;
 use loco_orm::structure::{self, StructureDump, StructureLoad};
 use loco_orm::{Db, Dialect};
@@ -23,7 +24,7 @@ fn read(path: &std::path::Path) -> String {
 
 #[tokio::test]
 async fn sqlite_ignores_driver_flags() {
-    let dir = std::env::temp_dir().join(format!("st_flags_{}", std::process::id()));
+    let dir = scratch::path(format!("st_flags_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/a.sqlite3?mode=rwc", dir.display());
     seed(&url).await;
@@ -54,7 +55,7 @@ async fn postgres_schema_selection_and_driver_flags() {
     };
     let url = format!("{}_st_flags", base.trim_end_matches('/'));
     seed(&url).await;
-    let dir = std::env::temp_dir().join(format!("st_pgflags_{}", std::process::id()));
+    let dir = scratch::path(format!("st_pgflags_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("s.sql");
 

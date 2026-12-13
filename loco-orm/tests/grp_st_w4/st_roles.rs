@@ -4,6 +4,7 @@
 //! is set (one schema per database).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, Base, ConnectOptions, Registry, Role, Scope, ShardKey};
 
@@ -297,7 +298,7 @@ async fn every_check(r: &Registry) {
 
 #[tokio::test]
 async fn roles_and_shards_on_sqlite() {
-    let dir = std::env::temp_dir().join(format!("st_roles_{}", std::process::id()));
+    let dir = scratch::path(format!("st_roles_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let backend = Backend {
         dir: dir.clone(),

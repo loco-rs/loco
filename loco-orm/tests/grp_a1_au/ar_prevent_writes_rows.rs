@@ -6,6 +6,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::ConnectOptions;
@@ -175,8 +176,8 @@ async fn base_prevent_writes__test_current_preventing_writes() {
 }
 
 // ---- sqlite3_adapter_test readonly rows -------------------------------------------------
-async fn readonly_fixture(tag: &str) -> (std::path::PathBuf, String) {
-    let dir = std::env::temp_dir().join(format!("ar_pw_{tag}_{}", std::process::id()));
+async fn readonly_fixture(tag: &str) -> (scratch::Scratch, String) {
+    let dir = scratch::path(format!("ar_pw_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}", dir.join("ro.sqlite3").display());

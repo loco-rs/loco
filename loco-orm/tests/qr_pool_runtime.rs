@@ -5,18 +5,20 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use std::time::Duration;
 
 use loco_orm::{raw, ConnectOptions, Db};
 
 struct Fixture {
-    path: std::path::PathBuf,
+    path: scratch::Scratch,
 }
 
 impl Fixture {
     fn new(name: &str) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("loco-orm-qr-{name}-{}.db", std::process::id()));
+        let path = scratch::path(format!("loco-orm-qr-{name}-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         Self { path }
     }

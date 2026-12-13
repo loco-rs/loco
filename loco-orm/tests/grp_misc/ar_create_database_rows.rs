@@ -5,6 +5,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]
 
+use super::scratch;
 use loco_orm::{CreateDatabase, Db, LocaleProvider};
 
 #[test]
@@ -45,7 +46,7 @@ fn adapters__postgresql__active_schema__test_create_database_with_locale_provide
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_database_exists_returns_false_when_the_database_does_not_exist(
 ) {
-    let dir = std::env::temp_dir().join(format!("ar_cd_rows_{}", std::process::id()));
+    let dir = scratch::path(format!("ar_cd_rows_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/missing.sqlite3", dir.display());
     assert!(!Db::database_exists(&url).await.unwrap());
@@ -55,7 +56,7 @@ async fn adapters__postgresql__postgresql_adapter__test_database_exists_returns_
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_database_exists_returns_true_when_the_database_exists(
 ) {
-    let dir = std::env::temp_dir().join(format!("ar_cd_rows_t_{}", std::process::id()));
+    let dir = scratch::path(format!("ar_cd_rows_t_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/there.sqlite3?mode=rwc", dir.display());
     Db::create_database(&url, None).await.unwrap();

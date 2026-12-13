@@ -3,6 +3,7 @@
 //! `Error::ReadOnly`. SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, Base, ConnectOptions, Registry, Role, Scope, ShardKey};
 
@@ -39,7 +40,7 @@ async fn run(url: &str, ddl: &[&str]) {
 
 #[tokio::test]
 async fn sqlite_reading_role_executes_reads() {
-    let dir = std::env::temp_dir().join(format!("xc_rr_{}", std::process::id()));
+    let dir = scratch::path(format!("xc_rr_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/rr.sqlite3?mode=rwc", dir.display());

@@ -14,6 +14,7 @@
     clippy::type_complexity
 )]
 
+use super::scratch;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::error::ErrorKind;
@@ -502,7 +503,7 @@ const SQLITE_FILE_URL: &str = "sqlite://";
 
 #[tokio::test]
 async fn create_and_drop_database_sqlite() -> Result<()> {
-    let dir = std::env::temp_dir().join(format!("b7e-{}", std::process::id()));
+    let dir = scratch::path(format!("b7e-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("{SQLITE_FILE_URL}{}/scratch.sqlite3", dir.display());
     assert!(Db::create_database(&url, None).await?);

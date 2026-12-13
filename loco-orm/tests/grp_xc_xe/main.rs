@@ -2,6 +2,9 @@
 
 #![recursion_limit = "512"]
 
+#[allow(dead_code)]
+#[path = "../w4_support/scratch.rs"]
+mod scratch;
 
 mod xc_allow_retry;
 mod xc_autosave_validate_false;

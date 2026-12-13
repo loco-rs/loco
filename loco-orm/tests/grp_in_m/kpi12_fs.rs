@@ -10,6 +10,7 @@
     clippy::cognitive_complexity
 )]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Decimal, Timestamp};
 
@@ -18,7 +19,7 @@ use loco_orm::{raw, ConnectOptions, Decimal, Timestamp};
 async fn each_db(name: &str, sqlite_ddl: &[&str], pg_ddl: &[&str]) -> Vec<(&'static str, Db)> {
     let mut out = Vec::new();
     if !sqlite_ddl.is_empty() {
-        let path = std::env::temp_dir().join(format!("kv_{name}_{}.db", std::process::id()));
+        let path = scratch::path(format!("kv_{name}_{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let url = format!("sqlite://{}?mode=rwc", path.display());
         let db = Db::connect(&url).await.unwrap();

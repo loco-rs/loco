@@ -10,6 +10,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use std::cell::{Cell, RefCell};
 use std::sync::Mutex;
 
@@ -195,7 +196,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 /// a writer on a second connection waits for it. A deferred `BEGIN` would let it through.
 #[tokio::test]
 async fn sqlite_begin_takes_the_write_lock() -> Result<()> {
-    let path = std::env::temp_dir().join(format!("tx_features_{}.db", std::process::id()));
+    let path = scratch::path(format!("tx_features_{}.db", std::process::id()));
     std::fs::remove_file(&path).ok();
     let url = format!("sqlite://{}?mode=rwc", path.display());
     let a = Db::connect(&url).await?;

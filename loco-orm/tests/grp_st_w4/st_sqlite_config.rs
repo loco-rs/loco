@@ -3,12 +3,13 @@
 //! apply, a bad pragma errors, `read_only` refuses writes, `Db::database_exists`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Error, JournalMode, Synchronous};
 
-fn tmp(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("st_sqlite_{}_{name}", std::process::id()));
+fn tmp(name: &str) -> scratch::Scratch {
+    let dir = scratch::path(format!("st_sqlite_{}_{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }

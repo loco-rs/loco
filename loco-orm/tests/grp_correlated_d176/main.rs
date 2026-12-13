@@ -1,6 +1,10 @@
 //! One test binary for several integration-test files (loco-orm PERF batch 2): each file is a module.
 
 #[allow(dead_code)]
+#[path = "../w4_support/scratch.rs"]
+mod scratch;
+
+#[allow(dead_code)]
 #[path = "../w4_support/common.rs"]
 mod common;
 
@@ -20,7 +24,6 @@ mod cw_pg_enum;
 mod cw_pg_partials;
 mod cw_pg_uuid_numbers;
 mod cw_ts_quoting_adapter;
-mod d1_features;
 mod d1151_tsvector;
 mod d1152_pg_domain;
 mod d1153_advisory_lock;
@@ -47,3 +50,4 @@ mod d164_features;
 mod d165_features;
 mod d166_features;
 mod d176_features;
+mod d1_features;

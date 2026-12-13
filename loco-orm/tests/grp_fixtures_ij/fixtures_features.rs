@@ -9,6 +9,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use loco_orm::fixtures::{identify, Fixtures};
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -321,7 +322,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     }
 
     // `_fixture:` (model_class, ignore), enum names, and a file in a subdirectory.
-    let dir = std::env::temp_dir().join(format!("loco_orm_fx_{}", std::process::id()));
+    let dir = scratch::path(format!("loco_orm_fx_{}", std::process::id()));
     std::fs::create_dir_all(dir.join("blog")).unwrap();
     std::fs::write(dir.join("blog/tickets.yml"), TICKETS).unwrap();
     let names = [("draft", Status::Draft), ("live", Status::Live)];

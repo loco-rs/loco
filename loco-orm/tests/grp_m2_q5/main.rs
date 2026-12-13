@@ -1,6 +1,10 @@
 //! One test binary for several integration-test files (loco-orm PERF batch 2): each file is a module.
 
 #[allow(dead_code)]
+#[path = "../w4_support/scratch.rs"]
+mod scratch;
+
+#[allow(dead_code)]
 #[path = "../w4_support/common.rs"]
 mod common;
 
@@ -35,10 +39,10 @@ mod py_held;
 mod py_pg_rename_table;
 mod py_pg_xml;
 mod py_sqlite_config;
-mod q_features;
 mod q2_features;
 mod q2_query_cache;
 mod q3_features;
 mod q4_features;
 mod q4_find_many;
 mod q5_features;
+mod q_features;

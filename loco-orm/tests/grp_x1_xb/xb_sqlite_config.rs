@@ -6,11 +6,12 @@
 //! `Error::Unsupported`, never silently ignored.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Error, JournalMode, Synchronous};
 
-fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("xb_sqlite_{name}_{}", std::process::id()));
+fn dir(name: &str) -> scratch::Scratch {
+    let d = scratch::path(format!("xb_sqlite_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

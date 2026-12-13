@@ -3,6 +3,7 @@
 //! need `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::{CreateDatabase, Db, LocaleProvider};
 
 #[test]
@@ -42,7 +43,7 @@ fn locale_provider_template_owner_limits() {
 
 #[tokio::test]
 async fn sqlite_ignores_options_and_resolves_relative_paths() {
-    let dir = std::env::temp_dir().join(format!("ag_cd_{}", std::process::id()));
+    let dir = scratch::path(format!("ag_cd_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let url = format!("sqlite://{}/db/x.sqlite3", dir.display());
     let opts = CreateDatabase::new().collation("C");

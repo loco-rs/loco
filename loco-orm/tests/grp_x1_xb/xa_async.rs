@@ -4,6 +4,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use super::common;
+use super::scratch;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -117,7 +118,7 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
 /// (the Rails test is `unless in_memory_db?`), and a non-joinable (fixture) transaction is allowed.
 #[tokio::test]
 async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
-    let path = std::env::temp_dir().join(format!("xa_async_tx_{}.db", std::process::id()));
+    let path = scratch::path(format!("xa_async_tx_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let mut dbs = vec![Db::connect(&format!("sqlite:{}?mode=rwc", path.display()))
         .await

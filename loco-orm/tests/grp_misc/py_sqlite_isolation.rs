@@ -3,11 +3,12 @@
 //! shared-cache connection; the setting is reset when the transaction ends.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Error, Isolation, TxOptions};
 
 async fn db(name: &str, shared: bool, conns: u32) -> Db {
-    let d = std::env::temp_dir().join(format!("py_iso_{name}_{}", std::process::id()));
+    let d = scratch::path(format!("py_iso_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let url = format!("sqlite://{}", d.join("db.sqlite3").display());

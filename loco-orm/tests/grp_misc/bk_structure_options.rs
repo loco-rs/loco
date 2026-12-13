@@ -3,6 +3,7 @@
 //! `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::raw;
 use loco_orm::structure::{self, IgnoreTable, StructureDump, StructureLoad};
 use loco_orm::Db;
@@ -23,7 +24,7 @@ async fn seed(url: &str) {
 
 #[tokio::test]
 async fn sqlite_ignore_named_and_path_with_spaces() {
-    let dir = std::env::temp_dir().join(format!("bk_struct_{}/with space", std::process::id()));
+    let dir = scratch::nested(format!("bk_struct_{}", std::process::id()), "with space");
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/a.sqlite3", dir.display());
     seed(&url).await;
@@ -55,7 +56,7 @@ async fn postgres_dump_options_and_failures() {
     };
     let url = format!("{}_bk_struct", base.trim_end_matches('/'));
     seed(&url).await;
-    let dir = std::env::temp_dir().join(format!("bk_pgstruct_{}/with space", std::process::id()));
+    let dir = scratch::nested(format!("bk_pgstruct_{}", std::process::id()), "with space");
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("structure.sql");
 
@@ -151,7 +152,7 @@ async fn postgres_dump_schemas_from_a_search_path() {
         raw::execute(ddl).run(&db).await.unwrap();
     }
     db.close().await;
-    let file = std::env::temp_dir().join(format!("bk_schemas_{}.sql", std::process::id()));
+    let file = scratch::path(format!("bk_schemas_{}.sql", std::process::id()));
     let dump = |list: &'static str| {
         let (url, file) = (url.clone(), file.clone());
         async move {

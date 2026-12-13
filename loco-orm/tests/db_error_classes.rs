@@ -5,6 +5,9 @@
 //! one class it shares (a busy database is `StatementTimeout`, as in Rails) and that the others are not raised.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -391,7 +394,7 @@ async fn sqlite() {
     // SQLite has no row locks, no serializable conflicts and no deadlocks between statements.
     // What it shares is the busy database: a second writer that cannot get the lock in time
     // is `StatementTimeout`, as Rails maps `SQLite3::BusyException` (D1838).
-    let dir = std::env::temp_dir().join(format!("dec_{}.db", std::process::id()));
+    let dir = scratch::path(format!("dec_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(2))
         .await

@@ -3,6 +3,7 @@
 //! The limited-ids select of an eager load keeps the `alias_N` columns (`render::mut_tests`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -15,7 +16,7 @@ pub struct DPost {
 
 #[tokio::test]
 async fn distinct_with_order_outside_select_list() {
-    let dir = std::env::temp_dir().join(format!("st_dist_{}", std::process::id()));
+    let dir = scratch::path(format!("st_dist_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut urls = vec![format!("sqlite://{}/d.sqlite3?mode=rwc", dir.display())];
     if let Ok(url) = std::env::var("ORM_PG_URL") {

@@ -2,11 +2,12 @@
 //! `sqlite_rake_test`. SQLite always; Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::Db;
 
 #[tokio::test]
 async fn sqlite_create_drop_exists() {
-    let dir = std::env::temp_dir().join(format!("st_tasks_{}", std::process::id()));
+    let dir = scratch::path(format!("st_tasks_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let url = format!("sqlite://{}/x/y.sqlite3", dir.display());
     assert!(!Db::database_exists(&url).await.unwrap());

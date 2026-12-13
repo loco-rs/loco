@@ -4,6 +4,7 @@
 //! with `read_only(true)` refuses writes as a database error (`SQLite3::ReadOnlyException`) while the default opens writable.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{is_read_statement, ConnectOptions, Error};
@@ -94,7 +95,7 @@ async fn postgres_comment_prefixed_statements_through_the_guard() {
 
 #[tokio::test]
 async fn sqlite_read_only_option_true_false_and_unspecified() {
-    let dir = std::env::temp_dir().join(format!("ea_pw_ro_{}", std::process::id()));
+    let dir = scratch::path(format!("ea_pw_ro_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}", dir.join("ro.sqlite3").display());

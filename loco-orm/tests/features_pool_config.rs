@@ -4,6 +4,9 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 use std::time::{Duration, Instant};
@@ -52,7 +55,7 @@ async fn every_check(url: &str) -> Result<()> {
 
 #[tokio::test]
 async fn max_connections_and_acquire_timeout_bound_the_pool() -> Result<()> {
-    let path = std::env::temp_dir().join(format!("loco-orm-fpc-{}.db", std::process::id()));
+    let path = scratch::path(format!("loco-orm-fpc-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let result = every_check(&format!("sqlite://{}", path.display())).await;
     for suffix in ["", "-wal", "-shm"] {

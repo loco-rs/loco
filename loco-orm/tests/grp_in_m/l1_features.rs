@@ -11,6 +11,7 @@
     clippy::type_complexity
 )]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Batch, BatchOrder, Dialect};
@@ -224,7 +225,7 @@ async fn postgres() -> Result<()> {
 /// in-memory one (either spelling) is a pool of one and loads on first read.
 #[tokio::test]
 async fn file_backed_sqlite_spawns() -> Result<()> {
-    let path = std::env::temp_dir().join(format!("l1_async_{}.db", std::process::id()));
+    let path = scratch::path(format!("l1_async_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", path.display());
     let db = Db::connect(&url).await?;
     assert!(db.supports_concurrent_connections());

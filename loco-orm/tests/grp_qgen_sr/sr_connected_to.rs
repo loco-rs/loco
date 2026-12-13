@@ -3,6 +3,7 @@
 //! typed write through a `RoleDb` does not compile. SQLite (the routing is dialect-independent).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Role};
@@ -40,9 +41,8 @@ async fn routes(primary: &str, replica: &str, ddl: &[&str]) {
 
 #[tokio::test]
 async fn sqlite_roles() {
-    let dir = std::env::temp_dir();
-    let p = dir.join(format!("sr_role_p_{}.db", std::process::id()));
-    let r = dir.join(format!("sr_role_r_{}.db", std::process::id()));
+    let p = scratch::path(format!("sr_role_p_{}.db", std::process::id()));
+    let r = scratch::path(format!("sr_role_r_{}.db", std::process::id()));
     routes(
         &format!("sqlite://{}?mode=rwc", p.display()),
         &format!("sqlite://{}?mode=rwc", r.display()),

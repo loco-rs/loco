@@ -11,6 +11,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
 
@@ -248,7 +249,7 @@ async fn each_db(
     opts: impl Fn(ConnectOptions) -> ConnectOptions,
 ) -> Vec<(&'static str, Db)> {
     let mut out = Vec::new();
-    let dir = std::env::temp_dir().join(format!("kpi12r_{name}_{}.db", std::process::id()));
+    let dir = scratch::path(format!("kpi12r_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     if name != "stmt" && name != "tz" {

@@ -4,6 +4,7 @@
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
@@ -184,7 +185,7 @@ async fn run(url: &str, ddl: &[&str]) {
 
 #[tokio::test]
 async fn sqlite_destroy_async() {
-    let dir = std::env::temp_dir().join(format!("xc_da_{}", std::process::id()));
+    let dir = scratch::path(format!("xc_da_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/da.sqlite3?mode=rwc", dir.display());

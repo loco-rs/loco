@@ -5,6 +5,7 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
@@ -51,13 +52,12 @@ async fn every_check(primary: &Db, other_url: &str, primary_url: &str) -> Result
 
 #[tokio::test]
 async fn replica_reads_its_own_pool_and_primary_writes() -> Result<()> {
-    let dir = std::env::temp_dir();
     let pid = std::process::id();
-    let paths = ["p", "r"].map(|n| dir.join(format!("loco-orm-frr-{n}-{pid}.db")));
+    let paths = ["p", "r"].map(|n| scratch::path(format!("loco-orm-frr-{n}-{pid}.db")));
     for p in &paths {
         let _ = std::fs::remove_file(p);
     }
-    let urls = paths.clone().map(|p| format!("sqlite://{}", p.display()));
+    let urls = [&paths[0], &paths[1]].map(|p| format!("sqlite://{}", p.display()));
     let primary = Db::connect(&urls[0]).await?;
     for url in &urls {
         let db = Db::connect(url).await?;

@@ -4,6 +4,7 @@
 //! `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
@@ -46,7 +47,7 @@ async fn ids(db: &Db) {
 
 #[tokio::test]
 async fn connection_ids() {
-    let path = std::env::temp_dir().join(format!("xk_cid_{}.sqlite3", std::process::id()));
+    let path = scratch::path(format!("xk_cid_{}.sqlite3", std::process::id()));
     let db = Db::connect(&format!("sqlite://{}?mode=rwc", path.display()))
         .await
         .unwrap();

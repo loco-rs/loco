@@ -9,6 +9,7 @@
 //! The SQLite scenarios always run. The PostgreSQL ones run when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::time::{Duration, Instant};
 
 use loco_orm::prelude::*;
@@ -18,8 +19,8 @@ use loco_orm::{raw, ConnectOptions};
 const BOUND: Duration = Duration::from_secs(10);
 
 /// A fresh file database (every `:memory:` connection would be its own database).
-fn sqlite_url(tag: &str) -> (String, std::path::PathBuf) {
-    let path = std::env::temp_dir().join(format!("kpi15_sqlite_{tag}_{}.db", std::process::id()));
+fn sqlite_url(tag: &str) -> (String, scratch::Scratch) {
+    let path = scratch::path(format!("kpi15_sqlite_{tag}_{}.db", std::process::id()));
     std::fs::remove_file(&path).ok();
     (format!("sqlite://{}?mode=rwc", path.display()), path)
 }

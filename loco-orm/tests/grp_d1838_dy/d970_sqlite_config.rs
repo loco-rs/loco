@@ -4,6 +4,7 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Error, Isolation, TxOptions};
@@ -16,10 +17,10 @@ async fn pragma(on: &impl Executor) -> i64 {
         .0
 }
 
-fn fresh() -> std::path::PathBuf {
+fn fresh() -> scratch::Scratch {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("d970_{}_{n}", std::process::id()))
+    scratch::path(format!("d970_{}_{n}", std::process::id()))
 }
 
 async fn open(shared: bool) -> Db {

@@ -7,6 +7,7 @@
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 use std::time::Duration;
@@ -24,7 +25,7 @@ async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
             .acquire_timeout(Duration::from_millis(300))
     };
     let mut out = Vec::new();
-    let file = std::env::temp_dir().join(format!("kpi12s_{name}_{}.db", std::process::id()));
+    let file = scratch::path(format!("kpi12s_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&file);
     let db = Db::connect_with(opt(ConnectOptions::new(format!(
         "sqlite://{}?mode=rwc",
