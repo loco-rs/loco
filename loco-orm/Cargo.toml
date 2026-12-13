@@ -8,7 +8,9 @@ license = "Apache-2.0"
 publish = false
 
 [features]
-default = ["sqlite", "postgres"]
+default = ["sqlite", "postgres", "msgpack"]
+# Rails `coder: ActiveRecord::Coders::MessagePack` text columns (`loco_orm::msgpack`); off drops the module.
+msgpack = []
 # The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
 guide = []
 sqlite = ["sqlx/sqlite", "dep:loco-orm-sqlite-ffi"]

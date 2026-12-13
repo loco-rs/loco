@@ -47,6 +47,7 @@ pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+#[cfg(feature = "msgpack")]
 pub mod msgpack;
 pub mod password;
 mod pg_func;

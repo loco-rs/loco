@@ -5568,6 +5568,8 @@ where
                     if !ast.is_empty_set() {
                         let statement = crate::render::select(&ast, db.dialect())?;
                         let read = db.__fetch(statement).await?;
+                        // One growth to the size the statement returned, not a doubling per fill.
+                        rows.reserve(read.len());
                         for row in &read {
                             rows.push((
                                 <R::Target as Model>::__found(row, 0)?,
@@ -5592,9 +5594,14 @@ where
                 _ => self.nested.load(&targets, db).await?,
             };
             let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
+            // Each owner's rows start at the average size, so a group is not grown 4, 8, 16, ...
+            let average = (targets.len() / keys.len().max(1)).max(1);
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                 if let Some(key) = owner {
-                    groups.entry(key).or_default().push((target, value));
+                    groups
+                        .entry(key)
+                        .or_insert_with(|| Vec::with_capacity(average))
+                        .push((target, value));
                 }
             }
             // The last parent that holds a key takes its rows by move; only a key two parents
