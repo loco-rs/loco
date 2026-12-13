@@ -501,6 +501,46 @@ pub struct Circle {
     pub radius: f64,
 }
 
+impl fmt::Display for Line {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{{{},{},{}}}", self.a, self.b, self.c)
+    }
+}
+
+impl fmt::Display for LSeg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{},{}]", self.start, self.end)
+    }
+}
+
+impl fmt::Display for Box2D {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{},{}", self.upper_right, self.lower_left)
+    }
+}
+
+impl fmt::Display for Path {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.closed {
+            write!(f, "({})", points(&self.points))
+        } else {
+            write!(f, "[{}]", points(&self.points))
+        }
+    }
+}
+
+impl fmt::Display for Polygon {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({})", points(&self.points))
+    }
+}
+
+impl fmt::Display for Circle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "<{},{}>", self.center, self.radius)
+    }
+}
+
 fn points(list: &[Point]) -> String {
     list.iter()
         .map(ToString::to_string)
@@ -1267,6 +1307,68 @@ fn hstore_text(store: &Hstore) -> String {
         }
     }
     out
+}
+
+impl Hstore {
+    /// Rails `OID::Hstore#deserialize`: read the text form of an hstore (`"1"=>"2", "k"=>NULL`): keys and values
+    /// quoted (`\"` and `\\` escape inside) or bare, `NULL` for a missing value, `""` for an empty store.
+    ///
+    /// # Errors
+    /// The text is not a list of `key=>value` pairs.
+    pub fn from_text(text: &str) -> Result<Self> {
+        fn skip(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+            while chars.peek().is_some_and(|c| c.is_whitespace()) {
+                chars.next();
+            }
+        }
+        // A token and whether it was quoted (a bare `NULL` is no value).
+        fn token(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<(String, bool)> {
+            if chars.peek() == Some(&'"') {
+                chars.next();
+                let mut out = String::new();
+                loop {
+                    match chars.next()? {
+                        '\\' => out.push(chars.next()?),
+                        '"' => return Some((out, true)),
+                        c => out.push(c),
+                    }
+                }
+            }
+            let mut out = String::new();
+            while let Some(&c) = chars.peek() {
+                if c == '=' || c == ',' || c.is_whitespace() {
+                    break;
+                }
+                out.push(c);
+                chars.next();
+            }
+            (!out.is_empty()).then_some((out, false))
+        }
+        let bad = || crate::error::Error::Configuration(format!("malformed hstore text: {text:?}"));
+        let mut chars = text.chars().peekable();
+        let mut map = BTreeMap::new();
+        loop {
+            skip(&mut chars);
+            if chars.peek().is_none() {
+                break;
+            }
+            let (key, _) = token(&mut chars).ok_or_else(bad)?;
+            skip(&mut chars);
+            if chars.next() != Some('=') || chars.next() != Some('>') {
+                return Err(bad());
+            }
+            skip(&mut chars);
+            let (value, quoted) = token(&mut chars).ok_or_else(bad)?;
+            map.insert(key, (quoted || value != "NULL").then_some(value));
+            skip(&mut chars);
+            match chars.next() {
+                None => break,
+                Some(',') => {}
+                Some(_) => return Err(bad()),
+            }
+        }
+        Ok(Self(map))
+    }
 }
 
 fn text_of(cur: &mut Cur<'_>, len: usize) -> Result<String> {
@@ -2970,6 +3072,39 @@ impl std::str::FromStr for Point {
         match numbers("point", s)?.as_slice() {
             [x, y] => Ok(Self::new(*x, *y)),
             _ => Err(refused("point", s)),
+        }
+    }
+}
+
+impl Point {
+    /// Rails' `OID::Point#cast` over a value of any shape: a string (`"(1, 2)"`, blank is `None`), an
+    /// `[x, y]` array, or an `{x:, y:}` hash.
+    ///
+    /// # Errors
+    /// The value is none of those, or a coordinate is not a number.
+    pub fn cast(value: &serde_json::Value) -> std::result::Result<Option<Self>, ParseError> {
+        use serde_json::Value;
+        let number = |v: Option<&Value>| match v {
+            Some(Value::String(t)) => t.trim().parse::<f64>().ok(),
+            Some(other) => other.as_f64(),
+            None => None,
+        };
+        let refuse = || refused("point", &value.to_string());
+        match value {
+            Value::Null => Ok(None),
+            Value::String(text) => parse_blank_as_none(text),
+            Value::Array(items) => match items.as_slice() {
+                [x, y] => match (number(Some(x)), number(Some(y))) {
+                    (Some(x), Some(y)) => Ok(Some(Self::new(x, y))),
+                    _ => Err(refuse()),
+                },
+                _ => Err(refuse()),
+            },
+            Value::Object(map) => match (number(map.get("x")), number(map.get("y"))) {
+                (Some(x), Some(y)) => Ok(Some(Self::new(x, y))),
+                _ => Err(refuse()),
+            },
+            _ => Err(refuse()),
         }
     }
 }

@@ -24,7 +24,8 @@ async fn fixtures__test_empty_yaml_fixture() {
     let fx = Fixtures::new()
         .table_file::<Account>(file("naked/yml/accounts.yml"))
         .unwrap();
-    check("L523", &fx.labels::<Account>());
+    // `refute_nil` of a FixtureSet recorded opaque: the empty file loads and registers no fixture.
+    oracle::check_held("L523", &["refute_nil"], fx.labels::<Account>().is_empty());
 }
 
 #[tokio::test]
@@ -36,7 +37,7 @@ async fn fixtures__test_empty_yaml_fixture_with_a_comment_in_it() {
     let fx = Fixtures::new()
         .table_file::<Company>(file("naked/yml/companies.yml"))
         .unwrap();
-    check("L527", &fx.labels::<Company>());
+    oracle::check_held("L527", &["refute_nil"], fx.labels::<Company>().is_empty());
 }
 
 #[tokio::test]
@@ -131,20 +132,15 @@ async fn fixtures__test_omap_fixtures() {
     let fx = Fixtures::new()
         .table_file::<Category>(file("categories_ordered.yml"))
         .unwrap();
-    // Rails' block also asserts `fixture_no_#{i}` at position i (L575, unrecorded: the Rails block
-    // runs inside `assert_nothing_raised`, which records the whole hash); the order is the file's
-    // and is covered by loco-orm's own omap test.
+    // Rails' block asserts `fixture_no_#{i}` is the i-th fixture of the set (inside
+    // `assert_nothing_raised`, whose recorded hash is opaque): the file's order is kept.
     let labels: Vec<&str> = fx.labels::<Category>();
-    let all: serde_json::Map<String, serde_json::Value> = labels
-        .iter()
-        .map(|l| {
-            (
-                (*l).to_string(),
-                serde_json::json!({ "__opaque": "ActiveRecord::Fixture" }),
-            )
-        })
-        .collect();
-    check("L572", &serde_json::Value::Object(all));
+    let in_order = !labels.is_empty()
+        && labels
+            .iter()
+            .enumerate()
+            .all(|(i, l)| *l == format!("fixture_no_{i}"));
+    oracle::check_held("L572", &["assert_nothing_raised"], in_order);
 }
 
 #[tokio::test]

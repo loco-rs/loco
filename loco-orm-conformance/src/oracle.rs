@@ -463,6 +463,38 @@ pub fn rails_skipped() -> bool {
     true
 }
 
+/// Whether the PostgreSQL 18 server is missing: `ORM_PG18_URL` is unset.
+///
+/// A few PostgreSQL rows were recorded on PostgreSQL 18 with `pg_hint_plan` loaded (D3770):
+/// Rails defines them only on that server (`if database_version >= 18_00_00`,
+/// `if supports_optimizer_hints?`). They run on [`crate::db::Cx::pg18`] / `Mig::pg18`, never on
+/// `ORM_PG_URL`. Such a port starts with `if rails_skipped() || pg18_missing() { return; }`:
+/// without the server it stops, says why on stderr, and the report counts a skip, not a pass.
+#[must_use]
+pub fn pg18_missing() -> bool {
+    let var = crate::db::Cluster::Pg18.var();
+    if std::env::var(var).is_ok_and(|u| !u.is_empty()) {
+        return false;
+    }
+    let id = crate::db::test_id();
+    eprintln!(
+        "oracle: `{id}` skipped: it needs the PostgreSQL 18 server (VIRTUAL generated columns, pg_hint_plan); set {var}"
+    );
+    write_report(&json!({
+        "id": id,
+        "dialect": Dialect::current().trace_dir(),
+        "perturb": perturb_on(),
+        "checks": 0,
+        "skips": 1,
+        "pg18_missing": true,
+        "failed": false,
+    }));
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
+    true
+}
+
 /// Whether this is a known gap: Rails runs the test on `dialect` and
 /// loco-orm cannot yet pass it there.
 ///
@@ -867,6 +899,23 @@ fn expected_of(a: &Value) -> Expected {
     };
     let mut v = v;
     if a["volatile"] == Value::Bool(true) {
+        // The date next to a volatile timestamp is read before any timestamp is masked: the recorder names the same cell under
+        // `expected[..]` and `value[..]`, and the first pass would otherwise hide the day the second one compares with.
+        for p in a["volatile_paths"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            let rest = p.strip_prefix(root).or_else(|| {
+                (root == "value")
+                    .then(|| p.strip_prefix("expected"))
+                    .flatten()
+            });
+            if let Some(rest) = rest {
+                mask_date_sibling(&mut v, rest);
+            }
+        }
         for p in a["volatile_paths"]
             .as_array()
             .into_iter()
@@ -2217,6 +2266,17 @@ pub fn check_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, false, Part::All, false);
 }
 
+/// `sql` must match the SQL the Arel visitor the test itself built (`Arel::Visitors::PostgreSQL` in
+/// `postgres_test.rb`, which needs no PostgreSQL server) compiled at `key`, on every dialect's run: the port renders
+/// on that visitor's dialect.
+///
+/// # Panics
+/// On a mismatch, with both statements normalised.
+#[track_caller]
+pub fn check_sql_own(key: &str, sql: &Sql) {
+    check_sql_rec(key, sql, false, Part::All, false, NodeSource::CompileOwn);
+}
+
 /// `sql` must match the whole compiled SQL Rails recorded for the Arel node (or manager) an assertion at `key`
 /// compares or inspects (`observed: node_sql`): a node-equality, `chains` or state-reader row of the Arel suite.
 pub fn check_node_sql(key: &str, sql: &Sql) {
@@ -2239,6 +2299,8 @@ pub fn check_subject_sql(idx: usize, sql: &Sql) {
 /// Where `check_sql_rec` reads the recorded SQL from.
 #[derive(Clone, Copy)]
 enum NodeSource {
+    /// A `compiles` entry read at the visitor the test itself used (`own`), whatever the run's dialect.
+    CompileOwn,
     /// A `compiles` entry (`check_sql`).
     Compile,
     /// The node an assertion records.
@@ -2345,12 +2407,36 @@ fn check_sql_rec(key: &str, sql: &Sql, unloaded: bool, part: Part, pinned: bool,
         NodeSource::Assertion => node_record(st, key),
         NodeSource::Subject(idx) => subject_record(st, idx),
         NodeSource::Compile => lookup(st, key, true),
+        NodeSource::CompileOwn => {
+            // The test names its own visitor (`Arel::Visitors::PostgreSQL`): the entry reads as if every
+            // dialect had compiled that text.
+            let mut rec = lookup(st, key, true);
+            let own = rec["own"]["value"].clone();
+            let mut dialects = serde_json::Map::new();
+            for d in ["postgresql", "mysql", "sqlite"] {
+                dialects.insert(d.to_owned(), json!({ "sql": own }));
+            }
+            rec["dialects"] = Value::Object(dialects);
+            rec
+        }
     };
     // Each Rails statement with the values it bound (Active Record only: Arel
     // traces inline their literals).
     let rails: Vec<(String, Option<Vec<Value>>)> = if st.arel {
         let d = &a["dialects"][st.dialect.arel_key()];
         let Some(s) = d["sql"].as_str() else {
+            // Rails raised on this dialect. A port that was refused too sent nothing: that is the
+            // same outcome, and it is a check (perturbed, the claim is reversed and must fail).
+            if sql.statements.is_empty() && d["error"].is_string() {
+                assert!(
+                    !perturb_on(),
+                    "oracle: `{}` at {key}: perturbed, Rails raised {} and loco-orm refused too",
+                    st.id,
+                    d["error"]
+                );
+                st.tally.checks += 1;
+                return;
+            }
             let msg = format!("Rails raised {} on this dialect", d["error"]);
             return skip(st, key, &msg);
         };

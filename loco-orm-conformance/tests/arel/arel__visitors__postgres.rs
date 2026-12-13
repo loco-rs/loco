@@ -219,8 +219,9 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
     let q = User::query()
         .group_by(cube((User::name, User::bool_)))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -233,8 +234,9 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
     let q = User::query()
         .group_by(cube((User::name, User::bool_)))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -250,8 +252,9 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_p
             together((User::bool_, User::created_at)),
         )))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -264,8 +267,9 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
     let q = User::query()
         .group_by(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -278,8 +282,9 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
     let q = User::query()
         .group_by(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -295,8 +300,9 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_gen
             together((User::bool_, User::created_at)),
         )))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -309,8 +315,9 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
     let q = User::query()
         .group_by(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -323,8 +330,9 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
     let q = User::query()
         .group_by(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -340,8 +348,9 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate
             together((User::bool_, User::created_at)),
         )))
         .select(count_of(User::id));
-    let _cx = Cx::arel().await;
-    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
+    let cx = Cx::arel().await;
+    let sql = Sql::try_of(&q, cx.db().dialect());
     check_sql("L15", &sql);
 }
 
@@ -384,24 +393,28 @@ async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries() 
 #[tokio::test]
 async fn arel__visitors__postgres__test_encloses_lateral_queries_in_parens() {
     let cx = Cx::arel().await;
-    let sub = User::filter(name_matches("foo%")).select(User::id);
+    let sub = User::filter(User::name.ilike("foo%")).select(User::id);
     let q = User::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
         .select(User::id);
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L15", &sql);
+    // The test builds its own PostgreSQL visitor (no server needed): the statement is rendered for PostgreSQL on
+    // every run and read at that visitor's recorded text.
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql_own("L15", &sql);
 }
 
 /// `Nodes::Lateral.new(subquery.as("bar"))`: `LATERAL (..) bar`.
 #[tokio::test]
 async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
     let cx = Cx::arel().await;
-    let sub = User::filter(name_matches("foo%")).select(User::id);
+    let sub = User::filter(User::name.ilike("foo%")).select(User::id);
     let q = User::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
         .select(User::id);
-    let (_rows, sql) = capture(q.all(cx.db())).await;
-    check_sql("L15", &sql);
+    // The test builds its own PostgreSQL visitor (no server needed): the statement is rendered for PostgreSQL on
+    // every run and read at that visitor's recorded text.
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    check_sql_own("L15", &sql);
 }
 
 #[tokio::test]

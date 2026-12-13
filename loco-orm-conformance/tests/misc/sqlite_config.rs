@@ -6,6 +6,7 @@
 //! written) and the `NullPool` / `Encoding` object identities.
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Error};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -99,7 +100,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_connect_with_url() {
     let _cx = Cx::new(&[]).await;
     let d = scratch("url");
     let db = Db::connect(&url(&d.join("db.sqlite3"))).await;
-    check("L59", &db.is_ok());
+    check_held("L59", &["assert"], db.is_ok());
 }
 
 #[tokio::test]
@@ -108,7 +109,11 @@ async fn adapters__sqlite3__sqlite3_adapter__test_connect_memory_with_url() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check("L70", &Db::connect("sqlite::memory:").await.is_ok());
+    check_held(
+        "L70",
+        &["assert"],
+        Db::connect("sqlite::memory:").await.is_ok(),
+    );
 }
 
 #[tokio::test]
@@ -134,9 +139,10 @@ async fn adapters__sqlite3__sqlite3_adapter__test_nil_timeout() {
     }
     let _cx = Cx::new(&[]).await;
     let db = file_db("nilto", |o| o.lock_timeout(None)).await;
-    check(
+    check_held(
         "L154",
-        &raw::query::<(i64,)>("SELECT 1").one(&db).await.is_ok(),
+        &["assert"],
+        raw::query::<(i64,)>("SELECT 1").one(&db).await.is_ok(),
     );
 }
 
@@ -147,9 +153,10 @@ async fn adapters__sqlite3__sqlite3_adapter__test_connect() {
     }
     let _cx = Cx::new(&[]).await;
     let db = file_db("conn", |o| o).await;
-    check(
+    check_held(
         "L158",
-        &raw::query::<(i64,)>("SELECT 1").one(&db).await.is_ok(),
+        &["assert"],
+        raw::query::<(i64,)>("SELECT 1").one(&db).await.is_ok(),
     );
 }
 
@@ -295,7 +302,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_type_cast_should_not_mutate_en
     let _cx = Cx::new(&[]).await;
     let db = Db::connect("sqlite::memory:").await.unwrap();
     let (enc,): (String,) = raw::query("PRAGMA encoding").one(&db).await.unwrap();
-    check("L491", &enc);
+    // `assert_equal Encoding::UTF_8, ..`: Rails records the `Encoding` objects as opaque.
+    check_held("L491", &["assert_equal"], enc == "UTF-8");
 }
 
 /// A file database with one table, then reopened with `read_only`.

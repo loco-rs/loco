@@ -2,7 +2,7 @@
 //! reconnects, prepared-statement switches). The statements are raw SQL on the fixture schema's `subscribers`, `posts`
 //! and `events`.
 use loco_orm::raw::{self, Cast};
-use loco_orm_conformance::oracle::{check_completes, check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_completes, check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -744,7 +744,7 @@ async fn adapter__test_execute_is_retryable() {
         .await
         .unwrap();
     // `assert_not_equal initial_connection_id, connection_id_from_server`: Rails records the new id; a process id is volatile.
-    check("L908", &(retried != initial));
+    check_held("L908", &["refute_equal"], retried != initial);
 }
 
 #[tokio::test]

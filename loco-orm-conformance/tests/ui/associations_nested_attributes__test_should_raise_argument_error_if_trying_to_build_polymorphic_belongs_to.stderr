@@ -10,11 +10,11 @@ error[E0277]: the trait bound `loco_orm_conformance::ar::assoc::xo::treasure::lo
             birds_all_blank
             birds_limited
             birds_with_add
+            birds_with_add_load
             chapters
             interests_rejected
-            loco_orm_conformance::ar::assoc::a5::eye::iris
-            loco_orm_conformance::ar::assoc::a5::nested_part::ship
-            loco_orm_conformance::ar::assoc::a5::nested_part::trinkets
+            kid
+            kids
           and $N others
 note: required by a bound in `loco_orm::write::nested::<impl loco_orm_conformance::prelude::Graph<M, K>>::nested`
  --> $WORKSPACE/loco-orm/src/write/nested.rs

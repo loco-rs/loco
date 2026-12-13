@@ -1,8 +1,8 @@
 //! `type/adapter_specific_registry_test.rb` (unit XE, D2400): `AdapterSpecificRegistry` is
 //! `types::registry::TypeRegistry`. The registered "type" is a JSON value standing for what the Ruby
 //! class builds (`String` is `""`, `Array` is `[]`, `Hash` is `{}`); a decoration is `{"decoration": inner}`.
-//! Rails records a compared Struct as opaque, so those assertions are skip-only against the trace and
-//! are checked by comparing the values.
+//! A compared Struct or `TYPE` double is recorded by its state (D3694); `rails_object` writes the value the lookup
+//! observed in that shape.
 use loco_orm::types::registry::{Options, TypeRegistry};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -18,21 +18,11 @@ fn a() -> impl Fn(&[String]) -> Value + Send + Sync + 'static {
     |_| json!([])
 }
 
-fn same(left: &Value, right: &Value) -> bool {
-    left == right
-}
-
 fn message(e: &loco_orm::Error) -> String {
     match e {
         loco_orm::Error::Configuration(m) => m.clone(),
         other => other.to_string(),
     }
-}
-
-/// Rails records the compared structs as opaque: the port compares the values and the oracle checks that Rails
-/// asserted equality too.
-fn held(key: &str, ok: bool) {
-    check_held(key, &["assert_equal"], ok);
 }
 
 #[tokio::test]
@@ -129,8 +119,30 @@ async fn type__adapter_specific_registry__test_a_reasonable_error_is_given_when_
     check("L75", &out.as_ref().err().map(message));
 }
 
-fn typed(args: &[&str]) -> Value {
-    json!({ "args": args })
+/// What the recorder writes for the `TYPE` double (D3694): its `@args`, the way Ruby holds them (`:sym` for a bare
+/// argument, `{keyword: :sym}` / `{keyword: true}` for a keyword one); and a `Struct.new(:value)` decoration
+/// (`anonymous#1`) around it.
+fn rails_object(observed: &Value) -> Value {
+    if let Some(inner) = observed.get("decoration") {
+        return json!({ "__struct": "anonymous#1", "members": { "value": rails_object(inner) } });
+    }
+    let args: Vec<&str> = observed[0]["args"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let ivar = match args.as_slice() {
+        [] => Value::Null,
+        [one] => match one.split_once('=') {
+            Some((key, "true")) => json!({ format!(":{key}"): true }),
+            Some((key, word)) => json!({ format!(":{key}"): { "__sym": word } }),
+            None => json!({ "__sym": one }),
+        },
+        _ => Value::Null,
+    };
+    json!({
+        "__object": "ActiveRecord::AdapterSpecificRegistryTest::TYPE",
+        "ivars": { "@args": ivar },
+    })
 }
 
 fn make_type() -> impl Fn(&[String]) -> Value + Send + Sync + 'static {
@@ -142,27 +154,23 @@ async fn type__adapter_specific_registry__test_construct_args_are_passed_to_the_
     let _cx = Cx::new(&[]).await;
     let mut r = registry();
     r.register("foo", Options::default(), make_type());
-    let none: Vec<String> = Vec::new();
-    held("L82", same(
-            &r.lookup("foo", &[], None).unwrap(),
-            &json!([{ "args": none }]),
-        ),
+    check("L82", &rails_object(&r.lookup("foo", &[], None).unwrap()));
+    check(
+        "L83",
+        &rails_object(&r.lookup("foo", &["ordered_arg".into()], None).unwrap()),
     );
-    held("L83", same(
-            &r.lookup("foo", &["ordered_arg".into()], None).unwrap(),
-            &json!([typed(&["ordered_arg"])]),
-        ),
-    );
-    held("L84", same(
+    check(
+        "L84",
+        &rails_object(
             &r.lookup_kw("foo", &[], &[("keyword", "arg")], None)
                 .unwrap(),
-            &json!([typed(&["keyword=arg"])]),
         ),
     );
-    held("L85", same(
+    check(
+        "L85",
+        &rails_object(
             &r.lookup_kw("foo", &[], &[("keyword", "arg")], Some("postgresql"))
                 .unwrap(),
-            &json!([typed(&["keyword=arg"])]),
         ),
     );
 }
@@ -174,6 +182,20 @@ fn other_decoration(inner: Value) -> Value {
     json!({ "other_decoration": inner })
 }
 
+/// The recorded form of a decoration: `Struct.new(:value)` instances, `anonymous#1` for the first the test
+/// compares (`decoration`) and `anonymous#2` for the second (`other_decoration`), nested as they wrap (D3694).
+fn recorded_decoration(observed: &Value) -> Value {
+    for (key, label) in [("decoration", 1), ("other_decoration", 2)] {
+        if let Some(inner) = observed.get(key) {
+            return json!({
+                "__struct": format!("anonymous#{label}"),
+                "members": { "value": recorded_decoration(inner) },
+            });
+        }
+    }
+    observed.clone()
+}
+
 #[tokio::test]
 async fn type__adapter_specific_registry__test_registering_a_modifier() {
     let _cx = Cx::new(&[]).await;
@@ -183,17 +205,11 @@ async fn type__adapter_specific_registry__test_registering_a_modifier() {
     r.add_modifier(&[("array", "true")], Options::default(), decoration);
     check(
         "L95",
-        &same(
-            &r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap(),
-            &decoration(json!("")),
-        ),
+        &recorded_decoration(&r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap()),
     );
     check(
         "L96",
-        &same(
-            &r.lookup_kw("bar", &[], &[("array", "true")], None).unwrap(),
-            &decoration(json!({})),
-        ),
+        &recorded_decoration(&r.lookup_kw("bar", &[], &[("array", "true")], None).unwrap()),
     );
     check("L97", &r.lookup("foo", &[], None).unwrap());
 }
@@ -208,24 +224,17 @@ async fn type__adapter_specific_registry__test_registering_multiple_modifiers() 
     check("L108", &r.lookup("foo", &[], None).unwrap());
     check(
         "L109",
-        &same(
-            &r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap(),
-            &decoration(json!("")),
-        ),
+        &recorded_decoration(&r.lookup_kw("foo", &[], &[("array", "true")], None).unwrap()),
     );
     check(
         "L110",
-        &same(
-            &r.lookup_kw("foo", &[], &[("range", "true")], None).unwrap(),
-            &other_decoration(json!("")),
-        ),
+        &recorded_decoration(&r.lookup_kw("foo", &[], &[("range", "true")], None).unwrap()),
     );
     check(
         "L111",
-        &same(
+        &recorded_decoration(
             &r.lookup_kw("foo", &[], &[("array", "true"), ("range", "true")], None)
                 .unwrap(),
-            &decoration(other_decoration(json!(""))),
         ),
     );
 }
@@ -240,7 +249,9 @@ async fn type__adapter_specific_registry__test_registering_adapter_specific_modi
         Options::default().adapter("postgresql"),
         decoration,
     );
-    held("L123", same(
+    check(
+        "L123",
+        &rails_object(
             &r.lookup_kw(
                 "foo",
                 &[],
@@ -248,13 +259,13 @@ async fn type__adapter_specific_registry__test_registering_adapter_specific_modi
                 Some("postgresql"),
             )
             .unwrap(),
-            &decoration(json!([typed(&["keyword=arg"])])),
         ),
     );
-    held("L127", same(
+    check(
+        "L127",
+        &rails_object(
             &r.lookup_kw("foo", &[], &[("array", "true")], Some("sqlite3"))
                 .unwrap(),
-            &json!([typed(&["array=true"])]),
         ),
     );
 }

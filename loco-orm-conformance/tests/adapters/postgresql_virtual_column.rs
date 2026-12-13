@@ -1,14 +1,14 @@
 //! `adapters/postgresql/virtual_column_test.rb` (`generated-columns`): a generated column is
 //! read, never written, reflects as virtual, can be added by `change_table`, and does not make
 //! a regular column of another table skip inserts. The rows for PostgreSQL 18's
-//! `stored: false` columns are defined only when the server is 18 or later; the recording was
-//! made on 16 and has no trace for them.
+//! `stored: false` columns are defined only when the server is 18 or later: they were recorded on
+//! PostgreSQL 18 (D3770) and run on that server (`Mig::pg18`, `ORM_PG18_URL`, D3771).
 use loco_orm::migrate::Schema;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::{DbColumn, Reflect};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_holds, rails_skipped};
+use loco_orm_conformance::oracle::{check_holds, check_passes, pg18_missing, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 #[model(table = "virtual_columns")]
@@ -28,6 +28,12 @@ pub struct RegularColumn {
 
 /// `setup` (the PostgreSQL 16 shape: every virtual column is stored).
 fn create(s: &mut Schema) {
+    create_shape(s, false);
+}
+
+/// `setup`; on PostgreSQL 18 (`pg18`) it adds `column3` (`stored: false`) and `column4` (no
+/// `stored:`), both `VIRTUAL`.
+fn create_shape(s: &mut Schema, pg18: bool) {
     s.create_table("virtual_columns", |t| {
         t.id();
         t.string("name").null();
@@ -38,6 +44,10 @@ fn create(s: &mut Schema) {
             .generated("OCTET_LENGTH(name)");
         t.integer("column1").null();
         t.integer("column2").null().generated("column1 + 1");
+        if pg18 {
+            t.integer("column3").null().virtual_as("column1 + 2");
+            t.integer("column4").null().virtual_as("column1 + 3");
+        }
     });
 }
 
@@ -52,6 +62,39 @@ async fn setup() -> Mig {
         .await
         .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
     m
+}
+
+/// `setup` on the PostgreSQL 18 server.
+async fn setup_pg18() -> Mig {
+    let mut m = Mig::pg18().await;
+    m.apply(|s| create_shape(s, true))
+        .await
+        .unwrap_or_else(|e| panic!("setup: {e}"));
+    VirtualColumn::new()
+        .name(Some("Rails".to_owned()))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("VirtualColumn.create: {e}"));
+    m
+}
+
+/// `change_table :virtual_columns { t.virtual name, type: :string, as: sql[, stored: false] }`,
+/// then Rails' three assertions: the column is virtual, not stored, and reads `expected`.
+async fn change_table_virtual(name: &'static str, sql: &'static str, keys: [&str; 3]) {
+    let mut m = setup_pg18().await;
+    m.apply(move |s| {
+        s.change_table("virtual_columns", |t| {
+            t.string(name).null().virtual_as(sql);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    let col = column(&m, "virtual_columns", name).await;
+    // `assert_predicate column, :virtual?`
+    check(keys[0], &col.generated.is_some());
+    // `assert_not_predicate column, :virtual_stored?`: PostgreSQL's `attgenerated` is `v`.
+    check_passes(keys[1], col.generated_virtual);
+    check(keys[2], &take(&m, name).await);
 }
 
 async fn column(m: &Mig, table: &str, name: &str) -> DbColumn {
@@ -217,4 +260,21 @@ async fn adapters__postgresql__virtual_column__test_build_fixture_sql() {
         .unwrap();
     fixtures.load(m.db()).await.unwrap();
     check("L122", &(fixtures.labels::<VirtualColumn>().len() as i64));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_change_table_as_stored_false() {
+    if rails_skipped() || pg18_missing() {
+        return;
+    }
+    change_table_virtual("reversed_name", "REVERSE(name)", ["L77", "L78", "L79"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__virtual_column__test_change_table_without_stored_option() {
+    if rails_skipped() || pg18_missing() {
+        return;
+    }
+    // No `stored:` option: on PostgreSQL 18 Rails writes `VIRTUAL`, as `stored: false` does.
+    change_table_virtual("ascii_name", "ASCII(name)", ["L88", "L89", "L90"]).await;
 }

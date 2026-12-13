@@ -1,0 +1,647 @@
+//! `adapters/postgresql/geometric_test.rb`: the `point` column (and its legacy array reading), `lseg` / `box` /
+//! `path` / `polygon` / `circle`, `line`, and the `create_table` column kinds. PostgreSQL only.
+use loco_orm::pg::PathOps;
+use loco_orm::pg::{Box2D, Circle, LSeg, Line, Path, Point, Polygon};
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::reflect::DbColumn;
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
+use loco_orm_conformance::prelude::*;
+use serde_json::json;
+
+async fn run(cx: &Cx, sql: &str) {
+    raw::execute(sql)
+        .run(cx.db())
+        .await
+        .unwrap_or_else(|e| panic!("{sql}: {e}"));
+}
+
+/// `dump_table_schema table`.
+async fn dump_table(cx: &Cx, table: &str) -> String {
+    cx.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[table]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+/// The column's kind as the symbol Rails' `column.type` is.
+fn kind_of(column: &DbColumn) -> Sym {
+    use loco_orm::migrate::reflect::PgKind;
+    Sym::new(match column.pg_kind() {
+        Some(PgKind::Point) => "point",
+        Some(PgKind::Line) => "line",
+        Some(PgKind::LSeg) => "lseg",
+        Some(PgKind::Box) => "box",
+        Some(PgKind::Path) => "path",
+        Some(PgKind::Polygon) => "polygon",
+        Some(PgKind::Circle) => "circle",
+        _ => "other",
+    })
+}
+
+// ----- PostgresqlPointTest ----------------------------------------------------------------
+
+#[model(table = "postgresql_points")]
+pub struct PgPoint {
+    pub id: Id<PgPoint>,
+    pub x: Option<Point>,
+    pub y: Option<Point>,
+    pub z: Option<Point>,
+    pub array_of_points: Option<Vec<Point>>,
+    pub legacy_x: Option<Point>,
+    pub legacy_y: Option<Point>,
+    pub legacy_z: Option<Point>,
+}
+
+/// The test's `setup`: the table with its point columns and defaults.
+async fn points() -> Cx {
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE postgresql_points (id bigserial PRIMARY KEY, x point, y point DEFAULT '(12.2,13.3)', \
+         z point DEFAULT '(14.4,15.5)', array_of_points point[], legacy_x point, \
+         legacy_y point DEFAULT '(12.2,13.3)', legacy_z point DEFAULT '(14.4,15.5)')",
+    )
+    .await;
+    cx
+}
+
+fn pair(point: Option<Point>) -> Vec<f64> {
+    point.map_or_else(Vec::new, |p| vec![p.x, p.y])
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_column() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let column = cx
+        .db()
+        .schema()
+        .column("postgresql_points", "x")
+        .await
+        .unwrap()
+        .unwrap();
+    check("L40", &kind_of(&column));
+    check("L41", &column.sql_type);
+    check_held("L42", &["refute_predicate"], !column.array);
+    check_held("L45", &["refute_predicate"], column.sql_type != "bytea");
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_default() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    // `column_defaults` and `PostgresqlPoint.new` both carry what a row takes when the column is left out.
+    run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
+    let row = PgPoint::query().one(cx.db()).await.unwrap();
+    for line in ["L49", "L50"] {
+        check_held(
+            line,
+            &["assert_equal"],
+            row.y == Some(Point::new(12.2, 13.3)),
+        );
+    }
+    for line in ["L52", "L53"] {
+        check_held(
+            line,
+            &["assert_equal"],
+            row.z == Some(Point::new(14.4, 15.5)),
+        );
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_schema_dumping() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let out = dump_table(&cx, "postgresql_points").await;
+    check_match("L58", &out, r#"t\.point\("x"\)"#);
+    check_match(
+        "L59",
+        &out,
+        r#"t\.point\("y"\)[^\n]*default_sql\("'\(12\.2,13\.3\)'"\)"#,
+    );
+    check_match(
+        "L60",
+        &out,
+        r#"t\.point\("z"\)[^\n]*default_sql\("'\(14\.4,15\.5\)'"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_roundtrip() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let db = cx.db();
+    PgPoint::new()
+        .x(Point::cast(&json!([10, 25.2])).unwrap().unwrap())
+        .create(db)
+        .await
+        .unwrap();
+    let record = PgPoint::query().one(db).await.unwrap();
+    check_held(
+        "L66",
+        &["assert_equal"],
+        record.x == Some(Point::new(10.0, 25.2)),
+    );
+    let saved = record.change().x(Point::new(1.1, 2.2)).update(db).await;
+    check_held("L70", &["assert"], saved.is_ok());
+    let again = PgPoint::find(saved.unwrap().id, db).await.unwrap();
+    check_held(
+        "L71",
+        &["assert_equal"],
+        again.x == Some(Point::new(1.1, 2.2)),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_mutation() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let db = cx.db();
+    let p = PgPoint::new()
+        .x(Point::new(10.0, 20.0))
+        .create(db)
+        .await
+        .unwrap();
+    // `p.x.y = 25; p.save!; p.reload`
+    let moved = Point {
+        y: 25.0,
+        ..p.x.unwrap_or_default()
+    };
+    let p = p.change().x(moved).update(db).await.unwrap();
+    let p = PgPoint::find(p.id, db).await.unwrap();
+    check_held(
+        "L81",
+        &["assert_equal"],
+        p.x == Some(Point::new(10.0, 25.0)),
+    );
+    check_held(
+        "L82",
+        &["refute_predicate"],
+        !p.clone().change().is_changed(),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_array_assignment() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = points().await;
+    let p = Point::cast(&json!([1, 2])).unwrap();
+    check_held("L88", &["assert_equal"], p == Some(Point::new(1.0, 2.0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_hash_assignment() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = points().await;
+    let x = Point::cast(&json!({"x": 1, "y": 2})).unwrap();
+    let y = Point::cast(&json!({"x": 3, "y": 4})).unwrap();
+    check_held("L94", &["assert_equal"], x == Some(Point::new(1.0, 2.0)));
+    check_held("L95", &["assert_equal"], y == Some(Point::new(3.0, 4.0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_string_assignment() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = points().await;
+    let p = Point::cast(&json!("(1, 2)")).unwrap();
+    check_held("L101", &["assert_equal"], p == Some(Point::new(1.0, 2.0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_empty_string_assignment() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = points().await;
+    check(
+        "L106",
+        &Point::cast(&json!("")).unwrap().map(|p| (p.x, p.y)),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_array_of_points_round_trip() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let db = cx.db();
+    let expected = vec![
+        Point::new(1.0, 2.0),
+        Point::new(2.0, 3.0),
+        Point::new(3.0, 4.0),
+    ];
+    let p = PgPoint::new()
+        .array_of_points(expected.clone())
+        .create(db)
+        .await
+        .unwrap();
+    check_held(
+        "L117",
+        &["assert_equal"],
+        p.array_of_points.as_ref() == Some(&expected),
+    );
+    let p = PgPoint::find(p.id, db).await.unwrap();
+    check_held(
+        "L120",
+        &["assert_equal"],
+        p.array_of_points.as_ref() == Some(&expected),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_legacy_column() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let column = cx
+        .db()
+        .schema()
+        .column("postgresql_points", "legacy_x")
+        .await
+        .unwrap()
+        .unwrap();
+    check("L125", &kind_of(&column));
+    check("L126", &column.sql_type);
+    check_held("L127", &["refute_predicate"], !column.array);
+    check_held("L130", &["refute_predicate"], column.sql_type != "bytea");
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_legacy_default() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
+    let row = PgPoint::query().one(cx.db()).await.unwrap();
+    // The legacy type reads a point as `[x, y]`.
+    for line in ["L134", "L135"] {
+        check(line, &pair(row.legacy_y));
+    }
+    for line in ["L137", "L138"] {
+        check(line, &pair(row.legacy_z));
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_legacy_schema_dumping() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let out = dump_table(&cx, "postgresql_points").await;
+    check_match("L143", &out, r#"t\.point\("legacy_x"\)"#);
+    check_match(
+        "L144",
+        &out,
+        r#"t\.point\("legacy_y"\)[^\n]*default_sql\("'\(12\.2,13\.3\)'"\)"#,
+    );
+    check_match(
+        "L145",
+        &out,
+        r#"t\.point\("legacy_z"\)[^\n]*default_sql\("'\(14\.4,15\.5\)'"\)"#,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_legacy_roundtrip() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let db = cx.db();
+    PgPoint::new()
+        .legacy_x(Point::cast(&json!([10, 25.2])).unwrap().unwrap())
+        .create(db)
+        .await
+        .unwrap();
+    let record = PgPoint::query().one(db).await.unwrap();
+    check("L151", &pair(record.legacy_x));
+    let saved = record
+        .change()
+        .legacy_x(Point::cast(&json!([1.1, 2.2])).unwrap().unwrap())
+        .update(db)
+        .await;
+    check_held("L155", &["assert"], saved.is_ok());
+    let again = PgPoint::find(saved.unwrap().id, db).await.unwrap();
+    check("L156", &pair(again.legacy_x));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_legacy_mutation() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = points().await;
+    let db = cx.db();
+    let p = PgPoint::new()
+        .legacy_x(Point::new(10.0, 20.0))
+        .create(db)
+        .await
+        .unwrap();
+    // `p.legacy_x[1] = 25; p.save!; p.reload`
+    let moved = Point {
+        y: 25.0,
+        ..p.legacy_x.unwrap_or_default()
+    };
+    let p = p.change().legacy_x(moved).update(db).await.unwrap();
+    let p = PgPoint::find(p.id, db).await.unwrap();
+    check("L166", &pair(p.legacy_x));
+    check_held(
+        "L167",
+        &["refute_predicate"],
+        !p.clone().change().is_changed(),
+    );
+}
+
+// ----- PostgresqlGeometricTest -----------------------------------------------------------------
+
+#[model(table = "postgresql_geometrics")]
+pub struct PgGeometric {
+    pub id: Id<PgGeometric>,
+    pub a_line_segment: Option<LSeg>,
+    pub a_box: Option<Box2D>,
+    pub a_path: Option<Path>,
+    pub a_polygon: Option<Polygon>,
+    pub a_circle: Option<Circle>,
+}
+
+async fn geometrics() -> Cx {
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE postgresql_geometrics (id bigserial PRIMARY KEY, a_line_segment lseg, a_box box, \
+         a_path path, a_polygon polygon, a_circle circle)",
+    )
+    .await;
+    cx
+}
+
+/// Assign the five geometric values from their text forms, save, and read the row back.
+async fn geometric_row(
+    cx: &Cx,
+    segment: &str,
+    boxed: &str,
+    path: &str,
+    polygon: &str,
+    circle: &str,
+) -> PgGeometric {
+    let db = cx.db();
+    let g = PgGeometric::new()
+        .a_line_segment(segment.parse::<LSeg>().unwrap())
+        .a_box(boxed.parse::<Box2D>().unwrap())
+        .a_path(path.parse::<Path>().unwrap())
+        .a_polygon(polygon.parse::<Polygon>().unwrap())
+        .a_circle(circle.parse::<Circle>().unwrap())
+        .create(db)
+        .await
+        .unwrap();
+    PgGeometric::find(g.id, db).await.unwrap()
+}
+
+fn shown<T: std::fmt::Display>(value: &Option<T>) -> Option<String> {
+    value.as_ref().map(ToString::to_string)
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_geometric_types() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = geometrics().await;
+    let h = geometric_row(
+        &cx,
+        "(2.0, 3), (5.5, 7.0)",
+        "2.0, 3, 5.5, 7.0",
+        "[(2.0, 3), (5.5, 7.0), (8.5, 11.0)]",
+        "((2.0, 3), (5.5, 7.0), (8.5, 11.0))",
+        "<(5.3, 10.4), 2>",
+    )
+    .await;
+    check("L204", &shown(&h.a_line_segment));
+    // reordered to store the upper right corner then the bottom left one
+    check("L205", &shown(&h.a_box));
+    check("L206", &shown(&h.a_path));
+    check("L207", &shown(&h.a_polygon));
+    check("L208", &shown(&h.a_circle));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_alternative_format() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = geometrics().await;
+    let h = geometric_row(
+        &cx,
+        "((2.0, 3), (5.5, 7.0))",
+        "(2.0, 3), (5.5, 7.0)",
+        "((2.0, 3), (5.5, 7.0), (8.5, 11.0))",
+        "2.0, 3, 5.5, 7.0, 8.5, 11.0",
+        "((5.3, 10.4), 2)",
+    )
+    .await;
+    check("L223", &shown(&h.a_line_segment));
+    check("L224", &shown(&h.a_box));
+    check("L225", &shown(&h.a_path));
+    check("L226", &shown(&h.a_polygon));
+    check("L227", &shown(&h.a_circle));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_geometric_function() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = geometrics().await;
+    let db = cx.db();
+    // `[ ]` is an open path, `( )` a closed one.
+    for text in [
+        "[(2.0, 3), (5.5, 7.0), (8.5, 11.0)]",
+        "((2.0, 3), (5.5, 7.0), (8.5, 11.0))",
+    ] {
+        PgGeometric::new()
+            .a_path(text.parse::<Path>().unwrap())
+            .create(db)
+            .await
+            .unwrap();
+    }
+    // `SELECT isopen(a_path) ... ORDER BY id`, then `isclosed`: each row's answer from the function over the row.
+    let all = PgGeometric::query()
+        .order_by(PgGeometric::id)
+        .all(db)
+        .await
+        .unwrap();
+    let open_ids: Vec<i64> = PgGeometric::filter(PgGeometric::a_path.is_open())
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect();
+    let closed_ids: Vec<i64> = PgGeometric::filter(PgGeometric::a_path.is_closed())
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.id.get())
+        .collect();
+    let open: Vec<bool> = all.iter().map(|r| open_ids.contains(r.id.get())).collect();
+    let closed: Vec<bool> = all
+        .iter()
+        .map(|r| closed_ids.contains(r.id.get()))
+        .collect();
+    check("L235", &open);
+    check("L238", &closed);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_schema_dumping_2() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = geometrics().await;
+    let out = dump_table(&cx, "postgresql_geometrics").await;
+    check_match("L243", &out, r#"t\.lseg\("a_line_segment"\)"#);
+    check_match("L244", &out, r#"t\.box_\("a_box"\)"#);
+    check_match("L245", &out, r#"t\.path\("a_path"\)"#);
+    check_match("L246", &out, r#"t\.polygon\("a_polygon"\)"#);
+    check_match("L247", &out, r#"t\.circle\("a_circle"\)"#);
+}
+
+// ----- PostgreSQLGeometricLineTest ---------------------------------------------------------------
+
+#[model(table = "postgresql_lines")]
+pub struct PgLine {
+    pub id: Id<PgLine>,
+    pub a_line: Option<Line>,
+}
+
+async fn lines() -> Cx {
+    let cx = Cx::isolated(&[]).await;
+    run(
+        &cx,
+        "CREATE TABLE postgresql_lines (id bigserial PRIMARY KEY, a_line line)",
+    )
+    .await;
+    cx
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_geometric_line_type() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = lines().await;
+    let g = PgLine::new()
+        .a_line("{2.0, 3, 5.5}".parse::<Line>().unwrap())
+        .create(cx.db())
+        .await
+        .unwrap();
+    let h = PgLine::find(g.id, cx.db()).await.unwrap();
+    check("L279", &shown(&h.a_line));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_alternative_format_line_type() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = lines().await;
+    let g = PgLine::new()
+        .a_line("(2.0, 3), (4.0, 6.0)".parse::<Line>().unwrap())
+        .create(cx.db())
+        .await
+        .unwrap();
+    let h = PgLine::find(g.id, cx.db()).await.unwrap();
+    check("L289", &shown(&h.a_line));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__geometric__test_schema_dumping_for_line_type() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = lines().await;
+    let out = dump_table(&cx, "postgresql_lines").await;
+    check_match("L294", &out, r#"t\.line\("a_line"\)"#);
+}
+
+// ----- PostgreSQLGeometricTypesTest ---------------------------------------------------------------
+
+/// `connection.create_table(:testings) { |t| t.<kind> :foo_<kind> }`, then `column_exists?` and the column's type.
+async fn creating_column(kind: &'static str) {
+    let cx = Cx::isolated(&[]).await;
+    let name = format!("foo_{kind}");
+    run(
+        &cx,
+        &format!("CREATE TABLE testings (id bigserial PRIMARY KEY, {name} {kind})"),
+    )
+    .await;
+    let column = cx.db().schema().column("testings", &name).await.unwrap();
+    check_held("L372", &["assert"], column.is_some());
+    check("L377", &kind_of(&column.unwrap()));
+}
+
+macro_rules! creating_column_test {
+    ($name:ident, $kind:literal) => {
+        #[tokio::test]
+        async fn $name() {
+            if rails_skipped() {
+                return;
+            }
+            creating_column($kind).await;
+        }
+    };
+}
+
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_point_type,
+    "point"
+);
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_line_type,
+    "line"
+);
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_lseg_type,
+    "lseg"
+);
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_box_type,
+    "box"
+);
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_path_type,
+    "path"
+);
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_polygon_type,
+    "polygon"
+);
+creating_column_test!(
+    adapters__postgresql__geometric__test_creating_column_with_circle_type,
+    "circle"
+);

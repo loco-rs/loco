@@ -67,6 +67,26 @@ impl Sql {
         }
     }
 
+    /// [`Sql::of`], but a dialect that has no spelling for the query (`Unsupported`) gives no statement at all, as a
+    /// query that was refused before anything was sent.
+    ///
+    /// # Panics
+    /// When the query fails to render for another reason.
+    #[must_use]
+    pub fn try_of(query: &impl Renders, dialect: loco_orm::Dialect) -> Self {
+        match query.render(dialect) {
+            Ok((text, binds)) => Self {
+                statements: vec![text],
+                binds: vec![binds],
+            },
+            Err(loco_orm::Error::Unsupported { .. }) => Self {
+                statements: Vec::new(),
+                binds: Vec::new(),
+            },
+            Err(e) => panic!("oracle: cannot render the query: {e}"),
+        }
+    }
+
     /// The binds of statement `i`; empty when it had none.
     #[must_use]
     pub fn binds_of(&self, i: usize) -> &[Value] {
@@ -98,8 +118,8 @@ impl Renders for loco_orm::raw::RawInsertValues {
 }
 
 impl Renders for loco_orm::raw::RawUpdate {
-    fn render(&self, _dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
-        Ok((self.to_sql(), Vec::new()))
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        Ok((self.try_to_sql(dialect)?, Vec::new()))
     }
 }
 
@@ -1618,6 +1638,22 @@ fn drop_exists_lists(toks: &[Tok]) -> (Vec<Tok>, Vec<Vec<Tok>>) {
 /// its trailing `AS col` and the outer `col` are both renamed to one fixed name.
 /// `None` when the text is not that shape.
 fn normal_derived_count(toks: &[Tok]) -> Option<Vec<Tok>> {
+    // `SELECT /*+ hint */ COUNT(..) FROM (..)`: Rails and loco-orm both put the optimizer hints
+    // on the counting select (D3771). The comment is carried over as it stands, so it still
+    // compares token by token.
+    if toks.len() > 4
+        && word(&toks[0], "SELECT")
+        && op(&toks[1], "/")
+        && op(&toks[2], "*")
+        && op(&toks[3], "+")
+    {
+        let close = (4..toks.len() - 1).find(|&i| op(&toks[i], "*") && op(&toks[i + 1], "/"))?;
+        let mut bare = vec![toks[0].clone()];
+        bare.extend_from_slice(&toks[close + 2..]);
+        let mut out = normal_derived_count(&bare)?;
+        out.splice(1..1, toks[1..close + 2].iter().cloned());
+        return Some(out);
+    }
     let matching = |open: usize| {
         let mut depth = 0usize;
         (open..toks.len()).find(|&i| {

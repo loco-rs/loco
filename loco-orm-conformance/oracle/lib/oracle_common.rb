@@ -153,11 +153,33 @@ module Oracle
         { "__errors" => ser(v.to_hash, depth + 1) }
       elsif defined?(IPAddr) && v.is_a?(IPAddr)
         { "__ipaddr" => v.to_s }
+      elsif defined?(ActiveModel::Type::Value) && v.is_a?(ActiveModel::Type::Value)
+        # D3694: a type object is compared by its class (the registries hand out the registered one).
+        { "__type" => v.class.name }
+      elsif v.is_a?(Struct)
+        { "__struct" => object_label(v.class), "members" => ser(v.to_h.transform_keys(&:to_s), depth + 1) }
+      elsif !v.instance_variables.empty? && ![BasicObject, Kernel, Object].include?(v.class.instance_method(:==).owner)
+        # D3694: an object with its own `==` (the type test doubles) is compared by its state.
+        { "__object" => object_label(v.class),
+          "ivars" => v.instance_variables.to_h { |i| [i.to_s, ser(v.instance_variable_get(i), depth + 1)] } }
       else
         { "__opaque" => v.class.name }
       end
     rescue StandardError => e
       { "__opaque" => v.class.name, "serialize_error" => e.class.name }
+    end
+
+    # A class's name, or `anonymous#N` for a class without one (N counts the anonymous classes of the running
+    # test in the order they are first serialised; `Struct.new(:args)` in a test body has no name).
+    def object_label(klass)
+      return klass.name if klass.name
+
+      @anon_labels ||= {}
+      @anon_labels[klass] ||= "anonymous##{@anon_labels.size + 1}"
+    end
+
+    def reset_object_labels
+      @anon_labels = {}
     end
 
     def opaque?(v)

@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_type_cast_binary_converts_the_encoding"
 class = "PostgresqlByteaTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__bytea__test_type_cast_binary_value"

@@ -170,10 +170,13 @@ async fn adapters__sqlite3__quoting__test_type_cast_binary_encoding_without_logg
     let _cx = Cx::new(&[]).await;
     // A text bind goes to the driver as it is (no re-encoding step exists to log about).
     let hex = "188e035910fdc0e683f80ebc61a82bb6".to_owned();
-    match quoting::type_cast(Bind::Text(hex), Dialect::Sqlite) {
-        Bind::Text(text) => check("L36", &text),
-        other => panic!("not text: {other:?}"),
-    }
+    let cast = quoting::type_cast(Bind::Text(hex.clone()), Dialect::Sqlite);
+    // `assert_equal expected, @conn.type_cast(binary)`: Rails records the random hex as volatile.
+    check_held(
+        "L36",
+        &["assert_equal"],
+        matches!(&cast, Bind::Text(text) if *text == hex),
+    );
 }
 
 #[tokio::test]

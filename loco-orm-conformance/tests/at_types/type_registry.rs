@@ -1,7 +1,7 @@
 //! `type_test.rb`: `ActiveRecord::Type.register` / `lookup` (unit XN, D3302). The registered
 //! "type" is the application's own (`Struct.new(:args)` there, an enum here) behind a name that
-//! `types::registry::TypeRegistry` resolves per adapter. Rails records the compared structs as
-//! opaque, so the rows are skip-only against the trace; the lookups are checked by unwrapping.
+//! `types::registry::TypeRegistry` resolves per adapter. The compared structs are recorded by state (D3694),
+//! labelled `anonymous#N` in the order the test first compares them; `rails_struct` writes the looked-up kind so.
 use loco_orm::types::registry::{adapter_name, Options, TypeRegistry};
 use loco_orm_conformance::prelude::*;
 
@@ -11,14 +11,20 @@ enum Kind {
     Postgres(Vec<String>),
 }
 
-fn is<T: PartialEq>(left: T, right: T) -> bool {
-    left == right
-}
-
-/// Rails records the compared structs as opaque: the port compares the values and the oracle checks that Rails
-/// asserted equality too.
-fn held(key: &str, ok: bool) {
-    check_held(key, &["assert_equal"], ok);
+/// The recorded form of `Struct.new(:args).new(..)`. A kind stands for one of the test's anonymous classes;
+/// `order` lists the kinds in the order the test first compares them, which is the class's `anonymous#N`.
+fn rails_struct(order: &[&str], kind: &Kind) -> serde_json::Value {
+    let (name, args) = match kind {
+        Kind::Plain(args) => ("plain", args),
+        Kind::Postgres(args) => ("postgres", args),
+    };
+    let label = order.iter().position(|n| *n == name).map_or(0, |i| i + 1);
+    let args = match args.as_slice() {
+        [] => serde_json::Value::Null,
+        [one] => serde_json::json!({ "__sym": one }),
+        _ => serde_json::Value::Null,
+    };
+    serde_json::json!({ "__struct": format!("anonymous#{label}"), "members": { "args": args } })
 }
 
 #[tokio::test]
@@ -27,7 +33,7 @@ async fn type__test_registering_a_new_type() {
     let mut registry = TypeRegistry::new();
     registry.register("foo", Options::default(), |args| Kind::Plain(args.to_vec()));
     let found = registry.lookup("foo", &["arg".into()], None).unwrap();
-    held("L19", is(found, Kind::Plain(vec!["arg".into()])));
+    check("L19", &rails_struct(&["plain"], &found));
 }
 
 #[tokio::test]
@@ -41,9 +47,9 @@ async fn type__test_looking_up_a_type_for_a_specific_adapter() {
         Kind::Postgres(a.to_vec())
     });
     let sqlite = registry.lookup("foo", &[], Some("sqlite3")).unwrap();
-    held("L28", is(sqlite, Kind::Plain(vec![])));
+    check("L28", &rails_struct(&["plain", "postgres"], &sqlite));
     let pg = registry.lookup("foo", &[], Some("postgresql")).unwrap();
-    held("L29", is(pg, Kind::Postgres(vec![])));
+    check("L29", &rails_struct(&["plain", "postgres"], &pg));
 }
 
 #[tokio::test]
@@ -58,5 +64,5 @@ async fn type__test_lookup_defaults_to_the_current_adapter() {
         Kind::Postgres(a.to_vec())
     });
     let found = registry.lookup_for(cx.db().dialect(), "foo", &[]).unwrap();
-    held("L39", is(found, Kind::Postgres(vec![])));
+    check("L39", &rails_struct(&["postgres"], &found));
 }

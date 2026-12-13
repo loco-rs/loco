@@ -164,6 +164,7 @@ DONE in CW D1510. Ruled: wait for the dropped run's COMMIT to settle before the 
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 2026-12-12 14:20 (coordinator) RECOUNT after D3750 (the scorer had not credited compile-fail probes outside six area prefixes): 9,300 of 10,200 pass (8,604 runtime + 696 compile-fail), 696 na, 204 left = 82 PG ports never written (hstore 40, geometric 29, xml/unlogged/rename_table 12, timestamp 1) + 110 that run but check nothing + 9 deferred + 3 probes whose .stderr mismatched in verify 144. Split per unit in coord/REMAINING.md (108ab916c); units write all, compile only, reply SPRINT DONE; then one full keep-going verify. Units with rows: XA XB XD XG XH XI XJ XK XL XN XP XQ. XC XE XF idle.
 - 2026-12-12 (coordinator session_01GMTETfbX3DV4sLLRahSWXw) CORRECTION: the port is NOT done. The 06:05 entry below was wrong: verify 144's PG run of querying/associations/migrations never executed (shard.sh passed --test-threads twice; fixed 71b68e0f2). Real count over the 10,200 in-scope Rails AR+Arel tests, from verify 144 plus a harness rerun of the three binaries at 71b68e0f2 (unit V4 green, 0 failures; raw in scratchpad pg3-raw) and the targeted rechecks:
   - 9,158 pass on every database they apply to (8,604 runtime ports + 554 compile-fail probes).
   - 227 not written: 145 compile-fail probes (attributes 81, misc 30, querying 15, serialization 11, adapters 7, encryption 1) and 82 PG adapter ports (hstore 40, geometric 29, xml 4, unlogged tables 4, rename_table 4, timestamp 1).
@@ -495,3 +496,22 @@ The coordinator stopped all unit sessions at the owner's request. There are no o
 | CW | orm-unit-cw @ 34aa62404 | GREEN | none |
 | CM | orm-unit-cm @ 29d721813 | GREEN | KPI12 2-way gaps (FS ~1925, FE ~393, SC, SE); rerun full kpi12 report after D1715 (D1715 SQLite rebuild replays triggers; supersedes 1b525acf1 for b160) |
 | SR | orm-unit-sr @ f7015c447 | WIP (b160 merge) | Merged: BE eb68e4066, AR 17ebeed63, AH 46b97ba60, AG fd09ac885, BK e3196a2f2, CW 34aa62404, CM 1b525acf1, zen-cerf b02e76145. Still to merge: AR 1418bdaff, CM 29d721813 (CO skipped). Gates ok (fmt, layers, banned, oracle_lint). Not yet run on the final tree: cargo check, test --no-run, doctests, corpus, PG tests, ui on 1.98. Duplicate decision ids in DECISIONS.md to resolve: D721, D722, D789, D790, D792, D1954 |
+
+## 2026-12-12 22:50 — all applicable Rails rows pass
+
+Targeted verify at a7fbe84a1 (`--only arel,adapters`, with ORM_PG18_URL) after the merges of XP (lateral
+rows now checked on SQLite too) and pg18 (D3770/D3771): 0 fail, 0 skip-only, 0 deferred. With verify 145
+and the 703c8bcb8 re-run: 9,494 of 9,494 applicable rows pass; 706 not applicable; 10,200 total.
+The 7 PG 18 rows need ORM_PG18_URL (PG 18 + pg_hint_plan, local cluster `18 main` on port 5433); without
+it they report a skip. Every full verify must set it. Two of them (optimizer_hints `test_optimizer_hints`,
+`..._is_sanitized`) record `outcome: fail` in Rails itself (minitest 6.0.6 `assert_includes` on
+ExplainProxy); the port compares the SQL Rails sent (D3771).
+Next: a full verify to confirm no regression across all bins; quality report KPIs 20-29 list the
+performance work (prepare writes in the driver: PG insert/update 1.4-1.5x raw sqlx).
+
+## 2026-12-13 01:50 — verify 146 confirms 9,494 / 9,494
+
+See state/verify/146-green/README.md. Machine note: after the PG 18 install, pg_dump/psql/pg_restore/pg_dumpall
+in /usr/local/bin are links to the PG 16 binaries, so structure dumps match the PG 16 test server. A fresh
+container must redo this (and start cluster `18 main` on 5433) before a verify. Run verify as nohup setsid
+plus a tracked watcher: an idle session is reclaimed and the container restarts.

@@ -1056,7 +1056,17 @@ async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
         .create(&tx)
         .await
         .unwrap();
-    check("L62", &members(&topic.content));
+    // Rails recorded both operands as the opaque `MyObject`, so `check` would compare nothing: the
+    // port compares the stored struct with the one written itself.
+    check_held(
+        "L62",
+        &["assert_equal"],
+        topic.content == Some(Json(mine())),
+    );
     let topic = topic.reload(&tx).await.unwrap();
-    check("L65", &members(&topic.content));
+    check_held(
+        "L65",
+        &["assert_equal"],
+        topic.content == Some(Json(mine())),
+    );
 }

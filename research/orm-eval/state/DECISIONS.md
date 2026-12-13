@@ -55,6 +55,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2742 | XH | compile-fail probe: execute(nil) | decisions/D2742.md |
 | D2743 | XH | schema_cache encode_with sorts members row | decisions/D2743.md |
 | D2744 | XH | ConnectOptions schema_cache_path + lazily_load_schema_cache; Db::schema_cache_loaded/version; lazy load row | decisions/D2744.md |
+| D2745 | XH | Hstore::from_text; 40 hstore_test rows | decisions/D2745.md |
 | D3615 | XQ | `read_as`: an expression read into a partial row as a model attribute (Rails `select("1 AS x")`); core inspect_relation_with_virtual_field and reload_models has_one_with_reload ported | decisions/D3615.md |
 | D3614 | XQ | habtm deprecated-association readers `<association>`, `<singular_association>_ids` ported (D131 reporting) | decisions/D3614.md |
 | D3613 | XQ | withdrawn: XL landed the same Rails migrator lock id first (224c257b); XQ's duplicate removed on merge | decisions/D3613.md |
@@ -79,6 +80,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3116 | XL | sprint batch: `Query::values`/`is_empty_scope`/`scope_opt`, enum reserved names, `Unsaved::attributes`, `Reflect::sequence_name`, `Saved::dup`, `Collection::write` with `Deprecation`; many ports and probes (compile-checked only) | decisions/D3116.md |
 | D3117 | XL | inverse_associations: `klass_of`, polymorphic `inverse_of`, `after_find_with`/`after_initialize_with`, five ports (compile-checked only) | decisions/D3117.md |
 | D3628 | XL | postgresql_adapter/connection second opinion: 1 compile-fail, 3 ports, 2 kept na(R10) | decisions/D3628.md |
+| D3633 | XL | group G2: 42 PG geometric/xml/unlogged/rename_table/timestamp rows ported with oracle checks | decisions/D3633.md |
+| D3761 | XL | REMAINING XL rows: volatile/opaque values via check_held; invalidates_transaction_on_rollback_error ported | decisions/D3761.md |
+| D3762 | XL | adapter_test invalidates_transaction_on_rollback_error is MySQL/Trilogy-only: na(R15), port removed | decisions/D3762.md |
 | D3620 | XQ | dup_validity_is_independent ported; readonly dup probe, hstore L329 and cipher inspect given real observables | decisions/D3620.md |
 | D3621 | XQ | transactions/base na(R09) rows with an observable ported (uuid lazily computed, return outside inner tx, commit raises); failed COMMIT now followed by a seen ROLLBACK | decisions/D3621.md |
 | D3622 | XQ | autosave_association na(R09) rows with an observable: callbacks-once x3, rollback-any-changes x3, cyclic validations ported; circular autosave compile-fail | decisions/D3622.md |
@@ -3020,6 +3024,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3310 | XN | habtm / has_one sprint rows | decisions/D3310.md |
 | D3311 | XN | has_one set_tracked, touch rows, new_with_values; build_and_create na (no ambient scope) | decisions/D3311.md |
 | D3312 | XN | has_many_through sprint rows: build_through, through_targets, Shared | decisions/D3312.md |
+| D3313 | XN | REMAINING XN rows: opaque rows check a held observable, pg xml/timestamp/bytea ports | decisions/D3313.md |
 | D2942 | XJ | ShardKey::int + Registry default_shard; integer-keys row and uses_writing_connection_for_fixtures ported | decisions/D2942.md |
 | D2151 | XB | held Connection health bookkeeping (verified, last_activity, clean, interrupt); 4 adapter_test verification rows port (D2928 reversed) | decisions/D2151.md |
 | D2943 | XJ | connection_handling (11), adapter_leasing (3), unconnected (3) ported on the task-scoped lease; with_connection_preventing_permanent, PermanentCheckout | decisions/D2943.md |
@@ -3037,3 +3042,9 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1970 | coord | Sprint mode: units port every remaining row in batches and push even if some new ports fail (listed in coord/sprint/<unit>.txt); verify.sh ORM_KEEP_GOING=1 runs all tiers past a test failure; fix phase after | decisions/D1970.md |
 | D2314 | XD | Sprint: has_many/belongs_to rows that were na (R17/R09) ported on the typed API: snapshot reload/reset, build shapes | decisions/D2314.md |
 | D3693 | XK | Arel assertion occurrence is counted per line (recorder + 33 Arel traces corrected) | decisions/D3693.md |
+| D3750 | coord | KPI scoring credits compile-fail probes of every area prefix, not only six (145 rows were never counted) | decisions/D3750.md |
+| D3760 | XD | 14 zero-check XD rows: 9 Fiber-class module variants na(R19) (Rails always skips them), 5 rows scoped to the dialect that records them or given a counted check_held | decisions/D3760.md |
+| D3694 | XK | Recorder: type objects, Structs and value objects are recorded by class and state instead of __opaque (type_test, type_map_test, adapter_specific_registry_test re-recorded) | decisions/D3694.md |
+| D3695 | XK | Single-dialect rows carry dialects (PG exec_insert x4, cache_version x2); PG exec_insert/collision rows re-recorded on a fresh database | decisions/D3695.md |
+| D3770 | XK | optimizer_hints_test (5) and virtual_column PG 18 rows (2) recorded on PostgreSQL 18 + pg_hint_plan and spliced alone; `replace_tests.rb --add` | decisions/D3770.md |
+| D3771 | XK | 7 PG rows ported on a PostgreSQL 18 server (`ORM_PG18_URL`, `Cx::pg18`, `Mig::pg18`, skip when unset); `Select::explain`; hinted count normalises | decisions/D3771.md |
