@@ -7,6 +7,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod faultproxy;
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 
 use std::time::{Duration, Instant};
 
@@ -83,7 +86,7 @@ async fn count(db: &Db, table: &str) -> i64 {
 }
 
 /// The Postgres runs share the fixed `kt_*` tables, so they take turns inside this binary.
-static PG_TABLES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_TABLES: scratch::Serial = scratch::Serial::new("be_fault_telemetry_PG_TABLES");
 
 async fn pg(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Db> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {

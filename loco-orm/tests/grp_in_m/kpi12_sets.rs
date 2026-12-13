@@ -320,7 +320,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
 async fn each_db(
     name: &str,
     opts: impl Fn(ConnectOptions) -> ConnectOptions,
-) -> Vec<(&'static str, Db)> {
+) -> scratch::Held<Vec<(&'static str, Db)>> {
     let mut out = Vec::new();
     let dir = scratch::path(format!("kpi12s_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
@@ -347,7 +347,7 @@ async fn each_db(
         setup(&db, &PG_DDL).await;
         out.push(("postgres", db));
     }
-    out
+    scratch::Held::new(out, [dir])
 }
 
 macro_rules! nest {

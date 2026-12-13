@@ -4,6 +4,9 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 mod faultproxy;
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 
 use std::time::{Duration, Instant};
 
@@ -444,7 +447,7 @@ pub struct Item {
 
 /// `rig` makes `id bigint` with no default; the model writes need a generated id.
 /// The two shop tests share fixed table names (the models name them); one at a time.
-static SHOP_TABLES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SHOP_TABLES: scratch::Serial = scratch::Serial::new("kpi15_proxy_SHOP_TABLES");
 
 async fn serial_shops(db: &Db) {
     drop_tables(db, &["kp_items", "kp_shops"]).await;

@@ -5,6 +5,7 @@
 //! `nil`; here it is `Some(PgRange::Empty)`, and `a...a` writes as that empty range.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::ops::Bound::{Excluded, Included, Unbounded};
 
 use chrono::{NaiveDate, NaiveDateTime, TimeZone, Utc};
@@ -14,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use rust_decimal::Decimal;
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static LOCK: scratch::Serial = scratch::Serial::new("ea_pg_range_LOCK");
 
 type Ts = chrono::DateTime<Utc>;
 
@@ -72,7 +73,7 @@ fn all<T>() -> PgRange<T> {
 }
 
 /// Creates the table and Rails' five rows (ids 101-105), as `setup` does.
-async fn setup() -> Option<(Db, tokio::sync::MutexGuard<'static, ()>)> {
+async fn setup() -> Option<(Db, scratch::SerialGuard)> {
     let guard = LOCK.lock().await;
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("ea_pg_range: ORM_PG_URL is not set; the Postgres run is skipped");

@@ -19,7 +19,7 @@ pub struct Note {
     pub qty: i32,
 }
 
-async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
+async fn dbs(name: &str, max: u32) -> scratch::Held<Vec<(&'static str, Db)>> {
     let opt = |o: ConnectOptions| {
         o.max_connections(max)
             .acquire_timeout(Duration::from_millis(300))
@@ -55,7 +55,7 @@ async fn dbs(name: &str, max: u32) -> Vec<(&'static str, Db)> {
             .run(&db).await.unwrap();
         out.push(("postgres", db));
     }
-    out
+    scratch::Held::new(out, [file])
 }
 
 async fn seed(ex: &impl Writes<Note>, owner: &str) {

@@ -6,6 +6,7 @@
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
@@ -19,7 +20,7 @@ use loco_orm::types::Bind;
 use loco_orm::{alias, Retry, TxOptions};
 
 /// The PostgreSQL tests share fixed table names (`cw_ts_*`), so they take turns.
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("cw_ts_quoting_adapter_PG_LOCK");
 
 fn pg_url(test: &str) -> Option<String> {
     let url = std::env::var("ORM_PG_URL").ok();

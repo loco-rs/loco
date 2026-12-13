@@ -7,17 +7,19 @@
     non_snake_case
 )]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{set_datetime_type, DatetimeType, Migrations, Migrator};
 use loco_orm::{raw, Db};
-use tokio::sync::Mutex;
 
 #[path = "w4_support/common.rs"]
 mod common;
 use common::{two, UpOnly, F};
 
 /// `datetime_type` is process-wide.
-static SERIAL: Mutex<()> = Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("qr_pg_change_column_SERIAL");
 
 struct Reset;
 impl Drop for Reset {

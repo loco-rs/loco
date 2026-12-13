@@ -9,6 +9,7 @@
     clippy::expect_used
 )]
 
+use super::scratch;
 use loco_orm::encryption::Previous;
 use loco_orm::encryption_context::without_encryption;
 use loco_orm::error::ErrorKind;
@@ -278,7 +279,7 @@ async fn schema(db: &Db, pg: bool) {
     }
 }
 
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("enc_rows_api_PG_LOCK");
 
 /// Run `body` on a fresh SQLite database, then on Postgres when `ORM_PG_URL` is set.
 async fn on_both<F, Fut>(body: F)

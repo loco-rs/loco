@@ -8,6 +8,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::pg::*;
 use loco_orm::prelude::*;
@@ -82,10 +83,10 @@ async fn sqlite_refuses() -> Result<()> {
     Ok(())
 }
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("d1030_pg_text_types_SERIAL");
 
 /// The shared tables are rebuilt per test, so the Postgres tests take turns.
-async fn pg() -> Result<Option<(Db, tokio::sync::MutexGuard<'static, ()>)>> {
+async fn pg() -> Result<Option<(Db, scratch::SerialGuard)>> {
     let guard = SERIAL.lock().await;
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("d1030: ORM_PG_URL is not set; the Postgres run is skipped");

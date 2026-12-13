@@ -174,9 +174,11 @@ fn encryption__cipher__test_iv_length_returns_the_iv_length_of_the_cipher() {
 fn encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic(
 ) {
     let key = k("a");
-    let a = Cipher::encrypt(b"x", &key.secret, false).unwrap();
-    let c = Cipher::encrypt(b"x", &key.secret, false).unwrap();
-    assert_ne!(a.payload, c.payload);
+    // Rails compares the two whole encrypted messages (payload and headers: the random IV and the auth tag) of
+    // "clean text"; one byte of ciphertext alone would collide one time in 256.
+    let a = Cipher::encrypt(b"clean text", &key.secret, false).unwrap();
+    let c = Cipher::encrypt(b"clean text", &key.secret, false).unwrap();
+    assert_ne!(a, c);
 }
 
 #[test]

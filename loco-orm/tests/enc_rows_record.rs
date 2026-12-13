@@ -11,6 +11,9 @@
     clippy::too_many_lines
 )]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use chrono::NaiveDate;
 use loco_orm::crypto::{
     Compressor, Digest, EncryptionError, ErrorKind, Key, KeyGenerator, Message, Res,
@@ -434,7 +437,7 @@ async fn schema(db: &Db, pg: bool) {
     }
 }
 
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("enc_rows_record_PG_LOCK");
 
 /// Run `body` on a fresh SQLite database, then on Postgres when `ORM_PG_URL` is set.
 async fn on_both<F, Fut>(body: F)

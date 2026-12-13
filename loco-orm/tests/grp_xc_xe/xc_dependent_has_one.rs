@@ -2,13 +2,14 @@
 //! `HasOneAssociation#delete`); a `has_many` `delete_all` / `nullify` sends its statement whatever is there (D2210).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::Mutex;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
 static WRITES: Mutex<Vec<String>> = Mutex::new(Vec::new());
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("xc_dependent_has_one_SERIAL");
 
 #[model(table = "xc_dho_people")]
 #[has_one(badge: Badge, foreign_key = person_id, dependent = nullify)]

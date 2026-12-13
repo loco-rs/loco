@@ -9,6 +9,7 @@
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use loco_orm::prelude::*;
@@ -17,7 +18,7 @@ use loco_orm::raw;
 static USER_HOOKS: AtomicUsize = AtomicUsize::new(0);
 static ROOM_HOOKS: AtomicUsize = AtomicUsize::new(0);
 /// The two dialect tests share the counters: one at a time.
-static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static ONE_AT_A_TIME: scratch::Serial = scratch::Serial::new("g2_features_ONE_AT_A_TIME");
 
 #[model(table = "g2_users", callbacks)]
 #[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]

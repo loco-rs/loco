@@ -28,7 +28,10 @@ use loco_orm::{raw, ConnectOptions, Dialect, SessionValue, StatementEvent};
 
 /// SQLite file database, then (with `ORM_PG_URL`) a Postgres database in schema `kh_<name>`.
 /// `ddl(true)` is the SQLite script, `ddl(false)` the Postgres one.
-async fn each_db(name: &str, ddl: impl Fn(bool) -> Vec<String>) -> Vec<(&'static str, Db)> {
+async fn each_db(
+    name: &str,
+    ddl: impl Fn(bool) -> Vec<String>,
+) -> scratch::Held<Vec<(&'static str, Db)>> {
     let mut out = Vec::new();
     let file = scratch::path(format!("kh_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&file);
@@ -61,7 +64,7 @@ async fn each_db(name: &str, ddl: impl Fn(bool) -> Vec<String>) -> Vec<(&'static
         }
         out.push(("postgres", db));
     }
-    out
+    scratch::Held::new(out, [file])
 }
 
 /// The bind limit of one statement (SPEC §13).

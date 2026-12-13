@@ -8,6 +8,7 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::error::ErrorKind;
 use loco_orm::migrate::reflect::DbColumnType;
 use loco_orm::prelude::*;
@@ -16,7 +17,7 @@ use loco_orm::types::LogicalType;
 use loco_orm::Dialect;
 
 /// The tests share table names on PostgreSQL, so they take turns there.
-static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PG_LOCK: scratch::Serial = scratch::Serial::new("cw_pg_uuid_numbers_PG_LOCK");
 
 async fn sqlite() -> Db {
     Db::connect("sqlite::memory:").await.unwrap()

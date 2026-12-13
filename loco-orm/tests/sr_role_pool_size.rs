@@ -9,14 +9,10 @@ use loco_orm::{ConnectOptions, Db};
 
 #[tokio::test]
 async fn replica_pool_has_its_own_size() {
-    let p = format!(
-        "sqlite://{}?mode=rwc",
-        scratch::path(format!("sr_rp_p_{}.db", std::process::id())).display()
-    );
-    let r = format!(
-        "sqlite://{}?mode=rwc",
-        scratch::path(format!("sr_rp_r_{}.db", std::process::id())).display()
-    );
+    let primary_file = scratch::path(format!("sr_rp_p_{}.db", std::process::id()));
+    let replica_file = scratch::path(format!("sr_rp_r_{}.db", std::process::id()));
+    let p = format!("sqlite://{}?mode=rwc", primary_file.display());
+    let r = format!("sqlite://{}?mode=rwc", replica_file.display());
     let db = Db::connect_with(
         ConnectOptions::new(&p)
             .min_connections(3)

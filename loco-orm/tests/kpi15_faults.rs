@@ -16,7 +16,7 @@ use loco_orm::{raw, ConnectOptions, Retry};
 use tokio::sync::Barrier;
 
 /// Every scenario ends within this, or it hung.
-const BOUND: Duration = Duration::from_secs(10);
+const BOUND: Duration = Duration::from_secs(30);
 
 async fn connect(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Db> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {

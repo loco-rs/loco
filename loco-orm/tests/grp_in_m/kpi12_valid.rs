@@ -180,7 +180,7 @@ async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
 async fn each_db(
     name: &str,
     opts: impl Fn(ConnectOptions) -> ConnectOptions,
-) -> Vec<(&'static str, Db)> {
+) -> scratch::Held<Vec<(&'static str, Db)>> {
     let mut out = Vec::new();
     let dir = scratch::path(format!("kpi12v_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
@@ -207,7 +207,7 @@ async fn each_db(
         create_tables(&db, &PG_DDL).await;
         out.push(("postgres", db));
     }
-    out
+    scratch::Held::new(out, [dir])
 }
 
 macro_rules! nest {

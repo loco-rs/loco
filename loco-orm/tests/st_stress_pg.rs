@@ -3,6 +3,9 @@
 //! `JoinSet` tasks in the test only; the library calls are the pool APIs.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+#[allow(dead_code)]
+#[path = "w4_support/scratch.rs"]
+mod scratch;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -46,9 +49,9 @@ pub struct Item {
 }
 
 /// The tests share table names: one at a time.
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("st_stress_pg_SERIAL");
 
-async fn setup(url: &str) -> (tokio::sync::MutexGuard<'static, ()>, Db) {
+async fn setup(url: &str) -> (scratch::SerialGuard, Db) {
     let guard = SERIAL.lock().await;
     let db = Db::connect_with(ConnectOptions::new(url).max_connections(8))
         .await

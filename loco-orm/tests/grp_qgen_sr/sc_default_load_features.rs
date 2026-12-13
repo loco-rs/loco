@@ -9,6 +9,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use loco_orm::__private::requery;
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -46,7 +47,8 @@ pub struct LivePost {
 
 /// `APPLIED` is process-wide and tests run in parallel threads: every test that reads it holds
 /// this lock for its whole body.
-static COUNTER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static COUNTER_LOCK: scratch::Serial =
+    scratch::Serial::new("sc_default_load_features_COUNTER_LOCK");
 
 static APPLIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 

@@ -52,7 +52,7 @@ async fn unsupported(ex: &impl Writes<DoPost>) {
 async fn each_db(
     name: &str,
     opts: impl Fn(ConnectOptions) -> ConnectOptions,
-) -> Vec<(&'static str, Db)> {
+) -> scratch::Held<Vec<(&'static str, Db)>> {
     let mut out = Vec::new();
     let dir = scratch::path(format!("kpi12do_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
@@ -92,7 +92,7 @@ async fn each_db(
         .unwrap();
         out.push(("postgres", db));
     }
-    out
+    scratch::Held::new(out, [dir])
 }
 
 #[tokio::test]

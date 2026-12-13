@@ -130,6 +130,8 @@ struct Env {
     db: Db,
     url: String,
     schema: Option<String>,
+    /// The SQLite file's guard: the file lives as long as the environment.
+    _guard: Option<scratch::Scratch>,
 }
 
 impl Env {
@@ -172,6 +174,7 @@ async fn sqlite_env(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions)
         db,
         url,
         schema: None,
+        _guard: Some(path),
     }
 }
 
@@ -204,6 +207,7 @@ async fn pg_env(name: &str, opts: impl Fn(ConnectOptions) -> ConnectOptions) -> 
         db,
         url,
         schema: Some(schema),
+        _guard: None,
     })
 }
 

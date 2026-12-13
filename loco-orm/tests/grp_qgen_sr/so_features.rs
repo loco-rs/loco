@@ -14,6 +14,7 @@
     clippy::too_many_lines
 )]
 
+use super::scratch;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -102,7 +103,7 @@ pub struct Note {
     pub deleted_at: Option<Timestamp>,
 }
 
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("so_features_SERIAL");
 static HISTORY: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn log(event: impl Into<String>) {

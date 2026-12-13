@@ -6,6 +6,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use super::common;
+use super::scratch;
 
 use std::sync::{Arc, Mutex};
 
@@ -15,7 +16,7 @@ use loco_orm::raw;
 use loco_orm::{Db, Dialect};
 
 /// The tests share `LOG`: one at a time.
-static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static GATE: scratch::Serial = scratch::Serial::new("xf_lifecycle_GATE");
 
 static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 

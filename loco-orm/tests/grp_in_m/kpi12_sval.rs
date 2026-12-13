@@ -19,8 +19,13 @@ use loco_orm::{raw, ConnectOptions, Date, Decimal, Time, Timestamp, Uuid};
 
 /// One SQLite file db, and a PostgreSQL schema when `ORM_PG_URL` is set, each with its own DDL.
 /// An empty list skips that dialect.
-async fn each_db(name: &str, sqlite_ddl: &[&str], pg_ddl: &[&str]) -> Vec<(&'static str, Db)> {
+async fn each_db(
+    name: &str,
+    sqlite_ddl: &[&str],
+    pg_ddl: &[&str],
+) -> scratch::Held<Vec<(&'static str, Db)>> {
     let mut out = Vec::new();
+    let mut guards = Vec::new();
     if !sqlite_ddl.is_empty() {
         let path = scratch::path(format!("kv_{name}_{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
@@ -30,6 +35,7 @@ async fn each_db(name: &str, sqlite_ddl: &[&str], pg_ddl: &[&str]) -> Vec<(&'sta
             raw::execute(sql).run(&db).await.unwrap();
         }
         out.push(("sqlite", db));
+        guards.push(path);
     }
     if let (Ok(pg_url), false) = (std::env::var("ORM_PG_URL"), pg_ddl.is_empty()) {
         {
@@ -53,7 +59,7 @@ async fn each_db(name: &str, sqlite_ddl: &[&str], pg_ddl: &[&str]) -> Vec<(&'sta
             out.push(("postgres", db));
         }
     }
-    out
+    scratch::Held::new(out, guards)
 }
 
 macro_rules! cell {

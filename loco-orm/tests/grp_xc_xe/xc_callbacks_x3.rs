@@ -5,6 +5,7 @@
 //! SQLite.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use std::sync::Mutex;
 
 use loco_orm::prelude::*;
@@ -12,7 +13,7 @@ use loco_orm::raw;
 use loco_orm::Yield;
 
 static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static SERIAL: scratch::Serial = scratch::Serial::new("xc_callbacks_x3_SERIAL");
 
 fn log(s: impl Into<String>) {
     LOG.lock().unwrap().push(s.into());

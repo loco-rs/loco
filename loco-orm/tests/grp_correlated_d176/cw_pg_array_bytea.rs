@@ -3,6 +3,7 @@
 //! `ORM_PG_URL` is set (arrays do not exist on SQLite); the bytea rows also run on SQLite.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use super::scratch;
 use loco_orm::fixtures::Fixtures;
 use loco_orm::migrate::{Change, Direction, Migrations, Migrator, Schema};
 use loco_orm::pg::{Box2D, Point};
@@ -31,7 +32,7 @@ pub struct Bin {
 }
 
 /// The tests share PostgreSQL tables, so they take turns.
-static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static TURN: scratch::Serial = scratch::Serial::new("cw_pg_array_bytea_TURN");
 
 async fn pg() -> Option<Db> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
