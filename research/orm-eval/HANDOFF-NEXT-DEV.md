@@ -129,4 +129,30 @@ Practical constraints:
 
 ## Verify 147 (batch 2): result
 
-Pending at the time of writing. When it finishes, the result goes here and in `state/verify/147*/README.md`.
+Verify 147 (base 419b5d018) is in `state/verify/147-red/README.md`:
+- Rails: 9,494/9,494 pass (sqlite, sqlite-rev, pg each 8,905 ok; guide 483 ok).
+- loco-orm's own tests: red. PG 10 failures plus the kpi12 groups; SQLite 1 failure; about 400 tests missing; mutants.sh could not start (baseline failure).
+- Bench: Postgres eager loading 32-42x slower than sqlx (D3795, `= ANY($1)` gets a generic plan).
+
+## State at handover (branch `claude/zen-cerf-rrf4oa` at 581014ef7)
+
+Every fix from the verify-147 list is merged, but no full run has checked them:
+- XC 4d1684f1: D3795 reverted (D3796); PG IN lists are one bind per value again. Fixes the eager regression and `bind_limit_boundary_postgres`.
+- XF: xf_statements updated to D3780 (writes prepared).
+- XH: Error back to 104 bytes.
+- XL: verify.sh uses nextest only for packages in `ORM_NEXTEST_PKGS` (default empty).
+- XJ f175b0ea: compile_time.py bypasses sccache (the earlier 0.09 s figure was sccache).
+- XK 5cde3200:
+  - The kpi12 failures were scratch guards deleting the SQLite file under an open Db; fixed.
+  - Cipher test now compares the whole message, as Rails does.
+  - 42 static tokio Mutex serialisers became `scratch::Serial`, a cross-process file lock; kpi15 bounds are now 30 s.
+  - The ~400 missing tests are grp_aw_correlate (115) and grp_in_m (323): they overflow the stack unless `RUST_MIN_STACK=268435456` (from `.cargo/config.toml [env]`) reaches the test process. Confirm it does in the next verify.
+
+Verify 148 was started on 581014ef7 and stopped at V1 for the handover. No unit session has work in flight; all were told to push and stop. The hourly coordinator task is disabled.
+
+## First thing to do
+
+1. Run full verify 148 at `claude/zen-cerf-rrf4oa` (command in "Running and scoring checks"; set `ORM_PG18_URL`; needs more than 15 GB free).
+2. Score it with `coord/kit/coordinator/real2.py`. Expect 9,494 Rails rows passing and loco-orm green with about 2,713 tests.
+3. Run `scripts/orm/mutants.sh`, then the bench (`run.sh`, `--allocs`, `--extra`) and `compile_time.py`.
+4. Fill in the bench and mutation rows of `state/QUALITY-2026-12-12.md`.
