@@ -144,6 +144,7 @@ macro_rules! contender {
                                 .map_err(e)?,
                         )
                         .map_err(e)?;
+                        // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
                         assert_eq!(posts.len(), 100);
                         assert_eq!(posts[0].id, 1);
                         sums(&posts).assert_seeded(100, posts.first().map(|p| p.title.as_str()));

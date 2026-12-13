@@ -94,6 +94,7 @@ macro_rules! contender {
                             .select(Post::as_select())
                             .load(conn)
                             .map_err(e)?;
+                        // reason: the seeded list is 100 rows; a pass that read fewer would time the wrong work.
                         assert_eq!(posts.len(), 100);
                         assert_eq!(posts[0].id, 1);
                         std::hint::black_box(posts)
