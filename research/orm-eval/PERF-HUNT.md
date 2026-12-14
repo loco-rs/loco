@@ -87,6 +87,21 @@ functions per model (D3790); fixed per-model items dominate.
 - `load.rs` key sets moved from SipHash to FxHashSet: has_many-through on PG 2.99G -> 2.24G instructions (-25%); wall -5..-15% (within spread). Rest is row decode and allocation. Tests: SQLite 2710 pass, PG 2708 pass (d1838_joinable_callbacks 2 failed in the full run, 4/4 alone: flake suspected, unconfirmed); 54 kpi12_apps env failures.
 - SQLite eager loads ~3x slower than PG (nested 17 ms vs 4.5 ms): `driver/sqlite.rs` per-row path, handed to BENCH with P1.
 
+## SQLite direct reads (BENCH P1, 2026-12-14)
+
+- Design: an own read-only `sqlite3*` (loco-orm-sqlite-ffi `direct.rs`), with no sqlx lock_handle and no worker-thread hop. Used only for reads outside a transaction on file DBs in WAL mode; up to min(max_connections, 8) connections, opened lazily. Falls back to sqlx on any error, and when the pool is closed, saturated or cold. A non-read statement naming temp/attach/detach turns it off for the process.
+- Results, us/op (A/B, 3 passes):
+
+| Op | Pinned sqlx | Pinned direct | Unpinned sqlx | Unpinned direct |
+|---|---|---|---|---|
+| b2 list 100 | 186-196 | 71-75 (2.6x) | 562-584 | 71-74 (8x) |
+| b5 eager load | 3780-3960 | 910-995 (4x) | 6240-6590 | 940-950 (6.7x) |
+
+- b5 callgrind: 18.4M -> 9.6M instructions per op. b1, b3 and b4 are unchanged.
+- Conformance 8865/0 and loco-orm SQLite 2708 on the spike.
+- Before landing: off when configure_connection is set, driver parity tests, full suites. Needs a D row reversing D145 for reads.
+- Known costs: about 0.44 us/row of synchronous step on the runtime thread; pool_status doesn't count direct reads.
+
 ## Correctness risk found by the hunt
 
 - `driver/sqlite.rs` calls `set_strict_strings` through one sqlx `lock_handle()` per new connection; lock_handle can deadlock (~1 in 2000 in a bare loop). Possible hang about 1 in 2000 new SQLite connections. Not reproduced inside loco. Assigned to CORE. Fix approved 2026-12-14: a `sqlite3_auto_extension` hook in loco-orm-sqlite-ffi sets DQS off inside `sqlite3_open_v2` for threads named `loco-sqlite-strict-*`. No lock_handle and no extra round trip; tested with 5000 connections under a timeout.
