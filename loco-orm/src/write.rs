@@ -115,13 +115,17 @@ pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
 /// column gets the instant, a `NaiveDateTime` column its UTC wall clock, a `Date` column
 /// (Rails' `updated_on` on a date column) its UTC date.
 pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
-    match M::COLUMNS
+    M::COLUMNS
         .iter()
         .find(|c| c.name == column)
-        .map(|c| c.logical)
-    {
-        Some(LogicalType::NaiveDateTime) => Bind::NaiveDateTime(now.naive_utc()),
-        Some(LogicalType::Date) => Bind::Date(now.date_naive()),
+        .map_or_else(|| now.to_bind(), |c| stamp_of(c.logical, now))
+}
+
+/// `now` as a value of a timestamp column of this type.
+fn stamp_of(logical: LogicalType, now: Timestamp) -> Bind {
+    match logical {
+        LogicalType::NaiveDateTime => Bind::NaiveDateTime(now.naive_utc()),
+        LogicalType::Date => Bind::Date(now.date_naive()),
         _ => now.to_bind(),
     }
 }
@@ -984,25 +988,25 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
-    let mut first: Option<std::collections::BTreeSet<&'static str>> = None;
+    // The first row's keys, as a set and in the order it names them.
+    let mut first: Option<(std::collections::BTreeSet<&'static str>, Vec<&'static str>)> = None;
     for row in rows {
         let (skip, contexts) = take_marks(row);
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
         // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
         // it (`DEFAULT`), whatever the other rows name, so the key is not compared.
-        let keys: std::collections::BTreeSet<&'static str> = row
-            .iter()
-            .map(|(name, _)| *name)
-            .filter(|name| {
-                !M::COLUMNS
-                    .iter()
-                    .any(|c| c.name == *name && c.primary_key && c.has_default)
-            })
-            .collect();
+        let keys = row.iter().map(|(name, _)| *name).filter(|name| {
+            !M::COLUMNS
+                .iter()
+                .any(|c| c.primary_key && c.has_default && c.name == *name)
+        });
         match &first {
-            None => first = Some(keys),
-            Some(expected) if *expected != keys => {
+            None => first = Some((keys.clone().collect(), keys.collect())),
+            // A row naming the same keys in the same order has the same set; only a row that
+            // differs is compared as a set.
+            Some((_, order)) if keys.clone().eq(order.iter().copied()) => {}
+            Some((expected, _)) if *expected != keys.collect() => {
                 return Err(Error::Configuration(
                     "All objects being inserted must have the same keys".to_owned(),
                 ));
@@ -2133,10 +2137,24 @@ pub(crate) fn stored_row<M: Model>(
     now: Timestamp,
     record: bool,
 ) -> (Vec<&'static str>, Vec<Bind>) {
-    // Worked in place on the caller's vector: room for the managed stamps and a lock column is
-    // reserved once, so the row costs no second vector.
+    let mut columns = Vec::new();
+    let binds = stored_row_into::<M>(given, now, record, &mut columns);
+    (columns, binds)
+}
+
+/// A `given` slot already moved into the output.
+const TAKEN: &str = "\0taken";
+
+/// [`stored_row`] writing the column list into `columns` (cleared first), so a bulk insert
+/// reuses one list for every row. The row's values are moved once, column by column in the
+/// model's order, into a vector sized for them: no sort, no second pair of vectors.
+pub(crate) fn stored_row_into<M: Model>(
+    given: Vec<(&'static str, Bind)>,
+    now: Timestamp,
+    record: bool,
+    columns: &mut Vec<&'static str>,
+) -> Vec<Bind> {
     let mut values = given;
-    values.reserve(4);
     // A `#[transient]` value is read by the validations and stored nowhere.
     values.retain(|(name, _)| !name.starts_with('~'));
     // A column set twice keeps the first slot and the last value.
@@ -2154,30 +2172,57 @@ pub(crate) fn stored_row<M: Model>(
         }
     }
     let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
-    for managed in stamps
-        .iter()
-        .chain(if record { M::UPDATED_AT } else { &[] })
-        .copied()
-    {
-        if !values.iter().any(|(name, _)| *name == managed) {
-            values.push((managed, stamp_bind::<M>(managed, now)));
+    let updated: &[&str] = if record { M::UPDATED_AT } else { &[] };
+    let stamped = |name: &str| stamps.contains(&name) || updated.contains(&name);
+    // The managed timestamps this row leaves to us (each once, however often it is listed).
+    let mut missing = 0;
+    for (i, managed) in stamps.iter().chain(updated).enumerate() {
+        let listed_before = stamps.iter().chain(updated).take(i).any(|s| s == managed);
+        if !listed_before && !values.iter().any(|(name, _)| name == managed) {
+            missing += 1;
         }
     }
-    // A nullable lock column starts at 0 (Rails' lock type), not at NULL.
-    if let Some(lock) = M::LOCK_VERSION
-        && !values.iter().any(|(name, _)| *name == lock)
-        && let Some(info) = M::COLUMNS.iter().find(|c| c.name == lock)
-        && info.nullable
-    {
-        let zero = if info.logical == LogicalType::BigInt {
-            Bind::I64(0)
-        } else {
-            Bind::I32(0)
-        };
-        values.push((lock, zero));
+    columns.clear();
+    columns.reserve(values.len() + missing + 1);
+    let mut binds = Vec::with_capacity(values.len() + missing + 1);
+    let (mut taken, mut filled) = (0, 0);
+    for info in M::COLUMNS {
+        if let Some(slot) = values.iter_mut().find(|(name, _)| *name == info.name) {
+            columns.push(slot.0);
+            binds.push(std::mem::replace(&mut slot.1, Bind::Null(info.logical)));
+            slot.0 = TAKEN;
+            taken += 1;
+        } else if stamped(info.name) {
+            columns.push(info.name);
+            binds.push(stamp_of(info.logical, now));
+            filled += 1;
+        } else if M::LOCK_VERSION == Some(info.name) && info.nullable {
+            // A nullable lock column starts at 0 (Rails' lock type), not at NULL.
+            columns.push(info.name);
+            binds.push(if info.logical == LogicalType::BigInt {
+                Bind::I64(0)
+            } else {
+                Bind::I32(0)
+            });
+        }
     }
-    values.sort_by_key(|(name, _)| M::COLUMNS.iter().position(|c| c.name == *name));
-    values.into_iter().unzip()
+    if taken < values.len() || filled < missing {
+        // Names that are not columns go first, as their (absent) position sorts first: the
+        // row's own in the order given, then the managed timestamps the table lacks.
+        let mut front: Vec<(&'static str, Bind)> =
+            values.into_iter().filter(|(name, _)| *name != TAKEN).collect();
+        for managed in stamps.iter().chain(updated).copied() {
+            if !M::COLUMNS.iter().any(|c| c.name == managed)
+                && !front.iter().any(|(name, _)| *name == managed)
+            {
+                front.push((managed, stamp_bind::<M>(managed, now)));
+            }
+        }
+        let (names, front_binds): (Vec<_>, Vec<_>) = front.into_iter().unzip();
+        columns.splice(0..0, names);
+        binds.splice(0..0, front_binds);
+    }
+    binds
 }
 
 /// A finished create shape — every required column set — as one row of
@@ -2234,6 +2279,8 @@ pub(crate) fn plan_statements<M: Model>(
     conflict: &ConflictFn<'_>,
 ) -> Vec<InsertAst> {
     let mut out: Vec<(InsertAst, Vec<&'static str>)> = Vec::new();
+    // One column list for every row; a statement copies it only when it starts.
+    let mut columns = Vec::new();
     for given in rows {
         let explicit: Vec<&'static str> = M::UPDATED_AT
             .iter()
@@ -2241,7 +2288,7 @@ pub(crate) fn plan_statements<M: Model>(
             .copied()
             .filter(|c| given.iter().any(|(name, _)| name == c))
             .collect();
-        let (columns, binds) = stored_row::<M>(given, now, record);
+        let binds = stored_row_into::<M>(given, now, record, &mut columns);
         // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
         let room = if columns.is_empty() {
             1
@@ -2258,7 +2305,7 @@ pub(crate) fn plan_statements<M: Model>(
                 InsertAst {
                     table: M::TABLE,
                     conflict: conflict(&columns, &explicit),
-                    columns,
+                    columns: columns.clone(),
                     rows: vec![binds],
                     returning: returning.to_vec(),
                     returning_exprs: Vec::new(),
