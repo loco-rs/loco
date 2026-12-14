@@ -81,3 +81,6 @@ docs/superpowers/
 /REMAINING-WORK.md
 __pycache__/
 research/orm-eval/state/verify/*.running/
+research/orm-eval/laravel/ext-rust-framework
+research/orm-eval/loco-orm/data/
+research/orm-eval/loco-orm/Cargo.lock

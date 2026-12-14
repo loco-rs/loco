@@ -1,0 +1,14 @@
+---
+source: tests/models/users.rs
+expression: "errors.iter().collect::<Vec<_>>()"
+---
+[
+    (
+        "email",
+        "is invalid",
+    ),
+    (
+        "name",
+        "is too short (minimum is 2 characters)",
+    ),
+]

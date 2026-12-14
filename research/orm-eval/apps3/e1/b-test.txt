@@ -1,0 +1,28 @@
+++ cargo test
+++ sed 's/\x1b\[[0-9;]*m//g'
+++ grep -E '^(error|warning)|bookmark|test result: .* [1-9][0-9]* passed|panicked' -A8
+++ head -50
+test models::bookmarks::bookmark_validates_note_length_and_scoped_uniqueness ... ok
+test models::bookmarks::can_query_bookmarks ... ok
+test models::comments::can_query_comments ... ok
+test models::posts::can_query_posts ... ok
+test models::tags::can_query_tags ... ok
+test models::users::can_create_with_password ... ok
+test models::users::can_find_by_email ... ok
+test models::users::can_find_by_pid ... ok
+test models::users::can_reset_password ... ok
+test models::users::can_set_forgot_password_sent ... ok
+--
+thread 'models::blog::migration_renames_body_to_content_and_is_reversible' (10080) panicked at tests/models/blog.rs:258:5:
+assertion failed: has("body").await && !has("content").await
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5
+   1: core::panicking::panic_fmt
+             at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/core/src/panicking.rs:80:14
+   2: core::panicking::panic
+             at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/core/src/panicking.rs:150:5
+--
+test result: FAILED. 52 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.41s
+
+error: test failed, to rerun pass `--test mod`

@@ -21,3 +21,32 @@ pub async fn connect(path: &str) -> Result<DatabaseConnection, DbErr> {
     db.execute_unprepared("PRAGMA synchronous=NORMAL;").await?;
     Ok(db)
 }
+
+/// bench2: connect by `BENCH_BACKEND` (`sqlite` | `postgres`). Pool of 32 for every stack.
+/// SQLite: `BENCH_SQLITE` file (WAL, synchronous=NORMAL); Postgres: `BENCH_PG_URL` (a fresh database).
+pub async fn connect_backend() -> Result<DatabaseConnection, DbErr> {
+    let mut opt;
+    let pg = std::env::var("BENCH_BACKEND").is_ok_and(|v| v == "postgres");
+    if pg {
+        opt = ConnectOptions::new(std::env::var("BENCH_PG_URL").expect("BENCH_PG_URL"));
+    } else {
+        let path = std::env::var("BENCH_SQLITE").unwrap_or_else(|_| "data/bench.db".into());
+        if let Some(d) = std::path::Path::new(&path).parent() {
+            std::fs::create_dir_all(d).ok();
+        }
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{path}{suffix}"));
+        }
+        opt = ConnectOptions::new(format!("sqlite://{path}?mode=rwc"));
+    }
+    opt.sqlx_logging(false).max_connections(32);
+    if std::env::var("BENCH_POOL_CHECK").is_ok_and(|v| v == "off") {
+        opt.test_before_acquire(false);
+    }
+    let db = Database::connect(opt).await?;
+    if !pg {
+        db.execute_unprepared("PRAGMA journal_mode=WAL;").await?;
+        db.execute_unprepared("PRAGMA synchronous=NORMAL;").await?;
+    }
+    Ok(db)
+}

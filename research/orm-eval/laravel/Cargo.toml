@@ -5,10 +5,12 @@ edition = "2024"
 publish = false
 
 [workspace]
+exclude = ["ext-rust-framework"]
 
 [dependencies]
-# Path dependency on the clone (commit 3693a2dc, workspace version 0.1.3).
-laravel = { package = "laravel-rust", path = "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rust-framework", default-features = false, features = ["database-sqlite"] }
+# Path dependency on the clone (commit 3693a2dc, workspace version 0.1.3). `ext-rust-framework` is a gitignored
+# symlink that bench2/run.sh points at $LARAVEL_DIR (default /home/user/ext/rust-framework); Cargo cannot read env vars in a path.
+laravel = { package = "laravel-rust", path = "ext-rust-framework", default-features = false, features = ["database-sqlite", "database-postgres"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 

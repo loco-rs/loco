@@ -8,8 +8,8 @@ publish = false
 
 [dependencies]
 # crates.io 0.9.1 == workspace version of ext/sqlx (ext/sqlx/Cargo.toml) and the version in loco's Cargo.lock
-sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "derive", "chrono"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "macros", "migrate", "derive", "chrono"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 serde_json = "1"
 tracing = "0.1"
@@ -61,3 +61,11 @@ path = "probes/m6.rs"
 [[example]]
 name = "m7"
 path = "probes/m7.rs"
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[bin]]
+name = "bench_pg"
+path = "src/bin/bench_pg.rs"

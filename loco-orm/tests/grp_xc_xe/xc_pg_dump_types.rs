@@ -42,11 +42,16 @@ impl Change for Loaded {
 
 async fn fresh(db: &Db) {
     for s in [
-        "DROP TABLE IF EXISTS xc_dump, xc_dump_collide, xc_dump_collide_baz, schema_migrations",
+        "DROP TABLE IF EXISTS xc_dump, xc_dump_collide, xc_dump_collide_baz",
         "DROP SEQUENCE IF EXISTS xc_dump_other_seq",
     ] {
         raw::execute(s).run(db).await.unwrap();
     }
+    // Only this test's own row: `schema_migrations` is shared with the tests running beside it.
+    raw::execute("DELETE FROM schema_migrations WHERE version = 20250201000001")
+        .run(db)
+        .await
+        .ok();
 }
 
 #[tokio::test]

@@ -1,0 +1,11 @@
+[package]
+name = "render-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+loco-orm = { path = "../../../../loco-orm", features = ["sqlite", "postgres"] }
+loco-orm-eval-bench = { path = "../../loco-orm" }

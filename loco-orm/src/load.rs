@@ -76,7 +76,7 @@ struct PlanEntry {
     tag: String,
     shape: SelectAst,
     keys: Vec<Bind>,
-    seen: std::collections::HashSet<BindKey>,
+    seen: crate::error::fx::FxHashSet<BindKey>,
     build: BuildFn,
     /// Sent already: a later ask for the same shape is a new statement.
     ran: bool,
@@ -117,7 +117,7 @@ impl Plan {
                     tag: tag.to_owned(),
                     shape,
                     keys: Vec::new(),
-                    seen: std::collections::HashSet::new(),
+                    seen: crate::error::fx::FxHashSet::default(),
                     build,
                     ran: false,
                 });
@@ -2703,7 +2703,7 @@ impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
                 .map(|parent| R::source_key(parent).map(|key| bkey(&key.to_bind())))
                 .collect();
             let mut unique: Vec<Bind> = Vec::new();
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = crate::error::fx::FxHashSet::default();
             for key in parents.iter().filter_map(R::source_key) {
                 let bind = key.to_bind();
                 if seen.insert(bkey(&bind)) {
@@ -4611,13 +4611,13 @@ fn walk_stages<R: Relation>(
     let mut keys: Vec<Bind> = owners.to_vec();
     let mut levels = Vec::new();
     for k in from..stage.min(hops.len() - 1) {
-        let wanted: std::collections::HashSet<BindKey> = keys.iter().map(bkey).collect();
+        let wanted: crate::error::fx::FxHashSet<BindKey> = keys.iter().map(bkey).collect();
         let decode_match = hops[k].key.ok_or_else(no_decoder)?;
         let decode_next = hops[k + 1].key.ok_or_else(no_decoder)?;
         let mut pairs = Vec::new();
         let mut next: Vec<Bind> = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        let mut taken = std::collections::HashSet::new();
+        let mut seen = crate::error::fx::FxHashSet::default();
+        let mut taken = crate::error::fx::FxHashSet::default();
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
         for row in fetched.rows(&stage_select::<R>(hops, k, None)) {
@@ -4841,7 +4841,7 @@ where
         if !covered {
             return None;
         }
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::error::fx::FxHashSet::default();
         let keys = pairs
             .iter()
             .filter(|(k, _)| owners.iter().any(|o| bkey(o) == bkey(k)))
@@ -4984,7 +4984,7 @@ where
                     order.append(&mut ast.order);
                     ast.order = order;
                     let statement = crate::render::select(&ast, db.dialect())?;
-                    let mut taken = std::collections::HashSet::new();
+                    let mut taken = crate::error::fx::FxHashSet::default();
                     for row in &db.__fetch(statement).await? {
                         // The link table is read as `t.*` (D542): its keys are found by name.
                         let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
@@ -5047,7 +5047,7 @@ where
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let owners: Vec<Bind> = {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = crate::error::fx::FxHashSet::default();
             parents
                 .iter()
                 .filter_map(R::source_key)
@@ -5059,7 +5059,7 @@ where
             return;
         }
         let pooled = self.pool_by_key(&hops[hops.len() - 1]);
-        let pool_keys: std::collections::HashSet<BindKey> = pooled.keys().cloned().collect();
+        let pool_keys: crate::error::fx::FxHashSet<BindKey> = pooled.keys().cloned().collect();
         let (start, first_keys) = self
             .middle_start(&owners)
             .unwrap_or_else(|| (0, owners.clone()));
@@ -5180,7 +5180,7 @@ where
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
         let owner_keys: Vec<(R::Key, Bind)> = {
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = crate::error::fx::FxHashSet::default();
             parents
                 .iter()
                 .filter_map(R::source_key)
@@ -5254,7 +5254,7 @@ where
             }
             if distinct {
                 // `records.uniq!`: one entry per row the target statement returned.
-                let mut seen = std::collections::HashSet::new();
+                let mut seen = crate::error::fx::FxHashSet::default();
                 mine.retain(|(index, _)| seen.insert(*index));
             }
             if ordered {
