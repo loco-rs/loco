@@ -102,7 +102,7 @@ async fn can_find_by_email() {
         .await
         .expect("Failed to seed database");
 
-    // `ModelError::from` keeps the snapshots of the Sea-ORM starter: `Err(EntityNotFound)`.
+    // `ModelError::from` maps a missing row to `Err(EntityNotFound)`.
     let existing_user = User::find_by_email("user1@example.com", &boot.app_context.db)
         .await
         .required()

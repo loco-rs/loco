@@ -179,18 +179,16 @@ fn test_tests_requests_mod_rs(#[values(true, false)] auth: bool) {
 }
 
 #[rstest]
-fn test_migration_src_lib(#[values(true)] auth: bool) {
+fn test_migrations_mod_rs(#[values(true)] auth: bool) {
     let generator = run_generator(auth, DBOption::Sqlite);
-    let content = std::fs::read_to_string(generator.path("migration/src/lib.rs"))
+    let content = std::fs::read_to_string(generator.path("src/migrations/mod.rs"))
         .expect("could not open file");
 
     if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^mod m20220101_000001_users;$");
-        assertion::string::assert_line_regex(
-            &content,
-            r"(?m)Box::new\(m20220101_000001_users::Migration\),$",
-        );
+        assertion::string::assert_line_regex(&content, "(?m)^    m20220101_000001_users,$");
+        assert!(content.contains("inject-above"));
     }
+    assert!(!generator.path("migration").exists());
 }
 
 #[rstest]
@@ -205,28 +203,9 @@ fn test_models_mod_rs(#[values(true)] auth: bool) {
 }
 
 #[rstest]
-fn test_models_entities_mod_rs(#[values(true)] auth: bool) {
+fn test_no_entities_dir(#[values(true)] auth: bool) {
     let generator = run_generator(auth, DBOption::Sqlite);
-    let content = std::fs::read_to_string(generator.path("src/models/_entities/mod.rs"))
-        .expect("could not open file");
-
-    if auth {
-        assertion::string::assert_line_regex(&content, "(?m)^pub mod users;$");
-    }
-}
-
-#[rstest]
-fn test_models_entities_prelude_rs(#[values(true)] auth: bool) {
-    let generator = run_generator(auth, DBOption::Sqlite);
-    let content = std::fs::read_to_string(generator.path("src/models/_entities/prelude.rs"))
-        .expect("could not open file");
-
-    if auth {
-        assertion::string::assert_line_regex(
-            &content,
-            "(?m)^pub use super::users::Entity as Users;$",
-        );
-    }
+    assert!(!generator.path("src/models/_entities").exists());
 }
 
 #[rstest]
