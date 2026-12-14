@@ -1,5 +1,8 @@
-use loco_rs::{task, testing::prelude::*};
-use rest_api::{app::App, models::users};
+use loco_rs::task;
+use rest_api::{
+    app::App,
+    models::users::{RegisterParams, User},
+};
 
 use loco_rs::boot::run_task;
 use serial_test::serial;
@@ -7,15 +10,15 @@ use serial_test::serial;
 #[tokio::test]
 #[serial]
 async fn can_run_user_delete_by_pid() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
 
-    let user = users::Model::create_with_password(
-        &boot.app_context.db,
-        &users::RegisterParams {
+    let user = User::create_with_password(
+        &RegisterParams {
             email: "test@example.com".to_string(),
             password: "securepassword".to_string(),
             name: "Test User".to_string(),
         },
+        &boot.app_context.db,
     )
     .await
     .unwrap();
@@ -31,6 +34,6 @@ async fn can_run_user_delete_by_pid() {
         .await
         .unwrap();
 
-    let user = users::Model::find_by_pid(&boot.app_context.db, &pid.to_string()).await;
+    let user = User::find_by_pid(&pid.to_string(), &boot.app_context.db).await;
     assert!(user.is_err());
 }
