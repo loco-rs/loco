@@ -84,7 +84,7 @@ fn can_generate(
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .create()
         .unwrap();
 
@@ -102,7 +102,7 @@ fn can_generate(
 
     assert_snapshot!("generate_result", collect_messages(&gen_result));
 
-    let migration_path = tree_fs.root.join("migration").join("src");
+    let migration_path = tree_fs.root.join("src").join("migrations");
     let migration_file = guess_file_by_time(
         &migration_path,
         &format!("m{{TIME}}_{suffix_generate_file}"),
@@ -119,8 +119,8 @@ fn can_generate(
         filters => vec![(r"\d{8}_\d{6}", "[TIME]")]
     }, {
         assert_snapshot!(
-            "inject[migration_lib]",
-            fs::read_to_string(migration_path.join("lib.rs")).expect("Failed to read lib.rs")
+            "inject[migrations_mod]",
+            fs::read_to_string(migration_path.join("mod.rs")).expect("Failed to read mod.rs")
         );
     });
 }
@@ -193,7 +193,7 @@ fn fail_when_migration_lib_not_exists(#[case] component: Component) {
 
     assert_eq!(
         err.to_string(),
-        "cannot inject into `migration/src/lib.rs`: file does not exist"
+        "cannot inject into `src/migrations/mod.rs`: file does not exist"
     );
 }
 
@@ -208,7 +208,7 @@ fn fail_when_migration_lib_not_exists(#[case] component: Component) {
 fn an_uninferrable_migration_does_not_claim_to_be_runnable() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .create()
         .unwrap();
 
@@ -259,7 +259,7 @@ fn an_inferrable_migration_is_never_a_todo(
 ) {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .create()
         .unwrap();
 
@@ -279,12 +279,12 @@ fn an_inferrable_migration_is_never_a_todo(
     )
     .expect("Generation failed");
 
-    let migration_src = tree_fs.root.join("migration").join("src");
+    let migration_src = tree_fs.root.join("src").join("migrations");
     let generated = fs::read_dir(&migration_src)
-        .expect("migration/src should be readable")
+        .expect("src/migrations should be readable")
         .filter_map(|entry| {
             let path = entry.expect("a readable entry").path();
-            (path.file_name()? != "lib.rs").then(|| fs::read_to_string(&path).unwrap_or_default())
+            (path.file_name()? != "mod.rs").then(|| fs::read_to_string(&path).unwrap_or_default())
         })
         .collect::<String>();
 

@@ -4,7 +4,7 @@
 //! is guarded by `skip_glob`, so a second run leaves the file alone — but the
 //! injections are a separate mechanism with their own idea of what "already
 //! there" means. If the two disagree, the second run silently appends a
-//! duplicate `mod` / `Box::new(..)` line to `migration/src/lib.rs` and the app
+//! duplicate `mod` / `Box::new(..)` line to `src/migrations/mod.rs` and the app
 //! stops compiling, with nothing in the output saying why.
 //!
 //! Nobody runs a generator twice on purpose. They run it after a typo, after a
@@ -60,7 +60,7 @@ fn generating_twice_does_not_duplicate_migrator_entries(
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .create()
