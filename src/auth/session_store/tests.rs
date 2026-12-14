@@ -1,3 +1,10 @@
+// The shared checks run against the database and Redis stores; a build with
+// neither has nothing to run them on.
+#![cfg_attr(
+    not(any(feature = "with-db", feature = "cache_redis")),
+    allow(dead_code, unused_imports)
+)]
+
 use serde_json::json;
 
 use super::*;

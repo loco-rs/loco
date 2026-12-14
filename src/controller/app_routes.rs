@@ -433,11 +433,16 @@ async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Ne
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{prelude::*, tests_cfg};
+    use crate::prelude::*;
+    #[cfg(feature = "with-db")]
+    use crate::tests_cfg;
+    #[cfg(feature = "with-db")]
     use axum::http::Method;
     use insta::assert_debug_snapshot;
+    #[cfg(feature = "with-db")]
     use rstest::rstest;
     use std::vec;
+    #[cfg(feature = "with-db")]
     use tower::ServiceExt;
 
     async fn action() -> Result<Response> {
@@ -540,6 +545,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "with-db")]
     #[rstest]
     #[case(Method::GET, get(action))]
     #[case(Method::POST, post(action))]

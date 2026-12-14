@@ -597,6 +597,7 @@ nested:
     /// config written with the YAML-safe `<% %>` delimiters must (a) be valid
     /// YAML before rendering, so formatters cannot corrupt it, and (b) still
     /// resolve environment variables into correctly *typed* fields.
+    #[cfg(feature = "with-db")]
     #[test]
     fn yaml_safe_templates_are_valid_yaml_and_resolve_typed_env_values() {
         // Deliberately unique names so parallel tests cannot collide.

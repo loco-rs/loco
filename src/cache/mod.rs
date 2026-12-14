@@ -978,6 +978,7 @@ fn negate(key: &str, delta: i64) -> CacheResult<i64> {
 mod tests {
 
     use crate::tests_cfg;
+    #[cfg(feature = "cache_inmem")]
     use serde::{Deserialize, Serialize};
 
     #[test]
@@ -1001,6 +1002,7 @@ mod tests {
         assert!(super::needs_real_cache(&tests_cfg::config::test_config()).is_empty());
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_get_or_insert() {
         let app_ctx = tests_cfg::app::get_app_context().await;
@@ -1021,12 +1023,14 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[derive(Debug, Serialize, Deserialize, PartialEq)]
     struct TestUser {
         name: String,
         age: u32,
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_serialize_deserialize() {
         let app_ctx = tests_cfg::app::get_app_context().await;
@@ -1047,6 +1051,7 @@ mod tests {
         assert_eq!(retrieved.unwrap(), user);
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_get_or_insert_generic() {
         let app_ctx = tests_cfg::app::get_app_context().await;

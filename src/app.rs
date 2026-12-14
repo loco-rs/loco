@@ -1081,6 +1081,7 @@ mod tests {
     /// keeps every component, so replacing one is not a way to lose the rest.
     #[tokio::test]
     async fn into_builder_carries_every_component_over() {
+        #[cfg_attr(not(feature = "mailer"), allow(unused_mut))]
         let mut ctx = get_app_context().await;
         #[cfg(feature = "mailer")]
         {

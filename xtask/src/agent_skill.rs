@@ -50,27 +50,70 @@ const SKILL_DIR: &str = "skills/loco";
 /// documentation could have prevented. Axum is deliberately absent: models
 /// already know it well, and every file added here is context spent.
 ///
-/// `(package, crate file stem, output path, all features, path apps use)`
-///
 /// loco-orm is indexed with its default features: `--all-features` would add
 /// the `guide` feature's bookstore models, which are documentation fixtures,
 /// not API.
-const CRATES: &[(&str, &str, &str, bool, &str)] = &[
-    (
-        "loco-rs",
-        "loco_rs",
-        "skills/loco/api-index.md",
-        true,
-        "loco_rs",
-    ),
-    (
-        "loco-orm",
-        "loco_orm",
-        "skills/loco/orm-index.md",
-        false,
-        "loco_rs::orm",
-    ),
+const CRATES: &[Crate] = &[
+    Crate {
+        package: "loco-rs",
+        stem: "loco_rs",
+        out: "skills/loco/api-index.md",
+        all_features: true,
+        root: "loco_rs",
+        style: Style::FULL,
+    },
+    Crate {
+        package: "loco-orm",
+        stem: "loco_orm",
+        out: "skills/loco/orm-index.md",
+        all_features: false,
+        root: "loco_rs::orm",
+        style: Style::COMPACT,
+    },
 ];
+
+/// One indexed crate.
+struct Crate {
+    package: &'static str,
+    /// The crate's file stem, as rustdoc names its JSON output.
+    stem: &'static str,
+    /// Where the index is written, relative to the project root.
+    out: &'static str,
+    all_features: bool,
+    /// The path apps name the crate by.
+    root: &'static str,
+    style: Style,
+}
+
+/// How much of each entry an index spells out.
+///
+/// loco-orm's surface is several times loco-rs's, and rendered in full its
+/// index was ~640 KB — more context than an agent can afford to load for a
+/// lookup. The compact style keeps every name and parameter list (the facts
+/// that stop an agent guessing) and drops the prose and bounds around them.
+#[derive(Clone, Copy)]
+struct Style {
+    /// Cut each summary to its first sentence instead of its first line.
+    first_sentence: bool,
+    /// Render a function's `where` clause after its signature.
+    where_clauses: bool,
+    /// A type with more methods than this lists them one bare line each,
+    /// grouped under the trait or `impl` block they come from.
+    group_methods_over: Option<usize>,
+}
+
+impl Style {
+    const FULL: Self = Self {
+        first_sentence: false,
+        where_clauses: true,
+        group_methods_over: None,
+    };
+    const COMPACT: Self = Self {
+        first_sentence: true,
+        where_clauses: false,
+        group_methods_over: Some(20),
+    };
+}
 
 /// Where `loco new` picks the skill up from, relative to the project root.
 ///
@@ -92,10 +135,18 @@ const SKIP_PREFIXES: &[&str] = &["tests", "testing::prelude::__"];
 /// rustdoc fails, or — in `check` mode — if either the index or the shipped
 /// copy is stale.
 pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
-    for (package, stem, out, all_features, root) in CRATES {
+    for Crate {
+        package,
+        stem,
+        out,
+        all_features,
+        root,
+        style,
+    } in CRATES
+    {
         let json = rustdoc_json(project_dir, package, stem, *all_features)?;
         let doc: Value = serde_json::from_str(&json)?;
-        let rendered = render(&doc, package, root)?;
+        let rendered = render(&doc, package, root, *style)?;
 
         let target = project_dir.join(out);
         if check {
@@ -302,13 +353,30 @@ struct Item {
     owner: Option<String>,
     name: String,
     signature: Option<String>,
+    /// The function's `where` clause, rendered after the signature when the
+    /// index's style keeps bounds.
+    bounds: Option<String>,
     /// For a struct, its public fields — the thing you need in order to
     /// construct or destructure it.
     fields: Option<String>,
+    /// The first line of the item's doc comment.
     summary: Option<String>,
+    /// The first sentence of the item's doc comment.
+    sentence: Option<String>,
+    /// For a method, the trait or `impl` block it comes from, e.g.
+    /// `impl where M: Writable`.
+    group: Option<String>,
 }
 
 impl Item {
+    /// The signature with its `where` clause, when it has one.
+    fn full_signature(&self) -> Option<String> {
+        match (&self.signature, &self.bounds) {
+            (Some(sig), Some(bounds)) => Some(format!("{sig} where {bounds}")),
+            (sig, _) => sig.clone(),
+        }
+    }
+
     /// Sort key: module, then free items before type sections, then by name.
     fn sort_key(&self) -> (&str, bool, &str, &str) {
         (
@@ -386,7 +454,7 @@ fn public_module(module: &str, public: &std::collections::HashSet<String>) -> St
 }
 
 /// Render the whole index, grouped by module.
-fn render(doc: &Value, package: &str, root: &str) -> eyre::Result<String> {
+fn render(doc: &Value, package: &str, root: &str, style: Style) -> eyre::Result<String> {
     let paths = doc
         .get("paths")
         .and_then(Value::as_object)
@@ -402,9 +470,44 @@ fn render(doc: &Value, package: &str, root: &str) -> eyre::Result<String> {
     items.extend(inherent_methods(paths, index, &public));
 
     items.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-    items.dedup_by(|a, b| a.sort_key() == b.sort_key() && a.signature == b.signature);
+    items.dedup_by(|a, b| a.sort_key() == b.sort_key() && a.full_signature() == b.full_signature());
 
-    Ok(emit(&items, &preludes(paths, index), package, root))
+    let grouped = grouped_owners(&items, style);
+    if !grouped.is_empty() {
+        // Within a grouped section, methods come after the type's other
+        // members, one `impl` block at a time. The sort is stable, so names
+        // stay alphabetical inside each block.
+        items.sort_by(|a, b| {
+            let rank = |i: &Item| {
+                let key = (i.module.clone(), i.owner.clone().unwrap_or_default());
+                if grouped.contains(&key) && i.kind == "fn" {
+                    (1, i.group.clone().unwrap_or_default())
+                } else {
+                    (0, String::new())
+                }
+            };
+            (
+                &a.module,
+                a.owner.is_some(),
+                a.owner.as_deref().unwrap_or(""),
+            )
+                .cmp(&(
+                    &b.module,
+                    b.owner.is_some(),
+                    b.owner.as_deref().unwrap_or(""),
+                ))
+                .then_with(|| rank(a).cmp(&rank(b)))
+        });
+    }
+
+    Ok(emit(
+        &items,
+        &preludes(paths, index),
+        package,
+        root,
+        style,
+        &grouped,
+    ))
 }
 
 /// Structs, enums, traits, free functions and type aliases — everything that
@@ -438,8 +541,11 @@ fn top_level_items(
             owner,
             name,
             signature: detail.and_then(signature_of),
+            bounds: detail.and_then(bounds_of),
             fields: detail.and_then(|d| struct_fields(d, index)),
             summary: detail.and_then(summary_of),
+            sentence: detail.and_then(sentence_of),
+            group: None,
         });
     }
     items
@@ -484,8 +590,11 @@ fn trait_methods(
                 owner: Some(trait_name.clone()),
                 name: name.to_string(),
                 signature: signature_of(detail),
+                bounds: bounds_of(detail),
                 fields: None,
                 summary: summary_of(detail),
+                sentence: sentence_of(detail),
+                group: Some(format!("trait {trait_name}")),
             });
         }
     }
@@ -525,6 +634,11 @@ fn inherent_methods(
         if skipped(&owner) {
             continue;
         }
+        let group = imp
+            .get("generics")
+            .map(render_impl_bounds)
+            .filter(|b| !b.is_empty())
+            .map_or_else(|| "impl".to_string(), |b| format!("impl where {b}"));
         for member in imp
             .get("items")
             .and_then(Value::as_array)
@@ -550,8 +664,11 @@ fn inherent_methods(
                 owner: Some(self_ty.clone()),
                 name: name.to_string(),
                 signature: signature_of(detail),
+                bounds: bounds_of(detail),
                 fields: None,
                 summary: summary_of(detail),
+                sentence: sentence_of(detail),
+                group: Some(group.clone()),
             });
         }
     }
@@ -603,7 +720,35 @@ fn preludes(
 }
 
 /// Format the collected items as grouped markdown.
-fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str, root: &str) -> String {
+/// The `(module, owner)` sections whose methods are listed grouped and bare.
+fn grouped_owners(items: &[Item], style: Style) -> std::collections::HashSet<(String, String)> {
+    let Some(limit) = style.group_methods_over else {
+        return std::collections::HashSet::new();
+    };
+    let mut counts: std::collections::HashMap<(String, String), usize> =
+        std::collections::HashMap::new();
+    for item in items {
+        if let (Some(owner), "fn") = (&item.owner, item.kind) {
+            *counts
+                .entry((item.module.clone(), owner.clone()))
+                .or_default() += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .filter(|(_, n)| *n > limit)
+        .map(|(key, _)| key)
+        .collect()
+}
+
+fn emit(
+    items: &[Item],
+    preludes: &[(String, Vec<String>)],
+    package: &str,
+    root: &str,
+    style: Style,
+    grouped: &std::collections::HashSet<(String, String)>,
+) -> String {
     let title = if root.replace("::", "_") == package.replace('-', "_") {
         format!("`{package}`")
     } else {
@@ -635,6 +780,7 @@ fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str, root:
 
     let mut current_module: Option<&str> = None;
     let mut current_owner: Option<&str> = None;
+    let mut current_group: Option<&str> = None;
     for item in items {
         let module = if item.module.is_empty() {
             root
@@ -651,15 +797,44 @@ fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str, root:
                 let _ = write!(out, "\n\n### `{owner}`\n");
             }
             current_owner = item.owner.as_deref();
+            current_group = None;
+        }
+        let signature = if style.where_clauses {
+            item.full_signature()
+        } else {
+            item.signature.clone()
+        };
+        let bare = item.kind == "fn"
+            && item
+                .owner
+                .as_ref()
+                .is_some_and(|o| grouped.contains(&(item.module.clone(), o.clone())));
+        if bare {
+            if current_group != item.group.as_deref() {
+                if let Some(group) = &item.group {
+                    let _ = write!(out, "\n\n#### `{group}`\n");
+                }
+                current_group = item.group.as_deref();
+            }
+            let _ = write!(out, "\n- **{}**", item.name);
+            if let Some(sig) = &signature {
+                let _ = write!(out, "`{sig}`");
+            }
+            continue;
         }
         let _ = write!(out, "\n- `{}` **{}**", item.kind, item.name);
-        if let Some(sig) = &item.signature {
+        if let Some(sig) = &signature {
             let _ = write!(out, "`{sig}`");
         }
         if let Some(fields) = &item.fields {
             let _ = write!(out, "` {fields}`");
         }
-        if let Some(summary) = &item.summary {
+        let summary = if style.first_sentence {
+            &item.sentence
+        } else {
+            &item.summary
+        };
+        if let Some(summary) = summary {
             let _ = write!(out, " — {summary}");
         }
     }
@@ -745,6 +920,65 @@ fn summary_of(entry: &Value) -> Option<String> {
     Some(first.trim_end_matches('.').to_string())
 }
 
+/// First sentence of an item's doc comment, if it has one.
+///
+/// The first paragraph is joined before cutting, so a sentence that wraps
+/// across lines is kept whole rather than ending mid-phrase.
+fn sentence_of(entry: &Value) -> Option<String> {
+    let docs = entry.get("docs").and_then(Value::as_str)?;
+    let paragraph = docs
+        .lines()
+        .map(str::trim)
+        .skip_while(|l| l.is_empty())
+        .take_while(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("```"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let sentence = first_sentence(&paragraph).trim_end_matches('.').trim();
+    (!sentence.is_empty()).then(|| clip(sentence, SENTENCE_CAP))
+}
+
+/// The longest summary the compact style keeps, in characters. A first
+/// sentence is usually far shorter (median ~70); the long tail is prose about
+/// *why*, which a lookup does not need.
+const SENTENCE_CAP: usize = 100;
+
+/// Cut `text` to at most `cap` characters at a word boundary, marking the cut.
+fn clip(text: &str, cap: usize) -> String {
+    if text.chars().count() <= cap {
+        return text.to_string();
+    }
+    let end = text.char_indices().nth(cap).map_or(text.len(), |(i, _)| i);
+    let mut cut = text[..end].rfind(' ').unwrap_or(end);
+    // Never leave a code span open: it would swallow the rest of the line.
+    if text[..cut].matches('`').count() % 2 == 1 {
+        cut = text[..cut].rfind('`').unwrap_or(cut);
+    }
+    format!("{}…", text[..cut].trim_end_matches([',', ';', ':', ' ']))
+}
+
+/// Cut text at the end of its first sentence: a `.`, `!` or `?` followed by
+/// whitespace, outside backticks and not ending a common abbreviation.
+fn first_sentence(text: &str) -> &str {
+    const ABBREVIATIONS: &[&str] = &["e.g", "i.e", "etc", "vs", "cf", "approx"];
+    let mut in_code = false;
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '`' => in_code = !in_code,
+            '.' | '!' | '?' if !in_code => {
+                let followed_by_space = chars.peek().is_some_and(|(_, n)| n.is_whitespace());
+                let word = text[..at].rsplit(char::is_whitespace).next().unwrap_or("");
+                let word = word.trim_start_matches(|ch: char| !ch.is_alphanumeric());
+                if followed_by_space && !ABBREVIATIONS.contains(&word.to_lowercase().as_str()) {
+                    return &text[..=at];
+                }
+            }
+            _ => {}
+        }
+    }
+    text
+}
+
 /// Reconstruct a callable's parameter list and return type.
 fn signature_of(entry: &Value) -> Option<String> {
     let sig = entry.pointer("/inner/function/sig")?;
@@ -774,17 +1008,47 @@ fn signature_of(entry: &Value) -> Option<String> {
         .map(render_type)
         .map_or(String::new(), |t| format!(" -> {t}"));
 
-    // Without the where-clause a generic parameter is just a bare letter. Two
-    // independent eval submissions failed to compile against
-    // `Cache::get_or_insert_with_expiry` because `f: F` said nothing about F
-    // being a Future with a particular Output — the one fact needed to call it.
-    let bounds = entry
+    Some(format!("({inputs}){output}"))
+}
+
+/// A callable's `where` clause, without the keyword.
+///
+/// Without the where-clause a generic parameter is just a bare letter. Two
+/// independent eval submissions failed to compile against
+/// `Cache::get_or_insert_with_expiry` because `f: F` said nothing about F
+/// being a Future with a particular Output — the one fact needed to call it.
+fn bounds_of(entry: &Value) -> Option<String> {
+    entry
         .pointer("/inner/function/generics")
         .map(render_where)
         .filter(|w| !w.is_empty())
-        .map_or(String::new(), |w| format!(" where {w}"));
+}
 
-    Some(format!("({inputs}){output}{bounds}"))
+/// An `impl` block's bounds — inline (`impl<M: Model>`) and `where` alike —
+/// as one list, e.g. `M: Writable, S: Selection`. This is what tells a reader
+/// in which states of a typestate builder a method can be called.
+fn render_impl_bounds(generics: &Value) -> String {
+    let inline = generics
+        .get("params")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|param| {
+            let name = param.get("name")?.as_str()?;
+            let traits = param
+                .pointer("/kind/type/bounds")?
+                .as_array()?
+                .iter()
+                .filter_map(render_trait_bound)
+                .collect::<Vec<_>>();
+            (!traits.is_empty()).then(|| format!("{name}: {}", traits.join(" + ")))
+        });
+    let clause = render_where(generics);
+    inline
+        .chain((!clause.is_empty()).then_some(clause))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Render a `where` clause from a rustdoc `generics` block.
@@ -959,4 +1223,29 @@ fn render_type(ty: &Value) -> String {
     }
     // `self` in a method signature arrives as a bare string.
     ty.as_str().unwrap_or("_").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clip, first_sentence};
+
+    #[test]
+    fn first_sentence_skips_abbreviations_and_code() {
+        assert_eq!(
+            first_sentence("Find rows, e.g. by id. Then more."),
+            "Find rows, e.g. by id."
+        );
+        assert_eq!(
+            first_sentence("Calls `a.b()` on it. More."),
+            "Calls `a.b()` on it."
+        );
+        assert_eq!(first_sentence("No terminator"), "No terminator");
+    }
+
+    #[test]
+    fn clip_cuts_at_a_word_and_closes_no_code_span() {
+        assert_eq!(clip("short", 10), "short");
+        assert_eq!(clip("one two three four", 10), "one two…");
+        assert_eq!(clip("see `long_name here` too", 12), "see…");
+    }
 }
