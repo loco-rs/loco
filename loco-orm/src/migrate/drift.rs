@@ -1,10 +1,11 @@
 //! The schema check (SPEC §7.7): a model's columns against the live catalog.
 
-use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
-use crate::exec::{Db, Executor};
+use crate::exec::Db;
 use crate::model::{ColumnInfo, Model};
-use crate::types::{Bind, LogicalType};
+use crate::types::LogicalType;
+
+use super::reflect::{DbColumn, DbColumnType, Reflect};
 
 /// One difference between a model and its table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,31 +49,6 @@ struct Live {
     primary_key: bool,
 }
 
-const PG_COLUMNS: &str = "SELECT c.column_name::text, c.data_type::text, \
-     CASE WHEN c.is_nullable = 'YES' THEN 1 ELSE 0 END::bigint, \
-     CASE WHEN c.column_default IS NOT NULL OR c.is_identity = 'YES' \
-          OR c.is_generated = 'ALWAYS' THEN 1 ELSE 0 END::bigint, \
-     CASE WHEN EXISTS (SELECT 1 FROM information_schema.table_constraints tc \
-          JOIN information_schema.key_column_usage k \
-            ON k.constraint_name = tc.constraint_name \
-           AND k.constraint_schema = tc.constraint_schema \
-           AND k.table_name = tc.table_name \
-          WHERE tc.constraint_type = 'PRIMARY KEY' \
-            AND tc.table_schema = c.table_schema \
-            AND tc.table_name = c.table_name \
-            AND k.column_name = c.column_name) THEN 1 ELSE 0 END::bigint \
-     FROM information_schema.columns c \
-     WHERE c.table_schema = current_schema() AND c.table_name = $1 \
-     ORDER BY c.ordinal_position";
-
-// A single-column `INTEGER PRIMARY KEY` is the rowid alias and never holds NULL, though
-// `table_info` reports `notnull = 0` for it unless the DDL spells NOT NULL out (D1712).
-const SQLITE_COLUMNS: &str = "WITH t AS (SELECT * FROM pragma_table_info(?)) \
-     SELECT name, lower(type), \
-     CASE WHEN \"notnull\" = 0 AND NOT (pk > 0 AND lower(type) = 'integer' \
-          AND (SELECT count(*) FROM t WHERE pk > 0) = 1) THEN 1 ELSE 0 END, \
-     CASE WHEN dflt_value IS NOT NULL THEN 1 ELSE 0 END, pk FROM t";
-
 impl Db {
     /// Compare `M::COLUMNS` with the live table (§7.7). An empty list means the
     /// model and the table agree.
@@ -88,36 +64,8 @@ impl Db {
                 dialect,
             });
         }
-        let sql = match dialect {
-            Dialect::Postgres => PG_COLUMNS,
-            _ => SQLITE_COLUMNS,
-        };
-        let rows = self
-            .__fetch(Statement {
-                locked: false,
-                local: false,
-                reports: Vec::new(),
-                skip_cache: false,
-                asynchronous: false,
-                internal: false,
-                label: None,
-                sql: sql.into(),
-                binds: vec![Bind::Text(M::TABLE.to_owned())],
-            })
-            .await?;
-        let mut live = Vec::with_capacity(rows.len());
-        for row in rows {
-            let pk = row.get_i64(4)?.unwrap_or(0) > 0;
-            live.push(Live {
-                name: row.get_string(0)?.unwrap_or_default(),
-                ty: row.get_string(1)?.unwrap_or_default(),
-                nullable: row.get_i64(2)?.unwrap_or(0) == 1,
-                // An `INTEGER PRIMARY KEY` is the rowid: SQLite supplies it.
-                has_default: row.get_i64(3)?.unwrap_or(0) == 1
-                    || (dialect == Dialect::Sqlite && pk),
-                primary_key: pk,
-            });
-        }
+        let columns = self.schema().columns_if_exists(M::TABLE).await?;
+        let live = live_columns(&columns, dialect);
         // Loco fills the timestamp columns itself; they need no database default.
         let managed: Vec<Option<&str>> = M::CREATED_AT
             .iter()
@@ -125,6 +73,74 @@ impl Db {
             .map(|c| Some(*c))
             .collect();
         Ok(compare(M::TABLE, M::COLUMNS, &managed, &live, dialect))
+    }
+}
+
+/// The reflected columns as the comparison reads them.
+fn live_columns(columns: &[DbColumn], dialect: Dialect) -> Vec<Live> {
+    let keys = columns.iter().filter(|c| c.primary_key).count();
+    columns
+        .iter()
+        .map(|c| {
+            let rowid = dialect == Dialect::Sqlite && c.primary_key;
+            Live {
+                name: c.name.clone(),
+                ty: data_type(c, dialect),
+                // A single-column `INTEGER PRIMARY KEY` is the rowid alias and never holds NULL, though
+                // `table_info` reports `notnull = 0` for it unless the DDL spells NOT NULL out (D1712).
+                nullable: c.null
+                    && !(rowid && keys == 1 && c.sql_type.eq_ignore_ascii_case("integer")),
+                // An `INTEGER PRIMARY KEY` is the rowid: SQLite supplies it.
+                has_default: c.default_sql.is_some()
+                    || c.identity
+                    || c.generated.is_some()
+                    || rowid,
+                primary_key: c.primary_key,
+            }
+        })
+        .collect()
+}
+
+/// The type as `information_schema.columns.data_type` words it on PostgreSQL, the lowercased declared type on SQLite.
+fn data_type(c: &DbColumn, dialect: Dialect) -> String {
+    if dialect == Dialect::Sqlite {
+        return c.sql_type.to_ascii_lowercase();
+    }
+    if c.array {
+        return "array".to_owned();
+    }
+    let named = match c.ty {
+        DbColumnType::SmallInt => "smallint",
+        DbColumnType::Integer => "integer",
+        DbColumnType::BigInt => "bigint",
+        DbColumnType::Real => "real",
+        DbColumnType::Double => "double precision",
+        DbColumnType::Numeric => "numeric",
+        DbColumnType::Varchar => "character varying",
+        DbColumnType::LongText => "text",
+        DbColumnType::Boolean => "boolean",
+        DbColumnType::Day => "date",
+        DbColumnType::TimeOfDay => "time without time zone",
+        DbColumnType::Moment => "timestamp without time zone",
+        DbColumnType::MomentTz => "timestamp with time zone",
+        DbColumnType::Blob => "bytea",
+        DbColumnType::Guid => "uuid",
+        DbColumnType::JsonPlain => "json",
+        DbColumnType::JsonBinary => "jsonb",
+        DbColumnType::Other => return other_data_type(&c.sql_type),
+    };
+    named.to_owned()
+}
+
+/// `data_type` of a type the reflected model has no family for: a built-in is named, an enum, range, domain or
+/// extension type is `user-defined`.
+fn other_data_type(sql_type: &str) -> String {
+    let base = sql_type.split('(').next().unwrap_or(sql_type).trim();
+    match base {
+        "money" | "oid" | "xml" | "interval" | "inet" | "cidr" | "macaddr" | "point" | "line"
+        | "lseg" | "box" | "path" | "polygon" | "circle" | "bit" | "bit varying" | "character"
+        | "date" | "numeric" => base.to_owned(),
+        _ => "user-defined".to_owned(),
     }
 }
 
