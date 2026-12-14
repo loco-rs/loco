@@ -106,7 +106,7 @@ functions per model (D3790); fixed per-model items dominate.
 
 - `render::select` reads its Label from a per-thread cache keyed by the model name's address. There is no mutex and no hash, and a miss falls back to the interned `Label::with_retry`.
 - Micro-bench: 1 thread 40.6 -> 3.3 ns/call; 4 threads 1048 -> 6.2 ns/call (169x, since the old path serialised on the mutex).
-- About 37 ns saved per read single-threaded. End-to-end gain is unmeasured; it matters under contention.
+- End to end on PG (A4b, 3 interleaved runs): b1 find gains +10..+18% at 8 tasks and +13..+21% at 32. b2 and b5 are ties within spread. The 169x applies to the label call alone, not to a read.
 - 174d52df. SQLite 2711 and PG 2710 pass, plus the 54 kpi12_apps env failures. One PG hstore failure was a leftover scratch database.
 
 ## End to end: app C2 vs Rails (APPS A5, 2026-12-14)
