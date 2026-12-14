@@ -130,6 +130,13 @@ functions per model (D3790); fixed per-model items dominate.
 - The single-process 13-15x above came from a weak Rails baseline. Publish ~3x. The Loco binary predates the label change and P1.
 - Loco profile: SQLite `sqlite3_step` is up to 61% of instructions, and axum, the handlers and the ORM together 31%. Both sides run the same 5 statements, and no ORM frame stands out.
 
+## Test-quality finding (verify 151 mutants, 2026-12-14)
+
+- The first valid mutants run (isolated target dirs, D3801) covered shard 0/12 = 197 mutants of `render/` and `write.rs`. I stopped it after 50, about 5 h short of the end.
+- Of those 50: 35 unviable, 3 caught, 12 missed (20% of viable).
+- The selection runs `--lib` only, and the lib tests barely exercise these files; the integration and conformance suites do. Examples missed: `write.rs:417 == -> !=` in equalities, `render/mod.rs:133 * -> +` in dollar_number, `write.rs:549 pool_of -> None`.
+- Next: pick a fast integration subset per file for mutants.sh (protected; needs a D), then rerun as a separate long job, not inside verify.
+
 ## Correctness risk found by the hunt
 
 - `driver/sqlite.rs` calls `set_strict_strings` through one sqlx `lock_handle()` per new connection; lock_handle can deadlock (~1 in 2000 in a bare loop). Possible hang about 1 in 2000 new SQLite connections. Not reproduced inside loco. Assigned to CORE. Fix approved 2026-12-14: a `sqlite3_auto_extension` hook in loco-orm-sqlite-ffi sets DQS off inside `sqlite3_open_v2` for threads named `loco-sqlite-strict-*`. No lock_handle and no extra round trip; tested with 5000 connections under a timeout.
