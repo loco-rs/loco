@@ -90,10 +90,20 @@ pub(crate) type AfterRelease<C> = Arc<dyn for<'a> Fn(&'a mut C) -> Fut<'a, bool>
 /// The clock the pool reads, in seconds from an arbitrary start (Rails' `CLOCK_MONOTONIC`).
 pub(crate) type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
-/// A clock on the process's monotonic time.
+/// When [`monotonic`] time starts: the first time the process asks for it.
+fn monotonic_start() -> Instant {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *START.get_or_init(Instant::now)
+}
+
+/// A clock on the process's monotonic time. Every call returns the same clock, so a pool can tell
+/// it from a test's and read the time without taking its clock lock.
 pub(crate) fn monotonic() -> Clock {
-    let start = Instant::now();
-    Arc::new(move || start.elapsed().as_secs_f64())
+    static CLOCK: std::sync::OnceLock<Clock> = std::sync::OnceLock::new();
+    Arc::clone(CLOCK.get_or_init(|| {
+        let start = monotonic_start();
+        Arc::new(move || start.elapsed().as_secs_f64())
+    }))
 }
 
 /// The pool's settings; read on every operation, so they may change while it runs.
@@ -288,6 +298,8 @@ struct Inner<C: SlotConn> {
     connect: Connector<C>,
     after_release: Mutex<Option<AfterRelease<C>>>,
     clock: Mutex<Clock>,
+    /// Whether `clock` is a test's, not [`monotonic`]: the monotonic time is read with no lock.
+    custom_clock: AtomicBool,
     /// Rails' per-thread leases (`lease_connection`): the slot each task holds, keyed by the task.
     leases: Mutex<std::collections::HashMap<u64, LeaseEntry<C>>>,
     /// Rails' `@pinned_connection`: one connection every checkout and lease returns, inside a transaction.
@@ -334,6 +346,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl<C: SlotConn> Inner<C> {
     fn now(&self) -> f64 {
+        if !self.custom_clock.load(Ordering::Acquire) {
+            return monotonic_start().elapsed().as_secs_f64();
+        }
         // Cloned out: a test's clock may call back into the pool.
         let clock = lock(&self.clock).clone();
         clock()
@@ -412,6 +427,7 @@ impl<C: SlotConn> SlotPool<C> {
                 settings: Mutex::new(settings),
                 connect,
                 after_release: Mutex::new(None),
+                custom_clock: AtomicBool::new(!Arc::ptr_eq(&clock, &monotonic())),
                 clock: Mutex::new(clock),
                 leases: Mutex::new(std::collections::HashMap::new()),
                 pinned: Mutex::new(None),
@@ -1298,8 +1314,10 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     fn settle(&self, id: u64, conn: Option<C>) {
-        let mut state = lock(&self.inner.state);
+        // The clock is read before the pool lock: the lock is held only for the bookkeeping, and a
+        // clock that calls back into the pool cannot deadlock on it.
         let now = self.inner.now();
+        let mut state = lock(&self.inner.state);
         if self.is_closed() {
             state.metas.retain(|m| m.id != id);
             if let Some(conn) = conn
@@ -2152,7 +2170,9 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
         Self::tweak(self, id, what);
     }
     fn set_clock(&self, clock: Clock) {
+        let custom = !Arc::ptr_eq(&clock, &monotonic());
         *lock(&self.inner.clock) = clock;
+        self.inner.custom_clock.store(custom, Ordering::Release);
     }
     fn now(&self) -> f64 {
         Self::now(self)
