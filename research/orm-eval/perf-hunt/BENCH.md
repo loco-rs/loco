@@ -47,3 +47,44 @@ BLOCKER, measured: **sqlx 0.9.1 `lock_handle()` deadlocks when called repeatedly
 - So per-statement `lock_handle()` is not usable as a read path. It also means the existing `set_strict_strings` call (one `lock_handle` per new connection, in `driver/sqlite.rs`) carries a small hang risk per connection opened. Not measured in loco itself; 0/150 for a single call.
 
 Verdict: P1 as specified (lock_handle per read) is NOT SAFE. The 3x gain on 100-row reads is real, but only reachable another way: open the read connections directly through `loco-orm-sqlite-ffi` (own `sqlite3*`, own pool slot, no sqlx worker) or hold one `LockedSqliteHandle` for the connection's lifetime. Both are larger designs; both would reverse D145 for reads. Not started.
+
+## D-proposal P1: reads on our own SQLite connections (reverses D145 for reads) — SPIKE, NOT MERGED
+Status: working in a spike worktree, delivered as two patches on this branch: `p1-direct-reads-mod.patch` (CORE's `driver/mod.rs`, 26 lines) and `p1-direct-reads-sqlite.patch` (my `driver/sqlite.rs`). They go together (`Handle`/`SRow` types). The ffi half (`loco-orm-sqlite-ffi::direct::ReadConn`, 8 tests) is already on this branch. Coordinator decides on merge.
+
+### What it does
+`Pool::fetch` / `fetch_waited` first call `Handle::try_direct`. It runs the SELECT on a `ReadConn` (own `sqlite3*`, `OPEN_READONLY|NOMUTEX`, statement cache of 128, `prepare/bind/step` on the caller's thread, cells copied into one `Rows` per query) and returns `Row`s backed by `SRow::Direct`. Anything else returns `None` and the unchanged sqlx path runs. `Conn::fetch` and `Tx::fetch` are untouched, so a read in a transaction or on an acquired connection still sees its own writes.
+
+### Measured (spike worktree, same machine, 3 passes each, µs/op; `LOCO_ORM_DIRECT_READS=0` is the A/B baseline)
+| | pinned sqlx | pinned direct | unpinned sqlx | unpinned direct |
+|---|---|---|---|---|
+| b1 find_by_pk | 8.7-8.9 | 8.4-8.6 | 33.4-33.9 | 32.3-33.9 |
+| b2 list 100 | 186-196 | 71-75 | 562-584 | 71-74 |
+| b3 insert | 37-40 | 39-41 | 75-77 | 76-79 |
+| b4 update | 26-29 | 26-27 | 58-63 | 60-61 |
+| b5 eager 100 users + posts | 3780-3960 | 910-995 | 6240-6590 | 940-950 |
+callgrind, b5 per op (60 vs 20 iterations, setup subtracted): 18.4M instructions on sqlx, 9.6M direct (1.9x fewer). Writes and single-row reads do not move (b1 reads are not on this path's critical cost). This machine was noisier than the earlier P4 runs (b1 ~8.7 now vs 6.5 then), so compare columns within this table only. ffi microbench, 100 rows: 181 µs sqlx vs 44 µs direct pinned, 516 vs 42 unpinned.
+The b5 "nested eager load" is the two-level users->posts load; a deeper (3-level) include was not benchmarked separately.
+
+### Settled points the coordinator asked for
+- **WAL visibility.** A commit on the sqlx pool is visible to the next read on a `ReadConn` (each read ends with `sqlite3_reset`, so no stale read transaction is held): `read_conn.rs` `sees_committed_writes_immediately` (200 write/read rounds), `does_not_see_uncommitted_writes`, and a TRUNCATE checkpoint is not blocked by an idle reader. Only enabled when the file DB is in WAL (a configured non-WAL `journal_mode` turns it off).
+- **Pool size / lifecycle.** Up to `min(max_connections, 8)` read connections, opened lazily, kept in an idle list until the pool value drops (Drop finalizes statements, then closes). When all are busy the read falls back to sqlx; a failed open marks the reader pool broken (sqlx from then on).
+- **busy_timeout.** 10 ms on read connections; on any error (including busy) the statement reruns on sqlx, which reports the real error.
+- **Per-connection setup.** foreign_keys=ON, mmap_size, cache_size match; config pragmas are applied only if on an allowlist of read-side pragmas, and any unknown pragma disables direct reads for that pool. `strict_strings` is applied through `sqlite3_db_config` on the ReadConn. loco registers no collations or functions, so there is nothing to mirror there.
+- **Not mirrorable.** `configure_connection` takes no connection argument, so a hook that changes per-connection behaviour is invisible to read connections. A pool with a hook should turn direct reads off (not done in the spike; needs a flag from CORE).
+- **Pool contracts kept (found by the suite, fixed).** First run failed 4 tests: `be_pool_stat`, `e_pool_exhausted`, `e_pool_closed`, `sqlite_closed_pool_is_typed`. Direct reads bypassed the slot pool, so a closed pool did not answer `PoolClosed` and an exhausted pool did not time out. `try_direct` now declines when the pool is closed, has waiters, has `busy >= size`, or has no connected slot yet (cold pool opens its slot through sqlx). Cost of that check is not visible in the table above (it is the table above).
+- **Connection-local state (found by the suite, fixed).** `connection_pool__test_max_age` reads a TEMP table. A read connection cannot see TEMP tables or ATTACH, and a TEMP table can shadow a real one. Any non-read statement containing `temp`, `attach` or `detach` sets a process-wide flag that turns direct reads off for good (conservative; it can be narrowed).
+- **Stays on sqlx:** writes, `WITH`, statements reading `last_insert_rowid`/`changes()`/`total_changes`, multi-statement text, and binds of types other than the plain ones (Numeric, arrays, Pg types).
+
+### Suite results (spike worktree, direct reads ON by default, no RUSTC_BOOTSTRAP)
+- `cargo test -p loco-orm --features sqlite --no-fail-fast`: 2708 passed. 54 `kpi12_apps` tests fail only because they spawn corpus app binaries from `<worktree>/target/debug/` which this worktree never built (the Python script dies with FileNotFoundError); not related to this change, not run against baseline.
+- `qr_pool_runtime`, `be_pool_stat`, `grp_in_m` rerun after the two fixes above: all pass (7, 10, 323).
+- `loco-orm-conformance` `cargo test -j2 --no-fail-fast`: 8865 passed, 0 failed. (`-j2` because the default parallelism got `rustc` OOM-killed; one full-disk episode also lost a first attempt.)
+- clippy `-D warnings` on `loco-orm` and `loco-orm-sqlite-ffi`, all targets: clean.
+
+### Risks and gaps (not hidden)
+1. A synchronous `step` runs on the runtime thread: about 0.44 µs/row, so a 100k-row read blocks a worker about 44 ms. `block_in_place` does not work on a current_thread runtime. Option: cap direct reads (e.g. fall back above N rows is impossible before stepping; use `LIMIT` knowledge or a row-count guard that stops and reruns on sqlx).
+2. Pool statistics: a direct read does not count as a checkout, so `pool_status().busy`/checkout counters under-report reads on a warm pool.
+3. Text-coercion parity (int/real/text/blob via `SRow::Direct`) is implemented to mirror sqlx (`real_text` uses `sqlite3_snprintf("%!.15g")`), but I did not add a dedicated Direct-vs-Sqlx parity unit test for `atoi_prefix`/`atof_prefix`; it is covered only by the suites above.
+4. 3-level eager loads, `has_many through`, and a >100-row read are not measured on this path.
+5. `LOCO_ORM_DIRECT_READS=0` is a spike A/B env knob; a real config field would replace it.
+6. CORE's `install_strict_strings_hook` (sqlite3_auto_extension) will touch `loco-orm-sqlite-ffi/src/lib.rs`; `ReadConn` lives in `direct.rs` and sets strict strings per connection, so the two should merge without overlap, but a global auto-extension would also apply to ReadConn connections and make that call redundant.
