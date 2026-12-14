@@ -2700,7 +2700,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     {
         // Boxed: the flow's state machine is ~18 KB, and an unboxed one makes every caller's
         // future trip clippy's `large_futures` (the saas starter's own `cargo clippy` runs it).
-        Box::pin(self.update_flow(db, false)).await.map(|(record, _)| record)
+        Box::pin(self.update_flow(db, false))
+            .await
+            .map(|(record, _)| record)
     }
 
     /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
