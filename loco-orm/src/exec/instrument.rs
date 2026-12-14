@@ -226,6 +226,9 @@ pub struct Hooks {
     /// Rails' `schema_cache.indexes`: a table's indexes, read once per pool (D230).
     /// The pool's query-log configuration (D230).
     query_logs: RwLock<Option<Arc<crate::query_logs::Active>>>,
+    /// Whether `query_logs` holds a configuration: read first, so a pool without one never
+    /// touches the lock on a statement (P11).
+    query_logs_on: std::sync::atomic::AtomicBool,
     /// The column lists of a table's unique, non-partial, non-expression indexes.
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
     /// Rails' `schema_cache.columns_hash` reduced to what `unsaved` reads: each column's
@@ -454,10 +457,13 @@ impl Hooks {
 
     pub fn set_query_logs(&self, logs: Option<crate::query_logs::QueryLogs>) {
         let active = logs.map(|l| Arc::new(crate::query_logs::Active::new(l)));
+        let on = active.is_some();
         match self.query_logs.write() {
             Ok(mut slot) => *slot = active,
             Err(poisoned) => *poisoned.into_inner() = active,
         }
+        self.query_logs_on
+            .store(on, std::sync::atomic::Ordering::Release);
     }
 
     /// The most statements the registry keeps (the driver's cache capacity).
@@ -527,12 +533,16 @@ impl Hooks {
         statement: &mut Statement,
         context: Option<&crate::query_logs::ContextSlot>,
     ) {
-        // Borrowed, not cloned: the common case is no query-log configuration at all.
-        if let Some(active) = self
-            .query_logs
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
+        // Borrowed, not cloned: the common case is no query-log configuration at all, and then
+        // the flag alone answers.
+        if self
+            .query_logs_on
+            .load(std::sync::atomic::Ordering::Acquire)
+            && let Some(active) = self
+                .query_logs
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
         {
             active.tag(statement, context);
         }
