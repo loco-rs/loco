@@ -32,3 +32,18 @@ Hypothesis: the raw contender drifted (row buffer, pragmas, acquire form).
 - Code read, no extra worker trip found: `driver/slots.rs` `checkout_idle` (l.1000) takes the lease under one lock with no ping (test_before_acquire is false in exec.rs:258); `driver/sqlite.rs` `fetch` (l.415) is a single `fetch_all`. No lock_handle, PRAGMA or warning read on the read path. Read-only finding, no change needed.
 - callgrind earlier: instruction counts equal after P2+P3 (loco 5.55G vs raw 5.62G on b5). So the pinned b5 gap (3012 vs 1800 µs) is not instructions and not futex count; it is wall time spent waiting. Cause not isolated.
 - Unpinned SQLite, 3 passes (µs): loco b2 545/570/552, b5 5182/5573/5487; raw b2 1139/1025/1117, b5 15003/15337/14922. Unpinned, loco is 2-3x FASTER than raw on b2/b5; pinned, raw is 1.65x faster on b5. The sign flips with pinning, so the headline depends on pinning; the results page should show both.
+
+## P1 spike: direct SQLite reads via `lock_handle()` — BLOCKED by a sqlx deadlock (not merged)
+Code: `loco-orm-sqlite-ffi/src/direct.rs` (prepare/bind/step/copy on the caller's thread into owned cells, falls back to sqlx on any error; reads only; no statement cache yet) and `loco-orm-sqlite-ffi/examples/micro.rs`. NOT wired into `loco-orm` (that needs a `Row` change in CORE's `driver/mod.rs`, which I did not make). Clippy clean.
+
+Measured (micro.rs, one SQLite connection, 1000-row table, 7 columns incl. 2 timestamps, `LIMIT 100`, 3 passes cut short by the hang below):
+- 100-row read, pinned (`taskset -c 0`): sqlx `fetch_all` 184 µs/op; direct 54-64 µs/op (about 3x less). Unpinned direct: 87 µs/op.
+- Point read (`WHERE id = ?`): direct 11.7-13.4 µs vs sqlx 7.6-9.7 µs pinned; 34.6 vs 31.8 unpinned. `lock_handle()` costs 2-3 thread handoffs per statement, so direct is WORSE for b1-type reads. Use only for multi-row reads.
+
+BLOCKER, measured: **sqlx 0.9.1 `lock_handle()` deadlocks when called repeatedly.** `lock_handle().await; drop(h)` in a loop, no code of mine in the loop (`MODE=lockonly`):
+- hangs within 50-500 iterations, on a multi-thread runtime and on a current_thread runtime, pinned and unpinned (most runs pinned).
+- gdb on the hung process: every thread parked on a futex; `sqlx-sqlite-worker` in `futures_executor::block_on(GenericMutexLockFuture)` (the re-lock in `Command::UnlockDb`, worker.rs:365), runtime threads idle. Looks like a lost wake-up in sqlx's fair mutex hand-off (`unlock_db` joins `conn.lock()` with `send_async(UnlockDb)`).
+- rate with 100 calls per process, 60 processes, 3 s timeout, unpinned: 3 of 60 hung (about 1 per 2000 calls). With 1 call per process: 0 of 150.
+- So per-statement `lock_handle()` is not usable as a read path. It also means the existing `set_strict_strings` call (one `lock_handle` per new connection, in `driver/sqlite.rs`) carries a small hang risk per connection opened. Not measured in loco itself; 0/150 for a single call.
+
+Verdict: P1 as specified (lock_handle per read) is NOT SAFE. The 3x gain on 100-row reads is real, but only reachable another way: open the read connections directly through `loco-orm-sqlite-ffi` (own `sqlite3*`, own pool slot, no sqlx worker) or hold one `LockedSqliteHandle` for the connection's lifetime. Both are larger designs; both would reverse D145 for reads. Not started.
