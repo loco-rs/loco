@@ -319,11 +319,15 @@ async fn database_store_on_sqlite() {
 
     // only the hash of the id reaches the table
     put(&store, "plain-id", "dave").await;
-    let rows =
-        crate::tests_cfg::db::get_value(&db, "SELECT group_concat(id_hash) FROM loco_sessions")
-            .await;
+    let (rows,): (String,) =
+        loco_orm::raw::query("SELECT group_concat(id_hash) FROM loco_sessions")
+            .one(&db)
+            .await
+            .unwrap();
     assert!(!rows.contains("plain-id"), "{rows}");
-    assert!(rows.contains(&hash("plain-id").to_lowercase()));
+    assert!(rows
+        .to_lowercase()
+        .contains(&hash("plain-id").to_lowercase()));
 }
 
 #[cfg(feature = "with-db")]
@@ -362,8 +366,11 @@ async fn database_store_purges_expired_rows() {
     // Straight to the backend: `apply` purges one save in 64 by itself.
     store.backend.insert(&hash("gone"), &old).await.unwrap();
     assert_eq!(store.purge_expired().await.unwrap(), 1);
-    let n = crate::tests_cfg::db::get_value(&db, "SELECT count(*) FROM loco_sessions").await;
-    assert_eq!(n, "0");
+    let (n,): (i64,) = loco_orm::raw::query("SELECT count(*) FROM loco_sessions")
+        .one(&db)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
 }
 
 #[cfg(feature = "with-db")]
