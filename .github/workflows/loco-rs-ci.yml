@@ -91,7 +91,7 @@ jobs:
       # cache_redis alone to bring in everything it compiles against.
       - run: cargo check --lib --no-default-features --features auth_session,cache_redis
 
-  # loco-rs on loco-orm (feature `orm`, D140): the seam compiles without Sea-ORM, and
+  # loco-rs on loco-orm (feature `orm`, D140): the seam compiles on its own, and
   # the seam tests boot an app, migrate and serve requests on SQLite and PostgreSQL.
   orm-seam:
     needs: [check]
