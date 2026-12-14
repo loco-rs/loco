@@ -76,6 +76,18 @@ async fn serial(backend: &str) -> Value {
     let db = setup(backend).await;
     let db = &db;
     // b3 inserts for a 101st user so b5 (first 100 users) still loads 100 x 10 posts.
+    if let Ok(only) = std::env::var("BENCH_ONLY") {
+        // profiling aid: run just one op in a loop (BENCH_ITERS times), print nothing but a marker
+        let n: usize = std::env::var("BENCH_ITERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
+        for _ in 0..n {
+            if only == "b2" {
+                std::hint::black_box(Post::query().order_by(Post::id).limit(100).all(db).await.unwrap());
+            } else {
+                std::hint::black_box(User::query().with(User::posts).order_by(User::id).limit(100).all(db).await.unwrap());
+            }
+        }
+        return json!({"only": only, "iters": n});
+    }
     let sink = User::new().email("sink@x.test".to_owned()).name("Sink".to_owned()).create(db).await.unwrap();
 
     let b1 = {
