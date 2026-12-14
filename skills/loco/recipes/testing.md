@@ -13,6 +13,7 @@ yourself.
 ```rust
 use loco_rs::testing::prelude::*;
 use myapp::app::App;
+use myapp::models::users::User;
 use serial_test::serial;
 
 #[tokio::test]
@@ -31,8 +32,8 @@ async fn can_register() {
         assert_eq!(response.status_code(), 200);
 
         // `ctx` is the real AppContext — assert on persisted state too.
-        let saved = users::Model::find_by_email(&ctx.db, "test@loco.com").await;
-        assert!(saved.is_ok());
+        let saved = User::find_by_email("test@loco.com", &ctx.db).await.unwrap();
+        assert!(saved.is_some());
     })
     .await;
 }
@@ -94,7 +95,7 @@ async fn can_create_user() {
     let boot = boot_test::<App>().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
 
-    let user = users::Model::create_with_password(&boot.app_context.db, &params).await;
+    let user = User::create_with_password(&params, &boot.app_context.db).await;
     assert!(user.is_ok());
 }
 ```

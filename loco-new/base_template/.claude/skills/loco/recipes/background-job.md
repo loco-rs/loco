@@ -18,7 +18,7 @@ cargo loco generate worker onboarding
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::users;
+use crate::models::users::User;
 
 pub struct OnboardingWorker {
     pub ctx: AppContext,
@@ -26,7 +26,7 @@ pub struct OnboardingWorker {
 
 #[derive(Deserialize, Debug, Serialize)]
 pub struct OnboardingWorkerArgs {
-    pub user_id: i32,
+    pub user_id: i64,
 }
 
 #[async_trait]
@@ -36,15 +36,15 @@ impl BackgroundWorker<OnboardingWorkerArgs> for OnboardingWorker {
     }
 
     async fn perform(&self, args: OnboardingWorkerArgs) -> Result<()> {
-        let user = users::Model::find_by_id(&self.ctx.db, args.user_id).await?;
-        tracing::info!(user_id = user.id, "running onboarding");
+        let user = User::find(args.user_id, &self.ctx.db).await?;
+        tracing::info!(user_id = %user.id, "running onboarding");
         Ok(())
     }
 }
 ```
 
 Args must be `Serialize + Deserialize` — they are persisted to the queue, so
-pass **identifiers, not objects**. Sending a whole `Model` means the worker acts
+pass **identifiers, not objects**. Sending a whole `User` means the worker acts
 on a stale snapshot; send `user_id` and re-load.
 
 The generator registers it in `src/app.rs`:
@@ -59,7 +59,7 @@ async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
 ## Enqueue it
 
 ```rust
-OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id }).await?;
+OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id.into_inner() }).await?;
 ```
 
 `perform_later` returns `Result<String>` — the job id. There is also
@@ -99,7 +99,7 @@ trigger), enqueue with a key:
 // perform_later_unique(ctx: &AppContext, args: A, key: String) -> Result<String>
 OnboardingWorker::perform_later_unique(
     &ctx,
-    OnboardingWorkerArgs { user_id: user.id },
+    OnboardingWorkerArgs { user_id: user.id.into_inner() },
     format!("onboarding:{}", user.id),
 )
 .await?;
