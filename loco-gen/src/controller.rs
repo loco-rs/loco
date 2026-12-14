@@ -18,30 +18,55 @@ pub fn generate(
     auth: bool,
     appinfo: &AppInfo,
 ) -> Result<GenerateResults> {
-    let actions = actions
-        .iter()
-        .map(|action| json!({"name": action, "verb": verb_for(action)}))
-        .collect::<Vec<_>>();
+    // `index` is always generated (the controller's collection read), so
+    // naming it again must not emit it twice (E0428). Repeats of any other
+    // name are dropped for the same reason.
+    let mut seen = vec!["index".to_string()];
+    let mut stubs = Vec::new();
+    for action in actions {
+        if seen.contains(action) {
+            continue;
+        }
+        seen.push(action.clone());
+        let (verb, member) = route_for(action);
+        let path = if member {
+            "/{id}".to_string()
+        } else if is_collection_action(action) {
+            "/".to_string()
+        } else {
+            format!("/{action}")
+        };
+        stubs.push(json!({
+            "name": action,
+            "verb": verb,
+            "path": path,
+            // The request the generated test sends: the member routes take an id.
+            "test_path": path.replace("{id}", "1").trim_end_matches('/'),
+            "member": member,
+        }));
+    }
     let vars =
-        json!({"name": name, "actions": actions, "auth": auth, "pkg_name": appinfo.app_name});
+        json!({"name": name, "actions": stubs, "auth": auth, "pkg_name": appinfo.app_name});
     r#gen::render_template(rrgen, Path::new("controller/api"), &vars)
 }
 
-/// The HTTP method a reader expects an action to answer on.
+/// `create` answers on the collection (`POST /api/posts`), like the scaffold.
+fn is_collection_action(action: &str) -> bool {
+    action == "create"
+}
+
+/// The REST route an action name implies: `(verb, takes_an_id)`.
 ///
-/// Every action used to be wired as `get(..)`, so `loco g controller posts
-/// create delete` produced a `create` you could only reach with a GET — and
-/// the generated test asserted that same shape, so the defect was held in
-/// place by its own coverage.
-///
-/// The names below are Rails' resource verbs, which is the convention people
-/// arrive with. Anything else is a read until the author says otherwise, and
-/// GET is both the safe default and trivial to change by hand.
-fn verb_for(action: &str) -> &'static str {
+/// The standard resource actions are Rails': `show`/`update`/`delete`
+/// (`destroy`) act on one record, `/api/posts/{id}`; `index`/`create` on the
+/// collection, `/api/posts`. Anything else is a custom GET on
+/// `/api/posts/<action>`.
+fn route_for(action: &str) -> (&'static str, bool) {
     match action {
-        "create" => "post",
-        "update" => "put",
-        "delete" | "destroy" => "delete",
-        _ => "get",
+        "show" => ("get", true),
+        "update" => ("put", true),
+        "delete" | "destroy" => ("delete", true),
+        "create" => ("post", false),
+        _ => ("get", false),
     }
 }
