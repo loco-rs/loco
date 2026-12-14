@@ -3061,3 +3061,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3791 | XF | typed pool slots (no Box<dyn Any> per checkout); SQLite inline_limit without temporaries; SQLite defaults confirmed as Rails 8 | decisions/D3791.md |
 | D3796 | XC | D3795 reverted: PG IN lists keep one bind per value (ANY($1) generic plan scans linearly: b5 5.7 ms -> 77-240 ms); D262 literals at the bind limit stand | decisions/D3796.md |
 | D3799 | COORD | bootstrap installs the corpus Gemfile's locked gems (`bundle install`) and cargo-mutants; verify 148 lost kpi12_apps 108/108 and V5 mutants to their absence | decisions/D3799.md |
+| D3800 | COORD | verify.sh pg_unit_parallel exports `.cargo/config.toml`'s RUST_MIN_STACK: binaries run outside cargo, and grp_aw_correlate + grp_in_m (438 tests) overflowed the stack on PG in verify 148 | decisions/D3800.md |
