@@ -52,3 +52,15 @@ The extra cost grows with the number of models, not with the size of the change.
 | # | Area | Finding | Where | Src | Expected | Owner | Status |
 |---|---|---|---|---|---|---|---|
 | G5 | compile | The cost is **any new impl block**, not the std derives. On the 30-model crate (dev incremental, warm): a new plain `struct` costs 4.5 s; `struct` + `impl S { fn f() }` 10.6 s; `struct` + a new local trait impl 10.3-10.5 s; derive struct 10.3 s. Adding any impl block changes rustc's crate-wide inherent-impl or trait-impl map, which invalidates type check and borrowck of every body, and the cost grows with the number of models (30 models +6 s, 10 models +2 s). Each column adds about 25 impl blocks (derives, `Column`, operand and ordered traits, `__is_set`, `eq`/`ne` inherent block, arithmetic ops), so any partial reduction gives nothing: one impl is enough. | `gen_module.rs`, `gen_changes.rs`, `gen_consts.rs` | M | add-column incremental ~2x only if a column adds zero impl blocks | GEN | **Found, not fixed.** Both designs tried on paper fail the target: `Col<N>` and a named marker `Col<post::title>` still need a per-column impl (Spec data, per-column on_unimplemented operand traits, `__is_set` typestate, normalizer `eq`). Zero-impl columns need a full redesign of the generated surface (generic inherent methods in loco-orm, typestate without per-column traits, diagnostics from `{N}` placeholders). Not done in this phase. |
+
+### Baseline (b): `loco new` rest/sqlite app, 20 generated models (+ users)
+
+`loco generate model thingNN title:string! body:text score:int active:bool price:float label:string user:references` x20, one file per model, `+1.98`, dev profile, deps warm, app crate only (median of 2):
+
+| Measure | Time |
+|---|---|
+| dev clean (app crate) | 24.3 s |
+| dev incremental, add a column to one model | 19.5 s |
+| dev incremental, comment line in one model file | 4.0 s |
+
+Same pattern as the 30-model crate (G5): any edit that adds an impl block costs most of a clean build; edits that do not cost about 4 s. Release app-only was not isolated (one run with dependencies: 179 s).
