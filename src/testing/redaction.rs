@@ -32,7 +32,10 @@ pub fn get_cleanup_date() -> &'static Vec<(&'static str, &'static str)> {
 }
 
 pub fn get_cleanup_model() -> &'static Vec<(&'static str, &'static str)> {
-    CLEANUP_MODEL.get_or_init(|| vec![(r"id: \d+,", "id: ID")])
+    // A plain integer key prints as `id: 1,`; a loco-orm `Id<M>` prints its
+    // Debug form, `id: Id(1),`. Both redact to the same text, so a snapshot
+    // does not depend on which one the model uses.
+    CLEANUP_MODEL.get_or_init(|| vec![(r"id: (?:\d+|Id\(\d+\)),", "id: ID")])
 }
 
 pub fn get_cleanup_mail() -> &'static Vec<(&'static str, &'static str)> {
@@ -172,6 +175,34 @@ mod tests {
             !redacted.contains(",,"),
             "redaction must not double the comma"
         );
+    }
+
+    fn redact_model(input: &str) -> String {
+        let mut redacted = input.to_string();
+        for (pattern, replacement) in get_cleanup_model() {
+            let re = Regex::new(pattern).unwrap();
+            redacted = re.replace_all(&redacted, *replacement).to_string();
+        }
+        redacted
+    }
+
+    #[test]
+    fn cleanup_model_redacts_plain_and_typed_ids() {
+        // `assert_debug_snapshot!` of a `#[model]` struct prints `Id<M>` as
+        // `Id(1)`; a plain integer key prints as `1`.
+        let record =
+            "User {\n    id: Id(17),\n    team_id: Id(3),\n    legacy_id: 42,\n    name: \"x\",\n}";
+        assert_eq!(
+            redact_model(record),
+            "User {\n    id: ID\n    team_id: ID\n    legacy_id: ID\n    name: \"x\",\n}"
+        );
+        // The redaction also applies through the combined user-model filters.
+        let mut redacted = "id: Id(9),".to_string();
+        for (pattern, replacement) in cleanup_user_model() {
+            let re = Regex::new(pattern).unwrap();
+            redacted = re.replace_all(&redacted, replacement).to_string();
+        }
+        assert_eq!(redacted, "id: ID");
     }
 
     #[test]
