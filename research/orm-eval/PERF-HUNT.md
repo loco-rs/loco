@@ -61,7 +61,7 @@ functions per model (D3790); fixed per-model items dominate.
 | S2 | Tiny one-call helpers from the cyclomatic-complexity splits (0daf1841e, 4e109eed8, 11044d79c, e0493e3d0, e9550378b added ~3.4k net) | inline where it reads better | 2-3k | low | each owner, in own files | open |
 | S3 | Executor delegation copied for `Db` / `Connection` / `Transaction` | default methods over a shared accessor | 0.2-0.3k | low | CORE | open |
 | S4 | `Bind` vs public `Value`, same 17 variants | make one a view of the other | ~0.15k | low | CORE | open |
-| S5 | sea-query quirk emulation and dead S2 scaffolding in the renderer (`#![allow(dead_code)]`, "byte-identical to legacy sea-query") | drop dead paths; keep anything a conformance row needs | 0.3-0.8k | medium | APPS | open |
+| S5 | sea-query quirk emulation and dead S2 scaffolding in the renderer (`#![allow(dead_code)]`, "byte-identical to legacy sea-query") | drop dead paths; keep anything a conformance row needs | 0.3-0.8k | medium | APPS | done 6aad27bb: four file-level `allow(dead_code)` removed; dead ARRAYS const dropped; BindsOnly and 5 SinkExt helpers moved to cfg(test). Net 0 lines; the lint now guards against new dead code |
 | S6 | Six overlapping schema readers (`migrate/reflect.rs`, `render/reflect.rs`, `migrate/catalog.rs`, `schema_cache.rs`, `dump.rs`, `structure.rs`, `drift.rs`, 8.2k) | one reflected-schema model | 1-1.5k | medium | later | open |
 | S7 | `load.rs` type-level preload: 7 near-identical `Inverse<R>` impls, 38 Mark/Adopt/Count impls | generic flag or `macro_rules!` | 1-1.5k | high (compile errors are API) | APPS | open |
 | S8 | Two dirty-tracking systems, three "new record" shapes | merge | ~0.4k | medium | CORE | open |
