@@ -122,7 +122,11 @@ functions per model (D3790); fixed per-model items dominate.
 | show | 8 | 2627, 3.0 ms | 169, 45.7 ms | 15.5x |
 | create | 8 | 672 (p99 181 ms) | 120 | 5.6x |
 
-- Rails ran as one process (its GVL-bound default for this app); a clustered-puma run is still needed before publishing.
+- Fair baseline (A5b): Rails on clustered puma (4 workers x 5 threads), oha client, conc 8, 3 runs x 8 s. req/s:
+  - index: Loco 1526-1684 vs Rails 522-563 (~3.0x); p50 4.6-5.1 vs 13.2-14.2 ms.
+  - show: 2422-2716 vs 750-896 (~3.2x).
+  - create: 722-859 vs 280-359 (~2.6x). The create counts include 422s: 5% of Loco's responses and 1% of Rails'. Cause open.
+- The single-process 13-15x above came from a weak Rails baseline. Publish ~3x. The Loco binary predates the label change and P1.
 - Loco profile: SQLite `sqlite3_step` is up to 61% of instructions, and axum, the handlers and the ORM together 31%. Both sides run the same 5 statements, and no ORM frame stands out.
 
 ## Correctness risk found by the hunt
