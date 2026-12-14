@@ -43,7 +43,4 @@ serial_test = "3.1.1"
 uuid = { version = "1.11.0", features = ["v4", "fast-rng"] }
 insta = { version = "1.41.1", features = ["filters"] }
 rstest = "0.26.1"
-# `test_migrations_flow` needs a real Postgres when `DATABASE_URL` is unset;
-# see `tests/postgres/mod.rs`.
-testcontainers = { version = "0.27" }
 tokio = { version = "1", features = ["rt", "time", "macros"] }

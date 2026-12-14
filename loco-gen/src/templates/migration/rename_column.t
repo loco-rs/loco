@@ -1,33 +1,21 @@
 {% set mig_ts = ts | date(format="%Y%m%d_%H%M%S") -%}
 {% set mig_name = name | snake_case -%}
 {% set plural_snake = table | plural | snake_case -%}
-{% set module_name = "m" ~  mig_ts ~ "_" ~ mig_name -%}
-to: "migration/src/{{module_name}}.rs"
-skip_glob: "migration/src/m????????_??????_{{mig_name}}.rs"
-message: "Migration `{{mig_name}}` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`."
+{% set module_name = "m" ~ mig_ts ~ "_" ~ mig_name -%}
+to: "src/migrations/{{module_name}}.rs"
+skip_glob: "src/migrations/m????????_??????_{{mig_name}}.rs"
+message: "Migration `{{mig_name}}` added! Apply it with `$ cargo loco db migrate`."
 injections:
-- into: "migration/src/lib.rs"
+- into: "src/migrations/mod.rs"
   before: "inject-above"
-  content: "            Box::new({{module_name}}::Migration),"
-- into: "migration/src/lib.rs"
-  before: "pub struct Migrator"
-  content: "mod {{module_name}};"
+  content: "    {{module_name}},"
 ---
-use loco_rs::schema::*;
-use sea_orm_migration::prelude::*;
+use loco_rs::orm::migrate::prelude::*;
 
-#[derive(DeriveMigrationName)]
 pub struct Migration;
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        rename_column(m, "{{plural_snake}}", "{{from}}", "{{to}}").await?;
-        Ok(())
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        rename_column(m, "{{plural_snake}}", "{{to}}", "{{from}}").await?;
-        Ok(())
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.rename_column("{{plural_snake}}", "{{from}}", "{{to}}");
     }
 }

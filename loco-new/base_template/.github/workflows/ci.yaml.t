@@ -69,6 +69,7 @@ jobs:
           --health-retries 5
         ports:
           - "6379:6379"
+      {%- if settings.db and settings.db.kind == "pg" %}
       postgres:
         image: postgres
         env:
@@ -82,6 +83,7 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      {%- endif %}
 
     steps:
       - name: Checkout the code
@@ -110,5 +112,7 @@ jobs:
           args: --all-features --all
         env:
           REDIS_URL: redis://localhost:${% raw %}{{job.services.redis.ports[6379]}}{% endraw %}
+          {%- if settings.db and settings.db.kind == "pg" %}
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres_test
+          {%- endif %}
           

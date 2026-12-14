@@ -11,17 +11,15 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
-    db::{self, truncate_table},
+    db,
     environment::Environment,
     task::Tasks,
     Result,
 };
-use migration::Migrator;
-
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
-    , models::_entities::users
+    , models::users::User
 };
 use crate::settings::AppSettings;
 
@@ -43,8 +41,7 @@ impl Hooks for App {
     }
 
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
-        
+        create_app::<Self>(mode, environment, config).await
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
@@ -72,12 +69,16 @@ impl Hooks for App {
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete); 
     }
+
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
     async fn truncate(ctx: &AppContext) -> Result<()> {
-        truncate_table(&ctx.db, users::Entity).await?;
+        db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string()).await?;
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
 }

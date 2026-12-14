@@ -1,24 +1,11 @@
 use chrono::{Duration, Utc};
 use std::path::{Path, PathBuf};
 
-pub const MIGRATION_SRC_LIB: &str = r"
-#![allow(elided_lifetimes_in_paths)]
-#![allow(clippy::wildcard_imports)]
-pub use sea_orm_migration::prelude::*;
-mod m20220101_000001_users;
-
-pub struct Migrator;
-
-#[async_trait::async_trait]
-impl MigratorTrait for Migrator {
-    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![
-            Box::new(m20220101_000001_users::Migration),
-            // inject-above (do not remove this comment)
-        ]
-    }
-}
-        ";
+pub const MIGRATION_SRC_LIB: &str = r"loco_rs::orm::migrations!(crate = loco_rs::orm;
+    m20220101_000001_users,
+    // inject-above (do not remove this comment)
+);
+";
 
 pub const APP_ROUTS: &str = r"
 impl Hooks for App {

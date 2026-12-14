@@ -1,23 +1,13 @@
 ---
 source: loco-gen/tests/templates/migration.rs
 expression: "fs::read_to_string(&migration_file).expect(\"Failed to read the migration file\")"
-snapshot_kind: text
 ---
-use loco_rs::schema::*;
-use sea_orm_migration::prelude::*;
+use loco_rs::orm::migrate::prelude::*;
 
-#[derive(DeriveMigrationName)]
 pub struct Migration;
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        rename_column(m, "movies", "title", "name").await?;
-        Ok(())
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        rename_column(m, "movies", "name", "title").await?;
-        Ok(())
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.rename_column("movies", "title", "name");
     }
 }
