@@ -1261,6 +1261,30 @@ impl<M: Model> Chain<M> {
         }
     }
 
+    /// Whether a create (`Op::Create`) or update of this chain runs nothing after its
+    /// statement: no `around_*`, `after_*`, commit or rollback callback, no children built
+    /// in a `before_*` and no `autosave` marker. Only then can its write go without a
+    /// transaction (`write::probe`).
+    pub(crate) fn only_before(&self, op: Op) -> bool {
+        let common = self.around_save.is_empty()
+            && self.after_save.is_empty()
+            && self.before_save_kids.is_empty()
+            && self.before_commit.is_empty()
+            && self.after_commit.is_empty()
+            && self.after_rollback.is_empty();
+        common
+            && if op == Op::Create {
+                self.around_create.is_empty()
+                    && self.after_create.is_empty()
+                    && self.before_create_kids.is_empty()
+                    && self.marks_create.is_empty()
+            } else {
+                self.around_update.is_empty()
+                    && self.after_update.is_empty()
+                    && self.marks_update.is_empty()
+            }
+    }
+
     /// The after halves of a skipped create (no record to hand them), innermost first.
     pub(crate) fn unwind_skipped(&self, mut pending: Staged<M>) {
         self.unwind(&mut pending);

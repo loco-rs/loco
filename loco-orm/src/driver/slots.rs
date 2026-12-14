@@ -2240,6 +2240,8 @@ pub(crate) trait PoolOps: Send + Sync {
     fn end_pinned_transaction(&self, id: u64, commit: bool) -> Fut<'_, Result<()>>;
     fn transaction_kind(&self, id: u64) -> TransactionKind;
     fn lock_of(&self, id: u64) -> Option<u64>;
+    /// Whether a connection is pinned (its transaction is every write's outer one).
+    fn pinned(&self) -> bool;
     fn set_after_checkout(&self, hook: Option<AfterCheckout>);
     fn set_before_checkin(&self, hook: Option<AfterCheckout>);
     fn set_before_connect(&self, gate: Option<ConnectGate>);
@@ -2405,6 +2407,9 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     }
     fn lock_of(&self, id: u64) -> Option<u64> {
         Self::lock_of(self, id)
+    }
+    fn pinned(&self) -> bool {
+        self.pinned_id().is_some()
     }
     fn set_after_checkout(&self, hook: Option<AfterCheckout>) {
         Self::set_after_checkout(self, hook);
