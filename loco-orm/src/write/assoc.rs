@@ -119,12 +119,8 @@ impl<M: Model> Built<M> {
     /// The value the unsaved row holds for the column (Rails reading an attribute of a
     /// record from `new`); `None` when the shape gives none, or NULL.
     #[must_use]
-    pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        self.values
-            .iter()
-            .rev()
-            .find(|(name, _)| *name == C::NAME)
-            .and_then(|(_, bind)| <C::Type as SqlType>::from_bind(bind))
+    pub fn get<C: crate::model::Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        super::graph::NewValues::<M>::of(&self.values).get(column)
     }
 
     /// The value the unsaved row reads for the column, as Rails reads an attribute of a record

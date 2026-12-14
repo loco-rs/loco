@@ -720,6 +720,23 @@ pub fn parse_pg_binary_array(bytes: &[u8]) -> Option<(Vec<usize>, Vec<Option<&[u
     Some((dims, items))
 }
 
+/// The elements of a binary array cut into rows of `width` (a 2-D array, or one plane of a 3-D
+/// one); a NULL or unreadable element is `bad`.
+fn grid<T: BinaryElement>(
+    items: &[Option<&[u8]>],
+    width: usize,
+    bad: impl Fn() -> Error + Copy,
+) -> Result<Vec<Vec<T>>> {
+    items
+        .chunks(width.max(1))
+        .map(|line| {
+            line.iter()
+                .map(|item| T::from_pg_binary((*item).ok_or_else(bad)?).ok_or_else(bad))
+                .collect()
+        })
+        .collect()
+}
+
 /// A two-dimensional PostgreSQL array: `Vec<Vec<T>>` is `integer[][]` and the like (D781).
 /// Every row has the same length, as PostgreSQL requires; an empty array is `[]`.
 impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
@@ -743,15 +760,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
             [_, width] => *width,
             _ => return Err(bad()),
         };
-        let mut out = Vec::with_capacity(dims[0]);
-        for chunk in items.chunks(width.max(1)) {
-            let mut line = Vec::with_capacity(width);
-            for item in chunk {
-                line.push(T::from_pg_binary((*item).ok_or_else(bad)?).ok_or_else(bad)?);
-            }
-            out.push(line);
-        }
-        Ok(Some(out))
+        grid(&items, width, bad).map(Some)
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
@@ -773,22 +782,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
 impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
     const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
     fn to_bind(&self) -> Bind {
-        Bind::Array(
-            T::ELEMENT,
-            self.iter()
-                .map(|plane| {
-                    Bind::Array(
-                        T::ELEMENT,
-                        plane
-                            .iter()
-                            .map(|row| {
-                                Bind::Array(T::ELEMENT, row.iter().map(SqlType::to_bind).collect())
-                            })
-                            .collect(),
-                    )
-                })
-                .collect(),
-        )
+        Bind::Array(T::ELEMENT, self.iter().map(SqlType::to_bind).collect())
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         let Some(bytes) = row.get_raw(index)? else {
@@ -801,35 +795,15 @@ impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
             [_, rows, width] => (*rows, *width),
             _ => return Err(bad()),
         };
-        let mut out = Vec::with_capacity(dims[0]);
-        for plane in items.chunks((rows * width).max(1)) {
-            let mut lines = Vec::with_capacity(rows);
-            for chunk in plane.chunks(width.max(1)) {
-                let mut line = Vec::with_capacity(width);
-                for item in chunk {
-                    line.push(T::from_pg_binary((*item).ok_or_else(bad)?).ok_or_else(bad)?);
-                }
-                lines.push(line);
-            }
-            out.push(lines);
-        }
-        Ok(Some(out))
+        items
+            .chunks((rows * width).max(1))
+            .map(|plane| grid(plane, width, bad))
+            .collect::<Result<_>>()
+            .map(Some)
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Array(_, planes) => planes
-                .iter()
-                .map(|plane| match plane {
-                    Bind::Array(_, rows) => rows
-                        .iter()
-                        .map(|r| match r {
-                            Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
-                            _ => None,
-                        })
-                        .collect(),
-                    _ => None,
-                })
-                .collect(),
+            Bind::Array(_, planes) => planes.iter().map(Vec::<Vec<T>>::from_bind).collect(),
             _ => None,
         }
     }
