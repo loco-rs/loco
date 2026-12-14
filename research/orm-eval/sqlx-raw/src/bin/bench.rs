@@ -26,6 +26,28 @@ where
     Ok(per_op[RUNS / 2])
 }
 
+/// loco-orm's exact form: one `pool.acquire()`, then every statement on that connection.
+async fn users_with_posts_acq(db: &SqlitePool) -> anyhow::Result<Vec<(User, Vec<Post>)>> {
+    let mut c = db.acquire().await?;
+    let users: Vec<User> = sqlx::query_as("SELECT * FROM users ORDER BY id LIMIT 100")
+        .fetch_all(&mut *c)
+        .await?;
+    let mut qb: QueryBuilder<Sqlite> = QueryBuilder::new("SELECT * FROM posts WHERE user_id IN (");
+    let mut sep = qb.separated(", ");
+    for u in &users {
+        sep.push_bind(u.id);
+    }
+    qb.push(")");
+    let mut posts: Vec<Post> = qb.build_query_as().fetch_all(&mut *c).await?;
+    let mut out: Vec<(User, Vec<Post>)> = users.into_iter().map(|u| (u, Vec::new())).collect();
+    let idx: std::collections::HashMap<i64, usize> =
+        out.iter().enumerate().map(|(i, (u, _))| (u.id, i)).collect();
+    for p in posts.drain(..) {
+        out[idx[&p.user_id]].1.push(p);
+    }
+    Ok(out)
+}
+
 async fn users_with_posts(db: &SqlitePool) -> anyhow::Result<Vec<(User, Vec<Post>)>> {
     let users: Vec<User> = sqlx::query_as("SELECT * FROM users ORDER BY id LIMIT 100")
         .fetch_all(db)
@@ -47,6 +69,25 @@ async fn users_with_posts(db: &SqlitePool) -> anyhow::Result<Vec<(User, Vec<Post
         out[idx[&p.user_id]].1.push(p);
     }
     Ok(out)
+}
+
+/// BENCH_RAW_ACQUIRE=1: `pool.acquire()` then `fetch_all(&mut *c)` (loco-orm's form) instead of `fetch_all(&pool)`.
+fn acquire_form() -> bool {
+    std::env::var_os("BENCH_RAW_ACQUIRE").is_some()
+}
+
+async fn list100(db: &SqlitePool) -> anyhow::Result<Vec<Post>> {
+    let q = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100");
+    Ok(if acquire_form() {
+        let mut c = db.acquire().await?;
+        q.fetch_all(&mut *c).await?
+    } else {
+        q.fetch_all(db).await?
+    })
+}
+
+async fn eager(db: &SqlitePool) -> anyhow::Result<Vec<(User, Vec<Post>)>> {
+    if acquire_form() { users_with_posts_acq(db).await } else { users_with_posts(db).await }
 }
 
 async fn drive(db: &SqlitePool, tasks: usize, dur: Duration) -> (u64, f64) {
@@ -140,12 +181,10 @@ async fn main() -> anyhow::Result<()> {
         let n: usize = std::env::var("BENCH_ITERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
         for _ in 0..n {
             if only == "b2" {
-                let ps: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100")
-                    .fetch_all(&db)
-                    .await?;
+                let ps = list100(&db).await?;
                 std::hint::black_box(ps);
             } else {
-                std::hint::black_box(users_with_posts(&db).await?);
+                std::hint::black_box(eager(&db).await?);
             }
         }
         return Ok(());
@@ -167,9 +206,7 @@ async fn main() -> anyhow::Result<()> {
     let b2 = time(1_000, |_| {
         let db = db.clone();
         async move {
-            let ps: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100")
-                .fetch_all(&db)
-                .await?;
+            let ps = list100(&db).await?;
             assert_eq!(ps.len(), 100);
             std::hint::black_box(ps);
             Ok(())
@@ -220,7 +257,7 @@ async fn main() -> anyhow::Result<()> {
     let b5 = time(200, |_| {
         let db = db.clone();
         async move {
-            let r = users_with_posts(&db).await?;
+            let r = eager(&db).await?;
             assert_eq!(r.len(), 100);
             assert_eq!(r[0].1.len(), 10);
             std::hint::black_box(r);
