@@ -258,11 +258,9 @@ impl Features {
 /// (loco-orm). This is the one place a rename in `loco-rs` has to be followed.
 pub const ORM_FEATURE: &str = "with-db";
 
-/// loco-orm does not compile without its `sqlite` feature today
-/// (`loco-orm/src/driver/mod.rs` calls `sqlite::is_in_memory` unconditionally),
-/// so Postgres apps keep `db-sqlite` on. Set to `false` once loco-orm builds
-/// Postgres-only; the test `postgres_app_does_not_compile_sqlite` follows it.
-pub const POSTGRES_NEEDS_SQLITE_DRIVER: bool = true;
+/// Whether Postgres apps also keep `db-sqlite` on. loco-orm builds Postgres-only
+/// now, so this is `false`; `postgres_app_does_not_compile_sqlite` follows it.
+pub const POSTGRES_NEEDS_SQLITE_DRIVER: bool = false;
 
 /// Must match `[features] default` in the `loco-rs` `Cargo.toml`. A test
 /// reads that file and fails when the two drift.

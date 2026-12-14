@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::RRgen;
-use chrono::Utc;
+use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 use serde_json::json;
 
 use crate::{
@@ -21,7 +21,7 @@ pub fn generate(
     appinfo: &AppInfo,
 ) -> Result<GenerateResults> {
     let pkg_name: &str = &appinfo.app_name;
-    let ts = Utc::now();
+    let ts = next_timestamp(&appinfo.working_dir);
 
     let res = infer::guess_migration_type(name);
     match res {
@@ -63,5 +63,28 @@ pub fn generate(
             let vars = json!({"name": name, "ts": ts, "pkg_name": pkg_name});
             render_template(rrgen, Path::new("migration/empty.t"), &vars)
         }
+    }
+}
+
+/// The timestamp for a new migration: now, but strictly after every migration
+/// already in `src/migrations/`. Generating several migrations within one
+/// second would otherwise give them the same version, which loco-orm rejects.
+pub fn next_timestamp(root: &Path) -> DateTime<Utc> {
+    let now = Utc::now();
+    let now = now - TimeDelta::nanoseconds(i64::from(now.timestamp_subsec_nanos()));
+    let latest = std::fs::read_dir(root.join("src/migrations"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let stamp = name.strip_prefix('m')?.get(..15)?.to_string();
+            NaiveDateTime::parse_from_str(&stamp, "%Y%m%d_%H%M%S").ok()
+        })
+        .max()
+        .map(|n| n.and_utc());
+    match latest {
+        Some(l) if l >= now => l + TimeDelta::seconds(1),
+        _ => now,
     }
 }

@@ -10,6 +10,7 @@ impl Change for Migration {
     fn change(&self, s: &mut Schema) {
         s.create_join_table("users", "groups", |t| {
             t.big_integer("count").null();
+            t.index(["user_id", "group_id"]).unique();
         });
     }
 }

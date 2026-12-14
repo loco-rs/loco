@@ -38,6 +38,7 @@ pub fn generate(
     // - never run with migration_only, because the controllers will refer to the
     //   models. the models only arrive after migration and entities sync.
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
+    ensure_dtos_module(rrgen, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
     let mut api_vars = build_api_context(name, &api_columns, with_tz, auth, appinfo);
@@ -63,6 +64,26 @@ pub fn generate(
     }
 
     Ok(gen_result)
+}
+
+/// The DTO files are injected into `src/dtos/mod.rs` and reached as
+/// `crate::dtos`. An app that does not have the module yet (the lightweight
+/// starter, or one written before DTOs) gets it here, so the scaffold never
+/// needs a hand-written `mod` line.
+fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
+    let root = &appinfo.working_dir;
+    if !rrgen.exists("src/dtos/mod.rs") {
+        std::fs::create_dir_all(root.join("src/dtos"))?;
+        std::fs::write(root.join("src/dtos/mod.rs"), "")?;
+    }
+    let lib = root.join("src/lib.rs");
+    if let Ok(src) = std::fs::read_to_string(&lib)
+        && !src.lines().any(|l| l.trim() == "pub mod dtos;")
+    {
+        let sep = if src.ends_with('\n') { "" } else { "\n" };
+        std::fs::write(&lib, format!("{src}{sep}pub mod dtos;\n"))?;
+    }
+    Ok(())
 }
 
 /// The `loco_rs::prelude` name this column's DTO type (or its conversion)
@@ -169,9 +190,9 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
     // Deriving `{target}_id` unconditionally made the scaffold reference a
     // column the entity does not have, and the generated app did not compile.
     let field_name = match &col.kind {
-        ColumnKind::Reference { target, fk_field } => {
-            fk_field.clone().unwrap_or_else(|| format!("{target}_id"))
-        }
+        ColumnKind::Reference { fk_field, .. } => fk_field
+            .clone()
+            .unwrap_or_else(|| format!("{}_id", col.name)),
         _ => col.name.clone(),
     };
     let label = humanize_label(&field_name);
