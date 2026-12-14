@@ -23,6 +23,38 @@ Column mapping: `references` ⇒ an explicit `Id<Target>` field plus
 `#[belongs_to]`; `enum` columns ⇒ `#[db_enum]` types namespaced
 `<Model><Column>` (scaffold DTOs get their own enum with `From` impls).
 
+### Behaviour worth knowing
+
+- **References point at a model that exists.** `post` + `author:references`
+  looks for `src/models/authors.rs`; if it is missing the generator stops with
+  an error naming the fix instead of writing `use super::authors::Author`.
+  When the relation is not called like the target, name the table, Rails'
+  `foreign_key: {to_table: ..}`: `author:references{to_table=users}` gives
+  `#[belongs_to(author: User, foreign_key = author_id)]`, `author_id` in the
+  migration pointing at `users`, and a `has_many(posts, foreign_key = author_id)`
+  on `User`. It composes with the other spellings: `references?` (nullable),
+  `references:admin_id{to_table=users}` (custom key).
+- **Timestamps** are the model attribute, `#[model(crate = loco_rs::orm, timestamps)]`,
+  not two spelled-out fields; the migration has `t.timestamps()`. (`--without-tz`
+  drops both.)
+- **Counters.** An integer column named `*_count` (`comments_count:int`) is
+  `NOT NULL DEFAULT 0` (`.default(0)`) with `#[column(default)]` on the model, so
+  creating a row need not set it. `int` is 64-bit (`i64`) in the column DSL.
+  Point a `belongs_to` at it by hand: `#[belongs_to(post: Post, counter_cache = comments_count)]`.
+- **Join tables.** `migration CreateJoinTablePostsAndTags` writes
+  `create_join_table` with a unique `(post_id, tag_id)` index and no timestamps,
+  like Rails. The table is named by loco-orm (`posts_tags`). The model side is
+  one hand-written line each: `#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]`.
+  `dependent = delete` on a `has_many` and `counter_cache` on a `belongs_to` are
+  also one-line edits to the generated attribute.
+- **Controllers** are REST by action name: `index` is always generated (naming
+  it again is harmless); `show` ⇒ `GET /api/<plural>/{id}`, `create` ⇒ `POST /api/<plural>`,
+  `update` ⇒ `PUT /api/<plural>/{id}`, `delete`/`destroy` ⇒ `DELETE /api/<plural>/{id}`.
+  Any other name is a custom `GET /api/<plural>/<action>`. The generated request
+  test hits the same routes.
+- **Scaffold wiring.** The scaffold creates `src/dtos/mod.rs` and `pub mod dtos;`
+  in `src/lib.rs` when the app has none, then registers the new DTO there.
+
 ## What it no longer does
 
 - No `src/models/_entities/*` — the model file *is* the definition; nothing is

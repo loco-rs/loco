@@ -30,10 +30,20 @@ class CreateSchema < ActiveRecord::Migration[8.1]
   end
 end
 
+# bench2: BENCH_BACKEND=sqlite|postgres. Pool of 32 for every stack (matters for the concurrent scenario only).
 def connect(path)
+  if ENV["BENCH_BACKEND"] == "postgres"
+    ActiveRecord::Base.establish_connection(url: ENV.fetch("BENCH_PG_URL").sub(/\Apostgres(ql)?:/, "postgresql:"), pool: 32)
+    c = ActiveRecord::Base.connection
+    c.drop_table :posts, if_exists: true
+    c.drop_table :users, if_exists: true
+    c.drop_table :schema_migrations, if_exists: true
+    c.drop_table :ar_internal_metadata, if_exists: true
+    return
+  end
   File.delete(*Dir["#{path}*"])
   ActiveRecord::Base.establish_connection(
-    adapter: "sqlite3", database: path,
+    adapter: "sqlite3", database: path, pool: 32,
     pragmas: { journal_mode: "wal", synchronous: "normal" }
   )
 end

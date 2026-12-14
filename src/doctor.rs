@@ -613,6 +613,7 @@ auth:
         }
     }
 
+    #[cfg(feature = "with-db")]
     #[test]
     fn destructive_database_flags_are_reported() {
         let mut cfg = config("");
@@ -637,6 +638,7 @@ auth:
 
     /// Every problem is reported at once, so a deploy is not a sequence of
     /// one-at-a-time discoveries.
+    #[cfg(feature = "with-db")]
     #[test]
     fn all_problems_are_reported_together() {
         let mut cfg = config("");

@@ -2,7 +2,7 @@
 # End-to-end check of the loco-orm starters.
 #
 # For each starter x database: `loco new`, scaffold a model with a references
-# column (via loco-gen's `generate` example), migrate, fmt, clippy, test.
+# column plus models, a join table and a controller (via loco-gen's `generate` example), migrate, fmt, clippy, test.
 # Cargo jobs run strictly one after another.
 #
 #   loco-new/e2e-orm.sh                   # every starter, sqlite + postgres
@@ -59,7 +59,12 @@ for starter in $STARTERS; do
       "$LOCO_BIN" new -p "$WORK" -n "$name" --db "$db" $flags -a >/dev/null &&
       cd "$dir" && step=scaffold &&
       "${GEN[@]}" scaffold posts title:string! body:text published:bool user:references --app-name "$name" >/dev/null &&
-      step=migrate && cargo run -q -- db migrate >/dev/null 2>&1 &&
+      step=generate-more &&
+      "${GEN[@]}" model comments body:text! post:references 'author:references{to_table=users}' --app-name "$name" >/dev/null &&
+      "${GEN[@]}" model tags name:string^ uses_count:int --app-name "$name" >/dev/null &&
+      "${GEN[@]}" migration CreateJoinTablePostsAndTags --app-name "$name" >/dev/null &&
+      "${GEN[@]}" controller reports index show create update delete publish --app-name "$name" >/dev/null &&
+      step=migrate && cargo run -q -- db migrate >/dev/null &&
       step=fmt && cargo fmt --all --check &&
       step=clippy && cargo clippy -q --all-targets -- -D warnings 2>&1 | { ! grep -E "^error"; } &&
       step=test && cargo test -q

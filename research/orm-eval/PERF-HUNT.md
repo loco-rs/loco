@@ -1,0 +1,69 @@
+# Performance and size hunt (started 2026-12-14)
+
+Goal: find 10x wins on every hot path while keeping full Rails conformance, and
+remove lines without losing speed or behaviour. Every finding is logged here,
+with its status, whether it was **measured** (profile or bench) or **read**
+(found by reading code only), and its result once tried. Misses stay in the log.
+
+Measurement rule: compare instruction counts under callgrind as well as wall
+time. Between-pass wall-time spread on this box is 15-50%, so a wall-time ratio
+within 1.3x counts as a tie.
+
+## Ownership (one owner per file set, to avoid conflicting edits)
+
+| Unit | Branch | Owns |
+|---|---|---|
+| BENCH | claude/orm-unit-bench | `driver/sqlite.rs`, `loco-orm-sqlite-ffi`, `loco-orm-bench` |
+| APPS | claude/orm-unit-apps | `driver/postgres.rs`, `driver/copy.rs`, `pg_value.rs`, `render/`, `query.rs`, `query/`, `load.rs`, `expr.rs` |
+| CORE | claude/orm-unit-core | `write.rs`, `write/`, `exec.rs`, `exec/instrument.rs`, `types.rs`, `driver/slots.rs`, `driver/mod.rs` |
+| GEN | claude/orm-unit-gen | `loco-orm-macros`, `model.rs` (per-model generated code, compile time) |
+
+Each unit keeps its own log in `research/orm-eval/perf-hunt/<UNIT>.md` and
+reports to the coordinator, who folds results into the table below.
+
+## Findings
+
+Status: open / in progress / done / dropped. Source: M = measured, R = read.
+
+### Speed
+
+| # | Area | Finding | Where | Src | Expected | Owner | Status / result |
+|---|---|---|---|---|---|---|---|
+| P1 | SQLite read | sqlx-sqlite's worker thread sends one channel message per row plus `sqlite3_value_dup` per column; D145 found row buffer 512 = 50, so the consumer waits on the worker. Read on the caller's thread via `SqliteConnection::lock_handle()` and decode from `sqlite3_column_*` directly, reads only. | `driver/sqlite.rs:413-428`, sqlx-sqlite `worker.rs:183-187`, `row.rs:31-50` | R | b2 302 -> 50-80 us, b5 4647 -> 600-900 us (4-7x) | BENCH | spike requested |
+| P2 | SQLite decode | ~25% of b2/b5 instructions are chrono parsing: `parse_from_rfc3339` always fails on SQLite's zone-less text, then `parse_from_str` re-parses the strftime format per cell. Fixed-layout fast parser first, old parsers as fallback. | `driver/sqlite.rs:587-621` | M (callgrind) | ~25% of b2/b5 | BENCH | in progress |
+| P3 | SQLite decode | malloc/free ~15% of b2/b5; part is the per-text-cell `String` in `text()`. | `driver/sqlite.rs` | M | part of 15% | BENCH | in progress, with P2 |
+| P4 | Baseline | Raw sqlx SQLite b2 went 520 -> 163 us between D226 bench-2 and 2026-12-14 while loco moved 440 -> 302. Check that the raw contender's settings did not drift; run raw in loco's exact form; count futex wakeups. PG: loco 131 vs sqlx 320 on b3 disagrees with kpi17/bench-3.json (both ~315). | `loco-orm-bench` | M | n/a (correctness of claims) | BENCH | requested |
+| P5 | Write | Compile-time static SQL only fires when every column is written; partial create/update renders every call (6-10 allocations). Cache rendered text per (model, dialect, column bitmask). | `write.rs:1086-1128`, `loco-orm-macros/src/static_sql.rs:105-115` | R | b4 SQLite -2-3% | CORE | open |
+| P6 | Write | `update` future ~18 KB because hook/validation/counter/touch/savepoint arms are laid out even when the model has none; now boxed (one 18 KB alloc + memcpy per update). Split a small fast-path fn for plain models; box only the slow path. `create` has the same shape, unboxed. | `write.rs:2697-2795`, `3074+`, `323` | R | b4 -2-3% | CORE | open |
+| P7 | Write | Update clones every column via `__binds()` then linear-searches per set column; `same_value` scans `COLUMNS` twice more. Use `__bind_at(i)` with indexes precomputed. | `write.rs:3155-3172`, `3338-3358` | R | ~1% | CORE | open |
+| P8 | Write | `change(&self)` clones the record; no owned variant. Add `into_change(self)`. | `model.rs:2334-2339` | R | <1% | GEN | open |
+| P9 | Write | Any `#[model(callbacks)]` wraps every write in BEGIN/COMMIT (2 extra round trips) even when hooks are in-memory only. Open the transaction only for chains with DB-writing or commit-phase hooks. Must keep Rails-visible behaviour (rollback on `throw :abort` semantics). | `gen_model.rs:686-695`, `write.rs:548`, `1931` | R | up to 2-3x latency on hooked models, PG | CORE | open (needs conformance check) |
+| P10 | Concurrency | `note_prepared` takes a process-wide Mutex per read and compares SQL against up to 100 strings with long shared prefixes. Hash-keyed LRU. | `exec/instrument.rs:480-505` | R | none single-threaded; contention point at 32+ tasks | CORE | open |
+| P11 | Concurrency | `std::RwLock` read on `query_logs` per statement. Atomic "configured" flag or ArcSwap. | `exec/instrument.rs:531` | R | contention only | CORE | open |
+| P12 | Read | SQL re-rendered every call (1-13 us, 30-130 allocations per D141); b5's 100-bind IN list rendered, rescanned, hashed. A shape cache was tried and dropped (D142.S8); revisit for IN lists and eager loads only. | `query.rs:162`, `load.rs:5568` | R | <1% b2/b5 | APPS | open |
+| P13 | Read | Inlined LIMIT builds a String plus `Arc<str>` per call. | `driver/sqlite.rs:318-358` | R | <0.5 us | BENCH | open |
+| P14 | Read | Rows re-collected into a second `Vec<Row>`; each slot sized for the larger PG row. | `driver/sqlite.rs:424-427` | R | <1 us/100 rows; removed by P1 | BENCH | open |
+| P15 | Bulk | `insert_all` groups only consecutive rows with the same column list, and each row count gives a new SQL text (poor statement-cache reuse); multi-statement runs clone all rows for retry. | `write.rs:2138-2181`, `499-502` | R | workload-dependent | CORE | open |
+| P16 | Driver | Diesel's in-thread SQLite does find-by-key in 2-3.6 us vs ~41 us for loco and sqlx in kpi17/bench-3.json. Same root cause as P1. | `research/orm-eval/state/kpi17/bench-3.json` | M | see P1 | BENCH | covered by P1 |
+
+### Size (full Rails conformance kept; owner decision 2026-12-14)
+
+Measured: `loco-orm/src` 127,365 lines = ~96,300 code, 15,460 doc comments,
+1,480 comments, 8,360 blank, ~5,800 unit tests. 5,004 functions, 623 private
+functions with one call site. `#[model]` expands to ~3,470 lines and ~330
+functions per model (D3790); fixed per-model items dominate.
+
+| # | Area | How | Lines | Risk | Owner | Status |
+|---|---|---|---|---|---|---|
+| S1 | Python wheels committed in `loco-orm/src/` (1.5 MB) | delete | n/a | none | coordinator | done d68232ce5 |
+| S2 | Tiny one-call helpers from the cyclomatic-complexity splits (0daf1841e, 4e109eed8, 11044d79c, e0493e3d0, e9550378b added ~3.4k net) | inline where it reads better | 2-3k | low | each owner, in own files | open |
+| S3 | Executor delegation copied for `Db` / `Connection` / `Transaction` | default methods over a shared accessor | 0.2-0.3k | low | CORE | open |
+| S4 | `Bind` vs public `Value`, same 17 variants | make one a view of the other | ~0.15k | low | CORE | open |
+| S5 | sea-query quirk emulation and dead S2 scaffolding in the renderer (`#![allow(dead_code)]`, "byte-identical to legacy sea-query") | drop dead paths; keep anything a conformance row needs | 0.3-0.8k | medium | APPS | open |
+| S6 | Six overlapping schema readers (`migrate/reflect.rs`, `render/reflect.rs`, `migrate/catalog.rs`, `schema_cache.rs`, `dump.rs`, `structure.rs`, `drift.rs`, 8.2k) | one reflected-schema model | 1-1.5k | medium | later | open |
+| S7 | `load.rs` type-level preload: 7 near-identical `Inverse<R>` impls, 38 Mark/Adopt/Count impls | generic flag or `macro_rules!` | 1-1.5k | high (compile errors are API) | APPS | open |
+| S8 | Two dirty-tracking systems, three "new record" shapes | merge | ~0.4k | medium | CORE | open |
+| S9 | Per-model generated code (~330 fns) | move fixed per-model items into blanket generic impls; cuts user compile time | large in expansion, not in src | medium | GEN | open |
+| S10 | Doc comments narrating Rails provenance / decision IDs (3,219 mention Rails, 895 cite D-IDs) | keep API docs, drop provenance | 5-7k | none | last, one pass, after code changes merge | open |
+| S11 | Hand-rolled Rails ConnectionPool (`driver/slots.rs`, reaper, `connection_pool.rs`, `opentx.rs`) | kept: Rails conformance needs its behaviour | — | — | — | not pursued |
+| S12 | Arel string builders and Graphviz renderer used only by conformance | kept: Rails conformance | — | — | — | not pursued |

@@ -8,9 +8,9 @@ publish = false
 
 [dependencies]
 # crates.io release used by Loco (Loco's Cargo.toml: sea-orm = "2.0"; resolves to 2.0.4)
-sea-orm = { version = "=2.0.4", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
-sea-orm-migration = { version = "=2.0.4", features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sea-orm = { version = "=2.0.4", features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros"] }
+sea-orm-migration = { version = "=2.0.4", features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 serde_json = "1"
 chrono = "0.4"
 

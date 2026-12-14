@@ -298,6 +298,8 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/categories.rs", "pub struct Category {\n}\n")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
@@ -619,6 +621,8 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/categories.rs", "pub struct Category {\n}\n")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
@@ -670,6 +674,7 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
+        .add("src/models/categories.rs", "pub struct Category {\n}\n")
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
@@ -749,4 +754,42 @@ fn scaffold_plain_columns_use_the_model_directly() {
     assert!(controller.contains("Post::new()"), "{controller}");
     assert!(controller.contains(".views(params.views)"), "{controller}");
     assert!(!controller.contains("Valid"), "{controller}");
+}
+
+/// The scaffold wires the DTO module itself: `src/dtos/mod.rs` is created when
+/// the app has none, `pub mod dtos;` is added to `lib.rs`, and the new DTO is
+/// registered -- no hand-written `mod` line.
+#[test]
+fn scaffold_wires_the_dtos_module_when_the_app_has_none() {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .add("src/lib.rs", "pub mod app;\npub mod models;\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/app.rs", APP_ROUTS)
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Scaffold {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string!".to_string())],
+            frontend: false,
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let dtos = fs::read_to_string(tree_fs.root.join("src/dtos/mod.rs")).unwrap();
+    assert!(dtos.contains("pub mod posts;"), "{dtos}");
+    let lib = fs::read_to_string(tree_fs.root.join("src/lib.rs")).unwrap();
+    assert_eq!(lib.matches("pub mod dtos;").count(), 1, "{lib}");
 }

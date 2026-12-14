@@ -29,16 +29,14 @@ async fn can_get_{{ name | plural | snake_case }}() {
 {% endif %}    })
     .await;
 }
-
-{% for action in actions -%}
+{% for action in actions %}
 #[tokio::test]
 #[serial]
 async fn can_call_{{action.name}}() {
     request::<App, _, _>(|request, _ctx| async move {
-        let res = request.{{action.verb}}("/api/{{ name | plural | snake_case }}/{{action.name}}").await;
+        let res = request.{{action.verb}}("/api/{{ name | plural | snake_case }}{{action.test_path}}").await;
         assert_eq!(res.status_code(), {% if auth %}401{% else %}200{% endif %});
     })
     .await;
 }
-
 {% endfor -%}

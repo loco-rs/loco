@@ -22,117 +22,117 @@ since they restate the trait's own API.
 
 ## `loco_rs::orm`
 
-- `trait` **AreaOps** — `area(self)`: boxes, paths (closed) and circles. PostgreSQL only
+- `trait` **AreaOps** — `area(self)`: boxes, paths (closed) and circles
 - `enum` **BinOp** — A binary operator
-- `trait` **BitOps** — Bit-string operators and functions of a `bit` / `bit varying` expression. PostgreSQL only
-- `struct` **BitString** — A `bit(n)` or `bit varying(n)` value: a string of bits, written `0` and `1`. The column
+- `trait` **BitOps** — Bit-string operators and functions of a `bit` / `bit varying` expression
+- `struct` **BitString** — A `bit(n)` or `bit varying(n)` value: a string of bits, written `0` and `1`
 - `struct` **Box2D**` { upper_right: Point, lower_left: Point }` — A `box`, stored by PostgreSQL as its upper-right and lower-left corners
 - `type` **BoxFuture** — A boxed future
-- `trait` **BoxOps** — `width` / `height` of a `box`. PostgreSQL only
-- `trait` **CenterOps** — Centre and size of a `circle` / `box`. PostgreSQL only
+- `trait` **BoxOps** — `width` / `height` of a `box`
+- `trait` **CenterOps** — Centre and size of a `circle` / `box`
 - `struct` **Cidr**` { addr: IpAddr, prefix: u8 }` — A `cidr`: a network, whose host bits are zero
 - `struct` **Circle**` { center: Point, radius: f64 }` — A `circle`
-- `trait` **CircleOps** — `radius` / `diameter` of a `circle`. PostgreSQL only
-- `struct` **Citext** — A `citext` value: text that PostgreSQL compares case-insensitively. The `citext` extension
-- `enum` **Clause** — A clause of a query that [`Query::unscope`] can remove (D109)
+- `trait` **CircleOps** — `radius` / `diameter` of a `circle`
+- `struct` **Citext** — A `citext` value: text that PostgreSQL compares case-insensitively
+- `enum` **Clause** — A clause of a query that `Query::unscope` can remove (D109)
 - `enum` **ColType** — A column's logical type, as the migration DSL names it (§10.3, §2.4)
 - `enum` **CollationDef** — A column collation
 - `struct` **Composite** — A column of the composite type `C`; the value is `.0`
-- `trait` **CompositeType** — How a value is stored in a column of a user-defined composite type (`CREATE TYPE full_address
-- `struct` **CreateDatabase** — Options for [`Db::create_database_with`](crate::Db::create_database_with). SQLite has
+- `trait` **CompositeType** — How a value is stored in a column of a user-defined composite type (…
+- `struct` **CreateDatabase** — Options for [`Db::create_database_with`](crate::Db::create_database_with)
 - `struct` **CteAst**` { name: &str, columns: Vec<&str>, query: SelectAst, recursive: bool, materialized: Option<bool>, text_named: bool, raw_body: Option<String> }` — A common table expression: `name (columns) AS (query)` (D71.7)
 - `struct` **CustomRange** — A bound of the user-defined range type `R`
-- `trait` **CustomRangeType** — A user-defined range type (`CREATE TYPE floatrange AS RANGE (subtype = float8)`), Rails'
+- `trait` **CustomRangeType** — A user-defined range type (`CREATE TYPE floatrange AS RANGE (subtype = float8)`), Rails'…
 - `enum` **DatePart** — The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`)
-- `enum` **Deferral** — `DEFERRABLE INITIALLY IMMEDIATE` or `DEFERRABLE INITIALLY DEFERRED` (Rails `deferrable:
+- `enum` **Deferral** — `DEFERRABLE INITIALLY IMMEDIATE` or `DEFERRABLE INITIALLY DEFERRED` (Rails `deferrable: :immediate`…
 - `struct` **DisabledJoins**` { links: Vec<DisabledLink>, owner: Bind, memory_order: bool }` — The links of a `disable_joins` relation and the owner's key (see [`SelectAst::disabled`])
-- `struct` **DisabledLink**` { table: &str, key_cols: Vec<&str>, next_cols: Vec<&str>, filter: Option<Node>, order: Vec<OrderAst>, distinct: bool }` — One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
+- `struct` **DisabledLink**` { table: &str, key_cols: Vec<&str>, next_cols: Vec<&str>, filter: Option<Node>, order: Vec<OrderAst>, distinct: bool }` — One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids the…
 - `enum` **FrameBound** — One end of a window frame
 - `enum` **FrameUnit** — The unit of a window frame
 - `enum` **Func** — A SQL function Loco renders itself
-- `trait` **GeometricOps** — Operators of a geometric column. PostgreSQL only
+- `trait` **GeometricOps** — Operators of a geometric column
 - `enum` **GroupingKind** — Which multi-dimensional grouping a [`Node::Grouping`] is
-- `struct` **Hstore** — An `hstore`: text keys, each with a text value or `NULL`. The `hstore` extension must be
+- `struct` **Hstore** — An `hstore`: text keys, each with a text value or `NULL`
 - `struct` **HstoreArray** — An `hstore[]` column: a one-dimensional array of stores, each possibly `NULL`
 - `trait` **HstoreEdit** — The key tests and edits PostgreSQL has over an `hstore`, beyond [`HstoreOps`] (D969)
-- `trait` **HstoreOps** — Operators of an `hstore` column. PostgreSQL only, with the `hstore` extension enabled
+- `trait` **HstoreOps** — Operators of an `hstore` column
 - `struct` **Inet**` { addr: IpAddr, prefix: u8 }` — An `inet`: a host address with an optional netmask length
 - `enum` **Infinitable** — A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold
 - `struct` **IntervalArray** — An `interval[]` column: a one-dimensional array of intervals, each possibly `NULL`
-- `trait` **IntervalOps** — Arithmetic and functions of an `interval` expression. PostgreSQL only
+- `trait` **IntervalOps** — Arithmetic and functions of an `interval` expression
 - `struct` **IntervalText** — A string attribute over an `interval` column (Rails `attribute :legacy_term, :string`)
 - `struct` **JoinAst**` { left: bool, full: bool, right: bool, table: &str, alias: Option<&str>, source: Option<Box<SelectAst>>, lateral: bool, assoc: Option<&str>, on: Node }` — One join
 - `enum` **JournalMode** — SQLite `journal_mode`
 - `struct` **LSeg**` { start: Point, end: Point }` — An `lseg`, a line segment
 - `struct` **Label**` { model: &str, kind: StatementKind, retryable: bool }` — A statement's model and verb: Rails' `payload[:name]`
-- `trait` **LengthOps** — `length(self)`: segments and paths. PostgreSQL only
+- `trait` **LengthOps** — `length(self)`: segments and paths
 - `struct` **Line**` { a: f64, b: f64, c: f64 }` — A `line`, the infinite line `a*x + b*y + c = 0`
-- `trait` **LineRelations** — Relations of two `lseg` or `line` values. PostgreSQL only
+- `trait` **LineRelations** — Relations of two `lseg` or `line` values
 - `enum` **LocaleProvider** — The `LOCALE_PROVIDER` of a new PostgreSQL database
 - `struct` **LockAst**` { strength: LockStrength, wait: LockWait }` — `FOR UPDATE` and its relatives
 - `enum` **LockStrength** — The strength of a row lock (D71.5)
 - `enum` **LockWait** — What a row lock does when a row is already locked
-- `struct` **Ltree** — An `ltree`: a dot-separated label path such as `1.2.3.4`. Each label is one or more of
-- `trait` **LtreeOps** — Operators of an `ltree` column. PostgreSQL only, with the `ltree` extension enabled
+- `struct` **Ltree** — An `ltree`: a dot-separated label path such as `1.2.3.4`
+- `trait` **LtreeOps** — Operators of an `ltree` column
 - `struct` **MacAddr** — A `macaddr`
-- `trait` **MacOps** — Functions of a `macaddr` expression. PostgreSQL only
+- `trait` **MacOps** — Functions of a `macaddr` expression
 - `trait` **Maintainable** — What the reaper does to a pool (Rails: the methods it calls on `ConnectionPool`)
-- `struct` **Money** — A `money` amount. PostgreSQL stores whole cents; the fractional digits are the database's
-- `trait` **MoneyOps** — Arithmetic and functions of a `money` expression. PostgreSQL only
-- `trait` **MultirangeOps** — Operators of a multirange column (`int4multirange` and the others, D1611). PostgreSQL only
-- `trait` **NetFuncs** — Functions and arithmetic of an `inet` or `cidr` expression. PostgreSQL only
-- `trait` **NetOps** — Operators of an `inet` or `cidr` column. PostgreSQL only
+- `struct` **Money** — A `money` amount
+- `trait` **MoneyOps** — Arithmetic and functions of a `money` expression
+- `trait` **MultirangeOps** — Operators of a multirange column (`int4multirange` and the others, D1611)
+- `trait` **NetFuncs** — Functions and arithmetic of an `inet` or `cidr` expression
+- `trait` **NetOps** — Operators of an `inet` or `cidr` column
 - `enum` **Node** — An expression node
 - `enum` **Nulls** — NULL placement in an ordering
 - `struct` **Oid** — An `oid`: PostgreSQL's unsigned 32-bit object identifier (Rails' `:oid`)
 - `struct` **OrderAst**` { expr: Node, desc: bool, nulls: Option<Nulls>, bare: bool }` — One `ORDER BY` term
 - `struct` **ParseError**` { kind: &str, input: String }` — A text form that is not a value of the type: `"nonsense".parse::<Point>()`
 - `struct` **Path**` { closed: bool, points: Vec<Point> }` — A `path`, open or closed
-- `trait` **PathOps** — `isclosed` / `isopen` of a `path`. PostgreSQL only
-- `struct` **PgInterval**` { months: i32, days: i32, micros: i64 }` — An `interval`, PostgreSQL's three-part duration: months, days and microseconds. The parts
-- `struct` **PgMultirange** — A PostgreSQL multirange of `T`: an ordered set of disjoint ranges (`int4multirange` is
-- `enum` **PgNumeric** — A `numeric` value that may be `NaN` or (PostgreSQL 14+) infinite, which a [`Decimal`] cannot hold
-- `enum` **PgRange** — A PostgreSQL range of `T`: `int4range` (`PgRange<i32>`), `int8range` (`i64`), `numrange`
+- `trait` **PathOps** — `isclosed` / `isopen` of a `path`
+- `struct` **PgInterval**` { months: i32, days: i32, micros: i64 }` — An `interval`, PostgreSQL's three-part duration: months, days and microseconds
+- `struct` **PgMultirange** — A PostgreSQL multirange of `T`: an ordered set of disjoint ranges (`int4multirange` is…
+- `enum` **PgNumeric** — A `numeric` value that may be `NaN` or (PostgreSQL 14+) infinite, which a [`Decimal`] cannot hold…
+- `enum` **PgRange** — A PostgreSQL range of `T`: `int4range` (`PgRange<i32>`), `int8range` (`i64`), `numrange`…
 - `struct` **Point**` { x: f64, y: f64 }` — A `point`
 - `struct` **Polygon**` { points: Vec<Point> }` — A `polygon`
 - `enum` **Precision** — Fractional-second digits of a `timestamp` / `datetime` / `time` column
-- `trait` **RangeOps** — Operators of a range column (`int4range` and the others). PostgreSQL only
-- `trait` **RangePointOps** — The operators of a range column that name its element: `contains_value`, `lower_bound`,
+- `trait` **RangeOps** — Operators of a range column (`int4range` and the others)
+- `trait` **RangePointOps** — The operators of a range column that name its element: `contains_value`, `lower_bound`…
 - `trait` **RangeSubtype** — A subtype a user-defined range can be over (`float8`, `text`)
 - `struct` **Reaper** — A pool's reaper (Rails `pool.reaper`)
 - `struct` **ReaperThread** — The task of one frequency, as `Reaper.threads[frequency]` is in Rails
-- `enum` **RoundMode** — How [`Func::RoundMode`] settles the digits it drops
-- `struct` **Row** — One result row. Opaque: values are read by position through the typed getters
-- `struct` **RowCursor** — Rows handed over one at a time (D927). Over a pool the statement runs on a connection the
+- `enum` **RoundMode** — How `Func::RoundMode` settles the digits it drops
+- `struct` **Row** — One result row
+- `struct` **RowCursor** — Rows handed over one at a time (D927)
 - `struct` **SelectAst**` { table: &str, model: Option<&str>, kind: StatementKind, from: Option<Box<Self>>, from_table: Option<&str>, from_raw: Option<String>, alias: Option<&str>, columns: Vec<Node>, bare: bool, joins: Vec<JoinAst>, raw_joins: Vec<String>, filter: Option<Node>, group_by: Vec<Node>, having: Option<Node>, windows: Vec<(&str, WindowAst)>, order: Vec<OrderAst>, limit: Option<u64>, offset: Option<u64>, distinct: bool, distinct_on: Vec<Node>, all_rows: bool, lock: Option<LockAst>, set_ops: Vec<(SetOp, Self)>, ctes: Vec<CteAst>, tableless: bool, pending: Option<&str>, irreversible: Option<&str>, irreversible_text: Option<String>, eager_key: Option<&str>, references: Vec<String>, reverse_fallback: Option<(&str, Vec<OrderAst>)>, eager_lead: usize, extending: Vec<&str>, reordering: bool, readonly: Option<bool>, none: bool, invalid: Option<String>, strict_violation: Option<(&str, &str, &str)>, joins_collection: bool, skip_cache: bool, reports: Vec<AssociationUse>, annotations: Vec<&str>, optimizer_hints: Vec<&str>, narrowed: bool, probe: bool, unscoped: Vec<Clause>, unscoped_columns: Vec<(&str, &str)>, disabled: Option<Box<DisabledJoins>> }` — A `SELECT`
 - `enum` **SetOp** — A set operator between two selects (D71.6)
-- `trait` **ShapeRelations** — Relations between two shapes of the same type, and moving a shape. PostgreSQL only
-- `struct` **SqlText** — Rendered SQL text. Cloning is a reference-count bump, so a statement served by the shape
+- `trait` **ShapeRelations** — Relations between two shapes of the same type, and moving a shape
+- `struct` **SqlText** — Rendered SQL text
 - `struct` **Statement**` { sql: SqlText, binds: Vec<Bind>, reports: Vec<AssociationUse>, skip_cache: bool, locked: bool, asynchronous: bool, internal: bool, label: Option<&Label>, local: bool }` — Rendered SQL and its binds
-- `enum` **StatementKind** — The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
+- `enum` **StatementKind** — The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`, `Count`…
 - `enum` **Synchronous** — SQLite `synchronous`
-- `trait` **TimestampShift** — `timestamp ± interval`. PostgreSQL only
+- `trait` **TimestampShift** — `timestamp ± interval`
 - `enum` **TransactionKind** — What a connection's `current_transaction` is
-- `enum` **TruncUnit** — The unit [`Func::DateTrunc`] cuts a timestamp to
-- `struct` **TsQuery** — A `tsquery` (full-text search query), held in PostgreSQL's text form. It is the type of
-- `trait` **TsQueryOps** — Operators of a `tsquery` expression that combine queries. PostgreSQL only
-- `struct` **Tsvector** — A `tsvector` value (full-text search document), held in PostgreSQL's text form:
-- `trait` **TsvectorMore** — More functions of a `tsvector` expression. PostgreSQL only
-- `trait` **TsvectorOps** — Operators and functions of a `tsvector` expression. PostgreSQL only
-- `trait` **VertexOps** — Vertex counts and the path's open/closed state. PostgreSQL only
+- `enum` **TruncUnit** — The unit `Func::DateTrunc` cuts a timestamp to
+- `struct` **TsQuery** — A `tsquery` (full-text search query), held in PostgreSQL's text form
+- `trait` **TsQueryOps** — Operators of a `tsquery` expression that combine queries
+- `struct` **Tsvector** — A `tsvector` value (full-text search document), held in PostgreSQL's text form: `'text' 'vector'`…
+- `trait` **TsvectorMore** — More functions of a `tsvector` expression
+- `trait` **TsvectorOps** — Operators and functions of a `tsvector` expression
+- `trait` **VertexOps** — Vertex counts and the path's open/closed state
 - `enum` **WarningAction** — What happens to a warning (Rails `:ignore`, `:log`, `:raise`, `:report`, or a proc)
 - `struct` **WarningPolicy** — An action plus the warnings it leaves alone (Rails `db_warnings_ignore`)
 - `enum` **Weight** — A lexeme weight for [`TsvectorOps::set_weight`]
 - `struct` **WindowAst**` { partition: Vec<Node>, order: Vec<OrderAst>, frame: Option<(FrameUnit, FrameBound, Option<FrameBound>)>, named: Option<(&str, bool)> }` — `OVER (PARTITION BY … ORDER BY … frame)`
-- `struct` **Xml** — An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it. PostgreSQL
-- `trait` **XmlOps** — Queries into an `xml` expression. PostgreSQL only
-- `trait` **XmlText** — `xml_is_well_formed(self)` of a text expression. PostgreSQL only
-- `fn` **advisory_unlock**`(key: X) -> Expr<X::Scope, bool, NotNull>` — `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
-- `macro` **alias** — Declare a table alias: `alias!(pub Manager = Employee as "managers");` is a type
-- `fn` **columns_for_distinct**`(columns: &str, orders: &[&str]) -> String` — The select list of a `SELECT DISTINCT` that is ordered (Rails PostgreSQL
-- `fn` **composite_text**`(fields: &[Option<String>]) -> String` — The composite literal PostgreSQL writes for these fields (`record_out`): a field is quoted when
-- `macro` **count_alias** — Declare the marker of a named count: `count_alias!(pub OpenComments = "open_comments");`, then
-- `fn` **destroyed**`(_owner: &M) -> bool` — `ensuring_owner_was: :destroyed?` for `dependent = destroy_async`: a record read from the
+- `struct` **Xml** — An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it
+- `trait` **XmlOps** — Queries into an `xml` expression
+- `trait` **XmlText** — `xml_is_well_formed(self)` of a text expression
+- `fn` **advisory_unlock**`(key: X) -> Expr<X::Scope, bool, NotNull>` — `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session; `false`…
+- `macro` **alias** — Declare a table alias: `alias!(pub Manager = Employee as "managers");` is a type `Manager` that…
+- `fn` **columns_for_distinct**`(columns: &str, orders: &[&str]) -> String` — The select list of a `SELECT DISTINCT` that is ordered (Rails PostgreSQL…
+- `fn` **composite_text**`(fields: &[Option<String>]) -> String` — The composite literal PostgreSQL writes for these fields (`record_out`): a field is quoted when it…
+- `macro` **count_alias** — Declare the marker of a named count: `count_alias!(pub OpenComments = "open_comments");`, then…
+- `fn` **destroyed**`(_owner: &M) -> bool` — `ensuring_owner_was: :destroyed?` for `dependent = destroy_async`: a record read from the database…
 - `macro` **fixture_accessors** — Rails' generated fixture accessors (`users(:david)`), typed
 - `fn` **forget_unknown_oids**`()` — Warn about every unknown OID again (Rails `reset_pool`: a new adapter has a new type map)
 - `fn` **parse_blank_as_none**`(s: &str) -> Result<Option<T>, ParseError>` — `parse` that reads a blank string as no value, the way Rails reads `""` for a column
@@ -140,11 +140,11 @@ since they restate the trait's own API.
 - `fn` **plainto_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `plainto_tsquery(config, text)`: every word of `text`, ANDed; no operators
 - `macro` **purpose** — Declares a [`Purpose`] marker: `purpose!(pub V1 = "v1");`
 - `fn` **to_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `to_tsquery(config, text)`: `text` is tsquery syntax (`rust & (db | database)`)
-- `fn` **to_tsvector**`(config: &str, doc: X) -> Expr<X::Scope, Tsvector, X::Null> where X: IntoExpr<Type = String>` — `to_tsvector(config, doc)`: the document as a `tsvector` under a text search configuration
-- `macro` **token_for** — Declares a [`TokenFor`] marker:
-- `fn` **try_advisory_lock**`(key: X) -> Expr<X::Scope, bool, NotNull>` — `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
-- `fn` **ts_headline**`(config: &str, doc: X, query: Q, options: &str) -> Expr<(X::Scope, Q::Scope), String, X::Null> where X: IntoExpr<Type = String>, Q: IntoExpr<Type = TsQuery>` — `ts_headline(config, doc, query, options)`: the document with the matches marked. `options`
-- `fn` **websearch_to_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `websearch_to_tsquery(config, text)`: search-box syntax: words ANDed, `"a phrase"`,
+- `fn` **to_tsvector**`(config: &str, doc: X) -> Expr<X::Scope, Tsvector, X::Null>` — `to_tsvector(config, doc)`: the document as a `tsvector` under a text search configuration…
+- `macro` **token_for** — Declares a [`TokenFor`] marker…
+- `fn` **try_advisory_lock**`(key: X) -> Expr<X::Scope, bool, NotNull>` — `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting; the value…
+- `fn` **ts_headline**`(config: &str, doc: X, query: Q, options: &str) -> Expr<(X::Scope, Q::Scope), String, X::Null>` — `ts_headline(config, doc, query, options)`: the document with the matches marked
+- `fn` **websearch_to_tsquery**`(config: &str, text: &str) -> Expr<(), TsQuery, NotNull>` — `websearch_to_tsquery(config, text)`: search-box syntax: words ANDed, `"a phrase"`, `or`, and…
 
 ### `AreaOps`
 
@@ -173,7 +173,7 @@ since they restate the trait's own API.
 - `variant` **Mul**
 - `variant` **Ne**
 - `variant` **Or**
-- `variant` **Pg** — A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
+- `variant` **Pg** — A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written as given (D960)
 - `variant` **ShiftLeft**
 - `variant` **ShiftRight**
 - `variant` **Sub**
@@ -215,7 +215,7 @@ since they restate the trait's own API.
 
 ### `Cidr`
 
-- `fn` **masked**`(addr: IpAddr, prefix: u8) -> Self` — The network of `addr` under `prefix`: host bits are cleared (`192.168.1.7/24` is
+- `fn` **masked**`(addr: IpAddr, prefix: u8) -> Self` — The network of `addr` under `prefix`: host bits are cleared (`192.168.1.7/24` is `192.168.1.0/24`)…
 
 ### `CircleOps`
 
@@ -255,15 +255,15 @@ since they restate the trait's own API.
 - `variant` **Decimal** — `numeric(p, s)`; `None` is unconstrained
 - `variant` **Double** — `double` (8 bytes): a Rust `f64` column
 - `variant` **EnumInt** — An integer column limited to the listed values
-- `variant` **EnumNative** — A PostgreSQL enum type; on SQLite the values (filled in from the replayed
+- `variant` **EnumNative** — A PostgreSQL enum type; on SQLite the values (filled in from the replayed `create_enum`) become a…
 - `variant` **EnumText** — A text column limited to the listed values
 - `variant` **Float** — `float` as Rails spells it: `double precision` on PostgreSQL, `float` on SQLite
 - `variant` **Integer** — `integer` (4 bytes)
-- `variant` **JoinKey** — A join table's key (`create_join_table`): `bigint`, which SQLite spells `integer` as
+- `variant` **JoinKey** — A join table's key (`create_join_table`): `bigint`, which SQLite spells `integer` as Rails does…
 - `variant` **Json** — `json` (Rails `t.json`)
 - `variant` **Jsonb** — `jsonb` on PostgreSQL (Rails `t.jsonb`); `json` on SQLite
-- `variant` **Pg** — A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
-- `variant` **Raw** — A declared type kept as the database spelled it. A table no migration created
+- `variant` **Pg** — A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported` on SQLite
+- `variant` **Raw** — A declared type kept as the database spelled it
 - `variant` **Real** — `real` (4 bytes): a Rust `f32` column
 - `variant` **SmallInt** — `smallint` (2 bytes)
 - `variant` **String** — `varchar(n)`; `None` is unbounded
@@ -300,7 +300,7 @@ since they restate the trait's own API.
 
 ### `DatePart`
 
-- `variant` **Date** — Arel's `extract("date")`: spelled `EXTRACT(DATE FROM x)`; PostgreSQL has no such field
+- `variant` **Date** — Arel's `extract("date")`: spelled `EXTRACT(DATE FROM x)`; PostgreSQL has no such field and rejects…
 - `variant` **Day** — The day of the month
 - `variant` **DayOfWeek** — The day of the week, 0 (Sunday) to 6
 - `variant` **DayOfYear** — The day of the year
@@ -340,14 +340,14 @@ since they restate the trait's own API.
 - `variant` **Count**
 - `variant` **CountDistinct**
 - `variant` **Date** — The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL
-- `variant` **DateTrunc** — A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
+- `variant` **DateTrunc** — A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL…
 - `variant` **DaysBetween** — `later - earlier` in whole days (two arguments)
 - `variant` **DenseRank**
 - `variant` **Extract** — `EXTRACT(<part> FROM expr)`
 - `variant` **FirstValue** — `FIRST_VALUE(expr)` over a window
 - `variant` **Greatest**
 - `variant` **JsonBoolAt** — Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`)
-- `variant` **JsonNumberAt** — `args[0]` is a JSON document, the rest text keys naming a path into it: the value there
+- `variant` **JsonNumberAt** — `args[0]` is a JSON document, the rest text keys naming a path into it: the value there as a number…
 - `variant` **JsonTextAt** — Like [`Func::JsonNumberAt`], the value as text (NULL unless it is a JSON string)
 - `variant` **LTrim**
 - `variant` **Lag**
@@ -362,19 +362,19 @@ since they restate the trait's own API.
 - `variant` **MaxDistinct**
 - `variant` **Min**
 - `variant` **MinDistinct**
-- `variant` **MultirangeRead** — `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
+- `variant` **MultirangeRead** — `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an array of…
 - `variant` **Ntile** — `NTILE(n)`: the bucket 1..=n a row falls in, over a window
 - `variant` **Pg** — A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only
 - `variant` **RTrim**
 - `variant` **Rank**
 - `variant` **Round** — `ROUND(expr, digits)`: the second argument is an `i32` bind
-- `variant` **RoundMode** — `expr` rounded to `digits` places by a [`RoundMode`] other than half away from zero
+- `variant` **RoundMode** — `expr` rounded to `digits` places by a [`RoundMode`] other than half away from zero (D1551); one…
 - `variant` **RowNumber**
 - `variant` **SecondsBetween** — Whole seconds from the second argument to the first (D947)
 - `variant` **Sum**
 - `variant` **SumDistinct**
 - `variant` **Trim**
-- `variant` **TsConfig** — A PostgreSQL full-text function whose first argument is the text search configuration
+- `variant` **TsConfig** — A PostgreSQL full-text function whose first argument is the text search configuration…
 - `variant` **TsSetWeight** — `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`
 - `variant` **Upper**
 
@@ -382,9 +382,9 @@ since they restate the trait's own API.
 
 - `fn` **contained_by**`(self: Self, other: V) -> Cond<V::Out>` — `self <@ other`: the whole of this shape lies in `other`
 - `fn` **contains**`(self: Self, other: V) -> Cond<V::Out>` — `self @> other`: this shape holds the whole of `other`
-- `fn` **contains_point**`(self: Self, point: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Point, Self::Null>, Point>` — `self @> point`: the point lies in this shape
+- `fn` **contains_point**`(self: Self, point: V) -> Cond<V::Out>` — `self @> point`: the point lies in this shape
 - `fn` **distance**`(self: Self, other: V) -> Expr<V::Out, f64, Self::Null>` — `self <-> other`: the distance between the two
-- `fn` **lies_in**`(self: Self, shape: V) -> Cond<V::Out> where G: Geometric, V: Operand<Expr<Self::Scope, G, Self::Null>, G>` — `self <@ shape`: this point lies in a `box`, circle or polygon (the mirror of
+- `fn` **lies_in**`(self: Self, shape: V) -> Cond<V::Out>` — `self <@ shape`: this point lies in a `box`, circle or polygon (the mirror of…
 - `fn` **overlaps**`(self: Self, other: V) -> Cond<V::Out>` — `self && other`: the two shapes overlap
 
 ### `GroupingKind`
@@ -396,7 +396,7 @@ since they restate the trait's own API.
 ### `Hstore`
 
 - `fn` **contains_key**`(self: &Self, key: &str) -> bool` — Whether the key is present (its value may be `NULL`)
-- `fn` **from_text**`(text: &str) -> Result<Self>` — Rails `OID::Hstore#deserialize`: read the text form of an hstore (`"1"=>"2", "k"=>NULL`): keys and values
+- `fn` **from_text**`(text: &str) -> Result<Self>` — Rails `OID::Hstore#deserialize`: read the text form of an hstore (`"1"=>"2", "k"=>NULL`): keys and…
 - `fn` **get**`(self: &Self, key: &str) -> Option<&str>` — The value of a key; `None` when the key is absent or its value is `NULL`
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether there are no keys
 - `fn` **len**`(self: &Self) -> usize` — The number of keys
@@ -415,7 +415,7 @@ since they restate the trait's own API.
 
 - `fn` **has_all_keys**`(self: Self, keys: &[&str]) -> Cond<Self::Scope>` — `self ?& keys`: every key is present (an empty list is true)
 - `fn` **has_any_key**`(self: Self, keys: &[&str]) -> Cond<Self::Scope>` — `self ?| keys`: at least one key is present (an empty list is false)
-- `fn` **merge**`(self: Self, other: V) -> Expr<V::Out, Self::Type, Self::Null>` — `self || other`: the keys of `other` win. Use it in `update_all` to set keys in place
+- `fn` **merge**`(self: Self, other: V) -> Expr<V::Out, Self::Type, Self::Null>` — `self || other`: the keys of `other` win
 - `fn` **without_key**`(self: Self, key: &str) -> Expr<Self::Scope, Self::Type, Self::Null>` — `self - key`: the store without a key
 
 ### `HstoreOps`
@@ -532,7 +532,7 @@ since they restate the trait's own API.
 
 ### `Money`
 
-- `fn` **cast**`(input: &str) -> Self` — Rails' `OID::Money#cast` over a string: `$`, `,` or `.` thousands separators, either decimal
+- `fn` **cast**`(input: &str) -> Self` — Rails' `OID::Money#cast` over a string: `$`, `,` or `.` thousands separators, either decimal mark…
 
 ### `MoneyOps`
 
@@ -548,16 +548,16 @@ since they restate the trait's own API.
 - `fn` **adjacent_to**`(self: Self, other: V) -> Cond<V::Out>` — `self -|- other`: the two touch without overlapping
 - `fn` **contained_by**`(self: Self, other: V) -> Cond<V::Out>` — `self <@ other`: the whole of this multirange lies in `other`
 - `fn` **contains**`(self: Self, other: V) -> Cond<V::Out>` — `self @> other`: this multirange holds the whole of `other`
-- `fn` **contains_range**`(self: Self, range: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Self::Type::Member, Self::Null>, Self::Type::Member>` — `self @> range`: one range lies inside the multirange
-- `fn` **contains_value**`(self: Self, value: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `self @> value`: the value lies in one of the ranges
+- `fn` **contains_range**`(self: Self, range: V) -> Cond<V::Out>` — `self @> range`: one range lies inside the multirange
+- `fn` **contains_value**`(self: Self, value: V) -> Cond<V::Out>` — `self @> value`: the value lies in one of the ranges
 - `fn` **difference**`(self: Self, other: V) -> Expr<V::Out, Self::Type, Self::Null>` — `self - other`: this multirange without the points `other` covers
 - `fn` **intersection**`(self: Self, other: V) -> Expr<V::Out, Self::Type, Self::Null>` — `self * other`: the points both share
 - `fn` **is_empty**`(self: Self) -> Cond<Self::Scope>` — `isempty(self)`: the multirange holds no point
 - `fn` **lower_bound**`(self: Self) -> Expr<Self::Scope, Self::Type::Item, Nullable>` — `lower(self)`: the lowest bound, NULL when unbounded or empty
 - `fn` **merged**`(self: Self) -> Expr<Self::Scope, Self::Type::Member, Self::Null>` — `range_merge(self)`: the smallest single range holding every member
 - `fn` **overlaps**`(self: Self, other: V) -> Cond<V::Out>` — `self && other`: the two share a point
-- `fn` **overlaps_range**`(self: Self, range: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Self::Type::Member, Self::Null>, Self::Type::Member>` — `self && range`: the multirange shares a point with one range
-- `fn` **range_count**`(self: Self) -> Expr<Self::Scope, i32, Self::Null>` — How many member ranges there are: `cardinality` of the unnested array (PostgreSQL has no
+- `fn` **overlaps_range**`(self: Self, range: V) -> Cond<V::Out>` — `self && range`: the multirange shares a point with one range
+- `fn` **range_count**`(self: Self) -> Expr<Self::Scope, i32, Self::Null>` — How many member ranges there are: `cardinality` of the unnested array (PostgreSQL has no…
 - `fn` **strictly_left_of**`(self: Self, other: V) -> Cond<V::Out>` — `self << other`: this multirange ends before `other` starts
 - `fn` **strictly_right_of**`(self: Self, other: V) -> Cond<V::Out>` — `self >> other`: this multirange starts after `other` ends
 - `fn` **union**`(self: Self, other: V) -> Expr<V::Out, Self::Type, Self::Null>` — `self + other`: every point of either
@@ -591,13 +591,13 @@ since they restate the trait's own API.
 ### `Node`
 
 - `variant` **AliasRef** — The select-list entry called `name`, by that name (for `ORDER BY`)
-- `variant` **Aliased** — A select-list entry with a name of its own: `expr AS name` in a select list,
+- `variant` **Aliased** — A select-list entry with a name of its own: `expr AS name` in a select list, the bare expression…
 - `variant` **Between**
 - `variant` **Binary**
 - `variant` **Bind**
 - `variant` **BitNot** — Bitwise complement, `~expr`
-- `variant` **Call** — A function the caller names, written as given with its arguments (Rails `Arel::Nodes::NamedFunction`)
-- `variant` **Case** — `CASE WHEN cond THEN value … [ELSE otherwise] END`; with an `operand`,
+- `variant` **Call** — A function the caller names, written as given with its arguments (Rails…
+- `variant` **Case** — `CASE WHEN cond THEN value … [ELSE otherwise] END`; with an `operand`…
 - `variant` **Cast** — `CAST(expr AS type)`; only the types `render` knows are cast
 - `variant` **Collate** — `expr COLLATE collation` (an expression collation, D791)
 - `variant` **Column**
@@ -608,10 +608,10 @@ since they restate the trait's own API.
 - `variant` **EndsWith**
 - `variant` **Exists**
 - `variant` **Filter** — `aggregate FILTER (WHERE cond)`
-- `variant` **Flat** — An operand of an `OR` written without parentheses of its own (`a AND b OR c AND d`, as Arel writes the two sides of
-- `variant` **Fragment** — A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails
+- `variant` **Flat** — An operand of an `OR` written without parentheses of its own (`a AND b OR c AND d`, as Arel writes…
+- `variant` **Fragment** — A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails `where("a = ?", v)`)
 - `variant` **Func**
-- `variant` **Grouping** — `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a
+- `variant` **Grouping** — `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a `GROUP BY` element
 - `variant` **In**
 - `variant` **InQuery** — `expr [NOT] IN (SELECT …)` (D71.3)
 - `variant` **IsNotNull**
@@ -619,7 +619,7 @@ since they restate the trait's own API.
 - `variant` **Key** — The `__k<n>` column of the derived table
 - `variant` **Keyed** — A select-list entry named `__k<n>`, readable from an enclosing select
 - `variant` **Like**
-- `variant` **NoRows** — The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
+- `variant` **NoRows** — The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term so a…
 - `variant` **Not**
 - `variant` **Over** — `func OVER (window)`
 - `variant` **Regexp** — POSIX regular-expression match: `~`, `~*`, `!~`, `!~*` (PostgreSQL only)
@@ -627,7 +627,7 @@ since they restate the trait's own API.
 - `variant` **Scalar** — `(SELECT …)` as a value: a scalar subquery (D79)
 - `variant` **Star** — `*`: every column of a derived table
 - `variant` **StartsWith**
-- `variant` **TableStar** — `"table".*`: every column of a table whose model the statement has not got; a reader
+- `variant` **TableStar** — `"table".*`: every column of a table whose model the statement has not got; a reader finds the…
 
 ### `Nulls`
 
@@ -647,7 +647,7 @@ since they restate the trait's own API.
 - `fn` **minutes**`(n: i64) -> Self` — `n` minutes
 - `fn` **months**`(n: i32) -> Self` — `n` months
 - `fn` **new**`(months: i32, days: i32, micros: i64) -> Self` — An interval of the three parts
-- `fn` **parse_iso8601**`(text: &str) -> Option<Self>` — Parse an ISO 8601 duration (`P1Y2M3DT4H5M6.5S`); `None` for anything else (Rails casts
+- `fn` **parse_iso8601**`(text: &str) -> Option<Self>` — Parse an ISO 8601 duration (`P1Y2M3DT4H5M6.5S`); `None` for anything else (Rails casts a string…
 - `fn` **plus**`(self: Self, other: Self) -> Self` — The sum of two intervals, part by part
 - `fn` **seconds**`(n: i64) -> Self` — `n` seconds
 - `fn` **time**`(self: Self) -> Duration` — The microsecond part as a `chrono::Duration`
@@ -683,7 +683,7 @@ since they restate the trait's own API.
 
 ### `Point`
 
-- `fn` **cast**`(value: &Value) -> Result<Option<Self>, ParseError>` — Rails' `OID::Point#cast` over a value of any shape: a string (`"(1, 2)"`, blank is `None`), an
+- `fn` **cast**`(value: &Value) -> Result<Option<Self>, ParseError>` — Rails' `OID::Point#cast` over a value of any shape: a string (`"(1, 2)"`, blank is `None`), an…
 - `fn` **new**`(x: f64, y: f64) -> Self` — A point
 
 ### `Precision`
@@ -708,7 +708,7 @@ since they restate the trait's own API.
 
 ### `RangePointOps`
 
-- `fn` **contains_value**`(self: Self, value: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `self @> value`: the value lies in the range
+- `fn` **contains_value**`(self: Self, value: V) -> Cond<V::Out>` — `self @> value`: the value lies in the range
 - `fn` **lower_bound**`(self: Self) -> Expr<Self::Scope, Self::Type::Item, Nullable>` — `lower(self)`: the lower bound, NULL when unbounded or empty
 - `fn` **upper_bound**`(self: Self) -> Expr<Self::Scope, Self::Type::Item, Nullable>` — `upper(self)`: the upper bound, NULL when unbounded or empty
 
@@ -724,7 +724,7 @@ since they restate the trait's own API.
 - `fn` **frequency**`(self: &Self) -> Option<f64>` — `reaper.frequency`
 - `fn` **new**`(pool: Arc<dyn Maintainable>, frequency: Option<f64>) -> Self` — A reaper for `pool` running every `frequency` seconds (`None`: never)
 - `fn` **registered**`(pool: &Arc<dyn Maintainable>) -> bool` — Whether `pool` is registered with a reaper of this runtime (Rails `Reaper.@pools`)
-- `fn` **run**`(self: &Self)` — Register the pool with the task of its frequency, which starts if it is not running (Rails `Reaper#run`)
+- `fn` **run**`(self: &Self)` — Register the pool with the task of its frequency, which starts if it is not running (Rails…
 - `fn` **thread**`(frequency: f64) -> Option<ReaperThread>` — The task running at `frequency` seconds in this runtime (Rails `Reaper.@threads[frequency]`)
 
 ### `ReaperThread`
@@ -783,7 +783,7 @@ since they restate the trait's own API.
 
 - `variant` **Extra** — `Full`, and also sync the directory holding the journal
 - `variant` **Full** — SQLite's own default
-- `variant` **Normal** — With WAL, a power loss can lose the last commits but never corrupts (the default for
+- `variant` **Normal** — With WAL, a power loss can lose the last commits but never corrupts (the default for file…
 - `variant` **Off** — Hand writes to the operating system and carry on
 
 ### `TimestampShift`
@@ -831,7 +831,7 @@ since they restate the trait's own API.
 - `fn` **concat_vector**`(self: Self, other: V) -> Expr<(Self::Scope, V::Scope), Tsvector, Self::Null>` — `self || other`: the two vectors joined (positions of `other` shift past `self`)
 - `fn` **matches**`(self: Self, query: Q) -> Cond<(Self::Scope, Q::Scope)>` — `self @@ query`: the document matches the query
 - `fn` **rank**`(self: Self, query: Q) -> Expr<(Self::Scope, Q::Scope), f64, Self::Null>` — `ts_rank(self, query)` as a double: how well the document matches, by term frequency
-- `fn` **rank_cd**`(self: Self, query: Q) -> Expr<(Self::Scope, Q::Scope), f64, Self::Null>` — `ts_rank_cd(self, query)` as a double: the cover-density rank, which also weighs how
+- `fn` **rank_cd**`(self: Self, query: Q) -> Expr<(Self::Scope, Q::Scope), f64, Self::Null>` — `ts_rank_cd(self, query)` as a double: the cover-density rank, which also weighs how close the…
 - `fn` **set_weight**`(self: Self, weight: Weight) -> Expr<Self::Scope, Tsvector, Self::Null>` — `setweight(self, 'A')`: every lexeme labelled with the weight
 
 ### `VertexOps`
@@ -841,9 +841,9 @@ since they restate the trait's own API.
 ### `WarningAction`
 
 - `variant` **Custom** — Your own handler, called once per warning
-- `variant` **Ignore** — Nothing; the statement is not even watched. The default
+- `variant` **Ignore** — Nothing; the statement is not even watched
 - `variant` **Log** — A `tracing::warn!` on target `loco_orm::warning`
-- `variant` **Raise** — The statement returns [`Error::Warning`](crate::Error::Warning) (a statement that failed
+- `variant` **Raise** — The statement returns [`Error::Warning`](crate::Error::Warning) (a statement that failed for its…
 - `variant` **Report** — A `tracing::error!` on target `loco_orm::warning`, for an error reporter to pick up
 
 ### `WarningPolicy`
@@ -879,7 +879,7 @@ since they restate the trait's own API.
 
 ### `ArrayText`
 
-- `fn` **cast**`(self: &Self, text: &str) -> Vec<ArrayValue>` — What assigning the string `text` to an array attribute stores (Rails `OID::Array#cast`): the
+- `fn` **cast**`(self: &Self, text: &str) -> Vec<ArrayValue>` — What assigning the string `text` to an array attribute stores (Rails `OID::Array#cast`): the…
 - `fn` **deserialize**`(self: &Self, text: &str) -> Result<Vec<ArrayValue>>` — The elements of the array literal `text` (Rails `OID::Array#deserialize`)
 - `fn` **serialize**`(self: &Self, items: &[ArrayValue]) -> String` — The text of `items` as an array literal (Rails `OID::Array#serialize`)
 - `fn` **with_delimiter**`(delimiter: char) -> Self` — An array literal that separates its elements with `delimiter`
@@ -893,17 +893,17 @@ since they restate the trait's own API.
 
 - `trait` **Codec** — How a value is stored in a `text` column
 - `struct` **Coded** — A `text` column read and written through the [`Codec`] `C`
-- `struct` **CodedHstore** — An `hstore` column read and written through the [`HstoreCodec`] `C`. The value is `.0`
-- `trait` **HstoreCodec** — How a value is stored in an `hstore` column: Rails `serialize :tags, coder: TagCollection`
-- `struct` **JsonEscaped** — [`JsonText`] with `encode_options: { escape: true }`: `<`, `>`, `&` and the line separators are written as
-- `struct` **JsonText** — Rails' `ActiveRecord::Coders::JSON` over a `text` column: the document is compact JSON text and a blank text
-- `struct` **Yaml** — Rails' `serialize :content` with its YAML coder (the `Psych` document form: `--- text` for a
+- `struct` **CodedHstore** — An `hstore` column read and written through the [`HstoreCodec`] `C`
+- `trait` **HstoreCodec** — How a value is stored in an `hstore` column: Rails `serialize :tags, coder: TagCollection` over an…
+- `struct` **JsonEscaped** — [`JsonText`] with `encode_options: { escape: true }`: `<`, `>`, `&` and the line separators are…
+- `struct` **JsonText** — Rails' `ActiveRecord::Coders::JSON` over a `text` column: the document is compact JSON text and a…
+- `struct` **Yaml** — Rails' `serialize :content` with its YAML coder (the `Psych` document form: `--- text` for a…
 
 ### `Codec`
 
 - `fn` **dump**`(value: &Self::Value) -> Option<String>` — The column text for a value; `None` writes SQL NULL (Rails' coder `dump` returning nil)
-- `fn` **inspect**`(value: &Self::Value) -> Option<Value>` — The value as Rails' `inspect` shows it, as JSON (`["a", 1]`, `"text"`, `{"k": 1}`); `None`
-- `fn` **load**`(text: Option<&str>) -> Result<Self::Value, String>` — The value for the column text; `None` is SQL NULL. An `Err` is a decode error
+- `fn` **inspect**`(value: &Self::Value) -> Option<Value>` — The value as Rails' `inspect` shows it, as JSON (`["a", 1]`, `"text"`, `{"k": 1}`); `None` shows…
+- `fn` **load**`(text: Option<&str>) -> Result<Self::Value, String>` — The value for the column text; `None` is SQL NULL
 
 ### `HstoreCodec`
 
@@ -913,12 +913,12 @@ since they restate the trait's own API.
 
 - `struct` **ConnectionInfo**` { id: u64, in_use: bool, connected: bool, connection_age: Option<f64>, seconds_since_last_activity: Option<f64>, seconds_idle: f64, allow_preconnect: bool, verified: bool, pool_jitter: f64 }` — One slot of the pool (Rails: one connection of `pool.connections`)
 - `struct` **ConnectionPoolStat**` { size: Option<usize>, connections: usize, busy: usize, dead: usize, idle: usize, waiting: usize, checkout_timeout: Duration }` — Rails' `pool.stat`
-- `struct` **LeasedConnection** — A slot a task leased from the pool ([`PoolHandle::lease_connection`], [`PoolHandle::with_connection`]): a view of the
-- `struct` **Maintenance** — A maintenance pass over the pool's idle connections, one connection per step (Rails `sequential_maintenance`,
-- `enum` **PermanentCheckout** — Rails `ActiveRecord.permanent_connection_checkout`: what `Base.connection` does when it would make the lease permanent
-- `struct` **PoolConnection** — A slot checked out of the pool (Rails: a leased adapter). Dropping it checks it in
+- `struct` **LeasedConnection** — A slot a task leased from the pool ([`PoolHandle::lease_connection`]…
+- `struct` **Maintenance** — A maintenance pass over the pool's idle connections, one connection per step (Rails…
+- `enum` **PermanentCheckout** — Rails `ActiveRecord.permanent_connection_checkout`: what `Base.connection` does when it would make…
+- `struct` **PoolConnection** — A slot checked out of the pool (Rails: a leased adapter)
 - `struct` **PoolHandle** — A handle on a [`Db`](crate::Db)'s pool
-- `struct` **RemovedConnection** — A connection taken out of the pool with [`PoolConnection::remove`]: nobody can check it out, but whoever removed
+- `struct` **RemovedConnection** — A connection taken out of the pool with [`PoolConnection::remove`]: nobody can check it out, but…
 - `fn` **permanent_connection_checkout**`() -> PermanentCheckout` — `ActiveRecord.permanent_connection_checkout`
 - `fn` **set_permanent_connection_checkout**`(mode: PermanentCheckout)` — Rails `ActiveRecord.permanent_connection_checkout = ..`
 
@@ -932,7 +932,7 @@ since they restate the trait's own API.
 - `fn` **id**`(self: &Self) -> u64` — The slot's number in [`PoolHandle::connections`]
 - `fn` **in_use**`(self: &Self) -> bool` — Rails `in_use?`
 - `fn` **info**`(self: &Self) -> Option<ConnectionInfo>` — The slot as the pool lists it now; `None` once it left the pool
-- `fn` **lock**`(self: &Self) -> Option<u64>` — Rails `connection.lock`: the number of the pin's lock, `None` for the `NullLock`. Two locks are the same
+- `fn` **lock**`(self: &Self) -> Option<u64>` — Rails `connection.lock`: the number of the pin's lock, `None` for the `NullLock`
 - `fn` **role**`(self: &Self) -> String` — Rails `connection.role`: the pool's
 - `fn` **rollback_transaction**`(self: &Self) -> Result<()>` — Rails `connection.rollback_transaction` of the pinned connection's outermost transaction
 - `fn` **shard**`(self: &Self) -> String` — Rails `connection.shard`: the pool's
@@ -951,75 +951,78 @@ since they restate the trait's own API.
 
 ### `PoolConnection`
 
-- `fn` **abandon**`(self: Self)` — A task that leased the slot and is gone without returning it (Rails: a dead thread): `stat` counts the slot as
-- `fn` **active**`(self: &mut Self) -> bool` — Rails `active?`: the connection answers a ping. A slot that is not connected is not active
+- `fn` **abandon**`(self: Self)` — A task that leased the slot and is gone without returning it (Rails: a dead thread): `stat` counts…
+- `fn` **active**`(self: &mut Self) -> bool` — Rails `active?`: the connection answers a ping
 - `fn` **allow_preconnect**`(self: &Self) -> bool` — Rails `allow_preconnect`
-- `fn` **backend_pid**`(self: &mut Self) -> Option<i64>` — The server's process number for the connection (PostgreSQL `pg_backend_pid()`); `None` where the
+- `fn` **backend_pid**`(self: &mut Self) -> Option<i64>` — The server's process number for the connection (PostgreSQL `pg_backend_pid()`); `None` where the…
 - `fn` **connect**`(self: &mut Self) -> Result<()>` — Rails `connect!` / `verify!`: connect the slot if it is not, ping it if it was idle a while
 - `fn` **connected**`(self: &Self) -> bool` — Rails `connected?`
 - `fn` **id**`(self: &Self) -> u64` — The slot's number in [`PoolHandle::connections`]
 - `fn` **info**`(self: &Self) -> Option<ConnectionInfo>` — The slot as the pool lists it now
-- `fn` **remove**`(self: Self) -> RemovedConnection` — Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it. The connection stays with its
+- `fn` **remove**`(self: Self) -> RemovedConnection` — Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it
 
 ### `PoolHandle`
 
-- `fn` **activate**`(self: &Self)` — Rails `pool.activate`
-- `fn` **activated**`(self: &Self) -> bool` — Rails `pool.activated?`
-- `fn` **active_connection**`(self: &Self) -> bool` — Rails `pool.active_connection?`: this task holds a lease
-- `fn` **automatic_reconnect**`(self: &Self) -> bool` — Rails `pool.automatic_reconnect`
-- `fn` **checkin**`(self: &Self, conn: PoolConnection)` — Rails `pool.checkin(conn)`: give the slot back (dropping the connection does the same)
-- `fn` **checkout**`(self: &Self) -> Result<PoolConnection>` — Rails `pool.checkout`: a slot, not yet connected ([`PoolConnection::connect`] connects it). Waits up to the
-- `fn` **checkout_within**`(self: &Self, timeout: Duration) -> Result<PoolConnection>` — [`checkout`](Self::checkout) with its own timeout (Rails `pool.checkout(timeout)`)
-- `fn` **clear_reloadable_connections**`(self: &Self) -> Result<()>` — Rails `clear_reloadable_connections`: close the connections marked
-- `fn` **clear_reloadable_connections_all**`(self: &Self)` — Rails `clear_reloadable_connections!`
-- `fn` **connected**`(self: &Self) -> bool` — Rails `pool.connected?`: some slot has a live connection
-- `fn` **connection**`(self: &Self, preventing_permanent: bool) -> Result<(LeasedConnection, bool)>` — Rails `ActiveRecord::Base.connection`, an alias of [`lease_connection`](Self::lease_connection) that the application can
-- `fn` **connections**`(self: &Self) -> Vec<ConnectionInfo>` — Rails `pool.connections`
-- `fn` **discard**`(self: &Self)` — Rails `pool.discard!`: the pool is done; its connections close and the reaper forgets it. Reaping and flushing
-- `fn` **discarded**`(self: &Self) -> bool` — Rails `pool.discarded?`
-- `fn` **disconnect**`(self: &Self) -> Result<()>` — Rails `pool.flush!`: close every idle slot, and stop keeping the minimum until the pool is used again
-- `fn` **disconnect_all**`(self: &Self)` — Rails `disconnect!`: as [`disconnect`](Self::disconnect), but connections still leased after the timeout are
-- `fn` **env_name**`(self: &Self) -> String` — The environment the pool was made for (Rails `db_config.env_name`)
-- `fn` **flush**`(self: &Self, minimum_idle: Option<f64>) -> usize` — Rails `pool.flush(minimum_idle)`: close the slots idle at least `minimum_idle` seconds, keeping
-- `fn` **flush_all**`(self: &Self) -> usize` — Close every idle connection now, whatever its age; the number closed
-- `fn` **inspect**`(self: &Self) -> String` — Rails `pool.inspect`: the environment, role and (unless it is the default) shard; never the settings, which
-- `fn` **keep_alive**`(self: &Self, threshold: Option<Duration>) -> usize` — Rails `pool.keep_alive(threshold)`: ping slots silent longer than `threshold` (less each slot's jitter) and
-- `fn` **lease_connection**`(self: &Self) -> Result<LeasedConnection>` — Rails `pool.lease_connection`: the slot this task holds, checked out (not connected) on the first ask and kept
-- `fn` **maintainable**`(self: &Self) -> Arc<dyn Maintainable>` — The pool as the reaper maintains it (for [`Reaper::registered`] and [`Reaper::discard_pool`])
-- `fn` **mark_requires_reloading**`(self: &Self, id: u64)` — Rails `requires_reloading!`: `clear_reloadable_connections` closes slot `id`
-- `fn` **now**`(self: &Self) -> f64` — The pool's clock in seconds (Rails `Process.clock_gettime(CLOCK_MONOTONIC)`)
-- `fn` **permanent_lease**`(self: &Self) -> bool` — Rails `pool.permanent_lease?`: this task holds no lease that is a block's, or an error's, to give back
-- `fn` **pin_connection**`(self: &Self, lock_thread: bool) -> Result<()>` — Rails `pool.pin_connection!(lock_thread)`: from now on every checkout and lease is this one connection, which
-- `fn` **preconnect**`(self: &Self) -> usize` — Rails `pool.preconnect`: connect the slots that may and are not connected. Returns how many it visited
-- `fn` **prepopulate**`(self: &Self) -> usize` — Rails `pool.prepopulate`: make slots until `min_connections` exist, each allowed to preconnect
-- `fn` **reap**`(self: &Self)` — Rails `pool.reap`: give back what a task that is gone still holds
-- `fn` **reaper_frequency**`(self: &Self) -> Option<f64>` — Rails `pool.reaper.frequency`, in seconds: how often the pool is maintained in the background; `None` when it is not
-- `fn` **recycle**`(self: &Self) -> usize` — Rails `pool.recycle!`: every connected slot counts as past `max_age`; old slots are retired
-- `fn` **release_connection**`(self: &Self)` — Rails `pool.release_connection`: this task's lease goes back to the pool
-- `fn` **remove_connection**`(self: &Self, conn: &LeasedConnection)` — Rails `pool.remove(conn)` of a leased connection: the slot leaves the pool, and its holder loses the lease
-- `fn` **retire_old_connections**`(self: &Self, max_age: Option<Duration>) -> usize` — Rails `pool.retire_old_connections(max_age)`: disconnect slots connected at least `max_age` (less each slot's
-- `fn` **role**`(self: &Self) -> String` — Rails `pool.role`
-- `fn` **sequential_maintenance**`(self: &Self, select: impl Trait, visit: impl Trait) -> Maintenance` — Rails `pool.send(:sequential_maintenance, select) { |conn| .. }`, stepped: each [`Maintenance::step`] takes out
-- `fn` **set_after_checkout**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)` — Rails `AbstractAdapter.set_callback(:checkout, :after, ..)`: runs when this task leases a new connection; an
-- `fn` **set_automatic_reconnect**`(self: &Self, on: bool)` — Rails `pool.automatic_reconnect = ..`
-- `fn` **set_before_checkin**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)` — Rails `AbstractAdapter.set_callback(:checkin, :before, ..)`: runs when `disconnect` takes a connection that is
-- `fn` **set_before_connect**`(self: &Self, gate: Option<Arc<dyn Fn + Send + Sync>>)` — Awaited before each connection the pool opens (Rails tests patch `new_connection` to hold connecting threads)
-- `fn` **set_checkout_timeout**`(self: &Self, timeout: Duration)` — Rails `pool.checkout_timeout = ..`
-- `fn` **set_clock**`(self: &Self, clock: impl Trait)` — Replace the pool's clock (a test moves time without sleeping)
-- `fn` **set_connected_since**`(self: &Self, id: u64, at: f64)` — Set when slot `id` connected (Rails `@connected_since`)
-- `fn` **set_error_reporter**`(self: &Self, reporter: Option<Arc<dyn Fn + Send + Sync>>)` — Rails `ActiveSupport.error_reporter.subscribe`: told of each error the pool handled and went on from, with its
-- `fn` **set_identity**`(self: &Self, env_name: &str, role: &str, shard: &str)` — Name the pool's environment, role and shard (Rails `PoolConfig.new(Base, db_config, role, shard)`)
-- `fn` **set_idle_since**`(self: &Self, id: u64, at: f64)` — Set when slot `id` was last returned, in the pool's clock (Rails `instance_variable_set(:@idle_since, ..)`)
-- `fn` **set_last_activity**`(self: &Self, id: u64, at: f64)` — Set when slot `id` last talked to the server (Rails `instance_variable_set(:@last_activity, ..)`)
-- `fn` **set_max_connections**`(self: &Self, max: Option<usize>)` — Rails `@max_connections` (`None` is unlimited)
-- `fn` **set_on_disconnect**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)` — Runs for each connection `disconnect` closes, with the slot's number (Rails `connection.disconnect!`); an error
-- `fn` **set_pool_jitter**`(self: &Self, id: u64, jitter: f64)` — Set slot `id`'s jitter (Rails `@pool_jitter`)
-- `fn` **shard**`(self: &Self) -> String` — Rails `pool.shard`
-- `fn` **size**`(self: &Self) -> Option<usize>` — Rails `pool.size` (`max_connections`); `None` is unlimited
-- `fn` **stat**`(self: &Self) -> ConnectionPoolStat` — Rails `pool.stat`
-- `fn` **unpin_connection**`(self: &Self) -> Result<bool>` — Rails `pool.unpin_connection!`: roll the pin's transaction back. `true` when it was still open; `false`
-- `fn` **with_connection**`(self: &Self, f: impl Trait) -> Result<R>` — Rails `pool.with_connection { |conn| .. }`: the task's lease, or one for the block when it holds none; a lease the
-- `fn` **with_connection_preventing_permanent**`(self: &Self, f: impl Trait) -> Result<R>` — Rails `pool.with_connection(prevent_permanent_checkout: true) { .. }`: like [`with_connection`](Self::with_connection), but a
+- **checkout**`(self: &Self) -> Result<PoolConnection>`
+- **connection**`(self: &Self, preventing_permanent: bool) -> Result<(LeasedConnection, bool)>`
+- **connections**`(self: &Self) -> Vec<ConnectionInfo>`
+- **disconnect**`(self: &Self) -> Result<()>`
+- **flush**`(self: &Self, minimum_idle: Option<f64>) -> usize`
+- **keep_alive**`(self: &Self, threshold: Option<Duration>) -> usize`
+- **lease_connection**`(self: &Self) -> Result<LeasedConnection>`
+- **mark_requires_reloading**`(self: &Self, id: u64)`
+- **preconnect**`(self: &Self) -> usize`
+- **prepopulate**`(self: &Self) -> usize`
+- **reap**`(self: &Self)`
+- **recycle**`(self: &Self) -> usize`
+- **release_connection**`(self: &Self)`
+- **retire_old_connections**`(self: &Self, max_age: Option<Duration>) -> usize`
+- **set_clock**`(self: &Self, clock: impl Trait)`
+- **stat**`(self: &Self) -> ConnectionPoolStat`
+- **with_connection**`(self: &Self, f: impl Trait) -> Result<R>`
+- **with_connection_preventing_permanent**`(self: &Self, f: impl Trait) -> Result<R>`
+
+#### `impl`
+
+- **activate**`(self: &Self)`
+- **activated**`(self: &Self) -> bool`
+- **active_connection**`(self: &Self) -> bool`
+- **automatic_reconnect**`(self: &Self) -> bool`
+- **checkin**`(self: &Self, conn: PoolConnection)`
+- **checkout_within**`(self: &Self, timeout: Duration) -> Result<PoolConnection>`
+- **clear_reloadable_connections**`(self: &Self) -> Result<()>`
+- **clear_reloadable_connections_all**`(self: &Self)`
+- **connected**`(self: &Self) -> bool`
+- **discard**`(self: &Self)`
+- **discarded**`(self: &Self) -> bool`
+- **disconnect_all**`(self: &Self)`
+- **env_name**`(self: &Self) -> String`
+- **flush_all**`(self: &Self) -> usize`
+- **inspect**`(self: &Self) -> String`
+- **maintainable**`(self: &Self) -> Arc<dyn Maintainable>`
+- **now**`(self: &Self) -> f64`
+- **permanent_lease**`(self: &Self) -> bool`
+- **pin_connection**`(self: &Self, lock_thread: bool) -> Result<()>`
+- **reaper_frequency**`(self: &Self) -> Option<f64>`
+- **remove_connection**`(self: &Self, conn: &LeasedConnection)`
+- **role**`(self: &Self) -> String`
+- **sequential_maintenance**`(self: &Self, select: impl Trait, visit: impl Trait) -> Maintenance`
+- **set_after_checkout**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)`
+- **set_automatic_reconnect**`(self: &Self, on: bool)`
+- **set_before_checkin**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)`
+- **set_before_connect**`(self: &Self, gate: Option<Arc<dyn Fn + Send + Sync>>)`
+- **set_checkout_timeout**`(self: &Self, timeout: Duration)`
+- **set_connected_since**`(self: &Self, id: u64, at: f64)`
+- **set_error_reporter**`(self: &Self, reporter: Option<Arc<dyn Fn + Send + Sync>>)`
+- **set_identity**`(self: &Self, env_name: &str, role: &str, shard: &str)`
+- **set_idle_since**`(self: &Self, id: u64, at: f64)`
+- **set_last_activity**`(self: &Self, id: u64, at: f64)`
+- **set_max_connections**`(self: &Self, max: Option<usize>)`
+- **set_on_disconnect**`(self: &Self, hook: Option<Arc<dyn Fn + Send + Sync>>)`
+- **set_pool_jitter**`(self: &Self, id: u64, jitter: f64)`
+- **shard**`(self: &Self) -> String`
+- **size**`(self: &Self) -> Option<usize>`
+- **unpin_connection**`(self: &Self) -> Result<bool>`
 
 ### `RemovedConnection`
 
@@ -1028,7 +1031,7 @@ since they restate the trait's own API.
 ## `constraints`
 
 - `enum` **ConstraintMode** — When a deferrable constraint is checked
-- `fn` **set_constraints**`(db: &E, mode: ConstraintMode, names: &[&str]) -> Result<()>` — Defer or tighten constraints (all of them when `names` is empty). Only constraints
+- `fn` **set_constraints**`(db: &E, mode: ConstraintMode, names: &[&str]) -> Result<()>` — Defer or tighten constraints (all of them when `names` is empty)
 - `fn` **set_constraints_sql**`(mode: ConstraintMode, names: &[&str]) -> String` — The `SET CONSTRAINTS` text: `ALL` when `names` is empty, else the quoted names
 
 ### `ConstraintMode`
@@ -1040,24 +1043,24 @@ since they restate the trait's own API.
 - `const` **AUTH_TAG** — The authentication tag
 - `const` **COMPRESSED** — Set when the payload is compressed
 - `const` **COMPRESSION_THRESHOLD** — Payloads longer than this are compressed (Rails `Encryptor::THRESHOLD`)
-- `struct` **Cipher** — AES-256-GCM (Rails `Cipher::Aes256Gcm`). It holds no key (each call takes one), so its `Debug`
+- `struct` **Cipher** — AES-256-GCM (Rails `Cipher::Aes256Gcm`)
 - `trait` **Compressor** — How a payload is compressed (`config.compressor`)
 - `struct` **ContentEncryptor** — The real encryptor: AES-256-GCM, optional compression, JSON messages (Rails `Encryptor`)
-- `enum` **Digest** — The digest of the derivation (`config.hash_digest_class`). In a configuration it is spelled
+- `enum` **Digest** — The digest of the derivation (`config.hash_digest_class`)
 - `const` **ENCODING** — The payload's original encoding
 - `const` **ENCRYPTED_DATA_KEY** — The encrypted data key (envelope providers)
 - `const` **ENCRYPTED_DATA_KEY_ID** — The encrypted data key id
 - `struct` **EncryptingOnly** — Encrypts, and returns data it is asked to decrypt as is (Rails `EncryptingOnlyEncryptor`)
 - `struct` **EncryptionError** — A key that cannot be used, or a value that cannot be encrypted or decrypted
 - `enum` **ErrorKind** — The error classes of `ActiveRecord::Encryption::Errors`
-- `enum` **Header** — A header value: the types Rails allows (`String`, `Integer`, `true`/`false`, a nested
+- `enum` **Header** — A header value: the types Rails allows (`String`, `Integer`, `true`/`false`, a nested [`Message`])…
 - `const` **IV** — The header names with a getter (Rails `Properties::DEFAULT_PROPERTIES`)
 - `struct` **JsonSerializer** — The JSON message format `{"p": <b64>, "h": {...}}` (Rails `MessageSerializer`)
 - `struct` **Key**` { secret: Vec<u8>, public_tags: Properties }` — A secret and the public tags stored with the data it encrypts (Rails `Key`)
 - `struct` **KeyGenerator** — Random and derived keys (Rails `KeyGenerator`)
 - `struct` **Message**` { payload: Option<Vec<u8>>, headers: Properties }` — An encrypted payload and its headers (Rails `Message`)
 - `struct` **NullEncryptor** — Passes data through both ways (Rails `NullEncryptor`, `encryption: false`)
-- `struct` **Properties** — A hash of headers that cannot be overridden once set (Rails `Properties`). Headers keep the
+- `struct` **Properties** — A hash of headers that cannot be overridden once set (Rails `Properties`)
 - `struct` **ReadOnlyNull** — Returns data to decrypt as is, and refuses to encrypt (Rails `ReadOnlyNullEncryptor`)
 - `type` **Res** — A result of this module
 - `trait` **TextEncryptor** — What `encrypts` calls: text in, a serialized message out, and back
@@ -1066,7 +1069,7 @@ since they restate the trait's own API.
 ### `Cipher`
 
 - `fn` **decrypt**`(message: &Message, keys: &[&[u8]]) -> Res<Vec<u8>>` — Decrypt with the first of `keys` that authenticates
-- `fn` **encrypt**`(clear: &[u8], key: &[u8], deterministic: bool) -> Res<Message>` — Encrypt. Deterministic: the IV is the HMAC of the clear text, so equal input gives equal
+- `fn` **encrypt**`(clear: &[u8], key: &[u8], deterministic: bool) -> Res<Message>` — Encrypt
 - `fn` **iv_length**`() -> usize` — The IV length (`Cipher#iv_length`)
 
 ### `Compressor`
@@ -1097,7 +1100,7 @@ since they restate the trait's own API.
 
 - `variant` **Configuration** — `Errors::Configuration` and `ArgumentError` for a bad key length or option
 - `variant` **Decryption** — `Errors::Decryption`: wrong key, tampered or malformed data
-- `variant` **Encoding** — `Errors::Encoding`: text that is not valid JSON or base64 where a message is parsed
+- `variant` **Encoding** — `Errors::Encoding`: text that is not valid JSON or base64 where a message is parsed…
 - `variant` **EncryptedContentIntegrity** — `Errors::EncryptedContentIntegrity`: a header overridden or a bad header type
 - `variant` **Encryption** — `Errors::Encryption`
 
@@ -1112,17 +1115,17 @@ since they restate the trait's own API.
 ### `JsonSerializer`
 
 - `fn` **dump**`(message: &Message) -> String` — The JSON text of a message
-- `fn` **load**`(text: &str) -> Res<Message>` — Parse a message. Anything that is not one is a `Decryption` error
+- `fn` **load**`(text: &str) -> Res<Message>` — Parse a message
 
 ### `Key`
 
-- `fn` **derive_from**`(password: &str, salt: &str) -> Self` — A key whose secret is derived from a password (Rails `Key.derive_from`), with SHA-256:
-- `fn` **derive_from_with**`(password: &str, salt: &str, digest: Digest) -> Self` — [`Key::derive_from`] with the configured digest (Rails `Key.derive_from` goes through
+- `fn` **derive_from**`(password: &str, salt: &str) -> Self` — A key whose secret is derived from a password (Rails `Key.derive_from`), with SHA-256: the…
+- `fn` **derive_from_with**`(password: &str, salt: &str, digest: Digest) -> Self` — [`Key::derive_from`] with the configured digest (Rails `Key.derive_from` goes through…
 - `fn` **new**`(secret: Vec<u8>) -> Self` — A key with no tags
 
 ### `KeyGenerator`
 
-- `fn` **derive_key_from**`(self: &Self, password: &str, len: usize) -> Vec<u8>` — A `len`-byte key from a password: PBKDF2-HMAC with 2^16 iterations, as Rails'
+- `fn` **derive_key_from**`(self: &Self, password: &str, len: usize) -> Vec<u8>` — A `len`-byte key from a password: PBKDF2-HMAC with 2^16 iterations, as Rails'…
 - `fn` **new**`(salt: &str, digest: Digest) -> Self` — A generator deriving with `salt` and `digest`
 - `fn` **random_hex_key**`(len: usize) -> String` — `len` random bytes as lowercase hex (`2 * len` characters)
 - `fn` **random_key**`(len: usize) -> Vec<u8>` — `len` random bytes
@@ -1135,7 +1138,7 @@ since they restate the trait's own API.
 
 ### `Properties`
 
-- `fn` **add**`(self: &mut Self, name: &str, value: impl Trait) -> Res<()>` — Add one header. Setting a name twice is `EncryptedContentIntegrity`
+- `fn` **add**`(self: &mut Self, name: &str, value: impl Trait) -> Res<()>` — Add one header
 - `fn` **add_all**`(self: &mut Self, other: &Properties) -> Res<()>` — Add every header of `other`
 - `fn` **auth_tag**`(self: &Self) -> Option<&[u8]>` — The authentication tag
 - `fn` **compressed**`(self: &Self) -> bool` — Whether the payload is compressed
@@ -1156,13 +1159,13 @@ since they restate the trait's own API.
 - `fn` **is_encrypted**`(self: &Self, text: &str) -> bool` — Whether `text` is an encrypted message
 ## `database_url`
 
-- `struct` **AdapterRegistry** — The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` /
-- `struct` **Adapters** — Extra URL schemes that stand for a built-in adapter (Rails `register` of an adapter name),
-- `struct` **ConfigsFor**` { env_name: Option<&str>, name: Option<&str>, include_hidden: bool, current_env: Option<&str>, config_key: Option<&str> }` — What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`). The current environment
+- `struct` **AdapterRegistry** — The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` /…
+- `struct` **Adapters** — Extra URL schemes that stand for a built-in adapter (Rails `register` of an adapter name), e.g.…
+- `struct` **ConfigsFor**` { env_name: Option<&str>, name: Option<&str>, include_hidden: bool, current_env: Option<&str>, config_key: Option<&str> }` — What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`)
 - `struct` **CustomConfig** — What a config handler made for a configuration; read it back with [`CustomConfig::get`]
-- `struct` **DatabaseConfigs** — The per-environment connection settings of an application, and how one environment's
+- `struct` **DatabaseConfigs** — The per-environment connection settings of an application, and how one environment's effective…
 - `struct` **DatabaseUrl**` { dialect: Option<Dialect>, adapter: Option<String>, host: Option<String>, port: Option<u16>, user: Option<String>, password: Option<String>, database: Option<String>, params: Vec<(String, String)>, verbatim: Option<String> }` — A parsed connection URL
-- `struct` **DbConsoleCommand**` { program: String, args: Vec<String>, env: Vec<(String, String)> }` — The program, arguments and environment `rails dbconsole` runs for a configuration (Rails
+- `struct` **DbConsoleCommand**` { program: String, args: Vec<String>, env: Vec<(String, String)> }` — The program, arguments and environment `rails dbconsole` runs for a configuration (Rails…
 - `struct` **DbConsoleOptions**` { include_password: bool, mode: Option<String>, header: bool, root: Option<PathBuf>, cli: Option<String> }` — What `dbconsole(config, options)` takes
 - `struct` **EnvConfig**` { env_name: String, name: String, url: DatabaseUrl, replica: bool, database_tasks: bool, extra: Vec<(String, Value)>, custom: Option<CustomConfig> }` — One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`)
 - `struct` **TestDatabases** — The parallel-test database hooks
@@ -1174,7 +1177,7 @@ since they restate the trait's own API.
 
 ### `Adapters`
 
-- `fn` **adapter_name**`(self: &Self, scheme: &str) -> String` — `ActiveRecord.protocol_adapters[scheme.tr("-", "_")] || scheme`: `sqlite` is `sqlite3`, `mysql` is
+- `fn` **adapter_name**`(self: &Self, scheme: &str) -> String` — `ActiveRecord.protocol_adapters[scheme.tr("-", "_")] || scheme`: `sqlite` is `sqlite3`, `mysql` is…
 - `fn` **alias**`(self: Self, scheme: &str, dialect: Dialect) -> Self` — Let `scheme` stand for `dialect`
 - `fn` **new**`() -> Self` — No aliases: only the built-in schemes
 
@@ -1187,30 +1190,30 @@ since they restate the trait's own API.
 
 - `fn` **configs_for**`(self: &Self, query: ConfigsFor) -> Vec<EnvConfig>` — Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for
 - `fn` **configurations**`(self: &Self) -> Vec<EnvConfig>` — Every configuration, in the order given: an environment's single entry is its `primary`
-- `fn` **default_env**`(rails_env: Option<&str>, rack_env: Option<&str>) -> String` — Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else `default_env`. The values are
+- `fn` **default_env**`(rails_env: Option<&str>, rack_env: Option<&str>) -> String` — Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else…
 - `fn` **env**`(self: Self, name: &str, config: DatabaseUrl) -> Self` — The settings of environment `name`, replacing an earlier entry of that name
-- `fn` **env_url**`(self: Self, name: &str, url: &str) -> Result<Self>` — The settings of environment `name` given as a URL (Rails `url:` sub-key, or a string
-- `fn` **find_db_config**`(self: &Self, env: &str, current_env: &str) -> Option<EnvConfig>` — Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the first one
+- `fn` **env_url**`(self: Self, name: &str, url: &str) -> Result<Self>` — The settings of environment `name` given as a URL (Rails `url:` sub-key, or a string entry)
+- `fn` **find_db_config**`(self: &Self, env: &str, current_env: &str) -> Option<EnvConfig>` — Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the…
 - `fn` **is_empty**`(self: &Self) -> bool` — Rails `configurations.empty?`
 - `fn` **named**`(self: Self, env: &str, name: &str, url: DatabaseUrl) -> Self` — Add a named configuration of environment `env` (Rails' second level of `database.yml`)
 - `fn` **named_hidden**`(self: Self, env: &str, name: &str, url: DatabaseUrl, replica: bool, database_tasks: bool) -> Self` — [`DatabaseConfigs::named`] as a replica or without database tasks (a hidden configuration)
-- `fn` **named_with**`(self: Self, env: &str, name: &str, url: DatabaseUrl, replica: bool, extra: Vec<(String, Value)>) -> Self` — [`DatabaseConfigs::named_hidden`] with the keys the hash has beyond the connection settings
+- `fn` **named_with**`(self: Self, env: &str, name: &str, url: DatabaseUrl, replica: bool, extra: Vec<(String, Value)>) -> Self` — [`DatabaseConfigs::named_hidden`] with the keys the hash has beyond the connection settings…
 - `fn` **new**`() -> Self` — An empty set
-- `fn` **register_handler**`(self: Self, handler: impl Trait) -> Self` — Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler`
-- `fn` **rename_databases**`(self: &mut Self, env: &str, rename: impl Trait)` — Rails `configs_for(env_name:, include_hidden: true).each { |c| c._database = .. }`: give every
-- `fn` **resolve**`(self: &Self, name: &str, url: Option<&str>) -> Result<DatabaseUrl>` — The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or
-- `fn` **resolve_all**`(self: &Self, current: &str, url: Option<&str>) -> Result<Vec<(String, DatabaseUrl)>>` — Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s
+- `fn` **register_handler**`(self: Self, handler: impl Trait) -> Self` — Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler` may…
+- `fn` **rename_databases**`(self: &mut Self, env: &str, rename: impl Trait)` — Rails `configs_for(env_name:, include_hidden: true).each { |c| c._database = .. }`: give every…
+- `fn` **resolve**`(self: &Self, name: &str, url: Option<&str>) -> Result<DatabaseUrl>` — The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or a `url:`…
+- `fn` **resolve_all**`(self: &Self, current: &str, url: Option<&str>) -> Result<Vec<(String, DatabaseUrl)>>` — Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s alone: the…
 
 ### `DatabaseUrl`
 
 - `fn` **database_name**`(self: &Self) -> Option<&str>` — The database to connect to: the path (`database`), else the `dbname` parameter
-- `fn` **over**`(self: Self, base: Self) -> Self` — Lay this URL over `base`: every part the URL has replaces the base's, every part it
+- `fn` **over**`(self: Self, base: Self) -> Self` — Lay this URL over `base`: every part the URL has replaces the base's, every part it leaves out…
 - `fn` **param**`(self: &Self, key: &str) -> Option<&str>` — The value of query parameter `key`
 - `fn` **param_as**`(self: &Self, key: &str) -> Result<Option<T>>` — Query parameter `key` as a `T` (`pool=5` as `u32`): `Ok(None)` when absent
-- `fn` **parse**`(url: &str) -> Result<Self>` — Parse `scheme://user:pass@host:port/database?key=value&..`, or the SQLite forms
+- `fn` **parse**`(url: &str) -> Result<Self>` — Parse `scheme://user:pass@host:port/database?key=value&..`, or the SQLite forms `sqlite3:///abs`…
 - `fn` **parse_any**`(url: &str, adapters: &Adapters) -> Result<Self>` — [`DatabaseUrl::parse_with`] for configuration: the adapter is named, not required to exist
 - `fn` **parse_with**`(url: &str, adapters: &Adapters) -> Result<Self>` — [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`
-- `fn` **set_database_name**`(self: &mut Self, name: &str)` — Rails `db_config._database=`: name the database, in the place it was named (`database`, else the
+- `fn` **set_database_name**`(self: &mut Self, name: &str)` — Rails `db_config._database=`: name the database, in the place it was named (`database`, else the…
 
 ### `DbConsoleCommand`
 
@@ -1221,45 +1224,45 @@ since they restate the trait's own API.
 - `fn` **database**`(self: &Self) -> Option<&str>` — The database it names
 - `fn` **dbconsole**`(self: &Self, options: &DbConsoleOptions) -> Result<DbConsoleCommand>` — The command `rails dbconsole` would run for this configuration
 - `fn` **hidden**`(self: &Self) -> bool` — A replica or a configuration without database tasks is hidden from `configs_for` unless asked for
-- `fn` **runs_database_tasks**`(self: &Self) -> bool` — Rails `database_tasks?`: database tasks run on it (not a replica, and `database_tasks` not turned off)
+- `fn` **runs_database_tasks**`(self: &Self) -> bool` — Rails `database_tasks?`: database tasks run on it (not a replica, and `database_tasks` not turned…
 
 ### `TestDatabases`
 
-- `fn` **after_fork**`(configs: &mut DatabaseConfigs, i: usize, env_name: &str, parallelize: bool, reconstruct: impl Trait) -> Result<()>` — The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails
-- `fn` **create_and_load_schema**`(configs: &mut DatabaseConfigs, i: usize, env_name: &str, reconstruct: impl Trait) -> Result<()>` — Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name`
+- `fn` **after_fork**`(configs: &mut DatabaseConfigs, i: usize, env_name: &str, parallelize: bool, reconstruct: impl Trait) -> Result<()>` — The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails…
+- `fn` **create_and_load_schema**`(configs: &mut DatabaseConfigs, i: usize, env_name: &str, reconstruct: impl Trait) -> Result<()>` — Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name`…
 ## `encryption`
 
-- `struct` **Encrypted** — A `text` column holding an encrypted string. The model field is `Option<Encrypted<S>>`; the
+- `struct` **Encrypted** — A `text` column holding an encrypted string
 - `struct` **EncryptedBytes** — A `bytea`/`blob` column holding encrypted bytes (Rails `encrypts :logo` on a binary column)
-- `struct` **EncryptedDocument** — A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T`
-- `struct` **EncryptedJson** — A `bytea`/`blob` column holding an encrypted, serialized value (Rails
+- `struct` **EncryptedDocument** — A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is…
+- `struct` **EncryptedJson** — A `bytea`/`blob` column holding an encrypted, serialized value (Rails…
 - `trait` **EncryptedRecord** — What a record does with its encrypted columns beyond reading and writing them
-- `struct` **EncryptedSerialized** — A `text` column holding an encrypted, serialized value (Rails `serialize :state` with
+- `struct` **EncryptedSerialized** — A `text` column holding an encrypted, serialized value (Rails `serialize :state` with…
 - `struct` **EncryptionConfig**` { primary_key: OneOrMany, deterministic_key: OneOrMany, key_derivation_salt: String, support_unencrypted_data: bool, compress: bool, hash_digest_class: Digest }` — The `active_record_encryption` settings (Rails `config.active_record.encryption`)
 - `struct` **Encryptor** — A built key set: key providers for both modes, encrypts and decrypts messages
 - `enum` **OneOrMany** — One key or several (the first encrypts, every one decrypts), as Rails' `primary_key`
-- `struct` **Previous**` { encryptor: _, deterministic: bool, downcase: bool }` — A scheme the data may still be stored under (Rails `previous:`): tried when decrypting, and
+- `struct` **Previous**` { encryptor: _, deterministic: bool, downcase: bool }` — A scheme the data may still be stored under (Rails `previous:`): tried when decrypting, and queried…
 - `trait` **Scheme** — Which keys an attribute uses and whether it is queryable by equality
-- `trait` **TextCodec** — A custom text transform in place of the key-based cipher (Rails `encrypts :x, encryptor: ..`),
-- `fn` **auto_filtered_parameters**`(excluded: &[&str]) -> Vec<String>` — The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails
+- `trait` **TextCodec** — A custom text transform in place of the key-based cipher (Rails `encrypts :x, encryptor: ..`), also…
+- `fn` **auto_filtered_parameters**`(excluded: &[&str]) -> Vec<String>` — The parameter names an application should filter from its logs for the encrypted columns of `M`…
 - `fn` **declare_encrypted_attributes**`()` — Register `M`'s encrypted columns: each one not seen before is announced to the listeners
-- `fn` **on_encrypted_attribute_declared**`(listener: _)` — Rails `ActiveRecord::Encryption.on_encrypted_attribute_declared`: `listener(table, attribute)`
+- `fn` **on_encrypted_attribute_declared**`(listener: _)` — Rails `ActiveRecord::Encryption.on_encrypted_attribute_declared`: `listener(table, attribute)` runs…
 
 ### `Encrypted`
 
-- `fn` **stored_forms**`(plaintext: &str) -> Vec<String>` — Every value `plaintext` may be stored as: under the current scheme and each previous
+- `fn` **stored_forms**`(plaintext: &str) -> Vec<String>` — Every value `plaintext` may be stored as: under the current scheme and each previous deterministic…
 
 ### `Encrypted<S>`
 
-- `fn` **candidates**`(plaintext: &str) -> Vec<Self>` — Every value `plaintext` may be stored as: see [`Encrypted::stored_forms`], wrapped for a
-- `fn` **ciphertext_for**`(plaintext: &str) -> Res<String>` — The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with
-- `fn` **decrypt_text**`(stored: &str) -> Res<String>` — The plaintext of `stored`: the current scheme first, then each previous one, then (with
-- `fn` **from_utf8_lossy**`(bytes: &[u8]) -> Self` — Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust
+- `fn` **candidates**`(plaintext: &str) -> Vec<Self>` — Every value `plaintext` may be stored as: see [`Encrypted::stored_forms`], wrapped for a filter
+- `fn` **ciphertext_for**`(plaintext: &str) -> Res<String>` — The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with `FIXED` the…
+- `fn` **decrypt_text**`(stored: &str) -> Res<String>` — The plaintext of `stored`: the current scheme first, then each previous one, then (with unencrypted…
+- `fn` **from_utf8_lossy**`(bytes: &[u8]) -> Self` — Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust form of…
 - `fn` **is_encrypted**`(stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value)
 - `fn` **new**`(plaintext: impl Trait) -> Self` — Wrap plaintext for a write or an equality filter
-- `fn` **previous_scheme_count**`() -> usize` — How many previous schemes a read tries (Rails `previous_types.count`): the declared ones,
-- `fn` **stored_forms**`(plaintext: &str) -> Vec<String>` — Every value `plaintext` may be stored as: under the current scheme and each previous
-- `fn` **unique_forms**`(plaintext: &str) -> Vec<String>` — The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the
+- `fn` **previous_scheme_count**`() -> usize` — How many previous schemes a read tries (Rails `previous_types.count`): the declared ones, plus…
+- `fn` **stored_forms**`(plaintext: &str) -> Vec<String>` — Every value `plaintext` may be stored as: under the current scheme and each previous deterministic…
+- `fn` **unique_forms**`(plaintext: &str) -> Vec<String>` — The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the…
 
 ### `EncryptedBytes<S>`
 
@@ -1276,9 +1279,9 @@ since they restate the trait's own API.
 
 ### `EncryptedRecord`
 
-- `fn` **ciphertext_for**`(self: &Self, attribute: &str) -> Option<String>` — The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when
-- `fn` **decrypt**`(self: &Self, db: &E) -> impl Trait where E: Executor + Suits<Self::Write>` — Rewrite every encrypted column of this row as plaintext (Rails `decrypt`)
-- `fn` **encrypt**`(self: &Self, db: &E) -> impl Trait where E: Executor + Suits<Self::Write>` — Rewrite every encrypted column of this row as ciphertext, without callbacks or validation
+- `fn` **ciphertext_for**`(self: &Self, attribute: &str) -> Option<String>` — The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when the…
+- `fn` **decrypt**`(self: &Self, db: &E) -> impl Trait` — Rewrite every encrypted column of this row as plaintext (Rails `decrypt`)
+- `fn` **encrypt**`(self: &Self, db: &E) -> impl Trait` — Rewrite every encrypted column of this row as ciphertext, without callbacks or validation (Rails…
 
 ### `EncryptedSerialized<T, S>`
 
@@ -1287,21 +1290,21 @@ since they restate the trait's own API.
 ### `Encryptor`
 
 - `fn` **compress**`(self: &Self) -> bool` — Whether payloads over the threshold are compressed (Rails `encryptor.compress?`)
-- `fn` **compressor_id**`(self: &Self) -> TypeId` — The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]
+- `fn` **compressor_id**`(self: &Self) -> TypeId` — The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]…
 - `fn` **content**`(self: &Self) -> &ContentEncryptor<Zlib>` — The content encryptor the scheme encrypts the payload with
-- `fn` **decrypt**`(self: &Self, stored: &str, deterministic: bool) -> Res<String>` — Decrypt a stored message, trying the current key then the retired ones. With
+- `fn` **decrypt**`(self: &Self, stored: &str, deterministic: bool) -> Res<String>` — Decrypt a stored message, trying the current key then the retired ones
 - `fn` **decrypt_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Decrypt a MessagePack message
-- `fn` **decrypt_json_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>, support_unencrypted: Option<bool>) -> Res<Vec<u8>>` — The bytes a stored message holds. With `support_unencrypted_data`, a value that is not a
+- `fn` **decrypt_json_bytes**`(self: &Self, stored: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>, support_unencrypted: Option<bool>) -> Res<Vec<u8>>` — The bytes a stored message holds
 - `fn` **decrypt_via**`(self: &Self, stored: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`decrypt`](Self::decrypt) with the attribute's own key provider
-- `fn` **encrypt**`(self: &Self, plaintext: &str, deterministic: bool) -> Res<String>` — Encrypt `plaintext`. A deterministic encryption of equal text is equal
+- `fn` **encrypt**`(self: &Self, plaintext: &str, deterministic: bool) -> Res<String>` — Encrypt `plaintext`
 - `fn` **encrypt_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt bytes into a MessagePack message
-- `fn` **encrypt_json_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt raw bytes; the stored value is the message text as bytes (a `bytea`/`blob` column
-- `fn` **encrypt_via**`(self: &Self, plaintext: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`encrypt`](Self::encrypt) with the attribute's own key provider (`encrypts :x,
+- `fn` **encrypt_json_bytes**`(self: &Self, clear: &[u8], deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<Vec<u8>>` — Encrypt raw bytes; the stored value is the message text as bytes (a `bytea`/`blob` column holds…
+- `fn` **encrypt_via**`(self: &Self, plaintext: &str, deterministic: bool, own: Option<&dyn KeyProvider>) -> Res<String>` — [`encrypt`](Self::encrypt) with the attribute's own key provider (`encrypts :x, key_provider: ..`…
 - `fn` **is_encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is an encrypted message (Rails `encrypted?`)
-- `fn` **new**`(config: &EncryptionConfig) -> Res<Self>` — Derive the keys from the config. An empty key is an error, and so are several
+- `fn` **new**`(config: &EncryptionConfig) -> Res<Self>` — Derive the keys from the config
 - `fn` **supports_unencrypted**`(self: &Self) -> bool` — Whether plain text in the column is read as is (`support_unencrypted_data`)
-- `fn` **try_with_compressor**`(self: Self, compress: bool) -> Res<Self>` — [`Encryptor::with_compressor`] that reports the refused combination: a custom compressor with
-- `fn` **with_compressor**`(self: Self, compress: bool) -> Self` — Compress payloads over the threshold with `C` instead of zlib (Rails `encrypts :name,
+- `fn` **try_with_compressor**`(self: Self, compress: bool) -> Res<Self>` — [`Encryptor::with_compressor`] that reports the refused combination: a custom compressor with…
+- `fn` **with_compressor**`(self: Self, compress: bool) -> Self` — Compress payloads over the threshold with `C` instead of zlib (Rails…
 - `fn` **with_providers**`(primary: impl Trait, deterministic: impl Trait, support_unencrypted: bool, compress: bool) -> Self` — Build from key providers (envelope encryption, a KMS-backed provider, ...)
 
 ### `OneOrMany`
@@ -1313,9 +1316,9 @@ since they restate the trait's own API.
 
 - `fn` **codec**`() -> Option<&dyn TextCodec>` — `encrypts :x, encryptor: ..`: a custom transform replaces the key-based cipher
 - `fn` **encryptor**`() -> &Encryptor` — The key set, built once at boot from the app's config
-- `fn` **key_provider**`() -> Option<&dyn KeyProvider>` — This attribute's own key provider (`encrypts :x, key_provider: ..` or `key: ..`); it wins
+- `fn` **key_provider**`() -> Option<&dyn KeyProvider>` — This attribute's own key provider (`encrypts :x, key_provider: ..` or `key: ..`); it wins over the…
 - `fn` **previous**`() -> &[Previous]` — `encrypts :email, previous: [..]`
-- `fn` **previous_codecs**`() -> &[&dyn TextCodec]` — Custom encryptors tried after the previous schemes (global `previous` entries that carry an
+- `fn` **previous_codecs**`() -> &[&dyn TextCodec]` — Custom encryptors tried after the previous schemes (global `previous` entries that carry an…
 
 ### `TextCodec`
 
@@ -1324,26 +1327,26 @@ since they restate the trait's own API.
 - `fn` **is_encrypted**`(self: &Self, stored: &str) -> bool` — Whether `stored` is this codec's output (Rails `encrypted?`)
 ## `encryption_case`
 
-- `struct` **IgnoreCase** — The pair of schemes behind an `ignore_case` attribute: `Folded` is the queryable
+- `struct` **IgnoreCase** — The pair of schemes behind an `ignore_case` attribute: `Folded` is the queryable (deterministic…
 
 ### `IgnoreCase`
 
 - `fn` **pair**`(plaintext: &str) -> (Encrypted<Folded>, Encrypted<Original>)` — Both columns for a write: the downcased one and the one that keeps the case
 - `fn` **query**`(plaintext: &str) -> Encrypted<Folded>` — The operand for an equality filter on the folded column; case does not matter
-- `fn` **read**`(folded: Option<&Encrypted<Folded>>, original: Option<&Encrypted<Original>>) -> Option<String>` — The attribute's value: the original when there is one, else the folded value (a row
+- `fn` **read**`(folded: Option<&Encrypted<Folded>>, original: Option<&Encrypted<Original>>) -> Option<String>` — The attribute's value: the original when there is one, else the folded value (a row written before…
 
 ### `IgnoreCase<Folded, Original>`
 
 - `fn` **pair**`(plaintext: &str) -> (Encrypted<Folded>, Encrypted<Original>)` — Both columns for a write: the downcased one and the one that keeps the case
-- `fn` **queries**`(plaintext: &str) -> Vec<Encrypted<Folded>>` — Every value the folded column may hold for `plaintext` (current and previous schemes),
+- `fn` **queries**`(plaintext: &str) -> Vec<Encrypted<Folded>>` — Every value the folded column may hold for `plaintext` (current and previous schemes), for `in_list`
 - `fn` **query**`(plaintext: &str) -> Encrypted<Folded>` — The operand for an equality filter on the folded column; case does not matter
-- `fn` **read**`(folded: Option<&Encrypted<Folded>>, original: Option<&Encrypted<Original>>) -> Option<String>` — The attribute's value: the original when there is one, else the folded value (a row
+- `fn` **read**`(folded: Option<&Encrypted<Folded>>, original: Option<&Encrypted<Original>>) -> Option<String>` — The attribute's value: the original when there is one, else the folded value (a row written before…
 ## `encryption_context`
 
-- `struct` **EncryptionContext** — The properties a scope overrides. Unset properties keep the enclosing scope's value
+- `struct` **EncryptionContext** — The properties a scope overrides
 - `enum` **Mode** — How stored values are treated inside a scope
 - `fn` **current**`() -> EncryptionContext` — The context in effect (the default one outside every scope)
-- `fn` **ensure_writable**`() -> Res<()>` — `Configuration` error in protected mode: call it before writing an encrypted attribute, or
+- `fn` **ensure_writable**`() -> Res<()>` — `Configuration` error in protected mode: call it before writing an encrypted attribute, or before…
 - `fn` **protecting_encrypted_data**`(future: F) -> F::Output` — Run `future` in protected mode (Rails `protecting_encrypted_data`)
 - `fn` **protecting_encrypted_data_sync**`(f: impl Trait) -> R` — [`protecting_encrypted_data`] for synchronous code
 - `fn` **with_encryption_context**`(ctx: EncryptionContext, future: F) -> F::Output` — Run `future` with `ctx` layered over the current context
@@ -1354,9 +1357,9 @@ since they restate the trait's own API.
 ### `EncryptionContext`
 
 - `fn` **current_mode**`(self: &Self) -> Mode` — The mode in effect
-- `fn` **frozen_encryption**`(self: Self, frozen: bool) -> Self` — `frozen_encryption: true`: a record that changes an encrypted attribute is invalid
+- `fn` **frozen_encryption**`(self: Self, frozen: bool) -> Self` — `frozen_encryption: true`: a record that changes an encrypted attribute is invalid ("can't be…
 - `fn` **is_frozen**`(self: &Self) -> bool` — Whether encrypted attributes may not be modified (Rails `frozen_encryption?`)
-- `fn` **key_provider**`(self: Self, provider: impl Trait) -> Self` — Override the key provider of attributes that set none themselves and are not
+- `fn` **key_provider**`(self: Self, provider: impl Trait) -> Self` — Override the key provider of attributes that set none themselves and are not deterministic (Rails…
 - `fn` **mode**`(self: Self, mode: Mode) -> Self` — Override the encryptor (`encryptor: NullEncryptor.new` is [`Mode::Null`])
 - `fn` **new**`() -> Self` — A context that overrides nothing
 
@@ -1364,14 +1367,14 @@ since they restate the trait's own API.
 
 - `variant` **Normal** — Encrypt on write, decrypt on read
 - `variant` **Null** — Pass values through both ways (Rails `NullEncryptor`): reads see the stored ciphertext
-- `variant` **Protected** — Encrypt on write (so deterministic columns can be queried), return stored text unread,
+- `variant` **Protected** — Encrypt on write (so deterministic columns can be queried), return stored text unread, and refuse…
 ## `error`
 
 - `struct` **AssignmentError**` { attribute: String, message: String }` — An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`)
-- `struct` **AssociationUse**` { model: &str, association: &str, context: UseContext }` — One use of a deprecated association, reported to the database handle that runs
+- `struct` **AssociationUse**` { model: &str, association: &str, context: UseContext }` — One use of a deprecated association, reported to the database handle that runs the statement (or…
 - `enum` **BulkMethod** — Which bulk write a [`Deprecation`] is about (Rails' `insert_all`, `insert_all!`, `upsert_all`)
 - `struct` **DatabaseError**` { code: Option<String>, message: String, dialect: Dialect, statement: Option<Arc<str>>, connection_pool: Option<u64> }` — An error the database returned that has no dedicated variant
-- `enum` **Deprecation** — What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association
+- `enum` **Deprecation** — What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the…
 - `enum` **Dialect** — The SQL dialect an executor talks
 - `enum` **Error** — Every failure loco-orm reports
 - `enum` **ErrorKind** — Why a validation rule failed: Rails' error `type` (`errors.add(:title, :blank)`)
@@ -1383,12 +1386,12 @@ since they restate the trait's own API.
 - `enum` **Phase** — When the connection was lost (D36)
 - `type` **Result** — Result alias used across the crate
 - `enum` **TimeoutSource** — Who raised a statement timeout (D21)
-- `enum` **UseContext** — Why a deprecated association was used (Rails' `context:` of
-- `struct` **ValidationErrors** — Validation failures, one entry per column or, for a rule that is not about one
+- `enum` **UseContext** — Why a deprecated association was used (Rails' `context:` of…
+- `struct` **ValidationErrors** — Validation failures, one entry per column or, for a rule that is not about one column, per name…
 - `struct` **Violation**` { constraint: Option<String>, table: Option<String>, column: Option<String>, message: String }` — A constraint violation reported by the database
 - `struct` **Warning**` { level: String, message: String, sqlstate: String, sql: String }` — One warning a statement raised
-- `fn` **humanize**`(name: &str) -> String` — `"price_estimate"` / `"PriceEstimate"` as Rails' `humanize`: `"Price estimate"`; a trailing
-- `fn` **interpolate**`(text: &str, attribute: Option<&str>, count: Option<&str>, value: Option<&str>) -> String` — Replace `%{attribute}`, `%{count}` and `%{value}` in a message (Rails' I18n interpolation of
+- `fn` **humanize**`(name: &str) -> String` — `"price_estimate"` / `"PriceEstimate"` as Rails' `humanize`: `"Price estimate"`; a trailing `_id`…
+- `fn` **interpolate**`(text: &str, attribute: Option<&str>, count: Option<&str>, value: Option<&str>) -> String` — Replace `%{attribute}`, `%{count}` and `%{value}` in a message (Rails' I18n interpolation of the…
 
 ### `AssociationUse`
 
@@ -1402,7 +1405,7 @@ since they restate the trait's own API.
 
 ### `Deprecation`
 
-- `variant` **BulkWriteWithUnpersisted** — A bulk write through a collection whose target holds unsaved records (they are kept; Rails reset the target before)
+- `variant` **BulkWriteWithUnpersisted** — A bulk write through a collection whose target holds unsaved records (they are kept; Rails reset…
 - `fn` **message**`(self: &Self) -> String` — Rails' text
 
 ### `Dialect`
@@ -1412,73 +1415,73 @@ since they restate the trait's own API.
 
 ### `Error`
 
-- `variant` **Aborted** — A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
-- `variant` **AsyncCanceled** — A `load_async` query was started inside an executor scope that has ended
-- `variant` **AsynchronousQueryInsideTransaction** — An async aggregate (`count_async`, `sum_async`, `ids_async`, pluck, pick) was started inside an open,
+- `variant` **Aborted** — A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false, `save!` raises…
+- `variant` **AsyncCanceled** — A `load_async` query was started inside an executor scope that has ended…
+- `variant` **AsynchronousQueryInsideTransaction** — An async aggregate (`count_async`, `sum_async`, `ids_async`, pluck, pick) was started inside an…
 - `variant` **CheckViolation** — CHECK violation
-- `variant` **ConcurrentMigration** — Rails `ConcurrentMigrationError`: the migration lock could not be released, another process
+- `variant` **ConcurrentMigration** — Rails `ConcurrentMigrationError`: the migration lock could not be released, another process took it
 - `variant` **Configuration** — Bad URL, bad options, or misuse detected before a statement was sent
 - `variant` **ConnectionLost** — The connection was lost
-- `variant` **ConnectionNotDefined** — Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role asked for
+- `variant` **ConnectionNotDefined** — Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role…
 - `variant` **Database** — Any other database error
 - `variant` **Deadlock** — The database chose this statement as a deadlock victim
 - `variant` **Decode** — A stored value could not be decoded into the declared Rust type
-- `variant` **DeleteRestricted** — `dependent: :restrict_with_exception`: the record still has `relation` rows
+- `variant` **DeleteRestricted** — `dependent: :restrict_with_exception`: the record still has `relation` rows (Rails…
 - `variant` **DeprecatedAssociation** — A deprecated association was used while the mode is `Raise` (SPEC §7.8)
-- `variant` **EnvironmentMismatch** — A destructive task against a database last run in another environment than the
+- `variant` **EnvironmentMismatch** — A destructive task against a database last run in another environment than the current one (Rails…
 - `variant` **ExclusionViolation** — Exclusion constraint violation (PostgreSQL)
-- `variant` **ExclusiveConnectionTimeout** — `disconnect` or `clear_reloadable_connections` could not get every connection back in time (Rails
+- `variant` **ExclusiveConnectionTimeout** — `disconnect` or `clear_reloadable_connections` could not get every connection back in time (Rails…
 - `variant` **ForeignKeyViolation** — Foreign-key violation
-- `variant` **HasOneNotSaved** — Assigning a `has_one` target (`pirate.ship = ship`) could not save the new record
-- `variant` **InvalidMigrationTimestamp** — A migration's version is not a `YYYYMMDDHHMMSS` timestamp below tomorrow's (Rails
-- `variant` **InvalidSignature** — A signed message did not verify (Rails `ActiveSupport::MessageVerifier::InvalidSignature`,
-- `variant` **Io** — A file could not be read, written or removed (migration files, the schema dump and
+- `variant` **HasOneNotSaved** — Assigning a `has_one` target (`pirate.ship = ship`) could not save the new record (…
+- `variant` **InvalidMigrationTimestamp** — A migration's version is not a `YYYYMMDDHHMMSS` timestamp below tomorrow's (Rails…
+- `variant` **InvalidSignature** — A signed message did not verify (Rails `ActiveSupport::MessageVerifier::InvalidSignature`, D241)…
+- `variant` **Io** — A file could not be read, written or removed (migration files, the schema dump and cache): the path…
 - `variant` **Irreversible** — A migration cannot be reversed
-- `variant` **IrreversibleOrder** — `reverse_order` on a query with no order, whose model has no `implicit_order_column` and no primary
-- `variant` **IrreversibleOrderText** — `reverse_order` of a raw order text Rails cannot reverse (a function of several arguments, `NULLS FIRST`;
+- `variant` **IrreversibleOrder** — `reverse_order` on a query with no order, whose model has no `implicit_order_column` and no primary…
+- `variant` **IrreversibleOrderText** — `reverse_order` of a raw order text Rails cannot reverse (a function of several arguments…
 - `variant` **LockTimeout** — A lock could not be taken in time
 - `variant` **MigrationDirty** — A migration stopped half way
 - `variant` **MigrationLocked** — Another process holds the migration lock
-- `variant` **MissingAttribute** — A column of a [`Partial`](crate::Partial) record was read that the select did not name (Rails
-- `variant` **MultiparameterAssignment** — Multiparameter attributes that could not be assigned (Rails `ActiveRecord::MultiparameterAssignmentErrors`)
+- `variant` **MissingAttribute** — A column of a [`Partial`](crate::Partial) record was read that the select did not name (Rails…
+- `variant` **MultiparameterAssignment** — Multiparameter attributes that could not be assigned (Rails…
 - `variant` **MultipleRows** — `one()` matched more than one row
-- `variant` **NestedNotFound** — Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
+- `variant` **NestedNotFound** — Nested attributes named an id the owner does not have (Rails `RecordNotFound`: "Couldn't find Ship…
 - `variant` **NoDatabase** — The database the URL names does not exist (Rails `NoDatabaseError`; PostgreSQL `3D000`)
-- `variant` **NoEnvironmentInSchema** — The database has migrations but no stored environment
-- `variant` **NoMethod** — Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`)
-- `variant` **NotDestroyed** — Replacing a collection could not destroy a member that leaves it: its `before_destroy`
+- `variant` **NoEnvironmentInSchema** — The database has migrations but no stored environment (Rails `NoEnvironmentInSchemaError`, D229)
+- `variant` **NoMethod** — Ruby `NoMethodError` on an attribute method that is not defined (…
+- `variant` **NotDestroyed** — Replacing a collection could not destroy a member that leaves it: its `before_destroy` hook stopped…
 - `variant` **NotFound** — A row that had to exist does not
 - `variant` **NotNullViolation** — NOT NULL violation
-- `variant` **PendingMigrations** — `Migrator::check_pending` found migrations that are not applied (Rails
+- `variant` **PendingMigrations** — `Migrator::check_pending` found migrations that are not applied (Rails `PendingMigrationError`)…
 - `variant` **PoolClosed** — The pool was closed
 - `variant` **PoolTimeout** — No connection became free in time (Rails `ConnectionTimeoutError`)
-- `variant` **ProtectedEnvironment** — A destructive task against a database whose stored environment is protected
-- `variant` **ReadOnly** — A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message
-- `variant` **ReplaceNotSaved** — Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a
+- `variant` **ProtectedEnvironment** — A destructive task against a database whose stored environment is protected (Rails…
+- `variant` **ReadOnly** — A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message is…
+- `variant` **ReplaceNotSaved** — Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a failed…
 - `variant` **RolledBack** — `commit` was called after `set_rollback_only`; the work was rolled back
 - `variant` **SerializationFailure** — Serializable or repeatable-read conflict
-- `variant` **Stale** — Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`
+- `variant` **Stale** — Optimistic lock failure
 - `variant` **StatementTimeout** — The statement ran past its deadline
-- `variant` **StrictLoading** — A record marked `strict_loading` was asked to read an association it did not preload
-- `variant` **StrictValidation** — A rule declared `strict` failed (Rails `ActiveModel::StrictValidationFailed`): the first such failure, as its full
-- `variant` **Suppressed** — A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
+- `variant` **StrictLoading** — A record marked `strict_loading` was asked to read an association it did not preload (Rails…
+- `variant` **StrictValidation** — A rule declared `strict` failed (Rails `ActiveModel::StrictValidationFailed`): the first such…
+- `variant` **Suppressed** — A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'…
 - `variant` **TableNotSpecified** — A class with no table (Rails `TableNotSpecified`): `columns_hash` of an abstract class
-- `variant` **TooManyRecords** — Nested attributes named more records than the relation's `limit` allows (Rails
+- `variant` **TooManyRecords** — Nested attributes named more records than the relation's `limit` allows (Rails…
 - `variant` **TransactionAborted** — The PostgreSQL transaction is aborted; only rollback is accepted
-- `variant` **TransactionIsolation** — A transaction isolation level cannot be applied: a block already inside a
+- `variant` **TransactionIsolation** — A transaction isolation level cannot be applied: a block already inside a transaction asked for…
 - `variant` **UnfilteredWrite** — `delete_all` or `update_all` on a query with no filter, without `.all_rows()`
 - `variant` **UniqueViolation** — Unique or primary-key violation
-- `variant` **UnknownAttribute** — A string attribute name no column, alias or attribute of the model answers to (Rails
-- `variant` **UnknownMigrationVersion** — `up_to`, `down_to` or `Migrator::run` named a version that is not in the code
-- `variant` **UnknownPrimaryKey** — A reflection asked for the primary key of a model that has none (Rails
+- `variant` **UnknownAttribute** — A string attribute name no column, alias or attribute of the model answers to (Rails…
+- `variant` **UnknownMigrationVersion** — `up_to`, `down_to` or `Migrator::run` named a version that is not in the code (Rails…
+- `variant` **UnknownPrimaryKey** — A reflection asked for the primary key of a model that has none (Rails…
 - `variant` **Unsupported** — The dialect cannot do this
 - `variant` **Validation** — Validation failed before any statement was sent
 - `variant` **ValueOutOfRange** — A numeric or date value is outside the column's range
 - `variant` **ValueTooLong** — A string is longer than the column allows
 - `variant` **Warning** — The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987)
 - `fn` **aborted**`(operation: Op) -> Self` — The error a `before_*` hook returns to stop the write: Rails' `throw :abort`
-- `fn` **connection_not_defined_text**`(connection_name: &str, shard: &str, role: &str) -> String` — Rails' message of `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the shard unless it
-- `fn` **connection_pool**`(self: &Self) -> Option<u64>` — The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`),
+- `fn` **connection_not_defined_text**`(connection_name: &str, shard: &str, role: &str) -> String` — Rails' message of `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the…
+- `fn` **connection_pool**`(self: &Self) -> Option<u64>` — The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`), comparable…
 - `fn` **constraint**`(self: &Self) -> Option<&str>` — The violated constraint's name, when the database reported one
 - `fn` **in_pool**`(self: Self, pool: u64) -> Self` — Record the pool a database error came from, unless one is already named
 - `fn` **is_not_found**`(self: &Self) -> bool` — A row that had to exist does not
@@ -1486,7 +1489,7 @@ since they restate the trait's own API.
 - `fn` **is_unique_violation**`(self: &Self) -> bool` — A unique or primary-key violation
 - `fn` **label**`(self: &Self) -> &str` — A short, stable label for metrics and logs
 - `fn` **not_found**`(model: &str) -> Self` — A row that had to exist does not (`NotFound` without a key to name)
-- `fn` **not_found_where**`(model: &str, conditions: Option<String>) -> Self` — A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`,
+- `fn` **not_found_where**`(model: &str, conditions: Option<String>) -> Self` — A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`…
 - `fn` **outcome_unknown**`(self: &Self) -> bool` — True when the work may or may not have been applied
 - `fn` **read_only**`(sql: &str) -> Self` — A write refused on a read-only connection; `sql` is the statement that was not sent
 - `fn` **statement**`(self: &Self) -> Option<&str>` — The SQL of the statement a database error came from (Rails `StatementInvalid#sql`)
@@ -1507,18 +1510,18 @@ since they restate the trait's own API.
 - `variant` **Invalid** — `format` or `custom` said no
 - `variant` **LessThan** — `numericality(less_than)`: not below the bound (Rails `:less_than`)
 - `variant` **LessThanOrEqualTo** — `range(max)`: above the bound
-- `variant` **NotANumber** — `numericality`: the value is not a number; `value` is what was rejected (`None` for the
+- `variant` **NotANumber** — `numericality`: the value is not a number; `value` is what was rejected (`None` for the NULL of a…
 - `variant` **NotAnInteger** — `numericality(only_integer)`: a fraction (Rails `:not_an_integer`)
 - `variant` **Odd** — `numericality(odd)`: the number is even
 - `variant` **OtherThan** — `numericality(other_than)`: the forbidden value (Rails `:other_than`)
 - `variant` **Present** — `absence`: a value was given
 - `variant` **Required** — A required `belongs_to` whose parent is missing or unset (Rails `:required`)
-- `variant` **Restricted** — `dependent: :restrict_with_error`: the owner still has `relation` rows (`many`: a
+- `variant` **Restricted** — `dependent: :restrict_with_error`: the owner still has `relation` rows (`many`: a collection, else…
 - `variant` **Taken** — `unique`: another row has the value
 - `variant` **TooLong** — `length(max)`: longer than `count`
 - `variant` **TooShort** — `length(min)`: shorter than `count`
 - `variant` **WrongLength** — `length(is)`: not exactly `count`
-- `fn` **code**`(self: &Self) -> &str` — Rails' error type, the stable name an API puts in a 422 body: `blank`, `present`,
+- `fn` **code**`(self: &Self) -> &str` — Rails' error type, the stable name an API puts in a 422 body: `blank`, `present`, `too_short`…
 - `fn` **count**`(self: &Self) -> Option<String>` — The `%{count}` of the kind, when it has one
 - `fn` **message**`(self: &Self) -> String` — Rails' default English message for the kind
 
@@ -1573,154 +1576,157 @@ since they restate the trait's own API.
 - `variant` **Join** — A query joins its table
 - `variant` **Method** — The association's own method was called (`car.deprecated_tires`)
 - `variant` **Preload** — A query preloads records through it
-- `variant` **Through** — It is a hop of a `through` association: `association` is the `through` one,
+- `variant` **Through** — It is a hop of a `through` association: `association` is the `through` one, declared on `model`
 - `variant` **Touch** — `touch:` has a side effect through it
 
 ### `ValidationErrors`
 
-- `fn` **add**`(self: &mut Self, column: C, message: impl Trait)` — Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`
-- `fn` **add_base**`(self: &mut Self, name: impl Trait, message: impl Trait)` — Record a failure that is not about one column (an argument, or the record as
-- `fn` **add_kind**`(self: &mut Self, column: C, kind: ErrorKind)` — Record a typed failure for a column with the kind's default message
-- `fn` **add_kind_named**`(self: &mut Self, name: &str, kind: ErrorKind)` — A typed failure under a name that is not a column (a relation, `errors.add(:developer, :required)`)
-- `fn` **add_kind_with**`(self: &mut Self, column: C, kind: ErrorKind, message: &str)` — Record a typed failure for a column with a message of your own
-- `fn` **added_message**`(self: &Self, column: C, message: &str) -> bool` — Rails `errors.added?(:title, "custom text")`: a failure on `column` with exactly that
-- `fn` **append**`(self: &mut Self, other: Self)` — Move another set's failures in, after these (Rails `errors.merge!`)
-- `fn` **associated**`(self: &mut Self, _relation: R, results: I) where I: IntoIterator<Item = Result<(), ValidationErrors>>` — `validates_associated` (D221): file `is invalid` under `relation` when any of the
-- `fn` **associated_with**`(self: &mut Self, _relation: R, results: I, message: &str) where I: IntoIterator<Item = Result<(), ValidationErrors>>` — [`associated`](Self::associated) with a message of your own (`message: ".."`)
-- `fn` **attribute_names**`(self: &Self) -> Vec<&str>` — Rails `errors.attribute_names`: the attributes that have an error, each once, in the order they were first
-- `fn` **children**`(self: &mut Self, children: impl Trait)` — Check an owner's children against their relation's `validate` and `size(..)` (D221):
-- `fn` **children_in**`(self: &mut Self, children: impl Trait, context: Option<ContextName>)` — [`children`](Self::children) for an owner validated in `context` (D249)
-- `fn` **delete**`(self: &mut Self, column: C) -> Vec<String>` — Rails `errors.delete(:title)`: remove every failure on `column`; the messages that went
-- `fn` **delete_kind**`(self: &mut Self, column: C, kind: &ErrorKind) -> Vec<String>` — Rails `errors.delete(:title, :blank)`: remove the failures on `column` of `kind`
-- `fn` **details**`(self: &Self) -> impl Trait` — Every failure: name, kind, message (Rails `errors.details` with the messages)
-- `fn` **details_flagged**`(self: &Self) -> impl Trait` — Every failure with whether its message was written by the rule or caller (not the
-- `fn` **details_valued**`(self: &Self) -> impl Trait` — [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
-- `fn` **full_messages**`(self: &Self) -> Vec<String>` — Rails' `errors.full_messages`: the column humanized, then the message
-- `fn` **full_messages_for**`(self: &Self, column: C) -> Vec<String>` — Rails `errors.full_messages_for(:title)`: the full messages of one column
-- `fn` **has_kind**`(self: &Self, column: C, kind: &ErrorKind) -> bool` — Whether `column` has a failure of this kind (Rails `errors.added?(:col, :kind)`)
-- `fn` **import**`(self: &mut Self, other: &Self, index: usize, column: Option<&str>) -> bool` — Rails `errors.import(error, attribute: :other)`: copy the failure `index` of `other` onto
-- `fn` **is_empty**`(self: &Self) -> bool` — True when nothing failed
-- `fn` **iter**`(self: &Self) -> impl Trait` — `(name, message)` pairs in the order they were recorded
-- `fn` **kinds_on**`(self: &Self, column: C) -> impl Trait` — The kinds recorded for a column: `errors.kinds_on(Topic::title)`
-- `fn` **kinds_on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait` — The kinds filed under `relation.column`
-- `fn` **kinds_on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait` — The kinds filed under `relation[index].column`
-- `fn` **kinds_on_relation**`(self: &Self, _relation: R) -> impl Trait` — The kinds filed under a relation of the graph (`too_short` / `too_long` of `size(..)`,
-- `fn` **len**`(self: &Self) -> usize` — How many failures are recorded (Rails `errors.count`)
-- `fn` **mark_last_explicit**`(self: &mut Self)` — The entry just filed carries a message the rule or caller wrote
-- `fn` **merge**`(self: &mut Self, other: &Self)` — Rails `errors.merge!(other)`: import every failure of `other`
-- `fn` **nested**`(self: &Self, _relation: R, owner: &R::Source) -> impl Trait` — The failures of the relation's children seen from the owner (Rails
-- `fn` **new**`() -> Self` — An empty set
-- `fn` **of_kind**`(self: &Self, column: C, code: &str) -> bool` — Rails `errors.of_kind?(:title, :too_long)`: a failure of that type on `column`, whatever
-- `fn` **on**`(self: &Self, column: C) -> Messages` — The messages recorded for a column: `errors.on(Review::rating)`. The result reads as a
-- `fn` **on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait` — The messages filed under `relation.column` (Rails `errors["ship.name"]`)
-- `fn` **on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait` — The messages filed under `relation[index].column` (Rails with `index_errors`)
-- `fn` **on_relation**`(self: &Self, _relation: R) -> impl Trait` — The messages filed under a relation of the graph (Rails `errors["account"]`: `is
-- `fn` **push_entry**`(self: &mut Self, name: String, kind: ErrorKind, message: String)` — File a failure as is
-- `fn` **record_invalid_message**`(self: &Self) -> String` — Rails' `RecordInvalid#message`: `Validation failed: ` and the full messages, joined by `, `
-- `fn` **size_of**`(self: &mut Self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>)` — `validates_size_of :items, within: 1..2` (D221): the association holds `len` records;
-- `fn` **strict_failure**`(self: &Self) -> Option<String>` — The full message of the first failure a `strict` rule filed: what Rails raises as
-- `fn` **with_last_value**`(self: &mut Self, value: Value)` — Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`;
+- **associated**`(self: &mut Self, _relation: R, results: I)`
+- **children**`(self: &mut Self, children: impl Trait)`
+- **details**`(self: &Self) -> impl Trait`
+- **on**`(self: &Self, column: C) -> Messages`
+- **strict_failure**`(self: &Self) -> Option<String>`
+
+#### `impl`
+
+- **add**`(self: &mut Self, column: C, message: impl Trait)`
+- **add_base**`(self: &mut Self, name: impl Trait, message: impl Trait)`
+- **add_kind**`(self: &mut Self, column: C, kind: ErrorKind)`
+- **add_kind_named**`(self: &mut Self, name: &str, kind: ErrorKind)`
+- **add_kind_with**`(self: &mut Self, column: C, kind: ErrorKind, message: &str)`
+- **added_message**`(self: &Self, column: C, message: &str) -> bool`
+- **append**`(self: &mut Self, other: Self)`
+- **associated_with**`(self: &mut Self, _relation: R, results: I, message: &str)`
+- **attribute_names**`(self: &Self) -> Vec<&str>`
+- **children_in**`(self: &mut Self, children: impl Trait, context: Option<ContextName>)`
+- **delete**`(self: &mut Self, column: C) -> Vec<String>`
+- **delete_kind**`(self: &mut Self, column: C, kind: &ErrorKind) -> Vec<String>`
+- **details_flagged**`(self: &Self) -> impl Trait`
+- **details_valued**`(self: &Self) -> impl Trait`
+- **full_messages**`(self: &Self) -> Vec<String>`
+- **full_messages_for**`(self: &Self, column: C) -> Vec<String>`
+- **has_kind**`(self: &Self, column: C, kind: &ErrorKind) -> bool`
+- **import**`(self: &mut Self, other: &Self, index: usize, column: Option<&str>) -> bool`
+- **is_empty**`(self: &Self) -> bool`
+- **iter**`(self: &Self) -> impl Trait`
+- **kinds_on**`(self: &Self, column: C) -> impl Trait`
+- **kinds_on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
+- **kinds_on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
+- **kinds_on_relation**`(self: &Self, _relation: R) -> impl Trait`
+- **len**`(self: &Self) -> usize`
+- **mark_last_explicit**`(self: &mut Self)`
+- **merge**`(self: &mut Self, other: &Self)`
+- **nested**`(self: &Self, _relation: R, owner: &R::Source) -> impl Trait`
+- **new**`() -> Self`
+- **of_kind**`(self: &Self, column: C, code: &str) -> bool`
+- **on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
+- **on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
+- **on_relation**`(self: &Self, _relation: R) -> impl Trait`
+- **push_entry**`(self: &mut Self, name: String, kind: ErrorKind, message: String)`
+- **record_invalid_message**`(self: &Self) -> String`
+- **size_of**`(self: &mut Self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>)`
+- **with_last_value**`(self: &mut Self, value: Value)`
 
 ### `Warning`
 
-- `field` **sqlstate** — The class-level SQLSTATE: `01000` for a `WARNING`, `00000` for a `NOTICE`. sqlx 0.9.1
+- `field` **sqlstate** — The class-level SQLSTATE: `01000` for a `WARNING`, `00000` for a `NOTICE`
 ## `exec`
 
-- `trait` **AsDbError** — The error type of a [`Db::transaction_with`](crate::Db::transaction_with) block can say
-- `trait` **AsyncDestroyer** — Where a `destroy_async` job goes (Rails' Active Job queue adapter). `enqueue` is called after the owner's
-- `struct` **Base** — A family of models that share one `connects_to` (a Rails abstract class such as
-- `struct` **CacheGroup** — The caches whose writes empty each other: every cache over one pool is in the pool's group, and
+- `trait` **AsDbError** — The error type of a [`Db::transaction_with`](crate::Db::transaction_with) block can say whether it…
+- `trait` **AsyncDestroyer** — Where a `destroy_async` job goes (Rails' Active Job queue adapter)
+- `struct` **Base** — A family of models that share one `connects_to` (a Rails abstract class such as `PrimaryBase`)
+- `struct` **CacheGroup** — The caches whose writes empty each other: every cache over one pool is in the pool's group, and…
 - `struct` **CacheHit** — A read answered from the cache, as [`Cached::on_hit`] reports it
-- `struct` **CacheStats**` { hits: u64, misses: u64, clears: u64, size: usize }` — Counters of one cache, shared by every view of it. Read with [`Cached::stats`]
-- `struct` **Cached** — An executor with a query cache over it. See the [module](self) for the rules
-- `struct` **CachedColumn**` { name: String, sql_type: String, null: bool, default: Option<String>, primary_key: bool }` — One column of `schema_cache.columns_hash`, as [`Db::columns_hash`](crate::exec::Db::columns_hash)
-- `enum` **CallbackPhase** — Which transaction event a [`DynamicCallbacks`] entry runs after
+- `struct` **CacheStats**` { hits: u64, misses: u64, clears: u64, size: usize }` — Counters of one cache, shared by every view of it
+- `struct` **Cached** — An executor with a query cache over it
+- `struct` **CachedColumn**` { name: String, sql_type: String, null: bool, default: Option<String>, primary_key: bool }` — One column of `schema_cache.columns_hash`, as [`Db::columns_hash`](crate::exec::Db::columns_hash)…
+- `enum` **CallbackPhase** — Which transaction event a `DynamicCallbacks` entry runs after
 - `trait` **Clock** — Source of the timestamps Loco writes (`created_at`, `updated_at`)
-- `struct` **ConnectEvent**` { config: Dialect, connection_name: &str, role: &str, shard: ShardKey }` — What a connect subscriber sees (Rails' `!connection.active_record` payload: `config`, `connection_name`, `role`, `shard`)
+- `struct` **ConnectEvent**` { config: Dialect, connection_name: &str, role: &str, shard: ShardKey }` — What a connect subscriber sees (Rails' `!connection.active_record` payload: `config`…
 - `struct` **ConnectOptions** — How to open a database
-- `struct` **Connection** — One dedicated connection. Statements issued concurrently are serialised
-- `struct` **CreateOptions**` { encoding: Option<String>, collation: Option<String>, ctype: Option<String>, template: Option<String>, locale_provider: Option<String>, locale: Option<String>, owner: Option<String> }` — Typed options of `CREATE DATABASE` (Rails `create_database(name, encoding:, collation:,
-- `const` **DEFAULT_CAPACITY** — How many distinct statements a cache keeps before it drops the least recently used
-- `struct` **DatabaseSelector** — Rails `ActiveRecord::Middleware::DatabaseSelector` with its `Resolver::Session`, as a value: reads
+- `struct` **Connection** — One dedicated connection
+- `struct` **CreateOptions**` { encoding: Option<String>, collation: Option<String>, ctype: Option<String>, template: Option<String>, locale_provider: Option<String>, locale: Option<String>, owner: Option<String> }` — Typed options of `CREATE DATABASE` (Rails…
+- `const` **DEFAULT_CAPACITY** — How many distinct statements a cache keeps before it drops the least recently used (Rails'…
+- `struct` **DatabaseSelector** — Rails `ActiveRecord::Middleware::DatabaseSelector` with its `Resolver::Session`, as a value: reads…
 - `struct` **Db** — A cloneable handle to a connection pool
 - `enum` **DefaultTimezone** — How `timestamp` values are spelled in the database (Rails `ActiveRecord.default_timezone`)
-- `struct` **DeprecatedAssociations**` { mode: DeprecationMode, backtrace: bool }` — `deprecated_associations_options`: the mode, and whether a report carries the call
-- `enum` **DeprecationMode** — What happens when a `deprecated` association is used (Rails
-- `struct` **DestroyJob** — The children of one destroyed owner, still to be destroyed. Run it later with [`DestroyJob::run`], on
-- `struct` **DynamicCallbacks** — Rails' mutable callback chains (`set_callback`, `skip_callback`) for the commit and rollback events, per
-- `trait` **Executor** — Something statements can be run on. Sealed
+- `struct` **DeprecatedAssociations**` { mode: DeprecationMode, backtrace: bool }` — `deprecated_associations_options`: the mode, and whether a report carries the call site…
+- `enum` **DeprecationMode** — What happens when a `deprecated` association is used (Rails…
+- `struct` **DestroyJob** — The children of one destroyed owner, still to be destroyed
+- `struct` **DynamicCallbacks** — Rails' mutable callback chains (`set_callback`, `skip_callback`) for the commit and rollback…
+- `trait` **Executor** — Something statements can be run on
 - `enum` **Expiry** — How long a token lives: Rails' `expires_in:` (from the executor's clock) or `expires_at:`
 - `struct` **ExplainBind**` { name: String, value: Value }` — One bound value of an explained statement with its name (Rails' `[["name", "honda"]]`)
-- `struct` **ExplainOptions** — The options of Rails' `relation.explain(:analyze, :buffers)` (PostgreSQL 7.1+): each one is a
-- `struct` **ExplainPayload**` { name: Option<&str>, sql: &str, binds: &[Value], failed: bool }` — A statement as the explain subscriber sees it (Rails' `sql.active_record`
-- `struct` **ExplainRegistry** — The statements collected since [`ExplainRegistry::start`], each with its binds
+- `struct` **ExplainOptions** — The options of Rails' `relation.explain(:analyze, :buffers)` (PostgreSQL 7.1+): each one is a word…
+- `struct` **ExplainPayload**` { name: Option<&str>, sql: &str, binds: &[Value], failed: bool }` — A statement as the explain subscriber sees it (Rails' `sql.active_record` payload)
+- `struct` **ExplainRegistry** — The statements collected since `ExplainRegistry::start`, each with its binds
 - `struct` **FixedClock** — A clock that always reports the same instant; for tests and replays
 - `struct` **Hooks**` { caches: CacheGroup, dynamic: DynamicCallbacks }` — The hooks of one `Db`, shared by every executor it hands out
 - `const` **IGNORED_NAMES** — Names whose statements are never collected
-- `trait` **InTransaction** — An executor inside a transaction: several statements are one atomic unit. Sealed
-- `struct` **InstantiationEvent** — A result set turned into records (Rails `instantiation.active_record`, D235): the model
-- `enum` **Isolation** — A transaction isolation level (Rails `isolation: :read_committed`, ..). A closed set: a
+- `trait` **InTransaction** — An executor inside a transaction: several statements are one atomic unit
+- `struct` **InstantiationEvent** — A result set turned into records (Rails `instantiation.active_record`, D235): the model and how…
+- `enum` **Isolation** — A transaction isolation level (Rails `isolation: :read_committed`, ..)
 - `const` **LOG_TARGET** — The tracing target of the SQL log; enable it with `loco_orm::sql=debug`
 - `const` **MASK** — What a filtered value shows as (Rails `[FILTERED]`)
 - `struct` **MessageVerifier** — Rails' `ActiveSupport::MessageVerifier`: signs a JSON message and checks it again
-- `struct` **MessageVerifiers** — The verifiers a pool signs with (Rails' `ActiveRecord.message_verifiers`, which holds one
-- `struct` **NoTouch** — `Model.no_touching { .. }` as a value (D219): `touch`, `touch_later` and the touches a
+- `struct` **MessageVerifiers** — The verifiers a pool signs with (Rails' `ActiveRecord.message_verifiers`, which holds one verifier…
+- `struct` **NoTouch** — `Model.no_touching { .. }` as a value (D219): `touch`, `touch_later` and the touches a…
 - `struct` **On** — A swap aimed at some bases of a [`Scope`]
-- `enum` **Operation** — The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`,
+- `enum` **Operation** — The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`, `Update`…
 - `struct` **Pending** — A statement in flight
 - `struct` **PoolStatus**` { size: u32, idle: usize, waiting: usize }` — Pool counters
-- `struct` **PreventWrites** — `ActiveRecord::Base.while_preventing_writes { .. }` as a value: every statement that
-- `trait` **Primary** — An executor that reaches the primary database and may write through the typed
-- `trait` **Purpose** — A signing purpose, declared as a type with [`purpose!`](crate::purpose): a purpose is never a
-- `enum` **QueryCacheSetting** — The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache
-- `struct` **RawConnection** — What `raw_connection` answers: the connection an executor runs on, as a handle that runs
+- `struct` **PreventWrites** — `ActiveRecord::Base.while_preventing_writes { .. }` as a value: every statement that changes data…
+- `trait` **Primary** — An executor that reaches the primary database and may write through the typed API (D54)
+- `trait` **Purpose** — A signing purpose, declared as a type with [`purpose!`](crate::purpose): a purpose is never a stray…
+- `enum` **QueryCacheSetting** — The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache off…
+- `struct` **RawConnection** — What `raw_connection` answers: the connection an executor runs on, as a handle that runs a…
 - `struct` **Registry** — The databases of an application, by base and shard
-- `struct` **Replica** — A read-only executor (SPEC §7.6). It is not `Primary`, so a typed write on it does
-- `struct` **Resolver** — Rails `DatabaseSelector::Resolver` over a [`SelectorContext`]: `read` and `write` give the [`Scope`] the request runs
-- `struct` **Retry** — How often and how patiently [`Db::transaction_with`](crate::Db::transaction_with) runs a
+- `struct` **Replica** — A read-only executor (SPEC §7.6)
+- `struct` **Resolver** — Rails `DatabaseSelector::Resolver` over a [`SelectorContext`]: `read` and `write` give the…
+- `struct` **Retry** — How often and how patiently [`Db::transaction_with`](crate::Db::transaction_with) runs a block…
 - `enum` **Role** — A database role (Rails `connected_to(role:)`)
-- `struct` **RoleConfig**` { name: String, database: Option<String> }` — What a role of a registered database was opened from (Rails `pool.db_config`): its configuration's name and database
-- `struct` **RoleDb** — An executor bound to a [`Role`]; see [`Db::connected_to`]. It is not `Primary`, so a
-- `struct` **Routed** — The executor a [`Registry`] resolved for one base: the writing pool, or the replica pool
-- `struct` **Savepoint** — An open savepoint inside a transaction. Savepoints nest to any depth
-- `struct` **Scope** — An immutable stack of role, shard and `preventing_writes` swaps. Each method returns a new
+- `struct` **RoleConfig**` { name: String, database: Option<String> }` — What a role of a registered database was opened from (Rails `pool.db_config`): its configuration's…
+- `struct` **RoleDb** — An executor bound to a [`Role`]; see [`Db::connected_to`]
+- `struct` **Routed** — The executor a [`Registry`] resolved for one base: the writing pool, or the replica pool when the…
+- `struct` **Savepoint** — An open savepoint inside a transaction
+- `struct` **Scope** — An immutable stack of role, shard and `preventing_writes` swaps
 - `trait` **Sealed**
-- `trait` **SelectorContext** — What the selector reads and writes of a request's session (Rails `DatabaseSelector::Resolver::Session`, or a subclass of
+- `trait` **SelectorContext** — What the selector reads and writes of a request's session (Rails…
 - `struct` **Session** — Rails' `Session`: the last write in a store as milliseconds since the epoch (`session[:last_write]`)
 - `trait` **SessionStore** — The key-value store a [`Session`] keeps `last_write` in (Rails `session[:last_write]`)
 - `enum` **SessionValue** — The value of a PostgreSQL session variable (see [`ConnectOptions::session_variable`])
 - `struct` **ShardKey** — A shard name (Rails `shard: :shard_one`)
-- `struct` **ShardSelector** — Rails `ActiveRecord::Middleware::ShardSelector`: the [`Scope`] a request runs under. The resolver names the
-- `trait` **SignedFamily** — What a verifier registry needs to know about a model: its name, whether it is a base model, and
-- `struct` **Signing** — The options of one `signed_id` / `find_signed` call (Rails' `purpose:`, `expires_in:`,
-- `struct` **SqlLogEntry**` { duration_ms: f64, sql: &str, name: Option<&str>, cached: bool, async_lock_wait_ms: Option<f64>, binds: &str }` — One statement as Rails' `LogSubscriber#sql` receives it (`Event.new(duration, sql:, name:, async:,
-- `struct` **StatementEvent** — One statement the ORM sent, reported to the hooks of [`Db::on_statement`]
-- `enum` **StrictLoadingAction** — What a lazy association read on a strict-loading row does (Rails
-- `struct` **StrictLoadingEvent** — A lazy association read on a strict-loading row that ran because the action is `Log`
-- `struct` **Suppressed** — `Model.suppress { .. }` as a value (D219): a `create` or `update` of the named tables
+- `struct` **ShardSelector** — Rails `ActiveRecord::Middleware::ShardSelector`: the [`Scope`] a request runs under
+- `trait` **SignedFamily** — What a verifier registry needs to know about a model: its name, whether it is a base model, and the…
+- `struct` **Signing** — The options of one `signed_id` / `find_signed` call (Rails' `purpose:`, `expires_in:`…
+- `struct` **SqlLogEntry**` { duration_ms: f64, sql: &str, name: Option<&str>, cached: bool, async_lock_wait_ms: Option<f64>, binds: &str }` — One statement as Rails' `LogSubscriber#sql` receives it (…
+- `struct` **StatementEvent** — One statement the ORM sent, reported to the hooks of [`Db::on_statement`] after it finished
+- `enum` **StrictLoadingAction** — What a lazy association read on a strict-loading row does (Rails…
+- `struct` **StrictLoadingEvent** — A lazy association read on a strict-loading row that ran because the action is `Log` (Rails…
+- `struct` **Suppressed** — `Model.suppress { .. }` as a value (D219): a `create` or `update` of the named tables through this…
 - `struct` **SystemClock** — The wall clock
-- `trait` **Transact** — An executor that can run a transaction block (SPEC §7.2). On a `Db` the block is a
-- `struct` **Transaction** — An open transaction. Used through `&Transaction`; statements issued concurrently
-- `enum` **TransactionEvent** — A typed transaction event (SPEC §7.8), delivered to the hooks of
-- `struct` **TransactionHandle** — A cheap, cloneable view of one transaction's [`TransactionState`] that outlives the
+- `trait` **Transact** — An executor that can run a transaction block (SPEC §7.2)
+- `struct` **Transaction** — An open transaction
+- `enum` **TransactionEvent** — A typed transaction event (SPEC §7.8), delivered to the hooks of `Db::on_transaction`
+- `struct` **TransactionHandle** — A cheap, cloneable view of one transaction's [`TransactionState`] that outlives the transaction…
 - `enum` **TransactionKind** — Whether a transaction event is a real transaction or a savepoint
 - `enum` **TransactionOutcome** — How a transaction ended (Rails' `transaction.active_record` `:outcome`)
 - `enum` **TransactionState** — Where a transaction is in its life (Rails `TransactionState`)
-- `struct` **TxOptions** — What a transaction starts with. `TxOptions::new()` is a plain transaction
-- `fn` **after_all_commit**`(blocks: &[&dyn QueuesCommit], f: F)` — Run `f` once every one of `blocks` has committed (Rails `ActiveRecord.after_all_transactions_commit`,
-- `fn` **benchmark**`(message: &str, level: Level, body: impl Trait) -> T` — `ActiveRecord::Base.benchmark(message, level:) { .. }`: run `body`, then write
+- `struct` **TxOptions** — What a transaction starts with
+- `fn` **after_all_commit**`(blocks: &[&dyn QueuesCommit], f: F)` — Run `f` once every one of `blocks` has committed (Rails…
+- `fn` **benchmark**`(message: &str, level: Level, body: impl Trait) -> T` — `ActiveRecord::Base.benchmark(message, level:) { .. }`: run `body`, then write `message (12.3ms)`…
 - `fn` **disable_prepared_statements**`() -> bool` — The `disable_prepared_statements` setting
-- `fn` **exec_explain**`(dialect: Dialect, queries: &[(String, Vec<ExplainBind>)], plan: impl Trait) -> String` — `exec_explain(queries)` (Rails `ActiveRecord::Explain`): one `EXPLAIN for: <sql> [binds]`
+- `fn` **exec_explain**`(dialect: Dialect, queries: &[(String, Vec<ExplainBind>)], plan: impl Trait) -> String` — `exec_explain(queries)` (Rails `ActiveRecord::Explain`): one `EXPLAIN for: <sql> [binds]`…
 - `fn` **exec_explain_with**`(dialect: Dialect, queries: &[(String, Vec<ExplainBind>)], options: &ExplainOptions, plan: impl Trait) -> String` — [`exec_explain`] with options (`relation.explain(:analyze)`): the header names them
 - `fn` **explainable**`(sql: &str) -> bool` — `\A\s*(/\*.*\*/)?\s*(with|select|update|delete|insert)\b`, case-insensitive
-- `fn` **format_sql_log**`(entry: &SqlLogEntry, colorize: bool) -> String` — Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with
-- `fn` **is_read_statement**`(sql: &str) -> bool` — Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`,
-- `fn` **pretty_plan**`(header: &str, lines: &[String]) -> String` — PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash
-- `fn` **redact_url**`(url: &str) -> String` — The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
-- `fn` **set_disable_prepared_statements**`(on: bool)` — Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared
-- `fn` **set_strict_strings_by_default**`(on: bool)` — The process-wide default for [`ConnectOptions::strict_strings`] (Rails
-- `fn` **set_verbose_query_logs**`(value: bool)` — `ActiveRecord.verbose_query_logs = value`: follow each statement's line with the caller's
-- `fn` **sql_log_lines**`(entry: &SqlLogEntry, colorize: bool, source: Option<&str>) -> Vec<String>` — The lines Rails writes for a statement: the line itself, and, when verbose query logs are on,
+- `fn` **format_sql_log**`(entry: &SqlLogEntry, colorize: bool) -> String` — Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with `ASYNC` and…
+- `fn` **is_read_statement**`(sql: &str) -> bool` — Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`, `EXPLAIN`…
+- `fn` **pretty_plan**`(header: &str, lines: &[String]) -> String` — PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash rule…
+- `fn` **redact_url**`(url: &str) -> String` — The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not…
+- `fn` **set_disable_prepared_statements**`(on: bool)` — Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends…
+- `fn` **set_strict_strings_by_default**`(on: bool)` — The process-wide default for [`ConnectOptions::strict_strings`] (Rails…
+- `fn` **set_verbose_query_logs**`(value: bool)` — `ActiveRecord.verbose_query_logs = value`: follow each statement's line with the caller's source…
+- `fn` **sql_log_lines**`(entry: &SqlLogEntry, colorize: bool, source: Option<&str>) -> Vec<String>` — The lines Rails writes for a statement: the line itself, and, when verbose query logs are on, the…
 - `fn` **sql_log_lines_here**`(entry: &SqlLogEntry, colorize: bool) -> Vec<String>` — [`sql_log_lines`] with the source of the caller of this function
 - `fn` **strict_strings_by_default**`() -> bool` — The current process-wide `strict_strings` default
 - `fn` **verbose_query_logs**`() -> bool` — `ActiveRecord.verbose_query_logs`
@@ -1731,7 +1737,7 @@ since they restate the trait's own API.
 
 ### `AsyncDestroyer`
 
-- `fn` **enqueue**`(self: &Self, job: DestroyJob) -> Result<()>` — Take the job. An error is returned to the caller of the owner's delete, after the commit
+- `fn` **enqueue**`(self: &Self, job: DestroyJob) -> Result<()>` — Take the job
 
 ### `Base`
 
@@ -1751,12 +1757,12 @@ since they restate the trait's own API.
 
 ### `Cached`
 
-- `fn` **cached**`(self: &Self, f: F) -> T where F: AsyncFnOnce` — Run `f` with reads cached again, over the same cache. Rails' nested `cache { .. }`;
+- `fn` **cached**`(self: &Self, f: F) -> T` — Run `f` with reads cached again, over the same cache
 - `fn` **clear**`(self: &Self)` — Forget everything cached
 - `fn` **in_group**`(self: Self, group: &CacheGroup) -> Self` — Put this cache in `group` as well: a write through any member empties all of them
-- `fn` **on_hit**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` for every read this cache answers without sending it, from every view
+- `fn` **on_hit**`(self: &Self, hook: F)` — Call `hook` for every read this cache answers without sending it, from every view of the cache…
 - `fn` **stats**`(self: &Self) -> CacheStats` — The counters, as they stand now
-- `fn` **uncached**`(self: &Self, f: F) -> T where F: AsyncFnOnce` — Run `f` with caching off: its reads go to the database and are not remembered
+- `fn` **uncached**`(self: &Self, f: F) -> T` — Run `f` with caching off: its reads go to the database and are not remembered
 
 ### `Cached<Db>`
 
@@ -1765,23 +1771,23 @@ since they restate the trait's own API.
 
 ### `Cached<E>`
 
-- `fn` **cached**`(self: &Self, f: F) -> T where F: AsyncFnOnce` — Run `f` with reads cached again, over the same cache. Rails' nested `cache { .. }`;
+- `fn` **cached**`(self: &Self, f: F) -> T` — Run `f` with reads cached again, over the same cache
 - `fn` **clear**`(self: &Self)` — Forget everything cached
-- `fn` **finish**`(self: Self) -> CacheStats` — End the scope: forget everything cached (Rails clears the cache when a `cache` block
+- `fn` **finish**`(self: Self) -> CacheStats` — End the scope: forget everything cached (Rails clears the cache when a `cache` block ends) and…
 - `fn` **in_group**`(self: Self, group: &CacheGroup) -> Self` — Put this cache in `group` as well: a write through any member empties all of them
-- `fn` **inner**`(self: &Self) -> &E` — The wrapped executor. Statements sent on it directly bypass the cache and do
+- `fn` **inner**`(self: &Self) -> &E` — The wrapped executor
 - `fn` **is_empty**`(self: &Self) -> bool` — True when nothing is held
-- `fn` **is_enabled**`(self: &Self) -> bool` — Whether reads through this view are cached (inside [`uncached`](Self::uncached)
+- `fn` **is_enabled**`(self: &Self) -> bool` — Whether reads through this view are cached (inside [`uncached`](Self::uncached) they are not)
 - `fn` **len**`(self: &Self) -> usize` — Number of statements held (Rails' `query_cache.size`)
 - `fn` **max_size**`(self: &Self) -> Option<usize>` — The most statements the cache keeps (Rails' `query_cache.@max_size`); `None` is no limit
 - `fn` **new**`(inner: &E) -> Self` — A fresh, empty cache over `inner`, holding up to [`DEFAULT_CAPACITY`] statements
-- `fn` **on_hit**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` for every read this cache answers without sending it, from every view
-- `fn` **shares_cache_with**`(self: &Self, other: &Cached<F>) -> bool` — Whether both handles are views of one cache (Rails `assert_same` of two `query_cache`
+- `fn` **on_hit**`(self: &Self, hook: F)` — Call `hook` for every read this cache answers without sending it, from every view of the cache…
+- `fn` **shares_cache_with**`(self: &Self, other: &Cached<F>) -> bool` — Whether both handles are views of one cache (Rails `assert_same` of two `query_cache` stores)…
 - `fn` **stats**`(self: &Self) -> CacheStats` — The counters, as they stand now
-- `fn` **uncached**`(self: &Self, f: F) -> T where F: AsyncFnOnce` — Run `f` with caching off: its reads go to the database and are not remembered
-- `fn` **uncached_clean**`(self: &Self, f: F) -> T where F: AsyncFnOnce` — [`uncached`](Self::uncached) whose writes leave the cache alone (Rails'
-- `fn` **with_capacity**`(inner: &E, capacity: usize) -> Self` — A fresh cache that keeps at most `capacity` statements, dropping the least
-- `fn` **with_setting**`(inner: &E, setting: QueryCacheSetting) -> Self` — A fresh cache for a pool configured with `setting`: [`QueryCacheSetting::Disabled`] gives a
+- `fn` **uncached**`(self: &Self, f: F) -> T` — Run `f` with caching off: its reads go to the database and are not remembered
+- `fn` **uncached_clean**`(self: &Self, f: F) -> T` — [`uncached`](Self::uncached) whose writes leave the cache alone (Rails'…
+- `fn` **with_capacity**`(inner: &E, capacity: usize) -> Self` — A fresh cache that keeps at most `capacity` statements, dropping the least recently used one beyond…
+- `fn` **with_setting**`(inner: &E, setting: QueryCacheSetting) -> Self` — A fresh cache for a pool configured with `setting`: [`QueryCacheSetting::Disabled`] gives a handle…
 
 ### `CallbackPhase`
 
@@ -1794,86 +1800,92 @@ since they restate the trait's own API.
 
 ### `ConnectOptions`
 
-- `fn` **acquire_timeout**`(self: Self, d: Duration) -> Self` — How long to wait for a free connection before `Error::PoolTimeout`
-- `fn` **advisory_locks**`(self: Self, on: bool) -> Self` — Rails `advisory_locks: false`: the migration runner does not take the PostgreSQL advisory lock that keeps two
-- `fn` **async_destroyer**`(self: Self, destroyer: Arc<dyn AsyncDestroyer>) -> Self` — Where `dependent: :destroy_async` jobs go once the owner's transaction commits (Rails' Active
-- `fn` **client_timeout**`(self: Self, d: Duration) -> Self` — PostgreSQL: end any statement round-trip that takes longer than `d` with
-- `fn` **clock**`(self: Self, clock: impl Trait) -> Self` — Replace the clock
-- `fn` **configure_connection**`(self: Self, hook: F) -> Self where F: Fn + Send + Sync, Fut: Future<Output = Result<()>> + Send` — Rails `configure_connection`: `hook` runs on every new connection once it is open, after the session settings
-- `fn` **copy_threshold**`(self: Self, rows: Option<usize>) -> Self` — PostgreSQL: send a plain multi-row `INSERT` (`insert_many(..).run`, no `RETURNING`,
-- `fn` **database_exists**`(self: &Self) -> Result<bool>` — Whether the database file exists: `true` for an in-memory SQLite database (it exists
-- `fn` **default_isolation**`(self: Self, level: Isolation) -> Self` — The isolation level of every transaction this pool begins without naming one (Rails
-- `fn` **default_timezone**`(self: Self, zone: DefaultTimezone) -> Self` — Rails `ActiveRecord.default_timezone`: [`DefaultTimezone::Local`] writes and reads `timestamp`
-- `fn` **foreign_keys**`(self: Self, on: bool) -> Self` — Rails `foreign_keys: false` in the connection configuration: `add_foreign_key` creates nothing on this
-- `fn` **idle_timeout**`(self: Self, d: Option<Duration>) -> Self` — Close connections idle for longer than this
-- `fn` **journal_mode**`(self: Self, mode: JournalMode) -> Self` — SQLite `journal_mode`. File databases default to WAL (Rails 8); in-memory databases
-- `fn` **keepalive_interval**`(self: Self, every: Option<Duration>) -> Self` — Ping every idle connection each `every` and close the dead ones, on a task that ends
-- `fn` **lazily_load_schema_cache**`(self: Self, on: bool) -> Self` — Rails `ActiveRecord.lazily_load_schema_cache`: load the schema cache file when a connection is made (verified),
-- `fn` **lazy_pool**`(self: Self, on: bool) -> Self` — Build the pool as Rails does: no connection is kept open after the first check and the pool
-- `fn` **lock_timeout**`(self: Self, d: Option<Duration>) -> Self` — How long a statement waits for a lock: SQLite `busy_timeout`, PostgreSQL
-- `fn` **max_age_jitter**`(self: Self, fraction: f64) -> Self` — Shorten `max_lifetime` by a random share of up to `fraction` (clamped to `0..=1`),
-- `fn` **max_connections**`(self: Self, n: u32) -> Self` — Largest number of pooled connections
-- `fn` **max_lifetime**`(self: Self, d: Option<Duration>) -> Self` — Retire connections older than this
-- `fn` **message_verifiers**`(self: Self, verifiers: MessageVerifiers) -> Self` — The verifiers `signed_id` and `generate_token_for` sign with (D241). The secret is
-- `fn` **min_connections**`(self: Self, n: u32) -> Self` — Connections kept open while idle
-- `fn` **new**`(url: impl Trait) -> Self` — Options for a URL (`sqlite:…` or `postgres://…`), with the defaults of §7.1
-- `fn` **on_statement**`(self: Self, hook: F) -> Self where F: Fn + Send + Sync` — Call `hook` after every statement the pool runs, from the first one; the same
-- `fn` **pool_identity**`(self: Self, env_name: &str, role: &str, shard: &str) -> Self` — Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them
-- `fn` **pragma**`(self: Self, name: impl Trait, value: impl Trait) -> Self` — An extra SQLite pragma, run on every new connection after the defaults
-- `fn` **preconnect**`(self: Self, on: bool) -> Self` — Open `min_connections` while connecting, so the first checkouts find them ready
-- `fn` **prepared_statements**`(self: Self, on: bool) -> Self` — Rails `prepared_statements: false` (`true`, the default, keeps the cache): `false` is
-- `fn` **query_cache**`(self: Self, setting: QueryCacheSetting) -> Self` — The pool's `query_cache:` setting (Rails `database.yml`): [`Db::query_cache`] opens a cache
-- `fn` **query_logs**`(self: Self, logs: QueryLogs) -> Self` — Write query-log comments from the first statement (see [`Db::set_query_logs`])
-- `fn` **read_only**`(self: Self, on: bool) -> Self` — Open the SQLite database read only (Rails `readonly: true`): every write fails in the
-- `fn` **reaping_frequency**`(self: Self, every: Option<Duration>) -> Self` — Rails `reaping_frequency`: how often the pool's reaper runs; `None` is no reaper (`reaping_frequency: nil`)
-- `fn` **replica_max_connections**`(self: Self, n: u32) -> Self` — Size of the replica pool (Rails per-role `max_connections`); the replica shares the
-- `fn` **replica_url**`(self: Self, url: impl Trait) -> Self` — Read `db.replica()` from this URL. Without it the replica reads the primary
-- `fn` **row_buffer_size**`(self: Self, n: usize) -> Self` — SQLite: how many rows a connection's worker thread may run ahead of the caller
-- `fn` **run_after_transaction_callbacks_in_order_defined**`(self: Self, on: bool) -> Self` — `ActiveRecord.run_after_transaction_callbacks_in_order_defined`: the `after_commit` and
-- `fn` **run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: Self, on: bool) -> Self` — `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction` (deprecated in Rails
-- `fn` **schema_cache_path**`(self: Self, path: impl Trait) -> Self` — Rails `schema_cache_path` in the connection configuration: the dump the pool's schema cache loads from
-- `fn` **schema_search_path**`(self: Self, schemas: &[&str]) -> Self` — The schemas a PostgreSQL connection resolves unqualified names in (Rails'
-- `fn` **schema_search_path_sql**`(self: Self, path: &str) -> Self` — [`ConnectOptions::schema_search_path`] with the path as SQL text, written as given (Rails' `schema_search_path:`
-- `fn` **session_variable**`(self: Self, name: impl Trait, value: SessionValue) -> Self` — A PostgreSQL session variable every new connection starts with (Rails' `variables:`
-- `fn` **shared_cache**`(self: Self, on: bool) -> Self` — SQLite shared-cache mode (`cache=shared`): the pool's connections share one page cache
-- `fn` **slot_keepalive**`(self: Self, after: Option<Duration>) -> Self` — Rails `keepalive`: the reaper pings a slot silent this long (less its jitter) and disconnects it when it does not
-- `fn` **statement_cache_capacity**`(self: Self, n: usize) -> Self` — Prepared statements each connection keeps (least recently used out; default 100)
-- `fn` **statement_timeout**`(self: Self, d: Option<Duration>) -> Self` — PostgreSQL `statement_timeout`, sent on every new connection (`None` is no limit)
-- `fn` **strict_strings**`(self: Self, on: bool) -> Self` — SQLite strict strings (Rails `strict: true`, D668; an explicit value, either way, wins over
-- `fn` **synchronous**`(self: Self, mode: Synchronous) -> Self` — SQLite `synchronous`. File databases default to `Normal` (Rails 8; safe with WAL,
-- `fn` **test_before_acquire**`(self: Self, on: bool) -> Self` — Ping a pooled connection before handing it out (default `false`). sqlx pings by
-- `fn` **unlimited_connections**`(self: Self, on: bool) -> Self` — Rails `max_connections: nil` or `-1`: the pool opens as many connections as are asked for
-- `fn` **warnings**`(self: &Self) -> Vec<String>` — The warnings connecting prints (Rails writes them to stderr and carries on): a
+- **message_verifiers**`(self: Self, verifiers: MessageVerifiers) -> Self`
+- **query_cache**`(self: Self, setting: QueryCacheSetting) -> Self`
+- **run_after_transaction_callbacks_in_order_defined**`(self: Self, on: bool) -> Self`
+- **run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: Self, on: bool) -> Self`
+- **schema_search_path**`(self: Self, schemas: &[&str]) -> Self`
+- **session_variable**`(self: Self, name: impl Trait, value: SessionValue) -> Self`
+- **shared_cache**`(self: Self, on: bool) -> Self`
+- **strict_strings**`(self: Self, on: bool) -> Self`
+
+#### `impl`
+
+- **acquire_timeout**`(self: Self, d: Duration) -> Self`
+- **advisory_locks**`(self: Self, on: bool) -> Self`
+- **async_destroyer**`(self: Self, destroyer: Arc<dyn AsyncDestroyer>) -> Self`
+- **client_timeout**`(self: Self, d: Duration) -> Self`
+- **clock**`(self: Self, clock: impl Trait) -> Self`
+- **configure_connection**`(self: Self, hook: F) -> Self`
+- **copy_threshold**`(self: Self, rows: Option<usize>) -> Self`
+- **database_exists**`(self: &Self) -> Result<bool>`
+- **default_isolation**`(self: Self, level: Isolation) -> Self`
+- **default_timezone**`(self: Self, zone: DefaultTimezone) -> Self`
+- **foreign_keys**`(self: Self, on: bool) -> Self`
+- **idle_timeout**`(self: Self, d: Option<Duration>) -> Self`
+- **journal_mode**`(self: Self, mode: JournalMode) -> Self`
+- **keepalive_interval**`(self: Self, every: Option<Duration>) -> Self`
+- **lazily_load_schema_cache**`(self: Self, on: bool) -> Self`
+- **lazy_pool**`(self: Self, on: bool) -> Self`
+- **lock_timeout**`(self: Self, d: Option<Duration>) -> Self`
+- **max_age_jitter**`(self: Self, fraction: f64) -> Self`
+- **max_connections**`(self: Self, n: u32) -> Self`
+- **max_lifetime**`(self: Self, d: Option<Duration>) -> Self`
+- **min_connections**`(self: Self, n: u32) -> Self`
+- **new**`(url: impl Trait) -> Self`
+- **on_statement**`(self: Self, hook: F) -> Self`
+- **pool_identity**`(self: Self, env_name: &str, role: &str, shard: &str) -> Self`
+- **pragma**`(self: Self, name: impl Trait, value: impl Trait) -> Self`
+- **preconnect**`(self: Self, on: bool) -> Self`
+- **prepared_statements**`(self: Self, on: bool) -> Self`
+- **query_logs**`(self: Self, logs: QueryLogs) -> Self`
+- **read_only**`(self: Self, on: bool) -> Self`
+- **reaping_frequency**`(self: Self, every: Option<Duration>) -> Self`
+- **replica_max_connections**`(self: Self, n: u32) -> Self`
+- **replica_url**`(self: Self, url: impl Trait) -> Self`
+- **row_buffer_size**`(self: Self, n: usize) -> Self`
+- **schema_cache_path**`(self: Self, path: impl Trait) -> Self`
+- **schema_search_path_sql**`(self: Self, path: &str) -> Self`
+- **slot_keepalive**`(self: Self, after: Option<Duration>) -> Self`
+- **statement_cache_capacity**`(self: Self, n: usize) -> Self`
+- **statement_timeout**`(self: Self, d: Option<Duration>) -> Self`
+- **synchronous**`(self: Self, mode: Synchronous) -> Self`
+- **test_before_acquire**`(self: Self, on: bool) -> Self`
+- **unlimited_connections**`(self: Self, on: bool) -> Self`
+- **warnings**`(self: &Self) -> Vec<String>`
 
 ### `Connection`
 
-- `fn` **advisory_lock**`(self: &Self, key: i64) -> Result<bool>` — Try to take the session-level advisory lock `key` without waiting; `false` when another
-- `fn` **advisory_lock_wait**`(self: &Self, key: i64) -> Result<()>` — Take the session-level advisory lock `key`, waiting while another session holds it
-- `fn` **begin_transaction**`(self: &Self)` — Rails `connection.begin_transaction`: a transaction is begun, its `BEGIN` goes out with the first statement
-- `fn` **clean**`(self: &Self)` — Rails `clean!`, what a pool does when it hands a connection out: nothing is known about it
-- `fn` **commit_transaction**`(self: &Self) -> Result<()>` — Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized)
-- `fn` **disconnect**`(self: &Self)` — Rails `connection.disconnect!`: close the connection now. It is not active afterwards and
-- `fn` **id**`(self: &Self) -> ConnectionId` — This connection's identity: what a query-log tag sees as [`QueryContext::connection`] for the statements
-- `fn` **is_active**`(self: &Self) -> bool` — Rails `connection.active?`: whether the server still answers on this connection. A
-- `fn` **is_verified**`(self: &Self) -> bool` — Rails `verified?`: the connection answered since it was handed out
-- `fn` **materialize_transactions**`(self: &Self) -> Result<()>` — Rails `connection.materialize_transactions`: send the `BEGIN` a lazy transaction has not sent yet
-- `fn` **raw_transaction_open**`(self: &Self) -> bool` — Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the
-- `fn` **reconnect**`(self: &Self) -> Result<()>` — Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one
-- `fn` **reconnect_restoring_transactions**`(self: &Self) -> Result<()>` — Rails `reconnect!(restore_transactions: true)`: a new connection, with the open transaction begun again on it
-- `fn` **release_advisory_lock**`(self: &Self, key: i64) -> Result<bool>` — Release a session-level advisory lock taken on this connection; `false` when this
-- `fn` **reset**`(self: &Self) -> Result<()>` — Rails `connection.reset!` on PostgreSQL: `ROLLBACK` (an open transaction is abandoned), then
-- `fn` **retire**`(self: &Self)` — Retire the connection: it is closed when dropped instead of returning to the pool
-- `fn` **rollback_transaction**`(self: &Self) -> Result<()>` — Rails `rollback_transaction`
-- `fn` **seconds_since_last_activity**`(self: &Self) -> Option<f64>` — Rails `seconds_since_last_activity`: `None` when it never talked to the server or was distrusted
-- `fn` **set_last_activity_ago**`(self: &Self, ago: Duration)` — Rails `instance_variable_set(:@last_activity, now - ago)`: pretend the last statement ran `ago` ago
-- `fn` **set_session_auth**`(self: &Self, user: Option<&str>) -> Result<()>` — Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as
-- `fn` **transaction**`(self: &Self, f: F) -> Result<T> where F: AsyncFnMut` — Rails `connection.transaction { .. }` on a held connection. The block runs in a transaction that commits on
-- `fn` **transaction_open**`(self: &Self) -> bool` — Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not
-- `fn` **verify**`(self: &Self) -> Result<()>` — Rails `connection.verify!`: ping the connection and, when it is dead (the server closed it,
+- **advisory_lock**`(self: &Self, key: i64) -> Result<bool>`
+- **disconnect**`(self: &Self)`
+- **id**`(self: &Self) -> ConnectionId`
+- **materialize_transactions**`(self: &Self) -> Result<()>`
+- **reconnect**`(self: &Self) -> Result<()>`
+- **release_advisory_lock**`(self: &Self, key: i64) -> Result<bool>`
+
+#### `impl`
+
+- **advisory_lock_wait**`(self: &Self, key: i64) -> Result<()>`
+- **begin_transaction**`(self: &Self)`
+- **clean**`(self: &Self)`
+- **commit_transaction**`(self: &Self) -> Result<()>`
+- **is_active**`(self: &Self) -> bool`
+- **is_verified**`(self: &Self) -> bool`
+- **raw_transaction_open**`(self: &Self) -> bool`
+- **reconnect_restoring_transactions**`(self: &Self) -> Result<()>`
+- **reset**`(self: &Self) -> Result<()>`
+- **retire**`(self: &Self)`
+- **rollback_transaction**`(self: &Self) -> Result<()>`
+- **seconds_since_last_activity**`(self: &Self) -> Option<f64>`
+- **set_last_activity_ago**`(self: &Self, ago: Duration)`
+- **set_session_auth**`(self: &Self, user: Option<&str>) -> Result<()>`
+- **transaction**`(self: &Self, f: F) -> Result<T>`
+- **transaction_open**`(self: &Self) -> bool`
+- **verify**`(self: &Self) -> Result<()>`
 
 ### `CreateOptions`
 
-- `fn` **render**`(self: &Self) -> String` — The `WITH` clause (without the keyword): each given option as `NAME='value'`, values
+- `fn` **render**`(self: &Self) -> String` — The `WITH` clause (without the keyword): each given option as `NAME='value'`, values quoted as SQL…
 
 ### `DatabaseSelector`
 
@@ -1881,107 +1893,110 @@ since they restate the trait's own API.
 - `fn` **last_write**`(self: &Self) -> Option<Timestamp>` — The time of the last write, if any (Rails `Session#last_write_timestamp`)
 - `fn` **new**`(delay: Duration) -> Self` — A session that has not written, with Rails' `delay:` (2 seconds there)
 - `fn` **reads_from_primary**`(self: &Self, now: Timestamp) -> bool` — Rails `read_from_primary?`: a write less than `delay` ago, so the replica may not have it yet
-- `fn` **role**`(self: &Self, now: Timestamp, read_request: bool) -> Role` — The role a request runs under: a write request, or a read within the delay of the last write,
-- `fn` **scope**`(self: &Self, now: Timestamp, read_request: bool) -> Scope` — The [`Scope`] for that role to pass to [`Registry::route`]: `prevent_writes` for every read request, also one that
+- `fn` **role**`(self: &Self, now: Timestamp, read_request: bool) -> Role` — The role a request runs under: a write request, or a read within the delay of the last write, is…
+- `fn` **scope**`(self: &Self, now: Timestamp, read_request: bool) -> Scope` — The [`Scope`] for that role to pass to [`Registry::route`]: `prevent_writes` for every read…
 
 ### `Db`
 
-- `fn` **acquire**`(self: &Self) -> Result<Connection>` — Take one dedicated connection out of the pool
-- `fn` **acquire_role**`(self: &Self, role: Role) -> Result<Connection>` — [`Db::acquire`] from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary
-- `fn` **action_on_strict_loading_violation**`(self: &Self) -> StrictLoadingAction` — `ActiveRecord.action_on_strict_loading_violation` (D2807)
-- `fn` **add_all_to_schema_cache**`(self: &Self) -> Result<()>` — Rails `schema_cache.add_all`, which `dump_to` runs first: read the columns of every table
-- `fn` **advisory_locks_enabled**`(self: &Self) -> bool` — Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL;
-- `fn` **after_commit**`(self: &Self, f: F)` — Run `f` after the work is committed. With no transaction open the work already is,
-- `fn` **async_destroyer**`(self: &Self) -> Option<Arc<dyn AsyncDestroyer>>` — The registered [`AsyncDestroyer`](crate::AsyncDestroyer), if any
-- `fn` **begin**`(self: &Self) -> Result<Transaction>` — Begin a transaction and return its guard. Dropping the guard rolls back. The `BEGIN`
-- `fn` **begin_with**`(self: &Self, options: TxOptions) -> Result<Transaction>` — Begin a transaction with options (SPEC §7.3): isolation level, `read_only`,
-- `fn` **charset**`(self: &Self) -> Result<String>` — The database's character set (`db:charset`): PostgreSQL `SHOW server_encoding`,
-- `fn` **check_schema**`(self: &Self) -> Result<Vec<Drift>>` — Compare `M::COLUMNS` with the live table (§7.7). An empty list means the
-- `fn` **clear_query_logs**`(self: &Self)` — Stop writing query-log comments
-- `fn` **clear_schema_cache**`(self: &Self)` — Forget the schema the pool has read for itself (Rails `schema_cache.clear!`): the
-- `fn` **clear_statement_cache**`(self: &Self)` — Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
-- `fn` **close**`(self: &Self)` — Close the pool
-- `fn` **collation**`(self: &Self) -> Result<Option<String>>` — The database's collation (`db:collation`): PostgreSQL's `datcollate`; SQLite has no
-- `fn` **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)` — Feed `registry` every statement this pool runs; the registry keeps those it is
-- `fn` **column_names**`(self: &Self, table: &str) -> Result<Vec<String>>` — Rails `Model.column_names` over a table: the names of [`Db::columns_hash`]
-- `fn` **columns_hash**`(self: &Self, table: &str) -> Result<Arc<Vec<CachedColumn>>>` — Rails `schema_cache.columns_hash(table)`: the table's columns, read once and kept until
-- `fn` **columns_hash_cached**`(self: &Self, table: &str) -> bool` — Rails `schema_cache.columns_hash?(table)`: whether [`Db::columns_hash`] has read `table` already
-- `fn` **connect**`(url: &str) -> Result<Self>` — Open a pool with default options
-- `fn` **connect_with**`(options: ConnectOptions) -> Result<Self>` — Open a pool
-- `fn` **connected_to**`(self: &Self, role: Role) -> RoleDb` — Rails `connected_to(role:)`: an executor bound to a role. `Role::Writing` is the
-- `fn` **connection_pool**`(self: &Self) -> PoolHandle` — The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance (D2312)
-- `fn` **create_database**`(url: &str, options: Option<&str>) -> Result<bool>` — `rails db:create`: `true` when created, `false` when it already existed
-- `fn` **create_database_options**`(url: &str, options: &CreateOptions) -> Result<bool>` — [`Db::create_database`] with the string-valued [`CreateOptions`] (see
-- `fn` **create_database_with**`(url: &str, options: &CreateDatabase) -> Result<bool>` — `create_database` with typed options (Rails' `create_database(name, encoding:,
-- `fn` **database_exists**`(url: &str) -> Result<bool>` — `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
-- `fn` **default_isolation**`(self: &Self) -> Option<Isolation>` — The isolation level this handle gives a transaction that names none (Rails
-- `fn` **default_timezone**`(self: &Self) -> DefaultTimezone` — Rails `ActiveRecord.default_timezone` for this pool (D1849)
-- `fn` **deprecated_associations**`(self: &Self) -> DeprecatedAssociations` — The current `deprecated_associations_options`
-- `fn` **dialect**`(self: &Self) -> Dialect` — The dialect
-- `fn` **drop_database**`(url: &str) -> Result<bool>` — `rails db:drop`: `true` when dropped, `false` when there was none. SQLite removes
-- `fn` **drop_database_forced**`(url: &str) -> Result<bool>` — `drop_database` that first ends the other sessions on a PostgreSQL database
-- `fn` **dump_schema**`(self: &Self, options: &DumpOptions) -> Result<SchemaDump>` — Read the schema (`SchemaDump`): tables in name order, each with its columns in
-- `fn` **dump_schema_cache**`(self: &Self) -> String` — Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
-- `fn` **dump_schema_versions**`(self: &Self) -> Result<String>` — The `schema_migrations` versions as the statement that restores them, newest
-- `fn` **enable_lazy_transactions**`(self: &Self)` — Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
-- `fn` **flush_idle**`(self: &Self, keep: usize) -> usize` — Close idle connections down to `keep` open ones; connections in use stay (Rails
-- `fn` **foreign_keys_enabled**`(self: &Self) -> bool` — Rails `use_foreign_keys?`: whether `add_foreign_key` creates anything (`ConnectOptions::foreign_keys`, default on)
-- `fn` **lease_slot**`(self: &Self, id: u64) -> Result<()>` — Rails `adapter.lease`: take the slot `id` for the caller. A slot somebody holds is `ActiveRecordError` ("Cannot lease
-- `fn` **load_schema_cache**`(self: &Self, text: &str) -> Result<()>` — Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
-- `fn` **log_statements**`(self: &Self)` — Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
-- `fn` **now**`(self: &Self) -> Timestamp` — The clock, truncated to microseconds
-- `fn` **on_deprecated_association**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` for every use of a `deprecated` association this pool sees, with
-- `fn` **on_instantiation**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` whenever a result set becomes records (Rails `instantiation.active_record`):
-- `fn` **on_statement**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` after every statement this pool runs: reads, writes, migrations,
-- `fn` **on_statement_fallible**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Like [`Db::on_statement`], for a subscriber that can fail: the first `Err` a subscriber
-- `fn` **on_statement_with_cached**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Like [`Db::on_statement`], but the hook also sees reads the query cache answered
-- `fn` **on_strict_loading_violation**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` for every lazy read on a strict row that ran because the action is `Log`
-- `fn` **on_transaction**`(self: &Self, hook: F) where F: Fn + Send + Sync` — Call `hook` for the transactions this pool runs: when one materializes (its
-- `fn` **ping**`(self: &Self) -> Result<()>` — Check that the database answers
-- `fn` **pool_id**`(self: &Self, role: Role) -> u64` — A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a
-- `fn` **pool_status**`(self: &Self) -> PoolStatus` — Pool counters
-- `fn` **prepared_statements**`(self: &Self) -> Vec<String>` — The statements this pool has sent, least recently used first (Rails'
-- `fn` **prepared_statements_enabled**`(self: &Self) -> bool` — Rails' `connection.prepared_statements`: whether this pool prepares and caches the
-- `fn` **prepopulate**`(self: &Self) -> Result<u32>` — Open connections up to the pool's `min_connections` (Rails `prepopulate`) and return
-- `fn` **query_cache**`(self: &Self) -> Cached<Self>` — A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'
-- `fn` **query_cache_setting**`(self: &Self) -> QueryCacheSetting` — The pool's `query_cache:` setting ([`ConnectOptions::query_cache`])
-- `fn` **raw_connection**`(self: &Self) -> RawConnection<Self>` — The connection itself (Rails `connection.raw_connection`): taking it hands the
-- `fn` **refresh_materialized_view**`(self: &Self, concurrently: bool) -> Result<()>` — `REFRESH MATERIALIZED VIEW [CONCURRENTLY] <the model's view>` (PostgreSQL). A materialized view
-- `fn` **replica**`(self: &Self) -> Replica` — A read-only executor: the replica pool when `replica_url` was given, the
-- `fn` **replica_pool_status**`(self: &Self) -> Option<PoolStatus>` — Counters of the replica pool; `None` without a `replica_url`. `waiting` is always 0
-- `fn` **reset_callbacks**`(self: &Self)` — Forget every runtime callback (Rails `reset_callbacks`)
-- `fn` **reset_column_information**`(self: &Self, table: &str)` — Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next
-- `fn` **reset_key_sequence**`(self: &Self) -> Result<()> where M::Key: KeyType, M::Key::Raw: Into<i64>` — After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
-- `fn` **routed_by**`(self: &Self, registry: Registry) -> Db` — A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over
-- `fn` **schema_cache_loaded**`(self: &Self) -> bool` — Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil)
-- `fn` **schema_cache_size**`(self: &Self) -> usize` — Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after
-- `fn` **schema_cache_version**`(self: &Self) -> Result<i64>` — Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then
-- `fn` **set_action_on_strict_loading_violation**`(self: &Self, action: StrictLoadingAction)` — `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
-- `fn` **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)` — Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called
-- `fn` **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)` — What a use of a deprecated association does (Rails
-- `fn` **set_error_on_ignored_order**`(self: &Self, on: bool)` — `ActiveRecord.error_on_ignored_order =`: a batch walk over a query that has an order
-- `fn` **set_message_verifiers**`(self: &Self, verifiers: MessageVerifiers)` — Replace the pool's verifiers (see [`ConnectOptions::message_verifiers`]); every handle,
-- `fn` **set_query_logs**`(self: &Self, logs: QueryLogs)` — Configure query logs on this pool (Rails `ActiveRecord::QueryLogs`): every statement
-- `fn` **set_run_after_transaction_callbacks_in_order_defined**`(self: &Self, on: bool)` — `ActiveRecord.run_after_transaction_callbacks_in_order_defined =` (see
-- `fn` **set_run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: &Self, on: bool)` — `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction =` (see
-- `fn` **shared_cache**`(self: &Self) -> bool` — Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`])
-- `fn` **skip_callback**`(self: &Self, phase: CallbackPhase, name: &str)` — Rails' `skip_callback(:commit, :after, name)`: the named runtime callback stays in the chain but does not
-- `fn` **subscribed**`(self: &Self, hook: impl Trait, fut: F) -> T where F: Future<Output = T>` — Run `fut` with `hook` seeing every statement it sends, then take the hook off again
-- `fn` **supports_concurrent_connections**`(self: &Self) -> bool` — Whether statements can run on more than one connection at once (Rails
-- `fn` **supports_extensions**`(self: &Self) -> bool` — Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only)
-- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error>` — Run `f` in a transaction: `Ok` commits, `Err` rolls back. The block's error type
-- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er> where F: AsyncFn, Er: From<Error> + AsDbError` — [`Db::transaction`] with options (SPEC §7.3)
-- `fn` **unprepared_statement**`(self: &Self, future: F) -> F::Output` — Rails `connection.unprepared_statement { .. }`: the statements `future` sends are not
-- `fn` **warnings**`(self: &Self, policy: impl Trait) -> WarningPolicy` — Set what happens to server warnings (`RAISE WARNING`) raised while a statement runs,
-- `fn` **with_default_isolation**`(self: &Self, level: Isolation) -> Result<Db>` — A handle to the same pool whose transactions use `level` unless they name one (Rails
-- `fn` **with_executor**`(self: &Self, app: impl Trait) -> Result<T, Er>` — Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the
-- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er> where M: Keyed + Send + Sync, F: AsyncFnOnce, Er: From<Error>` — Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
-- `fn` **with_query_context**`(self: &Self, context: QueryContext) -> Db` — A handle to the same pool that tells the query logs what it is running for (the
-- `fn` **with_raw_connection**`(self: &Self, retry: Option<Retry>, f: F) -> Result<T> where F: FnMut, Fut: Future<Output = Result<T>>` — Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost
+- **acquire**`(self: &Self) -> Result<Connection>`
+- **begin_with**`(self: &Self, options: TxOptions) -> Result<Transaction>`
+- **clear_schema_cache**`(self: &Self)`
+- **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
+- **columns_hash**`(self: &Self, table: &str) -> Result<Arc<Vec<CachedColumn>>>`
+- **connect_with**`(options: ConnectOptions) -> Result<Self>`
+- **connected_to**`(self: &Self, role: Role) -> RoleDb`
+- **create_database**`(url: &str, options: Option<&str>) -> Result<bool>`
+- **create_database_options**`(url: &str, options: &CreateOptions) -> Result<bool>`
+- **create_database_with**`(url: &str, options: &CreateDatabase) -> Result<bool>`
+- **dump_schema_cache**`(self: &Self) -> String`
+- **enable_lazy_transactions**`(self: &Self)`
+- **load_schema_cache**`(self: &Self, text: &str) -> Result<()>`
+- **on_statement**`(self: &Self, hook: F)`
+- **on_strict_loading_violation**`(self: &Self, hook: F)`
+- **on_transaction**`(self: &Self, hook: F)`
+- **pool_id**`(self: &Self, role: Role) -> u64`
+- **query_cache**`(self: &Self) -> Cached<Self>`
+- **reset_column_information**`(self: &Self, table: &str)`
+- **set_callback**`(self: &Self, phase: CallbackPhase, name: &str, on: Option<Op>, run: impl Trait)`
+- **set_deprecated_associations**`(self: &Self, config: DeprecatedAssociations)`
+- **set_query_logs**`(self: &Self, logs: QueryLogs)`
+- **shared_cache**`(self: &Self) -> bool`
+- **transaction**`(self: &Self, f: F) -> Result<T, Er>`
+- **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>`
+- **with_executor**`(self: &Self, app: impl Trait) -> Result<T, Er>`
+- **with_query_context**`(self: &Self, context: QueryContext) -> Db`
+- **with_raw_connection**`(self: &Self, retry: Option<Retry>, f: F) -> Result<T>`
+
+#### `impl`
+
+- **acquire_role**`(self: &Self, role: Role) -> Result<Connection>`
+- **action_on_strict_loading_violation**`(self: &Self) -> StrictLoadingAction`
+- **add_all_to_schema_cache**`(self: &Self) -> Result<()>`
+- **advisory_locks_enabled**`(self: &Self) -> bool`
+- **after_commit**`(self: &Self, f: F)`
+- **async_destroyer**`(self: &Self) -> Option<Arc<dyn AsyncDestroyer>>`
+- **begin**`(self: &Self) -> Result<Transaction>`
+- **charset**`(self: &Self) -> Result<String>`
+- **check_schema**`(self: &Self) -> Result<Vec<Drift>>`
+- **clear_query_logs**`(self: &Self)`
+- **clear_statement_cache**`(self: &Self)`
+- **close**`(self: &Self)`
+- **collation**`(self: &Self) -> Result<Option<String>>`
+- **column_names**`(self: &Self, table: &str) -> Result<Vec<String>>`
+- **columns_hash_cached**`(self: &Self, table: &str) -> bool`
+- **connect**`(url: &str) -> Result<Self>`
+- **connection_pool**`(self: &Self) -> PoolHandle`
+- **database_exists**`(url: &str) -> Result<bool>`
+- **default_isolation**`(self: &Self) -> Option<Isolation>`
+- **default_timezone**`(self: &Self) -> DefaultTimezone`
+- **deprecated_associations**`(self: &Self) -> DeprecatedAssociations`
+- **dialect**`(self: &Self) -> Dialect`
+- **drop_database**`(url: &str) -> Result<bool>`
+- **drop_database_forced**`(url: &str) -> Result<bool>`
+- **dump_schema**`(self: &Self, options: &DumpOptions) -> Result<SchemaDump>`
+- **dump_schema_versions**`(self: &Self) -> Result<String>`
+- **flush_idle**`(self: &Self, keep: usize) -> usize`
+- **foreign_keys_enabled**`(self: &Self) -> bool`
+- **lease_slot**`(self: &Self, id: u64) -> Result<()>`
+- **log_statements**`(self: &Self)`
+- **now**`(self: &Self) -> Timestamp`
+- **on_deprecated_association**`(self: &Self, hook: F)`
+- **on_instantiation**`(self: &Self, hook: F)`
+- **on_statement_fallible**`(self: &Self, hook: F)`
+- **on_statement_with_cached**`(self: &Self, hook: F)`
+- **ping**`(self: &Self) -> Result<()>`
+- **pool_status**`(self: &Self) -> PoolStatus`
+- **prepared_statements**`(self: &Self) -> Vec<String>`
+- **prepared_statements_enabled**`(self: &Self) -> bool`
+- **prepopulate**`(self: &Self) -> Result<u32>`
+- **query_cache_setting**`(self: &Self) -> QueryCacheSetting`
+- **raw_connection**`(self: &Self) -> RawConnection<Self>`
+- **refresh_materialized_view**`(self: &Self, concurrently: bool) -> Result<()>`
+- **replica**`(self: &Self) -> Replica`
+- **replica_pool_status**`(self: &Self) -> Option<PoolStatus>`
+- **reset_callbacks**`(self: &Self)`
+- **reset_key_sequence**`(self: &Self) -> Result<()>`
+- **routed_by**`(self: &Self, registry: Registry) -> Db`
+- **schema_cache_loaded**`(self: &Self) -> bool`
+- **schema_cache_size**`(self: &Self) -> usize`
+- **schema_cache_version**`(self: &Self) -> Result<i64>`
+- **set_action_on_strict_loading_violation**`(self: &Self, action: StrictLoadingAction)`
+- **set_error_on_ignored_order**`(self: &Self, on: bool)`
+- **set_message_verifiers**`(self: &Self, verifiers: MessageVerifiers)`
+- **set_run_after_transaction_callbacks_in_order_defined**`(self: &Self, on: bool)`
+- **set_run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: &Self, on: bool)`
+- **skip_callback**`(self: &Self, phase: CallbackPhase, name: &str)`
+- **subscribed**`(self: &Self, hook: impl Trait, fut: F) -> T`
+- **supports_concurrent_connections**`(self: &Self) -> bool`
+- **supports_extensions**`(self: &Self) -> bool`
+- **unprepared_statement**`(self: &Self, future: F) -> F::Output`
+- **warnings**`(self: &Self, policy: impl Trait) -> WarningPolicy`
+- **with_default_isolation**`(self: &Self, level: Isolation) -> Result<Db>`
+- **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>`
 
 ### `DefaultTimezone`
 
-- `variant` **Local** — The process time zone (`TZ`): SQLite stores and reads local wall time, an inlined timestamp
+- `variant` **Local** — The process time zone (`TZ`): SQLite stores and reads local wall time, an inlined timestamp literal…
 - `variant` **Utc** — UTC wall time (the default)
 
 ### `DeprecatedAssociations`
@@ -1992,8 +2007,8 @@ since they restate the trait's own API.
 ### `DeprecationMode`
 
 - `variant` **Notify** — Hand the typed use to the hooks of `Db::on_deprecated_association` only
-- `variant` **Raise** — The statement or load that uses the association fails with
-- `variant` **Warn** — Hand the message to the hooks of `Db::on_deprecated_association`, or print it
+- `variant` **Raise** — The statement or load that uses the association fails with `Error::DeprecatedAssociation`
+- `variant` **Warn** — Hand the message to the hooks of `Db::on_deprecated_association`, or print it to standard error…
 
 ### `DestroyJob`
 
@@ -2004,11 +2019,11 @@ since they restate the trait's own API.
 
 ### `Executor`
 
-- `fn` **cached**`(self: &Self, f: F) -> impl Trait where Self: Sized, F: AsyncFnOnce` — Run `f` with a query cache over this executor (SPEC §7.9): repeated reads inside the
+- `fn` **cached**`(self: &Self, f: F) -> impl Trait` — Run `f` with a query cache over this executor (SPEC §7.9): repeated reads inside the block are…
 - `fn` **dialect**`(self: &Self) -> Dialect` — The dialect
 - `fn` **now**`(self: &Self) -> Timestamp` — The clock, truncated to microseconds
-- `fn` **transaction_isolation**`(self: &Self) -> Option<Isolation>` — Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint)
-- `fn` **transaction_uuid**`(self: &Self) -> Option<String>` — Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run
+- `fn` **transaction_isolation**`(self: &Self) -> Option<Isolation>` — Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint)…
+- `fn` **transaction_uuid**`(self: &Self) -> Option<String>` — Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run in…
 
 ### `Expiry`
 
@@ -2023,7 +2038,7 @@ since they restate the trait's own API.
 
 - `fn` **analyze**`(self: Self) -> Self` — `:analyze` runs the statement and reports real times
 - `fn` **buffers**`(self: Self) -> Self` — `:buffers`
-- `fn` **clause**`(self: &Self, dialect: Dialect) -> String` — The clause that goes before the SQL: `EXPLAIN` or `EXPLAIN (ANALYZE, BUFFERS)` on
+- `fn` **clause**`(self: &Self, dialect: Dialect) -> String` — The clause that goes before the SQL: `EXPLAIN` or `EXPLAIN (ANALYZE, BUFFERS)` on PostgreSQL…
 - `fn` **costs**`(self: Self) -> Self` — `:costs`
 - `fn` **json**`(self: Self) -> Self` — `"FORMAT JSON"`
 - `fn` **new**`() -> Self` — No options: a plain `EXPLAIN`
@@ -2037,7 +2052,7 @@ since they restate the trait's own API.
 
 ### `ExplainRegistry`
 
-- `fn` **finish**`(self: &Self, payload: &ExplainPayload)` — Offer a finished statement: it is kept when collecting, it did not fail, its
+- `fn` **finish**`(self: &Self, payload: &ExplainPayload)` — Offer a finished statement: it is kept when collecting, it did not fail, its name is not…
 - `fn` **is_collecting**`(self: &Self) -> bool` — Whether statements are being collected
 - `fn` **new**`() -> Self` — A registry that is not collecting yet
 - `fn` **queries**`(self: &Self) -> Vec<(String, Vec<Value>)>` — The collected `(sql, binds)` pairs, oldest first
@@ -2047,12 +2062,12 @@ since they restate the trait's own API.
 ### `InstantiationEvent`
 
 - `fn` **model**`(self: &Self) -> &str` — The model's name (Rails `class_name`)
-- `fn` **record_count**`(self: &Self) -> usize` — The rows instantiated (Rails `record_count`): an eager load that joins counts every
+- `fn` **record_count**`(self: &Self) -> usize` — The rows instantiated (Rails `record_count`): an eager load that joins counts every joined row, not…
 
 ### `Isolation`
 
 - `variant` **ReadCommitted** — `READ COMMITTED`: each statement sees what was committed before it began
-- `variant` **ReadUncommitted** — PostgreSQL runs it as `ReadCommitted`, as the standard allows. On SQLite it is the only level, and needs a shared-cache connection (D666)
+- `variant` **ReadUncommitted** — PostgreSQL runs it as `ReadCommitted`, as the standard allows
 - `variant` **RepeatableRead** — `REPEATABLE READ`: the transaction sees one snapshot
 - `variant` **Serializable** — `SERIALIZABLE`: transactions behave as if they ran one after another
 - `fn` **sql**`(self: Self) -> &str` — The SQL spelling: `READ COMMITTED`
@@ -2060,19 +2075,19 @@ since they restate the trait's own API.
 ### `MessageVerifier`
 
 - `fn` **generate**`(self: &Self, value: &T, purpose: Option<&str>, expires_at: Option<Timestamp>) -> Result<String>` — `generate(value, purpose:, expires_at:)`
-- `fn` **new**`(secret: impl Trait) -> Result<Self>` — A verifier signing with `secret`. An empty secret is `Error::Configuration` (Rails raises
+- `fn` **new**`(secret: impl Trait) -> Result<Self>` — A verifier signing with `secret`
 - `fn` **on_rotation**`(self: Self, callback: impl Trait) -> Self` — `on_rotation: -> { .. }`: called whenever a token verified only under a rotated secret
 - `fn` **rotate**`(self: Self, secret: impl Trait) -> Result<Self>` — `rotate(secret)`: also accept tokens an older `secret` signed
 - `fn` **verified**`(self: &Self, token: &str, purpose: Option<&str>, now: Timestamp, on_rotation: Option<&dyn Fn + Send + Sync>) -> Option<T>` — `verified(token, purpose:)` at `now`: the message, or `None` for any rejection
-- `fn` **verify**`(self: &Self, token: &str, purpose: Option<&str>, now: Timestamp, on_rotation: Option<&dyn Fn + Send + Sync>) -> Result<T>` — `verify(token, purpose:)` at `now`: the message, or `Error::InvalidSignature` naming the
+- `fn` **verify**`(self: &Self, token: &str, purpose: Option<&str>, now: Timestamp, on_rotation: Option<&dyn Fn + Send + Sync>) -> Result<T>` — `verify(token, purpose:)` at `now`: the message, or `Error::InvalidSignature` naming the reason…
 
 ### `MessageVerifiers`
 
 - `fn` **default_signed_id_verifier**`(self: &Self) -> Option<Arc<MessageVerifier>>` — `ActiveRecord::Base.signed_id_verifier`: the verifier every model without its own uses
-- `fn` **for_model**`(self: Self, verifier: MessageVerifier) -> Self` — `Model.signed_id_verifier = v` for one model. Like Rails' class attribute, a base model's
-- `fn` **new**`(root: impl Trait) -> Result<Self>` — Verifiers for signed ids and generated tokens, each keyed by HMAC(root, name) so a
+- `fn` **for_model**`(self: Self, verifier: MessageVerifier) -> Self` — `Model.signed_id_verifier = v` for one model
+- `fn` **new**`(root: impl Trait) -> Result<Self>` — Verifiers for signed ids and generated tokens, each keyed by HMAC(root, name) so a signed id can…
 - `fn` **none**`() -> Self` — No verifiers: `signed_id` and `generate_token_for` answer `Error::Configuration`
-- `fn` **signed_id_for**`(self: &Self) -> Result<Arc<MessageVerifier>>` — `Model.signed_id_verifier`: the model's own verifier, else its base model's, else the
+- `fn` **signed_id_for**`(self: &Self) -> Result<Arc<MessageVerifier>>` — `Model.signed_id_verifier`: the model's own verifier, else its base model's, else the default…
 - `fn` **signed_id_verifier**`(self: Self, verifier: MessageVerifier) -> Self` — `ActiveRecord::Base.signed_id_verifier = v`: the verifier signed ids use
 - `fn` **token_verifier**`(self: Self, verifier: MessageVerifier) -> Self` — `ActiveRecord::Base.generated_token_verifier = v`
 
@@ -2080,9 +2095,9 @@ since they restate the trait's own API.
 
 - `fn` **connected_to**`(self: &Self, role: Role, shard: ShardKey) -> Scope` — Switch role and shard at once (`connected_to(role:, shard:)`)
 - `fn` **preventing_writes**`(self: &Self, prevent: bool) -> Scope` — Set `preventing_writes` regardless of role
-- `fn` **prohibit_shard_swapping**`(self: &Self) -> Scope` — From here on a shard swap on these bases is `Error::Configuration` when the scope is
+- `fn` **prohibit_shard_swapping**`(self: &Self) -> Scope` — From here on a shard swap on these bases is `Error::Configuration` when the scope is routed (Rails…
 - `fn` **role**`(self: &Self, role: Role) -> Scope` — Switch to `role`
-- `fn` **role_preventing**`(self: &Self, role: Role, prevent: bool) -> Scope` — Switch to `role` with an explicit `preventing_writes`
+- `fn` **role_preventing**`(self: &Self, role: Role, prevent: bool) -> Scope` — Switch to `role` with an explicit `preventing_writes` (`connected_to(role:, prevent_writes:)`)
 - `fn` **shard**`(self: &Self, shard: ShardKey) -> Scope` — Switch to `shard`
 
 ### `Operation`
@@ -2100,7 +2115,7 @@ since they restate the trait's own API.
 
 ### `PreventWrites<E>`
 
-- `fn` **allowing_writes**`(self: &Self) -> &E` — Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes`
+- `fn` **allowing_writes**`(self: &Self) -> &E` — Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes` block: the…
 
 ### `QueryCacheSetting`
 
@@ -2115,55 +2130,58 @@ since they restate the trait's own API.
 
 ### `Registry`
 
-- `fn` **abstract_class**`(self: &Self, base: Base) -> bool` — Rails `abstract_class?` of a class the registry knows: every class but `ActiveRecord::Base`
-- `fn` **application_record_class**`(self: &Self, base: Base) -> bool` — Rails `application_record_class?`: the primary abstract class when one is set, else
-- `fn` **cache_group**`(self: &Self) -> &CacheGroup` — The group of query caches of the application: a cache put in it with
-- `fn` **connect**`(self: Self, base: Base, shard: ShardKey, db: Db) -> Self` — Register `db` as `base` on `shard` (Rails `connects_to shards: { shard => { writing:
-- `fn` **connect_named**`(self: Self, base: Base, shard: ShardKey, role: &str, db: Db) -> Self` — Register a database for the named role `role` of `(base, shard)` (Rails `connects_to database: { secondary: { .. } }`):
-- `fn` **connect_writing_only**`(self: Self, base: Base, shard: ShardKey, db: Db) -> Self` — [`Registry::connect`] with a writing role only: routing to the reading role of that shard is
-- `fn` **connected**`(self: &Self, base: Base, shard: ShardKey) -> bool` — Rails `handler.connected?(name, shard:)`: a pool is registered there and it holds a connection
-- `fn` **connection_specification_name**`(self: &Self, base: Base) -> Base` — Rails `connection_specification_name`: the name `base` connected under, `ActiveRecord::Base` for a primary class
-- `fn` **default_shard**`(self: &Self, base: Base) -> ShardKey` — Rails `Base.default_shard`: the first shard `base` was connected to (`connects_to shards: { not_default: .. }`), or
-- `fn` **disconnect_all**`(self: &Self) -> usize` — Rails `ActiveRecord.disconnect_all!`: close every connection of every pool the registry holds (idle ones now, the ones in use
-- `fn` **new**`() -> Self` — An empty registry
-- `fn` **on_connect**`(self: Self, hook: impl Trait) -> Self` — Subscribe to the registration of pools (Rails `ActiveSupport::Notifications.subscribe("!connection.active_record")`): `hook` is
-- `fn` **pool_ids**`(self: &Self, role: Option<Role>) -> Vec<u64>` — Rails `connection_pool_list(role)`: the identity of every pool that serves `role` (`None` is every role: the writing
-- `fn` **pools**`(self: &Self) -> Vec<&Db>` — Every database registered, in base and shard order (Rails `connection_pool_list(:all)`)
-- `fn` **primary_abstract_class**`(self: Self, base: Base) -> Result<Self>` — Rails `primary_abstract_class`: `base` is the application's primary class, the one that shares
-- `fn` **primary_class**`(self: &Self, base: Base) -> bool` — Rails `primary_class?`: `ActiveRecord::Base` or the application record class
-- `fn` **reading_role**`(self: &Self) -> Role` — The role of a read request (Rails `ActiveRecord.reading_role`)
-- `fn` **remove_connection_pool**`(self: Self, base: Base, shard: ShardKey) -> Self` — Rails `handler.remove_connection_pool(name, shard:)`: `base` on `shard` is no longer registered (the other shards stay)
-- `fn` **retrieve_connection_pool**`(self: &Self, base: Base, shard: ShardKey) -> Option<&Db>` — Rails `handler.retrieve_connection_pool(name, shard:)`: the database registered for `base` on `shard`, if any
-- `fn` **route**`(self: &Self, base: Base, scope: &Scope) -> Result<Routed>` — The executor `base` uses under `scope`. `Error::Configuration` when the shard it
-- `fn` **route_all_shards**`(self: &Self, base: Base, scope: &Scope) -> Result<Vec<Routed>>` — Rails `connected_to_all_shards`: the executor of every shard of `base` under `scope`, in shard order. A base with
-- `fn` **setup_shared_connection_pool**`(self: &Self) -> Result<()>` — Rails `setup_shared_connection_pool` (the fixtures' shared connection): every `(base, shard)` that has a role registered must
-- `fn` **shard_keys**`(self: &Self, base: Base) -> Vec<ShardKey>` — Rails `Base.shard_keys`: the shards a `connects_to shards:` named, without the default shard. Empty for a base
-- `fn` **sharded**`(self: &Self, base: Base) -> bool` — Rails `Base.sharded?`: the base connects to named shards
-- `fn` **shards**`(self: &Self, base: Base) -> Vec<ShardKey>` — The shards registered for `base`, in name order
-- `fn` **with_config**`(self: Self, base: Base, shard: ShardKey, role: Role, config: RoleConfig) -> Self` — Record the configuration `role` of `(base, shard)` was opened from (Rails `retrieve_connection_pool(..).db_config`)
-- `fn` **with_default_roles**`(self: Self, writing: Role, reading: Role) -> Self` — Rails `ActiveRecord.writing_role = ..; reading_role = ..`: the roles a request without an explicit role runs under, and the one
-- `fn` **with_default_shard**`(self: Self, base: Base, shard: ShardKey) -> Self` — Rails `Base.default_shard = shard`: the shard `base` runs on when a request names none. Wins over the first
-- `fn` **writing_role**`(self: &Self) -> Role` — The role of a write request (Rails `ActiveRecord.writing_role`)
+- **connect**`(self: Self, base: Base, shard: ShardKey, db: Db) -> Self`
+- **connect_named**`(self: Self, base: Base, shard: ShardKey, role: &str, db: Db) -> Self`
+- **route**`(self: &Self, base: Base, scope: &Scope) -> Result<Routed>`
+- **with_config**`(self: Self, base: Base, shard: ShardKey, role: Role, config: RoleConfig) -> Self`
+
+#### `impl`
+
+- **abstract_class**`(self: &Self, base: Base) -> bool`
+- **application_record_class**`(self: &Self, base: Base) -> bool`
+- **cache_group**`(self: &Self) -> &CacheGroup`
+- **connect_writing_only**`(self: Self, base: Base, shard: ShardKey, db: Db) -> Self`
+- **connected**`(self: &Self, base: Base, shard: ShardKey) -> bool`
+- **connection_specification_name**`(self: &Self, base: Base) -> Base`
+- **default_shard**`(self: &Self, base: Base) -> ShardKey`
+- **disconnect_all**`(self: &Self) -> usize`
+- **new**`() -> Self`
+- **on_connect**`(self: Self, hook: impl Trait) -> Self`
+- **pool_ids**`(self: &Self, role: Option<Role>) -> Vec<u64>`
+- **pools**`(self: &Self) -> Vec<&Db>`
+- **primary_abstract_class**`(self: Self, base: Base) -> Result<Self>`
+- **primary_class**`(self: &Self, base: Base) -> bool`
+- **reading_role**`(self: &Self) -> Role`
+- **remove_connection_pool**`(self: Self, base: Base, shard: ShardKey) -> Self`
+- **retrieve_connection_pool**`(self: &Self, base: Base, shard: ShardKey) -> Option<&Db>`
+- **route_all_shards**`(self: &Self, base: Base, scope: &Scope) -> Result<Vec<Routed>>`
+- **setup_shared_connection_pool**`(self: &Self) -> Result<()>`
+- **shard_keys**`(self: &Self, base: Base) -> Vec<ShardKey>`
+- **sharded**`(self: &Self, base: Base) -> bool`
+- **shards**`(self: &Self, base: Base) -> Vec<ShardKey>`
+- **with_default_roles**`(self: Self, writing: Role, reading: Role) -> Self`
+- **with_default_shard**`(self: Self, base: Base, shard: ShardKey) -> Self`
+- **writing_role**`(self: &Self) -> Role`
 
 ### `Resolver<C>`
 
 - `fn` **context**`(self: &Self) -> &C` — The context (Rails `resolver.context`)
 - `fn` **delay**`(self: Self, delay: Duration) -> Self` — Rails `delay:`
 - `fn` **new**`(context: C) -> Self` — A resolver with Rails' default delay
-- `fn` **read**`(self: &Self, now: Timestamp) -> Scope` — Rails `resolver.read { .. }`: the scope of a read request (the replica when the last write is older than
+- `fn` **read**`(self: &Self, now: Timestamp) -> Scope` — Rails `resolver.read { .. }`: the scope of a read request (the replica when the last write is older…
 - `fn` **read_from_primary**`(self: &Self, now: Timestamp) -> bool` — Rails `read_from_primary?`: the last write is less than `delay` ago
 - `fn` **update_context**`(self: &mut Self, response: &mut Map<String, Value>)` — Rails `resolver.update_context(response)`
-- `fn` **write**`(self: &mut Self, now: Timestamp, body: F) -> T where F: FnOnce, Fut: Future<Output = T>` — Rails `resolver.write { .. }`: run `body` with the writing scope (writes allowed), then record the write at
+- `fn` **write**`(self: &mut Self, now: Timestamp, body: F) -> T` — Rails `resolver.write { .. }`: run `body` with the writing scope (writes allowed), then record the…
 
 ### `Retry`
 
-- `fn` **backoff**`(self: Self, base: Duration, max: Duration) -> Self` — Wait a random time up to `base * 2^attempt` (at most `max`) between attempts
-- `fn` **deadline**`(self: Self, d: Duration) -> Self` — A time budget for the whole retry sequence (Rails `retry_deadline`): once this much
+- `fn` **backoff**`(self: Self, base: Duration, max: Duration) -> Self` — Wait a random time up to `base * 2^attempt` (at most `max`) between attempts (full jitter)
+- `fn` **deadline**`(self: Self, d: Duration) -> Self` — A time budget for the whole retry sequence (Rails `retry_deadline`): once this much time has passed…
 - `fn` **times**`(n: u32) -> Self` — `n` more attempts after the first
 
 ### `Role`
 
-- `variant` **Named** — A role the application names (Rails `connected_to(role: :secondary)`): it is registered with a database of its own
+- `variant` **Named** — A role the application names (Rails `connected_to(role: :secondary)`): it is registered with a…
 - `variant` **Reading** — The replica: reads only
 - `variant` **Writing** — The primary: reads and writes
 
@@ -2176,30 +2194,30 @@ since they restate the trait's own API.
 - `fn` **base**`(self: &Self) -> Base` — The base this executor was resolved for
 - `fn` **db**`(self: &Self) -> &Db` — The `Db` under it (its writing side)
 - `fn` **db_config**`(self: &Self, registry: &Registry) -> Option<RoleConfig>` — The configuration this role was registered with ([`Registry::with_config`])
-- `fn` **is_preventing_writes**`(self: &Self) -> bool` — Whether a write sent through this executor is refused: a reading role or a
+- `fn` **is_preventing_writes**`(self: &Self) -> bool` — Whether a write sent through this executor is refused: a reading role or a `preventing_writes`…
 - `fn` **label**`(self: &Self) -> String` — `base:shard:role`, what Rails shows as `connection_pool.db_config.name`
 - `fn` **pool_id**`(self: &Self) -> u64` — The identity of the pool this executor sends to ([`Db::pool_id`] for its role)
 - `fn` **role**`(self: &Self) -> Role` — The role it resolved to
 - `fn` **shard**`(self: &Self) -> ShardKey` — The shard it resolved to
-- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error>` — Rails `connected_to(role: :reading) { Model.transaction { .. } }`: a transaction on the role's
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Rails `connected_to(role: :reading) { Model.transaction { .. } }`: a transaction on the role's pool…
 
 ### `Savepoint`
 
-- `fn` **after_commit**`(self: &Self, f: F)` — Run `f` after the enclosing transaction commits. The callback is dropped when
+- `fn` **after_commit**`(self: &Self, f: F)` — Run `f` after the enclosing transaction commits
 - `fn` **after_rollback**`(self: &Self, f: F)` — Run `f` when this savepoint, or the transaction around it, rolls back
 - `fn` **begin_savepoint**`(self: &Self) -> Result<Savepoint>` — Open a nested savepoint and return its guard
-- `fn` **commit**`(self: Self) -> Result<()>` — `RELEASE SAVEPOINT`. After `set_rollback_only` this rolls back instead and
-- `fn` **is_joinable**`(self: &Self) -> bool` — Rails `current_transaction.joinable?` for this block: `false` when it was opened with
-- `fn` **isolation**`(self: &Self) -> Option<Isolation>` — The isolation level of the transaction this savepoint is in (a savepoint has none of
-- `fn` **release**`(self: Self) -> Result<()>` — `RELEASE SAVEPOINT` (Rails `release_savepoint`): what was written since stays,
-- `fn` **rollback**`(self: Self) -> Result<()>` — `ROLLBACK TO SAVEPOINT`. A failed or cancelled call still rolls back: the
-- `fn` **rollback_to**`(self: &Self) -> Result<()>` — `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
+- `fn` **commit**`(self: Self) -> Result<()>` — `RELEASE SAVEPOINT`
+- `fn` **is_joinable**`(self: &Self) -> bool` — Rails `current_transaction.joinable?` for this block: `false` when it was opened with…
+- `fn` **isolation**`(self: &Self) -> Option<Isolation>` — The isolation level of the transaction this savepoint is in (a savepoint has none of its own)
+- `fn` **release**`(self: Self) -> Result<()>` — `RELEASE SAVEPOINT` (Rails `release_savepoint`): what was written since stays, as part of the…
+- `fn` **rollback**`(self: Self) -> Result<()>` — `ROLLBACK TO SAVEPOINT`
+- `fn` **rollback_to**`(self: &Self) -> Result<()>` — `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and keep it open (Rails…
 - `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — Open a nested savepoint under a name, see [`Transaction::savepoint`]
-- `fn` **savepoint_name**`(self: &Self) -> String` — The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
+- `fn` **savepoint_name**`(self: &Self) -> String` — The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a block savepoint…
 - `fn` **set_rollback_only**`(self: &Self)` — Make the savepoint block roll back while still returning its `Ok` value
-- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error>` — Run `f` in a nested savepoint: `Ok` releases it, `Err` rolls back to it
-- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error>` — A nested block with options, see [`Transaction::transaction_with`]
-- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er> where M: Keyed + Send + Sync, F: AsyncFnOnce, Er: From<Error>` — [`Transaction::with_lock`](crate::exec::Transaction::with_lock) one level in
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a nested savepoint: `Ok` releases it, `Err` rolls back to it
+- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>` — A nested block with options, see [`Transaction::transaction_with`]
+- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>` — [`Transaction::with_lock`](crate::exec::Transaction::with_lock) one level in
 
 ### `Scope`
 
@@ -2207,7 +2225,7 @@ since they restate the trait's own API.
 - `fn` **on**`(self: &Self, bases: &[Base]) -> On` — Only `bases` swap (Rails `PrimaryBase.connected_to` and `connected_to_many([..])`)
 - `fn` **preventing_writes**`(self: &Self, prevent: bool) -> Self` — Every base gets an explicit `preventing_writes` (Rails `connected_to(prevent_writes:)`)
 - `fn` **role**`(self: &Self, role: Role) -> Self` — Every base switches to `role` (Rails `ActiveRecord::Base.connected_to(role:)`)
-- `fn` **shard**`(self: &Self, shard: ShardKey) -> Self` — Every base switches to `shard`. Leaves the role as it is
+- `fn` **shard**`(self: &Self, shard: ShardKey) -> Self` — Every base switches to `shard`
 - `fn` **shard_swapping_prohibited**`(self: &Self, base: Base) -> bool` — Rails `Base.shard_swapping_prohibited?` for `base` under this scope
 
 ### `SelectorContext`
@@ -2241,7 +2259,7 @@ since they restate the trait's own API.
 
 - `const` **DEFAULT** — Rails `ActiveRecord::Base.default_shard`
 - `fn` **as_int**`(self: &Self) -> Option<i64>` — The number of an integer key
-- `fn` **int**`(n: i64) -> Self` — An integer shard key (Rails `connects_to shards: { 0 => .., 1 => .. }`): its decimal text, interned once per number
+- `fn` **int**`(n: i64) -> Self` — An integer shard key (Rails `connects_to shards: { 0 => .., 1 => .. }`): its decimal text, interned…
 
 ### `ShardSelector<F>`
 
@@ -2267,27 +2285,30 @@ since they restate the trait's own API.
 
 ### `StatementEvent`
 
-- `fn` **allow_retry**`(self: &Self) -> bool` — Whether a connection error may be retried for this statement (Rails `payload[:allow_retry]`):
-- `fn` **bind_names**`(self: &Self) -> Vec<Option<String>>` — The column each bind belongs to, in bind order (`None` where the SQL does not say)
-- `fn` **binds**`(self: &Self) -> &[Value]` — The bound values, one per placeholder, in order
-- `fn` **cached**`(self: &Self) -> bool` — Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent
-- `fn` **connection_pool**`(self: &Self) -> u64` — The pool the statement went to (Rails `payload[:connection]`, compared with
-- `fn` **dialect**`(self: &Self) -> Dialect` — The dialect it ran on
-- `fn` **elapsed**`(self: &Self) -> Duration` — How long the statement took, from just before it was sent until its result
-- `fn` **error**`(self: &Self) -> Option<&Error>` — The error the statement failed with
-- `fn` **is_async**`(self: &Self) -> bool` — Whether the statement ran for a [`load_async`](crate::Query::load_async) handle (Rails
-- `fn` **is_transaction_control**`(self: &Self) -> bool` — True for `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE SAVEPOINT` and
-- `fn` **kind**`(self: &Self) -> Option<StatementKind>` — The statement's verb, when a model owns it
-- `fn` **lock_wait**`(self: &Self) -> Option<Duration>` — How long the statement waited for a pooled connection (Rails `payload[:lock_wait]`);
-- `fn` **log_line**`(self: &Self) -> Option<String>` — Rails' log line: `Book Load (0.3ms)  SELECT ...  [["id", 1]]`, `CACHE ` first for
-- `fn` **loggable_binds**`(self: &Self) -> String` — The binds as Rails logs them: `[["id", 1], ["title", "x"]]`; binary values show
-- `fn` **name**`(self: &Self) -> Option<String>` — Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`,
-- `fn` **operation**`(self: &Self) -> Operation` — What kind of statement this is
-- `fn` **rows_affected**`(self: &Self) -> Option<u64>` — The rows a write changed, as the database counts them; `None` for a read or
-- `fn` **rows_returned**`(self: &Self) -> Option<u64>` — The rows a read returned; `None` for a statement run for its effect, or one
-- `fn` **sql**`(self: &Self) -> &str` — The SQL text, with the dialect's placeholders (`?` or `$n`)
-- `fn` **transaction**`(self: &Self) -> Option<u64>` — The transaction the statement ran in (Rails `payload[:transaction]`): the `id` of the
-- `fn` **type_casted_binds**`(self: &Self) -> Vec<Value>` — The binds as Rails' `payload[:type_casted_binds]`: what the driver is given, one per
+- **binds**`(self: &Self) -> &[Value]`
+- **name**`(self: &Self) -> Option<String>`
+
+#### `impl`
+
+- **allow_retry**`(self: &Self) -> bool`
+- **bind_names**`(self: &Self) -> Vec<Option<String>>`
+- **cached**`(self: &Self) -> bool`
+- **connection_pool**`(self: &Self) -> u64`
+- **dialect**`(self: &Self) -> Dialect`
+- **elapsed**`(self: &Self) -> Duration`
+- **error**`(self: &Self) -> Option<&Error>`
+- **is_async**`(self: &Self) -> bool`
+- **is_transaction_control**`(self: &Self) -> bool`
+- **kind**`(self: &Self) -> Option<StatementKind>`
+- **lock_wait**`(self: &Self) -> Option<Duration>`
+- **log_line**`(self: &Self) -> Option<String>`
+- **loggable_binds**`(self: &Self) -> String`
+- **operation**`(self: &Self) -> Operation`
+- **rows_affected**`(self: &Self) -> Option<u64>`
+- **rows_returned**`(self: &Self) -> Option<u64>`
+- **sql**`(self: &Self) -> &str`
+- **transaction**`(self: &Self) -> Option<u64>`
+- **type_casted_binds**`(self: &Self) -> Vec<Value>`
 
 ### `StrictLoadingAction`
 
@@ -2297,40 +2318,40 @@ since they restate the trait's own API.
 ### `StrictLoadingEvent`
 
 - `fn` **association**`(self: &Self) -> &str` — The association it read (Rails `reflection.name`)
-- `fn` **message**`(self: &Self) -> String` — The text Rails logs for it (`StrictLoadingViolationError#message`):
+- `fn` **message**`(self: &Self) -> String` — The text Rails logs for it (`StrictLoadingViolationError#message`): "`Developer` is marked for…
 - `fn` **owner**`(self: &Self) -> &str` — The model whose row was strict (Rails `owner`)
 - `fn` **target**`(self: &Self) -> &str` — The model the association reaches
 
 ### `Transact`
 
-- `fn` **transaction**`(self: &Self, f: F) -> impl Trait where F: AsyncFnOnce, Er: From<Error>` — Run `f` atomically: `Ok` keeps its writes, `Err` undoes them
+- `fn` **transaction**`(self: &Self, f: F) -> impl Trait` — Run `f` atomically: `Ok` keeps its writes, `Err` undoes them
 
 ### `Transaction`
 
 - `fn` **after_commit**`(self: &Self, f: F)` — Run `f` after a successful commit
 - `fn` **after_rollback**`(self: &Self, f: F)` — Run `f` after the transaction rolled back, or failed to commit
-- `fn` **begin_savepoint**`(self: &Self) -> Result<Savepoint>` — Open a savepoint and return its guard. Dropping the guard rolls back to it
-- `fn` **commit**`(self: Self) -> Result<()>` — Commit. After `set_rollback_only` this rolls back instead and returns
-- `fn` **handle**`(self: &Self) -> TransactionHandle` — A handle that keeps reading the state after `commit` / `rollback` consumed the
+- `fn` **begin_savepoint**`(self: &Self) -> Result<Savepoint>` — Open a savepoint and return its guard
+- `fn` **commit**`(self: Self) -> Result<()>` — Commit
+- `fn` **handle**`(self: &Self) -> TransactionHandle` — A handle that keeps reading the state after `commit` / `rollback` consumed the transaction
 - `fn` **is_invalidated**`(self: &Self) -> bool` — Whether the transaction was invalidated (Rails `Transaction#invalidated?`)
-- `fn` **is_joinable**`(self: &Self) -> bool` — Rails `current_transaction.joinable?`: `false` for a transaction begun with
-- `fn` **isolation**`(self: &Self) -> Option<Isolation>` — The isolation level this transaction was begun with: the one `TxOptions` named, else
-- `fn` **materialize**`(self: &Self) -> Result<()>` — Send the `BEGIN` now if it has not gone out (Rails `materialize_transactions`), and
-- `fn` **raw_connection**`(self: &Self) -> Result<RawConnection<Self>>` — The connection of this transaction (Rails `connection.raw_connection` inside a
-- `fn` **rollback**`(self: Self) -> Result<()>` — Roll back. What the writes queued for a rollback runs after the `ROLLBACK`; the first
-- `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
+- `fn` **is_joinable**`(self: &Self) -> bool` — Rails `current_transaction.joinable?`: `false` for a transaction begun with…
+- `fn` **isolation**`(self: &Self) -> Option<Isolation>` — The isolation level this transaction was begun with: the one `TxOptions` named, else the pool's…
+- `fn` **materialize**`(self: &Self) -> Result<()>` — Send the `BEGIN` now if it has not gone out (Rails `materialize_transactions`), and the `SAVEPOINT`…
+- `fn` **raw_connection**`(self: &Self) -> Result<RawConnection<Self>>` — The connection of this transaction (Rails `connection.raw_connection` inside a block): whatever the…
+- `fn` **rollback**`(self: Self) -> Result<()>` — Roll back
+- `fn` **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>` — Open a savepoint under a name (Rails `create_savepoint("first")`)
 - `fn` **set_rollback_only**`(self: &Self)` — Make the transaction block roll back while still returning its `Ok` value
 - `fn` **state**`(self: &Self) -> TransactionState` — The state of this transaction: always `Open` while you hold it
-- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error>` — Run `f` in a savepoint of this transaction: a transaction block inside a
-- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error>` — A savepoint block with options. Rails refuses an isolation level inside a
-- `fn` **uuid**`(self: &Self) -> &str` — Rails `Transaction#uuid`: a random (v4) UUID naming this transaction, made the first time it
-- `fn` **uuid_if_computed**`(self: &Self) -> Option<&str>` — The UUID if [`uuid`](Self::uuid) has already made it, `None` before (what Rails reads as the
-- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er> where M: Keyed + Send + Sync, F: AsyncFnOnce, Er: From<Error>` — Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
-- `fn` **with_raw_connection**`(self: &Self, f: F) -> Result<T> where F: FnOnce, Fut: Future<Output = Result<T>>` — [`Db::with_raw_connection`] inside this transaction. An error that is a transaction rollback (a deadlock or a
+- `fn` **transaction**`(self: &Self, f: F) -> Result<T, Er>` — Run `f` in a savepoint of this transaction: a transaction block inside a transaction never takes a…
+- `fn` **transaction_with**`(self: &Self, options: TxOptions, f: F) -> Result<T, Er>` — A savepoint block with options
+- `fn` **uuid**`(self: &Self) -> &str` — Rails `Transaction#uuid`: a random (v4) UUID naming this transaction, made the first time it is…
+- `fn` **uuid_if_computed**`(self: &Self) -> Option<&str>` — The UUID if [`uuid`](Self::uuid) has already made it, `None` before (what Rails reads as the…
+- `fn` **with_lock**`(self: &Self, record: &M, options: TxOptions, f: F) -> Result<T, Er>` — Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this transaction: a…
+- `fn` **with_raw_connection**`(self: &Self, f: F) -> Result<T>` — [`Db::with_raw_connection`] inside this transaction
 
 ### `TransactionEvent`
 
-- `variant` **Finished** — The transaction ended (Rails `transaction.active_record`). It is delivered
+- `variant` **Finished** — The transaction ended (Rails `transaction.active_record`)
 - `variant` **Started** — The transaction materialized (Rails `start_transaction.active_record`)
 
 ### `TransactionHandle`
@@ -2339,14 +2360,14 @@ since they restate the trait's own API.
 
 ### `TransactionKind`
 
-- `variant` **Real** — The `BEGIN` .. `COMMIT` transaction
+- `variant` **Real** — The `BEGIN`
 - `variant` **Savepoint** — A `SAVEPOINT` inside it
 
 ### `TransactionOutcome`
 
 - `variant` **Commit** — It committed (a savepoint was released)
-- `variant` **Incomplete** — The end could not be completed (the `COMMIT` or `ROLLBACK` failed, or the
-- `variant` **Restart** — A nested block that restarts its parent rolled back: the parent's work so far
+- `variant` **Incomplete** — The end could not be completed (the `COMMIT` or `ROLLBACK` failed, or the handle was dropped half…
+- `variant` **Restart** — A nested block that restarts its parent rolled back: the parent's work so far was undone and the…
 - `variant` **Rollback** — It rolled back
 
 ### `TransactionState`
@@ -2357,24 +2378,24 @@ since they restate the trait's own API.
 
 ### `TxOptions`
 
-- `fn` **deferrable**`(self: Self) -> Self` — `DEFERRABLE` (PostgreSQL, with `Serializable` and `read_only`; `Error::Unsupported`
-- `fn` **deferred**`(self: Self) -> Self` — Start a SQLite transaction with a plain `BEGIN` (Rails' deferred default): the write
-- `fn` **eager**`(self: Self) -> Self` — Send `BEGIN` now, and `SAVEPOINT` when a nested block opens (Rails
-- `fn` **immediate**`(self: Self) -> Self` — Take the write lock at `BEGIN`. SQLite does that for every transaction already
-- `fn` **isolation**`(self: Self, level: Isolation) -> Self` — The isolation level (PostgreSQL). On SQLite, which is always serializable and has
-- `fn` **joinable**`(self: Self, joinable: bool) -> Self` — Rails `joinable: false`: the transaction, or the savepoint a nested block opens, is not
-- `fn` **lazy**`(self: Self) -> Self` — Send `BEGIN` with the first statement, and nothing at all for a block that runs none
-- `fn` **lock_timeout**`(self: Self, d: Duration) -> Self` — `SET LOCAL lock_timeout` for this transaction (PostgreSQL; `Error::Unsupported`
+- `fn` **deferrable**`(self: Self) -> Self` — `DEFERRABLE` (PostgreSQL, with `Serializable` and `read_only`; `Error::Unsupported` on SQLite)
+- `fn` **deferred**`(self: Self) -> Self` — Start a SQLite transaction with a plain `BEGIN` (Rails' deferred default): the write lock is taken…
+- `fn` **eager**`(self: Self) -> Self` — Send `BEGIN` now, and `SAVEPOINT` when a nested block opens (Rails `disable_lazy_transactions!`)
+- `fn` **immediate**`(self: Self) -> Self` — Take the write lock at `BEGIN`
+- `fn` **isolation**`(self: Self, level: Isolation) -> Self` — The isolation level (PostgreSQL)
+- `fn` **joinable**`(self: Self, joinable: bool) -> Self` — Rails `joinable: false`: the transaction, or the savepoint a nested block opens, is not joinable…
+- `fn` **lazy**`(self: Self) -> Self` — Send `BEGIN` with the first statement, and nothing at all for a block that runs none (Rails' lazy…
+- `fn` **lock_timeout**`(self: Self, d: Duration) -> Self` — `SET LOCAL lock_timeout` for this transaction (PostgreSQL; `Error::Unsupported` on SQLite)
 - `fn` **new**`() -> Self` — A plain transaction
-- `fn` **read_only**`(self: Self) -> Self` — `READ ONLY` (PostgreSQL; `Error::Unsupported` on SQLite): a write fails with
+- `fn` **read_only**`(self: Self) -> Self` — `READ ONLY` (PostgreSQL; `Error::Unsupported` on SQLite): a write fails with `Error::ReadOnly`
 - `fn` **retry**`(self: Self, policy: Retry) -> Self` — Run the block again, in a new transaction, when it fails with a retryable error
-- `fn` **statement_timeout**`(self: Self, d: Duration) -> Self` — `SET LOCAL statement_timeout` for this transaction (PostgreSQL; `Error::Unsupported`
+- `fn` **statement_timeout**`(self: Self, d: Duration) -> Self` — `SET LOCAL statement_timeout` for this transaction (PostgreSQL; `Error::Unsupported` on SQLite)
 ## `expr`
 
 - `trait` **Alias** — Naming a select-list entry, available on every expression
-- `trait` **Array** — Array operators, available on every expression whose type is a `Vec<T>` array
-- `trait` **ArrayFuncs** — `array_append`, `array_prepend`, `array_remove`, `array_cat` and `cardinality`, on every
-- `trait` **Bits** — Bitwise operators, available on every integer expression. They are methods and
+- `trait` **Array** — Array operators, available on every expression whose type is a `Vec<T>` array column
+- `trait` **ArrayFuncs** — `array_append`, `array_prepend`, `array_remove`, `array_cat` and `cardinality`, on every `Vec<T>`…
+- `trait` **Bits** — Bitwise operators, available on every integer expression
 - `enum` **Bound** — One end of a window [`Frame`]
 - `struct` **Case** — A `CASE` with at least one arm, over scope `S`, of type `T`
 - `struct` **CaseOf** — A `CASE operand` with at least one arm, over scope `S`, of type `T`
@@ -2383,60 +2404,60 @@ since they restate the trait's own API.
 - `type` **Coalesced** — The expression `coalesce_of(X, Y)` builds
 - `trait` **Compare** — Comparison and ordering methods, available on every expression
 - `struct` **Cond** — A boolean condition over scope `S`
-- `trait` **Dimension** — One dimension of a grouping: a column or expression, or a parenthesised group of them
+- `trait` **Dimension** — One dimension of a grouping: a column or expression, or a parenthesised group of them built by…
 - `struct` **Expr** — A typed expression over scope `S`
-- `struct` **Frame** — The frame of a [`Window`]: which rows around the current one a window function
-- `struct` **GroupingElement** — A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's
-- `trait` **JsonDoc** — Operators of a `Json<T>` expression. PostgreSQL only (`jsonb`): on SQLite the
+- `struct` **Frame** — The frame of a [`Window`]: which rows around the current one a window function sees
+- `struct` **GroupingElement** — A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's `CUBE`, `ROLLUP` and…
+- `trait` **JsonDoc** — Operators of a `Json<T>` expression
 - `trait` **JsonPath** — Typed reads into a `Json<T>` expression, on both dialects (D643)
-- `struct` **LikePattern** — A `LIKE` pattern: text with the wildcards `%` and `_`, and optionally the
+- `struct` **LikePattern** — A `LIKE` pattern: text with the wildcards `%` and `_`, and optionally the character that escapes…
 - `trait` **RawKey** — The stored value of a key, available on every `Id` expression
-- `trait` **RowCompare** — Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four
-- `struct` **Sort** — An `ORDER BY` term over scope `S`. `K` is `(type, nullability)` of the ordered expression
-- `trait` **Text** — Text matching, available on every text expression. `contains`, `starts_with` and
+- `trait` **RowCompare** — Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four expressions is…
+- `struct` **Sort** — An `ORDER BY` term over scope `S`
+- `trait` **Text** — Text matching, available on every text expression
 - `struct` **Together** — Several columns that form one dimension: `CUBE ((a, b), c)` rather than `CUBE (a, b, c)`
-- `struct` **Window** — The window of a window function, over the rows of a query with scope `S`:
+- `struct` **Window** — The window of a window function, over the rows of a query with scope `S`…
 - `struct` **WindowFn** — A window function that still needs its window: finish it with `over(..)`
-- `fn` **abs**`(expr: X) -> Expr<X::Scope, X::Type, X::Null>` — `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
-- `fn` **add_days**`(expr: X, days: i32) -> Expr<X::Scope, Date, X::Null>` — A date moved by `days` whole days, negative to go back (D948): `date(x, '+1 day')` on
-- `fn` **aliased**`(name: C) -> Expr<(), C::Type, C::Null>` — The select-list entry that was named `name` with [`Alias::as_`], for `order_by`:
-- `fn` **as_db**`(expr: X) -> Expr<X::Scope, A::Db, X::Null>` — The stored value of an attribute column, for SQL that works on it (`price * 2`); the inverse of
-- `fn` **avg**`(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable> where X: IntoExpr, X::Type: Summable` — `AVG(expr)` as a double; NULL over no rows
-- `fn` **avg_decimal**`(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable> where X: IntoExpr, X::Type: DecimalAverage` — `AVG(expr)` as a [`Decimal`], sent as written (no cast); NULL over no rows
-- `fn` **avg_distinct**`(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable> where X: IntoExpr, X::Type: Summable` — `AVG(DISTINCT expr)` as a double: each value counted once. Rails'
-- `fn` **avg_distinct_decimal**`(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable> where X: IntoExpr, X::Type: DecimalAverage` — `AVG(DISTINCT expr)` as a [`Decimal`], sent as written: Rails' `distinct.average(:col)` of an
-- `fn` **avg_interval**`(expr: X) -> Expr<Agg<X::Scope>, PgInterval, Nullable> where X: IntoExpr<Type = PgInterval>` — `AVG(expr)` of an interval column, an interval (Rails averages an interval column to a
+- `fn` **abs**`(expr: X) -> Expr<X::Scope, X::Type, X::Null>` — `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`
+- `fn` **add_days**`(expr: X, days: i32) -> Expr<X::Scope, Date, X::Null>` — A date moved by `days` whole days, negative to go back (D948): `date(x, '+1 day')` on SQLite…
+- `fn` **aliased**`(name: C) -> Expr<(), C::Type, C::Null>` — The select-list entry that was named `name` with [`Alias::as_`], for `order_by`: `ORDER BY name`
+- `fn` **as_db**`(expr: X) -> Expr<X::Scope, A::Db, X::Null>` — The stored value of an attribute column, for SQL that works on it (`price * 2`); the inverse of…
+- `fn` **avg**`(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable>` — `AVG(expr)` as a double; NULL over no rows
+- `fn` **avg_decimal**`(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable>` — `AVG(expr)` as a [`Decimal`], sent as written (no cast); NULL over no rows
+- `fn` **avg_distinct**`(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable>` — `AVG(DISTINCT expr)` as a double: each value counted once
+- `fn` **avg_distinct_decimal**`(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable>` — `AVG(DISTINCT expr)` as a [`Decimal`], sent as written: Rails' `distinct.average(:col)` of an…
+- `fn` **avg_interval**`(expr: X) -> Expr<Agg<X::Scope>, PgInterval, Nullable>` — `AVG(expr)` of an interval column, an interval (Rails averages an interval column to a duration)…
 - `fn` **case**`() -> CaseStart` — `CASE WHEN …`: add arms with `when`, then finish with `otherwise` or `end`
-- `fn` **case_of**`(operand: X) -> CaseOfStart<X>` — `CASE operand WHEN candidate THEN value …`: the operand is compared with each
-- `fn` **cast**`(expr: X) -> Expr<X::Scope, T, X::Null>` — `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395). The nullability is the
-- `fn` **coalesce**`(expr: X, fallback: V) -> Expr<X::Scope, X::Type, NotNull> where X: IntoExpr, V: Value<X, X::Type>` — `COALESCE(expr, fallback)`: never NULL
-- `fn` **coalesce_joined**`(expr: X, fallback: V) -> Expr<Agg<X::Scope>, X::Type, NotNull> where X: IntoExpr, V: Value<X, X::Type>` — `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as
-- `fn` **coalesce_of**`(first: X, fallback: Y) -> Coalesced<X, Y> where X: IntoExpr, Y: IntoExpr<Type = X::Type>` — `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
-- `fn` **collate**`(expr: X, collation: Collation) -> Expr<X::Scope, String, X::Null>` — `expr COLLATE collation`: compare, sort or group text under a collation for one statement
-- `fn` **concat**`(parts: L) -> Expr<L::Scope, String, L::Null>` — `a || b || …`: the pieces joined into one text. A piece is a text expression or
+- `fn` **case_of**`(operand: X) -> CaseOfStart<X>` — `CASE operand WHEN candidate THEN value …`: the operand is compared with each candidate in turn
+- `fn` **cast**`(expr: X) -> Expr<X::Scope, T, X::Null>` — `CAST(expr AS T)`: the expression read as the SQL type of `T` (D395)
+- `fn` **coalesce**`(expr: X, fallback: V) -> Expr<X::Scope, X::Type, NotNull>` — `COALESCE(expr, fallback)`: never NULL
+- `fn` **coalesce_joined**`(expr: X, fallback: V) -> Expr<Agg<X::Scope>, X::Type, NotNull>` — `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as the…
+- `fn` **coalesce_of**`(first: X, fallback: Y) -> Coalesced<X, Y>` — `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an…
+- `fn` **collate**`(expr: X, collation: Collation) -> Expr<X::Scope, String, X::Null>` — `expr COLLATE collation`: compare, sort or group text under a collation for one statement (Arel's…
+- `fn` **concat**`(parts: L) -> Expr<L::Scope, String, L::Null>` — `a || b || …`: the pieces joined into one text
 - `fn` **count**`() -> Expr<Agg<()>, i64, NotNull>` — `COUNT(*)`
 - `fn` **count_distinct**`(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull>` — `COUNT(DISTINCT expr)`
 - `fn` **count_of**`(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull>` — `COUNT(expr)`: the rows where `expr` is not NULL
 - `fn` **cube**`(dimensions: D) -> GroupingElement<D::Scope>` — `CUBE (a, b, ..)`: a group for every combination of the dimensions (PostgreSQL)
-- `fn` **date**`(expr: X) -> Expr<X::Scope, Date, X::Null>` — The calendar date of a timestamp or date expression: `date(x)` on SQLite, `CAST(x AS DATE)`
-- `fn` **date_trunc**`(unit: TruncUnit, expr: X) -> Expr<X::Scope, Timestamp, X::Null>` — A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on
-- `fn` **days_between**`(later: A, earlier: B) -> Expr<A::Scope, i64, Nullable>` — Whole days from `earlier` to `later` (`later - earlier`, truncated toward zero). SQLite
+- `fn` **date**`(expr: X) -> Expr<X::Scope, Date, X::Null>` — The calendar date of a timestamp or date expression: `date(x)` on SQLite, `CAST(x AS DATE)` on…
+- `fn` **date_trunc**`(unit: TruncUnit, expr: X) -> Expr<X::Scope, Timestamp, X::Null>` — A timestamp cut down to the start of its hour, day, month or year (D944): `date_trunc` on…
+- `fn` **days_between**`(later: A, earlier: B) -> Expr<A::Scope, i64, Nullable>` — Whole days from `earlier` to `later` (`later - earlier`, truncated toward zero)
 - `fn` **dense_rank**`() -> WindowFn<(), i64, NotNull>` — `DENSE_RANK()`: ties share a rank, with no gaps
-- `fn` **extract**`(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable>` — `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
+- `fn` **extract**`(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable>` — `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`
 - `fn` **first_value**`(expr: X) -> WindowFn<X::Scope, X::Type, X::Null>` — `FIRST_VALUE(expr)`: `expr` in the first row of the window frame
-- `fn` **function**`(name: &str, args: impl Trait) -> Expr<(), T, Nullable>` — A function the caller names (Rails `Arel::Nodes::NamedFunction`): `function::<i64>("omg", [raw_expr::<i64>("*")])` is
-- `fn` **greatest**`(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull> where X: IntoExpr, V: Value<X, X::Type>` — The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar
+- `fn` **function**`(name: &str, args: impl Trait) -> Expr<(), T, Nullable>` — A function the caller names (Rails `Arel::Nodes::NamedFunction`)…
+- `fn` **greatest**`(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>` — The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar `MAX(x, v)`)
 - `fn` **grouping_sets**`(dimensions: D) -> GroupingElement<D::Scope>` — `GROUPING SETS (a, b, ..)`: a group for each listed dimension (PostgreSQL)
-- `fn` **joined**`(expr: X) -> Expr<M, X::Type, X::Null>` — A value read from a table the query joins, written as a value of the table being updated
-- `fn` **json_text**`(doc: X, key: &str) -> Expr<X::Scope, String, Nullable> where X: IntoExpr, X::Type: JsonType` — The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`
+- `fn` **joined**`(expr: X) -> Expr<M, X::Type, X::Null>` — A value read from a table the query joins, written as a value of the table being updated (…
+- `fn` **json_text**`(doc: X, key: &str) -> Expr<X::Scope, String, Nullable>` — The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`
 - `fn` **lag**`(expr: X) -> WindowFn<X::Scope, X::Type, Nullable>` — `LAG(expr)`: the value in the previous row of the window; NULL in the first
 - `fn` **lag_by**`(expr: X, offset: i32) -> WindowFn<X::Scope, X::Type, Nullable>` — `LAG(expr, offset)`: the value `offset` rows back in the window; NULL before the first
-- `fn` **lag_or**`(expr: X, offset: i32, default: X::Type) -> WindowFn<X::Scope, X::Type, NotNull> where X::Type: SqlType` — `LAG(expr, offset, default)`: like [`lag_by`], with `default` instead of NULL
-- `fn` **last_value**`(expr: X) -> WindowFn<X::Scope, X::Type, X::Null>` — `LAST_VALUE(expr)`: `expr` in the last row of the window frame. With the default frame
+- `fn` **lag_or**`(expr: X, offset: i32, default: X::Type) -> WindowFn<X::Scope, X::Type, NotNull>` — `LAG(expr, offset, default)`: like [`lag_by`], with `default` instead of NULL
+- `fn` **last_value**`(expr: X) -> WindowFn<X::Scope, X::Type, X::Null>` — `LAST_VALUE(expr)`: `expr` in the last row of the window frame
 - `fn` **lead**`(expr: X) -> WindowFn<X::Scope, X::Type, Nullable>` — `LEAD(expr)`: the value in the next row of the window; NULL in the last
 - `fn` **lead_by**`(expr: X, offset: i32) -> WindowFn<X::Scope, X::Type, Nullable>` — `LEAD(expr, offset)`: the value `offset` rows ahead in the window; NULL after the last
-- `fn` **lead_or**`(expr: X, offset: i32, default: X::Type) -> WindowFn<X::Scope, X::Type, NotNull> where X::Type: SqlType` — `LEAD(expr, offset, default)`: like [`lead_by`], with `default` instead of NULL
-- `fn` **least**`(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull> where X: IntoExpr, V: Value<X, X::Type>` — The smaller of an expression and a value, row by row (`LEAST(x, v)`; SQLite's scalar
+- `fn` **lead_or**`(expr: X, offset: i32, default: X::Type) -> WindowFn<X::Scope, X::Type, NotNull>` — `LEAD(expr, offset, default)`: like [`lead_by`], with `default` instead of NULL
+- `fn` **least**`(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>` — The smaller of an expression and a value, row by row (`LEAST(x, v)`; SQLite's scalar `MIN(x, v)`)
 - `fn` **length**`(expr: X) -> Expr<X::Scope, i64, X::Null>` — `length(expr)` in characters
 - `fn` **lower**`(expr: X) -> Expr<X::Scope, String, X::Null>` — `lower(expr)`
 - `fn` **ltrim**`(expr: X) -> Expr<X::Scope, String, X::Null>` — `ltrim(expr)`: the text without its leading spaces
@@ -2445,52 +2466,52 @@ since they restate the trait's own API.
 - `fn` **min**`(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable>` — `MIN(expr)`; NULL over no rows
 - `fn` **min_distinct**`(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable>` — `MIN(DISTINCT expr)`; NULL over no rows
 - `fn` **ntile**`(buckets: i32) -> WindowFn<(), i32, NotNull>` — `NTILE(n)`: splits the window's rows into `n` ordered buckets, numbered from 1
-- `fn` **null**`() -> Expr<(), T, Nullable>` — A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the
+- `fn` **null**`() -> Expr<(), T, Nullable>` — A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the literal…
 - `fn` **rank**`() -> WindowFn<(), i64, NotNull>` — `RANK()`: ties share a rank and leave a gap after it
-- `fn` **raw_expr**`(text: &str) -> Expr<(), T, Nullable>` — A raw SQL fragment as a select-list expression (Rails `select("title AS custom_title")`): the text is written as given,
+- `fn` **raw_expr**`(text: &str) -> Expr<(), T, Nullable>` — A raw SQL fragment as a select-list expression (Rails `select("title AS custom_title")`): the text…
 - `fn` **rollup**`(dimensions: D) -> GroupingElement<D::Scope>` — `ROLLUP (a, b, ..)`: a group for every prefix of the dimensions (PostgreSQL)
-- `fn` **round**`(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Null>` — `ROUND(expr, digits)` (D921): the value rounded half away from zero to `digits` places, as
-- `fn` **round_mode**`(expr: X, digits: i32, mode: RoundMode) -> Expr<X::Scope, X::Type, X::Null>` — `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
+- `fn` **round**`(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Null>` — `ROUND(expr, digits)` (D921): the value rounded half away from zero to `digits` places, as SQLite's…
+- `fn` **round_mode**`(expr: X, digits: i32, mode: RoundMode) -> Expr<X::Scope, X::Type, X::Null>` — `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero) does…
 - `fn` **row_number**`() -> WindowFn<(), i64, NotNull>` — `ROW_NUMBER()`: 1, 2, 3 … in the window's order
-- `fn` **rtrim**`(expr: X) -> Expr<X::Scope, String, X::Null>` — `rtrim(expr)`: the text without its trailing spaces. A `char(n)` column is blank-padded to
-- `fn` **sanitize_like**`(text: &str, escape: char) -> String` — Rails `sanitize_sql_like(string, escape_character)`: `%`, `_` and the escape character
-- `fn` **seconds_between**`(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable> where A: IntoExpr<Type = Timestamp>, B: IntoExpr<Type = Timestamp>` — Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
-- `fn` **sum**`(expr: X) -> Expr<Agg<X::Scope>, X::Type::Sum, Nullable> where X: IntoExpr, X::Type: Summable` — `SUM(expr)`; NULL over no rows. Integer sums are cast to 64 bits, so a sum that
-- `fn` **sum_distinct**`(expr: X) -> Expr<Agg<X::Scope>, X::Type::Sum, Nullable> where X: IntoExpr, X::Type: Summable` — `SUM(DISTINCT expr)`: each value counted once. Rails' `distinct.sum(:col)`
-- `fn` **together**`(columns: T) -> Together<T>` — A parenthesised group of columns taken as one dimension of [`cube`], [`rollup`] or
+- `fn` **rtrim**`(expr: X) -> Expr<X::Scope, String, X::Null>` — `rtrim(expr)`: the text without its trailing spaces
+- `fn` **sanitize_like**`(text: &str, escape: char) -> String` — Rails `sanitize_sql_like(string, escape_character)`: `%`, `_` and the escape character itself get…
+- `fn` **seconds_between**`(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>` — Whole seconds from `earlier` to `later` (D947)…
+- `fn` **sum**`(expr: X) -> Expr<Agg<X::Scope>, X::Type::Sum, Nullable>` — `SUM(expr)`; NULL over no rows
+- `fn` **sum_distinct**`(expr: X) -> Expr<Agg<X::Scope>, X::Type::Sum, Nullable>` — `SUM(DISTINCT expr)`: each value counted once
+- `fn` **together**`(columns: T) -> Together<T>` — A parenthesised group of columns taken as one dimension of [`cube`], [`rollup`] or [`grouping_sets`]
 - `fn` **trim**`(expr: X) -> Expr<X::Scope, String, X::Null>` — `trim(expr)`: the text without leading or trailing spaces
-- `fn` **typed_as**`(expr: X) -> Expr<X::Scope, Attr<A>, X::Null>` — Read an expression through an attribute type, with no change to the SQL: Rails types a plucked
-- `fn` **unqualified_column**`(name: &str) -> Expr<(), T, Nullable>` — A column named by a bare symbol that the model does not declare (Rails `Author.select(:status).joins(:books)`
+- `fn` **typed_as**`(expr: X) -> Expr<X::Scope, Attr<A>, X::Null>` — Read an expression through an attribute type, with no change to the SQL: Rails types a plucked…
+- `fn` **unqualified_column**`(name: &str) -> Expr<(), T, Nullable>` — A column named by a bare symbol that the model does not declare (Rails…
 - `fn` **upper**`(expr: X) -> Expr<X::Scope, String, X::Null>` — `upper(expr)`
 - `fn` **val**`(value: T) -> Expr<(), T, NotNull>` — A bound value as an expression
 
 ### `Alias`
 
-- `fn` **as_**`(self: Self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null> where C: Column<Type = Self::Type>` — `self AS name` in a select list. The name is a column of a model — usually a
+- `fn` **as_**`(self: Self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>` — `self AS name` in a select list
 
 ### `Array`
 
-- `fn` **all**`(self: Self, value: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `value = ALL(self)`: every element of the array equals the value (true for an empty
-- `fn` **any**`(self: Self, value: V) -> Cond<V::Out> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `value = ANY(self)`: the value is an element of the array. The value is one
+- `fn` **all**`(self: Self, value: V) -> Cond<V::Out>` — `value = ALL(self)`: every element of the array equals the value (true for an empty array)
+- `fn` **any**`(self: Self, value: V) -> Cond<V::Out>` — `value = ANY(self)`: the value is an element of the array
 - `fn` **contains**`(self: Self, values: V) -> Cond<V::Out>` — `self @> values`: the array holds every one of the values
 - `fn` **overlaps**`(self: Self, values: V) -> Cond<V::Out>` — `self && values`: the array holds at least one of the values
 
 ### `ArrayFuncs`
 
-- `fn` **array_append**`(self: Self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `array_append(self, value)`
+- `fn` **array_append**`(self: Self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null>` — `array_append(self, value)`
 - `fn` **array_cat**`(self: Self, other: V) -> Expr<Self::Scope, Self::Type, Self::Null>` — `array_cat(self, other)`
-- `fn` **array_prepend**`(self: Self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `array_prepend(value, self)`
-- `fn` **array_remove**`(self: Self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null> where V: Operand<Expr<Self::Scope, Self::Type::Item, Self::Null>, Self::Type::Item>` — `array_remove(self, value)`: every element equal to the value goes
+- `fn` **array_prepend**`(self: Self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null>` — `array_prepend(value, self)`
+- `fn` **array_remove**`(self: Self, value: V) -> Expr<Self::Scope, Self::Type, Self::Null>` — `array_remove(self, value)`: every element equal to the value goes
 - `fn` **cardinality**`(self: Self) -> Expr<Self::Scope, i32, Self::Null>` — `cardinality(self)`: the number of elements (0 for an empty array)
 
 ### `Bits`
 
-- `fn` **bit_and**`(self: Self, v: V) -> Expr<V::Out, Self::Type, Self::Null::Or> where V: Operand<Self, Self::Type>` — `self & v`: the bits set in both
+- `fn` **bit_and**`(self: Self, v: V) -> Expr<V::Out, Self::Type, Self::Null::Or>` — `self & v`: the bits set in both
 - `fn` **bit_not**`(self: Self) -> Expr<Self::Scope, Self::Type, Self::Null>` — `~self`: every bit flipped
-- `fn` **bit_or**`(self: Self, v: V) -> Expr<V::Out, Self::Type, Self::Null::Or> where V: Operand<Self, Self::Type>` — `self | v`: the bits set in either
-- `fn` **bit_xor**`(self: Self, v: V) -> Expr<V::Out, Self::Type, Self::Null::Or> where V: Operand<Self, Self::Type>` — The bits set in exactly one of the two: `self # v` on PostgreSQL; SQLite has
-- `fn` **shift_left**`(self: Self, bits: V) -> Expr<V::Out, Self::Type, Self::Null::Or> where V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>` — `self << bits`. The count is an `i32` value or expression whatever the width
-- `fn` **shift_right**`(self: Self, bits: V) -> Expr<V::Out, Self::Type, Self::Null::Or> where V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>` — `self >> bits`; the sign bit is kept (an arithmetic shift) on both dialects
+- `fn` **bit_or**`(self: Self, v: V) -> Expr<V::Out, Self::Type, Self::Null::Or>` — `self | v`: the bits set in either
+- `fn` **bit_xor**`(self: Self, v: V) -> Expr<V::Out, Self::Type, Self::Null::Or>` — The bits set in exactly one of the two: `self # v` on PostgreSQL; SQLite has no XOR operator and…
+- `fn` **shift_left**`(self: Self, bits: V) -> Expr<V::Out, Self::Type, Self::Null::Or>` — `self << bits`
+- `fn` **shift_right**`(self: Self, bits: V) -> Expr<V::Out, Self::Type, Self::Null::Or>` — `self >> bits`; the sign bit is kept (an arithmetic shift) on both dialects
 
 ### `Bound`
 
@@ -2503,59 +2524,62 @@ since they restate the trait's own API.
 ### `Case<S, T, N>`
 
 - `fn` **end**`(self: Self) -> Expr<S, T, Nullable>` — `END` with no `ELSE`: NULL when no arm matches
-- `fn` **otherwise**`(self: Self, value: V) -> Expr<V::Out, T, N::Or> where V: Operand<Expr<S, T, N>, T>` — `ELSE value END`: the value when no arm matches. The result is nullable only
-- `fn` **when**`(self: Self, cond: Cond<C>, value: V) -> Case<(C, V::Out), T, N::Or> where V: Operand<Expr<S, T, N>, T>` — Another `WHEN cond THEN value`; arms are tried in the order written
+- `fn` **otherwise**`(self: Self, value: V) -> Expr<V::Out, T, N::Or>` — `ELSE value END`: the value when no arm matches
+- `fn` **when**`(self: Self, cond: Cond<C>, value: V) -> Case<(C, V::Out), T, N::Or>` — Another `WHEN cond THEN value`; arms are tried in the order written
 
 ### `CaseOf<X, S, T, N>`
 
 - `fn` **end**`(self: Self) -> Expr<S, T, Nullable>` — `END` with no `ELSE`: NULL when no candidate matches
-- `fn` **otherwise**`(self: Self, value: V) -> Expr<V::Out, T, N::Or> where V: Operand<Expr<S, T, N>, T>` — `ELSE value END`: the value when no candidate matches. The result is nullable
-- `fn` **when**`(self: Self, candidate: W, value: V) -> CaseOf<X, (W::Out, V::Out), T, N::Or> where W: Operand<X, X::Type>, V: Operand<Expr<S, T, N>, T>` — Another `WHEN candidate THEN value`; arms are tried in the order written
+- `fn` **otherwise**`(self: Self, value: V) -> Expr<V::Out, T, N::Or>` — `ELSE value END`: the value when no candidate matches
+- `fn` **when**`(self: Self, candidate: W, value: V) -> CaseOf<X, (W::Out, V::Out), T, N::Or>` — Another `WHEN candidate THEN value`; arms are tried in the order written
 
 ### `CaseOfStart<X>`
 
-- `fn` **when**`(self: Self, candidate: W, value: V) -> CaseOf<X, (W::Out, V::Scope), V::Type, V::Null> where W: Operand<X, X::Type>, V: CaseValue` — `WHEN candidate THEN value`
+- `fn` **when**`(self: Self, candidate: W, value: V) -> CaseOf<X, (W::Out, V::Scope), V::Type, V::Null>` — `WHEN candidate THEN value`
 
 ### `CaseStart`
 
-- `fn` **when**`(self: Self, cond: Cond<C>, value: V) -> Case<(C, V::Scope), V::Type, V::Null>` — `WHEN cond THEN value`. The value is an expression or a plain value, and its
+- `fn` **when**`(self: Self, cond: Cond<C>, value: V) -> Case<(C, V::Scope), V::Type, V::Null>` — `WHEN cond THEN value`
 
 ### `Compare`
 
-- `fn` **asc**`(self: Self) -> Sort<Self::Scope, (Self::Type, Self::Null)>` — Ascending order
-- `fn` **between**`(self: Self, low: A, high: B) -> Cond<Self::Scope> where A: Value<Self, Self::Type>, B: Value<Self, Self::Type>` — `low <= self AND self <= high`
-- `fn` **desc**`(self: Self) -> Sort<Self::Scope, (Self::Type, Self::Null)>` — Descending order
-- `fn` **eq**`(self: Self, v: V) -> Cond<V::Out>` — `self = v`
-- `fn` **ge**`(self: Self, v: V) -> Cond<V::Out>` — `self >= v`
-- `fn` **gt**`(self: Self, v: V) -> Cond<V::Out>` — `self > v`
-- `fn` **in_list**`(self: Self, values: L) -> Cond<Self::Scope> where L: IntoIterator, L::Item: Value<Self, Self::Type>` — `self IN (values)`. An empty list matches nothing and sends no SQL when it is
-- `fn` **in_list_nullable**`(self: Self, values: L) -> Cond<Self::Scope> where L: IntoIterator<Item = Option<V>>, V: Value<Self, Self::Type>` — Rails `where(col: [1, nil])` (`ArrayHandler`): the values that are there go in `IN (..)`,
-- `fn` **in_range**`(self: Self, range: R) -> Cond<Self::Scope> where R: RangeBounds<V>, V: Clone + Value<Self, Self::Type>` — Rails `where(col: range)`: any Rust range, as Arel's `between` writes it (`RangeHandler`):
-- `fn` **in_values**`(self: Self, values: L) -> Cond<Self::Scope> where L: IntoIterator, L::Item: Value<Self, Self::Type>` — Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as
-- `fn` **is**`(self: Self, v: Option<V>) -> Cond<Self::Scope> where V: Operand<Self, Self::Type, Out = Self::Scope>` — `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
-- `fn` **is_distinct_from**`(self: Self, v: V) -> Cond<V::Out>` — `self IS DISTINCT FROM v`: like `ne`, but NULL is a value that equals NULL
-- `fn` **is_not_distinct_from**`(self: Self, v: V) -> Cond<V::Out>` — `self IS NOT DISTINCT FROM v`: NULL-safe equality. SQLite renders `IS`
-- `fn` **is_not_null**`(self: Self) -> Cond<Self::Scope>` — `self IS NOT NULL`
-- `fn` **is_null**`(self: Self) -> Cond<Self::Scope>` — `self IS NULL`
-- `fn` **le**`(self: Self, v: V) -> Cond<V::Out>` — `self <= v`
-- `fn` **lt**`(self: Self, v: V) -> Cond<V::Out>` — `self < v`
-- `fn` **ne**`(self: Self, v: V) -> Cond<V::Out>` — `self <> v`
-- `fn` **not_in_list**`(self: Self, values: L) -> Cond<Self::Scope> where L: IntoIterator, L::Item: Value<Self, Self::Type>` — `self NOT IN (values)`. An empty list matches every row
-- `fn` **not_in_range**`(self: Self, range: R) -> Cond<Self::Scope> where R: RangeBounds<V>, V: Clone + Value<Self, Self::Type>` — Arel's `not_between`: the rows outside a Rust range. `a..=b` and `a..b` are `< a OR > b` / `< a OR >= b`,
-- `fn` **not_in_values**`(self: Self, values: L) -> Cond<Self::Scope> where L: IntoIterator, L::Item: Value<Self, Self::Type>` — Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. An empty list is `1=1`
+
+#### `trait Compare`
+
+- **asc**`(self: Self) -> Sort<Self::Scope, (Self::Type, Self::Null)>`
+- **between**`(self: Self, low: A, high: B) -> Cond<Self::Scope>`
+- **desc**`(self: Self) -> Sort<Self::Scope, (Self::Type, Self::Null)>`
+- **eq**`(self: Self, v: V) -> Cond<V::Out>`
+- **ge**`(self: Self, v: V) -> Cond<V::Out>`
+- **gt**`(self: Self, v: V) -> Cond<V::Out>`
+- **in_list**`(self: Self, values: L) -> Cond<Self::Scope>`
+- **in_list_nullable**`(self: Self, values: L) -> Cond<Self::Scope>`
+- **in_range**`(self: Self, range: R) -> Cond<Self::Scope>`
+- **in_values**`(self: Self, values: L) -> Cond<Self::Scope>`
+- **is**`(self: Self, v: Option<V>) -> Cond<Self::Scope>`
+- **is_distinct_from**`(self: Self, v: V) -> Cond<V::Out>`
+- **is_not_distinct_from**`(self: Self, v: V) -> Cond<V::Out>`
+- **is_not_null**`(self: Self) -> Cond<Self::Scope>`
+- **is_null**`(self: Self) -> Cond<Self::Scope>`
+- **le**`(self: Self, v: V) -> Cond<V::Out>`
+- **lt**`(self: Self, v: V) -> Cond<V::Out>`
+- **ne**`(self: Self, v: V) -> Cond<V::Out>`
+- **not_in_list**`(self: Self, values: L) -> Cond<Self::Scope>`
+- **not_in_range**`(self: Self, range: R) -> Cond<Self::Scope>`
+- **not_in_values**`(self: Self, values: L) -> Cond<Self::Scope>`
 
 ### `Cond<S>`
 
 - `fn` **all_of**`(conditions: L) -> Self` — Every condition of the list (`AND`); an empty list is `always()`
 - `fn` **always**`() -> Self` — A condition every row satisfies
-- `fn` **any_of**`(conditions: L) -> Self` — Any condition of the list (`OR`); an empty list is `never()`, written `1 = 0` as Rails
-- `fn` **never**`() -> Self` — A condition no row satisfies. A query filtered by it sends no SQL
+- `fn` **any_of**`(conditions: L) -> Self` — Any condition of the list (`OR`); an empty list is `never()`, written `1 = 0` as Rails writes…
+- `fn` **never**`() -> Self` — A condition no row satisfies
 - `fn` **to_dot**`(self: &Self) -> String` — The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`)
 
 ### `Expr<Agg<A>, T, N>`
 
-- `fn` **filter**`(self: Self, cond: Cond<C>) -> Expr<Agg<(A, C)>, T, N>` — A conditional aggregate: `agg FILTER (WHERE cond)`, the aggregate over the
-- `fn` **over**`(self: Self, window: Window<S>) -> Expr<Over<S>, T, N> where A: Within<S, I>` — The aggregate as a window function: `agg OVER (window)`, one value per row
+- `fn` **filter**`(self: Self, cond: Cond<C>) -> Expr<Agg<(A, C)>, T, N>` — A conditional aggregate: `agg FILTER (WHERE cond)`, the aggregate over the rows that satisfy `cond`
+- `fn` **over**`(self: Self, window: Window<S>) -> Expr<Over<S>, T, N>` — The aggregate as a window function: `agg OVER (window)`, one value per row instead of one per group
 
 ### `Expr<S, T, N>`
 
@@ -2563,45 +2587,45 @@ since they restate the trait's own API.
 
 ### `Expr<S, T, NotNull>`
 
-- `fn` **nullable**`(self: Self) -> Expr<S, T, Nullable>` — The same expression read as nullable, for an argument a function takes as nullable (Rails types
+- `fn` **nullable**`(self: Self) -> Expr<S, T, Nullable>` — The same expression read as nullable, for an argument a function takes as nullable (Rails types…
 
 ### `Frame`
 
 - `fn` **groups**`(start: Bound, end: Bound) -> Self` — `GROUPS BETWEEN start AND end`: bounds count groups of tied rows
 - `fn` **groups_from**`(start: Bound) -> Self` — `GROUPS start`: from `start` to the current row
-- `fn` **range**`(start: Bound, end: Bound) -> Self` — `RANGE BETWEEN start AND end`: bounds are distances in the ordering value;
+- `fn` **range**`(start: Bound, end: Bound) -> Self` — `RANGE BETWEEN start AND end`: bounds are distances in the ordering value; rows that tie with the…
 - `fn` **range_from**`(start: Bound) -> Self` — `RANGE start`: from `start` to the current row
 - `fn` **rows**`(start: Bound, end: Bound) -> Self` — `ROWS BETWEEN start AND end`: bounds count rows
 - `fn` **rows_from**`(start: Bound) -> Self` — `ROWS start`: from `start` to the current row
 
 ### `JsonDoc`
 
-- `fn` **contains**`(self: Self, doc: V) -> Cond<V::Out>` — `self @> doc`: the stored document contains `doc` (every key and value of
+- `fn` **contains**`(self: Self, doc: V) -> Cond<V::Out>` — `self @> doc`: the stored document contains `doc` (every key and value of `doc`, recursively; an…
 
 ### `JsonPath`
 
-- `fn` **bool_at**`(self: Self, path: &[&str]) -> Expr<Self::Scope, bool, Nullable>` — The JSON **boolean** at `path`; NULL when missing or not `true`/`false`, so the string
-- `fn` **number_at**`(self: Self, path: &[&str]) -> Expr<Self::Scope, f64, Nullable>` — The JSON **number** at `path` (object keys, outermost first) as an `f64`; NULL when
+- `fn` **bool_at**`(self: Self, path: &[&str]) -> Expr<Self::Scope, bool, Nullable>` — The JSON **boolean** at `path`; NULL when missing or not `true`/`false`, so the string `"true"` is…
+- `fn` **number_at**`(self: Self, path: &[&str]) -> Expr<Self::Scope, f64, Nullable>` — The JSON **number** at `path` (object keys, outermost first) as an `f64`; NULL when the key is…
 - `fn` **text_at**`(self: Self, path: &[&str]) -> Expr<Self::Scope, String, Nullable>` — The JSON **string** at `path` as text; NULL when missing or not a string
 
 ### `LikePattern`
 
-- `fn` **escape**`(self: Self, c: char) -> Self` — `ESCAPE 'c'`: a wildcard that follows `c` in the pattern is matched
-- `fn` **literal**`(text: &str, escape: char) -> Self` — A pattern that matches `text` literally: `%`, `_` and `escape` in it are escaped with
+- `fn` **escape**`(self: Self, c: char) -> Self` — `ESCAPE 'c'`: a wildcard that follows `c` in the pattern is matched literally
+- `fn` **literal**`(text: &str, escape: char) -> Self` — A pattern that matches `text` literally: `%`, `_` and `escape` in it are escaped with `escape`, and…
 - `fn` **new**`(text: impl Trait) -> Self` — A pattern; `%` and `_` are wildcards
 
 ### `RawKey`
 
-- `fn` **raw**`(self: Self) -> Expr<Self::Scope, Self::Type::Raw, Self::Null>` — The key as its stored type — `i64` for an `Id<M>` — so that arithmetic,
+- `fn` **raw**`(self: Self) -> Expr<Self::Scope, Self::Type::Raw, Self::Null>` — The key as its stored type — `i64` for an `Id<M>` — so that arithmetic, `sum`, `avg` and the…
 
 ### `RowCompare`
 
 - `fn` **ge**`(self: Self, values: Self::Values) -> Cond<Self::Scope>` — `(a, b) >= (1, 2)` (D1155)
 - `fn` **gt**`(self: Self, values: Self::Values) -> Cond<Self::Scope>` — `(a, b) > (1, 2)`: the row-value comparison keyset pagination is built on (D1155)
-- `fn` **in_list**`(self: Self, values: L) -> Cond<Self::Scope>` — `(a, b) IN ((1, 2), ..)`. An empty list matches nothing. One tuple is `a = ? AND b = ?`,
+- `fn` **in_list**`(self: Self, values: L) -> Cond<Self::Scope>` — `(a, b) IN ((1, 2), ..)`
 - `fn` **le**`(self: Self, values: Self::Values) -> Cond<Self::Scope>` — `(a, b) <= (1, 2)` (D1155)
 - `fn` **lt**`(self: Self, values: Self::Values) -> Cond<Self::Scope>` — `(a, b) < (1, 2)` (D1155)
-- `fn` **not_in_list**`(self: Self, values: L) -> Cond<Self::Scope>` — `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is
+- `fn` **not_in_list**`(self: Self, values: L) -> Cond<Self::Scope>` — `(a, b) NOT IN ((1, 2), ..)`
 
 ### `Sort<S, K>`
 
@@ -2612,13 +2636,13 @@ since they restate the trait's own API.
 
 - `fn` **contains**`(self: Self, literal: impl Trait) -> Cond<Self::Scope>` — The text contains `literal` (no wildcards)
 - `fn` **ends_with**`(self: Self, literal: impl Trait) -> Cond<Self::Scope>` — The text ends with `literal` (no wildcards)
-- `fn` **ilike**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — Case-insensitive `LIKE`: `ILIKE` on PostgreSQL, `lower(self) LIKE
+- `fn` **ilike**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — Case-insensitive `LIKE`: `ILIKE` on PostgreSQL, `lower(self) LIKE lower(pattern)` on SQLite (which…
 - `fn` **like**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — `self LIKE pattern`; `%` and `_` are wildcards
-- `fn` **not_ilike**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — Case-insensitive `NOT LIKE`: `NOT ILIKE` on PostgreSQL, `lower(self) NOT LIKE
+- `fn` **not_ilike**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — Case-insensitive `NOT LIKE`: `NOT ILIKE` on PostgreSQL, `lower(self) NOT LIKE lower(pattern)` on…
 - `fn` **not_like**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — `self NOT LIKE pattern`
 - `fn` **not_regexp**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — `self !~ pattern`
 - `fn` **not_regexp_ci**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — Case-insensitive `not_regexp`: `self !~* pattern`
-- `fn` **regexp**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — `self ~ pattern`: POSIX regular-expression match (PostgreSQL; rendering on
+- `fn` **regexp**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — `self ~ pattern`: POSIX regular-expression match (PostgreSQL; rendering on SQLite is…
 - `fn` **regexp_ci**`(self: Self, pattern: impl Trait) -> Cond<Self::Scope>` — Case-insensitive `regexp`: `self ~* pattern`
 - `fn` **starts_with**`(self: Self, literal: impl Trait) -> Cond<Self::Scope>` — The text starts with `literal` (no wildcards)
 
@@ -2628,29 +2652,29 @@ since they restate the trait's own API.
 
 ### `Window<S>`
 
-- `fn` **frame**`(self: Self, frame: Frame) -> Self` — The frame. Without one the database's default applies: with an `ORDER BY`,
+- `fn` **frame**`(self: Self, frame: Frame) -> Self` — The frame
 - `fn` **named**`(name: &str) -> Self` — A reference to a window the query defines with `window(name, ..)`: `OVER "name"`
-- `fn` **named_unquoted**`(name: &str) -> Self` — Like [`Window::named`], with the name written as given instead of quoted: `OVER name`
+- `fn` **named_unquoted**`(name: &str) -> Self` — Like [`Window::named`], with the name written as given instead of quoted: `OVER name` (Arel's…
 - `fn` **new**`() -> Self` — The whole result as one partition, in no order: `OVER ()`
-- `fn` **order_by**`(self: Self, order: O) -> Self where O: IntoOrder<S, I>` — `ORDER BY` inside the window; takes what a query's `order_by` takes
-- `fn` **partition_by**`(self: Self, exprs: X) -> Self where X: Projection<S, I>` — `PARTITION BY` one expression or a tuple of expressions
+- `fn` **order_by**`(self: Self, order: O) -> Self` — `ORDER BY` inside the window; takes what a query's `order_by` takes
+- `fn` **partition_by**`(self: Self, exprs: X) -> Self` — `PARTITION BY` one expression or a tuple of expressions
 
 ### `WindowFn<A, T, N>`
 
-- `fn` **over**`(self: Self, window: Window<S>) -> Expr<Over<S>, T, N> where A: Within<S, I>` — `OVER (window)`
+- `fn` **over**`(self: Self, window: Window<S>) -> Expr<Over<S>, T, N>` — `OVER (window)`
 ## `filter`
 
-- `struct` **AttrFilter** — One `filter_attributes` entry. See the [module](self)
+- `struct` **AttrFilter** — One `filter_attributes` entry
 - `struct` **DefaultFilters** — The guard [`set_default`] returns: dropping it restores the default that was set before
-- `fn` **attribute_for_inspect**`(record: &C::Model, column: C) -> String where C::Type: Debug` — The text of a column's value as `Debug` shows it (Rails `attribute_for_inspect`): `[FILTERED]` when a filter
-- `fn` **set_default**`(filters: impl Trait) -> DefaultFilters` — Set the filters every model without its own `filter_attributes` uses (Rails
+- `fn` **attribute_for_inspect**`(record: &C::Model, column: C) -> String` — The text of a column's value as `Debug` shows it (Rails `attribute_for_inspect`): `[FILTERED]` when…
+- `fn` **set_default**`(filters: impl Trait) -> DefaultFilters` — Set the filters every model without its own `filter_attributes` uses (Rails…
 
 ### `AttrFilter`
 
 - `fn` **column**`(_column: C) -> Self` — Exactly this column of its model (a typed constant: `AttrFilter::column(User::token)`)
-- `fn` **name_contains**`(part: &str) -> Self` — Every column whose name contains `part`, ignoring case (Rails' string or symbol pattern:
+- `fn` **name_contains**`(part: &str) -> Self` — Every column whose name contains `part`, ignoring case (Rails' string or symbol pattern: `"auth"`…
 - `fn` **name_where**`(accepts: impl Trait) -> Self` — Every column whose name the predicate accepts (Rails' regexp pattern; bring your own `regex`)
-- `fn` **rewrite**`(with: impl Trait) -> Self` — Rewrite the shown value of `M`'s columns (Rails' proc pattern). The closure receives the column and the
+- `fn` **rewrite**`(with: impl Trait) -> Self` — Rewrite the shown value of `M`'s columns (Rails' proc pattern)
 
 ### `DefaultFilters`
 
@@ -2659,16 +2683,16 @@ since they restate the trait's own API.
 
 - `struct` **Chunking**` { max_rows: Option<usize>, max_bytes: Option<usize> }` — How [`Fixtures::load`] groups rows into `INSERT` statements
 - `trait` **CompositeFixtureKey** — A composite key of integer columns, built from the per-column values of a fixture row
-- `struct` **FixtureCache** — Rails' `create_fixtures` cache: a fixture set already loaded into this database, and
+- `struct` **FixtureCache** — Rails' `create_fixtures` cache: a fixture set already loaded into this database, and unchanged…
 - `type` **FixtureRow** — One row of [`Fixtures::table_rows`]: `(column, value)` in Rails' key order
-- `struct` **FixtureSets** — Fixture sets per named database (Rails' fixtures for a multi-database app: each connection
-- `struct` **Fixtures** — A set of fixture tables, built up by [`table`](Self::table) and written by
-- `fn` **all_table_names**`(owner: &str, paths: &[PathBuf], file_fixture_path: Option<&Path>) -> Result<Vec<String>>` — The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under
+- `struct` **FixtureSets** — Fixture sets per named database (Rails' fixtures for a multi-database app: each connection pool…
+- `struct` **Fixtures** — A set of fixture tables, built up by [`table`](Self::table) and written by [`load`](Self::load)
+- `fn` **all_table_names**`(owner: &str, paths: &[PathBuf], file_fixture_path: Option<&Path>) -> Result<Vec<String>>` — The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under each of…
 - `fn` **binary**`(path: impl Trait) -> Result<String>` — Standard base64 (padding optional, whitespace ignored), for `!binary` values
-- `fn` **composite_identify**`(label: &str, width: usize) -> Vec<i64>` — The ids Rails gives a fixture with a composite primary key of `width` columns:
+- `fn` **composite_identify**`(label: &str, width: usize) -> Vec<i64>` — The ids Rails gives a fixture with a composite primary key of `width` columns…
 - `fn` **identify**`(label: &str) -> i64` — The id Rails gives a fixture with this label: `Zlib.crc32(label) % (2^30 - 1)`
-- `fn` **identify_uuid**`(label: &str) -> Uuid` — The uuid Rails gives a fixture with this label for a uuid primary key
-- `fn` **insert_fixtures_set**`(db: &E, fixture_set: &[(&str, Vec<FixtureRow>)], tables_to_delete: &[&str]) -> Result<()>` — Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they
+- `fn` **identify_uuid**`(label: &str) -> Uuid` — The uuid Rails gives a fixture with this label for a uuid primary key…
+- `fn` **insert_fixtures_set**`(db: &E, fixture_set: &[(&str, Vec<FixtureRow>)], tables_to_delete: &[&str]) -> Result<()>` — Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they are…
 
 ### `CompositeFixtureKey`
 
@@ -2678,85 +2702,88 @@ since they restate the trait's own API.
 
 - `fn` **invalidate**`(self: &Self)` — Forget every loaded set; the next [`load`](Self::load) writes again
 - `fn` **is_loaded**`(self: &Self, fixtures: &Fixtures) -> bool` — Whether `fixtures` would be skipped
-- `fn` **load**`(self: &Self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>>` — Load `fixtures` unless this cache has already loaded this exact set. Returns the
+- `fn` **load**`(self: &Self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>>` — Load `fixtures` unless this cache has already loaded this exact set
 - `fn` **new**`() -> Self` — An empty cache
 
 ### `FixtureSets`
 
 - `fn` **get**`(self: &Self, name: &str) -> Option<&Fixtures>` — The fixtures for `name`
-- `fn` **load**`(self: &Self, dbs: &[(&str, &Db)]) -> Result<Vec<(String, usize)>>` — Load each set into the handle of the same name. A set with no handle, or a handle
+- `fn` **load**`(self: &Self, dbs: &[(&str, &Db)]) -> Result<Vec<(String, usize)>>` — Load each set into the handle of the same name
 - `fn` **new**`() -> Self` — No databases yet
 - `fn` **on**`(self: Self, name: &str, fixtures: Fixtures) -> Self` — The fixtures for the database called `name`
 
 ### `Fixtures`
 
-- `fn` **after_commit**`(self: Self, hook: impl Trait) -> Self` — Run `hook` once after the fixtures' transaction commits ([`load_atomic`](Self::load_atomic),
-- `fn` **all**`(self: &Self, db: &E) -> Result<Vec<M>> where M: Keyed<Key = Id<M>>, E: Executor` — Every fixture row of `M`, in the order the fixture file lists them
-- `fn` **at**`(self: Self, now: Timestamp) -> Self` — The time `created_at` and `updated_at` get (default: the connection's clock at load)
-- `fn` **chunk_bytes**`(self: Self, bytes: usize) -> Self` — Keep each `INSERT` under about `bytes` (SQL text plus text values; see [`Chunking`])
-- `fn` **chunk_rows**`(self: Self, rows: usize) -> Self` — Write at most `rows` rows per `INSERT` (see [`Chunking`])
-- `fn` **clear**`(self: &Self, db: &E) -> Result<()>` — Delete every row of the fixture tables and their habtm join tables (Rails clears a
-- `fn` **composite_key**`(self: &Self, label: &str) -> Result<M::Key> where M: Keyed, M::Key: CompositeFixtureKey` — The key tuple of the composite-key row labelled `label`: each key column's value as the
-- `fn` **config_model_class**`(self: &Self) -> Option<&str>` — The `_fixture: model_class:` that `M`'s file named (Rails `FixtureSet::File#model_class`)
-- `fn` **encrypted**`(self: Self, column: impl Trait) -> Self` — Encrypt the column `column` (`Book::name`) on load, as Rails does for an attribute
-- `fn` **encrypted_document**`(self: Self, _column: impl Trait) -> Self` — [`encrypted`](Self::encrypted) for a `json` column: the YAML mapping is encrypted as a JSON
-- `fn` **enum_names**`(self: Self, _column: C, names: &[(&str, E)]) -> Self` — Let the YAML name an integer enum's variants: with `#[db_enum(int)]` on `Status`,
-- `fn` **enum_names_bool**`(self: Self, _column: C, names: &[(&str, bool)]) -> Self` — [`enum_names`](Self::enum_names) for a boolean enum (Rails'
-- `fn` **enum_names_nullable**`(self: Self, _column: C, names: &[(&str, Option<E>)]) -> Self` — [`enum_names`](Self::enum_names) for an enum with a name for NULL (Rails'
-- `fn` **fingerprint**`(self: &Self) -> u64` — A fingerprint of everything that decides what [`load`](Self::load) writes: the tables,
-- `fn` **get**`(self: &Self, label: &str, db: &E) -> Result<M> where M: Keyed<Key = Id<M>>, E: Executor` — The row labelled `label`: `M::find` of the `id` the row gives, else of `identify(label)`
-- `fn` **get_all**`(self: &Self, labels: &[&str], db: &E) -> Result<Vec<M>> where M: Keyed<Key = Id<M>>, E: Executor` — Several labelled rows, in the order given (`users(:david, :steve)`)
-- `fn` **get_composite**`(self: &Self, label: &str, db: &E) -> Result<M> where M: Keyed, M::Key: CompositeFixtureKey, E: Executor` — The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`)
-- `fn` **habtm**`(self: Self, relation: R) -> Self` — Make the key named like the `has_and_belongs_to_many` `relation` a list of labels of the
-- `fn` **join_source_ref**`(self: Self, relation: R, key: &str) -> Self` — In the join table of `relation`, make the YAML key `key` a label of the relation's own
-- `fn` **join_table**`(self: Self, relation: R, yaml: &str) -> Result<Self>` — Add the fixture file of the join table of a `has_and_belongs_to_many` `relation`, a table
-- `fn` **join_table_in**`(self: Self, relation: R, dir: impl Trait) -> Result<Self>` — [`join_table`](Self::join_table), reading `<dir>/<join table>.yml`
-- `fn` **join_target_ref**`(self: Self, relation: R, key: &str) -> Self` — [`join_source_ref`](Self::join_source_ref) for the join column that points at the
-- `fn` **labels**`(self: &Self) -> Vec<&str>` — The labels of `M`'s table, in file order
-- `fn` **load**`(self: &Self, db: &E) -> Result<usize>` — Write every row, table by table in the order added, and return how many rows were written
-- `fn` **load_atomic**`(self: &Self, db: &Db) -> Result<usize>` — Load every table inside one transaction of its own, then fire the
-- `fn` **load_each**`(self: &Self, dbs: &[(&str, &Db)]) -> Result<Vec<(&str, usize)>>` — Load this set into every named handle (shards with one schema, Rails' per-pool fixture
-- `fn` **load_in**`(self: &Self, tx: &Transaction) -> Result<usize>` — Load inside the caller's transaction; the [`after_commit`](Self::after_commit) hooks
-- `fn` **new**`() -> Self` — No tables yet
-- `fn` **raw_value**`(self: &Self, label: &str, column: &str) -> Option<Value>` — The raw value of `column` in the row labelled `label` of `M`'s table, as read from the
-- `fn` **refer**`(self: Self, relation: R) -> Self` — Make the key named like the `belongs_to` `relation` a label reference: `author: david`
-- `fn` **refer_morph**`(self: Self, key: &str, morph: P) -> Self` — Make the YAML key `key` a polymorphic reference written `label (Type)`, as Rails'
-- `fn` **table**`(self: Self, yaml: &str) -> Result<Self>` — Add `M`'s table from this YAML text: a map of label to a map of column to value. Reading
-- `fn` **table_as**`(self: Self, yaml: &str) -> Result<Self>` — [`table`](Self::table) with the model the caller names winning over the file's
-- `fn` **table_dir**`(self: Self, dir: impl Trait) -> Result<Self>` — One table from every `*.yml` file under `dir`, at any depth (Rails reads
-- `fn` **table_file**`(self: Self, path: impl Trait) -> Result<Self>` — [`table`](Self::table), reading the file at `path`, which may sit in a subdirectory
-- `fn` **table_in**`(self: Self, dir: impl Trait) -> Result<Self>` — [`table`](Self::table), reading `<dir>/<table>.yml`
-- `fn` **table_name**`(self: &Self) -> Option<&str>` — The table `M`'s fixture set was read for (Rails `FixtureSet#table_name`): the model's
-- `fn` **table_named**`(self: Self, root: impl Trait, name: &str) -> Result<Self>` — The fixture set `name` under `root`, as Rails' `fixtures :name` reads it
-- `fn` **table_rows**`(self: &Self, now: Timestamp) -> Result<Vec<(&str, Vec<FixtureRow>)>>` — The rows [`load`](Self::load) writes for `M`'s fixture set, as Rails'
-- `fn` **with_template**`(self: Self, hook: impl Trait) -> Self` — Rails runs fixture files through ERB before reading the YAML. Here, every
+- **after_commit**`(self: Self, hook: impl Trait) -> Self`
+- **clear**`(self: &Self, db: &E) -> Result<()>`
+- **encrypted**`(self: Self, column: impl Trait) -> Self`
+- **enum_names**`(self: Self, _column: C, names: &[(&str, E)]) -> Self`
+- **fingerprint**`(self: &Self) -> u64`
+- **join_source_ref**`(self: Self, relation: R, key: &str) -> Self`
+- **join_table**`(self: Self, relation: R, yaml: &str) -> Result<Self>`
+- **join_target_ref**`(self: Self, relation: R, key: &str) -> Self`
+- **load**`(self: &Self, db: &E) -> Result<usize>`
+- **load_atomic**`(self: &Self, db: &Db) -> Result<usize>`
+- **load_in**`(self: &Self, tx: &Transaction) -> Result<usize>`
+- **table**`(self: Self, yaml: &str) -> Result<Self>`
+- **table_file**`(self: Self, path: impl Trait) -> Result<Self>`
+- **table_in**`(self: Self, dir: impl Trait) -> Result<Self>`
+- **table_rows**`(self: &Self, now: Timestamp) -> Result<Vec<(&str, Vec<FixtureRow>)>>`
+- **with_template**`(self: Self, hook: impl Trait) -> Self`
+
+#### `impl`
+
+- **all**`(self: &Self, db: &E) -> Result<Vec<M>>`
+- **at**`(self: Self, now: Timestamp) -> Self`
+- **chunk_bytes**`(self: Self, bytes: usize) -> Self`
+- **chunk_rows**`(self: Self, rows: usize) -> Self`
+- **composite_key**`(self: &Self, label: &str) -> Result<M::Key>`
+- **config_model_class**`(self: &Self) -> Option<&str>`
+- **encrypted_document**`(self: Self, _column: impl Trait) -> Self`
+- **enum_names_bool**`(self: Self, _column: C, names: &[(&str, bool)]) -> Self`
+- **enum_names_nullable**`(self: Self, _column: C, names: &[(&str, Option<E>)]) -> Self`
+- **get**`(self: &Self, label: &str, db: &E) -> Result<M>`
+- **get_all**`(self: &Self, labels: &[&str], db: &E) -> Result<Vec<M>>`
+- **get_composite**`(self: &Self, label: &str, db: &E) -> Result<M>`
+- **habtm**`(self: Self, relation: R) -> Self`
+- **join_table_in**`(self: Self, relation: R, dir: impl Trait) -> Result<Self>`
+- **labels**`(self: &Self) -> Vec<&str>`
+- **load_each**`(self: &Self, dbs: &[(&str, &Db)]) -> Result<Vec<(&str, usize)>>`
+- **new**`() -> Self`
+- **raw_value**`(self: &Self, label: &str, column: &str) -> Option<Value>`
+- **refer**`(self: Self, relation: R) -> Self`
+- **refer_morph**`(self: Self, key: &str, morph: P) -> Self`
+- **table_as**`(self: Self, yaml: &str) -> Result<Self>`
+- **table_dir**`(self: Self, dir: impl Trait) -> Result<Self>`
+- **table_name**`(self: &Self) -> Option<&str>`
+- **table_named**`(self: Self, root: impl Trait, name: &str) -> Result<Self>`
 ## `insert_select`
 
-- `struct` **InsertSelect** — An `INSERT … SELECT` waiting to run. Built by `Model::insert_select`
+- `struct` **InsertSelect** — An `INSERT … SELECT` waiting to run
 
 ### `InsertSelect<M>`
 
-- `fn` **on_conflict_ignore**`(self: Self) -> Self` — Skip the rows that hit a unique constraint: `ON CONFLICT DO NOTHING`. `run` returns
-- `fn` **run**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Run the statement: the number of rows inserted. A model's managed timestamps
-- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL `run` sends, for logs and tests. Binds stay placeholders; a statement
+- `fn` **on_conflict_ignore**`(self: Self) -> Self` — Skip the rows that hit a unique constraint: `ON CONFLICT DO NOTHING`
+- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run the statement: the number of rows inserted
+- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL `run` sends, for logs and tests
 ## `inspect`
 
-- `trait` **Inspect** — What a model changes in its `inspect` text. `#[model(inspect)]` says the application writes
-- `struct` **InspectList** — The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that
-- `fn` **attribute**`(field: &str, bind: &Bind) -> String` — Rails' `format_for_inspect`: a string longer than 50 characters is cut to 50 and `...`; a
+- `trait` **Inspect** — What a model changes in its `inspect` text
+- `struct` **InspectList** — The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that was set…
+- `fn` **attribute**`(field: &str, bind: &Bind) -> String` — Rails' `format_for_inspect`: a string longer than 50 characters is cut to 50 and `...`; a NULL is…
 - `fn` **big_decimal**`(text: &str) -> String` — Ruby's `BigDecimal#inspect` of a decimal written as text (`34.15` is `0.3415e2`)
-- `fn` **class**`(db: &E) -> Result<String>` — Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or
+- `fn` **class**`(db: &E) -> Result<String>` — Rails' `Model.inspect`: `Topic(id: integer, title: string, ..)` from the live table, or…
 - `fn` **float**`(v: f64) -> String` — Ruby's `Float#inspect`
-- `fn` **literal**`(bind: &Bind) -> String` — `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)`
-- `fn` **record**`(binds: &[Bind]) -> String` — Rails' `inspect` of a record: `#<Topic id: 1, title: "..">`, the columns
-- `fn` **relation**`(records: &[M]) -> String` — The loaded records of a relation, as Rails' `inspect` of a loaded relation writes them (no
-- `fn` **relation_pretty_print**`(records: &[M]) -> String` — The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no
+- `fn` **literal**`(bind: &Bind) -> String` — `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)` text
+- `fn` **record**`(binds: &[Bind]) -> String` — Rails' `inspect` of a record: `#<Topic id: 1, title: "..">`, the columns…
+- `fn` **relation**`(records: &[M]) -> String` — The loaded records of a relation, as Rails' `inspect` of a loaded relation writes them (no query)
+- `fn` **relation_pretty_print**`(records: &[M]) -> String` — The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no query)
 - `fn` **string**`(text: &str) -> String` — Ruby's `String#inspect` of `text`
 
 ### `Inspect`
 
-- `fn` **inspect_attribute**`(self: &Self, column: ColumnRef<Self>, shown: String) -> String` — The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails
-- `fn` **inspect_override**`(self: &Self) -> Option<String>` — A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print`
+- `fn` **inspect_attribute**`(self: &Self, column: ColumnRef<Self>, shown: String) -> String` — The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails…
+- `fn` **inspect_override**`(self: &Self) -> Option<String>` — A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print` then…
 
 ### `InspectList`
 
@@ -2768,11 +2795,11 @@ since they restate the trait's own API.
 ## `integration`
 
 - `enum` **CacheFormat** — How a cache key writes its timestamp (Rails `cache_timestamp_format`, `to_fs(:usec)`)
-- `trait` **CacheKey** — `model_name.cache_key`, the record's key and its timestamp: Rails' `cache_key`,
-- `struct` **KeyedRows** — A query's rows read once and kept (Rails `relation.load`): `cache_key` reads them and sends
+- `trait` **CacheKey** — `model_name.cache_key`, the record's key and its timestamp: Rails' `cache_key`, `cache_version` and…
+- `struct` **KeyedRows** — A query's rows read once and kept (Rails `relation.load`): `cache_key` reads them and sends nothing
 - `trait` **ToParam** — Rails `to_param` of a stored record
-- `fn` **parameterize**`(text: &str) -> String` — Rails `String#parameterize`: lower case, anything outside `a-z 0-9 - _` becomes one `-`,
-- `fn` **truncate_words**`(text: &str, length: usize) -> String` — Rails `truncate(length, separator: /-/, omission: "")`: past `length` characters, cut at the
+- `fn` **parameterize**`(text: &str) -> String` — Rails `String#parameterize`: lower case, anything outside `a-z 0-9 - _` becomes one `-`, no leading…
+- `fn` **truncate_words**`(text: &str, length: usize) -> String` — Rails `truncate(length, separator: /-/, omission: "")`: past `length` characters, cut at the last…
 
 ### `CacheFormat`
 
@@ -2784,7 +2811,7 @@ since they restate the trait's own API.
 
 ### `CacheKey`
 
-- `fn` **cache_key**`(self: &Self) -> String` — `"<name>/<id>-<timestamp>"`; with `#[model(cache_versioning)]` or without a timestamp,
+- `fn` **cache_key**`(self: &Self) -> String` — `"<name>/<id>-<timestamp>"`; with `#[model(cache_versioning)]` or without a timestamp…
 - `fn` **cache_key_with_version**`(self: &Self) -> String` — The key and the version, whatever the setting: `"<name>/<id>-<timestamp>"` either way
 - `fn` **cache_version**`(self: &Self) -> Option<String>` — The timestamp, only with `#[model(cache_versioning)]` (and a timestamp to write)
 
@@ -2796,20 +2823,20 @@ since they restate the trait's own API.
 
 ### `ToParam`
 
-- `fn` **to_param**`(self: &Self) -> String` — The key as text (a composite key joined by `#[model(param_delimiter = ..)]`, `_` by
+- `fn` **to_param**`(self: &Self) -> String` — The key as text (a composite key joined by `#[model(param_delimiter = ..)]`, `_` by default); with…
 ## `integrity`
 
-- `fn` **check_all_foreign_keys_valid**`(db: &E) -> Result<()>` — Fail if any row of any table breaks a foreign key
-- `fn` **disable_referential_integrity**`(db: &E, f: F) -> Result<T, Er> where E: Primary, F: AsyncFnOnce, Er: From<Error> + AsDbError` — Run `f` with foreign keys unenforced, then enforce them again
-- `fn` **disable_referential_integrity_pinned**`(db: &Db, f: F) -> Result<T, Er> where F: AsyncFnOnce, Er: From<Error> + AsDbError` — [`disable_referential_integrity`] on one connection taken from `db`: the block gets that
+- `fn` **check_all_foreign_keys_valid**`(db: &E) -> Result<()>` — Fail if any row of any table breaks a foreign key (Rails `check_all_foreign_keys_valid!`)…
+- `fn` **disable_referential_integrity**`(db: &E, f: F) -> Result<T, Er>` — Run `f` with foreign keys unenforced, then enforce them again
+- `fn` **disable_referential_integrity_pinned**`(db: &Db, f: F) -> Result<T, Er>` — [`disable_referential_integrity`] on one connection taken from `db`: the block gets that connection…
 ## `key_provider`
 
 - `struct` **DerivedSecretKeyProvider** — Keys derived from passwords (Rails `DerivedSecretKeyProvider`)
-- `struct` **DeterministicKeyProvider** — The key provider of deterministic attributes: one derived key, which cannot be rotated
-- `struct` **EnvelopeEncryptionKeyProvider** — A fresh random key for every message, stored in the message encrypted with the primary key
+- `struct` **DeterministicKeyProvider** — The key provider of deterministic attributes: one derived key, which cannot be rotated (Rails…
+- `struct` **EnvelopeEncryptionKeyProvider** — A fresh random key for every message, stored in the message encrypted with the primary key (Rails…
 - `trait` **KeyProvider** — Where keys come from
 - `struct` **StaticKeyProvider** — A fixed list of keys: the last one encrypts, every one decrypts (Rails `KeyProvider.new`)
-- `fn` **key_id**`(key: &Key) -> String` — The id of a key: a short fingerprint stored in the message when `store_key_references` is on
+- `fn` **key_id**`(key: &Key) -> String` — The id of a key: a short fingerprint stored in the message when `store_key_references` is on (Rails…
 
 ### `DerivedSecretKeyProvider`
 
@@ -2819,7 +2846,7 @@ since they restate the trait's own API.
 
 ### `DeterministicKeyProvider`
 
-- `fn` **new**`(passwords: &[S], salt: &str) -> Res<Self>` — A `Configuration` error for more than one password: a rotated key would change the
+- `fn` **new**`(passwords: &[S], salt: &str) -> Res<Self>` — A `Configuration` error for more than one password: a rotated key would change the ciphertext of…
 - `fn` **with_digest**`(passwords: &[S], salt: &str, digest: Digest) -> Res<Self>` — [`new`](Self::new) with the derivation digest
 
 ### `EnvelopeEncryptionKeyProvider`
@@ -2840,34 +2867,34 @@ since they restate the trait's own API.
 ## `load`
 
 - `type` **CollectionHook** — A `before_add`-style collection callback (D209)
-- `struct` **CollectionMark** — The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`
-- `trait` **CountAlias** — A marker type naming one `with_count_as` count. Declare it with [`count_alias!`](crate::count_alias)
-- `trait` **Counted** — A `has_many` declared with `counter_cache = col`: the owner's count column (D165). Only
+- `struct` **CollectionMark** — The strict mark of a collection a record in `n_plus_one_only` mode read (Rails…
+- `trait` **CountAlias** — A marker type naming one `with_count_as` count
+- `trait` **Counted** — A `has_many` declared with `counter_cache = col`: the owner's count column (D165)
 - `struct` **Group** — Preloaders for rows of several models, loaded together (`Preloader::also`)
-- `trait` **Habtm** — A `has_and_belongs_to_many` relation (Rails `has_and_belongs_to_many`): a many-to-many link read
-- `struct` **Include** — A relation prepared for loading: optionally filtered, ordered and with relations
-- `struct` **LooseMark** — The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
-- `struct` **MorphLoaded** — A polymorphic reference loaded with relations of its target models
+- `trait` **Habtm** — A `has_and_belongs_to_many` relation (Rails `has_and_belongs_to_many`): a many-to-many link read…
+- `struct` **Include** — A relation prepared for loading: optionally filtered, ordered and with relations of its own…
+- `struct` **LooseMark** — The off switch of strict loading (Rails `strict_loading!(false)` on a record…
+- `struct` **MorphLoaded** — A polymorphic reference loaded with relations of its target models…
 - `struct` **MorphWith** — A polymorphic reference together with what is loaded under its target models
-- `type` **Nested** — A relation loaded with relations of its own, in the flat form [`With`] takes:
+- `type` **Nested** — A relation loaded with relations of its own, in the flat form [`With`] takes…
 - `struct` **OverRows** — A [`Preloader`] over [`Row`]s, some of them loaded already
 - `trait` **Participant** — Something a [`Group`] loads: a preloader, or a group of them
 - `struct` **Preloader** — Relations to load for rows of one model that are already in hand
-- `struct` **RelColumn** — A column a relation names: its table and its name (HB, D218). `name()` is the text for display
+- `struct` **RelColumn** — A column a relation names: its table and its name (HB, D218)
 - `trait` **Relation** — A relation constant such as `Post::comments`
 - `struct` **RelationInfo**` { kind: &str, name: &str, model: &str, model_table: &str, source_primary_key: Option<RelColumn>, deprecated: bool, target: &str, target_table: &str, target_path: &str, through: bool, collection: bool, chain: usize, nested: bool, foreign_key: Option<RelColumn>, association_primary_key: Option<RelColumn>, active_record_primary_key: Option<RelColumn>, type_column: Option<RelColumn>, join_table: Option<&str>, counter_cache: Option<RelColumn>, counter_cache_active: bool, autosave: Option<bool>, validates: bool, scoped: bool }` — A relation as the introspection functions describe it
 - `trait` **RelationOps** — Methods on a relation constant
-- `enum` **Row** — A row handed to [`Preloader::over`]: one that already carries the preloader's relations
-- `type` **With** — The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`. `#[model]` also
-- `fn` **before_add_count**`(_relation: R) -> usize` — How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`, D2814):
+- `enum` **Row** — A row handed to [`Preloader::over`]: one that already carries the preloader's relations (the type a…
+- `type` **With** — The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`
+- `fn` **before_add_count**`(_relation: R) -> usize` — How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`…
 - `fn` **chain_of**`(_relation: R) -> Vec<RelationInfo>` — Rails' `reflection.chain` of `relation` (HB, D218)
-- `fn` **foreign_key_columns**`(_relation: R) -> Vec<&str>` — The columns that make up a relation's foreign key, in key order (Rails `reflection.foreign_key`
+- `fn` **foreign_key_columns**`(_relation: R) -> Vec<&str>` — The columns that make up a relation's foreign key, in key order (Rails `reflection.foreign_key` of…
 - `fn` **foreign_key_of**`(_field: P) -> RelColumn` — The key column of the polymorphic reference `field` (Rails `.foreign_key`)
-- `fn` **foreign_type_of**`(_field: P) -> RelColumn` — The kind column of the polymorphic reference `field` (Rails `reflect_on_association(:x)
-- `fn` **habtm_join_table**`(left: &str, right: &str) -> String` — The join table Rails derives for a `has_and_belongs_to_many` between two tables: their
+- `fn` **foreign_type_of**`(_field: P) -> RelColumn` — The kind column of the polymorphic reference `field` (Rails…
+- `fn` **habtm_join_table**`(left: &str, right: &str) -> String` — The join table Rails derives for a `has_and_belongs_to_many` between two tables: their names in…
 - `fn` **has_inverse**`(relation: R) -> bool` — Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`)
 - `fn` **inverse_of**`(relation: R) -> Option<RelationInfo>` — The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`
-- `fn` **klass_of**`(relation: R) -> Result<&str>` — The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`,
+- `fn` **klass_of**`(relation: R) -> Result<&str>` — The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`…
 
 ### `Group<A, B>`
 
@@ -2876,36 +2903,36 @@ since they restate the trait's own API.
 
 ### `Include`
 
-- `fn` **available**`(self: Self, pool: P) -> Self where R::Card: SingleCard, P: IntoIterator<Item = R::Target>` — Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a
-- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)> where A: CountArg<R::Target, I>` — Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
+- `fn` **available**`(self: Self, pool: P) -> Self` — Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a parent whose…
+- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>` — Also count a has_many of the target rows, next to them (nested `with_count`, D1342)…
 
 ### `Include<R, N>`
 
-- `fn` **available**`(self: Self, pool: P) -> Self where R::Card: SingleCard, P: IntoIterator<Item = R::Target>` — Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a
-- `fn` **eager_load**`(self: Self, spec: E) -> Include<R, (JoinedNested<E::Include>, N)> where E: EagerSpec, E::Rel: Relation<Source = R::Target>` — Also join a relation of the target rows into the same statement (`eager_load` of an
-- `fn` **filter**`(self: Self, condition: C) -> Self where C: IntoCond<R::Target, I>` — Load only the target rows matching a condition
-- `fn` **limit_per_parent**`(self: Self, n: u64) -> Self` — At most `n` target rows for each parent, the first `n` in the include's `order_by`
-- `fn` **only_deleted**`(self: Self) -> Self where R::Target: SoftDelete` — Load only the soft-deleted target rows (§6.7): `deleted_at IS NOT NULL`
-- `fn` **order_by**`(self: Self, order: O) -> Self where O: IntoOrder<R::Target, I>` — Order the loaded rows of each parent
-- `fn` **strict_loading**`(self: Self) -> Include<R, (StrictMark, N::Out)> where N: MarkSet<R::Target, StrictMark>` — Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
-- `fn` **unscoped**`(self: Self) -> Self` — Load the target rows without the target's default scope (Rails `Target.unscoped { .. }`
-- `fn` **via_loaded**`(self: Self, owner: &R::Source, middle: &T) -> Self` — A middle record of a `through` chain already in hand for `owner` (Rails reuses a loaded
-- `fn` **with**`(self: Self, preload: P) -> Include<R, (Adopted<R::Target, N, P::Spec>, N)> where N: Adopt<R::Target, P::Spec>` — Also load a relation of the target rows
-- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)> where A: CountArg<R::Target, I>` — Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
-- `fn` **with_count_as**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel, B>, N)> where B: CountAlias, A: CountArg<R::Target, I>` — [`with_count`](Self::with_count) under a name of its own (D1348)
-- `fn` **with_deleted**`(self: Self) -> Self where R::Target: SoftDelete` — Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`
+- `fn` **available**`(self: Self, pool: P) -> Self` — Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a parent whose…
+- `fn` **eager_load**`(self: Self, spec: E) -> Include<R, (JoinedNested<E::Include>, N)>` — Also join a relation of the target rows into the same statement (`eager_load` of an `eager_load`…
+- `fn` **filter**`(self: Self, condition: C) -> Self` — Load only the target rows matching a condition
+- `fn` **limit_per_parent**`(self: Self, n: u64) -> Self` — At most `n` target rows for each parent, the first `n` in the include's `order_by` (Rails…
+- `fn` **only_deleted**`(self: Self) -> Self` — Load only the soft-deleted target rows (§6.7): `deleted_at IS NOT NULL`
+- `fn` **order_by**`(self: Self, order: O) -> Self` — Order the loaded rows of each parent
+- `fn` **strict_loading**`(self: Self) -> Include<R, (StrictMark, N::Out)>` — Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the children, D1326)…
+- `fn` **unscoped**`(self: Self) -> Self` — Load the target rows without the target's default scope (Rails `Target.unscoped { .. }` around a…
+- `fn` **via_loaded**`(self: Self, owner: &R::Source, middle: &T) -> Self` — A middle record of a `through` chain already in hand for `owner` (Rails reuses a loaded through…
+- `fn` **with**`(self: Self, preload: P) -> Include<R, (Adopted<R::Target, N, P::Spec>, N)>` — Also load a relation of the target rows
+- `fn` **with_count**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>` — Also count a has_many of the target rows, next to them (nested `with_count`, D1342)…
+- `fn` **with_count_as**`(self: Self, relation: A) -> Include<R, (WithCount<A::Rel, B>, N)>` — [`with_count`](Self::with_count) under a name of its own (D1348)
+- `fn` **with_deleted**`(self: Self) -> Self` — Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`
 
 ### `MorphLoaded`
 
-- `fn` **nested**`(self: &Self) -> Option<&N::Value> where N: UnderValue<T, I>` — What was loaded below the `T` record, or `None` when the reference points at another
+- `fn` **nested**`(self: &Self) -> Option<&N::Value>` — What was loaded below the `T` record, or `None` when the reference points at another model
 
 ### `MorphLoaded<V, N>`
 
-- `fn` **nested**`(self: &Self) -> Option<&N::Value> where N: UnderValue<T, I>` — What was loaded below the `T` record, or `None` when the reference points at another
+- `fn` **nested**`(self: &Self) -> Option<&N::Value>` — What was loaded below the `T` record, or `None` when the reference points at another model
 
 ### `MorphWith<B, N>`
 
-- `fn` **under**`(self: Self, preload: P) -> MorphWith<B, (Under<T, P::Spec>, N)> where B: MorphTarget<T>, T: Model, P: Preload<T>` — Also load a relation of the `T` records the reference points at. Name the model:
+- `fn` **under**`(self: Self, preload: P) -> MorphWith<B, (Under<T, P::Spec>, N)>` — Also load a relation of the `T` records the reference points at
 
 ### `OverRows<M, L>`
 
@@ -2914,23 +2941,23 @@ since they restate the trait's own API.
 
 ### `Preloader`
 
-- `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's: includes that read the same
-- `fn` **over**`(self: Self, rows: Vec<Row<M, L>>) -> OverRows<M, L>` — Preload for `rows`, of which some already carry every relation of this preloader
-- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the relations: one statement per relation, none for a relation whose keys the
-- `fn` **with**`(self: Self, preload: P) -> Preloader<M, (P::Spec, L)>` — Load a relation: a relation constant or an [`Include`](Include)
+- `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's: includes that read the same target, key…
+- `fn` **over**`(self: Self, rows: Vec<Row<M, L>>) -> OverRows<M, L>` — Preload for `rows`, of which some already carry every relation of this preloader (Rails'…
+- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the relations: one statement per relation, none for a relation whose keys the `available` rows…
+- `fn` **with**`(self: Self, preload: P) -> Preloader<M, (P::Spec, L)>` — Load a relation: a relation constant or an [`Include`] (`Post::author.available(authors)`)
 
 ### `Preloader<M, ()>`
 
-- `fn` **loaded**`(rows: Vec<R>) -> Extending<M, R::Set, ()>` — Preload more relations on rows that already carry some (Rails' `Preloader` skips an
-- `fn` **on**`(rows: Vec<M>) -> Self` — Preload for `rows`. The loaded rows come back in the order given
-- `fn` **spec**`(preload: P) -> Preloader<M, (P::Spec, ())>` — The relations first, the rows after: `Preloader::spec(Post::author).over(rows)` takes rows
+- `fn` **loaded**`(rows: Vec<R>) -> Extending<M, R::Set, ()>` — Preload more relations on rows that already carry some (Rails' `Preloader` skips an association a…
+- `fn` **on**`(rows: Vec<M>) -> Self` — Preload for `rows`
+- `fn` **spec**`(preload: P) -> Preloader<M, (P::Spec, ())>` — The relations first, the rows after: `Preloader::spec(Post::author).over(rows)` takes rows of which…
 
 ### `Preloader<M, L>`
 
-- `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's: includes that read the same
-- `fn` **over**`(self: Self, rows: Vec<Row<M, L>>) -> OverRows<M, L>` — Preload for `rows`, of which some already carry every relation of this preloader
-- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the relations: one statement per relation, none for a relation whose keys the
-- `fn` **with**`(self: Self, preload: P) -> Preloader<M, (P::Spec, L)>` — Load a relation: a relation constant or an [`Include`](Include)
+- `fn` **also**`(self: Self, other: P) -> Group<Self, P>` — Load this preloader's relations together with another's: includes that read the same target, key…
+- `fn` **over**`(self: Self, rows: Vec<Row<M, L>>) -> OverRows<M, L>` — Preload for `rows`, of which some already carry every relation of this preloader (Rails'…
+- `fn` **run**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — Load the relations: one statement per relation, none for a relation whose keys the `available` rows…
+- `fn` **with**`(self: Self, preload: P) -> Preloader<M, (P::Spec, L)>` — Load a relation: a relation constant or an [`Include`] (`Post::author.available(authors)`)
 
 ### `RelColumn`
 
@@ -2940,32 +2967,32 @@ since they restate the trait's own API.
 ### `RelationInfo`
 
 - `fn` **describe**`(_relation: R) -> Self` — The description of `relation` itself
-- `fn` **foreign_key_columns**`(_relation: R) -> Vec<RelColumn>` — Every foreign-key column of a direct link, in key order (Rails `reflection.foreign_key`
-- `fn` **try_active_record_primary_key**`(self: &Self) -> Result<RelColumn>` — Rails `reflection.active_record_primary_key`, which raises when the model the relation
-- `fn` **try_association_primary_key**`(self: &Self) -> Result<RelColumn>` — Rails `reflection.association_primary_key`, which raises when the target has no
+- `fn` **foreign_key_columns**`(_relation: R) -> Vec<RelColumn>` — Every foreign-key column of a direct link, in key order (Rails `reflection.foreign_key` for a…
+- `fn` **try_active_record_primary_key**`(self: &Self) -> Result<RelColumn>` — Rails `reflection.active_record_primary_key`, which raises when the model the relation is declared…
+- `fn` **try_association_primary_key**`(self: &Self) -> Result<RelColumn>` — Rails `reflection.association_primary_key`, which raises when the target has no primary key…
 
 ### `RelationOps`
 
-- `fn` **any**`(self: Self, condition: C) -> Cond<Self::Source> where C: IntoCond<Self::Target, I>` — Source rows that have at least one related row matching a condition
-- `fn` **available**`(self: Self, pool: P) -> Include<Self, ()> where Self::Card: SingleCard, P: IntoIterator<Item = Self::Target>` — Target rows already in hand, used instead of read ([`Include::available`], D207)
-- `fn` **count_for**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait where Self: Relation<Card = Many>` — The number of related rows of each of `parents`, in one grouped statement per chunk of
-- `fn` **count_for_keyed**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait where Self: Relation<Card = Many>` — [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the
-- `fn` **eager_load**`(self: Self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())> where E: EagerSpec, E::Rel: Relation<Source = Self::Target>` — Also join a relation of the target into the same `eager_load` statement
+- `fn` **any**`(self: Self, condition: C) -> Cond<Self::Source>` — Source rows that have at least one related row matching a condition
+- `fn` **available**`(self: Self, pool: P) -> Include<Self, ()>` — Target rows already in hand, used instead of read ([`Include::available`], D207)
+- `fn` **count_for**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait` — The number of related rows of each of `parents`, in one grouped statement per chunk of parents and…
+- `fn` **count_for_keyed**`(self: Self, parents: &[Self::Source], db: &E) -> impl Trait` — [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the list…
+- `fn` **eager_load**`(self: Self, spec: E) -> Include<Self, (JoinedNested<E::Include>, ())>` — Also join a relation of the target into the same `eager_load` statement…
 - `fn` **exists**`(self: Self) -> Cond<Self::Source>` — Source rows that have at least one related row (`EXISTS`)
-- `fn` **filter**`(self: Self, condition: C) -> Include<Self, ()> where C: IntoCond<Self::Target, I>` — Load only the target rows matching a condition
-- `fn` **is**`(self: Self, target: &Self::Target) -> Result<Cond<Self::Source>>` — Source rows whose link points at `target` (Rails `where(author: record)`): the source's
-- `fn` **limit_per_parent**`(self: Self, n: u64) -> Include<Self, ()>` — At most `n` target rows for each parent (Rails `limit_per_parent`, D1325): the first `n`
-- `fn` **missing**`(self: Self) -> Cond<Self::Source>` — Source rows that have no related row. One link is `NOT EXISTS`; a `through` chain follows
-- `fn` **only_deleted**`(self: Self) -> Include<Self, ()> where Self::Target: SoftDelete` — Load only the soft-deleted target rows (§6.7)
-- `fn` **order_by**`(self: Self, order: O) -> Include<Self, ()> where O: IntoOrder<Self::Target, I>` — Order the loaded rows of each parent
-- `fn` **related_count**`(self: Self) -> Expr<Self::Source, i64, NotNull>` — The number of related rows, as a value the source's own row computes: the correlated
-- `fn` **related_count_where**`(self: Self, condition: C) -> Expr<Self::Source, i64, NotNull> where C: IntoCond<Self::Target, I>` — [`related_count`](RelationOps::related_count) over the related rows matching a condition
+- `fn` **filter**`(self: Self, condition: C) -> Include<Self, ()>` — Load only the target rows matching a condition
+- `fn` **is**`(self: Self, target: &Self::Target) -> Result<Cond<Self::Source>>` — Source rows whose link points at `target` (Rails `where(author: record)`): the source's link column…
+- `fn` **limit_per_parent**`(self: Self, n: u64) -> Include<Self, ()>` — At most `n` target rows for each parent (Rails `limit_per_parent`, D1325): the first `n` in the…
+- `fn` **missing**`(self: Self) -> Cond<Self::Source>` — Source rows that have no related row
+- `fn` **only_deleted**`(self: Self) -> Include<Self, ()>` — Load only the soft-deleted target rows (§6.7)
+- `fn` **order_by**`(self: Self, order: O) -> Include<Self, ()>` — Order the loaded rows of each parent
+- `fn` **related_count**`(self: Self) -> Expr<Self::Source, i64, NotNull>` — The number of related rows, as a value the source's own row computes: the correlated…
+- `fn` **related_count_where**`(self: Self, condition: C) -> Expr<Self::Source, i64, NotNull>` — [`related_count`](RelationOps::related_count) over the related rows matching a condition
 - `fn` **strict_loading**`(self: Self) -> Include<Self, (StrictMark, ())>` — Load the rows strict: their own lazy `related(..)` reads fail (D1326)
 - `fn` **unscoped**`(self: Self) -> Include<Self, ()>` — Load the target rows without the target's default scope (`Include::unscoped`)
 - `fn` **via_loaded**`(self: Self, owner: &Self::Source, middle: &T) -> Include<Self, ()>` — A loaded middle record of a `through` chain, for `owner` (`Include::via_loaded`, D449d)
 - `fn` **with**`(self: Self, preload: P) -> Include<Self, (P::Spec, ())>` — Load the relation together with a relation of its target
-- `fn` **with_count**`(self: Self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())> where A: CountArg<Self::Target, I>` — Also count a has_many of the target rows (nested `with_count`, D1342)
-- `fn` **with_deleted**`(self: Self) -> Include<Self, ()> where Self::Target: SoftDelete` — Load the soft-deleted target rows too (§6.7)
+- `fn` **with_count**`(self: Self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>` — Also count a has_many of the target rows (nested `with_count`, D1342)
+- `fn` **with_deleted**`(self: Self) -> Include<Self, ()>` — Load the soft-deleted target rows too (§6.7)
 
 ### `Row`
 
@@ -2976,7 +3003,7 @@ since they restate the trait's own API.
 - `struct` **Locales** — The catalogues of every locale an application speaks; see the module docs
 - `struct` **UnknownLocale** — A locale tag no catalogue was registered under
 - `fn` **scoped_locale**`() -> Option<String>` — The tag set by the innermost [`with_locale`], if any
-- `fn` **with_locale**`(tag: impl Trait, fut: F) -> F::Output` — Run `fut` with `tag` as the current locale (`I18n.with_locale(tag) { .. }`). The previous
+- `fn` **with_locale**`(tag: impl Trait, fut: F) -> F::Output` — Run `fut` with `tag` as the current locale (`I18n.with_locale(tag) { .. }`)
 - `fn` **with_locale_sync**`(tag: impl Trait, f: impl Trait) -> R` — [`with_locale`] for code that does not `.await`
 
 ### `Locales`
@@ -2985,7 +3012,7 @@ since they restate the trait's own API.
 - `fn` **current**`(self: &Self) -> String` — The locale in force: the innermost [`with_locale`] tag, else the default
 - `fn` **current_messages**`(self: &Self) -> Result<Messages, UnknownLocale>` — The catalogue of the locale in force ([`Locales::current`])
 - `fn` **default_locale**`(self: Self, tag: impl Trait) -> Self` — `I18n.default_locale = tag`: what [`Locales::current`] reads outside any [`with_locale`]
-- `fn` **fallback**`(self: Self, tag: &str, parent: impl Trait) -> Self` — `tag` asks `parent` for a message it has no entry for (`es-MX` falls back to `es`). A
+- `fn` **fallback**`(self: Self, tag: &str, parent: impl Trait) -> Self` — `tag` asks `parent` for a message it has no entry for (`es-MX` falls back to `es`)
 - `fn` **in_locale**`(self: &Self, tag: &str) -> Result<Messages, UnknownLocale>` — The catalogue of `tag` with its parent locales attached as fallbacks
 - `fn` **locale**`(self: Self, tag: impl Trait, messages: Messages) -> Self` — Register (or replace) the catalogue of `tag`
 - `fn` **new**`() -> Self` — No locales and `en` as the default tag; add some with [`Locales::locale`]
@@ -3009,55 +3036,58 @@ since they restate the trait's own API.
 
 ### `Messages`
 
-- `fn` **attribute_format**`(self: Self, _column: C, text: impl Trait) -> Self` — `activerecord.errors.models.<model>.attributes.<attr>.format`; read when
-- `fn` **attribute_message**`(self: Self, _column: C, kind: &ErrorKind, text: impl Trait) -> Self` — `activerecord.errors.models.<model>.attributes.<column>.<kind>`
-- `fn` **attribute_name**`(self: Self, _column: C, name: impl Trait) -> Self` — `activerecord.attributes.<model>.<column>`: the name messages and `full_messages` use
-- `fn` **customize_full_message**`(self: Self) -> Self` — `ActiveModel::Error.i18n_customize_full_message = true`. Off, as in Rails' own default,
-- `fn` **default_message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self` — `errors.messages.<kind>` (every model, after the record-wide scope)
-- `fn` **fallback**`(self: Self, parent: Self) -> Self` — The parent locale's catalogue is asked about a scope when this one has no entry for it
-- `fn` **format**`(self: Self, text: impl Trait) -> Self` — `errors.format`: how `full_messages` writes an attribute and its message
-- `fn` **full_messages**`(self: &Self, errors: &ValidationErrors) -> Vec<String>` — Rails `errors.full_messages` under these overrides: `errors.format`, and, once
-- `fn` **full_messages_for**`(self: &Self, errors: &ValidationErrors, column: C) -> Vec<String>` — Rails `errors.full_messages_for(:title)`
-- `fn` **full_messages_in**`(self: &Self, _relation: R, errors: &ValidationErrors) -> Vec<String>` — `full_messages` of the errors of a graph, with the names and formats registered for the
-- `fn` **generate_message**`(self: &Self, column: C, kind: &ErrorKind, message: Option<&str>, value: Option<&str>) -> String` — Rails `errors.generate_message(:title, :taken, message: .., value: ..)`: `message` when
-- `fn` **global_attribute_message**`(self: Self, _column: C, kind: &ErrorKind, text: impl Trait) -> Self` — `errors.attributes.<column>.<kind>`: the column's name on every model, tried after
-- `fn` **human_attribute**`(self: &Self, name: &str, default: Option<&str>) -> String` — `Model.human_attribute_name("author_name", default: "..")`: for a name that is not a typed
-- `fn` **human_attribute_name**`(self: &Self, _column: C) -> String` — `human_attribute_name`: the override, else the humanised column name
-- `fn` **human_model_name**`(self: &Self) -> String` — `Model.model_name.human`: the registered name for the model or the nearest model it
-- `fn` **human_model_name_count**`(self: &Self, count: i64) -> String` — `Model.model_name.human(count: n)`: the `one` form for 1, the `other` form otherwise, or
-- `fn` **inherits**`(self: Self) -> Self` — `Child < Parent` (`lookup_ancestors`): a name `Child` has no entry for is looked up under
-- `fn` **message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self` — `activerecord.errors.messages.<kind>`
-- `fn` **model_format**`(self: Self, text: impl Trait) -> Self` — `activerecord.errors.models.<model>.format`; read when
-- `fn` **model_message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self` — `activerecord.errors.models.<model>.<kind>`
-- `fn` **model_name**`(self: Self, name: impl Trait) -> Self` — `activerecord.models.<model>`: the name [`human_model_name`](Self::human_model_name)
-- `fn` **model_name_forms**`(self: Self, one: impl Trait, other: impl Trait) -> Self` — `activerecord.models.<model>` with plural forms (`one:` and `other:`), for
-- `fn` **nested_attribute_name**`(self: Self, _relation: R, column: &str, name: impl Trait) -> Self` — `activerecord.attributes.<owner>.<relation>.<column>`: the name `full_messages_in` calls a
-- `fn` **new**`() -> Self` — No overrides: the built-in messages
-- `fn` **record_invalid**`(self: Self, text: impl Trait) -> Self` — `activerecord.errors.messages.record_invalid` (Rails reads it before the global `errors.messages.record_invalid`)
-- `fn` **record_invalid_message**`(self: &Self, errors: &ValidationErrors) -> String` — Rails `RecordInvalid#message`: `Validation failed: ` and the full messages, or the
-- `fn` **record_invalid_message_of**`(self: &Self, errors: &ValidationErrors) -> String` — [`record_invalid_message`](Self::record_invalid_message) with the catalog's attribute names
-- `fn` **relation_format**`(self: Self, _relation: R, format: impl Trait) -> Self` — `activerecord.errors.models.<owner>/<relation>.format`: the format `full_messages_in` uses
-- `fn` **relation_message**`(self: Self, _relation: R, kind: &ErrorKind, text: impl Trait) -> Self` — The same, on a relation (`validates_associated :replies`)
-- `fn` **relation_name**`(self: Self, _relation: R, name: impl Trait) -> Self` — `activerecord.attributes.<owner>.<relation>`: the name a message calls the relation
-- `fn` **translate**`(self: &Self, errors: &ValidationErrors) -> ValidationErrors` — The errors of a write of `M` with their built-in messages replaced by the overrides
-- `fn` **translate_in**`(self: &Self, _relation: R, errors: &ValidationErrors) -> ValidationErrors` — [`translate`](Self::translate) for the errors of a graph: an entry filed under
-- `fn` **translate_with_values**`(self: &Self, errors: &ValidationErrors, value_of: impl Trait) -> ValidationErrors` — [`translate`](Self::translate) when the caller knows the refused values: `value_of(column)`
+- **customize_full_message**`(self: Self) -> Self`
+- **human_model_name**`(self: &Self) -> String`
+- **human_model_name_count**`(self: &Self, count: i64) -> String`
+- **record_invalid_message**`(self: &Self, errors: &ValidationErrors) -> String`
+- **translate**`(self: &Self, errors: &ValidationErrors) -> ValidationErrors`
+
+#### `impl`
+
+- **attribute_format**`(self: Self, _column: C, text: impl Trait) -> Self`
+- **attribute_message**`(self: Self, _column: C, kind: &ErrorKind, text: impl Trait) -> Self`
+- **attribute_name**`(self: Self, _column: C, name: impl Trait) -> Self`
+- **default_message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self`
+- **fallback**`(self: Self, parent: Self) -> Self`
+- **format**`(self: Self, text: impl Trait) -> Self`
+- **full_messages**`(self: &Self, errors: &ValidationErrors) -> Vec<String>`
+- **full_messages_for**`(self: &Self, errors: &ValidationErrors, column: C) -> Vec<String>`
+- **full_messages_in**`(self: &Self, _relation: R, errors: &ValidationErrors) -> Vec<String>`
+- **generate_message**`(self: &Self, column: C, kind: &ErrorKind, message: Option<&str>, value: Option<&str>) -> String`
+- **global_attribute_message**`(self: Self, _column: C, kind: &ErrorKind, text: impl Trait) -> Self`
+- **human_attribute**`(self: &Self, name: &str, default: Option<&str>) -> String`
+- **human_attribute_name**`(self: &Self, _column: C) -> String`
+- **inherits**`(self: Self) -> Self`
+- **message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self`
+- **model_format**`(self: Self, text: impl Trait) -> Self`
+- **model_message**`(self: Self, kind: &ErrorKind, text: impl Trait) -> Self`
+- **model_name**`(self: Self, name: impl Trait) -> Self`
+- **model_name_forms**`(self: Self, one: impl Trait, other: impl Trait) -> Self`
+- **nested_attribute_name**`(self: Self, _relation: R, column: &str, name: impl Trait) -> Self`
+- **new**`() -> Self`
+- **record_invalid**`(self: Self, text: impl Trait) -> Self`
+- **record_invalid_message_of**`(self: &Self, errors: &ValidationErrors) -> String`
+- **relation_format**`(self: Self, _relation: R, format: impl Trait) -> Self`
+- **relation_message**`(self: Self, _relation: R, kind: &ErrorKind, text: impl Trait) -> Self`
+- **relation_name**`(self: Self, _relation: R, name: impl Trait) -> Self`
+- **translate_in**`(self: &Self, _relation: R, errors: &ValidationErrors) -> ValidationErrors`
+- **translate_with_values**`(self: &Self, errors: &ValidationErrors, value_of: impl Trait) -> ValidationErrors`
 ## `migrate`
 
 - `trait` **AdapterTask** — Rails `ActiveRecord::Tasks::*DatabaseTasks`: what one adapter does for the database tasks
 - `struct` **AdvisoryLock** — The advisory lock a migration run holds, as [`Migrator::with_advisory_lock`] hands it out
 - `struct` **Applied**` { version: i64, name: String, direction: Direction, elapsed: Duration }` — One migration that ran
 - `struct` **CachedIndex**` { name: String, columns: Vec<String>, unique: bool }` — One index of a [`SchemaCache`]: what `schema_cache.indexes(table)` keeps of an `IndexDefinition`
-- `trait` **Change** — One migration. Write `change` for a reversible migration; write `up` and `down`
-- `struct` **ChangeColumnBuilder** — `change_column`'s result: `.from(|c| …)` gives the old definition and makes it
+- `trait` **Change** — One migration
+- `struct` **ChangeColumnBuilder** — `change_column`'s result: `.from(|c| …)` gives the old definition and makes it reversible
 - `struct` **ChangeNullBuilder** — `change_null`'s result: `.backfill(value)` fills NULLs before `NOT NULL`
 - `struct` **CheckSpec**` { name: String, sql: String }` — A named table check
 - `enum` **Collation** — A column collation (D25)
-- `struct` **ColumnBuilder** — A column's type and modifiers. Columns are `NOT NULL` unless `null()` is called
+- `struct` **ColumnBuilder** — A column's type and modifiers
 - `struct` **ColumnSpec**` { name: String, ty: ColumnType, null: bool, default: DefaultValue, primary_key: bool, unique: bool, collation: Option<Collation>, check: Option<String>, comment: Option<String>, generated: Option<String>, generated_virtual: bool }` — A column and its options
 - `enum` **ColumnType** — A column's logical type as the migration named it (§10.3)
 - `trait` **Columns** — One or more column names: `"a"`, `["a", "b"]`, a `Vec`
-- `enum` **Compat** — The Rails release a migration was written for (`ActiveRecord::Migration[x.y]`, D3104): the DSL
+- `enum` **Compat** — The Rails release a migration was written for (`ActiveRecord::Migration[x.y]`, D3104): the DSL…
 - `struct` **CopyOptions** — What `copy_migrations` does besides copying
 - `struct` **CopyTable**` { temporary: bool, force: bool, rename: Vec<(String, String)> }` — The options of `copy_table`
 - `struct` **CreateReport**` { done: Vec<String>, warnings: Vec<String> }` — What `create_all` / `drop_all` did
@@ -3066,72 +3096,72 @@ since they restate the trait's own API.
 - `struct` **DatabaseTasks** — The database tasks of one app: its `db` directory, and the calls that use it
 - `enum` **DatetimeType** — What `datetime` means on PostgreSQL (Rails `PostgreSQLAdapter.datetime_type`)
 - `struct` **DbConfig**` { name: String, url: String, schema_dump: SchemaFile, schema_cache_path: Option<String>, database_tasks: bool, seeds: Option<bool>, replica: Option<bool>, query_cache: Option<QueryCacheSetting>, use_metadata_table: bool, root: Option<PathBuf> }` — One configured database
-- `struct` **DefaultValue** — A column default: a value (`0`, `"draft"`, `true`, …), SQL (`DefaultValue::sql`), or
+- `struct` **DefaultValue** — A column default: a value (`0`, `"draft"`, `true`, …), SQL (`DefaultValue::sql`), or none…
 - `enum` **Direction** — Which way a migration runs
 - `struct` **Drift**` { table: String, column: Option<String>, kind: DriftKind, detail: String }` — One difference between a model and its table
 - `enum` **DriftKind** — What differs
 - `struct` **DumpOptions** — What to leave out of, or strip from, a dump
 - `enum` **DumpSchemas** — Which PostgreSQL schemas a dump covers (Rails `ActiveRecord.dump_schemas`)
-- `struct` **EnvConfigs** — The databases of each environment (Rails `configurations`): `development` holds its `primary`
+- `struct` **EnvConfigs** — The databases of each environment (Rails `configurations`): `development` holds its `primary` and…
 - `enum` **Event** — Progress reported to `on_event` listeners
-- `struct` **ExclusionBuilder** — An exclusion constraint (PostgreSQL), added or removed: `using(..)`, `where_(..)`,
+- `struct` **ExclusionBuilder** — An exclusion constraint (PostgreSQL), added or removed: `using(..)`, `where_(..)`, `name(..)`…
 - `struct` **ExclusionSpec**` { table: String, name: String, name_given: bool, expression: String, using: Option<String>, where_: Option<String>, deferrable: Option<Deferral> }` — An exclusion constraint (PostgreSQL)
-- `struct` **ForeignKeyBuilder** — A foreign key: `on_delete`, `on_update`, `deferrable`, `deferrable_immediate`,
+- `struct` **ForeignKeyBuilder** — A foreign key: `on_delete`, `on_update`, `deferrable`, `deferrable_immediate`, `validate`…
 - `struct` **ForeignKeySpec**` { table: String, name: String, columns: Vec<String>, ref_table: String, ref_columns: Vec<String>, on_delete: Option<OnDelete>, on_update: Option<OnDelete>, deferrable: bool, initially_immediate: bool, validate: bool, if_exists: bool }` — A foreign key and its options
-- `struct` **IndexBuilder** — An index: `unique`, `name`, `where_`, `expression`, `nulls_not_distinct`,
+- `struct` **IndexBuilder** — An index: `unique`, `name`, `where_`, `expression`, `nulls_not_distinct`, `concurrently`, `using`
 - `struct` **IndexSpec**` { table: String, name: String, columns: Vec<String>, expression: Option<String>, unique: bool, where_: Option<String>, nulls_not_distinct: bool, concurrently: bool, using: Option<String>, include: Vec<String>, desc: Vec<String>, lengths: Vec<(String, u32)>, if_exists: bool, comment: Option<String> }` — An index and its options
-- `struct` **InternalMetadata** — Where the metadata lives and whether it is kept (Rails `use_metadata_table`). The table is
+- `struct` **InternalMetadata** — Where the metadata lives and whether it is kept (Rails `use_metadata_table`)
 - `struct` **JoinTable** — `join_table(a, b)`: a join table with options, then `.create(..)` or `.drop(..)`
-- `struct` **JoinTableSpec**` { tables: [String; 2], table_name: Option<String>, table: TableSpec }` — A join table: the two tables as given, the `table_name(..)` override, and the
+- `struct` **JoinTableSpec**` { tables: [String; 2], table_name: Option<String>, table: TableSpec }` — A join table: the two tables as given, the `table_name(..)` override, and the table it creates (its…
 - `enum` **Mark** — What `repair` records for a dirty migration
 - `struct` **MigrateOptions**` { version: Option<String>, scope: Option<String>, verbose: bool }` — What `migrate` runs and prints
 - `struct` **MigrateOutcome**` { applied: Vec<Applied>, output: String }` — What `migrate` did
-- `struct` **MigrationFile**` { version: i64, name: String, scope: Option<String>, path: PathBuf }` — One migration file: `<version>_<name>[.<scope>].<ext>`, e.g. `20100726101010_people_have_hobbies.bukkits.rb`
+- `struct` **MigrationFile**` { version: i64, name: String, scope: Option<String>, path: PathBuf }` — One migration file: `<version>_<name>[.<scope>].<ext>`, e.g.…
 - `enum` **MigrationState** — A migration's state in `status`
 - `struct` **Migrations** — The ordered list of an app's migrations; `migrations!` builds it
 - `struct` **Migrator** — Applies `Migrations` to one `Db`
-- `struct` **MorphBuilder** — A polymorphic reference (Rails `t.references :x, polymorphic: true`):
-- `struct` **MorphSpec**` { table: String, name: String, type_column: ColumnSpec, id_column: ColumnSpec, index: Option<IndexSpec> }` — A polymorphic reference: `<name>_type`, `<name>_id` and (unless `index(false)`)
+- `struct` **MorphBuilder** — A polymorphic reference (Rails `t.references :x, polymorphic: true`): `<name>_type varchar`…
+- `struct` **MorphSpec**` { table: String, name: String, type_column: ColumnSpec, id_column: ColumnSpec, index: Option<IndexSpec> }` — A polymorphic reference: `<name>_type`, `<name>_id` and (unless `index(false)`) an index on both
 - `enum` **OnDelete** — A referential action for `on_delete` / `on_update`
-- `enum` **PrimaryKeyPrefix** — Rails' `ActiveRecord::Base.primary_key_prefix_type` (D239): what `t.id()` names the key
+- `enum` **PrimaryKeyPrefix** — Rails' `ActiveRecord::Base.primary_key_prefix_type` (D239): what `t.id()` names the key column of a…
 - `enum` **QueryCacheSetting** — Rails `query_cache:` of a database config: `false`, a size, or a word (`forever`)
-- `enum` **RecordedOp** — One recorded operation with its arguments. An inverted operation is recorded as
-- `struct` **ReferenceBuilder** — A reference column (`bigint`, NOT NULL) and its index; `foreign_key(true)` adds the
-- `struct` **ReferenceSpec**` { table: String, column: ColumnSpec, ref_table: String, index: Option<IndexSpec>, foreign_key: Option<ForeignKeySpec>, if_exists: bool }` — A reference: its column, index (unless `index(false)`) and foreign key (unless
+- `enum` **RecordedOp** — One recorded operation with its arguments
+- `struct` **ReferenceBuilder** — A reference column (`bigint`, NOT NULL) and its index; `foreign_key(true)` adds the foreign key to…
+- `struct` **ReferenceSpec**` { table: String, column: ColumnSpec, ref_table: String, index: Option<IndexSpec>, foreign_key: Option<ForeignKeySpec>, if_exists: bool }` — A reference: its column, index (unless `index(false)`) and foreign key (unless `foreign_key(false)`)
 - `struct` **Reversible** — The two blocks of `Schema::reversible`
-- `struct` **Schema** — What a migration's `change` / `up` / `down` writes into. It records operations;
-- `struct` **SchemaCache** — Rails `ConnectionAdapters::SchemaCache` with its `BoundSchemaReflection`: a standalone cache of what a pool
+- `struct` **Schema** — What a migration's `change` / `up` / `down` writes into
+- `struct` **SchemaCache** — Rails `ConnectionAdapters::SchemaCache` with its `BoundSchemaReflection`: a standalone cache of…
 - `struct` **SchemaDump**` { dialect: Dialect, force_cascade: bool, datetime_type: DatetimeType, extensions: Vec<String>, schemas: Vec<String>, enums: Vec<DbEnum>, virtual_tables: Vec<DbVirtualTable>, tables: Vec<DbTable>, views: Vec<DbView> }` — A database's schema, read back and ready to render
 - `enum` **SchemaFile** — Where a database's schema is dumped (Rails `schema_dump:` in `database.yml`)
 - `enum` **SchemaFormat** — What a schema file holds
 - `struct` **SchemaMigration** — Where the text versions live: `schema_migrations` unless [`table`](Self::table) says otherwise
 - `trait` **Sealed**
-- `trait` **SelectSource** — A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a
+- `trait` **SelectSource** — A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a `Select`…
 - `struct` **Status**` { version: i64, name: String, state: MigrationState, applied_at: Option<Timestamp> }` — One line of `status`
-- `struct` **TableBuilder** — The block of `create_table`, `create_join_table`, `drop_table_with` and
+- `struct` **TableBuilder** — The block of `create_table`, `create_join_table`, `drop_table_with` and `change_table` (`t`)
 - `struct` **TableNames** — A prefix and a suffix for every table name
 - `struct` **TableSpec**` { name: String, columns: Vec<ColumnSpec>, primary_key: Vec<String>, foreign_keys: Vec<ForeignKeySpec>, checks: Vec<CheckSpec>, indexes: Vec<IndexSpec>, if_not_exists: bool, comment: Option<String> }` — A table: columns, composite key, foreign keys, checks and indexes
 - `type` **TaskFuture** — The boxed future an [`AdapterTask`] method returns
 - `enum` **TaskMessage** — What a create or drop task reports (the text Rails prints)
-- `struct` **TimestampsBuilder** — `timestamps()`: `created_at` and `updated_at`, timestamps with time zone, NOT
+- `struct` **TimestampsBuilder** — `timestamps()`: `created_at` and `updated_at`, timestamps with time zone, NOT NULL, six fractional…
 - `struct` **TimestampsSpec**` { table: String, created_at: ColumnSpec, updated_at: ColumnSpec }` — `created_at` and `updated_at` added to (or removed from) an existing table
-- `struct` **UniqueBuilder** — A `UNIQUE` table constraint (PostgreSQL), added or removed: `name(..)`,
+- `struct` **UniqueBuilder** — A `UNIQUE` table constraint (PostgreSQL), added or removed: `name(..)`, `deferrable()`…
 - `struct` **UniqueSpec**` { table: String, name: String, name_given: bool, columns: Vec<String>, using_index: Option<String>, nulls_not_distinct: bool, deferrable: Option<Deferral> }` — A `UNIQUE` constraint (PostgreSQL)
-- `fn` **advisory_lock_id**`(database: &str) -> i64` — Rails' `generate_migrator_advisory_lock_id`: `Zlib.crc32(current_database) * MIGRATOR_SALT`, a
+- `fn` **advisory_lock_id**`(database: &str) -> i64` — Rails' `generate_migrator_advisory_lock_id`: `Zlib.crc32(current_database) * MIGRATOR_SALT`, a…
 - `fn` **class_name**`(name: &str) -> String` — `people_have_hobbies` as `PeopleHaveHobbies`
-- `fn` **copy_migrations**`(destination: &Path, sources: &[(&str, &Path)], options: CopyOptions) -> Result<Vec<MigrationFile>>` — `ActiveRecord::Migration.copy(destination, sources)`: copy every migration of each source
+- `fn` **copy_migrations**`(destination: &Path, sources: &[(&str, &Path)], options: CopyOptions) -> Result<Vec<MigrationFile>>` — `ActiveRecord::Migration.copy(destination, sources)`: copy every migration of each source…
 - `fn` **create_unlogged_tables**`() -> bool` — The `create_unlogged_tables` setting
 - `fn` **datetime_type**`() -> DatetimeType` — The `datetime_type` setting
-- `fn` **exclusion_constraint_name**`(table: &str, expression: &str) -> String` — Rails' default name of an exclusion constraint: `excl_rails_` and the first ten hex
-- `fn` **identifier_limit**`(dialect: Dialect) -> usize` — The longest identifier a dialect takes, in bytes (Rails `max_identifier_length`:
-- `fn` **index_name**`(table: &str, columns: &[String], expression: Option<&str>) -> String` — The name Rails gives an index (`generate_index_name`):
-- `fn` **normalize_migration_number**`(number: &str) -> String` — `schema_migration.normalize_migration_number(number)` (`ActiveRecord::Schema`): the number read
-- `fn` **range_schema_literal**`(range: &PgRange<T>) -> Option<String>` — The Rust expression that builds `range`, as the schema dump writes a range default (Rails'
-- `fn` **scan**`(dirs: &[&Path]) -> Result<Vec<MigrationFile>>` — Every migration file under `dir`, in subdirectories too, ordered by version. Two files with
-- `fn` **set_create_unlogged_tables**`(on: bool)` — Rails `PostgreSQLAdapter.create_unlogged_tables = true`: every `create_table` that is
+- `fn` **exclusion_constraint_name**`(table: &str, expression: &str) -> String` — Rails' default name of an exclusion constraint: `excl_rails_` and the first ten hex digits of the…
+- `fn` **identifier_limit**`(dialect: Dialect) -> usize` — The longest identifier a dialect takes, in bytes (Rails `max_identifier_length`: PostgreSQL 63…
+- `fn` **index_name**`(table: &str, columns: &[String], expression: Option<&str>) -> String` — The name Rails gives an index (`generate_index_name`): `index_<table>_on_<a>_and_<b>`, and for an…
+- `fn` **normalize_migration_number**`(number: &str) -> String` — `schema_migration.normalize_migration_number(number)` (`ActiveRecord::Schema`): the number read as…
+- `fn` **range_schema_literal**`(range: &PgRange<T>) -> Option<String>` — The Rust expression that builds `range`, as the schema dump writes a range default (Rails'…
+- `fn` **scan**`(dirs: &[&Path]) -> Result<Vec<MigrationFile>>` — Every migration file under `dir`, in subdirectories too, ordered by version
+- `fn` **set_create_unlogged_tables**`(on: bool)` — Rails `PostgreSQLAdapter.create_unlogged_tables = true`: every `create_table` that is not temporary…
 - `fn` **set_datetime_type**`(ty: DatetimeType)` — Rails `PostgreSQLAdapter.datetime_type = :timestamptz`: what `datetime` columns become
-- `fn` **type_to_sql**`(ty: &ColType, dialect: Dialect) -> Result<String>` — Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default precision. A
-- `fn` **unique_constraint_name**`(table: &str, columns: &[String]) -> String` — Rails' default name of a unique constraint (PostgreSQL): `uniq_rails_` and the first
+- `fn` **type_to_sql**`(ty: &ColType, dialect: Dialect) -> Result<String>` — Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default…
+- `fn` **unique_constraint_name**`(table: &str, columns: &[String]) -> String` — Rails' default name of a unique constraint (PostgreSQL): `uniq_rails_` and the first ten hex digits…
 
 ### `AdapterTask`
 
@@ -3151,21 +3181,21 @@ since they restate the trait's own API.
 ### `Change`
 
 - `fn` **change**`(self: &Self, s: &mut Schema)` — The reversible description
-- `fn` **compat**`(self: &Self) -> Compat` — The Rails release this migration was written for (`ActiveRecord::Migration[5.2]`, D3104):
+- `fn` **compat**`(self: &Self) -> Compat` — The Rails release this migration was written for (`ActiveRecord::Migration[5.2]`, D3104): the…
 - `fn` **down**`(self: &Self, s: &mut Schema)` — What `down` runs; the inverse of `change` by default
-- `fn` **transactional**`(self: &Self) -> bool` — `false` runs the migration outside a transaction, recording progress in
+- `fn` **transactional**`(self: &Self) -> bool` — `false` runs the migration outside a transaction, recording progress in `schema_migrations` (the…
 - `fn` **up**`(self: &Self, s: &mut Schema)` — What `up` runs; `change` by default
 
 ### `ChangeColumnBuilder`
 
-- `fn` **cast_as**`(self: &mut Self) -> &mut Self` — PostgreSQL: Rails' `change_column(.., cast_as: type)`, `USING CAST("col" AS <new
+- `fn` **cast_as**`(self: &mut Self) -> &mut Self` — PostgreSQL: Rails' `change_column(.., cast_as: type)`, `USING CAST("col" AS <new type>)` (the type…
 - `fn` **from**`(self: &mut Self, f: impl Trait) -> &mut Self` — The column as it was before, so the change can be reverted
-- `fn` **using**`(self: &mut Self, expr: &str) -> &mut Self` — PostgreSQL: the `USING` expression that converts existing values (Rails
+- `fn` **using**`(self: &mut Self, expr: &str) -> &mut Self` — PostgreSQL: the `USING` expression that converts existing values (Rails…
 - `fn` **using_back**`(self: &mut Self, expr: &str) -> &mut Self` — `using` for the reverse direction (needs `.from(..)`)
 
 ### `ChangeNullBuilder`
 
-- `fn` **backfill**`(self: &mut Self, value: impl Trait) -> &mut Self` — Replace NULLs with `value` before the column becomes NOT NULL: on the way up
+- `fn` **backfill**`(self: &mut Self, value: impl Trait) -> &mut Self` — Replace NULLs with `value` before the column becomes NOT NULL: on the way up when `nullable` is…
 
 ### `Collation`
 
@@ -3175,86 +3205,89 @@ since they restate the trait's own API.
 
 ### `ColumnBuilder`
 
-- `fn` **array**`(self: &mut Self, element: impl Trait) -> &mut Self` — A PostgreSQL array of the element type set in `element`
-- `fn` **big_integer**`(self: &mut Self) -> &mut Self` — `bigint` (`i64`)
-- `fn` **bigserial**`(self: &mut Self) -> &mut Self` — PostgreSQL `bigserial` (Rails `t.bigserial`). `Error::Unsupported` on SQLite
-- `fn` **binary**`(self: &mut Self) -> &mut Self` — `bytea` / `blob`
-- `fn` **bit_unsized**`(self: &mut Self) -> &mut Self` — PostgreSQL `bit` with no length (one bit)
-- `fn` **bit_varying_unsized**`(self: &mut Self) -> &mut Self` — PostgreSQL `bit varying` with no length limit
-- `fn` **boolean**`(self: &mut Self) -> &mut Self` — `boolean`
-- `fn` **box_**`(self: &mut Self) -> &mut Self` — PostgreSQL `box`
-- `fn` **char**`(self: &mut Self, length: u32) -> &mut Self` — `char(n)`
-- `fn` **check**`(self: &mut Self, sql: impl Trait) -> &mut Self` — A column `CHECK`
-- `fn` **cidr**`(self: &mut Self) -> &mut Self` — PostgreSQL `cidr`
-- `fn` **circle**`(self: &mut Self) -> &mut Self` — PostgreSQL `circle`
-- `fn` **citext**`(self: &mut Self) -> &mut Self` — PostgreSQL `citext`, case-insensitive text (needs the extension)
-- `fn` **collation**`(self: &mut Self, collation: Collation) -> &mut Self` — The column's collation
-- `fn` **comment**`(self: &mut Self, text: impl Trait) -> &mut Self` — A column comment (PostgreSQL; ignored on SQLite)
-- `fn` **composite**`(self: &mut Self, type_name: &str) -> &mut Self` — A column of the PostgreSQL composite type `type_name` (`CREATE TYPE .. AS (..)`)
-- `fn` **date**`(self: &mut Self) -> &mut Self` — `date`
-- `fn` **datemultirange**`(self: &mut Self) -> &mut Self` — PostgreSQL `datemultirange`
-- `fn` **daterange**`(self: &mut Self) -> &mut Self` — PostgreSQL `daterange`
-- `fn` **datetime**`(self: &mut Self) -> &mut Self` — A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`]
-- `fn` **decimal**`(self: &mut Self, precision: u32, scale: u32) -> &mut Self` — `numeric(precision, scale)`
-- `fn` **decimal_unbounded**`(self: &mut Self) -> &mut Self` — `numeric` with no precision or scale (Rails `t.decimal :x`): any number of
-- `fn` **default**`(self: &mut Self, value: impl Trait) -> &mut Self` — A default value
-- `fn` **default_sql**`(self: &mut Self, expr: impl Trait) -> &mut Self` — A default computed by SQL
-- `fn` **double**`(self: &mut Self) -> &mut Self` — `double precision` (`f64`)
-- `fn` **enum_int**`(self: &mut Self, values: impl Trait) -> &mut Self` — `smallint` with `CHECK (col IN (…))`
-- `fn` **enum_native**`(self: &mut Self, type_name: &str) -> &mut Self` — A PostgreSQL enum type made by `create_enum`; on SQLite `varchar` + `CHECK`
-- `fn` **enum_text**`(self: &mut Self, values: I) -> &mut Self where I: IntoIterator, I::Item: Into<String>` — `varchar` with `CHECK (col IN (…))`
-- `fn` **float**`(self: &mut Self) -> &mut Self` — `real` (`f32`)
-- `fn` **generated**`(self: &mut Self, sql: impl Trait) -> &mut Self` — A stored generated column (`GENERATED ALWAYS AS (sql) STORED`)
-- `fn` **hstore**`(self: &mut Self) -> &mut Self` — PostgreSQL `hstore` (needs the extension)
-- `fn` **hstore_array**`(self: &mut Self) -> &mut Self` — PostgreSQL `hstore[]` (`HstoreArray`)
-- `fn` **identity**`(self: &mut Self) -> &mut Self` — `GENERATED BY DEFAULT AS IDENTITY`: the database fills the column. PostgreSQL only; on a
-- `fn` **index**`(self: &mut Self) -> &mut Self` — An index on this column (`index_<table>_on_<column>`)
-- `fn` **inet**`(self: &mut Self) -> &mut Self` — PostgreSQL `inet`
-- `fn` **int4multirange**`(self: &mut Self) -> &mut Self` — PostgreSQL `int4multirange` (`PgMultirange<i32>`)
-- `fn` **int4range**`(self: &mut Self) -> &mut Self` — PostgreSQL `int4range` (`PgRange<i32>`)
-- `fn` **int8multirange**`(self: &mut Self) -> &mut Self` — PostgreSQL `int8multirange`
-- `fn` **int8range**`(self: &mut Self) -> &mut Self` — PostgreSQL `int8range` (`PgRange<i64>`)
-- `fn` **integer**`(self: &mut Self) -> &mut Self` — `integer` (`i32`)
-- `fn` **interval**`(self: &mut Self) -> &mut Self` — PostgreSQL `interval`
-- `fn` **json**`(self: &mut Self) -> &mut Self` — `jsonb` / `json`
-- `fn` **jsonb**`(self: &mut Self) -> &mut Self` — `jsonb` (PostgreSQL's binary JSON)
-- `fn` **limit**`(self: &mut Self, length: u32) -> &mut Self` — The length of a `string` or `char` column. A `binary` column takes a limit but has
-- `fn` **line**`(self: &mut Self) -> &mut Self` — PostgreSQL `line`
-- `fn` **lseg**`(self: &mut Self) -> &mut Self` — PostgreSQL `lseg`
-- `fn` **ltree**`(self: &mut Self) -> &mut Self` — PostgreSQL `ltree`, a label path (needs the extension; Rails `t.ltree`)
-- `fn` **macaddr**`(self: &mut Self) -> &mut Self` — PostgreSQL `macaddr`
-- `fn` **money**`(self: &mut Self) -> &mut Self` — PostgreSQL `money`
-- `fn` **no_comment**`(self: &mut Self) -> &mut Self` — No comment: in `change_column`, remove the one the column has (Rails
-- `fn` **no_default**`(self: &mut Self) -> &mut Self` — Rails' `default: nil`: no default, whatever the compatibility level would add
-- `fn` **not_null**`(self: &mut Self) -> &mut Self` — Refuse NULL (Rails `null: false`): the default of `create_table` and `add_column`, and what
-- `fn` **null**`(self: &mut Self) -> &mut Self` — Accept NULL (columns are NOT NULL by default)
-- `fn` **nummultirange**`(self: &mut Self) -> &mut Self` — PostgreSQL `nummultirange`
-- `fn` **numrange**`(self: &mut Self) -> &mut Self` — PostgreSQL `numrange` (`PgRange<Decimal>`)
-- `fn` **oid**`(self: &mut Self) -> &mut Self` — PostgreSQL `oid`
-- `fn` **path**`(self: &mut Self) -> &mut Self` — PostgreSQL `path`
-- `fn` **point**`(self: &mut Self) -> &mut Self` — PostgreSQL `point`
-- `fn` **polygon**`(self: &mut Self) -> &mut Self` — PostgreSQL `polygon`
-- `fn` **precision**`(self: &mut Self, digits: impl Trait) -> &mut Self` — Fractional-second digits of a `timestamp`, `datetime` or `time` column:
-- `fn` **primary_key**`(self: &mut Self) -> &mut Self` — `PRIMARY KEY`
-- `fn` **real**`(self: &mut Self) -> &mut Self` — `real` (`f32`), the name PostgreSQL gives the same type
-- `fn` **serial**`(self: &mut Self) -> &mut Self` — PostgreSQL `serial` (`integer` drawing from its own `<table>_<column>_seq`; Rails
-- `fn` **small_integer**`(self: &mut Self) -> &mut Self` — `smallint` (`i16`)
-- `fn` **smallserial**`(self: &mut Self) -> &mut Self` — PostgreSQL `smallserial`. `Error::Unsupported` on SQLite
-- `fn` **string**`(self: &mut Self) -> &mut Self` — `varchar`; `limit(n)` bounds it
-- `fn` **text**`(self: &mut Self) -> &mut Self` — `text`
-- `fn` **time**`(self: &mut Self) -> &mut Self` — `time`
-- `fn` **timestamp**`(self: &mut Self) -> &mut Self` — A timestamp with time zone (`Timestamp`)
-- `fn` **timestamp_naive**`(self: &mut Self) -> &mut Self` — `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`)
-- `fn` **tsmultirange**`(self: &mut Self) -> &mut Self` — PostgreSQL `tsmultirange`
-- `fn` **tsquery**`(self: &mut Self) -> &mut Self` — PostgreSQL `tsquery`, a full-text search query
-- `fn` **tsrange**`(self: &mut Self) -> &mut Self` — PostgreSQL `tsrange`
-- `fn` **tstzmultirange**`(self: &mut Self) -> &mut Self` — PostgreSQL `tstzmultirange`
-- `fn` **tstzrange**`(self: &mut Self) -> &mut Self` — PostgreSQL `tstzrange`
-- `fn` **tsvector**`(self: &mut Self) -> &mut Self` — PostgreSQL `tsvector`, a full-text search document
-- `fn` **unique**`(self: &mut Self) -> &mut Self` — `UNIQUE`
-- `fn` **uuid**`(self: &mut Self) -> &mut Self` — `uuid` / `char(36)`
-- `fn` **virtual_as**`(self: &mut Self, sql: impl Trait) -> &mut Self` — A virtual generated column, computed when read (Rails `t.virtual .., as: sql`;
-- `fn` **xml**`(self: &mut Self) -> &mut Self` — PostgreSQL `xml` (`Error::Unsupported` on SQLite)
+
+#### `impl`
+
+- **array**`(self: &mut Self, element: impl Trait) -> &mut Self`
+- **big_integer**`(self: &mut Self) -> &mut Self`
+- **bigserial**`(self: &mut Self) -> &mut Self`
+- **binary**`(self: &mut Self) -> &mut Self`
+- **bit_unsized**`(self: &mut Self) -> &mut Self`
+- **bit_varying_unsized**`(self: &mut Self) -> &mut Self`
+- **boolean**`(self: &mut Self) -> &mut Self`
+- **box_**`(self: &mut Self) -> &mut Self`
+- **char**`(self: &mut Self, length: u32) -> &mut Self`
+- **check**`(self: &mut Self, sql: impl Trait) -> &mut Self`
+- **cidr**`(self: &mut Self) -> &mut Self`
+- **circle**`(self: &mut Self) -> &mut Self`
+- **citext**`(self: &mut Self) -> &mut Self`
+- **collation**`(self: &mut Self, collation: Collation) -> &mut Self`
+- **comment**`(self: &mut Self, text: impl Trait) -> &mut Self`
+- **composite**`(self: &mut Self, type_name: &str) -> &mut Self`
+- **date**`(self: &mut Self) -> &mut Self`
+- **datemultirange**`(self: &mut Self) -> &mut Self`
+- **daterange**`(self: &mut Self) -> &mut Self`
+- **datetime**`(self: &mut Self) -> &mut Self`
+- **decimal**`(self: &mut Self, precision: u32, scale: u32) -> &mut Self`
+- **decimal_unbounded**`(self: &mut Self) -> &mut Self`
+- **default**`(self: &mut Self, value: impl Trait) -> &mut Self`
+- **default_sql**`(self: &mut Self, expr: impl Trait) -> &mut Self`
+- **double**`(self: &mut Self) -> &mut Self`
+- **enum_int**`(self: &mut Self, values: impl Trait) -> &mut Self`
+- **enum_native**`(self: &mut Self, type_name: &str) -> &mut Self`
+- **enum_text**`(self: &mut Self, values: I) -> &mut Self`
+- **float**`(self: &mut Self) -> &mut Self`
+- **generated**`(self: &mut Self, sql: impl Trait) -> &mut Self`
+- **hstore**`(self: &mut Self) -> &mut Self`
+- **hstore_array**`(self: &mut Self) -> &mut Self`
+- **identity**`(self: &mut Self) -> &mut Self`
+- **index**`(self: &mut Self) -> &mut Self`
+- **inet**`(self: &mut Self) -> &mut Self`
+- **int4multirange**`(self: &mut Self) -> &mut Self`
+- **int4range**`(self: &mut Self) -> &mut Self`
+- **int8multirange**`(self: &mut Self) -> &mut Self`
+- **int8range**`(self: &mut Self) -> &mut Self`
+- **integer**`(self: &mut Self) -> &mut Self`
+- **interval**`(self: &mut Self) -> &mut Self`
+- **json**`(self: &mut Self) -> &mut Self`
+- **jsonb**`(self: &mut Self) -> &mut Self`
+- **limit**`(self: &mut Self, length: u32) -> &mut Self`
+- **line**`(self: &mut Self) -> &mut Self`
+- **lseg**`(self: &mut Self) -> &mut Self`
+- **ltree**`(self: &mut Self) -> &mut Self`
+- **macaddr**`(self: &mut Self) -> &mut Self`
+- **money**`(self: &mut Self) -> &mut Self`
+- **no_comment**`(self: &mut Self) -> &mut Self`
+- **no_default**`(self: &mut Self) -> &mut Self`
+- **not_null**`(self: &mut Self) -> &mut Self`
+- **null**`(self: &mut Self) -> &mut Self`
+- **nummultirange**`(self: &mut Self) -> &mut Self`
+- **numrange**`(self: &mut Self) -> &mut Self`
+- **oid**`(self: &mut Self) -> &mut Self`
+- **path**`(self: &mut Self) -> &mut Self`
+- **point**`(self: &mut Self) -> &mut Self`
+- **polygon**`(self: &mut Self) -> &mut Self`
+- **precision**`(self: &mut Self, digits: impl Trait) -> &mut Self`
+- **primary_key**`(self: &mut Self) -> &mut Self`
+- **real**`(self: &mut Self) -> &mut Self`
+- **serial**`(self: &mut Self) -> &mut Self`
+- **small_integer**`(self: &mut Self) -> &mut Self`
+- **smallserial**`(self: &mut Self) -> &mut Self`
+- **string**`(self: &mut Self) -> &mut Self`
+- **text**`(self: &mut Self) -> &mut Self`
+- **time**`(self: &mut Self) -> &mut Self`
+- **timestamp**`(self: &mut Self) -> &mut Self`
+- **timestamp_naive**`(self: &mut Self) -> &mut Self`
+- **tsmultirange**`(self: &mut Self) -> &mut Self`
+- **tsquery**`(self: &mut Self) -> &mut Self`
+- **tsrange**`(self: &mut Self) -> &mut Self`
+- **tstzmultirange**`(self: &mut Self) -> &mut Self`
+- **tstzrange**`(self: &mut Self) -> &mut Self`
+- **tsvector**`(self: &mut Self) -> &mut Self`
+- **unique**`(self: &mut Self) -> &mut Self`
+- **uuid**`(self: &mut Self) -> &mut Self`
+- **virtual_as**`(self: &mut Self, sql: impl Trait) -> &mut Self`
+- **xml**`(self: &mut Self) -> &mut Self`
 
 ### `ColumnType`
 
@@ -3282,7 +3315,7 @@ since they restate the trait's own API.
 - `variant` **Time** — `time` of day (Rails `t.time`)
 - `variant` **Timestamp** — A timestamp with time zone: `timestamp with time zone` on PostgreSQL, `datetime(6)` on SQLite
 - `variant` **Uuid** — `uuid` on PostgreSQL, `char(36)` on SQLite
-- `variant` **Varchar** — `varchar(limit)` (Rails `:string`, `t.string`); `None` is unbounded. Named
+- `variant` **Varchar** — `varchar(limit)` (Rails `:string`, `t.string`); `None` is unbounded
 - `variant` **Xml** — PostgreSQL `xml` (Rails `t.xml`); unsupported on SQLite
 
 ### `Compat`
@@ -3298,15 +3331,15 @@ since they restate the trait's own API.
 - `variant` **V7_1** — `Migration[7.1]`
 - `variant` **V7_2** — `Migration[7.2]`
 - `variant` **V8_0** — `Migration[8.0]`
-- `fn` **find**`(version: &str) -> Result<Self>` — Rails' `Migration[version]`: `"5.2"` is [`Compat::V5_2`]; an unknown version is the
-- `fn` **version**`(self: Self) -> f64` — The Rails release this level is: `Compat::V5_2` is `5.2`, [`Compat::Current`] the release loco-orm
+- `fn` **find**`(version: &str) -> Result<Self>` — Rails' `Migration[version]`: `"5.2"` is [`Compat::V5_2`]; an unknown version is the `ArgumentError`…
+- `fn` **version**`(self: Self) -> f64` — The Rails release this level is: `Compat::V5_2` is `5.2`, [`Compat::Current`] the release loco-orm…
 
 ### `CopyOptions`
 
-- `fn` **at**`(self: Self, now: DateTime<Utc>) -> Self` — The instant new timestamps start from (Rails `travel_to`). `CopyOptions::default()` reads
+- `fn` **at**`(self: Self, now: DateTime<Utc>) -> Self` — The instant new timestamps start from (Rails `travel_to`)
 - `fn` **on**`(self: Self, db: &impl Trait) -> Self` — "Now" is `db`'s clock (so a travelled clock numbers the copies)
 - `fn` **on_copy**`(self: Self, f: impl Trait) -> Self` — Called with `(scope, copy, original path)` after each copy
-- `fn` **on_skip**`(self: Self, f: impl Trait) -> Self` — Called with `(scope, migration)` for a migration left out because the destination has a
+- `fn` **on_skip**`(self: Self, f: impl Trait) -> Self` — Called with `(scope, migration)` for a migration left out because the destination has a migration…
 - `fn` **sequential**`(self: Self) -> Self` — Number copies `last + 1` instead of by timestamp (Rails `timestamped_migrations = false`)
 
 ### `CopyTable`
@@ -3317,53 +3350,56 @@ since they restate the trait's own API.
 
 ### `DatabaseTasks`
 
-- `fn` **adapter_collation**`(config: &DbConfig) -> Result<Option<String>>` — Rails `DatabaseTasks.collation(config)` as the adapter's own tasks object answers it: SQLite's has no
-- `fn` **cache_dump_filename**`(self: &Self, config: &DbConfig, schema_cache_path: Option<&str>) -> PathBuf` — Rails `cache_dump_filename`: `schema_cache_path` (the argument) wins over the config's own,
-- `fn` **charset**`(config: &DbConfig) -> Result<String>` — Rails `charset(config)`: the database's character set
-- `fn` **charset_with**`(self: &Self, config: &DbConfig) -> Result<String>` — Rails `DatabaseTasks.charset(config)`, through the adapter's task
-- `fn` **check_protected_environments**`(self: &Self, db: &Db, current: &str) -> Result<()>` — Rails `check_protected_environments!` for one database: read the environment stored in
-- `fn` **check_schema_file**`(file: &Path) -> Result<()>` — Rails `check_schema_file(file)`: a schema file that is not there is an error that says what to do
-- `fn` **check_target_version**`(version: Option<&str>) -> Result<()>` — Rails `check_target_version`: a `VERSION` that is not a number or a migration
-- `fn` **clear_schema_cache**`(path: &Path) -> Result<()>` — Rails `clear_schema_cache`: delete the dumped file; a file that is not there is fine
-- `fn` **collation**`(config: &DbConfig) -> Result<Option<String>>` — Rails `collation(config)`: the database's collation (`None` where it has none)
-- `fn` **collation_with**`(self: &Self, config: &DbConfig) -> Result<Option<String>>` — Rails `DatabaseTasks.collation(config)`, through the adapter's task
-- `fn` **create**`(config: &DbConfig) -> Result<()>` — Rails `create`: a SQLite file, or a PostgreSQL database made through the server's
-- `fn` **create_all**`(configs: &[DbConfig]) -> Result<CreateReport>` — Rails `create_all`: create each local database; one on a remote host is left
-- `fn` **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>` — Rails `create_current(environment)`: create the databases of the current environments
-- `fn` **create_reported**`(config: &DbConfig) -> Result<TaskMessage>` — Rails `create` as the task runs it: [`create`](Self::create), but a database that is
-- `fn` **create_with**`(self: &Self, config: &DbConfig) -> Result<()>` — Rails `DatabaseTasks.create(config)`, through the adapter's task
-- `fn` **current_environments**`(environment: &str, skip_test_database: bool) -> Vec<String>` — Rails `each_current_configuration`: the environments a task for `environment` covers. In
-- `fn` **db_dir**`(self: &Self) -> &Path` — The database directory
-- `fn` **drop**`(config: &DbConfig) -> Result<()>` — Rails `drop`: remove the SQLite file, or drop the PostgreSQL database
-- `fn` **drop_all**`(configs: &[DbConfig]) -> Result<CreateReport>` — Rails `drop_all`: drop each local database; one on a remote host is left alone
-- `fn` **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>` — `db:drop`: the protected-environment check, then [`drop`](Self::drop)
-- `fn` **drop_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>` — Rails `drop_current(environment)`
-- `fn` **drop_reported**`(config: &DbConfig) -> Result<TaskMessage>` — Rails `drop` as the task runs it: remove the database and say so
-- `fn` **drop_with**`(self: &Self, config: &DbConfig) -> Result<()>` — Rails `DatabaseTasks.drop(config)`, through the adapter's task
-- `fn` **dump_all**`(self: &Self, targets: &[(&Db, &DbConfig)], format: SchemaFormat) -> Result<Vec<PathBuf>>` — Rails `dump_all`: dump every database, writing a file that two databases share once
-- `fn` **dump_schema**`(self: &Self, db: &Db, config: &DbConfig, format: SchemaFormat, options: &DumpOptions) -> Result<Option<PathBuf>>` — Rails `dump_schema`: write `db`'s schema to its file, creating the directory
-- `fn` **dump_schema_cache**`(self: &Self, db: &Db, path: &Path) -> Result<()>` — Rails `dump_schema_cache`: write what `db` knows of its tables (columns, types, primary
-- `fn` **migrate**`(self: &Self, db: &Db, migrations: &Migrations, options: &MigrateOptions) -> Result<MigrateOutcome>` — Rails `migrate`: migrate to `options.version` (down when it is below the current
-- `fn` **migrate_status**`(db: &Db, migrations: &Migrations) -> Result<String>` — Rails `migrate_status`: the table `db:migrate:status` prints
-- `fn` **new**`(db_dir: impl Trait) -> Self` — Tasks whose files live in `db_dir` (Rails `db/`)
-- `fn` **protected_environment_names**`(self: &Self) -> &[String]` — The environments a destructive task refuses to touch
-- `fn` **protected_environments**`(self: Self, names: &[&str]) -> Self` — The environments a destructive task refuses to touch (Rails `protected_environments`,
-- `fn` **purge**`(config: &DbConfig) -> Result<()>` — Rails `purge`: drop, then create, an empty database
-- `fn` **purge_all**`(all: &[&DbConfig]) -> Result<()>` — Rails `purge_all`: purge every local database of every environment
-- `fn` **purge_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>` — `db:purge`: the protected-environment check, then [`purge`](Self::purge)
-- `fn` **purge_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<()>` — Rails `purge_current(environment)`: drop and create the databases of the current environments
-- `fn` **purge_with**`(self: &Self, config: &DbConfig) -> Result<()>` — Rails `DatabaseTasks.purge(config)`, through the adapter's task
-- `fn` **register_task**`(self: Self, pattern: &str, task: Arc<dyn AdapterTask>) -> Self` — Rails `register_task(pattern, klass)`: `task` handles the databases whose URL scheme
-- `fn` **schema_dump_path**`(self: &Self, config: &DbConfig, format: SchemaFormat, schema_override: Option<&str>) -> Option<PathBuf>` — Rails `schema_dump_path`: where `config`'s schema is dumped; `schema_override`
-- `fn` **structure_dump**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Result<()>` — Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`
-- `fn` **structure_load**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Result<()>` — Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`
-- `fn` **target_version**`(version: Option<&str>) -> Option<i64>` — Rails `target_version`: `VERSION` as a number (`042` is 42, `2000_01_01_000042`
-- `fn` **truncate**`(db: &Db, table: &str) -> Result<()>` — Rails `truncate(table)`: empty one table and reset its identity counter
-- `fn` **truncate_all**`(db: &Db) -> Result<Vec<String>>` — Rails `truncate_all`: empty every table except `schema_migrations`. The names of
-- `fn` **truncate_current**`(configs: &EnvConfigs, environment: &str) -> Result<Vec<(String, Vec<String>)>>` — Rails `truncate_all(environment)`: empty every table of each database of the current
-- `fn` **truncate_model**`(db: &Db) -> Result<()>` — The typed form of `truncate(table)`: the model's own table
-- `fn` **truncate_tables**`(db: &Db, tables: &[&str]) -> Result<()>` — Rails `truncate_tables(a, b, c)`: empty the named tables together (PostgreSQL in one
-- `fn` **version_check**`(self: Self, check: _) -> Self` — Replace the check [`migrate`](Self::migrate) makes of `options.version` (Rails stubs
+- **check_target_version**`(version: Option<&str>) -> Result<()>`
+- **collation**`(config: &DbConfig) -> Result<Option<String>>`
+- **create**`(config: &DbConfig) -> Result<()>`
+- **create_with**`(self: &Self, config: &DbConfig) -> Result<()>`
+- **drop**`(config: &DbConfig) -> Result<()>`
+- **migrate**`(self: &Self, db: &Db, migrations: &Migrations, options: &MigrateOptions) -> Result<MigrateOutcome>`
+- **purge**`(config: &DbConfig) -> Result<()>`
+- **register_task**`(self: Self, pattern: &str, task: Arc<dyn AdapterTask>) -> Self`
+- **truncate**`(db: &Db, table: &str) -> Result<()>`
+- **truncate_tables**`(db: &Db, tables: &[&str]) -> Result<()>`
+
+#### `impl`
+
+- **adapter_collation**`(config: &DbConfig) -> Result<Option<String>>`
+- **cache_dump_filename**`(self: &Self, config: &DbConfig, schema_cache_path: Option<&str>) -> PathBuf`
+- **charset**`(config: &DbConfig) -> Result<String>`
+- **charset_with**`(self: &Self, config: &DbConfig) -> Result<String>`
+- **check_protected_environments**`(self: &Self, db: &Db, current: &str) -> Result<()>`
+- **check_schema_file**`(file: &Path) -> Result<()>`
+- **clear_schema_cache**`(path: &Path) -> Result<()>`
+- **collation_with**`(self: &Self, config: &DbConfig) -> Result<Option<String>>`
+- **create_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
+- **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
+- **create_reported**`(config: &DbConfig) -> Result<TaskMessage>`
+- **current_environments**`(environment: &str, skip_test_database: bool) -> Vec<String>`
+- **db_dir**`(self: &Self) -> &Path`
+- **drop_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
+- **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
+- **drop_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
+- **drop_reported**`(config: &DbConfig) -> Result<TaskMessage>`
+- **drop_with**`(self: &Self, config: &DbConfig) -> Result<()>`
+- **dump_all**`(self: &Self, targets: &[(&Db, &DbConfig)], format: SchemaFormat) -> Result<Vec<PathBuf>>`
+- **dump_schema**`(self: &Self, db: &Db, config: &DbConfig, format: SchemaFormat, options: &DumpOptions) -> Result<Option<PathBuf>>`
+- **dump_schema_cache**`(self: &Self, db: &Db, path: &Path) -> Result<()>`
+- **migrate_status**`(db: &Db, migrations: &Migrations) -> Result<String>`
+- **new**`(db_dir: impl Trait) -> Self`
+- **protected_environment_names**`(self: &Self) -> &[String]`
+- **protected_environments**`(self: Self, names: &[&str]) -> Self`
+- **purge_all**`(all: &[&DbConfig]) -> Result<()>`
+- **purge_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
+- **purge_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<()>`
+- **purge_with**`(self: &Self, config: &DbConfig) -> Result<()>`
+- **schema_dump_path**`(self: &Self, config: &DbConfig, format: SchemaFormat, schema_override: Option<&str>) -> Option<PathBuf>`
+- **structure_dump**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Result<()>`
+- **structure_load**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Result<()>`
+- **target_version**`(version: Option<&str>) -> Option<i64>`
+- **truncate_all**`(db: &Db) -> Result<Vec<String>>`
+- **truncate_current**`(configs: &EnvConfigs, environment: &str) -> Result<Vec<(String, Vec<String>)>>`
+- **truncate_model**`(db: &Db) -> Result<()>`
+- **version_check**`(self: Self, check: _) -> Self`
 
 ### `DatetimeType`
 
@@ -3373,9 +3409,9 @@ since they restate the trait's own API.
 
 ### `DbConfig`
 
-- `fn` **database**`(self: &Self) -> String` — The database's name: the last path segment of a `postgres://` URL, the file of a
+- `fn` **database**`(self: &Self) -> String` — The database's name: the last path segment of a `postgres://` URL, the file of a `sqlite://` one
 - `fn` **database_tasks**`(self: &Self) -> bool` — Rails `database_tasks?`
-- `fn` **from_url**`(name: &str, url: &str) -> Self` — A database at `url` whose query string carries the Rails config keys (`UrlConfig`, D2136):
+- `fn` **from_url**`(name: &str, url: &str) -> Self` — A database at `url` whose query string carries the Rails config keys (`UrlConfig`, D2136)…
 - `fn` **host**`(self: &Self) -> Option<String>` — The host of a `postgres://` URL; `None` for SQLite and for a URL without one
 - `fn` **is_local**`(self: &Self) -> bool` — The task may change it: SQLite files and servers on this machine
 - `fn` **named**`(name: &str, url: &str) -> Self` — A database called `name` at `url`
@@ -3401,7 +3437,7 @@ since they restate the trait's own API.
 ### `DriftKind`
 
 - `variant` **DefaultMismatch** — The model expects a database default the column does not have
-- `variant` **ExtraColumn** — The table has a column the model lacks. Harmless when it is nullable or has a
+- `variant` **ExtraColumn** — The table has a column the model lacks
 - `variant` **KeyMismatch** — The primary key differs
 - `variant` **MissingColumn** — The model has a column the table lacks
 - `variant` **MissingTable** — The table does not exist
@@ -3410,15 +3446,15 @@ since they restate the trait's own API.
 
 ### `DumpOptions`
 
-- `fn` **datetime_type**`(self: Self, setting: DatetimeType) -> Self` — Dump as if `datetime_type` were `setting` (Rails' `with_postgresql_datetime_type { dump }`);
-- `fn` **fk_ignore_where**`(self: Self, unnamed: impl Trait) -> Self` — Dump a foreign key without its name when `unnamed` answers `true` for the name
-- `fn` **force_cascade**`(self: Self) -> Self` — Write each table as `create_table_force_cascade` (Rails' dump always says `force: :cascade`),
+- `fn` **datetime_type**`(self: Self, setting: DatetimeType) -> Self` — Dump as if `datetime_type` were `setting` (Rails' `with_postgresql_datetime_type { dump }`); the…
+- `fn` **fk_ignore_where**`(self: Self, unnamed: impl Trait) -> Self` — Dump a foreign key without its name when `unnamed` answers `true` for the name (Rails…
+- `fn` **force_cascade**`(self: Self) -> Self` — Write each table as `create_table_force_cascade` (Rails' dump always says `force: :cascade`), so…
 - `fn` **ignore**`(self: Self, table: &str) -> Self` — Leave the table out (Rails `ignore_tables = ["x"]`)
 - `fn` **ignore_where**`(self: Self, skip: impl Trait) -> Self` — Leave out every table `skip` answers `true` for (Rails `ignore_tables = [/^x/]`)
 - `fn` **new**`() -> Self` — Dump everything except `schema_migrations`
 - `fn` **only**`(self: Self, tables: &[&str]) -> Self` — Dump only these tables (Rails' `dump_table_schema`): every other table is ignored
-- `fn` **schemas**`(self: Self, schemas: DumpSchemas) -> Self` — Dump these PostgreSQL schemas (Rails `dump_schemas`). A schema other than `public` is written as
-- `fn` **table_name**`(self: Self, prefix: &str, suffix: &str) -> Self` — Dump table names without `prefix` and `suffix` (Rails `table_name_prefix` /
+- `fn` **schemas**`(self: Self, schemas: DumpSchemas) -> Self` — Dump these PostgreSQL schemas (Rails `dump_schemas`)
+- `fn` **table_name**`(self: Self, prefix: &str, suffix: &str) -> Self` — Dump table names without `prefix` and `suffix` (Rails `table_name_prefix` / `table_name_suffix`)…
 - `fn` **without_foreign_keys**`(self: Self) -> Self` — Do not dump foreign keys (Rails `foreign_keys: false`)
 
 ### `DumpSchemas`
@@ -3430,14 +3466,14 @@ since they restate the trait's own API.
 ### `EnvConfigs`
 
 - `fn` **env**`(self: Self, name: &str, databases: Vec<DbConfig>) -> Self` — The databases of environment `name`
-- `fn` **for_env**`(self: &Self, name: &str, database: Option<&str>) -> Vec<&DbConfig>` — The databases of `name` that take part in `db:*` tasks (`database_tasks?`), optionally only
+- `fn` **for_env**`(self: &Self, name: &str, database: Option<&str>) -> Vec<&DbConfig>` — The databases of `name` that take part in `db:*` tasks (`database_tasks?`), optionally only the one…
 - `fn` **new**`() -> Self` — No environment yet
 
 ### `Event`
 
 - `variant` **MigrationFinished** — A migration ran (Rails' `migrated` / `reverted` banner)
 - `variant` **MigrationStarted** — A migration is about to run (Rails' `== 20240101 CreatePosts: migrating` banner)
-- `variant` **OperationFinished** — One operation ran: `statements` is how many SQL statements it sent (Rails'
+- `variant` **OperationFinished** — One operation ran: `statements` is how many SQL statements it sent (Rails' `assert_queries_count`…
 - `variant` **OperationStarted** — One operation of a migration is about to run (Rails' `-- create_table(:posts)` line)
 
 ### `ExclusionBuilder`
@@ -3451,30 +3487,30 @@ since they restate the trait's own API.
 ### `ForeignKeyBuilder`
 
 - `fn` **column**`(self: &mut Self, columns: impl Trait) -> &mut Self` — The referencing column(s) instead of the inferred ones (Rails `column:`)
-- `fn` **deferrable**`(self: &mut Self) -> &mut Self` — `DEFERRABLE INITIALLY DEFERRED`: checked at commit. Both dialects; on SQLite
-- `fn` **deferrable_immediate**`(self: &mut Self) -> &mut Self` — `DEFERRABLE INITIALLY IMMEDIATE`: checked per statement unless the transaction
-- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_foreign_key`: nothing when the table has no such foreign key; without
-- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_foreign_key`: nothing when the migrations already gave the table a
+- `fn` **deferrable**`(self: &mut Self) -> &mut Self` — `DEFERRABLE INITIALLY DEFERRED`: checked at commit
+- `fn` **deferrable_immediate**`(self: &mut Self) -> &mut Self` — `DEFERRABLE INITIALLY IMMEDIATE`: checked per statement unless the transaction runs…
+- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_foreign_key`: nothing when the table has no such foreign key; without it that is…
+- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_foreign_key`: nothing when the migrations already gave the table a foreign key on these…
 - `fn` **name**`(self: &mut Self, name: &str) -> &mut Self` — The constraint name instead of `fk_<table>_<cols>`
 - `fn` **on_delete**`(self: &mut Self, action: OnDelete) -> &mut Self` — `ON DELETE`
 - `fn` **on_update**`(self: &mut Self, action: OnDelete) -> &mut Self` — `ON UPDATE`
-- `fn` **primary_key**`(self: &mut Self, columns: impl Trait) -> &mut Self` — The referenced column(s) instead of `id` (Rails `primary_key:`). With no
-- `fn` **validate**`(self: &mut Self, validate: bool) -> &mut Self` — `validate(false)` adds the key `NOT VALID` on PostgreSQL: existing rows are
+- `fn` **primary_key**`(self: &mut Self, columns: impl Trait) -> &mut Self` — The referenced column(s) instead of `id` (Rails `primary_key:`)
+- `fn` **validate**`(self: &mut Self, validate: bool) -> &mut Self` — `validate(false)` adds the key `NOT VALID` on PostgreSQL: existing rows are not checked
 
 ### `IndexBuilder`
 
 - `fn` **comment**`(self: &mut Self, text: impl Trait) -> &mut Self` — `COMMENT ON INDEX` (Rails `comment:`; PostgreSQL, ignored on SQLite)
 - `fn` **concurrently**`(self: &mut Self) -> &mut Self` — `CONCURRENTLY` (PostgreSQL): the migration runs outside a transaction
-- `fn` **desc**`(self: &mut Self, column: &str) -> &mut Self` — Sort `column` descending in the index (Rails `order: { column: :desc }`); the
+- `fn` **desc**`(self: &mut Self, column: &str) -> &mut Self` — Sort `column` descending in the index (Rails `order: { column: :desc }`); the other columns stay…
 - `fn` **expression**`(self: &mut Self, sql: impl Trait) -> &mut Self` — An expression index, for example `lower(email)`; replaces the columns
-- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_index`: nothing when the table has no such index (Rails
-- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_index`: nothing when the migrations already gave the table an index of
-- `fn` **include**`(self: &mut Self, columns: impl Trait) -> &mut Self` — `INCLUDE (..)`: columns stored in the index without being part of its key (Rails
-- `fn` **length**`(self: &mut Self, column: &str, length: u32) -> &mut Self` — A prefix length for `column` (Rails `length: { column: n }`). MySQL is the
+- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_index`: nothing when the table has no such index (Rails `if_exists: true`); without it that…
+- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_index`: nothing when the migrations already gave the table an index of this name (Rails…
+- `fn` **include**`(self: &mut Self, columns: impl Trait) -> &mut Self` — `INCLUDE (..)`: columns stored in the index without being part of its key (Rails `include:`…
+- `fn` **length**`(self: &mut Self, column: &str, length: u32) -> &mut Self` — A prefix length for `column` (Rails `length: { column: n }`)
 - `fn` **name**`(self: &mut Self, name: &str) -> &mut Self` — The index name instead of the default
 - `fn` **nulls_not_distinct**`(self: &mut Self) -> &mut Self` — `NULLS NOT DISTINCT` (PostgreSQL 15; SQLite `Unsupported`)
-- `fn` **opclass**`(self: &mut Self, column: &str, class: &str) -> &mut Self` — An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`;
-- `fn` **order**`(self: &mut Self, column: &str, text: &str) -> &mut Self` — `column`'s order written out (Rails `order: { column: "DESC NULLS LAST" }`, or `:asc` for `ASC`); PostgreSQL
+- `fn` **opclass**`(self: &mut Self, column: &str, class: &str) -> &mut Self` — An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`; PostgreSQL)
+- `fn` **order**`(self: &mut Self, column: &str, text: &str) -> &mut Self` — `column`'s order written out (Rails `order: { column: "DESC NULLS LAST" }`, or `:asc` for `ASC`)…
 - `fn` **order_all**`(self: &mut Self, text: &str) -> &mut Self` — The same order text for every column (Rails `order: "NULLS FIRST"`); PostgreSQL
 - `fn` **unique**`(self: &mut Self) -> &mut Self` — A unique index (named like any other, `index_<table>_on_<cols>`)
 - `fn` **using**`(self: &mut Self, method: &str) -> &mut Self` — The index method (PostgreSQL), for example `gin`
@@ -3482,26 +3518,26 @@ since they restate the trait's own API.
 
 ### `InternalMetadata`
 
-- `fn` **create_table**`(self: &Self, db: &E) -> Result<()>` — `CREATE TABLE IF NOT EXISTS`: `key`, `value`, `created_at`, `updated_at`. Nothing when
+- `fn` **create_table**`(self: &Self, db: &E) -> Result<()>` — `CREATE TABLE IF NOT EXISTS`: `key`, `value`, `created_at`, `updated_at`
 - `fn` **delete_all_entries**`(self: &Self, db: &E) -> Result<()>` — `delete_all_entries`: every key
 - `fn` **drop_table**`(self: &Self, db: &E) -> Result<()>` — `DROP TABLE IF EXISTS`
-- `fn` **enabled**`(self: Self, enabled: bool) -> Self` — Keep no metadata (Rails `use_metadata_table: false`): nothing is created or
-- `fn` **get**`(self: &Self, db: &E, key: &str) -> Result<Option<String>>` — The value stored under `key` (Rails `metadata[:key]`). `None` when there is none, the
+- `fn` **enabled**`(self: Self, enabled: bool) -> Self` — Keep no metadata (Rails `use_metadata_table: false`): nothing is created or written, and every read…
+- `fn` **get**`(self: &Self, db: &E, key: &str) -> Result<Option<String>>` — The value stored under `key` (Rails `metadata[:key]`)
 - `fn` **is_enabled**`(self: &Self) -> bool` — Whether the metadata is kept
 - `fn` **name**`(self: &Self) -> &str` — The table's name
-- `fn` **named_with**`(self: Self, prefix: &str, suffix: &str) -> Self` — Table name with `prefix` and `suffix` around it (Rails `table_name_prefix` /
+- `fn` **named_with**`(self: Self, prefix: &str, suffix: &str) -> Self` — Table name with `prefix` and `suffix` around it (Rails `table_name_prefix` / `table_name_suffix`)
 - `fn` **new**`() -> Self` — `ar_internal_metadata`, enabled
-- `fn` **set**`(self: &Self, db: &E, key: &str, value: &str) -> Result<()>` — Store `value` under `key` (Rails `metadata[:key] = value`): added, changed, or left
+- `fn` **set**`(self: &Self, db: &E, key: &str, value: &str) -> Result<()>` — Store `value` under `key` (Rails `metadata[:key] = value`): added, changed, or left alone when it…
 - `fn` **table**`(self: Self, name: &str) -> Self` — Another table name (Rails `internal_metadata_table_name`)
-- `fn` **table_exists**`(self: &Self, db: &E) -> Result<bool>` — Whether the table is there. `false` when the metadata is disabled
+- `fn` **table_exists**`(self: &Self, db: &E) -> Result<bool>` — Whether the table is there
 - `fn` **updated_at**`(self: &Self, db: &E, key: &str) -> Result<Option<NaiveDateTime>>` — When `key` was last written (`updated_at`)
 
 ### `JoinTable<C>`
 
-- `fn` **columns**`(self: Self, f: D) -> JoinTable<D>` — Options for both reference columns (`bigint NOT NULL` by default):
+- `fn` **columns**`(self: Self, f: D) -> JoinTable<D>` — Options for both reference columns (`bigint NOT NULL` by default)…
 - `fn` **create**`(self: Self, f: impl Trait)` — Create the table; inverse `drop`
 - `fn` **drop**`(self: Self, f: impl Trait)` — Drop the table, given the same definition as `create`; inverse `create`
-- `fn` **if_exists**`(self: Self) -> Self` — `drop_join_table(.., if_exists: true)`: drops nothing when the table is not
+- `fn` **if_exists**`(self: Self) -> Self` — `drop_join_table(.., if_exists: true)`: drops nothing when the table is not there
 - `fn` **table_name**`(self: Self, name: &str) -> Self` — Name the table (default: the two names sorted, joined with `_`)
 
 ### `Mark`
@@ -3522,12 +3558,12 @@ since they restate the trait's own API.
 
 ### `Migrations`
 
-- `fn` **add**`(self: Self, version: i64, name: &str, migration: impl Trait) -> Self` — Add a migration. The list is sorted by version when it runs; a repeated
-- `fn` **add_scoped**`(self: Self, version: i64, name: &str, scope: &str, migration: impl Trait) -> Self` — [`add`](Self::add) for a migration in a scope: `DatabaseTasks::migrate` runs it
-- `fn` **check_reversible**`(self: &Self) -> Result<()>` — Check, without a database, that every migration's `down` can run: the first
+- `fn` **add**`(self: Self, version: i64, name: &str, migration: impl Trait) -> Self` — Add a migration
+- `fn` **add_scoped**`(self: Self, version: i64, name: &str, scope: &str, migration: impl Trait) -> Self` — [`add`](Self::add) for a migration in a scope: `DatabaseTasks::migrate` runs it only when that…
+- `fn` **check_reversible**`(self: &Self) -> Result<()>` — Check, without a database, that every migration's `down` can run: the first operation without an…
 - `fn` **from_dir**`(dir: impl Trait) -> Result<Self>` — The migrations of a directory of files (`MigrationContext.new(path).migrations`)
-- `fn` **from_dir_in**`(base: impl Trait, dir: impl Trait) -> Result<Self>` — [`from_dir`](Self::from_dir) for `dir` read relative to `base` (an absolute `dir` is used
-- `fn` **from_dirs**`(dirs: &[&Path]) -> Result<Self>` — The migrations of several directories, merged in version order. A file with a scope
+- `fn` **from_dir_in**`(base: impl Trait, dir: impl Trait) -> Result<Self>` — [`from_dir`](Self::from_dir) for `dir` read relative to `base` (an absolute `dir` is used as it…
+- `fn` **from_dirs**`(dirs: &[&Path]) -> Result<Self>` — The migrations of several directories, merged in version order
 - `fn` **in_scope**`(self: &Self, scope: Option<&str>) -> Self` — The migrations of one scope (`None`: the unscoped ones), in the order they were added
 - `fn` **is_empty**`(self: &Self) -> bool` — True when there are none
 - `fn` **len**`(self: &Self) -> usize` — Number of migrations
@@ -3535,45 +3571,48 @@ since they restate the trait's own API.
 - `fn` **new**`() -> Self` — An empty list
 - `fn` **operations**`(self: &Self, version: i64, direction: Direction) -> Result<Vec<String>>` — The recorded operations of one migration (`add_column posts.title`, …)
 - `fn` **recorded**`(self: &Self, version: i64, direction: Direction) -> Result<Vec<RecordedOp>>` — The recorded operations of one migration with their arguments (D76.1)
-- `fn` **table_names**`(self: Self, names: &TableNames) -> Self` — Put `names`' prefix and suffix around every table the migrations name (Rails
+- `fn` **table_names**`(self: Self, names: &TableNames) -> Self` — Put `names`' prefix and suffix around every table the migrations name (Rails `table_name_prefix` /…
 
 ### `Migrator`
 
-- `fn` **advisory_lock_id**`(self: &Self) -> Result<i64>` — Rails `generate_migrator_advisory_lock_id`: the id of the lock this run takes
-- `fn` **check_pending**`(self: &Self) -> Result<()>` — `Error::PendingMigrations` when a migration in the code is not applied (Rails
-- `fn` **current_version**`(self: &Self) -> Result<Option<i64>>` — The highest version recorded as applied in `schema_migrations` (Rails
-- `fn` **down**`(self: &Self, steps: u32) -> Result<Vec<Applied>>` — Revert the last `steps` applied migrations
-- `fn` **down_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>` — Revert the applied migrations `keep(version, name)` accepts, newest first, and no
-- `fn` **down_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>` — Revert every applied migration with a version > `version`; `down_to(0)`
-- `fn` **environment**`(self: Self, name: &str) -> Self` — The environment this database is for (Rails `env_name`): each run stores it in
-- `fn` **internal_metadata**`(self: Self, metadata: InternalMetadata) -> Self` — Where the metadata lives, or that it is not kept (Rails `use_metadata_table: false`)
-- `fn` **ledger_table**`(self: Self, name: &str) -> Self` — Another ledger table than `schema_migrations` (Rails `schema_migrations_table_name`)
-- `fn` **ledger_table_name**`(self: &Self) -> &str` — The ledger table's name: `schema_migrations` unless changed, with any affixes
-- `fn` **lock_timeout**`(self: Self, d: Duration) -> Self` — How long to wait for another runner; then `Error::MigrationLocked`
-- `fn` **messages**`(self: &Self) -> Vec<String>` — The progress lines written so far, oldest first; they stay until
-- `fn` **new**`(db: &Db, migrations: Migrations) -> Self` — A runner for `migrations` on `db`
-- `fn` **on_event**`(self: Self, f: F) -> Self where F: Fn + Send + Sync` — Call `f` for each `Event`
-- `fn` **plan**`(self: &Self, direction: Direction, dialect: Dialect) -> Result<Vec<String>>` — The SQL every migration would run, without a database: `Up` applies all of
-- `fn` **redo**`(self: &Self, steps: u32) -> Result<Vec<Applied>>` — Revert the last `steps` migrations, then apply them again
-- `fn` **repair**`(self: &Self, version: i64, mark: Mark) -> Result<()>` — Clear a dirty row after fixing the database by hand: `Mark::Applied` keeps the
-- `fn` **reset**`(self: &Self) -> Result<Vec<Applied>>` — Drop every table, view and enum type in the database (PostgreSQL: in the
-- `fn` **run**`(self: &Self, version: i64, direction: Direction) -> Result<Option<Applied>>` — Run one migration in one direction, whatever else is pending (Rails
-- `fn` **status**`(self: &Self) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
-- `fn` **status_table**`(self: &Self) -> Result<String>` — The table `db:migrate:status` prints: a header, a rule, and one line per
-- `fn` **table_names**`(self: Self, names: &TableNames) -> Self` — Put `names`' prefix and suffix around the ledger table, the internal metadata table
-- `fn` **take_messages**`(self: &Self) -> Vec<String>` — The progress lines written so far, which are then forgotten (Rails resets
-- `fn` **timestamped_migrations**`(self: Self, on: bool) -> Self` — Rails' `ActiveRecord.timestamped_migrations = false`: versions are plain numbers, so
-- `fn` **up**`(self: &Self) -> Result<Vec<Applied>>` — Apply every pending migration, in version order
-- `fn` **up_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>` — Apply the pending migrations `keep(version, name)` accepts, in version order, and
-- `fn` **up_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>` — Apply every pending migration with a version ≤ `version`. `version` must be
-- `fn` **validate_migration_timestamps**`(self: Self, on: bool) -> Self` — Rails' `ActiveRecord.validate_migration_timestamps = false`: a version in the
-- `fn` **verbose**`(self: Self, verbose: bool) -> Self` — Write Rails' progress lines (`== 1 Name: migrating ====`, `== 1 Name: migrated
-- `fn` **with_advisory_lock**`(self: &Self, f: impl Trait) -> Result<T>` — Rails `with_advisory_lock { .. }`: run `f` holding the migrator's lock (PostgreSQL), and
+- **messages**`(self: &Self) -> Vec<String>`
+- **take_messages**`(self: &Self) -> Vec<String>`
+- **with_advisory_lock**`(self: &Self, f: impl Trait) -> Result<T>`
+
+#### `impl`
+
+- **advisory_lock_id**`(self: &Self) -> Result<i64>`
+- **check_pending**`(self: &Self) -> Result<()>`
+- **current_version**`(self: &Self) -> Result<Option<i64>>`
+- **down**`(self: &Self, steps: u32) -> Result<Vec<Applied>>`
+- **down_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>`
+- **down_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>`
+- **environment**`(self: Self, name: &str) -> Self`
+- **internal_metadata**`(self: Self, metadata: InternalMetadata) -> Self`
+- **ledger_table**`(self: Self, name: &str) -> Self`
+- **ledger_table_name**`(self: &Self) -> &str`
+- **lock_timeout**`(self: Self, d: Duration) -> Self`
+- **new**`(db: &Db, migrations: Migrations) -> Self`
+- **on_event**`(self: Self, f: F) -> Self`
+- **plan**`(self: &Self, direction: Direction, dialect: Dialect) -> Result<Vec<String>>`
+- **redo**`(self: &Self, steps: u32) -> Result<Vec<Applied>>`
+- **repair**`(self: &Self, version: i64, mark: Mark) -> Result<()>`
+- **reset**`(self: &Self) -> Result<Vec<Applied>>`
+- **run**`(self: &Self, version: i64, direction: Direction) -> Result<Option<Applied>>`
+- **status**`(self: &Self) -> Result<Vec<Status>>`
+- **status_table**`(self: &Self) -> Result<String>`
+- **table_names**`(self: Self, names: &TableNames) -> Self`
+- **timestamped_migrations**`(self: Self, on: bool) -> Self`
+- **up**`(self: &Self) -> Result<Vec<Applied>>`
+- **up_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>`
+- **up_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>`
+- **validate_migration_timestamps**`(self: Self, on: bool) -> Self`
+- **verbose**`(self: Self, verbose: bool) -> Self`
 
 ### `MorphBuilder`
 
-- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_reference(.., polymorphic: true, if_exists: true)`: each part is
-- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_reference(.., polymorphic: true, if_not_exists: true)`: each column and
+- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_reference(.., polymorphic: true, if_exists: true)`: each part is skipped when it is not…
+- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_reference(.., polymorphic: true, if_not_exists: true)`: each column and the index are skipped…
 - `fn` **index**`(self: &mut Self, index: bool) -> &mut Self` — Whether the pair gets an index (default `true`)
 - `fn` **null**`(self: &mut Self) -> &mut Self` — Both columns accept NULL
 - `fn` **string**`(self: &mut Self) -> &mut Self` — A `varchar` key
@@ -3616,7 +3655,7 @@ since they restate the trait's own API.
 - `variant` **ChangeColumnComment** — `change_column_comment`
 - `variant` **ChangeDefault** — `from` is the previous default, when given (`change_default_to` does not)
 - `variant` **ChangeNull** — `change_null` (Rails `change_column_null`): add or drop `NOT NULL`; the inverse flips `null`
-- `variant` **ChangeTable** — `change_table(table, bulk: true) { .. }`: the operations of the block, which run as
+- `variant` **ChangeTable** — `change_table(table, bulk: true) { .. }`: the operations of the block, which run as one statement…
 - `variant` **ChangeTableComment** — `change_table_comment`: `from` and `to` (`None` is no comment)
 - `variant` **CreateDomain** — `create_domain` (PostgreSQL `CREATE DOMAIN name AS base`); inverse `drop_domain`
 - `variant` **CreateEnum** — `create_enum` (PostgreSQL `CREATE TYPE .. AS ENUM`; nothing on SQLite); inverse `drop_enum`
@@ -3624,12 +3663,12 @@ since they restate the trait's own API.
 - `variant` **CreateRangeType** — `create_range_type` (PostgreSQL `CREATE TYPE .. AS RANGE`); inverse `drop_range_type`
 - `variant` **CreateSchema** — `create_schema`; the inverse is `drop_schema`
 - `variant` **CreateTable** — `create_table`: the table with its columns, keys, checks and indexes
-- `variant` **CreateTableAs** — `create_table(name, as: query)`; `sql` is the query as PostgreSQL reads it (SQLite's
+- `variant` **CreateTableAs** — `create_table(name, as: query)`; `sql` is the query as PostgreSQL reads it (SQLite's text when only…
 - `variant` **CreateType** — `create_type` (PostgreSQL composite, `CREATE TYPE .. AS (..)`); inverse `drop_type`
 - `variant` **CreateView** — `create_view` (`CREATE VIEW name AS sql`); inverse `drop_view`
 - `variant` **CreateVirtualTable** — `create_virtual_table`; the inverse is `drop_virtual_table` with the definition
-- `variant` **Data** — `run(|db| ..)` / `run_with_down(up, down)`: a Rust data step. `label` names the up
-- `variant` **DisableExtension** — `disable_extension` (`cascade` is Rails' `force: :cascade`); the inverse is
+- `variant` **Data** — `run(|db| ..)` / `run_with_down(up, down)`: a Rust data step
+- `variant` **DisableExtension** — `disable_extension` (`cascade` is Rails' `force: :cascade`); the inverse is `enable_extension`
 - `variant` **DropDomain** — `drop_domain`; the base type is given so the inverse can create it again
 - `variant` **DropEnum** — `drop_enum`; the values are given so the inverse can create it again
 - `variant` **DropJoinTable** — `drop_join_table`: the join table it drops, by the same definition
@@ -3638,10 +3677,10 @@ since they restate the trait's own API.
 - `variant` **DropTable** — `definition` is given by `drop_table_with`
 - `variant` **DropType** — `drop_type`; the fields are given so the inverse can create it again
 - `variant` **DropView** — `drop_view`; the SQL is given so the inverse can create it again
-- `variant` **DropVirtualTable** — `drop_virtual_table`; `definition` (module and values) is given by
+- `variant` **DropVirtualTable** — `drop_virtual_table`; `definition` (module and values) is given by `drop_virtual_table_with`, and…
 - `variant` **EnableExtension** — `enable_extension`; the inverse is `disable_extension`
 - `variant` **Execute** — `down` is given by `execute_with_down`
-- `variant` **Irreversible** — The inverse of an operation that has none; running it fails with
+- `variant` **Irreversible** — The inverse of an operation that has none; running it fails with `Error::Irreversible` before any…
 - `variant` **RemoveCheck** — `remove_check` (Rails `remove_check_constraint`); the inverse is `add_check`
 - `variant` **RemoveColumn** — `column` is given by `remove_column_with` (or by inverting `add_column`)
 - `variant` **RemoveExclusionConstraint** — `remove_exclusion_constraint`: the exclusion constraint it drops
@@ -3657,24 +3696,24 @@ since they restate the trait's own API.
 - `variant` **RenameIndex** — `rename_index`; the inverse swaps the names
 - `variant` **RenameSchema** — `rename_schema`; the inverse renames back
 - `variant` **RenameTable** — `rename_table(from, to)`; the inverse swaps the names
-- `variant` **Reversible** — `reversible(|dir| …)`: the operations `dir.up` recorded run up, those
+- `variant` **Reversible** — `reversible(|dir| …)`: the operations `dir.up` recorded run up, those `dir.down` recorded run down…
 - `variant` **UpOnly** — What the default `Change::change` records: a migration that defines only `up`
-- `variant` **UpOnlyBlock** — `up_only(|s| …)`: runs going up and records nothing to run going down. Its
+- `variant` **UpOnlyBlock** — `up_only(|s| …)`: runs going up and records nothing to run going down
 - `variant` **ValidateCheck** — `validate_check`: no inverse
 - `variant` **ValidateConstraint** — `validate_constraint`: no inverse
 - `variant` **ValidateForeignKey** — `validate_foreign_key`: no inverse
 - `fn` **is_irreversible**`(self: &Self) -> bool` — True for the inverse of an operation that has none
-- `fn` **verb**`(self: &Self) -> &str` — The Rails-style verb: `create_table`, `add_index`, … (an `Irreversible`
+- `fn` **verb**`(self: &Self) -> &str` — The Rails-style verb: `create_table`, `add_index`, … (an `Irreversible` operation keeps its own…
 
 ### `ReferenceBuilder`
 
 - `fn` **deferrable**`(self: &mut Self) -> &mut Self` — `DEFERRABLE INITIALLY DEFERRED`
 - `fn` **deferrable_immediate**`(self: &mut Self) -> &mut Self` — `DEFERRABLE INITIALLY IMMEDIATE`
-- `fn` **foreign_key**`(self: &mut Self, foreign_key: bool) -> &mut Self` — Whether the column gets a foreign key constraint (default `false`, as Rails'
-- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_reference(.., if_exists: true)`: every part is skipped when it is
-- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_reference(.., if_not_exists: true)`: every part (column, index, key) is
+- `fn` **foreign_key**`(self: &mut Self, foreign_key: bool) -> &mut Self` — Whether the column gets a foreign key constraint (default `false`, as Rails' `ReferenceDefinition`…
+- `fn` **if_exists**`(self: &mut Self) -> &mut Self` — `remove_reference(.., if_exists: true)`: every part is skipped when it is not there
+- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — `add_reference(.., if_not_exists: true)`: every part (column, index, key) is skipped when it is…
 - `fn` **index**`(self: &mut Self, index: bool) -> &mut Self` — Whether the column gets an index (default `true`)
-- `fn` **key**`(self: &mut Self, f: impl Trait) -> &mut Self` — The type and options of the reference column (Rails `type:`, `limit:`):
+- `fn` **key**`(self: &mut Self, f: impl Trait) -> &mut Self` — The type and options of the reference column (Rails `type:`, `limit:`)…
 - `fn` **name**`(self: &mut Self, name: &str) -> &mut Self` — The foreign key's name
 - `fn` **null**`(self: &mut Self) -> &mut Self` — Accept NULL
 - `fn` **on_delete**`(self: &mut Self, action: OnDelete) -> &mut Self` — `ON DELETE`
@@ -3688,115 +3727,118 @@ since they restate the trait's own API.
 
 ### `Schema`
 
-- `fn` **add_check**`(self: &mut Self, table: &str, name: &str, sql: &str)` — A named check (`ck_<table>_<name>`); inverse `remove_check`
-- `fn` **add_check_if_not_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)` — `add_check`, or nothing when the table already has the check (Rails
-- `fn` **add_check_not_valid**`(self: &mut Self, table: &str, name: &str, sql: &str)` — `add_check` with `validate: false`: PostgreSQL adds it `NOT VALID` (existing rows
-- `fn` **add_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait)` — `add_column(table, name, |c| { c.integer().default(0); })`; inverse
-- `fn` **add_column_if_not_exists**`(self: &mut Self, table: &str, name: &str, f: impl Trait)` — `add_column(.., if_not_exists: true)`: does nothing when the column is there
-- `fn` **add_enum_value**`(self: &mut Self, name: &str, value: &str)` — Add a value to an enum type. Irreversible (PostgreSQL cannot remove one)
-- `fn` **add_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder` — `add_exclusion_constraint(table, expression, using: :gist, ..)` (PostgreSQL);
-- `fn` **add_foreign_key**`(self: &mut Self, table: &str, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder` — A foreign key; inverse `remove_foreign_key`
-- `fn` **add_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder` — A foreign key to `ref_table(id)` from the column Rails infers,
-- `fn` **add_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder` — An index on `columns`; inverse `remove_index`
-- `fn` **add_morph**`(self: &mut Self, table: &str, name: &str, f: impl Trait)` — A polymorphic reference on an existing table: `<name>_type varchar`, then
-- `fn` **add_reference**`(self: &mut Self, table: &str, name: &str, ref_table: &str) -> &mut ReferenceBuilder` — Column + index + foreign key; inverse `remove_reference`
-- `fn` **add_timestamps**`(self: &mut Self, table: &str)` — `created_at` and `updated_at`, timestamps NOT NULL, on an existing table;
-- `fn` **add_timestamps_with**`(self: &mut Self, table: &str, f: impl Trait)` — `add_timestamps` with options for both columns: `|c| { c.null(); }`
-- `fn` **add_unique_constraint**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut UniqueBuilder` — `add_unique_constraint(table, [cols])` (PostgreSQL): `ADD CONSTRAINT .. UNIQUE
-- `fn` **add_unique_constraint_using_index**`(self: &mut Self, table: &str, index: &str) -> &mut UniqueBuilder` — `add_unique_constraint(table, using_index: "idx")`: promote an existing unique
-- `fn` **change_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait) -> &mut ChangeColumnBuilder` — Change a column's type and options. Irreversible unless `.from(|c| …)` is given
-- `fn` **change_column_comment**`(self: &mut Self, table: &str, column: &str, from: Option<&str>, to: Option<&str>)` — `change_column_comment(table, column, from: .., to: ..)`; see
-- `fn` **change_default**`(self: &mut Self, table: &str, name: &str, from: impl Trait, to: impl Trait)` — Change a column's default from `from` to `to`; inverse swapped
-- `fn` **change_default_to**`(self: &mut Self, table: &str, name: &str, to: impl Trait)` — Set a column's default without saying what it was (Rails'
-- `fn` **change_null**`(self: &mut Self, table: &str, name: &str, nullable: bool) -> &mut ChangeNullBuilder` — Make a column nullable (`true`) or NOT NULL (`false`); inverse the opposite
-- `fn` **change_table**`(self: &mut Self, name: &str, f: impl Trait)` — A block of operations on one table (Rails `change_table`): every call in it is
-- `fn` **change_table_bulk**`(self: &mut Self, name: &str, f: impl Trait)` — `change_table(name, bulk: true)`: the calls of the block run as one `ALTER TABLE` on
-- `fn` **change_table_comment**`(self: &mut Self, table: &str, from: Option<&str>, to: Option<&str>)` — `change_table_comment(table, from: .., to: ..)` (PostgreSQL; ignored on SQLite):
-- `fn` **column_exists**`(self: &Self, table: &str, column: &str) -> bool` — Rails `column_exists?(table, column)`: whether the table has the column when the
-- `fn` **compat**`(self: &mut Self, compat: Compat) -> &mut Self` — The Rails release the operations after this call are written for (`Migration[5.2]`,
-- `fn` **compat_level**`(self: &Self) -> Compat` — The level this schema is written for ([`compat`](Self::compat); `Compat::Current` by default)
-- `fn` **create_domain**`(self: &mut Self, name: &str, base: ColType)` — A PostgreSQL domain, `CREATE DOMAIN name AS base` (`Error::Unsupported` on SQLite);
-- `fn` **create_enum**`(self: &mut Self, name: &str, values: I) where I: IntoIterator, I::Item: Into<String>` — A PostgreSQL enum type (nothing on SQLite); inverse `drop_enum`
-- `fn` **create_join_table**`(self: &mut Self, a: &str, b: &str, f: impl Trait)` — `<a>_<b>` (names sorted, a common prefix written once) with
-- `fn` **create_materialized_view**`(self: &mut Self, name: &str, sql: &str)` — `CREATE MATERIALIZED VIEW name AS sql` (PostgreSQL only: SQLite has none, so the operation
-- `fn` **create_range_type**`(self: &mut Self, name: &str, subtype: ColType, subtype_diff: Option<&str>, collation: Option<&str>)` — A PostgreSQL range over a subtype, `CREATE TYPE name AS RANGE (subtype = ..)`
-- `fn` **create_schema**`(self: &mut Self, name: &str)` — `CREATE SCHEMA` (PostgreSQL); the inverse is `drop_schema`. A table in it is
-- `fn` **create_schema_force**`(self: &mut Self, name: &str)` — `DROP SCHEMA IF EXISTS .. CASCADE`, then `CREATE SCHEMA` (Rails `force: true`)
-- `fn` **create_schema_if_not_exists**`(self: &mut Self, name: &str)` — `CREATE SCHEMA IF NOT EXISTS` (PostgreSQL); the inverse is `drop_schema`
-- `fn` **create_schema_with**`(self: &mut Self, name: &str, force: bool, if_not_exists: bool)` — `create_schema` with both Rails options. `force` and `if_not_exists` are
-- `fn` **create_table**`(self: &mut Self, name: &str, f: impl Trait)` — `create_table(name, |t| …)`; inverse `drop_table`
-- `fn` **create_table_as**`(self: &mut Self, name: &str, sql: &str)` — `create_table(name, as: sql)`: `CREATE TABLE name AS sql`. `sql` is raw SQL, as in
-- `fn` **create_table_as_query**`(self: &mut Self, name: &str, query: &impl Trait)` — `create_table(name, as: relation)`: the table of a typed query's rows, written with
-- `fn` **create_table_force**`(self: &mut Self, name: &str, f: impl Trait)` — `create_table(name, force: true)`: drops the table first when there is one
-- `fn` **create_table_force_cascade**`(self: &mut Self, name: &str, f: impl Trait)` — `create_table(name, force: :cascade)`: `DROP TABLE IF EXISTS .. CASCADE`, then create
-- `fn` **create_table_if_not_exists**`(self: &mut Self, name: &str, f: impl Trait)` — `create_table(name, if_not_exists: true)`: does nothing when the table is
-- `fn` **create_type**`(self: &mut Self, name: &str, fields: I) where I: IntoIterator<Item = (&str, ColType)>` — A PostgreSQL composite type, `CREATE TYPE name AS (field type, ..)`
-- `fn` **create_view**`(self: &mut Self, name: &str, sql: &str)` — `CREATE VIEW name AS sql`; inverse `drop_view`
-- `fn` **create_virtual_table**`(self: &mut Self, name: &str, module: &str, values: I) where I: IntoIterator, I::Item: Into<String>` — `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
-- `fn` **datetime_type**`(self: &mut Self, setting: DatetimeType) -> &mut Self` — Rails' `with_postgresql_datetime_type(setting) { .. }` for this migration only: what
-- `fn` **disable_extension**`(self: &mut Self, name: &str)` — `DROP EXTENSION IF EXISTS` (PostgreSQL); the inverse is `enable_extension`. An
-- `fn` **disable_extension_cascade**`(self: &mut Self, name: &str)` — `DROP EXTENSION IF EXISTS .. CASCADE` (Rails `force: :cascade`); the inverse is
-- `fn` **drop_domain**`(self: &mut Self, name: &str, base: ColType)` — Drop a domain (give its base type); inverse `create_domain`
-- `fn` **drop_enum**`(self: &mut Self, name: &str, values: I) where I: IntoIterator, I::Item: Into<String>` — Drop an enum type (give its values); inverse `create_enum`
-- `fn` **drop_enum_if_exists**`(self: &mut Self, name: &str, values: I) where I: IntoIterator, I::Item: Into<String>` — `DROP TYPE IF EXISTS` (Rails `drop_enum name, if_exists: true`): nothing happens when
-- `fn` **drop_join_table**`(self: &mut Self, a: &str, b: &str, f: impl Trait)` — Drop the join table of `a` and `b` (give the same block as
-- `fn` **drop_materialized_view**`(self: &mut Self, name: &str, sql: &str)` — Drop a materialized view (give its SQL); inverse `create_materialized_view`. PostgreSQL only
-- `fn` **drop_range_type**`(self: &mut Self, name: &str, subtype: ColType, subtype_diff: Option<&str>, collation: Option<&str>)` — Drop a range type (give how it was created); inverse `create_range_type`
-- `fn` **drop_schema**`(self: &mut Self, name: &str)` — `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`
-- `fn` **drop_schema_if_exists**`(self: &mut Self, name: &str)` — `DROP SCHEMA IF EXISTS .. CASCADE` (PostgreSQL); the inverse is `create_schema`
-- `fn` **drop_table**`(self: &mut Self, name: &str)` — Drop a table. Irreversible; `drop_table_with` is reversible
-- `fn` **drop_table_if_exists**`(self: &mut Self, name: &str)` — `drop_table(name, if_exists: true)`: does nothing when there is no such table
-- `fn` **drop_table_with**`(self: &mut Self, name: &str, f: impl Trait)` — Drop a table whose definition is given, so the drop can be reverted
-- `fn` **drop_table_with_if_exists**`(self: &mut Self, name: &str, f: impl Trait)` — `drop_table(name, if_exists: true) { … }`: reversible, and `IF EXISTS`
-- `fn` **drop_tables_if_exists**`(self: &mut Self, names: impl Trait)` — `drop_table(a, b, .., if_exists: true)`: one `drop_table_if_exists` each
-- `fn` **drop_type**`(self: &mut Self, name: &str, fields: I) where I: IntoIterator<Item = (&str, ColType)>` — Drop a composite type (give its fields); inverse `create_type`
-- `fn` **drop_view**`(self: &mut Self, name: &str, sql: &str)` — Drop a view (give its SQL); inverse `create_view`
-- `fn` **drop_virtual_table**`(self: &mut Self, name: &str)` — Drop a virtual table. Without its definition it cannot be reversed (Rails'
-- `fn` **drop_virtual_table_with**`(self: &mut Self, name: &str, module: &str, values: I) where I: IntoIterator, I::Item: Into<String>` — Drop a virtual table, giving the definition `create_virtual_table` took; the
-- `fn` **enable_extension**`(self: &mut Self, name: &str)` — `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
-- `fn` **execute**`(self: &mut Self, sql: &str)` — Raw SQL. Irreversible; `execute_with_down` is reversible
-- `fn` **execute_with_down**`(self: &mut Self, up_sql: &str, down_sql: &str)` — Raw SQL with the SQL that undoes it
-- `fn` **index_exists**`(self: &Self, table: &str, columns: impl Trait) -> bool` — Rails `index_exists?(table, columns)`: an index on exactly these columns; see
-- `fn` **join_table**`(self: &mut Self, a: &str, b: &str) -> JoinTable` — A join table with options (`table_name`, column options); `.create(..)` or
-- `fn` **new**`() -> Self` — An empty recording
-- `fn` **on**`(self: &mut Self, dialect: Dialect, f: impl Trait)` — Operations that run on one dialect only
-- `fn` **operations**`(self: &Self) -> Vec<String>` — The recorded operations, one line each (`add_column posts.title`), in order
-- `fn` **primary_key_prefix**`(self: &mut Self, prefix: PrimaryKeyPrefix)` — Name the key `t.id()` makes after the table (Rails `primary_key_prefix_type`), for the
-- `fn` **recorded**`(self: &Self) -> Vec<RecordedOp>` — The recorded operations with their arguments, in order (D76.1): the same list
-- `fn` **remove_check**`(self: &mut Self, table: &str, name: &str, sql: &str)` — Remove a named check (give its SQL); inverse `add_check`. One the table does
-- `fn` **remove_check_if_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)` — `remove_check`, or nothing when the table has no such check (Rails
-- `fn` **remove_column**`(self: &mut Self, table: &str, name: &str)` — Remove a column. Irreversible; `remove_column_with` is reversible
-- `fn` **remove_column_if_exists**`(self: &mut Self, table: &str, name: &str)` — `remove_column(.., if_exists: true)`: does nothing when the column is not
-- `fn` **remove_column_with**`(self: &mut Self, table: &str, name: &str, f: impl Trait)` — Remove a column whose definition is given, so the removal can be reverted
-- `fn` **remove_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder` — `remove_exclusion_constraint(table, expression)`: give the definition and the
-- `fn` **remove_exclusion_constraint_named**`(self: &mut Self, table: &str, name: &str)` — `remove_exclusion_constraint(table, name: "..")`: no expression, so no inverse
-- `fn` **remove_foreign_key**`(self: &mut Self, table: &str, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder` — Remove a foreign key (give the same definition); inverse `add_foreign_key`
-- `fn` **remove_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder` — Remove the foreign key to `ref_table`, columns inferred as in
-- `fn` **remove_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder` — Remove the index on `columns` (give the same definition); inverse `add_index`
-- `fn` **remove_morph**`(self: &mut Self, table: &str, name: &str, f: impl Trait)` — Remove a polymorphic reference: the index, `<name>_id` and `<name>_type`
-- `fn` **remove_reference**`(self: &mut Self, table: &str, name: &str, ref_table: &str) -> &mut ReferenceBuilder` — Foreign key + index + column (give the same definition); inverse
-- `fn` **remove_timestamps**`(self: &mut Self, table: &str)` — Remove `created_at` and `updated_at` (as `add_timestamps` defines them);
-- `fn` **remove_timestamps_with**`(self: &mut Self, table: &str, f: impl Trait)` — `remove_timestamps` of columns defined with these options
-- `fn` **remove_unique_constraint**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut UniqueBuilder` — `remove_unique_constraint(table, [cols])`: the constraint on these columns, or
-- `fn` **remove_unique_constraint_named**`(self: &mut Self, table: &str, name: &str)` — `remove_unique_constraint(table, name: "..")`: no columns, so no inverse
-- `fn` **rename_column**`(self: &mut Self, table: &str, from: &str, to: &str)` — Rename a column; inverse swapped
-- `fn` **rename_enum**`(self: &mut Self, from: &str, to: &str)` — Rename an enum type (PostgreSQL `ALTER TYPE .. RENAME TO`; nothing on SQLite); the
-- `fn` **rename_enum_value**`(self: &mut Self, name: &str, from: &str, to: &str)` — Rename a value of an enum type (PostgreSQL `ALTER TYPE .. RENAME VALUE`; nothing on
-- `fn` **rename_index**`(self: &mut Self, table: &str, from: &str, to: &str)` — Rename an index (Rails `rename_index`); the inverse swaps the names. An index the
-- `fn` **rename_schema**`(self: &mut Self, from: &str, to: &str)` — `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
-- `fn` **rename_table**`(self: &mut Self, from: &str, to: &str)` — Rename a table; inverse swapped
-- `fn` **reversible**`(self: &mut Self, f: impl Trait)` — Rails' `reversible do |dir| dir.up { .. }; dir.down { .. } end`: operations
-- `fn` **revert**`(self: &mut Self, f: impl Trait)` — Record the inverse of the block, in reverse order. An operation with no inverse
-- `fn` **revert_migration**`(self: &mut Self, migration: &M)` — Rails' `revert SomeMigration`: record `migration`'s `down` here. Reverted, it
-- `fn` **run**`(self: &mut Self, up: F) where F: Fn + Send + Sync` — A data step in Rust, run on the migration's own connection and inside its
-- `fn` **run_with_down**`(self: &mut Self, up: U, down: D) where U: Fn + Send + Sync, D: Fn + Send + Sync` — `run` with the step that undoes it, run when the migration goes down (and the
-- `fn` **set_schema_search_path**`(self: &mut Self, schemas: &[&str])` — `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
-- `fn` **transaction**`(self: &mut Self, f: impl Trait)` — Rails' `transaction { .. }` inside `change`: the operations are recorded in order, and
-- `fn` **up_only**`(self: &mut Self, f: impl Trait)` — Rails' `up_only { .. }`: operations that run going up and are skipped going
-- `fn` **validate_check**`(self: &mut Self, table: &str, name: &str)` — Rails' `validate_check_constraint`: validate a check added `NOT VALID`
-- `fn` **validate_constraint**`(self: &mut Self, table: &str, name: &str)` — Rails' `validate_constraint table, name` (PostgreSQL): any named constraint
-- `fn` **validate_foreign_key_named**`(self: &mut Self, table: &str, name: &str)` — `validate_foreign_key table, name: ".."`: the key of that name
-- `fn` **validate_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder` — Rails' `validate_foreign_key table, ref_table` (PostgreSQL): validate a key added
+- **change_default**`(self: &mut Self, table: &str, name: &str, from: impl Trait, to: impl Trait)`
+- **column_exists**`(self: &Self, table: &str, column: &str) -> bool`
+- **compat**`(self: &mut Self, compat: Compat) -> &mut Self`
+- **create_table_as_query**`(self: &mut Self, name: &str, query: &impl Trait)`
+- **disable_extension_cascade**`(self: &mut Self, name: &str)`
+- **drop_virtual_table_with**`(self: &mut Self, name: &str, module: &str, values: I)`
+- **primary_key_prefix**`(self: &mut Self, prefix: PrimaryKeyPrefix)`
+
+#### `impl`
+
+- **add_check**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **add_check_if_not_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **add_check_not_valid**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **add_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
+- **add_column_if_not_exists**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
+- **add_enum_value**`(self: &mut Self, name: &str, value: &str)`
+- **add_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder`
+- **add_foreign_key**`(self: &mut Self, table: &str, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
+- **add_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **add_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder`
+- **add_morph**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
+- **add_reference**`(self: &mut Self, table: &str, name: &str, ref_table: &str) -> &mut ReferenceBuilder`
+- **add_timestamps**`(self: &mut Self, table: &str)`
+- **add_timestamps_with**`(self: &mut Self, table: &str, f: impl Trait)`
+- **add_unique_constraint**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut UniqueBuilder`
+- **add_unique_constraint_using_index**`(self: &mut Self, table: &str, index: &str) -> &mut UniqueBuilder`
+- **change_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait) -> &mut ChangeColumnBuilder`
+- **change_column_comment**`(self: &mut Self, table: &str, column: &str, from: Option<&str>, to: Option<&str>)`
+- **change_default_to**`(self: &mut Self, table: &str, name: &str, to: impl Trait)`
+- **change_null**`(self: &mut Self, table: &str, name: &str, nullable: bool) -> &mut ChangeNullBuilder`
+- **change_table**`(self: &mut Self, name: &str, f: impl Trait)`
+- **change_table_bulk**`(self: &mut Self, name: &str, f: impl Trait)`
+- **change_table_comment**`(self: &mut Self, table: &str, from: Option<&str>, to: Option<&str>)`
+- **compat_level**`(self: &Self) -> Compat`
+- **create_domain**`(self: &mut Self, name: &str, base: ColType)`
+- **create_enum**`(self: &mut Self, name: &str, values: I)`
+- **create_join_table**`(self: &mut Self, a: &str, b: &str, f: impl Trait)`
+- **create_materialized_view**`(self: &mut Self, name: &str, sql: &str)`
+- **create_range_type**`(self: &mut Self, name: &str, subtype: ColType, subtype_diff: Option<&str>, collation: Option<&str>)`
+- **create_schema**`(self: &mut Self, name: &str)`
+- **create_schema_force**`(self: &mut Self, name: &str)`
+- **create_schema_if_not_exists**`(self: &mut Self, name: &str)`
+- **create_schema_with**`(self: &mut Self, name: &str, force: bool, if_not_exists: bool)`
+- **create_table**`(self: &mut Self, name: &str, f: impl Trait)`
+- **create_table_as**`(self: &mut Self, name: &str, sql: &str)`
+- **create_table_force**`(self: &mut Self, name: &str, f: impl Trait)`
+- **create_table_force_cascade**`(self: &mut Self, name: &str, f: impl Trait)`
+- **create_table_if_not_exists**`(self: &mut Self, name: &str, f: impl Trait)`
+- **create_type**`(self: &mut Self, name: &str, fields: I)`
+- **create_view**`(self: &mut Self, name: &str, sql: &str)`
+- **create_virtual_table**`(self: &mut Self, name: &str, module: &str, values: I)`
+- **datetime_type**`(self: &mut Self, setting: DatetimeType) -> &mut Self`
+- **disable_extension**`(self: &mut Self, name: &str)`
+- **drop_domain**`(self: &mut Self, name: &str, base: ColType)`
+- **drop_enum**`(self: &mut Self, name: &str, values: I)`
+- **drop_enum_if_exists**`(self: &mut Self, name: &str, values: I)`
+- **drop_join_table**`(self: &mut Self, a: &str, b: &str, f: impl Trait)`
+- **drop_materialized_view**`(self: &mut Self, name: &str, sql: &str)`
+- **drop_range_type**`(self: &mut Self, name: &str, subtype: ColType, subtype_diff: Option<&str>, collation: Option<&str>)`
+- **drop_schema**`(self: &mut Self, name: &str)`
+- **drop_schema_if_exists**`(self: &mut Self, name: &str)`
+- **drop_table**`(self: &mut Self, name: &str)`
+- **drop_table_if_exists**`(self: &mut Self, name: &str)`
+- **drop_table_with**`(self: &mut Self, name: &str, f: impl Trait)`
+- **drop_table_with_if_exists**`(self: &mut Self, name: &str, f: impl Trait)`
+- **drop_tables_if_exists**`(self: &mut Self, names: impl Trait)`
+- **drop_type**`(self: &mut Self, name: &str, fields: I)`
+- **drop_view**`(self: &mut Self, name: &str, sql: &str)`
+- **drop_virtual_table**`(self: &mut Self, name: &str)`
+- **enable_extension**`(self: &mut Self, name: &str)`
+- **execute**`(self: &mut Self, sql: &str)`
+- **execute_with_down**`(self: &mut Self, up_sql: &str, down_sql: &str)`
+- **index_exists**`(self: &Self, table: &str, columns: impl Trait) -> bool`
+- **join_table**`(self: &mut Self, a: &str, b: &str) -> JoinTable`
+- **new**`() -> Self`
+- **on**`(self: &mut Self, dialect: Dialect, f: impl Trait)`
+- **operations**`(self: &Self) -> Vec<String>`
+- **recorded**`(self: &Self) -> Vec<RecordedOp>`
+- **remove_check**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **remove_check_if_exists**`(self: &mut Self, table: &str, name: &str, sql: &str)`
+- **remove_column**`(self: &mut Self, table: &str, name: &str)`
+- **remove_column_if_exists**`(self: &mut Self, table: &str, name: &str)`
+- **remove_column_with**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
+- **remove_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder`
+- **remove_exclusion_constraint_named**`(self: &mut Self, table: &str, name: &str)`
+- **remove_foreign_key**`(self: &mut Self, table: &str, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
+- **remove_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **remove_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder`
+- **remove_morph**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
+- **remove_reference**`(self: &mut Self, table: &str, name: &str, ref_table: &str) -> &mut ReferenceBuilder`
+- **remove_timestamps**`(self: &mut Self, table: &str)`
+- **remove_timestamps_with**`(self: &mut Self, table: &str, f: impl Trait)`
+- **remove_unique_constraint**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut UniqueBuilder`
+- **remove_unique_constraint_named**`(self: &mut Self, table: &str, name: &str)`
+- **rename_column**`(self: &mut Self, table: &str, from: &str, to: &str)`
+- **rename_enum**`(self: &mut Self, from: &str, to: &str)`
+- **rename_enum_value**`(self: &mut Self, name: &str, from: &str, to: &str)`
+- **rename_index**`(self: &mut Self, table: &str, from: &str, to: &str)`
+- **rename_schema**`(self: &mut Self, from: &str, to: &str)`
+- **rename_table**`(self: &mut Self, from: &str, to: &str)`
+- **reversible**`(self: &mut Self, f: impl Trait)`
+- **revert**`(self: &mut Self, f: impl Trait)`
+- **revert_migration**`(self: &mut Self, migration: &M)`
+- **run**`(self: &mut Self, up: F)`
+- **run_with_down**`(self: &mut Self, up: U, down: D)`
+- **set_schema_search_path**`(self: &mut Self, schemas: &[&str])`
+- **transaction**`(self: &mut Self, f: impl Trait)`
+- **up_only**`(self: &mut Self, f: impl Trait)`
+- **validate_check**`(self: &mut Self, table: &str, name: &str)`
+- **validate_constraint**`(self: &mut Self, table: &str, name: &str)`
+- **validate_foreign_key_named**`(self: &mut Self, table: &str, name: &str)`
+- **validate_foreign_key_to**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
 
 ### `SchemaCache`
 
@@ -3808,10 +3850,10 @@ since they restate the trait's own API.
 - `fn` **columns**`(self: &mut Self, db: &Db, table: &str) -> Result<Vec<CachedColumn>>` — Rails `columns(table)` / `columns_hash(table)`
 - `fn` **columns_hash_cached**`(self: &Self, table: &str) -> bool` — Rails `columns_hash?(table)`
 - `fn` **data_source_exists**`(self: &mut Self, db: &Db, table: &str) -> Result<Option<bool>>` — Rails `data_source_exists?(name)`: `None` for an ignored table
-- `fn` **dump_to**`(self: &mut Self, db: &Db, path: &Path) -> Result<()>` — Rails `dump_to(filename)`: fill the cache from `db` ([`add_all`](Self::add_all)) and write it to `path`,
-- `fn` **fetch_cast_type**`(self: &mut Self, db: &Db, table: &str, column: &str) -> Result<Option<String>>` — Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type map gives its
+- `fn` **dump_to**`(self: &mut Self, db: &Db, path: &Path) -> Result<()>` — Rails `dump_to(filename)`: fill the cache from `db` ([`add_all`](Self::add_all)) and write it to…
+- `fn` **fetch_cast_type**`(self: &mut Self, db: &Db, table: &str, column: &str) -> Result<Option<String>>` — Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type…
 - `fn` **ignored_table**`(self: &Self, table: &str) -> bool` — Rails `schema_cache_ignored_table?`
-- `fn` **ignoring**`(self: Self, tables: &[&str]) -> Self` — Rails `ActiveRecord.schema_cache_ignored_tables`: tables a dump leaves out and the cache answers as if
+- `fn` **ignoring**`(self: Self, tables: &[&str]) -> Self` — Rails `ActiveRecord.schema_cache_ignored_tables`: tables a dump leaves out and the cache answers as…
 - `fn` **indexes**`(self: &mut Self, db: &Db, table: &str) -> Result<Vec<CachedIndex>>` — Rails `indexes(table)`: empty for a table that does not exist or is ignored
 - `fn` **load**`(path: &Path) -> Result<Self>` — Rails `load!` of a dump file (gunzipped when the path ends in `.gz`)
 - `fn` **new**`() -> Self` — An empty cache
@@ -3831,16 +3873,16 @@ since they restate the trait's own API.
 ### `SchemaFormat`
 
 - `variant` **Source** — Loco migration source, `schema.rs` (Rails `:ruby`, `schema.rb`)
-- `variant` **Sql** — The database's own DDL, `structure.sql`. Dumping it needs the database's client
+- `variant` **Sql** — The database's own DDL, `structure.sql`
 
 ### `SchemaMigration`
 
 - `fn` **create_table**`(self: &Self, db: &E) -> Result<()>` — `CREATE TABLE IF NOT EXISTS (version varchar NOT NULL PRIMARY KEY)`
-- `fn` **create_version**`(self: &Self, db: &E, version: &str) -> Result<String>` — Record `version` (Rails `create_version`) and return it. Recording a version twice is
+- `fn` **create_version**`(self: &Self, db: &E, version: &str) -> Result<String>` — Record `version` (Rails `create_version`) and return it
 - `fn` **delete_version**`(self: &Self, db: &E, version: &str) -> Result<bool>` — Forget `version` (Rails `delete_version`): whether a row went
 - `fn` **drop_table**`(self: &Self, db: &E) -> Result<()>` — `DROP TABLE IF EXISTS`
 - `fn` **name**`(self: &Self) -> &str` — The table's name
-- `fn` **named_with**`(self: Self, prefix: &str, suffix: &str) -> Self` — Table name with `prefix` and `suffix` around it (Rails `table_name_prefix` /
+- `fn` **named_with**`(self: Self, prefix: &str, suffix: &str) -> Self` — Table name with `prefix` and `suffix` around it (Rails `table_name_prefix` / `table_name_suffix`)
 - `fn` **new**`() -> Self` — `schema_migrations`
 - `fn` **table**`(self: Self, name: &str) -> Self` — Another table name (Rails `schema_migrations_table_name`)
 - `fn` **table_exists**`(self: &Self, db: &E) -> Result<bool>` — Whether the table is there
@@ -3853,117 +3895,120 @@ since they restate the trait's own API.
 
 ### `TableBuilder`
 
-- `fn` **array**`(self: &mut Self, name: &str, element: impl Trait) -> &mut ColumnBuilder` — A PostgreSQL array: `t.array("tags", |e| { e.text(); })`
-- `fn` **big_integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `bigint` (`i64`)
-- `fn` **bigserial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `bigserial` (Rails `t.bigserial`). `Error::Unsupported` on SQLite
-- `fn` **binary**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `bytea` / `blob`
-- `fn` **bit**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder` — PostgreSQL `bit(length)`
-- `fn` **bit_unsized**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `bit` with no length (one bit)
-- `fn` **bit_varying**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder` — PostgreSQL `bit varying(length)`
-- `fn` **bit_varying_unsized**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `bit varying` with no length limit
-- `fn` **boolean**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `boolean`
-- `fn` **box_**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `box`
-- `fn` **change**`(self: &mut Self, name: &str, f: impl Trait) -> &mut ChangeColumnBuilder` — `change_table` only: change a column's type and options (Rails `t.change`),
-- `fn` **change_default**`(self: &mut Self, name: &str, from: impl Trait, to: impl Trait)` — `change_table` only: change a column's default from `from` to `to`, as
-- `fn` **change_default_to**`(self: &mut Self, name: &str, to: impl Trait)` — `change_table` only: set a column's default without the old one, as
-- `fn` **change_null**`(self: &mut Self, name: &str, nullable: bool) -> &mut ChangeNullBuilder` — `change_table` only: make a column nullable (`true`) or NOT NULL (`false`), as
-- `fn` **char**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder` — `char(n)`
-- `fn` **check**`(self: &mut Self, name: &str, sql: impl Trait)` — A named table check (`ck_<table>_<name>`)
-- `fn` **check_constraint_exists**`(self: &Self, name: &str) -> bool` — `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
-- `fn` **check_not_valid**`(self: &mut Self, name: &str, sql: impl Trait)` — `change_table` only: a check added `NOT VALID` (Rails `t.check_constraint .., validate:
-- `fn` **cidr**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `cidr`
-- `fn` **circle**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `circle`
-- `fn` **citext**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `citext`, case-insensitive text (needs the extension)
-- `fn` **column_exists**`(self: &Self, column: &str) -> bool` — `change_table` only: Rails `t.column_exists?(column)`. The live schema read before
-- `fn` **comment**`(self: &mut Self, text: impl Trait)` — A table comment (Rails `create_table .., comment: ".."`; PostgreSQL, ignored on
-- `fn` **composite**`(self: &mut Self, name: &str, type_name: &str) -> &mut ColumnBuilder` — A column of the PostgreSQL composite type `type_name`
-- `fn` **date**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `date`
-- `fn` **datemultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `datemultirange`
-- `fn` **daterange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `daterange`
-- `fn` **datetime**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — A timestamp without time zone (`NaiveDateTime`); see [`set_datetime_type`]
-- `fn` **decimal**`(self: &mut Self, name: &str, precision: u32, scale: u32) -> &mut ColumnBuilder` — `numeric(precision, scale)`
-- `fn` **decimal_unbounded**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `numeric` with no precision or scale (Rails `t.decimal :x`): any number of
-- `fn` **double**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `double precision` (`f64`)
-- `fn` **enum_int**`(self: &mut Self, name: &str, values: impl Trait) -> &mut ColumnBuilder` — `smallint` with `CHECK (col IN (…))`
-- `fn` **enum_native**`(self: &mut Self, name: &str, type_name: &str) -> &mut ColumnBuilder` — A column of the PostgreSQL enum type `type_name` (`create_enum`)
-- `fn` **enum_text**`(self: &mut Self, name: &str, values: I) -> &mut ColumnBuilder where I: IntoIterator, I::Item: Into<String>` — `varchar` with `CHECK (col IN (…))`
-- `fn` **exclusion_constraint**`(self: &mut Self, expression: &str) -> &mut ExclusionBuilder` — `change_table` only: `t.exclusion_constraint(expression, using: .., where: ..)`
-- `fn` **float**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `real` (`f32`)
-- `fn` **foreign_key**`(self: &mut Self, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder` — A foreign key from `columns` to `ref_table(ref_columns)`
-- `fn` **foreign_key_exists**`(self: &Self, to_table: &str) -> bool` — `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
-- `fn` **foreign_key_exists_on**`(self: &Self, column: &str) -> bool` — `change_table` only: Rails `t.foreign_key_exists?(column: ..)`, a key on exactly
-- `fn` **foreign_key_to**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder` — A foreign key to `ref_table(id)` from `<ref_table, singular>_id` (Rails
-- `fn` **hstore**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `hstore` (needs the extension)
-- `fn` **hstore_array**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `hstore[]` (`HstoreArray`)
-- `fn` **id**`(self: &mut Self) -> &mut ColumnBuilder` — `id bigserial` primary key (PostgreSQL; `INTEGER PRIMARY KEY AUTOINCREMENT` on SQLite). Call
-- `fn` **index**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder` — An index on `columns`
-- `fn` **index_exists**`(self: &Self, columns: impl Trait) -> bool` — `change_table` only: Rails `t.index_exists?(columns)`; see
-- `fn` **inet**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `inet`
-- `fn` **int4multirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `int4multirange` (`PgMultirange<i32>`)
-- `fn` **int4range**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `int4range` (`PgRange<i32>`)
-- `fn` **int8multirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `int8multirange`
-- `fn` **int8range**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `int8range` (`PgRange<i64>`)
-- `fn` **integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `integer` (`i32`)
-- `fn` **interval**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `interval`
-- `fn` **json**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `jsonb` / `json`
-- `fn` **jsonb**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `jsonb` (PostgreSQL's binary JSON)
-- `fn` **line**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `line`
-- `fn` **lock_version**`(self: &mut Self) -> &mut ColumnBuilder` — `lock_version integer NOT NULL DEFAULT 0` (§6.4)
-- `fn` **lseg**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `lseg`
-- `fn` **ltree**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `ltree`, a label path (needs the extension; Rails `t.ltree`)
-- `fn` **macaddr**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `macaddr`
-- `fn` **money**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `money`
-- `fn` **morph**`(self: &mut Self, name: &str) -> &mut MorphBuilder` — A polymorphic reference: `<name>_type`, `<name>_id` and an index on both
-- `fn` **nummultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `nummultirange`
-- `fn` **numrange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `numrange` (`PgRange<Decimal>`)
-- `fn` **oid**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `oid`
-- `fn` **options**`(self: &mut Self, options: &str) -> &mut Self` — `create_table(.., options: "PARTITION BY LIST (kind)")` / `"INHERITS (parent)"`: text written after the
-- `fn` **path**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `path`
-- `fn` **point**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `point`
-- `fn` **polygon**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `polygon`
-- `fn` **primary_key**`(self: &mut Self, columns: impl Trait)` — A composite primary key
-- `fn` **real**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `real` (`f32`), the name PostgreSQL gives the same type
-- `fn` **references**`(self: &mut Self, name: &str, table: &str) -> &mut ReferenceBuilder` — A reference column `name` to `table(id)`, with an index and a foreign key
-- `fn` **remove**`(self: &mut Self, name: &str)` — `change_table` only: remove a column (irreversible)
-- `fn` **remove_check**`(self: &mut Self, name: &str, sql: impl Trait)` — `change_table` only: remove a named check (give its SQL, so the removal can
-- `fn` **remove_exclusion_constraint**`(self: &mut Self, expression: &str) -> &mut ExclusionBuilder` — `change_table` only: `t.remove_exclusion_constraint(expression)`; give the
-- `fn` **remove_exclusion_constraint_named**`(self: &mut Self, name: &str)` — `change_table` only: `t.remove_exclusion_constraint(name: "..")` (no inverse)
-- `fn` **remove_foreign_key**`(self: &mut Self, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder` — `change_table` only: remove a foreign key (give the same definition)
-- `fn` **remove_foreign_key_to**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder` — `change_table` only: remove the foreign key to `ref_table`, columns inferred
-- `fn` **remove_index**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder` — `change_table` only: remove an index (give the same definition)
-- `fn` **remove_morph**`(self: &mut Self, name: &str) -> &mut MorphBuilder` — `change_table` only: remove a polymorphic reference, its index first (give
-- `fn` **remove_reference**`(self: &mut Self, name: &str, table: &str) -> &mut ReferenceBuilder` — `change_table` only: Rails `t.remove_references` / `t.remove_belongs_to`. Removes
-- `fn` **remove_timestamps**`(self: &mut Self) -> &mut TimestampsBuilder` — `change_table` only: Rails `t.remove_timestamps`. Removes `updated_at` then
-- `fn` **remove_unique_constraint**`(self: &mut Self, columns: impl Trait) -> &mut UniqueBuilder` — `change_table` only: `t.remove_unique_constraint(cols)`; give the definition and
-- `fn` **remove_unique_constraint_named**`(self: &mut Self, name: &str)` — `change_table` only: `t.remove_unique_constraint(name: "..")` (no inverse)
-- `fn` **rename**`(self: &mut Self, from: &str, to: &str)` — `change_table` only: rename a column
-- `fn` **rename_index**`(self: &mut Self, from: &str, to: &str)` — `change_table` only: rename an index (Rails `t.rename_index`), as
-- `fn` **serial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `serial` (`integer` drawing from its own `<table>_<column>_seq`; Rails
-- `fn` **small_integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `smallint` (`i16`)
-- `fn` **smallserial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `smallserial`. `Error::Unsupported` on SQLite
-- `fn` **soft_delete**`(self: &mut Self) -> &mut ColumnBuilder` — `deleted_at`, a nullable timestamp (§6.7)
-- `fn` **string**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `varchar`; `limit(n)` bounds it
-- `fn` **table_name**`(self: &Self) -> &str` — The table this block changes or creates (Rails `t.name` inside `change_table`)
-- `fn` **temporary**`(self: &mut Self) -> &mut Self` — `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
-- `fn` **text**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `text`
-- `fn` **time**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `time`
-- `fn` **timestamp**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — A timestamp with time zone (`Timestamp`)
-- `fn` **timestamp_naive**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `timestamp` without time zone whatever [`set_datetime_type`] says (Rails `:timestamp`)
-- `fn` **timestamps**`(self: &mut Self) -> &mut TimestampsBuilder` — `created_at` and `updated_at`, timestamps with time zone, NOT NULL;
-- `fn` **tsmultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `tsmultirange`
-- `fn` **tsquery**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `tsquery`, a full-text search query
-- `fn` **tsrange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `tsrange`
-- `fn` **tstzmultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `tstzmultirange`
-- `fn` **tstzrange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `tstzrange`
-- `fn` **tsvector**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `tsvector`, a full-text search document
-- `fn` **unique**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder` — A unique index on `columns`
-- `fn` **unique_constraint**`(self: &mut Self, columns: impl Trait) -> &mut UniqueBuilder` — `change_table` only: `t.unique_constraint(cols)` (PostgreSQL)
-- `fn` **unlogged**`(self: &mut Self) -> &mut Self` — `create_table(.., options: "UNLOGGED")`: `CREATE UNLOGGED TABLE` on PostgreSQL
-- `fn` **uuid**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — `uuid` / `char(36)`
-- `fn` **uuid_id**`(self: &mut Self) -> &mut ColumnBuilder` — `id uuid` primary key; the application supplies the value
-- `fn` **validate_check**`(self: &mut Self, name: &str)` — `change_table` only: validate a check added `NOT VALID` (Rails
-- `fn` **validate_constraint**`(self: &mut Self, name: &str)` — `change_table` only: validate a constraint by its name (Rails
-- `fn` **xml**`(self: &mut Self, name: &str) -> &mut ColumnBuilder` — PostgreSQL `xml` (`Error::Unsupported` on SQLite)
+- **column_exists**`(self: &Self, column: &str) -> bool`
+- **id**`(self: &mut Self) -> &mut ColumnBuilder`
+
+#### `impl`
+
+- **array**`(self: &mut Self, name: &str, element: impl Trait) -> &mut ColumnBuilder`
+- **big_integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **bigserial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **binary**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **bit**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder`
+- **bit_unsized**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **bit_varying**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder`
+- **bit_varying_unsized**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **boolean**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **box_**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **change**`(self: &mut Self, name: &str, f: impl Trait) -> &mut ChangeColumnBuilder`
+- **change_default**`(self: &mut Self, name: &str, from: impl Trait, to: impl Trait)`
+- **change_default_to**`(self: &mut Self, name: &str, to: impl Trait)`
+- **change_null**`(self: &mut Self, name: &str, nullable: bool) -> &mut ChangeNullBuilder`
+- **char**`(self: &mut Self, name: &str, length: u32) -> &mut ColumnBuilder`
+- **check**`(self: &mut Self, name: &str, sql: impl Trait)`
+- **check_constraint_exists**`(self: &Self, name: &str) -> bool`
+- **check_not_valid**`(self: &mut Self, name: &str, sql: impl Trait)`
+- **cidr**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **circle**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **citext**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **comment**`(self: &mut Self, text: impl Trait)`
+- **composite**`(self: &mut Self, name: &str, type_name: &str) -> &mut ColumnBuilder`
+- **date**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **datemultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **daterange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **datetime**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **decimal**`(self: &mut Self, name: &str, precision: u32, scale: u32) -> &mut ColumnBuilder`
+- **decimal_unbounded**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **double**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **enum_int**`(self: &mut Self, name: &str, values: impl Trait) -> &mut ColumnBuilder`
+- **enum_native**`(self: &mut Self, name: &str, type_name: &str) -> &mut ColumnBuilder`
+- **enum_text**`(self: &mut Self, name: &str, values: I) -> &mut ColumnBuilder`
+- **exclusion_constraint**`(self: &mut Self, expression: &str) -> &mut ExclusionBuilder`
+- **float**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **foreign_key**`(self: &mut Self, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
+- **foreign_key_exists**`(self: &Self, to_table: &str) -> bool`
+- **foreign_key_exists_on**`(self: &Self, column: &str) -> bool`
+- **foreign_key_to**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **hstore**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **hstore_array**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **index**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder`
+- **index_exists**`(self: &Self, columns: impl Trait) -> bool`
+- **inet**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **int4multirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **int4range**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **int8multirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **int8range**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **interval**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **json**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **jsonb**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **line**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **lock_version**`(self: &mut Self) -> &mut ColumnBuilder`
+- **lseg**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **ltree**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **macaddr**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **money**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **morph**`(self: &mut Self, name: &str) -> &mut MorphBuilder`
+- **nummultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **numrange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **oid**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **options**`(self: &mut Self, options: &str) -> &mut Self`
+- **path**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **point**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **polygon**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **primary_key**`(self: &mut Self, columns: impl Trait)`
+- **real**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **references**`(self: &mut Self, name: &str, table: &str) -> &mut ReferenceBuilder`
+- **remove**`(self: &mut Self, name: &str)`
+- **remove_check**`(self: &mut Self, name: &str, sql: impl Trait)`
+- **remove_exclusion_constraint**`(self: &mut Self, expression: &str) -> &mut ExclusionBuilder`
+- **remove_exclusion_constraint_named**`(self: &mut Self, name: &str)`
+- **remove_foreign_key**`(self: &mut Self, columns: impl Trait, ref_table: &str, ref_columns: impl Trait) -> &mut ForeignKeyBuilder`
+- **remove_foreign_key_to**`(self: &mut Self, ref_table: &str) -> &mut ForeignKeyBuilder`
+- **remove_index**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder`
+- **remove_morph**`(self: &mut Self, name: &str) -> &mut MorphBuilder`
+- **remove_reference**`(self: &mut Self, name: &str, table: &str) -> &mut ReferenceBuilder`
+- **remove_timestamps**`(self: &mut Self) -> &mut TimestampsBuilder`
+- **remove_unique_constraint**`(self: &mut Self, columns: impl Trait) -> &mut UniqueBuilder`
+- **remove_unique_constraint_named**`(self: &mut Self, name: &str)`
+- **rename**`(self: &mut Self, from: &str, to: &str)`
+- **rename_index**`(self: &mut Self, from: &str, to: &str)`
+- **serial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **small_integer**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **smallserial**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **soft_delete**`(self: &mut Self) -> &mut ColumnBuilder`
+- **string**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **table_name**`(self: &Self) -> &str`
+- **temporary**`(self: &mut Self) -> &mut Self`
+- **text**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **time**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **timestamp**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **timestamp_naive**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **timestamps**`(self: &mut Self) -> &mut TimestampsBuilder`
+- **tsmultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **tsquery**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **tsrange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **tstzmultirange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **tstzrange**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **tsvector**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **unique**`(self: &mut Self, columns: impl Trait) -> &mut IndexBuilder`
+- **unique_constraint**`(self: &mut Self, columns: impl Trait) -> &mut UniqueBuilder`
+- **unlogged**`(self: &mut Self) -> &mut Self`
+- **uuid**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
+- **uuid_id**`(self: &mut Self) -> &mut ColumnBuilder`
+- **validate_check**`(self: &mut Self, name: &str)`
+- **validate_constraint**`(self: &mut Self, name: &str)`
+- **xml**`(self: &mut Self, name: &str) -> &mut ColumnBuilder`
 
 ### `TableNames`
 
@@ -3997,22 +4042,22 @@ since they restate the trait's own API.
 - `enum` **DbDefault** — A column default: a literal, or an expression the database evaluates
 - `struct` **DbEnum**` { name: String, values: Vec<String> }` — A PostgreSQL enum type
 - `struct` **DbExclusion**` { name: String, table: String, expression: String, where_clause: Option<String>, using: String, deferrable: bool, initially_deferred: bool }` — One exclusion constraint (PostgreSQL)
-- `struct` **DbForeignKey**` { name: Option<String>, from_table: String, to_table: String, columns: Vec<String>, primary_keys: Vec<String>, on_delete: DbAction, on_update: DbAction, deferrable: bool, initially_deferred: bool, validated: bool }` — One foreign key. A composite key has several `columns`
+- `struct` **DbForeignKey**` { name: Option<String>, from_table: String, to_table: String, columns: Vec<String>, primary_keys: Vec<String>, on_delete: DbAction, on_update: DbAction, deferrable: bool, initially_deferred: bool, validated: bool }` — One foreign key
 - `struct` **DbIndex**` { name: String, table: String, columns: Vec<String>, expressions: Vec<String>, unique: bool, where_clause: Option<String>, comment: Option<String>, using: Option<String>, desc: Vec<String>, order: Vec<(String, String)>, opclass: Vec<(String, String)>, nulls_not_distinct: bool, include: Vec<String>, valid: bool }` — One index (the primary key's is not listed), columns in key order
-- `struct` **DbTable**` { name: String, comment: Option<String>, options: Option<String>, columns: Vec<DbColumn>, indexes: Vec<DbIndex>, foreign_keys: Vec<DbForeignKey>, checks: Vec<DbCheck>, uniques: Vec<DbUnique>, exclusions: Vec<DbExclusion>, key_order: Vec<String> }` — One table with everything the catalog says about it: what `db.schema().table(name)`
+- `struct` **DbTable**` { name: String, comment: Option<String>, options: Option<String>, columns: Vec<DbColumn>, indexes: Vec<DbIndex>, foreign_keys: Vec<DbForeignKey>, checks: Vec<DbCheck>, uniques: Vec<DbUnique>, exclusions: Vec<DbExclusion>, key_order: Vec<String> }` — One table with everything the catalog says about it: what `db.schema().table(name)` returns and…
 - `struct` **DbUnique**` { name: String, table: String, columns: Vec<String>, deferrable: bool, initially_deferred: bool, nulls_not_distinct: bool }` — One `UNIQUE` constraint (PostgreSQL; SQLite's are indexes)
 - `struct` **DbView**` { name: String, sql: String, materialized: bool }` — A view read back: the name and the `SELECT` it is defined by
 - `struct` **DbVirtualTable**` { name: String, module: String, values: Vec<String> }` — A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`
-- `enum` **PgKind** — A PostgreSQL-only column type the typed API has a value type for (D971): what
+- `enum` **PgKind** — A PostgreSQL-only column type the typed API has a value type for (D971): what [`DbColumn::pg_kind`]…
 - `struct` **PgType**` { oid: u32, name: String, delimiter: char, kind: PgTypeKind }` — One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`
-- `enum` **PgTypeKind** — What a PostgreSQL type is to the adapter's type map (Rails `type_map.lookup(oid)`): an integer of a size, an array
+- `enum` **PgTypeKind** — What a PostgreSQL type is to the adapter's type map (Rails `type_map.lookup(oid)`): an integer of a…
 - `struct` **PkSequence**` { column: String, schema: String, name: String }` — A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`)
 - `trait` **Reflect** — `db.schema()` on any executor: a pool, a transaction, a connection
 - `struct` **SchemaReader** — The reader behind `db.schema()`
 - `fn` **rails_type_of**`(sql_type: &str) -> String` — Rails' `column.type` symbol for a declared type text (see [`DbColumn::rails_type`])
-- `fn` **sqlite_cast_decimal**`(sql_type: &str, value: f64) -> Option<Decimal>` — Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` / `numeric(p)` / `number(p, s)`
-- `fn` **sqlite_lookup_limit**`(sql_type: &str) -> Option<u32>` — Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte integer; every other
-- `fn` **sqlite_lookup_type**`(sql_type: &str) -> Option<&str>` — Rails `connection.type_map.lookup(sql_type).type` for SQLite, whose declared types are looked up by
+- `fn` **sqlite_cast_decimal**`(sql_type: &str, value: f64) -> Option<Decimal>` — Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` /…
+- `fn` **sqlite_lookup_limit**`(sql_type: &str) -> Option<u32>` — Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte…
+- `fn` **sqlite_lookup_type**`(sql_type: &str) -> Option<&str>` — Rails `connection.type_map.lookup(sql_type).type` for SQLite, whose declared types are looked up by…
 
 ### `DbAction`
 
@@ -4027,11 +4072,11 @@ since they restate the trait's own API.
 - `field` **array** — `integer[]` and friends (PostgreSQL)
 - `fn` **default_bool**`(self: &Self) -> Option<bool>` — A boolean column's literal default
 - `fn` **default_expression**`(self: &Self) -> Option<&str>` — The default expression's text, when it is one (`now()`)
-- `fn` **default_function**`(self: &Self) -> Option<&str>` — Rails' `column.default_function` (PostgreSQL): the catalog's default text when the column has no literal default
-- `fn` **default_text**`(self: &Self) -> Option<&str>` — The default as Rails' `column.default`: the literal's text, `None` for no default
-- `fn` **pg_kind**`(self: &Self) -> Option<PgKind>` — Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
-- `fn` **rails_sql_type**`(self: &Self) -> &str` — Rails `column.sql_type`: the declared type without the array suffix
-- `fn` **rails_type**`(self: &Self) -> String` — Rails' `column.type`: the symbol the adapter's type map gives the declared type (`:string`, `:interval`, `:oid`,
+- `fn` **default_function**`(self: &Self) -> Option<&str>` — Rails' `column.default_function` (PostgreSQL): the catalog's default text when the column has no…
+- `fn` **default_text**`(self: &Self) -> Option<&str>` — The default as Rails' `column.default`: the literal's text, `None` for no default or for an…
+- `fn` **pg_kind**`(self: &Self) -> Option<PgKind>` — Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..), `None` for…
+- `fn` **rails_sql_type**`(self: &Self) -> &str` — Rails `column.sql_type`: the declared type without the array suffix (`character varying(255)` for a…
+- `fn` **rails_type**`(self: &Self) -> String` — Rails' `column.type`: the symbol the adapter's type map gives the declared type (`:string`…
 
 ### `DbColumnType`
 
@@ -4069,7 +4114,7 @@ since they restate the trait's own API.
 
 ### `DbVirtualTable`
 
-- `fn` **parse**`(name: &str, sql: &str) -> Option<Self>` — The table a `CREATE VIRTUAL TABLE name USING module(args)` statement defines (SQLite's
+- `fn` **parse**`(name: &str, sql: &str) -> Option<Self>` — The table a `CREATE VIRTUAL TABLE name USING module(args)` statement defines (SQLite's…
 
 ### `PgKind`
 
@@ -4100,7 +4145,7 @@ since they restate the trait's own API.
 ### `PgType`
 
 - `fn` **delimiter**`(self: &Self) -> char` — Rails `OID::Array#delimiter`
-- `fn` **serialize_integer_array**`(self: &Self, values: &[i64]) -> Result<String>` — Rails `type.serialize(array)` for an array of integers: `{1,2}`; a value past the element type's limit is
+- `fn` **serialize_integer_array**`(self: &Self, values: &[i64]) -> Result<String>` — Rails `type.serialize(array)` for an array of integers: `{1,2}`; a value past the element type's…
 - `fn` **serialize_integer_range**`(self: &Self, lo: i64, hi: i64, exclude_end: bool) -> Result<String>` — Rails `type.serialize(lo..hi)` for an integer range: `[lo,hi]` (`[lo,hi)` when `exclude_end`)
 
 ### `PgTypeKind`
@@ -4108,7 +4153,7 @@ since they restate the trait's own API.
 - `variant` **Array** — `type[]`
 - `variant` **Integer** — `int2` / `int4` / `int8`: the byte size of the limit
 - `variant` **Other** — Any other type: neither an integer, an array nor a range
-- `variant` **Range** — `int4range`, `daterange`, 
+- `variant` **Range** — `int4range`, `daterange`,
 
 ### `PkSequence`
 
@@ -4120,98 +4165,101 @@ since they restate the trait's own API.
 
 ### `SchemaReader`
 
-- `fn` **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>` — Rails' `connection.columns(table)`, in table order. A table the connection cannot
+- `fn` **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>` — Rails' `connection.columns(table)`, in table order
 
 ### `SchemaReader<E>`
 
-- `fn` **all_tables**`(self: &Self) -> Result<Vec<DbTable>>` — Every table, in name order: one statement per kind of object, not one per table
-- `fn` **check_coded_columns**`(self: &Self) -> Result<()>` — Rails `serialize :attr` over a column the database already types as JSON or an array raises
-- `fn` **check_constraint_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>` — Rails' `check_constraint_exists?(table, name:)`
-- `fn` **check_constraints**`(self: &Self, table: &str) -> Result<Vec<DbCheck>>` — Rails' `check_constraints(table)`
-- `fn` **check_constraints_of**`(self: &Self) -> Result<Vec<DbCheck>>` — `check_constraints(M::TABLE)`
-- `fn` **client_min_messages**`(self: &Self) -> Result<String>` — Rails `client_min_messages` (PostgreSQL): the connection's `SHOW client_min_messages`
-- `fn` **collation**`(self: &Self) -> Result<String>` — Rails `collation` (PostgreSQL): the database's `datcollate`
-- `fn` **column**`(self: &Self, table: &str, name: &str) -> Result<Option<DbColumn>>` — One column of a table (one targeted query)
-- `fn` **column_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>` — Rails' `column_exists?(table, column)`
-- `fn` **column_exists_of**`(self: &Self, column: C) -> Result<bool>` — `column_exists?(M.table, col)`
-- `fn` **column_of**`(self: &Self, _column: C) -> Result<Option<DbColumn>>` — The live column behind a typed column: `schema.column_of(Post::title)`
-- `fn` **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>` — Rails' `connection.columns(table)`, in table order. A table the connection cannot
-- `fn` **columns_if_exists**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>` — [`columns`](Self::columns) for a table that may not exist: empty when it does not
-- `fn` **columns_of**`(self: &Self) -> Result<Vec<DbColumn>>` — `columns(M::TABLE)`
-- `fn` **copy_table**`(self: &Self, from: &str, to: &str, options: &CopyTable) -> Result<()>` — Rails' SQLite `copy_table(from, to, options)`: `to` gets `from`'s columns (generated ones
-- `fn` **ctype**`(self: &Self) -> Result<String>` — Rails `ctype` (PostgreSQL): the database's `datctype`
-- `fn` **current_database**`(self: &Self) -> Result<String>` — Rails `current_database` (PostgreSQL)
-- `fn` **current_schema**`(self: &Self) -> Result<String>` — Rails `current_schema` (PostgreSQL): the first schema of the search path that exists
-- `fn` **data_source_exists**`(self: &Self, name: &str) -> Result<bool>` — Rails' `data_source_exists?`: a table, a view or a foreign table
-- `fn` **data_sources**`(self: &Self) -> Result<Vec<String>>` — Rails' `data_sources`: tables, then views, then foreign tables
-- `fn` **database_version**`(self: &Self) -> Result<u32>` — Rails `connection.database_version`: the server's version as one number. PostgreSQL's own `server_version_num`
-- `fn` **default_sequence_name**`(self: &Self, table: &str, pk: &str) -> Result<Option<String>>` — Rails `default_sequence_name(table, pk)` (PostgreSQL): the serial sequence of the column, as `schema.sequence`;
-- `fn` **encoding**`(self: &Self) -> Result<String>` — Rails `encoding` (PostgreSQL): the database's encoding, `UTF8`
-- `fn` **enums**`(self: &Self) -> Result<Vec<DbEnum>>` — The enum types (PostgreSQL; empty elsewhere)
-- `fn` **exclusion_constraints**`(self: &Self, table: &str) -> Result<Vec<DbExclusion>>` — Rails' `exclusion_constraints(table)` (PostgreSQL)
-- `fn` **extension_enabled**`(self: &Self, name: &str) -> Result<bool>` — Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled
-- `fn` **extensions**`(self: &Self) -> Result<Vec<String>>` — The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
-- `fn` **foreign_key_exists**`(self: &Self, table: &str, to_table: &str) -> Result<bool>` — Rails' `foreign_key_exists?(from, to)`: any key from `table` to `to_table`
-- `fn` **foreign_key_exists_of**`(self: &Self, _column: C) -> Result<bool>` — A foreign key on this one column
-- `fn` **foreign_key_exists_on**`(self: &Self, table: &str, column: &str) -> Result<bool>` — Rails' `foreign_key_exists?(from, column: ..)`
-- `fn` **foreign_key_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>` — Rails' `foreign_key_exists?(from, name: ..)`
-- `fn` **foreign_keys**`(self: &Self, table: &str) -> Result<Vec<DbForeignKey>>` — Rails' `foreign_keys(table)`: one entry per key, in name order (PostgreSQL) or
-- `fn` **foreign_keys_of**`(self: &Self) -> Result<Vec<DbForeignKey>>` — `foreign_keys(M::TABLE)`
-- `fn` **foreign_table_exists**`(self: &Self, name: &str) -> Result<bool>` — Rails' `foreign_table_exists?` (PostgreSQL; `false` elsewhere). A table, a view or a
-- `fn` **foreign_tables**`(self: &Self) -> Result<Vec<String>>` — Rails' `foreign_tables` (PostgreSQL; empty elsewhere)
-- `fn` **index_exists**`(self: &Self, table: &str, columns: &[&str]) -> Result<bool>` — Rails' `index_exists?(table, columns)`: an index on exactly these columns
-- `fn` **index_exists_of**`(self: &Self, _column: C) -> Result<bool>` — An index on exactly this one column
-- `fn` **index_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>` — Rails' `index_name_exists?`
-- `fn` **index_named**`(self: &Self, table: &str, name: &str) -> Result<Option<DbIndex>>` — One index by name
-- `fn` **indexes**`(self: &Self, table: &str) -> Result<Vec<DbIndex>>` — Rails' `indexes(table)`, in name order
-- `fn` **indexes_of**`(self: &Self) -> Result<Vec<DbIndex>>` — `indexes(M::TABLE)`
-- `fn` **pg_type**`(self: &Self, oid: u32) -> Pin<Box<dyn Future + Send>>` — Rails `connection.send(:type_map).lookup(oid)` (PostgreSQL): the type, with the subtype of an array or range
-- `fn` **pk_and_sequence_for**`(self: &Self, table: &str) -> Result<Option<PkSequence>>` — Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
-- `fn` **primary_key**`(self: &Self, table: &str) -> Result<Vec<String>>` — The primary key's columns in key order; empty for a table or view without one
-- `fn` **primary_key_of**`(self: &Self) -> Result<Vec<String>>` — `primary_key(M::TABLE)`
-- `fn` **reset_pk_sequence**`(self: &Self, table: &str) -> Result<()>` — Rails `reset_pk_sequence!(table)` (PostgreSQL): `setval` the key's sequence so the next
-- `fn` **schema_exists**`(self: &Self, name: &str) -> Result<bool>` — Rails `schema_exists?(name)` (PostgreSQL; `false` elsewhere)
-- `fn` **schema_names**`(self: &Self) -> Result<Vec<String>>` — Every schema except `pg_*` and `information_schema` (PostgreSQL; empty elsewhere),
-- `fn` **sequence_name**`(self: &Self) -> Result<Option<String>>` — Rails `Model.sequence_name`: the serial sequence of the model's key on PostgreSQL; `None` on SQLite, and for a model with a
-- `fn` **sequence_name_of**`(self: &Self) -> Result<Option<String>>` — Rails `Model.sequence_name`: the sequence behind the model's key on PostgreSQL; `None` for a composite key
-- `fn` **serial_sequence**`(self: &Self, table: &str, column: &str) -> Result<Option<String>>` — Rails `serial_sequence(table, column)` (PostgreSQL): `pg_get_serial_sequence`, as `schema.sequence`; `None` when the
-- `fn` **set_pk_sequence**`(self: &Self, table: &str, value: i64) -> Result<()>` — Rails `set_pk_sequence!(table, value)` (PostgreSQL): `setval` the key's sequence, so the
-- `fn` **table**`(self: &Self, name: &str) -> Result<Option<DbTable>>` — One table with its columns, indexes, keys and constraints; `None` when there is no
-- `fn` **table_alias_length**`(self: &Self) -> Result<usize>` — Rails `table_alias_length` / `max_identifier_length` (PostgreSQL): 63 by default
-- `fn` **table_exists**`(self: &Self, table: &str) -> Result<bool>` — Rails' `table_exists?`
-- `fn` **table_exists_of**`(self: &Self) -> Result<bool>` — `table_exists(M::TABLE)`
-- `fn` **tables**`(self: &Self) -> Result<Vec<String>>` — Every table, by name
-- `fn` **unique_constraints**`(self: &Self, table: &str) -> Result<Vec<DbUnique>>` — Rails' `unique_constraints(table)` (PostgreSQL)
-- `fn` **view_definitions**`(self: &Self) -> Result<Vec<DbView>>` — Every view with its defining query, by name; PostgreSQL's materialized views are marked
-- `fn` **view_exists**`(self: &Self, view: &str) -> Result<bool>` — Rails' `view_exists?`
-- `fn` **views**`(self: &Self) -> Result<Vec<String>>` — Every view, by name
-- `fn` **virtual_tables**`(self: &Self) -> Result<Vec<DbVirtualTable>>` — The virtual tables (SQLite; empty elsewhere), by name: Rails' `virtual_tables`
+
+#### `impl where E: Executor`
+
+- **all_tables**`(self: &Self) -> Result<Vec<DbTable>>`
+- **check_coded_columns**`(self: &Self) -> Result<()>`
+- **check_constraint_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
+- **check_constraints**`(self: &Self, table: &str) -> Result<Vec<DbCheck>>`
+- **check_constraints_of**`(self: &Self) -> Result<Vec<DbCheck>>`
+- **client_min_messages**`(self: &Self) -> Result<String>`
+- **collation**`(self: &Self) -> Result<String>`
+- **column**`(self: &Self, table: &str, name: &str) -> Result<Option<DbColumn>>`
+- **column_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
+- **column_exists_of**`(self: &Self, column: C) -> Result<bool>`
+- **column_of**`(self: &Self, _column: C) -> Result<Option<DbColumn>>`
+- **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>`
+- **columns_if_exists**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>`
+- **columns_of**`(self: &Self) -> Result<Vec<DbColumn>>`
+- **copy_table**`(self: &Self, from: &str, to: &str, options: &CopyTable) -> Result<()>`
+- **ctype**`(self: &Self) -> Result<String>`
+- **current_database**`(self: &Self) -> Result<String>`
+- **current_schema**`(self: &Self) -> Result<String>`
+- **data_source_exists**`(self: &Self, name: &str) -> Result<bool>`
+- **data_sources**`(self: &Self) -> Result<Vec<String>>`
+- **database_version**`(self: &Self) -> Result<u32>`
+- **default_sequence_name**`(self: &Self, table: &str, pk: &str) -> Result<Option<String>>`
+- **encoding**`(self: &Self) -> Result<String>`
+- **enums**`(self: &Self) -> Result<Vec<DbEnum>>`
+- **exclusion_constraints**`(self: &Self, table: &str) -> Result<Vec<DbExclusion>>`
+- **extension_enabled**`(self: &Self, name: &str) -> Result<bool>`
+- **extensions**`(self: &Self) -> Result<Vec<String>>`
+- **foreign_key_exists**`(self: &Self, table: &str, to_table: &str) -> Result<bool>`
+- **foreign_key_exists_of**`(self: &Self, _column: C) -> Result<bool>`
+- **foreign_key_exists_on**`(self: &Self, table: &str, column: &str) -> Result<bool>`
+- **foreign_key_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
+- **foreign_keys**`(self: &Self, table: &str) -> Result<Vec<DbForeignKey>>`
+- **foreign_keys_of**`(self: &Self) -> Result<Vec<DbForeignKey>>`
+- **foreign_table_exists**`(self: &Self, name: &str) -> Result<bool>`
+- **foreign_tables**`(self: &Self) -> Result<Vec<String>>`
+- **index_exists**`(self: &Self, table: &str, columns: &[&str]) -> Result<bool>`
+- **index_exists_of**`(self: &Self, _column: C) -> Result<bool>`
+- **index_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
+- **index_named**`(self: &Self, table: &str, name: &str) -> Result<Option<DbIndex>>`
+- **indexes**`(self: &Self, table: &str) -> Result<Vec<DbIndex>>`
+- **indexes_of**`(self: &Self) -> Result<Vec<DbIndex>>`
+- **pg_type**`(self: &Self, oid: u32) -> Pin<Box<dyn Future + Send>>`
+- **pk_and_sequence_for**`(self: &Self, table: &str) -> Result<Option<PkSequence>>`
+- **primary_key**`(self: &Self, table: &str) -> Result<Vec<String>>`
+- **primary_key_of**`(self: &Self) -> Result<Vec<String>>`
+- **reset_pk_sequence**`(self: &Self, table: &str) -> Result<()>`
+- **schema_exists**`(self: &Self, name: &str) -> Result<bool>`
+- **schema_names**`(self: &Self) -> Result<Vec<String>>`
+- **sequence_name**`(self: &Self) -> Result<Option<String>>`
+- **sequence_name_of**`(self: &Self) -> Result<Option<String>>`
+- **serial_sequence**`(self: &Self, table: &str, column: &str) -> Result<Option<String>>`
+- **set_pk_sequence**`(self: &Self, table: &str, value: i64) -> Result<()>`
+- **table**`(self: &Self, name: &str) -> Result<Option<DbTable>>`
+- **table_alias_length**`(self: &Self) -> Result<usize>`
+- **table_exists**`(self: &Self, table: &str) -> Result<bool>`
+- **table_exists_of**`(self: &Self) -> Result<bool>`
+- **tables**`(self: &Self) -> Result<Vec<String>>`
+- **unique_constraints**`(self: &Self, table: &str) -> Result<Vec<DbUnique>>`
+- **view_definitions**`(self: &Self) -> Result<Vec<DbView>>`
+- **view_exists**`(self: &Self, view: &str) -> Result<bool>`
+- **views**`(self: &Self) -> Result<Vec<String>>`
+- **virtual_tables**`(self: &Self) -> Result<Vec<DbVirtualTable>>`
 ## `model`
 
-- `trait` **AbstractModel** — Rails `self.abstract_class = true` (D2813): a parent that maps no table. Its descendants
-- `struct` **Base** — `ActiveRecord::Base` (D2813): the root every model descends from. It maps no table and is not
+- `trait` **AbstractModel** — Rails `self.abstract_class = true` (D2813): a parent that maps no table
+- `struct` **Base** — `ActiveRecord::Base` (D2813): the root every model descends from
 - `struct` **ByKey** — A model with a single-column primary key
-- `trait` **Callbacks** — The five points where application code joins a write (SPEC §6.9). `#[model(callbacks)]`
+- `trait` **Callbacks** — The five points where application code joins a write (SPEC §6.9)
 - `trait` **Column** — A typed column constant such as `Post::title`
-- `struct` **DelegatedInfo**` { role: &str, types: &[&str], foreign_type: &str, foreign_key: &str }` — One `#[delegated_type]` declaration, as reflection reads it (D235): the role, the typed set
-- `struct` **Draft** — The values a `before_*` hook sees and may change: the columns the create shape or
+- `struct` **DelegatedInfo**` { role: &str, types: &[&str], foreign_type: &str, foreign_key: &str }` — One `#[delegated_type]` declaration, as reflection reads it (D235): the role, the typed set of…
+- `struct` **Draft** — The values a `before_*` hook sees and may change: the columns the create shape or the changeset…
 - `struct` **DynColumn** — One column of `M`, found by its name
-- `trait` **ExecutorGuards** — The guard constructors of an executor (D219): Rails' `Model.no_touching { .. }` and
-- `trait` **GeneratesTokens** — `generate_token_for`, `find_by_token_for` and `find_by_token_for!` (Rails
-- `trait` **Instantiable** — A class that can be instantiated (Rails `new`): every writable `#[model]`. An
-- `trait` **Keyed** — A model that has a primary key (Rails `primary_key`): `Key` is the type of that key (an `Id<Self>`
+- `trait` **ExecutorGuards** — The guard constructors of an executor (D219): Rails' `Model.no_touching { .. }` and…
+- `trait` **GeneratesTokens** — `generate_token_for`, `find_by_token_for` and `find_by_token_for!` (Rails `ActiveRecord::TokenFor`)
+- `trait` **Instantiable** — A class that can be instantiated (Rails `new`): every writable `#[model]`
+- `trait` **Keyed** — A model that has a primary key (Rails `primary_key`): `Key` is the type of that key (an `Id<Self>`…
 - `trait` **Model** — A struct that maps to one table
-- `struct` **NPlusOneRecord** — A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). It may lazy-load any
-- `trait` **Ordered** — A model whose unordered `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` have an
+- `struct` **NPlusOneRecord** — A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907)
+- `trait` **Ordered** — A model whose unordered `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` have an order to…
 - `trait` **Record** — Operations on one stored record
-- `trait` **Required** — `.required()` on the result of a finder (`find_by`, `first`, `last`): `Ok(None)`
-- `trait` **SecureToken** — A `String` column declared `#[column(secure_token)]`: the token length, and the columns
-- `trait` **SignedId** — `signed_id`, `find_signed` and `find_signed!` (Rails `ActiveRecord::SignedId`). Implemented for
-- `trait` **SoftDelete** — A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4):
-- `trait` **StiWithin** — `Self` is a single-table-inheritance model whose query may be read as a query of `N`: `N`
-- `trait` **TokenFor** — One `generates_token_for` definition of model `M`, declared as a type with
+- `trait` **Required** — `.required()` on the result of a finder (`find_by`, `first`, `last`): `Ok(None)` becomes…
+- `trait` **SecureToken** — A `String` column declared `#[column(secure_token)]`: the token length, and the columns…
+- `trait` **SignedId** — `signed_id`, `find_signed` and `find_signed!` (Rails `ActiveRecord::SignedId`)
+- `trait` **SoftDelete** — A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4): `delete` and…
+- `trait` **StiWithin** — `Self` is a single-table-inheritance model whose query may be read as a query of `N`: `N` is `Self`…
+- `trait` **TokenFor** — One `generates_token_for` definition of model `M`, declared as a type with…
 - `trait` **Writable** — A model that can be created; `New` is its create shape with nothing set
-- `fn` **bind_is_blank**`(bind: &Bind) -> bool` — Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a
+- `fn` **bind_is_blank**`(bind: &Bind) -> bool` — Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a secure token…
 - `fn` **instantiate**`() -> M::Shape` — `M.new` through [`Instantiable`]: compiles only for a class that can be instantiated
 - `fn` **secure_token**`() -> String` — A random base58 token of `N` characters (24 unless the column says `secure_token(length = n)`)
 
@@ -4227,36 +4275,36 @@ since they restate the trait's own API.
 
 ### `Callbacks`
 
-- `fn` **after_commit**`(self: &Self, _op: Op)` — After the enclosing transaction commits, in the order the writes were made. It
-- `fn` **after_commit_in**`(self: &Self, _op: Op, _db: &Db) -> impl Trait` — After the outermost transaction committed, on the pool, once per row, in the order the
-- `fn` **after_rollback**`(self: &Self, _op: Op)` — After the write was undone: the transaction rolled back or failed to commit, or a
-- `fn` **after_write**`(self: &Self, _op: Op, _db: &E) -> impl Trait` — After the statement, on the same transaction: an `Err` fails the call, so the
-- `fn` **after_write_in**`(self: &Self, _op: Op, _db: &E) -> impl Trait` — [`after_write`](Self::after_write) that may take a row lock: it receives a
-- `fn` **before_commit_in**`(self: &Self, _op: Op, _tx: &Transaction) -> impl Trait` — Just before the outermost transaction commits, inside it, once per row (Rails
-- `fn` **before_create**`(_new: &mut Draft<Self>) -> Result<()>` — Normalise or reject a row about to be inserted. `Err` halts the write: no
+- `fn` **after_commit**`(self: &Self, _op: Op)` — After the enclosing transaction commits, in the order the writes were made
+- `fn` **after_commit_in**`(self: &Self, _op: Op, _db: &Db) -> impl Trait` — After the outermost transaction committed, on the pool, once per row, in the order the writes were…
+- `fn` **after_rollback**`(self: &Self, _op: Op)` — After the write was undone: the transaction rolled back or failed to commit, or a savepoint around…
+- `fn` **after_write**`(self: &Self, _op: Op, _db: &E) -> impl Trait` — After the statement, on the same transaction: an `Err` fails the call, so the block that holds the…
+- `fn` **after_write_in**`(self: &Self, _op: Op, _db: &E) -> impl Trait` — [`after_write`](Self::after_write) that may take a row lock: it receives a [`Lockable`] primary…
+- `fn` **before_commit_in**`(self: &Self, _op: Op, _tx: &Transaction) -> impl Trait` — Just before the outermost transaction commits, inside it, once per row (Rails…
+- `fn` **before_create**`(_new: &mut Draft<Self>) -> Result<()>` — Normalise or reject a row about to be inserted
 - `fn` **before_delete**`(self: &Self) -> Result<()>` — Stop or allow a delete
-- `fn` **before_delete_in**`(self: &Self, _db: &E) -> impl Trait` — [`before_delete`](Self::before_delete) that may read: it receives the executor the delete
-- `fn` **before_update**`(_changes: &mut Draft<Self>) -> Result<()>` — Normalise or reject the changes about to be written; `Draft::record` is the
-- `fn` **before_write_in**`(_draft: &mut Draft<Self>, _op: Op, _db: &E) -> impl Trait` — [`before_create`](Self::before_create) / [`before_update`](Self::before_update) that may
-- `fn` **callbacks**`(_chain: &mut Chain<Self>)` — Register callbacks: any number per point (`before_validation`, `before_save`,
+- `fn` **before_delete_in**`(self: &Self, _db: &E) -> impl Trait` — [`before_delete`](Self::before_delete) that may read: it receives the executor the delete runs on…
+- `fn` **before_update**`(_changes: &mut Draft<Self>) -> Result<()>` — Normalise or reject the changes about to be written; `Draft::record` is the row they apply to
+- `fn` **before_write_in**`(_draft: &mut Draft<Self>, _op: Op, _db: &E) -> impl Trait` — [`before_create`](Self::before_create) / [`before_update`](Self::before_update) that may read and…
+- `fn` **callbacks**`(_chain: &mut Chain<Self>)` — Register callbacks: any number per point (`before_validation`, `before_save`, `around_save`…
 
 ### `Draft`
 
-- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value this write gives the column; `None` when it sets none, sets NULL, or
+- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value this write gives the column; `None` when it sets none, sets NULL, or (in an update) sets…
 - `fn` **record**`(self: &Self) -> Option<&M>` — The stored row an update applies to; `None` while creating
 
 ### `Draft<M>`
 
 - `fn` **clear**`(self: &mut Self, _column: C)` — Set a nullable column to NULL
-- `fn` **current**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column once this write is applied: the value the write sets,
-- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value this write gives the column; `None` when it sets none, sets NULL, or
+- `fn` **current**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column once this write is applied: the value the write sets, else the…
+- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value this write gives the column; `None` when it sets none, sets NULL, or (in an update) sets…
 - `fn` **is_set**`(self: &Self, _column: C) -> bool` — Whether this write sets the column (to a value, an expression or NULL)
 - `fn` **record**`(self: &Self) -> Option<&M>` — The stored row an update applies to; `None` while creating
 - `fn` **set**`(self: &mut Self, _column: C, value: impl Trait)` — Give the column a value, replacing what the write set before
 
 ### `DynColumn<M>`
 
-- `fn` **eq**`(self: Self, value: V) -> Cond<M>` — `column = value`. On an encrypted column `value` is the plaintext and the condition matches
+- `fn` **eq**`(self: Self, value: V) -> Cond<M>` — `column = value`
 - `fn` **eq_text**`(self: Self, value: &str) -> Cond<M>` — `column = value` for a text value, as `find_by("name" => "Dune")` writes it
 - `fn` **info**`(self: &Self) -> &ColumnInfo` — What is known about the column
 - `fn` **name**`(self: &Self) -> &str` — The column's database name
@@ -4265,11 +4313,11 @@ since they restate the trait's own API.
 ### `ExecutorGuards`
 
 - `fn` **is_preventing_writes**`(self: &Self) -> bool` — Rails `connection.preventing_writes?`
-- `fn` **no_touching**`(self: &Self) -> NoTouch<Self> where Self: Sized` — Rails `Model.no_touching { .. }` as a value: an executor on which `touch`, `touch_later`
-- `fn` **no_touching_all**`(self: &Self) -> NoTouch<Self> where Self: Sized` — `ActiveRecord::Base.no_touching { .. }`: no table is touched through the guard
+- `fn` **no_touching**`(self: &Self) -> NoTouch<Self>` — Rails `Model.no_touching { .. }` as a value: an executor on which `touch`, `touch_later` and…
+- `fn` **no_touching_all**`(self: &Self) -> NoTouch<Self>` — `ActiveRecord::Base.no_touching { .. }`: no table is touched through the guard
 - `fn` **no_touching_for**`(self: &Self) -> bool` — Rails `Model.no_touching?`: whether a guard on this executor covers `M`
-- `fn` **preventing_writes**`(self: &Self) -> PreventWrites<Self> where Self: Sized` — Rails `ActiveRecord::Base.while_preventing_writes { .. }` as a value: an executor on
-- `fn` **suppress**`(self: &Self) -> Suppressed<Self> where Self: Sized` — Rails `Model.suppress { .. }` as a value: `create` and `update` of `M` through the
+- `fn` **preventing_writes**`(self: &Self) -> PreventWrites<Self>` — Rails `ActiveRecord::Base.while_preventing_writes { .. }` as a value: an executor on which every…
+- `fn` **suppress**`(self: &Self) -> Suppressed<Self>` — Rails `Model.suppress { .. }` as a value: `create` and `update` of `M` through the returned…
 
 ### `GeneratesTokens`
 
@@ -4284,103 +4332,109 @@ since they restate the trait's own API.
 ### `Keyed`
 
 - `fn` **find**`(key: impl Trait, db: &E) -> impl Trait` — The row with this key, or `Error::NotFound`
-- `fn` **find_many**`(keys: impl Trait, db: &E) -> impl Trait` — The rows with these keys, in the order given. A repeated key is one row (Rails
-- `fn` **find_present**`(keys: impl Trait, db: &E) -> impl Trait` — The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an error, and a
+- `fn` **find_many**`(keys: impl Trait, db: &E) -> impl Trait` — The rows with these keys, in the order given
+- `fn` **find_present**`(keys: impl Trait, db: &E) -> impl Trait` — The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an…
 - `fn` **ids**`(db: &E) -> impl Trait` — The key of every row
 - `fn` **key**`(self: &Self) -> Self::Key` — This record's key
-- `fn` **query_constraints_list**`() -> Option<&[&str]>` — The columns rows are addressed by when they are not the primary key (Rails
+- `fn` **query_constraints_list**`() -> Option<&[&str]>` — The columns rows are addressed by when they are not the primary key (Rails…
 
 ### `Model`
 
-- `const` **DATABASE** — `#[model(database = "name")]` (Rails `establish_connection` / `connects_to` on the class):
-- `fn` **all**`(db: &E) -> impl Trait` — Every row
-- `fn` **attribute_for_inspect**`(self: &Self, column: C) -> String where C::Type: Debug` — The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
-- `fn` **attribute_inspect**`(self: &Self, _column: C) -> String` — Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string
-- `fn` **attributes_for_inspect**`() -> Option<Vec<ColumnRef<Self>>>` — Rails `Model.attributes_for_inspect`: the columns `inspect` and `pretty_print` list, in
-- `fn` **average**`(expr: X, db: &E) -> impl Trait where X: IntoExpr + Send, X::Type: Summable, X::Scope: Within<Self::QueryScope, I>, E: Executor` — `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows
-- `fn` **base_class_name**`() -> &str` — Rails `base_class`: the name of the root model of this model's family (itself for a
-- `fn` **becomes**`(self: &Self) -> Result<T>` — Rails `becomes`: this row read as another model over the same table, every
-- `fn` **becomes_as**`(self: &Self) -> Result<T>` — Rails `becomes!`: as `becomes`, and the target's own discriminator value is written
-- `fn` **becomes_as_changes**`(self: &Self) -> Result<T::Changes>` — Rails `becomes!` with its change tracking: the target read from this row, the source's
-- `fn` **column_named**`(name: &str) -> Option<DynColumn<Self>>` — The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
-- `fn` **count**`(db: &E) -> impl Trait` — The number of rows
-- `fn` **count_for**`(relation: A, parents: &[Self], db: &E) -> impl Trait where A: CountArg<Self, I>, E: Executor` — The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
-- `fn` **count_for_keyed**`(relation: A, parents: &[Self], db: &E) -> impl Trait where A: CountArg<Self, I>, E: Executor` — [`Model::count_for`] keyed by the parents' key instead of aligned to the list (D1347):
-- `fn` **counter_cache_columns**`() -> Vec<&str>` — The count columns this model keeps for its children: each active
-- `fn` **declared_query_constraints**`() -> Option<&[&str]>` — Rails `query_constraints_list` for a model that may have no primary key: the declared
-- `fn` **descends_from_base**`() -> bool` — Rails `descends_from_active_record?`: the model is a base model (a subtype of a
-- `fn` **deterministic_encrypted_attributes**`() -> Vec<&str>` — The names of the deterministically encrypted columns (Rails
-- `fn` **encrypted_attributes**`() -> Vec<&str>` — The names of the encrypted columns (Rails `encrypted_attributes`)
-- `fn` **exists**`(db: &E) -> impl Trait` — Whether the table has a row
-- `fn` **filter**`(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads> where C: IntoCond<Self::QueryScope, I>` — A query over the rows matching a condition
-- `fn` **filter_attributes**`() -> Vec<String>` — Rails `Model.filter_attributes`: the column names or name fragments the model filters, in order
-- `fn` **find_by**`(condition: C, db: &E) -> impl Trait where C: IntoCond<Self, I>, E: Executor` — The first row matching a condition, in primary-key order
-- `fn` **first**`(db: &E) -> impl Trait where Self: Ordered` — The first row, in primary-key order
-- `fn` **full_inspect**`(self: &Self) -> String` — Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists
-- `fn` **group_by**`(keys: G) -> Grouped<Self::QueryScope, Self> where G: Projection<Self::QueryScope, I>` — Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`
-- `fn` **has_attribute**`(name: &str) -> bool` — `#[model(filter_attributes = [..])]` (D254): the model's own filters, replacing the default
-- `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect`: `#<Topic id: 1, title: "The First Topic", important: nil>`, every column
-- `fn` **inspect_class**`(db: &E) -> impl Trait` — Rails' `Model.inspect` (the class): `Topic(id: integer, title: string, ..)`, each column
-- `fn` **is_abstract_class**`() -> bool` — Rails `abstract_class?`: a model maps a table, so it never is (an abstract parent is an
-- `fn` **is_base_class**`() -> bool` — Rails `base_class?`: the model is the root of its family, not a subtype
-- `fn` **join**`(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads> where J: JoinArg<Self::QueryScope, I>` — `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`
-- `fn` **last**`(db: &E) -> impl Trait where Self: Ordered` — The last row, in primary-key order
-- `fn` **left_join**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads> where J: JoinArg<Self::QueryScope, I>` — `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`
-- `fn` **maximum**`(expr: X, db: &E) -> impl Trait where X: IntoExpr + Send, X::Scope: Within<Self::QueryScope, I>, E: Executor` — `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows
-- `fn` **minimum**`(expr: X, db: &E) -> impl Trait where X: IntoExpr + Send, X::Scope: Within<Self::QueryScope, I>, E: Executor` — `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows
-- `fn` **none**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>` — A query that matches nothing and sends no SQL
-- `fn` **one**`(db: &E) -> impl Trait` — The only row: `Error::NotFound` for none, `Error::MultipleRows` for more
-- `fn` **paginate**`(page: u64, page_size: u64, db: &E) -> impl Trait` — One page of rows in primary-key order, and the total. Pages start at 1
-- `fn` **pretty_print**`(self: &Self) -> String` — Ruby's `PP.pp(record)` text (Rails `pretty_print`): `#<Topic:0x… id: 1, ..>` with one
-- `fn` **query**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>` — A query over every row, with the model's default scope (D109)
-- `fn` **routed**`(registry: &Registry, scope: &Scope) -> Result<Routed>` — The executor this model uses under `scope`: the registry's database for [`Self::DATABASE`]
-- `fn` **set_attributes_for_inspect**`(columns: impl Trait) -> InspectList<Self>` — Rails `Model.attributes_for_inspect = [:id, :title]`: `inspect` and `pretty_print` list
-- `fn` **set_attributes_for_inspect_all**`() -> InspectList<Self>` — Rails `Model.attributes_for_inspect = :all`: every column (the default)
-- `fn` **sti_name**`() -> String` — Rails `sti_name`: what a subtype writes in its inheritance column (its kind's stored
-- `fn` **sum**`(expr: X, db: &E) -> impl Trait where X: IntoExpr + Send, X::Type: Summable, X::Scope: Within<Self::QueryScope, I>, E: Executor` — `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows
-- `fn` **unscoped**`() -> Query<Self>` — A query over every row without the default scope (Rails `unscoped`, D109)
-- `fn` **validators**`() -> &[RuleInfo]` — Every rule the model's fields declare (Rails `Model.validators`); a model-level
-- `fn` **validators_on**`(_column: C) -> Vec<&RuleInfo>` — The rules declared on one column (Rails `Model.validators_on(:name)`)
-- `fn` **where_attribute**`(name: &str, value: &str) -> Result<Cond<Self>>` — Rails `Model.where("name" => value)` / `find_by("name" => value)`: a condition on the
+- `const` **DATABASE** — `#[model(database = "name")]` (Rails `establish_connection` / `connects_to` on the class): the…
+- **attribute_inspect**`(self: &Self, _column: C) -> String`
+- **attributes_for_inspect**`() -> Option<Vec<ColumnRef<Self>>>`
+- **count_for**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
+- **pretty_print**`(self: &Self) -> String`
+- **query**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
+- **set_attributes_for_inspect**`(columns: impl Trait) -> InspectList<Self>`
+
+#### `trait Model`
+
+- **all**`(db: &E) -> impl Trait`
+- **attribute_for_inspect**`(self: &Self, column: C) -> String`
+- **average**`(expr: X, db: &E) -> impl Trait`
+- **base_class_name**`() -> &str`
+- **becomes**`(self: &Self) -> Result<T>`
+- **becomes_as**`(self: &Self) -> Result<T>`
+- **becomes_as_changes**`(self: &Self) -> Result<T::Changes>`
+- **column_named**`(name: &str) -> Option<DynColumn<Self>>`
+- **count**`(db: &E) -> impl Trait`
+- **count_for_keyed**`(relation: A, parents: &[Self], db: &E) -> impl Trait`
+- **counter_cache_columns**`() -> Vec<&str>`
+- **declared_query_constraints**`() -> Option<&[&str]>`
+- **descends_from_base**`() -> bool`
+- **deterministic_encrypted_attributes**`() -> Vec<&str>`
+- **encrypted_attributes**`() -> Vec<&str>`
+- **exists**`(db: &E) -> impl Trait`
+- **filter**`(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
+- **filter_attributes**`() -> Vec<String>`
+- **find_by**`(condition: C, db: &E) -> impl Trait`
+- **first**`(db: &E) -> impl Trait`
+- **full_inspect**`(self: &Self) -> String`
+- **group_by**`(keys: G) -> Grouped<Self::QueryScope, Self>`
+- **has_attribute**`(name: &str) -> bool`
+- **inspect**`(self: &Self) -> String`
+- **inspect_class**`(db: &E) -> impl Trait`
+- **is_abstract_class**`() -> bool`
+- **is_base_class**`() -> bool`
+- **join**`(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>`
+- **last**`(db: &E) -> impl Trait`
+- **left_join**`(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>`
+- **maximum**`(expr: X, db: &E) -> impl Trait`
+- **minimum**`(expr: X, db: &E) -> impl Trait`
+- **none**`() -> Query<Self, Self::QueryScope, Self::DefaultLoads>`
+- **one**`(db: &E) -> impl Trait`
+- **paginate**`(page: u64, page_size: u64, db: &E) -> impl Trait`
+- **routed**`(registry: &Registry, scope: &Scope) -> Result<Routed>`
+- **set_attributes_for_inspect_all**`() -> InspectList<Self>`
+- **sti_name**`() -> String`
+- **sum**`(expr: X, db: &E) -> impl Trait`
+- **unscoped**`() -> Query<Self>`
+- **validators**`() -> &[RuleInfo]`
+- **validators_on**`(_column: C) -> Vec<&RuleInfo>`
+- **where_attribute**`(name: &str, value: &str) -> Result<Cond<Self>>`
 
 ### `NPlusOneRecord<T>`
 
 - `fn` **is_strict_loading**`(self: &Self) -> bool` — The record is strict-loading (Rails `strict_loading?`) though its own reads are allowed
 - `fn` **is_strict_loading_all**`(self: &Self) -> bool` — Rails `strict_loading_all?`: not the mode of this record
 - `fn` **is_strict_loading_n_plus_one_only**`(self: &Self) -> bool` — Rails `strict_loading_n_plus_one_only?`: the mode of this record
-- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsInN where R: Relation<Source = M>` — [`Record::related`] for this mode: a collection comes back with every row strict
+- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsInN` — [`Record::related`] for this mode: a collection comes back with every row strict
 
 ### `Record`
 
-- `fn` **assoc**`(self: &Self, _relation: R) -> R::Proxy where Self: Sized` — The writer proxy of an association (`post.assoc(Post::comments).create(new, &db)`)
-- `fn` **change**`(self: &Self) -> Self::Changes where Self: Writable` — Start a changeset for this record. Borrows the record (the changeset keeps its own
-- `fn` **delete**`(self: Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — Delete this row. Takes the record by value: Rails freezes a destroyed record, so writing
-- `fn` **delete_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait where Self: Writable, R: Relation<Source = Self>, R::Target: Keyed + Writable, E: Executor + Suits<Self::Write>` — [`delete`](Self::delete) with the parent record in hand (Rails `reply.destroy` of a reply
-- `fn` **is_strict_loading**`(self: &Self) -> bool` — Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
-- `fn` **is_strict_loading_all**`(self: &Self) -> bool` — Rails `strict_loading_all?`: the mode of the record is `:all`, the default, whether or not the record
-- `fn` **is_strict_loading_n_plus_one_only**`(self: &Self) -> bool` — Rails `strict_loading_n_plus_one_only?` (D2807)
-- `fn` **readonly**`(self: Self) -> Readonly<Self> where Self: Sized` — Rails `readonly!`: this loaded record as a readonly row. [`Readonly`](crate::Readonly) has no
-- `fn` **regenerate**`(self: &Self, column: C, db: &E) -> impl Trait where Self: Writable, C: SecureToken<Model = Self, Type = String>, E: Executor + Suits<Self::Write>` — `has_secure_token`'s `regenerate_<name>` (D219): a new random token in the column,
-- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsIn where R: Relation<Source = Self>` — A query over the rows a relation reaches from this record
-- `fn` **related_through**`(self: &Self, relation: R) -> Query<R::Target, R::Scope, LazyLoads<R>> where R: ThroughScope<Source = Self, Card = Many>` — [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
-- `fn` **related_unscoped**`(self: &Self, relation: R) -> R::Card::RowsIn where R: Relation<Source = Self>` — [`Record::related`] without the target's default scope (Rails `Target.unscoped { record.assoc }`):
-- `fn` **reload**`(self: &Self, db: &E) -> impl Trait` — Read this row again, or `Error::NotFound`
-- `fn` **reload_unscoped**`(self: &Self, db: &E) -> impl Trait` — Read this row again without any default scope, even an `all_queries` one
-- `fn` **strict_loading**`(self: Self) -> Self::Loaded` — This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
-- `fn` **strict_loading_n_plus_one**`(self: Self) -> NPlusOneRecord<Self::Loaded>` — This record in `strict_loading!(mode: :n_plus_one_only)` (D1907): see [`NPlusOneRecord`]
-- `fn` **strict_loading_off**`(self: Self) -> Self::Loaded` — This record with strict loading switched off (Rails `strict_loading!(false)`, D2114): it comes
-- `fn` **touch**`(self: &Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
-- `fn` **touch_at**`(self: &Self, time: Timestamp, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — `touch(time: t)` (D219): as [`touch`](Self::touch), stamping `time`
-- `fn` **touch_columns**`(self: &Self, columns: C, db: &E) -> impl Trait where Self: Writable, C: StampColumns<Self> + Send, E: Executor + Suits<Self::Write>` — `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at, &db)`
-- `fn` **touch_columns_at**`(self: &Self, columns: C, time: Timestamp, db: &E) -> impl Trait where Self: Writable, C: StampColumns<Self> + Send, E: Executor + Suits<Self::Write>` — `touch(:col, time: t)` (D219): as [`touch_columns`](Self::touch_columns), stamping `time`
-- `fn` **touch_columns_later**`(self: &Self, columns: C, db: &E) -> impl Trait where Self: Writable, C: StampColumns<Self> + Send, E: Executor + Suits<Self::Write>` — `touch_later(:col)`: also stamps the named columns
-- `fn` **touch_later**`(self: &Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — `touch_later` (D219): inside a transaction the touch is queued and sent once, just before
-- `fn` **touch_saved**`(self: &Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — [`touch`](Self::touch), and the result also says what the touch changed (Rails
-- `fn` **try_delete**`(self: &Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a
-- `fn` **valid**`(self: &Self) -> Result<(), ValidationErrors> where Self: Writable` — Whether the stored record passes every `#[validate]` rule and model-level validator
-- `fn` **valid_in**`(self: &Self, context: impl Trait) -> Result<(), ValidationErrors> where Self: Writable` — [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
-- `fn` **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors> where Self: Writable` — [`valid_in`](Self::valid_in) and the owner's children checked in the same context (Rails
-- `fn` **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors> where Self: Writable` — `valid` and the owner's children (Rails `valid?` with `validates_associated` and
+- **delete**`(self: Self, db: &E) -> impl Trait`
+- **regenerate**`(self: &Self, column: C, db: &E) -> impl Trait`
+- **related**`(self: &Self, relation: R) -> R::Card::RowsIn`
+- **touch**`(self: &Self, db: &E) -> impl Trait`
+- **touch_columns**`(self: &Self, columns: C, db: &E) -> impl Trait`
+- **valid**`(self: &Self) -> Result<(), ValidationErrors>`
+- **valid_in**`(self: &Self, context: impl Trait) -> Result<(), ValidationErrors>`
+
+#### `trait Record`
+
+- **assoc**`(self: &Self, _relation: R) -> R::Proxy`
+- **change**`(self: &Self) -> Self::Changes`
+- **delete_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait`
+- **is_strict_loading**`(self: &Self) -> bool`
+- **is_strict_loading_all**`(self: &Self) -> bool`
+- **is_strict_loading_n_plus_one_only**`(self: &Self) -> bool`
+- **readonly**`(self: Self) -> Readonly<Self>`
+- **related_through**`(self: &Self, relation: R) -> Query<R::Target, R::Scope, LazyLoads<R>>`
+- **related_unscoped**`(self: &Self, relation: R) -> R::Card::RowsIn`
+- **reload**`(self: &Self, db: &E) -> impl Trait`
+- **reload_unscoped**`(self: &Self, db: &E) -> impl Trait`
+- **strict_loading**`(self: Self) -> Self::Loaded`
+- **strict_loading_n_plus_one**`(self: Self) -> NPlusOneRecord<Self::Loaded>`
+- **strict_loading_off**`(self: Self) -> Self::Loaded`
+- **touch_at**`(self: &Self, time: Timestamp, db: &E) -> impl Trait`
+- **touch_columns_at**`(self: &Self, columns: C, time: Timestamp, db: &E) -> impl Trait`
+- **touch_columns_later**`(self: &Self, columns: C, db: &E) -> impl Trait`
+- **touch_later**`(self: &Self, db: &E) -> impl Trait`
+- **touch_saved**`(self: &Self, db: &E) -> impl Trait`
+- **try_delete**`(self: &Self, db: &E) -> impl Trait`
+- **valid_in_with**`(self: &Self, context: impl Trait, children: impl Trait) -> Result<(), ValidationErrors>`
+- **valid_with**`(self: &Self, children: impl Trait) -> Result<(), ValidationErrors>`
 
 ### `Required`
 
@@ -4388,8 +4442,8 @@ since they restate the trait's own API.
 
 ### `SignedId`
 
-- `fn` **find_signed**`(token: &str, db: &E) -> impl Trait` — `Model.find_signed(token)`: the record, or `None` for a token that does not verify or a
-- `fn` **find_signed_or_fail**`(token: &str, db: &E) -> impl Trait` — `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify,
+- `fn` **find_signed**`(token: &str, db: &E) -> impl Trait` — `Model.find_signed(token)`: the record, or `None` for a token that does not verify or a record that…
+- `fn` **find_signed_or_fail**`(token: &str, db: &E) -> impl Trait` — `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify…
 - `fn` **find_signed_or_fail_with**`(token: &str, options: Signing, db: &E) -> impl Trait` — `Model.find_signed!(token, purpose: .., on_rotation: ..)`
 - `fn` **find_signed_with**`(token: &str, options: Signing, db: &E) -> impl Trait` — `Model.find_signed(token, purpose: .., on_rotation: ..)`
 - `fn` **signed_id**`(self: &Self, db: &E) -> Result<String>` — `record.signed_id`: a token for this record's key
@@ -4397,8 +4451,8 @@ since they restate the trait's own API.
 
 ### `SoftDelete`
 
-- `fn` **force_delete**`(self: Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — Really delete the row: `delete` on a plain model (hooks, dependents, lock check)
-- `fn` **restore**`(self: Self, db: &E) -> impl Trait where Self: Writable, E: Executor + Suits<Self::Write>` — Clear the deletion marker and set `updated_at`, as an update: its hooks run, no
+- `fn` **force_delete**`(self: Self, db: &E) -> impl Trait` — Really delete the row: `delete` on a plain model (hooks, dependents, lock check)
+- `fn` **restore**`(self: Self, db: &E) -> impl Trait` — Clear the deletion marker and set `updated_at`, as an update: its hooks run, no validation does
 
 ### `TokenFor`
 
@@ -4408,11 +4462,11 @@ since they restate the trait's own API.
 
 ### `Writable`
 
-- `fn` **insert_select**`(columns: C, query: Select<S, T>) -> InsertSelect<Self> where C: InsertColumns<Self, Row = T>` — `INSERT INTO table (columns) SELECT …`: copy what a typed select returns into
+- `fn` **insert_select**`(columns: C, query: Select<S, T>) -> InsertSelect<Self>` — `INSERT INTO table (columns) SELECT …`: copy what a typed select returns into this model's table in…
 ## `msgpack`
 
 - `trait` **BinaryScheme** — Which keys a binary attribute uses (see [`Scheme`](crate::Scheme))
-- `struct` **EncryptedBinary** — A `bytea`/`blob` column holding an encrypted binary value, as MessagePack. The model field is
+- `struct` **EncryptedBinary** — A `bytea`/`blob` column holding an encrypted binary value, as MessagePack
 - `struct` **MessagePackSerializer** — Serializes a [`Message`] as MessagePack (Rails `MessagePackMessageSerializer`)
 
 ### `BinaryScheme`
@@ -4427,7 +4481,7 @@ since they restate the trait's own API.
 ### `MessagePackSerializer`
 
 - `fn` **dump**`(message: &Message) -> Vec<u8>` — The MessagePack bytes of `message`
-- `fn` **load**`(bytes: &[u8]) -> Res<Message>` — Parse a message. Anything else (random bytes, JSON, a message nested two deep) is a
+- `fn` **load**`(bytes: &[u8]) -> Res<Message>` — Parse a message
 ## `msgpack::wire`
 
 - `const` **EXT_BINARY** — `ActiveModel::Type::Binary::Data`
@@ -4448,24 +4502,24 @@ since they restate the trait's own API.
 - `fn` **dump**`(record: &M) -> Result<String>` — `YAML.dump(record)`
 - `fn` **dump_binds**`(binds: &[Bind], new_record: bool) -> Result<String>` — The YAML of column values in column order (`new_record` is true for a record not yet saved)
 - `fn` **load**`(text: &str) -> Result<M>` — `YAML.unsafe_load(text)` of a record dumped by Active Record 6.0 (the `attributes` format) or 7+
-- `fn` **load_binds**`(text: &str) -> Result<Vec<Bind>>` — The column values (in column order) a document holds, for a record that is not saved and so is not a model value
+- `fn` **load_binds**`(text: &str) -> Result<Vec<Bind>>` — The column values (in column order) a document holds, for a record that is not saved and so is not…
 ## `multiparameter`
 
 - `enum` **Part** — One part of a multiparameter attribute
 - `type` **Parts** — The parts of one attribute by position (1-based); a blank value is `None`
 - `enum` **Stamp** — An assembled date and time: a plain wall reading, or one in a time zone
 - `enum` **Zone** — The zone the assembled wall time is read in
-- `fn` **assign_composed**`(attribute: &str, pairs: impl Trait, arity: usize) -> Result<Option<Vec<Option<String>>>, Errors>` — Assign a `composed_of` attribute from its `name(N)` pairs: the values in position order, for the
-- `fn` **assign_date**`(attribute: &str, pairs: impl Trait) -> Result<Option<NaiveDate>, Errors>` — Assign a `date` attribute from its `name(Ni)` pairs (Rails `topic.attributes = {"last_read(1i)" => "2004", ..}`)
+- `fn` **assign_composed**`(attribute: &str, pairs: impl Trait, arity: usize) -> Result<Option<Vec<Option<String>>>, Errors>` — Assign a `composed_of` attribute from its `name(N)` pairs: the values in position order, for the…
+- `fn` **assign_date**`(attribute: &str, pairs: impl Trait) -> Result<Option<NaiveDate>, Errors>` — Assign a `date` attribute from its `name(Ni)` pairs (Rails…
 - `fn` **assign_datetime**`(attribute: &str, pairs: impl Trait, zone: Zone) -> Result<Option<Stamp>, Errors>` — Assign a `datetime` attribute from its `name(Ni)` pairs, read in `zone`
 - `fn` **assign_time**`(attribute: &str, pairs: impl Trait, zone: Zone) -> Result<Option<Stamp>, Errors>` — Assign a `time` attribute from its `name(Ni)` pairs: the date is 2000-01-01, read in `zone`
 - `fn` **date**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDate>, Errors>` — A `date` column (Rails `Type::Date`): `None` when the year, month or day is blank
-- `fn` **datetime**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDateTime>, Errors>` — A `datetime` column (Rails `Type::DateTime`): the hour and minute default to 0, a blank year, month or day is
-- `fn` **extract**`(pairs: impl Trait) -> Result<BTreeMap<String, Option<Parts>>, Errors>` — Group the `name(Ni)` pairs by attribute. An attribute with no part set is `None` (Rails assigns `nil`)
+- `fn` **datetime**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDateTime>, Errors>` — A `datetime` column (Rails `Type::DateTime`): the hour and minute default to 0, a blank year, month…
+- `fn` **extract**`(pairs: impl Trait) -> Result<BTreeMap<String, Option<Parts>>, Errors>` — Group the `name(Ni)` pairs by attribute
 - `fn` **instant**`(stamp: NaiveDateTime, zone: DefaultTimezone) -> DateTime<Utc>` — The instant of a wall-clock reading in `zone` (`Time.local` when [`DefaultTimezone::Local`])
-- `fn` **positional**`(attribute: &str, parts: &Parts, arity: usize) -> Result<Vec<Option<String>>, Errors>` — The positional values of a `composed_of` attribute (`address(1)`, `address(2)` ..): the parts in position
+- `fn` **positional**`(attribute: &str, parts: &Parts, arity: usize) -> Result<Vec<Option<String>>, Errors>` — The positional values of a `composed_of` attribute (`address(1)`, `address(2)` ..): the parts in…
 - `fn` **time_of_day**`(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveTime>, Errors>` — A `time` column (Rails `Type::Time`): the date is 2000-01-01, the hour and minute default to 0
-- `fn` **zoned**`(stamp: NaiveDateTime, zone: Tz) -> DateTime<Tz>` — The wall-clock reading in a time zone-aware attribute's zone (Rails `time_zone_aware_attributes`, `Time.zone`):
+- `fn` **zoned**`(stamp: NaiveDateTime, zone: Tz) -> DateTime<Tz>` — The wall-clock reading in a time zone-aware attribute's zone (Rails `time_zone_aware_attributes`…
 
 ### `Part`
 
@@ -4484,22 +4538,22 @@ since they restate the trait's own API.
 
 ### `Zone`
 
-- `variant` **Aware** — `time_zone_aware_attributes` on: an `ActiveSupport::TimeWithZone` in `Time.zone` (a named zone, with its daylight saving)
-- `variant` **Default** — `ActiveRecord.default_timezone`, with `time_zone_aware_attributes` off (or the attribute listed in
+- `variant` **Aware** — `time_zone_aware_attributes` on: an `ActiveSupport::TimeWithZone` in `Time.zone` (a named zone…
+- `variant` **Default** — `ActiveRecord.default_timezone`, with `time_zone_aware_attributes` off (or the attribute listed in…
 ## `password`
 
-- `const` **DEFAULT_COST** — The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails' `BCrypt::Engine::DEFAULT_COST`)
-- `const` **MAX_PASSWORD_BYTES** — The longest password bcrypt reads, in bytes. A longer one is a validation error, never
-- `const` **MAX_VERIFY_COST** — The highest cost `verify` accepts in a stored digest. bcrypt allows 31, which takes minutes
-- `struct` **PasswordInput**` { password: Option<&str>, confirmation: Option<&str>, challenge: Option<&str> }` — What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`
+- `const` **DEFAULT_COST** — The bcrypt cost of a `#[column(secure_password)]` without a `cost` (Rails'…
+- `const` **MAX_PASSWORD_BYTES** — The longest password bcrypt reads, in bytes
+- `const` **MAX_VERIFY_COST** — The highest cost `verify` accepts in a stored digest
+- `struct` **PasswordInput**` { password: Option<&str>, confirmation: Option<&str>, challenge: Option<&str> }` — What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`…
 - `struct` **Passwords** — The passwords `authenticate_by` checks; build with [`password`] and [`Passwords::and`]
-- `struct` **ResetToken** — The password-reset token of a [`ResetsPassword`] column: a signed token that carries the last ten
-- `trait` **ResetsPassword** — A `#[column(secure_password)]` column that has a reset token (every one, unless it says
-- `trait` **Secret** — A password value: `&str`, `String`, or an `Option` of either. NULL and the empty string are
+- `struct` **ResetToken** — The password-reset token of a [`ResetsPassword`] column: a signed token that carries the last ten…
+- `trait` **ResetsPassword** — A `#[column(secure_password)]` column that has a reset token (every one, unless it says…
+- `trait` **Secret** — A password value: `&str`, `String`, or an `Option` of either
 - `trait` **SecurePassword** — A `String` digest column declared `#[column(secure_password)]` (Rails `has_secure_password`)
-- `fn` **password**`(column: C, secret: impl Trait) -> Passwords<C::Model>` — One password to check against `column` (Rails `authenticate_by(password: ..)`). At least one is
+- `fn` **password**`(column: C, secret: impl Trait) -> Passwords<C::Model>` — One password to check against `column` (Rails `authenticate_by(password: ..)`)
 - `fn` **validate_password**`(digest: Option<&str>, digest_was: Option<&str>, input: PasswordInput) -> Vec<(&str, &str)>` — Rails' `has_secure_password` validations (D1868), as `(attribute, message)` pairs in Rails' order
-- `fn` **verify**`(stored: &str, plain: &str) -> bool` — Whether `stored` is the bcrypt digest of `plain`. A digest whose cost is above
+- `fn` **verify**`(stored: &str, plain: &str) -> bool` — Whether `stored` is the bcrypt digest of `plain`
 
 ### `Passwords`
 
@@ -4511,9 +4565,9 @@ since they restate the trait's own API.
 
 ### `ResetsPassword`
 
-- `fn` **find_by_reset_token**`(self: Self, token: &str, db: &E) -> impl Trait where Self::Model: Keyed + GeneratesTokens, Self::Model::Key: Serialize + DeserializeOwned` — Rails `Model.find_by_password_reset_token(token)`: the record, or `None` for a bad,
-- `fn` **find_by_reset_token_or_fail**`(self: Self, token: &str, db: &E) -> impl Trait where Self::Model: Keyed + GeneratesTokens, Self::Model::Key: Serialize + DeserializeOwned` — Rails `Model.find_by_password_reset_token!(token)`
-- `fn` **reset_token**`(self: Self, record: &Self::Model, db: &E) -> Result<String> where Self::Model: Keyed + GeneratesTokens, Self::Model::Key: Serialize + DeserializeOwned` — Rails `record.password_reset_token`
+- `fn` **find_by_reset_token**`(self: Self, token: &str, db: &E) -> impl Trait` — Rails `Model.find_by_password_reset_token(token)`: the record, or `None` for a bad, expired or…
+- `fn` **find_by_reset_token_or_fail**`(self: Self, token: &str, db: &E) -> impl Trait` — Rails `Model.find_by_password_reset_token!(token)`
+- `fn` **reset_token**`(self: Self, record: &Self::Model, db: &E) -> Result<String>` — Rails `record.password_reset_token`
 
 ### `Secret`
 
@@ -4521,19 +4575,19 @@ since they restate the trait's own API.
 
 ### `SecurePassword`
 
-- `fn` **authenticate**`(self: Self, record: &Self::Model, plain: &str) -> Option<&Self::Model>` — Rails `authenticate(password)`: the record when its digest matches, `None` otherwise
+- `fn` **authenticate**`(self: Self, record: &Self::Model, plain: &str) -> Option<&Self::Model>` — Rails `authenticate(password)`: the record when its digest matches, `None` otherwise (also for a…
 - `fn` **digest**`(self: Self, plain: &str) -> Result<String, ValidationErrors>` — The digest of `plain`: the value to write to the column (Rails `password=`)
 ## `pool_settings`
 
-- `struct` **AsyncExecutors** — The async query executor setting and the global executor, as one value (Rails keeps them on `ActiveRecord`)
+- `struct` **AsyncExecutors** — The async query executor setting and the global executor, as one value (Rails keeps them on…
 - `enum` **AsyncQueryExecutor** — Rails `ActiveRecord.async_query_executor`: what runs a pool's asynchronous queries
 - `enum` **FallbackPolicy** — What an executor does with a query it has no room for (Rails `fallback_policy`)
 - `struct` **PoolSettings**` { max_connections: Option<u32>, min_connections: u32, max_age: Option<Duration>, keepalive: Option<Duration>, checkout_timeout: Duration, reaping_frequency: Option<Duration>, idle_timeout: Option<Duration>, threads: Option<u32>, min_threads: u32, threads_disabled: bool, preconnect: bool, pool_jitter: f64 }` — Pool settings with Rails' defaults
-- `struct` **ThreadPool**` { min_length: u32, max_length: u32, max_queue: u32, fallback_policy: FallbackPolicy, id: u64 }` — A thread pool executor's configuration (Rails `Concurrent::ThreadPoolExecutor`): two executors are the same
+- `struct` **ThreadPool**` { min_length: u32, max_length: u32, max_queue: u32, fallback_policy: FallbackPolicy, id: u64 }` — A thread pool executor's configuration (Rails `Concurrent::ThreadPoolExecutor`): two executors are…
 
 ### `AsyncExecutors`
 
-- `fn` **executor_for**`(self: &Self, settings: &PoolSettings) -> Option<ThreadPool>` — The executor a pool with these settings gets (Rails `ConnectionPool#build_async_executor`): `None` under the
+- `fn` **executor_for**`(self: &Self, settings: &PoolSettings) -> Option<ThreadPool>` — The executor a pool with these settings gets (Rails `ConnectionPool#build_async_executor`): `None`…
 - `fn` **kind**`(self: &Self) -> AsyncQueryExecutor` — Rails `ActiveRecord.async_query_executor`: the setting
 - `fn` **new**`(kind: AsyncQueryExecutor) -> Self` — The setting `kind`, with the default global concurrency (4)
 - `fn` **set_global_concurrency**`(self: &mut Self, n: u32) -> Result<()>` — Rails `ActiveRecord.global_executor_concurrency = n`
@@ -4550,10 +4604,10 @@ since they restate the trait's own API.
 
 ### `PoolSettings`
 
-- `fn` **apply**`(self: &Self, options: ConnectOptions) -> ConnectOptions` — Copy the settings onto `options`. An unlimited `max_connections` leaves the options'
-- `fn` **from_pairs**`(pairs: &[(&str, Option<&str>)]) -> Result<Self>` — Build from a configuration's raw pairs. `pool` is the legacy name of `max_connections`
+- `fn` **apply**`(self: &Self, options: ConnectOptions) -> ConnectOptions` — Copy the settings onto `options`
+- `fn` **from_pairs**`(pairs: &[(&str, Option<&str>)]) -> Result<Self>` — Build from a configuration's raw pairs
 - `fn` **max_queue**`(self: &Self) -> u32` — Callers allowed to wait for a connection: four per thread
-- `fn` **max_threads**`(self: &Self) -> u32` — Threads the pool is sized for: `max_threads` when set, else `max_connections`, or 5
+- `fn` **max_threads**`(self: &Self) -> u32` — Threads the pool is sized for: `max_threads` when set, else `max_connections`, or 5 when that is…
 
 ### `ThreadPool`
 
@@ -4574,57 +4628,57 @@ since they restate the trait's own API.
 - `fn` **present**`(self: &Self, column: C) -> bool` — Rails `attribute_present?(:title)`
 ## `query`
 
-- `struct` **AggregateInfo**` { name: &str, model: &str, class: &str, mapping: Vec<(RelColumn, &str)>, allow_nil: bool }` — Rails' `AggregateReflection` of one `composed_of` (D223): `Customer.reflect_on_aggregation(:address)`
-- `struct` **Batch** — One batch of [`Query::in_batches`]: a relation selecting exactly the batch's rows, and
+- `struct` **AggregateInfo**` { name: &str, model: &str, class: &str, mapping: Vec<(RelColumn, &str)>, allow_nil: bool }` — Rails' `AggregateReflection` of one `composed_of` (D223)…
+- `struct` **Batch** — One batch of [`Query::in_batches`]: a relation selecting exactly the batch's rows, and the rows…
 - `enum` **BatchOrder** — Which way the key is walked (Rails' `order: :asc | :desc`)
 - `trait` **Composed** — A value object `Self` that model `M` stores across one or more columns
 - `trait` **ComposedNil** — An aggregate with `allow_nil: true`: it can be assigned nil (every mapped column NULL)
-- `trait` **ComposedWrite** — A value object a changeset can assign (`customer.address = address`): the write of every
+- `trait` **ComposedWrite** — A value object a changeset can assign (`customer.address = address`): the write of every column the…
 - `trait` **Convert** — Rails `converter:`: build the value object from an input that is not one (a string, a hash)
 - `trait` **ConvertNil** — A converter of an `allow_nil: true` aggregate: `None` assigns nil
-- `struct` **Correlated** — A subquery that reads the enclosing query's table `O`
-- `struct` **Cte** — A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS [MATERIALIZED ](<body>)`,
-- `trait` **Cursor** — The column or columns a batch walk is ordered and bounded by (Rails' `cursor:`): the
-- `trait` **Extension** — A named query extension (Rails `extending(Mod)`): a marker the application declares next to the
+- `struct` **Correlated** — A subquery that reads the enclosing query's table `O` (`Query::correlate::<O>()`)
+- `struct` **Cte** — A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS [MATERIALIZED ](<body>)`…
+- `trait` **Cursor** — The column or columns a batch walk is ordered and bounded by (Rails' `cursor:`): the model's key by…
+- `trait` **Extension** — A named query extension (Rails `extending(Mod)`): a marker the application declares next to the…
 - `trait` **ExtensionSet** — What [`Query::extending`] takes: one [`Extension`], a tuple of them, or `()`
 - `struct` **Grouped** — A grouped query waiting for its projection
-- `struct` **InBatches** — A walk over a query in cursor order, `of` rows at a time. Built by [`Query::in_batches`]
+- `struct` **InBatches** — A walk over a query in cursor order, `of` rows at a time
 - `trait` **InQuery** — `IN (SELECT …)` and `NOT IN (SELECT …)`, on every expression
 - `struct` **Keyset** — An order to page through: the terms, and the type of their cursor `C`
 - `struct` **KeysetPage**` { items: Vec<T>, next: Option<C> }` — One keyset page: its rows and the cursor of the next page (`None` on the last page)
 - `struct` **KeysetQuery** — A query ordered by a [`Keyset`], optionally past a cursor ([`Query::keyset`])
 - `struct` **Loaded** — A loaded relation: the rows, and whether they are still there (Rails `loaded?`, `reset`)
-- `struct` **LoadedBatches** — A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is
+- `struct` **LoadedBatches** — A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is taken, so…
 - `struct` **Loading** — A query started with [`Query::load_async`]: its rows are on the way
-- `struct` **Locked** — A query with a row lock (`for_update`, `for_share`, …). Its terminals need a
-- `enum` **OrNew** — What `first_or_initialize` / `find_or_initialize_by` return: the row found, or an unsaved
+- `struct` **Locked** — A query with a row lock (`for_update`, `for_share`, …)
+- `enum` **OrNew** — What `first_or_initialize` / `find_or_initialize_by` return: the row found, or an unsaved row to…
 - `struct` **Page**` { items: Vec<T>, page: u64, page_size: u64, total_items: u64, total_pages: u64 }` — One page of rows (SPEC §4.7)
 - `struct` **Part** — One typed column write of an aggregate's decomposition
-- `struct` **Partial** — A row read with a column list of its own (`select_partial`). Typed reads only
+- `struct` **Partial** — A row read with a column list of its own (`select_partial`)
 - `struct` **PrimaryKey** — The default cursor: the model's primary key
 - `struct` **Query** — A query for `M` rows over scope `S` with the relations `L` loaded
-- `struct` **QueryValues**` { joins: Vec<&str>, left_outer_joins: Vec<&str>, references: Vec<String>, extending: Vec<&str>, annotate: Vec<&str>, optimizer_hints: Vec<&str>, unscope: Vec<Clause>, limit: Option<u64>, offset: Option<u64>, readonly: Option<bool>, distinct: Option<bool>, lock: Option<bool>, reordering: Option<bool>, skip_query_cache: Option<bool>, strict_loading: Option<bool>, reverse_order: Option<bool>, with: Vec<&str>, none: bool, table: Option<&str> }` — A snapshot of what a [`Query`] holds (Rails `relation.values`): changing it does not touch the query. A single value is `None`
-- `struct` **ReadAs** — An expression read into a [`Partial`] row under an attribute of the model (Rails
+- `struct` **QueryValues**` { joins: Vec<&str>, left_outer_joins: Vec<&str>, references: Vec<String>, extending: Vec<&str>, annotate: Vec<&str>, optimizer_hints: Vec<&str>, unscope: Vec<Clause>, limit: Option<u64>, offset: Option<u64>, readonly: Option<bool>, distinct: Option<bool>, lock: Option<bool>, reordering: Option<bool>, skip_query_cache: Option<bool>, strict_loading: Option<bool>, reverse_order: Option<bool>, with: Vec<&str>, none: bool, table: Option<&str> }` — A snapshot of what a [`Query`] holds (Rails `relation.values`): changing it does not touch the query
+- `struct` **ReadAs** — An expression read into a [`Partial`] row under an attribute of the model (Rails…
 - `trait` **ReadAsAttribute** — `.read_as(Model::attribute)` on every expression; see [`ReadAs`]
-- `struct` **Readonly** — A row read through [`Query::readonly`]. It cannot be written: it has no `change`, `delete`
-- `struct` **ReadonlyQuery** — A query whose rows are [`Readonly`]. The terminals are `Query`'s, wrapped
+- `struct` **Readonly** — A row read through [`Query::readonly`]
+- `struct` **ReadonlyQuery** — A query whose rows are [`Readonly`]
 - `struct` **RowStream** — The rows of [`Query::stream`], one at a time
-- `struct` **ScopeForCreate** — The column values a new row of a query starts with (Rails `scope_for_create`): the
+- `struct` **ScopeForCreate** — The column values a new row of a query starts with (Rails `scope_for_create`): the query's equality…
 - `struct` **Scoped** — The current scope of a model, as a value (Rails `Model.current_scope`)
 - `struct` **Select** — A query returning typed rows that are not whole records
-- `trait` **TableAlias** — A second name for the table of `Model`. Declared with [`alias!`](crate::alias)
+- `trait` **TableAlias** — A second name for the table of `Model`
 - `struct` **TableName** — A table name written as a source (Arel's `Cte#to_table`, `Arel::Table.new(name)`)
 - `struct` **Term** — One term of a keyset order, resolved
-- `trait` **Writes** — An executor that may run a write of `M`: the pool (which opens a transaction when
+- `trait` **Writes** — An executor that may run a write of `M`: the pool (which opens a transaction when `M`'s write needs…
 - `fn` **aggregate_of**`() -> AggregateInfo` — Rails' `Model.reflect_on_aggregation(:name)` for the value type `V`
-- `fn` **correlate_alias**`() -> Correlated<O, (A, O)>` — A correlated subquery over the table of alias `A`, read under the alias's name, that may
-- `fn` **exists**`(query: Q) -> Cond<Q::Out>` — `EXISTS (subquery)`: a query, a select, or a correlated subquery
-- `fn` **explain_collected**`(registry: &ExplainRegistry, db: &E) -> Result<String>` — The database's plan for every statement `registry` collected (Rails `relation.explain.count`,
-- `fn` **explain_collected_with**`(registry: &ExplainRegistry, db: &E, options: &ExplainOptions) -> Result<String>` — [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
-- `fn` **loaded_batches**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, order: BatchOrder) -> Vec<Vec<M>> where M::Key: Ord` — In-memory batching of rows already loaded (Rails `loaded_relation.in_batches`): no
-- `fn` **loaded_batches_by**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, orders: &[BatchOrder]) -> Vec<Vec<M>>` — [`loaded_batches`] for a composite key walked with a direction per key column
+- `fn` **correlate_alias**`() -> Correlated<O, (A, O)>` — A correlated subquery over the table of alias `A`, read under the alias's name, that may also read…
+- `fn` **exists**`(query: Q) -> Cond<Q::Out>` — `EXISTS (subquery)`: a query, a select, or a correlated subquery (`Query::correlate`)
+- `fn` **explain_collected**`(registry: &ExplainRegistry, db: &E) -> Result<String>` — The database's plan for every statement `registry` collected (Rails `relation.explain.count`…
+- `fn` **explain_collected_with**`(registry: &ExplainRegistry, db: &E, options: &ExplainOptions) -> Result<String>` — [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every collected…
+- `fn` **loaded_batches**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, order: BatchOrder) -> Vec<Vec<M>>` — In-memory batching of rows already loaded (Rails `loaded_relation.in_batches`): no statement is sent
+- `fn` **loaded_batches_by**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, orders: &[BatchOrder]) -> Vec<Vec<M>>` — [`loaded_batches`] for a composite key walked with a direction per key column (…
 - `fn` **not_exists**`(query: Q) -> Cond<Q::Out>` — `NOT EXISTS (subquery)`
-- `fn` **select**`(projection: P) -> Select<(), P::Output> where P: Projection<(), I>` — `SELECT <expressions>` with no `FROM`: values the database computes without
+- `fn` **select**`(projection: P) -> Select<(), P::Output>` — `SELECT <expressions>` with no `FROM`: values the database computes without reading a table of the…
 
 ### `AggregateInfo`
 
@@ -4635,11 +4689,11 @@ since they restate the trait's own API.
 ### `Batch<M>`
 
 - `fn` **all**`(self: Self, db: &E) -> Result<Vec<M>>` — The batch's rows: the loaded ones with no query, else one `SELECT`
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64> where M: Writable, E: Executor + Suits<M::Write>` — `relation.delete_all`: one `DELETE` of the batch; returns the rows deleted
+- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — `relation.delete_all`: one `DELETE` of the batch; returns the rows deleted
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether the batch holds no rows (never true for a yielded batch)
 - `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`)
 - `fn` **len**`(self: &Self) -> u64` — How many rows the batch holds
-- `fn` **relation**`(self: &Self) -> Query<M>` — The relation of this batch: `key IN (..)`, or the key range, over the batched query's
+- `fn` **relation**`(self: &Self) -> Query<M>` — The relation of this batch: `key IN (..)`, or the key range, over the batched query's own conditions
 - `fn` **rows**`(self: &Self) -> Option<&[M]>` — The loaded rows, when the batch was loaded
 
 ### `BatchOrder`
@@ -4649,9 +4703,9 @@ since they restate the trait's own API.
 
 ### `Composed`
 
-- `fn` **aggregate**`() -> AggregateInfo` — What Rails' `reflect_on_aggregation(:name)` answers: the aggregate's name, the columns
+- `fn` **aggregate**`() -> AggregateInfo` — What Rails' `reflect_on_aggregation(:name)` answers: the aggregate's name, the columns that hold…
 - `fn` **blank**`() -> Cond<M>` — Every mapped column is `NULL` (Rails `where(address: nil)`)
-- `fn` **compose**`(row: &M) -> Option<Self>` — The value stored in `row`; `None` when every mapped column is `NULL` and the
+- `fn` **compose**`(row: &M) -> Option<Self>` — The value stored in `row`; `None` when every mapped column is `NULL` and the object allows nil…
 - `fn` **matches**`(self: &Self) -> Cond<M>` — Every mapped column equals the matching part of `self`
 
 ### `ComposedNil`
@@ -4672,8 +4726,8 @@ since they restate the trait's own API.
 
 ### `Correlated<O, S>`
 
-- `fn` **filter**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — Keep the rows matching a condition, which may read `O`
-- `fn` **scalar**`(self: Self, expr: X) -> Expr<O, X::Type, Nullable> where X: IntoExpr, X::Scope: Within<S, I>` — This subquery as one value over the enclosing table `O` (D947): `(SELECT <expr> FROM
+- `fn` **filter**`(self: Self, condition: C) -> Self` — Keep the rows matching a condition, which may read `O`
+- `fn` **scalar**`(self: Self, expr: X) -> Expr<O, X::Type, Nullable>` — This subquery as one value over the enclosing table `O` (D947)…
 
 ### `Cte`
 
@@ -4691,27 +4745,27 @@ since they restate the trait's own API.
 
 ### `Grouped`
 
-- `fn` **unscope_group**`(self: Self) -> Query<M, S>` — The query without its grouping (Rails `unscope(:group)`): the rows again, with the
+- `fn` **unscope_group**`(self: Self) -> Query<M, S>` — The query without its grouping (Rails `unscope(:group)`): the rows again, with the conditions…
 
 ### `Grouped<S, M>`
 
 - `fn` **change**`(self: Self) -> M::Changes` — A changeset for every row of every group that survives `HAVING`
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Delete every row of every group that survives `HAVING`, and answer how many rows
-- `fn` **exists**`(self: Self, db: &E) -> Result<bool>` — Whether any group survives `HAVING` (Rails `group(..).exists?`): `SELECT 1 AS one 
-- `fn` **force_delete_all**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Really delete every row of every group that survives `HAVING` (§6.7): the grouped
+- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — Delete every row of every group that survives `HAVING`, and answer how many rows went…
+- `fn` **exists**`(self: Self, db: &E) -> Result<bool>` — Whether any group survives `HAVING` (Rails `group(..).exists?`)…
+- `fn` **force_delete_all**`(self: Self, db: &E) -> Result<u64>` — Really delete every row of every group that survives `HAVING` (§6.7): the grouped `delete_all` as a…
 - `fn` **group_values**`(self: &Self) -> Vec<String>` — Rails `group_values`: the columns the query groups by, by name
-- `fn` **having**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — `HAVING`: a condition over the groups
+- `fn` **having**`(self: Self, condition: C) -> Self` — `HAVING`: a condition over the groups
 - `fn` **is_empty**`(self: Self, db: &E) -> Result<bool>` — Whether no group survives `HAVING` (Rails `group(..).empty?`, which is `!exists?`)
 - `fn` **limit**`(self: Self, n: u64) -> Self` — At most `n` groups
 - `fn` **offset**`(self: Self, n: u64) -> Self` — Skip the first `n` groups (Rails `group(..).offset(n)`, D2117)
-- `fn` **order_by**`(self: Self, order: O) -> Self where O: IntoOrder<S, I>` — Add ordering terms (an aggregate or a grouped column), before or after `select`
-- `fn` **records**`(self: Self) -> Query<M, S>` — The grouped query as a query of whole records (Rails `Post.group(:id)`: `SELECT
-- `fn` **regroup**`(self: Self, keys: G) -> Self where G: Projection<S, I>` — Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only
-- `fn` **select**`(self: Self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>` — What to return per group: grouped expressions and aggregates
+- `fn` **order_by**`(self: Self, order: O) -> Self` — Add ordering terms (an aggregate or a grouped column), before or after `select`
+- `fn` **records**`(self: Self) -> Query<M, S>` — The grouped query as a query of whole records (Rails `Post.group(:id)`…
+- `fn` **regroup**`(self: Self, keys: G) -> Self` — Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only
+- `fn` **select**`(self: Self, projection: P) -> Select<S, P::Output>` — What to return per group: grouped expressions and aggregates
 - `fn` **select_as**`(self: Self) -> Select<S, T>` — What to return per group, read into a `#[projection(M)]` struct (D1336)
-- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The SQL of the grouped query read as whole rows (no projection yet), with the values
-- `fn` **unscope**`(self: Self, what: U) -> Self` — Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
-- `fn` **unscope_group**`(self: Self) -> Query<M, S>` — The query without its grouping (Rails `unscope(:group)`): the rows again, with the
+- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The SQL of the grouped query read as whole rows (no projection yet), with the values bound to its…
+- `fn` **unscope**`(self: Self, what: U) -> Self` — Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause…
+- `fn` **unscope_group**`(self: Self) -> Query<M, S>` — The query without its grouping (Rails `unscope(:group)`): the rows again, with the conditions…
 
 ### `Grouped<S>`
 
@@ -4719,52 +4773,58 @@ since they restate the trait's own API.
 
 ### `InBatches`
 
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`)
+- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64>` — One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`)
 - `fn` **each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every batch to `each`; answers how many batches ran (`in_batches { .. }`)
-- `fn` **each_record**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every row to `each`, loading a batch at a time (`each_record`); answers how many
-- `fn` **error_on_ignore**`(self: Self, error: bool) -> Self` — Fail with `Error::Configuration` ("Scoped order is ignored") when the query has an
+- `fn` **each_record**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every row to `each`, loading a batch at a time (`each_record`); answers how many rows were…
+- `fn` **error_on_ignore**`(self: Self, error: bool) -> Self` — Fail with `Error::Configuration` ("Scoped order is ignored") when the query has an order of its…
 
 ### `InBatches<M, S, L, C>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<Batch<M>>>` — Every batch, collected (`in_batches.to_a`)
-- `fn` **batch_size**`(self: &Self) -> u64` — The batch size (`batch_size`)
-- `fn` **cursor**`(self: Self, _columns: C2) -> InBatches<M, S, L, C2>` — Walk by these columns instead of the key (`cursor: [:author_id, :id]`): one typed column
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — One `DELETE` per batch; answers the rows deleted (`in_batches.delete_all`)
-- `fn` **destroy_all**`(self: Self, db: &E) -> Result<u64> where M: Record, E: Executor + Suits<M::Write>` — Delete each row of each batch through its own `delete`, hooks included
-- `fn` **each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every batch to `each`; answers how many batches ran (`in_batches { .. }`)
-- `fn` **each_record**`(self: Self, db: &E, each: impl Trait) -> Result<u64>` — Hand every row to `each`, loading a batch at a time (`each_record`); answers how many
-- `fn` **error_on_ignore**`(self: Self, error: bool) -> Self` — Fail with `Error::Configuration` ("Scoped order is ignored") when the query has an
-- `fn` **finish**`(self: Self, key: impl Trait) -> Self` — End at this key, inclusive (`finish:`)
-- `fn` **finish_at**`(self: &Self) -> Option<&C::Key>` — The last key walked, inclusive (`finish:`)
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<Batch<M>>>` — The first batch, and no further statement (`in_batches.first`)
-- `fn` **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<Batch<M>>>` — The first `n` batches (`in_batches.first(n)`)
-- `fn` **load**`(self: Self, load: bool) -> Self` — Load every batch's rows (`load: true`): the batch holds them and the relation is `key IN
-- `fn` **order**`(self: Self, order: BatchOrder) -> Self` — Walk every key column in this direction (`order: :desc`)
-- `fn` **orders**`(self: Self, orders: impl Trait) -> Self` — Walk each key column of a composite key in its own direction
-- `fn` **relation**`(self: &Self) -> Query<M, S, L> where L: Clone` — The batched query (`BatchEnumerator#relation`)
-- `fn` **start**`(self: Self, key: impl Trait) -> Self` — Start at this key, inclusive (`start:`)
-- `fn` **start_at**`(self: &Self) -> Option<&C::Key>` — The first key walked, inclusive (`start:`)
-- `fn` **touch_all**`(self: Self, time: Option<Timestamp>, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — One `UPDATE` of the timestamp columns per batch, to `time` or the clock; answers the
-- `fn` **update_all**`(self: Self, db: &E, set: F) -> Result<u64> where E: Executor + Suits<M::Write>, F: Fn + Send + Sync, R: Into<Changes<M, ManyRows>>, L: Send, C: Send` — One `UPDATE` per batch with the setters `set` applies to the batch's changeset;
-- `fn` **use_ranges**`(self: Self, ranges: bool) -> Self` — Force range batches (`key > a AND key <= b`) on a constrained query, or `false` to
+
+#### `impl where M: Keyed + Writable, L: Send + Sync, C: Cursor<M> + Send + Sync`
+
+- **delete_all**`(self: Self, db: &E) -> Result<u64>`
+- **destroy_all**`(self: Self, db: &E) -> Result<u64>`
+- **touch_all**`(self: Self, time: Option<Timestamp>, db: &E) -> Result<u64>`
+- **update_all**`(self: Self, db: &E, set: F) -> Result<u64>`
+
+#### `impl where M: Keyed, L: Send + Sync, C: Cursor<M> + Send + Sync`
+
+- **all**`(self: Self, db: &E) -> Result<Vec<Batch<M>>>`
+- **batch_size**`(self: &Self) -> u64`
+- **cursor**`(self: Self, _columns: C2) -> InBatches<M, S, L, C2>`
+- **each**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
+- **each_record**`(self: Self, db: &E, each: impl Trait) -> Result<u64>`
+- **error_on_ignore**`(self: Self, error: bool) -> Self`
+- **finish**`(self: Self, key: impl Trait) -> Self`
+- **finish_at**`(self: &Self) -> Option<&C::Key>`
+- **first**`(self: Self, db: &E) -> Result<Option<Batch<M>>>`
+- **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<Batch<M>>>`
+- **load**`(self: Self, load: bool) -> Self`
+- **order**`(self: Self, order: BatchOrder) -> Self`
+- **orders**`(self: Self, orders: impl Trait) -> Self`
+- **relation**`(self: &Self) -> Query<M, S, L>`
+- **start**`(self: Self, key: impl Trait) -> Self`
+- **start_at**`(self: &Self) -> Option<&C::Key>`
+- **use_ranges**`(self: Self, ranges: bool) -> Self`
 
 ### `InQuery`
 
-- `fn` **in_query**`(self: Self, query: Q) -> Cond<Self::Scope> where Q: ValuesOf<Self::Type, I>` — `self IN (select)`; the select returns one expression of this type
-- `fn` **not_in_query**`(self: Self, query: Q) -> Cond<Self::Scope> where Q: ValuesOf<Self::Type, I>` — `self NOT IN (select)`. As in SQL, a NULL among the select's values makes
+- `fn` **in_query**`(self: Self, query: Q) -> Cond<Self::Scope>` — `self IN (select)`; the select returns one expression of this type
+- `fn` **not_in_query**`(self: Self, query: Q) -> Cond<Self::Scope>` — `self NOT IN (select)`
 
 ### `Keyset<M, C>`
 
-- `fn` **by**`(terms: T) -> Self` — An order over one to four terms, which must include every column of the primary key
-- `fn` **by_unique**`(terms: T) -> Self` — An order whose last term is a unique column other than the primary key (one with a
+- `fn` **by**`(terms: T) -> Self` — An order over one to four terms, which must include every column of the primary key (put it last…
+- `fn` **by_unique**`(terms: T) -> Self` — An order whose last term is a unique column other than the primary key (one with a unique index)
 
 ### `KeysetQuery<M, S, L, C>`
 
-- `fn` **after**`(self: Self, cursor: impl Trait) -> Self` — Only the rows strictly after this cursor. `None` is the first page, so the `next` of
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>> where L: LoadSet<M>` — The rows after the cursor, in order, without a next cursor
+- `fn` **after**`(self: Self, cursor: impl Trait) -> Self` — Only the rows strictly after this cursor
+- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — The rows after the cursor, in order, without a next cursor
 - `fn` **into_query**`(self: Self) -> Query<M, S, L>` — The ordinary query this stands for
 - `fn` **limit**`(self: Self, n: u64) -> Self` — At most `n` rows (`page` reads one more to know whether a next page exists)
-- `fn` **page**`(self: Self, db: &E, cursor_of: impl Trait) -> Result<KeysetPage<L::Output, C>> where L: LoadSet<M>` — One page: the rows and the cursor of the next page. `cursor_of` reads the cursor from
+- `fn` **page**`(self: Self, db: &E, cursor_of: impl Trait) -> Result<KeysetPage<L::Output, C>>` — One page: the rows and the cursor of the next page
 
 ### `Loaded`
 
@@ -4773,7 +4833,7 @@ since they restate the trait's own API.
 ### `Loaded<M>`
 
 - `fn` **pick**`(self: &Self, column: C) -> Result<Option<C::Null::Wrap>>` — The value of `column` in the first loaded row (Rails `pick`); `None` for no rows
-- `fn` **pluck**`(self: &Self, column: C) -> Result<Vec<C::Null::Wrap>>` — The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded
+- `fn` **pluck**`(self: &Self, column: C) -> Result<Vec<C::Null::Wrap>>` — The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded relation reads…
 
 ### `Loaded<T>`
 
@@ -4781,7 +4841,7 @@ since they restate the trait's own API.
 - `fn` **any_of**`(self: &Self, f: impl Trait) -> bool` — Whether a row satisfies `f` (Rails `any? { }`)
 - `fn` **exactly_one**`(self: &Self) -> bool` — Whether there is exactly one row (Rails `one?`)
 - `fn` **has_none**`(self: &Self) -> bool` — Whether there are no rows (Rails `none?`)
-- `fn` **in_batches**`(self: &Self, of: u64) -> Option<LoadedBatches<T>>` — Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded
+- `fn` **in_batches**`(self: &Self, of: u64) -> Option<LoadedBatches<T>>` — Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded relation)
 - `fn` **into_records**`(self: Self) -> Vec<T>` — Take the rows out, leaving the handle reset
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether there are no rows
 - `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows are loaded (Rails `loaded?`)
@@ -4803,18 +4863,18 @@ since they restate the trait's own API.
 
 ### `Loading`
 
-- `fn` **get**`(self: &mut Self) -> Result<&T>` — The rows, waiting for the query if it has not finished (Rails `to_a`). The rows stay
+- `fn` **get**`(self: &mut Self) -> Result<&T>` — The rows, waiting for the query if it has not finished (Rails `to_a`)
 - `fn` **reset**`(self: &mut Self)` — Forget the query and any rows (Rails `reset`): a running query is cancelled
 
 ### `Loading<T>`
 
-- `fn` **get**`(self: &mut Self) -> Result<&T>` — The rows, waiting for the query if it has not finished (Rails `to_a`). The rows stay
-- `fn` **is_async**`(self: &Self) -> bool` — Whether the query was started with `load_async` rather than loaded in the foreground
+- `fn` **get**`(self: &mut Self) -> Result<&T>` — The rows, waiting for the query if it has not finished (Rails `to_a`)
+- `fn` **is_async**`(self: &Self) -> bool` — Whether the query was started with `load_async` rather than loaded in the foreground with…
 - `fn` **is_background**`(self: &Self) -> bool` — Whether the query runs in the background rather than on first read
-- `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`,
-- `fn` **is_scheduled**`(self: &Self) -> bool` — Whether the rows have not been read yet (Rails `scheduled?`): true from the call to
+- `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`, false after…
+- `fn` **is_scheduled**`(self: &Self) -> bool` — Whether the rows have not been read yet (Rails `scheduled?`): true from the call to `load_async`…
 - `fn` **reset**`(self: &mut Self)` — Forget the query and any rows (Rails `reset`): a running query is cancelled
-- `fn` **then**`(self: Self, f: impl Trait) -> Loading<U>` — Rails `Promise#then`: a handle for `f` applied to the result once it is there. The query
+- `fn` **then**`(self: Self, f: impl Trait) -> Loading<U>` — Rails `Promise#then`: a handle for `f` applied to the result once it is there
 - `fn` **wait**`(self: Self) -> Result<T>` — The rows, consuming the handle
 
 ### `Loading<Vec<T>>`
@@ -4824,16 +4884,16 @@ since they restate the trait's own API.
 
 ### `Locked<M, S, L>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>> where E: Lockable, L: LoadSet<M>` — The matching rows, locked
-- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output> where E: Lockable, L: LoadSet<M>` — The row with this key, locked, or `Error::NotFound`
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<L::Output>> where E: Lockable, L: LoadSet<M>, M: Ordered` — The first row, locked; primary-key order when the query has none
+- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>` — The matching rows, locked
+- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output>` — The row with this key, locked, or `Error::NotFound`
+- `fn` **first**`(self: Self, db: &E) -> Result<Option<L::Output>>` — The first row, locked; primary-key order when the query has none
 - `fn` **is_locked**`(self: &Self) -> bool` — Whether the query carries a row lock (Rails `locked?`)
-- `fn` **merge**`(self: Self, other: Query<M, S2, L2>) -> Locked<M, S, L::Out> where L: LoadJoin<L2>` — Merge another query into this locked one; the lock stays (Rails `lock.merge(..)`)
+- `fn` **merge**`(self: Self, other: Query<M, S2, L2>) -> Locked<M, S, L::Out>` — Merge another query into this locked one; the lock stays (Rails `lock.merge(..)`)
 - `fn` **nowait**`(self: Self) -> Self` — `NOWAIT`: fail at once instead of waiting for a held row
-- `fn` **one**`(self: Self, db: &E) -> Result<L::Output> where E: Lockable, L: LoadSet<M>` — Exactly one row, locked
+- `fn` **one**`(self: Self, db: &E) -> Result<L::Output>` — Exactly one row, locked
 - `fn` **skip_locked**`(self: Self) -> Self` — `SKIP LOCKED`: leave out rows another transaction holds
-- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String> where L: LoadSet<M>` — The SQL this locked query sends
-- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)> where L: LoadSet<M>` — The SQL this locked query sends, with the values bound to its placeholders
+- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL this locked query sends
+- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The SQL this locked query sends, with the values bound to its placeholders
 
 ### `OrNew`
 
@@ -4842,9 +4902,9 @@ since they restate the trait's own API.
 
 ### `OrNew<M>`
 
-- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the row holds for the column; `None` when it holds NULL or the unsaved
+- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the row holds for the column; `None` when it holds NULL or the unsaved row sets none
 - `fn` **is_new**`(self: &Self) -> bool` — Whether nothing matched (Rails `new_record?`)
-- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Rails `valid?`: a found row passes without being checked (it was written, and its
+- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Rails `valid?`: a found row passes without being checked (it was written, and its rules are not run…
 
 ### `Page<T>`
 
@@ -4852,304 +4912,346 @@ since they restate the trait's own API.
 
 ### `Part<M>`
 
-- `fn` **new**`(_column: C, value: impl Trait) -> Self where C: Column<Model = M> + Assignable` — Write `value` to `column`
-- `fn` **null**`(_column: C) -> Self where C: Column<Model = M, Null = Nullable> + Assignable` — Write NULL to a nullable `column`
-- `fn` **opt**`(column: C, value: Option<C::Type>) -> Self where C: Column<Model = M, Null = Nullable> + Assignable` — Write the value, or NULL for `None`, to a nullable `column`
+- `fn` **new**`(_column: C, value: impl Trait) -> Self` — Write `value` to `column`
+- `fn` **null**`(_column: C) -> Self` — Write NULL to a nullable `column`
+- `fn` **opt**`(column: C, value: Option<C::Type>) -> Self` — Write the value, or NULL for `None`, to a nullable `column`
 
 ### `Partial<M>`
 
 - `fn` **attribute_names**`(self: &Self) -> Vec<&str>` — The selected columns, in select order (Rails `attributes.keys`)
 - `fn` **full_inspect**`(self: &Self) -> String` — Rails' `full_inspect`: every selected column, in select order
-- `fn` **get**`(self: &Self, _column: C) -> Result<C::Null::Wrap>` — The value of a selected column, at the column's own type (`Option<T>` for a nullable
+- `fn` **get**`(self: &Self, _column: C) -> Result<C::Null::Wrap>` — The value of a selected column, at the column's own type (`Option<T>` for a nullable column)
 - `fn` **has**`(self: &Self, _column: C) -> bool` — Rails `has_attribute?`: was the column selected?
-- `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect` of a partially loaded record: the attributes
-- `fn` **instantiate**`(row: R) -> Self` — Rails `Model.instantiate(attributes)`: a record built from a row's values with no query,
+- `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect` of a partially loaded record: the attributes [`Model::attributes_for_inspect`]…
+- `fn` **instantiate**`(row: R) -> Self` — Rails `Model.instantiate(attributes)`: a record built from a row's values with no query, carrying…
 - `fn` **is_empty**`(self: &Self) -> bool` — True when no column was selected
 - `fn` **len**`(self: &Self) -> usize` — How many columns the row carries (Rails `attributes.size`)
-- `fn` **present**`(self: &Self, column: C) -> bool` — Rails `attribute_present?` on a partial record: false for NULL, an empty value and a
+- `fn` **present**`(self: &Self, column: C) -> bool` — Rails `attribute_present?` on a partial record: false for NULL, an empty value and a column the…
 - `fn` **pretty_print**`(self: &Self) -> String` — Ruby's `PP.pp` of the record (see [`Model::pretty_print`])
-- `fn` **read**`(self: &Self, _column: C) -> Option<C::Type>` — Rails `read_attribute` on a partial record: the value of a selected column; a column the
-- `fn` **set**`(self: &mut Self, _column: C, value: C::Type)` — Rails `write_attribute` on a partial record: store `value` for the column, whether or not
+- `fn` **read**`(self: &Self, _column: C) -> Option<C::Type>` — Rails `read_attribute` on a partial record: the value of a selected column; a column the query did…
+- `fn` **set**`(self: &mut Self, _column: C, value: C::Type)` — Rails `write_attribute` on a partial record: store `value` for the column, whether or not the query…
 
 ### `Query`
 
-- `fn` **annotate**`(self: Self, note: A) -> Self` — Add a comment to the statement (Rails `annotate`): `/* note */` after the select's
-- `fn` **build**`(self: &Self, new: N) -> Built<M>` — An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
-- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one
-- `fn` **create**`(self: Self, new: N, db: &E) -> Result<M> where E: Executor + Suits<M::Write>, N: PartialRow<M>` — Insert a row: `new`'s values, over the `create_with` values, over the query's
-- `fn` **create_with_nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, ())> where M: Keyed, R: NestedRel<Source = M>, R::Target: NestedModel, N: IntoEntries<R::Target::Params>` — Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
-- `fn` **cte**`(select: Select<S, R>) -> Self` — A query over a common table expression: `WITH <M::TABLE> (<columns>) AS
-- `fn` **derived**`(select: Select<S, R>) -> Self` — Read the rows of a select as a derived table with columns of its own (Rails
-- `fn` **descendants_of**`(key: K, parent: P, root: V) -> Self where K: Column<Model = M>, P: Column<Model = M, Type = K::Type>, V: Operand<K, K::Type, Out = M>` — The row with key `root` and every row below it (Rails `acts_as_tree` / `closure_tree`
-- `fn` **explain**`(self: Self, db: &E) -> Result<String>` — The database's plan for this query (Rails `relation.explain`): `EXPLAIN for: <sql>
-- `fn` **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>` — [`explain`](Self::explain) with options, Rails' `relation.explain(:analyze, :buffers)`:
-- `fn` **extending**`(self: Self) -> Self` — Extend the query with `E` (Rails `extending(Mod)`). The extension is a trait the
-- `fn` **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64> where E: Executor, L: LoadSet<M>` — Hand the matching rows to `each` in batches of `size`, in key order
-- `fn` **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)> where E: Writes<M>, Savepoint: Suits<M::Write>, C: IntoCond<S, I>, N: PartialRow<M>` — The first row matching `condition`, else a row created from `new` (the scope of
-- `fn` **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>> where O: IntoOrder<S, I>, E: Executor, L: LoadSet<M>` — The first row in the given order, after the query's own order terms. The form of
-- `fn` **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>> where E: Executor + Suits<M::Write>, N: PartialRow<M>` — The first matching row, or an unsaved row [`Query::build`] makes from `new`
-- `fn` **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self` — Read the rows of this query from another query of the same model instead of its table
-- `fn` **from_raw**`(self: Self, source: &str) -> Self` — Read the rows from this source text, written after `FROM` as it is (Rails
-- `fn` **from_text**`(self: Self, source: impl Trait) -> Self` — [`from_raw`](Self::from_raw) with text the program built at run time (Rails
-- `fn` **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>` — Walk the matching rows in key order, `of` at a time (Rails `in_batches(of:)`). Nothing
-- `fn` **in_order_of**`(self: Self, column: X, values: V) -> Self where X: IntoExpr, X::Scope: Within<S, I>, V: IntoIterator, V::Item: NullSafe<X, W>` — Only the rows whose `column` is one of `values`, in that order (Rails
-- `fn` **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where A: TableAlias<Model = R::Target>, R: Relation, R::Source: Within<S, I>, S: Scope` — `INNER JOIN <table> AS <alias> ON ..` along a relation: the relation says which
-- `fn` **join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where A: TableAlias, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN <table> AS <alias> ON <condition>`: join the table of the
-- `fn` **join_derived**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model + Shaped, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN (select) AS <N::TABLE> ON <condition>` (D247, Arel `join(Arel.sql(..).as(..))`):
-- `fn` **join_lateral**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model + Shaped, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (D562, Arel `Nodes::Lateral`): as
-- `fn` **join_sql**`(self: Self, text: &str) -> Self` — Join written as SQL text (Rails `joins("LEFT JOIN developers_projects ON developers.id = developers_projects.developer_id")`
-- `fn` **join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where R: Relation, R::Source: Within<S, I>, S: Scope` — `INNER JOIN` the target of a relation without the target's default scope (Rails
-- `fn` **keyset**`(self: Self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C>` — Page through the query in the keyset's order. The keyset's order replaces any other;
-- `fn` **left_join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where R: Relation, R::Source: Within<S, I>, S: Scope` — `LEFT JOIN` the target of a relation without the target's default scope: the
-- `fn` **load_async**`(self: Self, db: &E) -> Loading<Vec<L::Output>> where L: LoadSet<M> + Send, L::Output: Send, Self: Send` — Start loading the rows in the background (Rails `load_async`); read them with
-- `fn` **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>> where L: LoadSet<M>` — Load the rows now and return them as a handle that is not scheduled: what `load_async`
-- `fn` **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out> where L: LoadJoin<L2>` — Combine another query over the same model into this one (Rails `merge`). Conditions
-- `fn` **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self where N: Model + Within<S, I>` — Merge a query over another model whose table this query already has in scope (a
-- `fn` **or**`(self: Self, other: Query<M, S2, L2>) -> Self` — `self` or `other`: Rails `or`. Terms both share stay `AND`ed outside the `OR`. The queries
-- `fn` **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>` — Rails `relation.readonly`: the rows come back as [`Readonly`] values, which cannot be
-- `fn` **scope_for_create**`(self: &Self) -> ScopeForCreate<M>` — The values a new row of this query starts with (Rails `scope_for_create`)
-- `fn` **scoping**`(self: Self) -> Scoped<M, S, L>` — Make this relation the scope you read the model through (Rails `relation.scoping`)
-- `fn` **select**`(self: Self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>` — Select expressions instead of whole rows. A select list a scope narrowed stays, and
-- `fn` **skip_query_cache**`(self: Self) -> Self` — Do not answer this query, or the relations it loads, from a query cache, and do not
-- `fn` **sole**`(self: Self, db: &E) -> Result<L::Output> where L: LoadSet<M>` — Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
-- `fn` **stream**`(self: Self, db: &E) -> Result<RowStream<M>>` — The matching records one at a time, read from a database cursor as they are asked for
-- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String> where L: LoadSet<M>` — The SQL this query sends to `all`, for logs and tests. Binds stay
-- `fn` **unscope**`(self: Self, what: U) -> Self` — Remove part of the query: a whole clause (`Clause::Order`) or the conditions on one
-- `fn` **update_each**`(self: Self, db: &E, change: F) -> Result<Vec<M>> where M: Record, E: Executor + Suits<M::Write>, F: FnMut, M::Changes: Into<Changes<M, OneRow>>` — Load the matching rows and update each one through its own `update`, callbacks
-- `fn` **with_count**`(self: Self, relation: A) -> Query<M, S, (WithCount<A::Rel>, L)> where A: CountArg<M, I>` — Load the number of rows a has_many relation reaches from each row, next to the rows: one
+- **annotate**`(self: Self, note: A) -> Self`
+- **build**`(self: &Self, new: N) -> Built<M>`
+- **cache_key**`(self: &Self, db: &E) -> Result<String>`
+- **create**`(self: Self, new: N, db: &E) -> Result<M>`
+- **create_with_nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, ())>`
+- **cte**`(select: Select<S, R>) -> Self`
+- **derived**`(select: Select<S, R>) -> Self`
+- **descendants_of**`(key: K, parent: P, root: V) -> Self`
+- **explain**`(self: Self, db: &E) -> Result<String>`
+- **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
+- **extending**`(self: Self) -> Self`
+- **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
+- **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
+- **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
+- **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>>`
+- **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
+- **from_raw**`(self: Self, source: &str) -> Self`
+- **from_text**`(self: Self, source: impl Trait) -> Self`
+- **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>`
+- **in_order_of**`(self: Self, column: X, values: V) -> Self`
+- **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_derived**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_lateral**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_sql**`(self: Self, text: &str) -> Self`
+- **join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **keyset**`(self: Self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C>`
+- **left_join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **load_async**`(self: Self, db: &E) -> Loading<Vec<L::Output>>`
+- **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>>`
+- **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>`
+- **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self`
+- **or**`(self: Self, other: Query<M, S2, L2>) -> Self`
+- **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>`
+- **scope_for_create**`(self: &Self) -> ScopeForCreate<M>`
+- **scoping**`(self: Self) -> Scoped<M, S, L>`
+- **select**`(self: Self, projection: P) -> Select<S, P::Output>`
+- **skip_query_cache**`(self: Self) -> Self`
+- **sole**`(self: Self, db: &E) -> Result<L::Output>`
+- **stream**`(self: Self, db: &E) -> Result<RowStream<M>>`
+- **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
+- **unscope**`(self: Self, what: U) -> Self`
+- **update_each**`(self: Self, db: &E, change: F) -> Result<Vec<M>>`
+- **with_count**`(self: Self, relation: A) -> Query<M, S, (WithCount<A::Rel>, L)>`
 
 ### `Query<M, M, ()>`
 
-- `fn` **ancestors_of**`(key: K, parent: P, root: V) -> Self where K: Column<Model = M>, P: Column<Model = M, Type = K::Type>, V: Operand<K, K::Type, Out = M>` — The row with key `root` and every row above it (`self_and_ancestors`): as
-- `fn` **cte**`(select: Select<S, R>) -> Self` — A query over a common table expression: `WITH <M::TABLE> (<columns>) AS
+- `fn` **ancestors_of**`(key: K, parent: P, root: V) -> Self` — The row with key `root` and every row above it (`self_and_ancestors`): as…
+- `fn` **cte**`(select: Select<S, R>) -> Self` — A query over a common table expression…
 - `fn` **cte_materialized**`(select: Select<S, R>) -> Self` — [`cte`](Self::cte) with `AS MATERIALIZED (..)`: the planner computes the common table once
 - `fn` **cte_not_materialized**`(select: Select<S, R>) -> Self` — [`cte`](Self::cte) with `AS NOT MATERIALIZED (..)`: the planner may inline the common table
-- `fn` **derived**`(select: Select<S, R>) -> Self` — Read the rows of a select as a derived table with columns of its own (Rails
-- `fn` **descendants_of**`(key: K, parent: P, root: V) -> Self where K: Column<Model = M>, P: Column<Model = M, Type = K::Type>, V: Operand<K, K::Type, Out = M>` — The row with key `root` and every row below it (Rails `acts_as_tree` / `closure_tree`
-- `fn` **inspect**`(self: Self, db: &E) -> Result<String>` — Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`. It reads at
+- `fn` **derived**`(select: Select<S, R>) -> Self` — Read the rows of a select as a derived table with columns of its own (Rails…
+- `fn` **descendants_of**`(key: K, parent: P, root: V) -> Self` — The row with key `root` and every row below it (Rails `acts_as_tree` / `closure_tree`…
+- `fn` **inspect**`(self: Self, db: &E) -> Result<String>` — Rails' `Relation#inspect`: `#<ActiveRecord::Relation [#<Post id: 1, ..>, ..]>`
 - `fn` **new**`() -> Self` — A query over every row of `M`, with the model's default scope (D109)
-- `fn` **pretty_print**`(self: Self, db: &E) -> Result<String>` — Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows,
-- `fn` **raw**`() -> Self` — A query over every row of `M` without the default scope: what `unscoped` returns
-- `fn` **recursive_cte**`(base: Select<S, M::Row>, step: F) -> Self where F: FnOnce` — `WITH RECURSIVE`: the rows of `base`, then `UNION ALL` the rows `step`
-- `fn` **recursive_cte_distinct**`(base: Select<S, M::Row>, step: F) -> Self where F: FnOnce` — `WITH RECURSIVE … UNION …`: as `recursive_cte`, but a row the table already
-- `fn` **stream**`(self: Self, db: &E) -> Result<RowStream<M>>` — The matching records one at a time, read from a database cursor as they are asked for
-- `fn` **widen**`(self: Self) -> Query<N, N, ()> where M: StiWithin<N>` — This query read as another model over the same table, conditions, order and limits
+- `fn` **pretty_print**`(self: Self, db: &E) -> Result<String>` — Ruby's `PP.pp` of the relation (Rails' `Relation#pretty_print`): at most eleven rows, annotated…
+- `fn` **raw**`() -> Self` — A query over every row of `M` without the default scope: what `unscoped` returns and what a default…
+- `fn` **recursive_cte**`(base: Select<S, M::Row>, step: F) -> Self` — `WITH RECURSIVE`: the rows of `base`, then `UNION ALL` the rows `step` selects from the table so…
+- `fn` **recursive_cte_distinct**`(base: Select<S, M::Row>, step: F) -> Self` — `WITH RECURSIVE … UNION …`: as `recursive_cte`, but a row the table already holds is not added…
+- `fn` **stream**`(self: Self, db: &E) -> Result<RowStream<M>>` — The matching records one at a time, read from a database cursor as they are asked for (Rails…
+- `fn` **widen**`(self: Self) -> Query<N, N, ()>` — This query read as another model over the same table, conditions, order and limits kept (Rails…
 
 ### `Query<M, S, ()>`
 
-- `fn` **authenticate_by**`(self: Self, conditions: C, passwords: Passwords<M>, db: &E) -> Result<Option<M>> where C: IntoCond<S, I>, E: Executor` — Rails `authenticate_by`: the record the conditions find whose every password matches
-- `fn` **build**`(self: &Self, new: N) -> Built<M>` — An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
-- `fn` **build_many**`(self: &Self, rows: I) -> Vec<Built<M>> where N: PartialRow<M>, I: IntoIterator<Item = N>` — One [`Query::build`] per shape, in order (Rails `relation.new([{..}, {..}])`)
-- `fn` **create**`(self: Self, new: N, db: &E) -> Result<M> where E: Executor + Suits<M::Write>, N: PartialRow<M>` — Insert a row: `new`'s values, over the `create_with` values, over the query's
-- `fn` **create_many**`(self: Self, rows: I, db: &E) -> Result<Vec<M>> where E: Executor + Suits<M::Write>, N: PartialRow<M>, I: IntoIterator<Item = N>` — One [`Query::create`] per shape, in order (Rails `relation.create([{..}, {..}])`);
-- `fn` **create_or_find_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)> where E: Writes<M>, Savepoint: Suits<M::Write>, C: IntoCond<S, I>, N: PartialRow<M>` — Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
-- `fn` **create_with**`(self: Self, defaults: N) -> Self` — Values a row created through this query starts with (Rails `create_with`). Calls
-- `fn` **create_with_nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, ())> where M: Keyed, R: NestedRel<Source = M>, R::Target: NestedModel, N: IntoEntries<R::Target::Params>` — Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
-- `fn` **find_by_token_for**`(self: Self, token: &str, db: &E) -> Result<Option<M>>` — `relation.find_by_token_for(:purpose, token)`: the record when the token verifies, the
-- `fn` **find_by_token_for_or_fail**`(self: Self, token: &str, db: &E) -> Result<M>` — `relation.find_by_token_for!(:purpose, token)`: `Error::NotFound` for a vanished row,
-- `fn` **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)> where E: Writes<M>, Savepoint: Suits<M::Write>, C: IntoCond<S, I>, N: PartialRow<M>` — The first row matching `condition`, else a row created from `new` (the scope of
-- `fn` **find_or_initialize_by**`(self: Self, condition: C, new: N, db: &E) -> Result<OrNew<M>> where E: Writes<M>, C: IntoCond<S, I>, N: PartialRow<M>` — The first row matching `condition`, or an unsaved row built from `new` over the
-- `fn` **first_or_create_many**`(self: Self, rows: I, db: &E) -> Result<Vec<M>> where E: Executor + Suits<M::Write>, N: PartialRow<M>, I: IntoIterator<Item = N>` — Rails `first_or_create([{..}, {..}])`: the first matching row alone when there is one,
-- `fn` **first_or_create_with**`(self: Self, build: F, db: &E) -> Result<(M, bool)> where E: Executor + Suits<M::Write>, N: PartialRow<M>, F: FnOnce` — Rails `first_or_create { |record| .. }`: the block builds the row, and runs only when no
-- `fn` **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>> where E: Executor + Suits<M::Write>, N: PartialRow<M>` — The first matching row, or an unsaved row [`Query::build`] makes from `new`
-- `fn` **first_or_initialize_with**`(self: Self, new: impl Trait, db: &E) -> Result<OrNew<M>> where E: Executor + Suits<M::Write>, N: PartialRow<M>` — [`first_or_initialize`](Self::first_or_initialize) whose new row is built only when no row
-- `fn` **insert_many**`(self: Self, rows: I) -> InsertMany<M> where N: PartialRow<M>, I: IntoIterator<Item = N>` — Rails `Book.create_with(format: "X").insert_all!(rows)`: a bulk insert whose rows
-- `fn` **scope_for_create**`(self: &Self) -> ScopeForCreate<M>` — The values a new row of this query starts with (Rails `scope_for_create`)
-- `fn` **select_partial**`(self: Self, columns: P) -> Select<S, Partial<M>> where P: PartialColumns<M>` — Rails `select(:id, :body)` read as records: a [`Partial`] per row, carrying only the
-- `fn` **try_update_each**`(self: Self, db: &E, change: F) -> Result<Vec<(M, Result<M>)>> where M: Record, E: Executor + Suits<M::Write>, F: FnMut, M::Changes: Into<Changes<M, OneRow>>` — [`update_each`](Self::update_each) without stopping at a failure (Rails `relation.update(attrs)`,
-- `fn` **update_each**`(self: Self, db: &E, change: F) -> Result<Vec<M>> where M: Record, E: Executor + Suits<M::Write>, F: FnMut, M::Changes: Into<Changes<M, OneRow>>` — Load the matching rows and update each one through its own `update`, callbacks
-- `fn` **update_ids**`(self: Self, db: &E, keys: K, change: F) -> Result<Vec<M>> where M: Record, E: Executor + Suits<M::Write>, K: IntoIterator<Item = M::Key>, F: FnMut, M::Changes: Into<Changes<M, OneRow>>` — Update the rows with these keys, one `update` each, callbacks included (Rails
-- `fn` **upsert_many**`(self: Self, rows: I) -> Upsert<M, Bulk> where N: PartialRow<M>, I: IntoIterator<Item = N>` — Rails `Book.create_with(..).upsert_all(rows)`
-- `fn` **where_values_hash**`(self: &Self) -> ScopeForCreate<M>` — The column values the query's conditions pin down (Rails `where_values_hash`): each
-- `fn` **where_values_in**`(self: &Self) -> Vec<(&str, Vec<Bind>)>` — The lists the query's `IN` conditions pin (Rails `where_values_hash` for `where(title: [..])`): the column's
-- `fn` **without_create_with**`(self: Self) -> Self` — Forget every `create_with` value (Rails `create_with(nil)`)
+
+#### `impl where M: Keyed`
+
+- **authenticate_by**`(self: Self, conditions: C, passwords: Passwords<M>, db: &E) -> Result<Option<M>>`
+
+#### `impl where M: Keyed, M::Key: Serialize + DeserializeOwned`
+
+- **find_by_token_for**`(self: Self, token: &str, db: &E) -> Result<Option<M>>`
+- **find_by_token_for_or_fail**`(self: Self, token: &str, db: &E) -> Result<M>`
+
+#### `impl where M: Model`
+
+- **select_partial**`(self: Self, columns: P) -> Select<S, Partial<M>>`
+
+#### `impl where M: Writable`
+
+- **build**`(self: &Self, new: N) -> Built<M>`
+- **build_many**`(self: &Self, rows: I) -> Vec<Built<M>>`
+- **create**`(self: Self, new: N, db: &E) -> Result<M>`
+- **create_many**`(self: Self, rows: I, db: &E) -> Result<Vec<M>>`
+- **create_with**`(self: Self, defaults: N) -> Self`
+- **create_with_nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, ())>`
+- **insert_many**`(self: Self, rows: I) -> InsertMany<M>`
+- **scope_for_create**`(self: &Self) -> ScopeForCreate<M>`
+- **upsert_many**`(self: Self, rows: I) -> Upsert<M, Bulk>`
+- **where_values_hash**`(self: &Self) -> ScopeForCreate<M>`
+- **where_values_in**`(self: &Self) -> Vec<(&str, Vec<Bind>)>`
+- **without_create_with**`(self: Self) -> Self`
+
+#### `impl where M: Writable + Keyed`
+
+- **create_or_find_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
+- **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>`
+- **find_or_initialize_by**`(self: Self, condition: C, new: N, db: &E) -> Result<OrNew<M>>`
+- **first_or_create_many**`(self: Self, rows: I, db: &E) -> Result<Vec<M>>`
+- **first_or_create_with**`(self: Self, build: F, db: &E) -> Result<(M, bool)>`
+- **first_or_initialize**`(self: Self, new: N, db: &E) -> Result<OrNew<M>>`
+- **first_or_initialize_with**`(self: Self, new: impl Trait, db: &E) -> Result<OrNew<M>>`
+- **try_update_each**`(self: Self, db: &E, change: F) -> Result<Vec<(M, Result<M>)>>`
+- **update_each**`(self: Self, db: &E, change: F) -> Result<Vec<M>>`
+- **update_ids**`(self: Self, db: &E, keys: K, change: F) -> Result<Vec<M>>`
 
 ### `Query<M, S, L>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<L::Output>> where L: LoadSet<M>` — The matching rows
-- `fn` **all_rows**`(self: Self) -> Self` — Say that a following `delete_all` or `update_all` means every row. Without
-- `fn` **all_with**`(self: Self, projection: P, db: &E) -> Result<Vec<(L::Output, P::Output)>> where L: LoadSet<M>, P: Projection<S, I>, E: Executor` — `all` with an extra projection read beside each record (Rails
-- `fn` **and**`(self: Self, other: Query<M, S2, L2>) -> Self` — `self` and `other` both: Rails `and`. The queries must differ only in their conditions;
-- `fn` **annotate**`(self: Self, note: A) -> Self` — Add a comment to the statement (Rails `annotate`): `/* note */` after the select's
-- `fn` **average**`(self: Self, expr: X, db: &E) -> Result<Option<f64>> where X: IntoExpr, X::Type: Summable, X::Scope: Within<S, I>, E: Executor` — `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
-- `fn` **average_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<f64>>> where X: IntoExpr + Send, X::Type: Summable, X::Scope: Within<S, I>, I: Send, E: Executor, Self: Send` — Start `AVG(expr)` in the background (Rails `async_average`)
-- `fn` **bare_select**`(self: Self) -> Self` — Render the select with no projection at all (`SELECT FROM ..`), as Arel does for a
-- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one
-- `fn` **cache_key_with**`(self: &Self, _column: C, db: &E) -> Result<String> where C: Column<Model = M>, C::Type: CacheStamp, E: Executor` — [`cache_key`](Self::cache_key) over another timestamp column of the model
-- `fn` **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key_with_version`: the key with its size and timestamp, whatever
-- `fn` **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>` — Rails `relation.cache_version`: `"<size>-<timestamp>"` with
-- `fn` **change**`(self: Self) -> M::Changes` — A changeset for every matching row (`UPDATE … WHERE`)
-- `fn` **contains**`(self: Self, key: impl Trait, db: &E) -> Result<bool> where L: LoadSet<M>` — Whether the row with this key is among the matching rows (Rails `include?` and
-- `fn` **correlate**`(self: Self) -> Correlated<O, S::Plus> where S: Scope` — A subquery that may also read the columns of the enclosing query's table
-- `fn` **count**`(self: Self, db: &E) -> Result<i64> where L: LoadSet<M>` — The number of matching rows. A distinct query, or one that eager-loads a `has_many`
-- `fn` **count_async**`(self: Self, db: &E) -> Result<Loading<i64>> where L: LoadSet<M>, Self: Send` — Start counting in the background (Rails `async_count`)
-- `fn` **create_with_values**`(self: &Self) -> Vec<(&str, Bind)>` — Rails `create_with_value`: the column values a new row of this query starts with, by column name
-- `fn` **delete_all**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Delete every matching row and return how many were deleted
-- `fn` **delete_all_dot**`(self: &Self) -> String` — The Graphviz text of the `DELETE` that `delete_all` would send for this query
-- `fn` **distinct**`(self: Self) -> Self` — `SELECT DISTINCT`
-- `fn` **distinct_on**`(self: Self, cols: P) -> Self where P: Projection<S, I>` — PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group of `cols`. When the
-- `fn` **eager_load**`(self: Self, spec: E) -> Query<M, E::Inner, E::Out> where E: EagerArg<S, L, I>` — `LEFT JOIN` the target of a relation and read it from the same statement, so the
-- `fn` **eager_load_as**`(self: Self, _relation: R) -> Query<M, S::Plus, (Include<R, ()>, L)> where A: TableAlias<Model = R::Target>, R: Relation, R::Source: Within<S, I>, S: Scope` — `eager_load` of a relation whose target is a table the query already reads (a
-- `fn` **exactly_one**`(self: Self, db: &E) -> Result<bool>` — Whether exactly one row matches (Rails `one?`)
-- `fn` **except**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>` — `EXCEPT`: rows of this query that the other does not return
-- `fn` **excluding**`(self: Self, records: impl Trait) -> Self` — Leave these rows out (Rails `excluding(*records)` / `without`; D196): `key != ?` for
-- `fn` **excluding_query**`(self: Self, other: Query<M, S2, L2>) -> Self` — Leave out the rows another query selects, in one statement: `key NOT IN (SELECT key
-- `fn` **exists**`(self: Self, db: &E) -> Result<bool>` — Whether any row matches
-- `fn` **exists_async**`(self: Self, db: &E) -> Result<Loading<bool>> where Self: Send` — Start asking whether any row matches in the background (Rails `async_exists?`)
-- `fn` **explain**`(self: Self, db: &E) -> Result<String>` — The database's plan for this query (Rails `relation.explain`): `EXPLAIN for: <sql>
-- `fn` **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>` — [`explain`](Self::explain) with options, Rails' `relation.explain(:analyze, :buffers)`:
-- `fn` **extending**`(self: Self) -> Self` — Extend the query with `E` (Rails `extending(Mod)`). The extension is a trait the
-- `fn` **extensions**`(self: &Self) -> &[&str]` — Rails `extending_values` (alias `extensions`): the extensions this query carries
-- `fn` **filter**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — Keep the rows matching a condition (`AND` with earlier filters). The condition
-- `fn` **filter_keys**`(self: Self, keys: impl Trait) -> Self` — Only the rows with one of these keys (Rails `where(primary_key => ids)`, and so
-- `fn` **filter_link**`(self: Self, condition: Cond<K>) -> Self` — Keep the rows whose join-model row matches a condition on a table the relation's links
-- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output> where L: LoadSet<M>` — The matching row with this key, or `Error::NotFound`
-- `fn` **find_by**`(self: Self, condition: C, db: &E) -> Result<Option<L::Output>> where C: IntoCond<S, I>, E: Executor, L: LoadSet<M>` — Any one row matching a condition, with no ordering added (Rails `find_by` is
-- `fn` **find_each**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64> where E: Executor, L: LoadSet<M>` — [`find_in_batches`](Self::find_in_batches), one row at a time (Rails `find_each`)
-- `fn` **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64> where E: Executor, L: LoadSet<M>` — Hand the matching rows to `each` in batches of `size`, in key order
-- `fn` **find_many**`(self: Self, wanted: I, db: &E) -> Result<Vec<L::Output>> where E: Executor, K: Into<M::Key>, I: IntoIterator<Item = K>, L: LoadSet<M>, L::Output: Borrow<M>` — The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
-- `fn` **find_signed**`(self: Self, token: &str, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>` — `relation.find_signed(token)`: the record when it is in this relation
-- `fn` **find_signed_or_fail**`(self: Self, token: &str, db: &E) -> Result<L::Output> where L: LoadSet<M>` — `relation.find_signed!(token)`
-- `fn` **find_signed_or_fail_with**`(self: Self, token: &str, options: Signing, db: &E) -> Result<L::Output> where L: LoadSet<M>` — `relation.find_signed!(token, purpose: .., on_rotation: ..)`
-- `fn` **find_signed_with**`(self: Self, token: &str, options: Signing, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>` — `relation.find_signed(token, purpose: .., on_rotation: ..)`
-- `fn` **find_sole_by**`(self: Self, condition: C, db: &E) -> Result<L::Output> where C: IntoCond<S, I>, E: Executor, L: LoadSet<M>` — The one row matching a condition (Rails `find_sole_by`): `Error::NotFound` for none,
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>, M: Ordered` — The first row; in primary-key order when the query has no order. A model with no
-- `fn` **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>> where O: IntoOrder<S, I>, E: Executor, L: LoadSet<M>` — The first row in the given order, after the query's own order terms. The form of
-- `fn` **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>> where L: LoadSet<M>, M: Ordered` — The first `n` rows, in primary-key order when the query has no order
-- `fn` **first_or_create**`(self: Self, new: N, db: &E) -> Result<(M, bool)> where E: Executor + Suits<M::Write>, N: PartialRow<M>` — The first matching row, or the row `new` creates through this query; `true` when
-- `fn` **first_required**`(self: Self, db: &E) -> Result<L::Output> where L: LoadSet<M>` — The first row by key order, or `Error::NotFound` (Rails `first!`)
-- `fn` **for_key_share**`(self: Self) -> Locked<M, S, L>` — `FOR KEY SHARE` (PostgreSQL)
-- `fn` **for_no_key_update**`(self: Self) -> Locked<M, S, L>` — `FOR NO KEY UPDATE` (PostgreSQL)
-- `fn` **for_share**`(self: Self) -> Locked<M, S, L>` — `FOR SHARE`: other transactions may read and share-lock, not write
-- `fn` **for_update**`(self: Self) -> Locked<M, S, L>` — `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
-- `fn` **force_delete_all**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all`
-- `fn` **from_alias**`(self: Self) -> Self` — Read the model's table under the alias's name (Rails
-- `fn` **from_cte**`(self: Self, cte: &Query<N, S2, L2>) -> Self` — Read the rows of a common table as this model's own table (Rails
-- `fn` **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self` — Read the rows of this query from another query of the same model instead of its table
-- `fn` **from_raw**`(self: Self, source: &str) -> Self` — Read the rows from this source text, written after `FROM` as it is (Rails
-- `fn` **from_table**`(self: Self, name: &str) -> Self` — Read the rows from a table of this name instead of the model's (Rails
-- `fn` **from_text**`(self: Self, source: impl Trait) -> Self` — [`from_raw`](Self::from_raw) with text the program built at run time (Rails
-- `fn` **full_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where A: TableAlias, S: Scope, T: Within<S::Plus, I>` — `FULL OUTER JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the unmatched rows of both
-- `fn` **group_by**`(self: Self, keys: G) -> Grouped<S, M> where G: Projection<S, I>` — `GROUP BY` one expression or a tuple of expressions
-- `fn` **group_by_relation**`(self: Self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>> where R: Relation<Source = M>, R::Target: Keyed + Clone, M: Model, E: Executor` — `GROUP BY` the foreign key of a `belongs_to` and answer the *associated records* with
-- `fn` **group_records**`(self: Self, keys: G) -> Self where G: Projection<S, I>` — `GROUP BY` on a query that still reads whole records, with its loads (Rails
-- `fn` **has_none**`(self: Self, db: &E) -> Result<bool>` — Whether no row matches (Rails `none?`)
-- `fn` **having**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones
-- `fn` **ids**`(self: Self, db: &E) -> Result<Vec<M::Key>> where L: LoadSet<M>` — The keys of the matching rows. A query that eager-loads a `has_many` (its join
-- `fn` **ids_async**`(self: Self, db: &E) -> Result<Loading<Vec<M::Key>>> where L: LoadSet<M>, M::Key: Send, Self: Send` — Start reading the keys in the background (Rails `async_ids`)
-- `fn` **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>` — Walk the matching rows in key order, `of` at a time (Rails `in_batches(of:)`). Nothing
-- `fn` **in_order_of**`(self: Self, column: X, values: V) -> Self where X: IntoExpr, X::Scope: Within<S, I>, V: IntoIterator, V::Item: NullSafe<X, W>` — Only the rows whose `column` is one of `values`, in that order (Rails
-- `fn` **in_order_of_unfiltered**`(self: Self, column: X, values: V) -> Self where X: IntoExpr, X::Scope: Within<S, I>, V: IntoIterator, V::Item: NullSafe<X, W>` — [`in_order_of`](Self::in_order_of) with no `WHERE`: a row whose value is not listed
-- `fn` **insert_dot**`(self: &Self) -> String` — The Graphviz text of an `INSERT` into this query's table (no values yet)
-- `fn` **intersect**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>` — `INTERSECT`: rows both queries return
-- `fn` **invert_where**`(self: Self) -> Self` — Every condition of the query negated as one: `NOT (a AND b)` (Rails `invert_where`)
-- `fn` **is_eager_loading**`(self: &Self) -> bool where L: LoadSet<M>` — Rails `eager_loading?`: an `eager_load`, or `with(..)` includes while the query refers to a table it does not
-- `fn` **is_empty**`(self: Self, db: &E) -> Result<bool>` — Whether no row matches (Rails `empty?`): one `SELECT 1 .. LIMIT 1`; a `limit(0)` sends
-- `fn` **is_empty_scope**`(self: &Self) -> bool` — Rails `empty_scope?`: the query has nothing the model's own scope does not
-- `fn` **is_extended_by**`(self: &Self) -> bool` — Rails `relation.is_a?(Mod)`: whether the query was extended with `E`
-- `fn` **join**`(self: Self, relation: J) -> Query<M, J::Inner, L> where J: JoinArg<S, I>` — `INNER JOIN` the target of a relation; its columns join the scope
-- `fn` **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where A: TableAlias<Model = R::Target>, R: Relation, R::Source: Within<S, I>, S: Scope` — `INNER JOIN <table> AS <alias> ON ..` along a relation: the relation says which
-- `fn` **join_alias_from**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where F: TableAlias<Model = R::Source> + Within<S, I>, A: TableAlias<Model = R::Target>, R: Relation, S: Scope` — As [`join_alias`](Self::join_alias), starting from a table already joined under an
-- `fn` **join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where A: TableAlias, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN <table> AS <alias> ON <condition>`: join the table of the
-- `fn` **join_derived**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model + Shaped, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN (select) AS <N::TABLE> ON <condition>` (D247, Arel `join(Arel.sql(..).as(..))`):
-- `fn` **join_lateral**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model + Shaped, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (D562, Arel `Nodes::Lateral`): as
-- `fn` **join_on**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model, S: Scope, T: Within<S::Plus, I>` — `INNER JOIN` a model on an explicit condition. The condition may read the
-- `fn` **join_sql**`(self: Self, text: &str) -> Self` — Join written as SQL text (Rails `joins("LEFT JOIN developers_projects ON developers.id = developers_projects.developer_id")`
-- `fn` **join_text**`(self: Self, text: &str) -> Result<Self>` — [`join_sql`](Self::join_sql) as Arel's `SelectManager#join` / `Table#join` take a string: blank text is
-- `fn` **join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where R: Relation, R::Source: Within<S, I>, S: Scope` — `INNER JOIN` the target of a relation without the target's default scope (Rails
-- `fn` **keyset**`(self: Self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C>` — Page through the query in the keyset's order. The keyset's order replaces any other;
-- `fn` **last**`(self: Self, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>, M: Ordered` — The last row: the first one with every ordering term reversed, NULL placement
-- `fn` **last_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>> where O: IntoOrder<S, I>, E: Executor, L: LoadSet<M>` — The last row in the given order (see [`Query::first_in_order`]): the order read
-- `fn` **last_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>> where L: LoadSet<M>, M: Ordered` — The last `n` rows, in the order the query returns them (`last(n)`): read
-- `fn` **last_required**`(self: Self, db: &E) -> Result<L::Output> where L: LoadSet<M>` — The last row by key order, or `Error::NotFound` (Rails `last!`)
-- `fn` **left_join**`(self: Self, relation: J) -> Query<M, J::Outer, L> where J: JoinArg<S, I>` — `LEFT JOIN` the target of a relation; its columns are nullable in projections
-- `fn` **left_join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where A: TableAlias<Model = R::Target>, R: Relation, R::Source: Within<S, I>, S: Scope` — `LEFT JOIN` along a relation under an alias; the alias's columns are nullable
-- `fn` **left_join_alias_from**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where F: TableAlias<Model = R::Source> + Within<S, I>, A: TableAlias<Model = R::Target>, R: Relation, S: Scope` — `LEFT JOIN` along a relation, from an aliased table, under an alias
-- `fn` **left_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where A: TableAlias, S: Scope, T: Within<S::Plus, I>` — `LEFT OUTER JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the
-- `fn` **left_join_derived**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model + Shaped, S: Scope, T: Within<S::Plus, I>` — `LEFT OUTER JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
-- `fn` **left_join_lateral**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model + Shaped, S: Scope, T: Within<S::Plus, I>` — `LEFT OUTER JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
-- `fn` **left_join_on**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where N: Model, S: Scope, T: Within<S::Plus, I>` — `LEFT JOIN` a model on an explicit condition
-- `fn` **left_join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L> where R: Relation, R::Source: Within<S, I>, S: Scope` — `LEFT JOIN` the target of a relation without the target's default scope: the
-- `fn` **limit**`(self: Self, n: u64) -> Self` — At most `n` rows. `limit(0)` sends no SQL
-- `fn` **limit_per**`(self: Self, partition: P, order: O, n: u64) -> Self where P: Projection<S, I>, O: IntoOrder<S, J>` — At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
-- `fn` **limit_value**`(self: &Self) -> Option<u64>` — The row limit (Rails `limit_value`, Arel `taken`): `None` without one
-- `fn` **load**`(self: Self, db: &E) -> Result<Loaded<L::Output>> where L: LoadSet<M>` — Load the rows and keep them (Rails `load`): the handle answers `size`, `is_empty`,
-- `fn` **load_async**`(self: Self, db: &E) -> Loading<Vec<L::Output>> where L: LoadSet<M> + Send, L::Output: Send, Self: Send` — Start loading the rows in the background (Rails `load_async`); read them with
-- `fn` **load_keyed**`(self: Self, db: &E) -> Result<KeyedRows<M>> where L: LoadSet<M, Output = M>` — Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`)
-- `fn` **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>> where L: LoadSet<M>` — Load the rows now and return them as a handle that is not scheduled: what `load_async`
-- `fn` **many**`(self: Self, db: &E) -> Result<bool>` — Whether more than one row matches (Rails `many?`): counts at most two, and a `limit(1)`
-- `fn` **maximum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type>> where X: IntoExpr, X::Scope: Within<S, I>, E: Executor` — `MAX(expr)` over the matching rows (Rails `maximum(:col)`); `None` over no rows
-- `fn` **maximum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type>>> where X: IntoExpr + Send, X::Type: Send, X::Scope: Within<S, I>, I: Send, E: Executor, Self: Send` — Start `MAX(expr)` in the background (Rails `async_maximum`)
-- `fn` **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out> where L: LoadJoin<L2>` — Combine another query over the same model into this one (Rails `merge`). Conditions
-- `fn` **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self where N: Model + Within<S, I>` — Merge a query over another model whose table this query already has in scope (a
-- `fn` **merge_joined_loading**`(self: Self, _relation: R, other: Query<R::Target, S2, L2>) -> Query<M, S, (Include<R, L2>, L)> where R: Relation<Source = M>, R::Target: Model + Within<S, I>, L2: LoadSet<R::Target>` — [`merge_joined`](Self::merge_joined) that keeps the other query's loads, nested under
-- `fn` **merge_none**`(self: Self, other: &Query<N, S2, L2>) -> Self` — Merge only the emptiness of a query over any model: when `other` matches nothing
-- `fn` **merge_with**`(self: Self, scope: impl Trait) -> R` — Merge a scope given as a closure (Rails `relation.merge(-> { select(:foo) })`, which
-- `fn` **minimum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type>> where X: IntoExpr, X::Scope: Within<S, I>, E: Executor` — `MIN(expr)` over the matching rows (Rails `minimum(:col)`); `None` over no rows
-- `fn` **minimum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type>>> where X: IntoExpr + Send, X::Type: Send, X::Scope: Within<S, I>, I: Send, E: Executor, Self: Send` — Start `MIN(expr)` in the background (Rails `async_minimum`)
-- `fn` **narrow_select**`(self: Self, projection: P) -> Self where P: Projection<S, I>` — Narrow the select list from a scope (Rails `default_scope { select(:author_id) }`, a
-- `fn` **none**`(self: Self) -> Self` — Match nothing; the query then sends no SQL
-- `fn` **nth**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>, M: Ordered` — The row at `index` (0 is `first`), in primary-key order when the query has no
-- `fn` **nth_last**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>, M: Ordered` — The row `index` places from the end (0 is `last`): Rails' `second_to_last` is
-- `fn` **offset**`(self: Self, n: u64) -> Self` — Skip `n` rows
-- `fn` **offset_value**`(self: &Self) -> Option<u64>` — The row offset (Rails `offset_value`, Arel `offset`): `None` without one
-- `fn` **one**`(self: Self, db: &E) -> Result<L::Output> where L: LoadSet<M>` — Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more
-- `fn` **only**`(self: Self, keep: [Clause; N]) -> Self` — Keep only the given clauses, drop the others (Rails `only`):
-- `fn` **only_deleted**`(self: Self) -> Self` — Read only the soft-deleted rows: `deleted_at IS NOT NULL` (§6.7)
-- `fn` **optimizer_hints**`(self: Self, hint: H) -> Self` — Add an optimizer hint (Rails `optimizer_hints`): `/*+ hint */` right after `SELECT`
-- `fn` **or**`(self: Self, other: Query<M, S2, L2>) -> Self` — `self` or `other`: Rails `or`. Terms both share stay `AND`ed outside the `OR`. The queries
-- `fn` **order_by**`(self: Self, order: O) -> Self where O: IntoOrder<S, I>` — Add ordering terms after the existing ones
-- `fn` **order_values**`(self: &Self, dialect: Dialect) -> Result<Vec<String>>` — Rails `order_values`: each order term as text. A raw text term is its text with its values written in
-- `fn` **paginate**`(self: Self, page: u64, page_size: u64, db: &E) -> Result<Page<L::Output>> where L: LoadSet<M>` — One page of rows and the total (two statements). Pages start at 1: page 0 is
-- `fn` **preload**`(self: Self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>> where L: LoadSet<M>` — Load this query's `with(..)` relations for rows already in hand (Rails
-- `fn` **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>` — Rails `relation.readonly`: the rows come back as [`Readonly`] values, which cannot be
-- `fn` **readonly_value**`(self: &Self) -> Option<bool>` — Rails `readonly_value`: `None` for a query that never said `readonly`, `Some(false)` after
-- `fn` **reads_alias**`(self: Self) -> Query<M, S::Plus, L> where A: TableAlias, S: Scope` — Name an alias the statement already joined, so its columns can be read (§161, D525)
-- `fn` **references**`(self: Self, tables: R) -> Self` — Name a table the query refers to (Rails `references`): a `with(..)` include of that table is then read through a
-- `fn` **references_values**`(self: &Self) -> Vec<String>` — Rails `references_values`: the tables named with `references`, those a typed condition, `HAVING` or order term of
-- `fn` **reorder**`(self: Self, order: O) -> Self where O: IntoOrder<S, I>` — Replace the ordering
-- `fn` **reselect**`(self: Self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>, M: Model` — Replace the select list (Rails `reselect`), a scope's included
-- `fn` **reverse_order**`(self: Self) -> Self` — Reverse every ordering term, NULL placement included. A query with no order
-- `fn` **rewhere**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — Replace the conditions on the columns this condition tests, then add it: `where`
-- `fn` **right_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L> where A: TableAlias, S: Scope, T: Within<S::Plus, I>` — `RIGHT OUTER JOIN <table> AS <alias> ON <condition>`: the aliased table keeps its unmatched
-- `fn` **scope**`(self: Self, scope: impl Trait) -> Self` — Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
-- `fn` **scope_opt**`(self: Self, scope: impl Trait) -> Self where Self: Clone` — A scope that may answer nothing (Rails `scope :x, -> { .. }` whose body returns `nil`): `None` keeps the query as it is
-- `fn` **scoping**`(self: Self) -> Scoped<M, S, L>` — Make this relation the scope you read the model through (Rails `relation.scoping`)
-- `fn` **scoping_all_queries**`(self: Self) -> Scoped<M, S, L>` — [`scoping`](Self::scoping) that also applies to the record's own `UPDATE`, `DELETE` and reload, and to the
-- `fn` **select**`(self: Self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>` — Select expressions instead of whole rows. A select list a scope narrowed stays, and
-- `fn` **select_as**`(self: Self) -> Select<S, T>` — Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
-- `fn` **size**`(self: Self, db: &E) -> Result<usize>` — How many rows the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
-- `fn` **skip_query_cache**`(self: Self) -> Self` — Do not answer this query, or the relations it loads, from a query cache, and do not
-- `fn` **skips_query_cache**`(self: &Self) -> bool` — Whether [`skip_query_cache`](Self::skip_query_cache) was applied (Rails'
-- `fn` **sole**`(self: Self, db: &E) -> Result<L::Output> where L: LoadSet<M>` — Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
-- `fn` **source_text**`(self: &Self) -> Option<&str>` — The source text [`from_raw`](Self::from_raw) / [`from_text`](Self::from_text) set (Rails `Table.new(Arel.sql(..)).name`)
-- `fn` **strict_loading**`(self: Self) -> Query<M, S, (StrictMark, L::Out)> where L: MarkSet<M, StrictMark>` — Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
-- `fn` **strict_loading_off**`(self: Self) -> Query<M, S, (LooseMark, L)>` — Switch strict loading off for the rows (Rails `relation.strict_loading(false)`, D2114): each
-- `fn` **sum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type::Sum>> where X: IntoExpr, X::Type: Summable, X::Scope: Within<S, I>, E: Executor` — `SUM(expr)` over the matching rows (Rails `sum(:col)`); `None` over no rows
-- `fn` **sum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type::Sum>>> where X: IntoExpr + Send, X::Type: Summable, X::Type::Sum: Send, X::Scope: Within<S, I>, I: Send, E: Executor, Self: Send` — Start `SUM(expr)` in the background (Rails `async_sum`)
-- `fn` **take**`(self: Self, db: &E) -> Result<Option<L::Output>> where L: LoadSet<M>` — Any one row, with no ordering added (Rails `take`): `LIMIT 1`, where `first` adds
-- `fn` **take_required**`(self: Self, db: &E) -> Result<L::Output> where L: LoadSet<M>` — Any one row, or `Error::NotFound` (Rails `take!`, `find_by!` with a `filter`)
-- `fn` **to_dot**`(self: &Self) -> String` — The Graphviz text of this query's node tree (Rails `Arel::Visitors::Dot`)
-- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String> where L: LoadSet<M>` — The SQL this query sends to `all`, for logs and tests. Binds stay
-- `fn` **to_sql_inline**`(self: &Self, dialect: Dialect) -> Result<String> where L: LoadSet<M>` — Rails `to_sql`: the SQL with every value written in place as a literal. For logs and
-- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)> where L: LoadSet<M>` — [`to_sql`](Self::to_sql) with the values bound to its placeholders, in
-- `fn` **union**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>` — `UNION` (duplicates removed) with another query over the same model. Each
-- `fn` **union_all**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>` — `UNION ALL`: duplicates kept
-- `fn` **unloaded**`(self: Self) -> Query<M, S, ()>` — The same query without its load list: what is read comes back as plain records, without
-- `fn` **unscope**`(self: Self, what: U) -> Self` — Remove part of the query: a whole clause (`Clause::Order`) or the conditions on one
-- `fn` **unscope_default_of**`(self: Self) -> Self` — Take the terms the default scope of `J` adds off this query (Rails `FirstPost.unscoped { .. }` around a read that
-- `fn` **unscope_joins**`(self: Self) -> Query<M, M, L>` — Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
-- `fn` **unscope_loads**`(self: Self) -> Query<M, S, ()>` — Forget the relations asked for with `with` (Rails `unscope(:preload, :includes,
-- `fn` **update_all_dot**`(self: &Self) -> String` — The Graphviz text of an `UPDATE` of this query's rows (no assignments yet)
-- `fn` **values**`(self: &Self) -> QueryValues` — Rails `relation.values`: a snapshot of what the query holds
-- `fn` **window**`(self: Self, name: &str, window: Window<S>) -> Self` — Define a named window (Rails/Arel `window(name)`): `WINDOW "name" AS (..)`. Reference it
-- `fn` **with**`(self: Self, preload: P) -> Query<M, S, P::Out> where P: PreloadArg<M, L, I>` — Load a relation with the rows: one extra statement, and the result type gains
-- `fn` **with_count**`(self: Self, relation: A) -> Query<M, S, (WithCount<A::Rel>, L)> where A: CountArg<M, I>` — Load the number of rows a has_many relation reaches from each row, next to the rows: one
-- `fn` **with_count_as**`(self: Self, relation: X) -> Query<M, S, (WithCount<X::Rel, A>, L)> where A: CountAlias, X: CountArg<M, I>` — [`with_count`](Self::with_count) under a name of its own (D1348): the same relation can be
-- `fn` **with_cte**`(self: Self, other: &Query<N, S2, L2>) -> Self` — Also define the common tables of `other` here, so this query can join them
-- `fn` **with_deleted**`(self: Self) -> Self` — Read soft-deleted rows too: the query without `deleted_at IS NULL` (§6.7)
-- `fn` **with_owner**`(self: Self, _inverse: I, owner: &I::Target) -> Query<M, S, (Seeded<I>, L)> where I: Relation<Source = M>, I::Card: SingleCard` — Hand the rows the record they were read through, for the `inverse_of` that names it: the
-- `fn` **with_seeded**`(self: Self, _seeded: F) -> Self` — Hand every row a polymorphic reference answered from a record in hand (D1838). Since D1913 a
+
+#### `impl`
+
+- **extending**`(self: Self) -> Self`
+- **extensions**`(self: &Self) -> &[&str]`
+- **is_extended_by**`(self: &Self) -> bool`
+- **scoping**`(self: Self) -> Scoped<M, S, L>`
+- **scoping_all_queries**`(self: Self) -> Scoped<M, S, L>`
+
+#### `impl where M: Keyed`
+
+- **contains**`(self: Self, key: impl Trait, db: &E) -> Result<bool>`
+- **excluding**`(self: Self, records: impl Trait) -> Self`
+- **excluding_query**`(self: Self, other: Query<M, S2, L2>) -> Self`
+- **filter_keys**`(self: Self, keys: impl Trait) -> Self`
+- **find**`(self: Self, key: impl Trait, db: &E) -> Result<L::Output>`
+- **find_each**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
+- **find_in_batches**`(self: Self, size: u64, db: &E, each: impl Trait) -> Result<u64>`
+- **find_many**`(self: Self, wanted: I, db: &E) -> Result<Vec<L::Output>>`
+- **first_required**`(self: Self, db: &E) -> Result<L::Output>`
+- **ids**`(self: Self, db: &E) -> Result<Vec<M::Key>>`
+- **ids_async**`(self: Self, db: &E) -> Result<Loading<Vec<M::Key>>>`
+- **in_batches**`(self: Self, of: u64) -> InBatches<M, S, L>`
+- **last_required**`(self: Self, db: &E) -> Result<L::Output>`
+- **take_required**`(self: Self, db: &E) -> Result<L::Output>`
+
+#### `impl where M: Keyed, M::Key: Serialize + DeserializeOwned`
+
+- **find_signed**`(self: Self, token: &str, db: &E) -> Result<Option<L::Output>>`
+- **find_signed_or_fail**`(self: Self, token: &str, db: &E) -> Result<L::Output>`
+- **find_signed_or_fail_with**`(self: Self, token: &str, options: Signing, db: &E) -> Result<L::Output>`
+- **find_signed_with**`(self: Self, token: &str, options: Signing, db: &E) -> Result<Option<L::Output>>`
+
+#### `impl where M: Model`
+
+- **all**`(self: Self, db: &E) -> Result<Vec<L::Output>>`
+- **all_with**`(self: Self, projection: P, db: &E) -> Result<Vec<(L::Output, P::Output)>>`
+- **and**`(self: Self, other: Query<M, S2, L2>) -> Self`
+- **annotate**`(self: Self, note: A) -> Self`
+- **average**`(self: Self, expr: X, db: &E) -> Result<Option<f64>>`
+- **average_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<f64>>>`
+- **bare_select**`(self: Self) -> Self`
+- **correlate**`(self: Self) -> Correlated<O, S::Plus>`
+- **count**`(self: Self, db: &E) -> Result<i64>`
+- **count_async**`(self: Self, db: &E) -> Result<Loading<i64>>`
+- **create_with_values**`(self: &Self) -> Vec<(&str, Bind)>`
+- **delete_all_dot**`(self: &Self) -> String`
+- **distinct**`(self: Self) -> Self`
+- **distinct_on**`(self: Self, cols: P) -> Self`
+- **eager_load**`(self: Self, spec: E) -> Query<M, E::Inner, E::Out>`
+- **eager_load_as**`(self: Self, _relation: R) -> Query<M, S::Plus, (Include<R, ()>, L)>`
+- **exactly_one**`(self: Self, db: &E) -> Result<bool>`
+- **except**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
+- **exists**`(self: Self, db: &E) -> Result<bool>`
+- **exists_async**`(self: Self, db: &E) -> Result<Loading<bool>>`
+- **explain**`(self: Self, db: &E) -> Result<String>`
+- **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
+- **filter**`(self: Self, condition: C) -> Self`
+- **filter_link**`(self: Self, condition: Cond<K>) -> Self`
+- **find_by**`(self: Self, condition: C, db: &E) -> Result<Option<L::Output>>`
+- **find_sole_by**`(self: Self, condition: C, db: &E) -> Result<L::Output>`
+- **first**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **first_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
+- **first_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
+- **for_key_share**`(self: Self) -> Locked<M, S, L>`
+- **for_no_key_update**`(self: Self) -> Locked<M, S, L>`
+- **for_share**`(self: Self) -> Locked<M, S, L>`
+- **for_update**`(self: Self) -> Locked<M, S, L>`
+- **from_alias**`(self: Self) -> Self`
+- **from_cte**`(self: Self, cte: &Query<N, S2, L2>) -> Self`
+- **from_query**`(self: Self, inner: Query<M, S2, L2>) -> Self`
+- **from_raw**`(self: Self, source: &str) -> Self`
+- **from_table**`(self: Self, name: &str) -> Self`
+- **from_text**`(self: Self, source: impl Trait) -> Self`
+- **full_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **group_by**`(self: Self, keys: G) -> Grouped<S, M>`
+- **group_by_relation**`(self: Self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>>`
+- **group_records**`(self: Self, keys: G) -> Self`
+- **has_none**`(self: Self, db: &E) -> Result<bool>`
+- **having**`(self: Self, condition: C) -> Self`
+- **in_order_of**`(self: Self, column: X, values: V) -> Self`
+- **in_order_of_unfiltered**`(self: Self, column: X, values: V) -> Self`
+- **insert_dot**`(self: &Self) -> String`
+- **intersect**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
+- **invert_where**`(self: Self) -> Self`
+- **is_eager_loading**`(self: &Self) -> bool`
+- **is_empty**`(self: Self, db: &E) -> Result<bool>`
+- **is_empty_scope**`(self: &Self) -> bool`
+- **join**`(self: Self, relation: J) -> Query<M, J::Inner, L>`
+- **join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **join_alias_from**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_derived**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_lateral**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_on**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **join_sql**`(self: Self, text: &str) -> Self`
+- **join_text**`(self: Self, text: &str) -> Result<Self>`
+- **join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **keyset**`(self: Self, keyset: &Keyset<M, C>) -> KeysetQuery<M, S, L, C>`
+- **last**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **last_in_order**`(self: Self, order: O, db: &E) -> Result<Option<L::Output>>`
+- **last_n**`(self: Self, n: u64, db: &E) -> Result<Vec<L::Output>>`
+- **left_join**`(self: Self, relation: J) -> Query<M, J::Outer, L>`
+- **left_join_alias**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **left_join_alias_from**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **left_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **left_join_derived**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **left_join_lateral**`(self: Self, select: Select<S2, N::Row>, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **left_join_on**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **left_join_unscoped**`(self: Self, _relation: R) -> Query<M, S::Plus, L>`
+- **limit**`(self: Self, n: u64) -> Self`
+- **limit_per**`(self: Self, partition: P, order: O, n: u64) -> Self`
+- **limit_value**`(self: &Self) -> Option<u64>`
+- **load**`(self: Self, db: &E) -> Result<Loaded<L::Output>>`
+- **load_async**`(self: Self, db: &E) -> Loading<Vec<L::Output>>`
+- **load_keyed**`(self: Self, db: &E) -> Result<KeyedRows<M>>`
+- **load_now**`(self: Self, db: &E) -> Result<Loading<Vec<L::Output>>>`
+- **many**`(self: Self, db: &E) -> Result<bool>`
+- **maximum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type>>`
+- **maximum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type>>>`
+- **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>`
+- **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self`
+- **merge_joined_loading**`(self: Self, _relation: R, other: Query<R::Target, S2, L2>) -> Query<M, S, (Include<R, L2>, L)>`
+- **merge_none**`(self: Self, other: &Query<N, S2, L2>) -> Self`
+- **merge_with**`(self: Self, scope: impl Trait) -> R`
+- **minimum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type>>`
+- **minimum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type>>>`
+- **narrow_select**`(self: Self, projection: P) -> Self`
+- **none**`(self: Self) -> Self`
+- **nth**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
+- **nth_last**`(self: Self, index: u64, db: &E) -> Result<Option<L::Output>>`
+- **offset**`(self: Self, n: u64) -> Self`
+- **offset_value**`(self: &Self) -> Option<u64>`
+- **one**`(self: Self, db: &E) -> Result<L::Output>`
+- **only**`(self: Self, keep: [Clause; N]) -> Self`
+- **optimizer_hints**`(self: Self, hint: H) -> Self`
+- **or**`(self: Self, other: Query<M, S2, L2>) -> Self`
+- **order_by**`(self: Self, order: O) -> Self`
+- **order_values**`(self: &Self, dialect: Dialect) -> Result<Vec<String>>`
+- **paginate**`(self: Self, page: u64, page_size: u64, db: &E) -> Result<Page<L::Output>>`
+- **preload**`(self: Self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>`
+- **readonly**`(self: Self) -> ReadonlyQuery<M, S, L>`
+- **readonly_value**`(self: &Self) -> Option<bool>`
+- **reads_alias**`(self: Self) -> Query<M, S::Plus, L>`
+- **references**`(self: Self, tables: R) -> Self`
+- **references_values**`(self: &Self) -> Vec<String>`
+- **reorder**`(self: Self, order: O) -> Self`
+- **reselect**`(self: Self, projection: P) -> Select<S, P::Output>`
+- **reverse_order**`(self: Self) -> Self`
+- **rewhere**`(self: Self, condition: C) -> Self`
+- **right_join_as**`(self: Self, condition: Cond<T>) -> Query<M, S::Plus, L>`
+- **scope**`(self: Self, scope: impl Trait) -> Self`
+- **scope_opt**`(self: Self, scope: impl Trait) -> Self`
+- **select**`(self: Self, projection: P) -> Select<S, P::Output>`
+- **select_as**`(self: Self) -> Select<S, T>`
+- **size**`(self: Self, db: &E) -> Result<usize>`
+- **skip_query_cache**`(self: Self) -> Self`
+- **skips_query_cache**`(self: &Self) -> bool`
+- **sole**`(self: Self, db: &E) -> Result<L::Output>`
+- **source_text**`(self: &Self) -> Option<&str>`
+- **strict_loading**`(self: Self) -> Query<M, S, (StrictMark, L::Out)>`
+- **strict_loading_off**`(self: Self) -> Query<M, S, (LooseMark, L)>`
+- **sum**`(self: Self, expr: X, db: &E) -> Result<Option<X::Type::Sum>>`
+- **sum_async**`(self: Self, expr: X, db: &E) -> Result<Loading<Option<X::Type::Sum>>>`
+- **take**`(self: Self, db: &E) -> Result<Option<L::Output>>`
+- **to_dot**`(self: &Self) -> String`
+- **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
+- **to_sql_inline**`(self: &Self, dialect: Dialect) -> Result<String>`
+- **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>`
+- **union**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
+- **union_all**`(self: Self, other: Query<N, S2, L2>) -> Query<M, M, L>`
+- **unloaded**`(self: Self) -> Query<M, S, ()>`
+- **unscope**`(self: Self, what: U) -> Self`
+- **unscope_default_of**`(self: Self) -> Self`
+- **unscope_joins**`(self: Self) -> Query<M, M, L>`
+- **unscope_loads**`(self: Self) -> Query<M, S, ()>`
+- **update_all_dot**`(self: &Self) -> String`
+- **values**`(self: &Self) -> QueryValues`
+- **window**`(self: Self, name: &str, window: Window<S>) -> Self`
+- **with**`(self: Self, preload: P) -> Query<M, S, P::Out>`
+- **with_count**`(self: Self, relation: A) -> Query<M, S, (WithCount<A::Rel>, L)>`
+- **with_count_as**`(self: Self, relation: X) -> Query<M, S, (WithCount<X::Rel, A>, L)>`
+- **with_cte**`(self: Self, other: &Query<N, S2, L2>) -> Self`
+- **with_owner**`(self: Self, _inverse: I, owner: &I::Target) -> Query<M, S, (Seeded<I>, L)>`
+- **with_seeded**`(self: Self, _seeded: F) -> Self`
+
+#### `impl where M: Model, S: Sync, L: Sync`
+
+- **cache_key**`(self: &Self, db: &E) -> Result<String>`
+- **cache_key_with**`(self: &Self, _column: C, db: &E) -> Result<String>`
+- **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>`
+- **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>`
+
+#### `impl where M: SoftDelete`
+
+- **only_deleted**`(self: Self) -> Self`
+- **with_deleted**`(self: Self) -> Self`
+
+#### `impl where M: SoftDelete + Writable`
+
+- **force_delete_all**`(self: Self, db: &E) -> Result<u64>`
+
+#### `impl where M: Writable`
+
+- **all_rows**`(self: Self) -> Self`
+- **change**`(self: Self) -> M::Changes`
+- **delete_all**`(self: Self, db: &E) -> Result<u64>`
+
+#### `impl where M: Writable + Keyed`
+
+- **first_or_create**`(self: Self, new: N, db: &E) -> Result<(M, bool)>`
 
 ### `ReadAsAttribute`
 
@@ -5157,15 +5259,15 @@ since they restate the trait's own API.
 
 ### `Readonly`
 
-- `fn` **into_writable**`(self: Self) -> T` — The row as a plain, writable value: `readonly(false)` applied after the fact (not Rails
-- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsIn where R: Relation<Source = T::Model>` — A query over the rows a relation reaches from this record (`Record::related`)
+- `fn` **into_writable**`(self: Self) -> T` — The row as a plain, writable value: `readonly(false)` applied after the fact (not Rails `dup`…
+- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsIn` — A query over the rows a relation reaches from this record (`Record::related`)
 
 ### `Readonly<T>`
 
-- `fn` **attribute**`(self: &Self, column: C) -> Option<C::Type> where M: Model, C: Column<Model = M>, T: Borrow<M>` — The value a column holds, at its Rust type; `None` for `NULL`
-- `fn` **into_writable**`(self: Self) -> T` — The row as a plain, writable value: `readonly(false)` applied after the fact (not Rails
-- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsIn where R: Relation<Source = T::Model>` — A query over the rows a relation reaches from this record (`Record::related`)
-- `fn` **related_unscoped**`(self: &Self, relation: R) -> R::Card::RowsIn where R: Relation<Source = T::Model>` — [`Self::related`] without the target's default scope
+- `fn` **attribute**`(self: &Self, column: C) -> Option<C::Type>` — The value a column holds, at its Rust type; `None` for `NULL`
+- `fn` **into_writable**`(self: Self) -> T` — The row as a plain, writable value: `readonly(false)` applied after the fact (not Rails `dup`…
+- `fn` **related**`(self: &Self, relation: R) -> R::Card::RowsIn` — A query over the rows a relation reaches from this record (`Record::related`)
+- `fn` **related_unscoped**`(self: &Self, relation: R) -> R::Card::RowsIn` — [`Self::related`] without the target's default scope
 
 ### `ReadonlyQuery`
 
@@ -5173,13 +5275,13 @@ since they restate the trait's own API.
 
 ### `ReadonlyQuery<M, S, L>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<Readonly<L::Output>>> where L: LoadSet<M>` — The matching rows, readonly
-- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<Readonly<L::Output>> where L: LoadSet<M>` — The row with this key, readonly, or `Error::NotFound`
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<Readonly<L::Output>>> where L: LoadSet<M>, M: Ordered` — The first row, readonly; primary-key order when the query has none
-- `fn` **last**`(self: Self, db: &E) -> Result<Option<Readonly<L::Output>>> where L: LoadSet<M>, M: Ordered` — The last row, readonly
-- `fn` **one**`(self: Self, db: &E) -> Result<Readonly<L::Output>> where L: LoadSet<M>` — Exactly one row, readonly
+- `fn` **all**`(self: Self, db: &E) -> Result<Vec<Readonly<L::Output>>>` — The matching rows, readonly
+- `fn` **find**`(self: Self, key: impl Trait, db: &E) -> Result<Readonly<L::Output>>` — The row with this key, readonly, or `Error::NotFound`
+- `fn` **first**`(self: Self, db: &E) -> Result<Option<Readonly<L::Output>>>` — The first row, readonly; primary-key order when the query has none
+- `fn` **last**`(self: Self, db: &E) -> Result<Option<Readonly<L::Output>>>` — The last row, readonly
+- `fn` **one**`(self: Self, db: &E) -> Result<Readonly<L::Output>>` — Exactly one row, readonly
 - `fn` **readonly_value**`(self: &Self) -> Option<bool>` — Rails `readonly_value`: `Some(true)`
-- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String> where L: LoadSet<M>` — The statement the query sends; a readonly query sends the plain `SELECT`
+- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The statement the query sends; a readonly query sends the plain `SELECT`
 - `fn` **writable**`(self: Self) -> Query<M, S, L>` — Rails `readonly(false)`: the rows are plain again
 
 ### `RowStream<M>`
@@ -5196,78 +5298,84 @@ since they restate the trait's own API.
 
 ### `Scoped`
 
-- `fn` **apply**`(self: &Self, query: Query<M, S2, L2>) -> Query<M, S2, L2> where L2: LoadJoin<L, Out = L2> + Clone, S: Clone` — An association read made inside the block: the scope is merged into it only when it applies to all queries
+- `fn` **apply**`(self: &Self, query: Query<M, S2, L2>) -> Query<M, S2, L2>` — An association read made inside the block: the scope is merged into it only when it applies to all…
 
 ### `Scoped<M, S, L>`
 
 - `fn` **all**`(self: &Self) -> Query<M, S, L>` — The relation inside the block (Rails `Model.all`): start any finder from it
-- `fn` **apply**`(self: &Self, query: Query<M, S2, L2>) -> Query<M, S2, L2> where L2: LoadJoin<L, Out = L2> + Clone, S: Clone` — An association read made inside the block: the scope is merged into it only when it applies to all queries
-- `fn` **delete**`(self: &Self, record: &M, db: &E) -> Result<()> where M: Keyed, L: Sync` — Rails `record.delete` inside the block: one `DELETE`, with the scope in it when it applies to all queries
-- `fn` **reload**`(self: &Self, record: &M, db: &E) -> Result<M> where M: Keyed, L: Sync` — Rails `record.reload` inside the block: the scope is part of the read only when it applies to all queries
-- `fn` **scoping**`(self: &Self, inner: Query<M, S2, L2>) -> Scoped<M, S, L::Out> where L: LoadJoin<L2>` — A nested `inner.scoping`: `inner` merged over this scope, so conditions add up and a
-- `fn` **scoping_with**`(self: &Self, inner: Query<M, S2, L2>, all_queries: bool) -> Result<Scoped<M, S, L::Out>> where L: LoadJoin<L2>` — A nested `inner.scoping(all_queries: ..)`. Inside a scope that applies to all queries the nested one must too
-- `fn` **unscoped**`(self: &Self) -> Query<M>` — The model without any scope (Rails `Model.unscoped`): what a finder sees inside
+- `fn` **apply**`(self: &Self, query: Query<M, S2, L2>) -> Query<M, S2, L2>` — An association read made inside the block: the scope is merged into it only when it applies to all…
+- `fn` **delete**`(self: &Self, record: &M, db: &E) -> Result<()>` — Rails `record.delete` inside the block: one `DELETE`, with the scope in it when it applies to all…
+- `fn` **reload**`(self: &Self, record: &M, db: &E) -> Result<M>` — Rails `record.reload` inside the block: the scope is part of the read only when it applies to all…
+- `fn` **scoping**`(self: &Self, inner: Query<M, S2, L2>) -> Scoped<M, S, L::Out>` — A nested `inner.scoping`: `inner` merged over this scope, so conditions add up and a `limit`…
+- `fn` **scoping_with**`(self: &Self, inner: Query<M, S2, L2>, all_queries: bool) -> Result<Scoped<M, S, L::Out>>` — A nested `inner.scoping(all_queries: ..)`
+- `fn` **unscoped**`(self: &Self) -> Query<M>` — The model without any scope (Rails `Model.unscoped`): what a finder sees inside…
 
 ### `Select`
 
-- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one
-- `fn` **explain**`(self: Self, db: &E) -> Result<String>` — The database's plan for this select (Rails `relation.select(:id).explain`), as
+- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one statement…
+- `fn` **explain**`(self: Self, db: &E) -> Result<String>` — The database's plan for this select (Rails `relation.select(:id).explain`), as [`Query::explain`]…
 - `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL this select sends, for logs and tests
-- `fn` **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self` — A common table named by SQL text with no column list, defined here and read by the text
+- `fn` **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self` — A common table named by SQL text with no column list, defined here and read by the text of the…
 
 ### `Select<M, T>`
 
-- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one
-- `fn` **cache_key_with**`(self: &Self, _column: C, db: &E) -> Result<String> where C: Column<Model = M>, C::Type: CacheStamp, E: Executor` — [`cache_key`](Self::cache_key) over another timestamp column of the model
-- `fn` **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key_with_version`: the key with its size and timestamp, whatever
-- `fn` **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>` — Rails `relation.cache_version`: `"<size>-<timestamp>"` with
+- `fn` **cache_key**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key`: `"<name>/query-<md5 of the SQL>-<size>-<timestamp>"`, one statement…
+- `fn` **cache_key_with**`(self: &Self, _column: C, db: &E) -> Result<String>` — [`cache_key`](Self::cache_key) over another timestamp column of the model (Rails…
+- `fn` **cache_key_with_version**`(self: &Self, db: &E) -> Result<String>` — Rails `relation.cache_key_with_version`: the key with its size and timestamp, whatever the…
+- `fn` **cache_version**`(self: &Self, db: &E) -> Result<Option<String>>` — Rails `relation.cache_version`: `"<size>-<timestamp>"` with…
 
 ### `Select<S, T>`
 
-- `fn` **all**`(self: Self, db: &E) -> Result<Vec<T>>` — The rows
-- `fn` **annotate**`(self: Self, note: &str) -> Self` — Add a comment to the statement (see [`Query::annotate`])
-- `fn` **count**`(self: Self, db: &E) -> Result<i64>` — The number of rows this select returns
-- `fn` **count_values**`(self: Self, db: &E) -> Result<i64>` — How many of the rows this select returns have a value in its first column
-- `fn` **distinct**`(self: Self) -> Self` — `SELECT DISTINCT`
-- `fn` **eager_load**`(self: Self, spec: E) -> Select<S::Plus, T> where E: EagerSpec, E::Rel::Source: Within<S, I>, S: Scope` — `LEFT JOIN` the target of a relation under a projection (Rails
-- `fn` **exactly_one**`(self: Self, db: &E) -> Result<bool>` — Whether this select returns exactly one row (Rails `select(..).one?`): counts at most
-- `fn` **except**`(self: Self, other: Select<S2, T2>) -> Self` — `EXCEPT`
-- `fn` **exists**`(self: Self, db: &E) -> Result<bool>` — Whether this select returns a row (Rails `select(..).group(..).exists?`): the
-- `fn` **explain**`(self: Self, db: &E) -> Result<String>` — The database's plan for this select (Rails `relation.select(:id).explain`), as
-- `fn` **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>` — [`explain`](Self::explain) with options (`explain(:analyze)`), as
-- `fn` **filter**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — Keep the rows matching a condition
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<T>>` — The first row
-- `fn` **first_async**`(self: Self, db: &E) -> Result<Loading<Option<T>>> where Self: Send` — Start reading the first selected row in the background (Rails `async_pick`)
-- `fn` **intersect**`(self: Self, other: Select<S2, T2>) -> Self` — `INTERSECT`
-- `fn` **is_empty**`(self: Self, db: &E) -> Result<bool>` — Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`
-- `fn` **limit**`(self: Self, n: u64) -> Self` — At most `n` rows
-- `fn` **load_async**`(self: Self, db: &E) -> Result<Loading<Vec<T>>> where Self: Send` — Start reading the selected values in the background (Rails `async_pluck`)
-- `fn` **many**`(self: Self, db: &E) -> Result<bool>` — Whether this select returns more than one row (Rails `select(..).many?`): counts at
-- `fn` **merge_select**`(self: Self, other: Select<S2, T2>) -> Select<S, (T, T2)>` — Merge another projection into this one (Rails `posts.merge(comments.select(:body))`,
-- `fn` **offset**`(self: Self, n: u64) -> Self` — Skip `n` rows
-- `fn` **one**`(self: Self, db: &E) -> Result<T>` — Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more
-- `fn` **order_by**`(self: Self, order: O) -> Self where O: IntoOrder<S, I>` — Add ordering terms
-- `fn` **reselect**`(self: Self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>` — Replace the select list (Rails `reselect`): `select((a, b)).reselect(a)` reads `a` only
-- `fn` **reverse_order**`(self: Self) -> Self` — Reverse every ordering term. With no order, rendering returns
-- `fn` **scalar**`(self: Self) -> Expr<(), Self::Type, Nullable> where Self: OneValue` — This select as one value, `(SELECT …)`: a scalar subquery, usable wherever
-- `fn` **select_values**`(self: &Self) -> Vec<String>` — The select list as Rails' `select_values` reads it: a column by its name, an alias by
-- `fn` **size**`(self: Self, db: &E) -> Result<usize>` — How many rows this select returns (Rails `select(..).size` on an unloaded relation,
-- `fn` **to_cte**`(self: &Self, name: &str) -> Result<Cte>` — This select as a common table named `name` (Arel `TableAlias#to_cte`)
-- `fn` **to_dot**`(self: &Self) -> String` — The Graphviz text of this select's node tree (Rails `Arel::Visitors::Dot`)
-- `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The SQL this select sends, for logs and tests
-- `fn` **to_sql_inline**`(self: &Self, dialect: Dialect) -> Result<String>` — Rails `to_sql`: the SQL with every value written in place as a literal
-- `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — [`to_sql`](Self::to_sql) with the values bound to its placeholders, in
-- `fn` **union**`(self: Self, other: Select<S2, T2>) -> Self` — `UNION` with another select of the same row type. Each side keeps its own
-- `fn` **union_all**`(self: Self, other: Select<S2, T2>) -> Self` — `UNION ALL`
-- `fn` **with**`(self: Self, _relation: R) -> Self where R: Relation, R::Source: Within<S, I>` — Preload a relation under a projection (Rails `Post.select("UPPER(title) AS title")
-- `fn` **with_related**`(self: Self, _relation: R, key: impl Trait, db: &E) -> Result<Vec<(T, Option<R::Target>)>> where R: Relation, R::Target: Keyed + Clone, K: Into<R::Target::Key>, E: Executor` — Each row with the record its `belongs_to` key names (Rails `select(..).group(..).includes(:author)`: the relation is
-- `fn` **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self` — A common table named by SQL text with no column list, defined here and read by the text
-- `fn` **with_text_cte_recursive**`(self: Self, name: &str, select: Select<S2, T2>) -> Self` — [`with_text_cte`](Self::with_text_cte) as `WITH RECURSIVE` (Rails `manager.with(:recursive, ..)`)
-- `fn` **with_text_cte_sql**`(self: Self, name: &str, sql: &str) -> Self` — [`with_text_cte`](Self::with_text_cte) whose body is SQL text written as is
+
+#### `impl`
+
+- **all**`(self: Self, db: &E) -> Result<Vec<T>>`
+- **annotate**`(self: Self, note: &str) -> Self`
+- **count**`(self: Self, db: &E) -> Result<i64>`
+- **count_values**`(self: Self, db: &E) -> Result<i64>`
+- **distinct**`(self: Self) -> Self`
+- **eager_load**`(self: Self, spec: E) -> Select<S::Plus, T>`
+- **exactly_one**`(self: Self, db: &E) -> Result<bool>`
+- **except**`(self: Self, other: Select<S2, T2>) -> Self`
+- **exists**`(self: Self, db: &E) -> Result<bool>`
+- **explain**`(self: Self, db: &E) -> Result<String>`
+- **explain_with**`(self: Self, db: &E, options: &ExplainOptions) -> Result<String>`
+- **filter**`(self: Self, condition: C) -> Self`
+- **first**`(self: Self, db: &E) -> Result<Option<T>>`
+- **intersect**`(self: Self, other: Select<S2, T2>) -> Self`
+- **is_empty**`(self: Self, db: &E) -> Result<bool>`
+- **limit**`(self: Self, n: u64) -> Self`
+- **many**`(self: Self, db: &E) -> Result<bool>`
+- **merge_select**`(self: Self, other: Select<S2, T2>) -> Select<S, (T, T2)>`
+- **offset**`(self: Self, n: u64) -> Self`
+- **one**`(self: Self, db: &E) -> Result<T>`
+- **order_by**`(self: Self, order: O) -> Self`
+- **reselect**`(self: Self, projection: P) -> Select<S, P::Output>`
+- **reverse_order**`(self: Self) -> Self`
+- **scalar**`(self: Self) -> Expr<(), Self::Type, Nullable>`
+- **select_values**`(self: &Self) -> Vec<String>`
+- **size**`(self: Self, db: &E) -> Result<usize>`
+- **to_cte**`(self: &Self, name: &str) -> Result<Cte>`
+- **to_dot**`(self: &Self) -> String`
+- **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
+- **to_sql_inline**`(self: &Self, dialect: Dialect) -> Result<String>`
+- **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>`
+- **union**`(self: Self, other: Select<S2, T2>) -> Self`
+- **union_all**`(self: Self, other: Select<S2, T2>) -> Self`
+- **with**`(self: Self, _relation: R) -> Self`
+- **with_related**`(self: Self, _relation: R, key: impl Trait, db: &E) -> Result<Vec<(T, Option<R::Target>)>>`
+- **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self`
+- **with_text_cte_recursive**`(self: Self, name: &str, select: Select<S2, T2>) -> Self`
+- **with_text_cte_sql**`(self: Self, name: &str, sql: &str) -> Self`
+
+#### `impl where S: Send, T: Send`
+
+- **first_async**`(self: Self, db: &E) -> Result<Loading<Option<T>>>`
+- **load_async**`(self: Self, db: &E) -> Result<Loading<Vec<T>>>`
 
 ### `TableAlias`
 
-- `fn` **col**`(column: C) -> Expr<Self, C::Type, C::Null> where C: Column<Model = Self::Model>` — A column of the model, read from the aliased table:
+- `fn` **col**`(column: C) -> Expr<Self, C::Type, C::Null>` — A column of the model, read from the aliased table: `Manager::col(Employee::name)` is…
 
 ### `TableName`
 
@@ -5276,10 +5384,10 @@ since they restate the trait's own API.
 ## `query::collectors`
 
 - `struct` **BindCollector**` { binds: Vec<V>, retryable: bool }` — Rails `Collectors::Bind`: the values bound to the placeholders, in order
-- `struct` **Composite**` { left: A, right: B }` — Rails `Collectors::Composite`: two collectors fed by one compilation. Setting `retryable`
+- `struct` **Composite**` { left: A, right: B }` — Rails `Collectors::Composite`: two collectors fed by one compilation
 - `trait` **Retryable** — A collector that carries the `retryable` flag
 - `struct` **SqlString**` { sql: String, retryable: bool }` — Rails `Collectors::SQLString`: the statement text
-- `fn` **substitute_binds**`(sql: &str, binds: &[V], quote: impl Trait) -> String` — Rails `Collectors::SubstituteBinds`: the statement text with each placeholder (`?` or `$n`,
+- `fn` **substitute_binds**`(sql: &str, binds: &[V], quote: impl Trait) -> String` — Rails `Collectors::SubstituteBinds`: the statement text with each placeholder (`?` or `$n`, outside…
 
 ### `Composite<A, B>`
 
@@ -5291,15 +5399,15 @@ since they restate the trait's own API.
 - `fn` **set_retryable**`(self: &mut Self, retryable: bool)` — Set the flag
 ## `query_assertions`
 
-- `struct` **Captured**` { queries: Vec<String>, all: Vec<String> }` — The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers (Rails'
+- `struct` **Captured**` { queries: Vec<String>, all: Vec<String> }` — The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers…
 - `trait` **QueryMatch** — What matches a statement's SQL (Rails' `match === sql`): a `&str` is a substring, a closure any test
-- `fn` **assert_any_queries**`(db: &Db, fut: impl Trait) -> T` — Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one statement
+- `fn` **assert_any_queries**`(db: &Db, fut: impl Trait) -> T` — Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one…
 - `fn` **assert_no_queries**`(db: &Db, fut: impl Trait) -> T` — Rails `assert_no_queries { .. }`
 - `fn` **assert_no_queries_match**`(db: &Db, matcher: impl Trait, fut: impl Trait) -> T` — Rails `assert_no_queries_match(pattern) { .. }`
 - `fn` **assert_queries_count**`(db: &Db, count: usize, fut: impl Trait) -> T` — Rails `assert_queries_count(n) { .. }`: panics unless the block sent exactly `n` statements
-- `fn` **assert_queries_match**`(db: &Db, matcher: impl Trait, count: Option<usize>, fut: impl Trait) -> T` — Rails `assert_queries_match(pattern, count: ..) { .. }`: panics unless `count` statements (at least one when
+- `fn` **assert_queries_match**`(db: &Db, matcher: impl Trait, count: Option<usize>, fut: impl Trait) -> T` — Rails `assert_queries_match(pattern, count: ..) { .. }`: panics unless `count` statements (at least…
 - `fn` **capture_queries**`(db: &Db, fut: impl Trait) -> (T, Captured)` — Run `fut` and return its output with the statements it sent
-- `fn` **check_queries_count**`(db: &Db, count: Option<usize>, include_schema: bool, fut: impl Trait) -> (T, Result<(), String>)` — [`assert_queries_count`] as a value: `Err` holds Rails' message (`1 instead of 2 queries were executed.`)
+- `fn` **check_queries_count**`(db: &Db, count: Option<usize>, include_schema: bool, fut: impl Trait) -> (T, Result<(), String>)` — [`assert_queries_count`] as a value: `Err` holds Rails' message (…
 - `fn` **check_queries_match**`(db: &Db, matcher: impl Trait, count: Option<usize>, include_schema: bool, fut: impl Trait) -> (T, Result<(), String>)` — [`assert_queries_match`] as a value
 
 ### `QueryMatch`
@@ -5307,31 +5415,31 @@ since they restate the trait's own API.
 - `fn` **matches**`(self: &Self, sql: &str) -> bool` — Whether `sql` matches
 ## `query_logs`
 
-- `struct` **ConnectionId** — The identity of the pooled connection a dedicated [`Connection`](crate::exec::Connection) holds (Rails compares
+- `struct` **ConnectionId** — The identity of the pooled connection a dedicated [`Connection`](crate::exec::Connection) holds…
 - `struct` **CustomTag** — A custom tag: its name and where its value comes from
-- `struct` **QueryContext** — What a statement is running for: the controller and action of a request, or the job of a
+- `struct` **QueryContext** — What a statement is running for: the controller and action of a request, or the job of a background…
 - `struct` **QueryLogs** — The query-log configuration of one pool (Rails `ActiveRecord::QueryLogs` settings)
-- `enum` **Tag** — One tag. The built-in tags are a closed set; a custom tag has a typed [`TagName`] and one
+- `enum` **Tag** — One tag
 - `enum` **TagFormat** — How tags are written (Rails `tags_formatter`)
-- `struct` **TagName** — The name of a tag: a `const` declared once, so a tag and the context value it reads share
-- `enum` **TagValue** — A tag's value. Rails stringifies whatever a tag returns; the closed set a tag can return
-- `fn` **escape_comment**`(text: &str) -> String` — Rails `escape_sql_comment`: a leading `/*` (and `+`, one space) and a trailing `*/` are
+- `struct` **TagName** — The name of a tag: a `const` declared once, so a tag and the context value it reads share one typed…
+- `enum` **TagValue** — A tag's value
+- `fn` **escape_comment**`(text: &str) -> String` — Rails `escape_sql_comment`: a leading `/*` (and `+`, one space) and a trailing `*/` are removed…
 
 ### `QueryContext`
 
-- `fn` **connection**`(self: &Self) -> Option<ConnectionId>` — The connection the statement runs on (Rails `context[:connection]`): the one the context names, else the
+- `fn` **connection**`(self: &Self) -> Option<ConnectionId>` — The connection the statement runs on (Rails `context[:connection]`): the one the context names…
 - `fn` **get**`(self: &Self, name: TagName) -> Option<&TagValue>` — The value set under `name`
 - `fn` **job**`(job: impl Trait) -> Self` — A background job
 - `fn` **new**`() -> Self` — An empty context
 - `fn` **request**`(controller: impl Trait, action: impl Trait) -> Self` — A request: the controller and the action
 - `fn` **with**`(self: Self, name: TagName, value: impl Trait) -> Self` — Set the value a [`Tag::context`] named `name` reads
-- `fn` **with_connection**`(self: Self, connection: ConnectionId) -> Self` — Rails `ExecutionContext[:connection] = connection`: name the connection tags see. A context that names none
+- `fn` **with_connection**`(self: Self, connection: ConnectionId) -> Self` — Rails `ExecutionContext[:connection] = connection`: name the connection tags see
 
 ### `QueryLogs`
 
 - `fn` **application**`(self: Self, name: impl Trait) -> Self` — The name [`Tag::Application`] writes
 - `fn` **cache**`(self: Self, cache: bool) -> Self` — Rails `cache_query_log_tags`: build the comment once per context handle
-- `fn` **comment**`(self: &Self, ctx: &QueryContext) -> Option<String>` — The comment for `ctx`, `None` when no tag has a value: tags sorted by name, a `None`
+- `fn` **comment**`(self: &Self, ctx: &QueryContext) -> Option<String>` — The comment for `ctx`, `None` when no tag has a value: tags sorted by name, a `None` value dropped…
 - `fn` **default**`() -> Self` — Rails' default: the `application` tag, legacy format, comment after the statement
 - `fn` **format**`(self: Self, format: TagFormat) -> Self` — Rails `tags_formatter`
 - `fn` **new**`() -> Self` — No tags yet (add them with [`tag`](Self::tag)); the default is [`QueryLogs::default`]
@@ -5368,7 +5476,7 @@ since they restate the trait's own API.
 ## `rails_time`
 
 - `trait` **RailsTime** — A time a helper can write: `NaiveDateTime` (taken as UTC) or `DateTime<Utc>`
-- `struct` **Zone** — A time zone for time-zone-aware attributes: Rails' `Time.zone` as a value, since a
+- `struct` **Zone** — A time zone for time-zone-aware attributes: Rails' `Time.zone` as a value, since a loco-orm call…
 - `struct` **ZoneError** — A time zone name or time that Rails' `Time.zone` would refuse (`ArgumentError`)
 - `fn` **serialize**`(t: &T, s: S) -> Result<S::Ok, S::Error>` — `serialize_with` for a `NaiveDateTime` or `Timestamp` field
 - `fn` **serialize_opt**`(t: &Option<T>, s: S) -> Result<S::Ok, S::Error>` — `serialize_with` for an `Option` of either: `None` is `null`
@@ -5379,43 +5487,43 @@ since they restate the trait's own API.
 
 ### `Zone`
 
-- `fn` **at**`(self: &Self, wall: NaiveDateTime) -> DateTime<Utc>` — `Time.zone.local(..)` / `Time.zone.parse` of a wall-clock time: the instant that reads
+- `fn` **at**`(self: &Self, wall: NaiveDateTime) -> DateTime<Utc>` — `Time.zone.local(..)` / `Time.zone.parse` of a wall-clock time: the instant that reads `wall` in…
 - `fn` **local**`(self: &Self, stored: DateTime<Utc>) -> DateTime<Tz>` — A stored instant as the zone shows it (`TimeWithZone`): same instant, this zone's offset
 - `fn` **name**`(self: &Self) -> &str` — The zone's name
 - `fn` **named**`(name: &str) -> Result<Self, ZoneError>` — A zone by IANA name (`"America/Los_Angeles"`, which `Time.zone = ..` also accepts)
-- `fn` **now**`(self: &Self) -> DateTime<Tz>` — `Time.zone.now`, from the system clock; use `db.now()` and [`Zone::local`] to follow a
-- `fn` **parse**`(self: &Self, text: &str) -> Result<DateTime<Utc>, ZoneError>` — `Time.zone.parse(string)`: `YYYY-MM-DD HH:MM[:SS[.f]]` (or with a `T`) is read in the
+- `fn` **now**`(self: &Self) -> DateTime<Tz>` — `Time.zone.now`, from the system clock; use `db.now()` and [`Zone::local`] to follow a test clock
+- `fn` **parse**`(self: &Self, text: &str) -> Result<DateTime<Utc>, ZoneError>` — `Time.zone.parse(string)`: `YYYY-MM-DD HH:MM[:SS[.f]]` (or with a `T`) is read in the zone; a…
 - `fn` **utc**`() -> Self` — UTC (Rails' default `Time.zone`)
 ## `raw`
 
 - `enum` **Cast** — One value of a [`ResultSet`] row
-- `enum` **CastType** — What a result column's raw text is read as by [`ResultSet::cast_values`]
-- `struct` **ExecQuery** — `connection.exec_query(text)`: a statement of any kind, answered as a [`ResultSet`]. A read
-- `struct` **Fragments** — A run of SQL fragments joined by spaces (Arel's `Nodes::Fragments`, what `Arel.sql("a") + Arel.sql("b")` builds):
+- `enum` **CastType** — What a result column's raw text is read as by [`ResultSet::cast_values`] (Rails `Type::Integer`…
+- `struct` **ExecQuery** — `connection.exec_query(text)`: a statement of any kind, answered as a [`ResultSet`]
+- `struct` **Fragments** — A run of SQL fragments joined by spaces (Arel's `Nodes::Fragments`, what…
 - `enum` **InsertValue** — One value of a row of [`insert_values`]: a bound value or SQL text written as is
 - `struct` **ListItem** — One item of [`RawCond::bind_items`]: a value, or a raw condition with its own binds
-- `struct` **RawCompound** — Rails `Arel::Nodes::Union` / `UnionAll` over SQL texts: `( left UNION right UNION topright )`. A union of unions of
+- `struct` **RawCompound** — Rails `Arel::Nodes::Union` / `UnionAll` over SQL texts: `( left UNION right UNION topright )`
 - `struct` **RawCond** — A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`]
 - `struct` **RawDelete** — `DELETE FROM t [WHERE ..]` written from SQL text (Rails `DeleteManager`); built by [`delete_from`]
 - `struct` **RawExecute** — A raw statement that returns no rows; built by [`execute`]
-- `struct` **RawInsert** — An `INSERT` that answers with the new row's id (`exec_insert` / `insert` / `create`);
-- `struct` **RawInsertValues** — `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
+- `struct` **RawInsert** — An `INSERT` that answers with the new row's id (`exec_insert` / `insert` / `create`); built by…
+- `struct` **RawInsertValues** — `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped (Rails…
 - `struct` **RawQuery** — A raw statement that returns rows of `T`; built by [`query`]
-- `struct` **RawSelect** — A `SELECT` written from parts of SQL text with no model behind it (Rails `SelectManager` with a
-- `struct` **RawUpdate** — `UPDATE t SET <text>` where the assignment is SQL text written as is (Rails
+- `struct` **RawSelect** — A `SELECT` written from parts of SQL text with no model behind it (Rails `SelectManager` with a…
+- `struct` **RawUpdate** — `UPDATE t SET <text>` where the assignment is SQL text written as is (Rails…
 - `struct` **ResultRow** — One row of a [`ResultSet`] as Rails' row hash: column name to value, in column order
-- `struct` **ResultSet** — The rows of a statement with their column names and cast types
-- `struct` **WithValues**` { model: M, values: V }` — A model followed by extra columns (Rails' virtual attributes, D198): `SELECT firms.*,
+- `struct` **ResultSet** — The rows of a statement with their column names and cast types (`ActiveRecord::Result`): built by…
+- `struct` **WithValues**` { model: M, values: V }` — A model followed by extra columns (Rails' virtual attributes, D198)…
 - `fn` **compound**`(text: &str) -> RawCompound` — A statement written as text, to be joined with `union` / `union_all`
 - `fn` **condition**`(text: &str) -> RawCond` — Start a raw condition: `Post::filter(raw::condition("views > ?").bind(10_i64))`
 - `fn` **delete_from**`(table: &str) -> RawDelete` — Start a raw `DELETE` from `table`
 - `fn` **exec_query**`(text: &str) -> ExecQuery` — Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run(db)`
 - `fn` **execute**`(text: &str) -> RawExecute` — Start a raw statement that returns no rows: `raw::execute(text).bind(v).run(db)`
-- `fn` **extract_table_ref_from_insert_sql**`(sql: &str) -> Option<String>` — Rails `extract_table_ref_from_insert_sql`: the table an `INSERT INTO <table> ..` writes to, a quoted name
-- `fn` **insert**`(text: &str) -> RawInsert` — Start a raw `INSERT`:
-- `fn` **insert_values**`(table: &str) -> RawInsertValues` — Start a raw `INSERT .. VALUES` into `table`:
-- `fn` **portable_sql**`(text: &str, dialect: Dialect) -> String` — The text of a portable raw statement for `dialect`: SQLite keeps it as written; PostgreSQL
-- `fn` **query**`(text: &str) -> RawQuery<T>` — Start a raw statement whose rows are read, by position, into `T`: a model or a
+- `fn` **extract_table_ref_from_insert_sql**`(sql: &str) -> Option<String>` — Rails `extract_table_ref_from_insert_sql`: the table an `INSERT INTO <table> ..` writes to, a…
+- `fn` **insert**`(text: &str) -> RawInsert` — Start a raw `INSERT`…
+- `fn` **insert_values**`(table: &str) -> RawInsertValues` — Start a raw `INSERT .. VALUES` into `table`…
+- `fn` **portable_sql**`(text: &str, dialect: Dialect) -> String` — The text of a portable raw statement for `dialect`: SQLite keeps it as written; PostgreSQL numbers…
+- `fn` **query**`(text: &str) -> RawQuery<T>` — Start a raw statement whose rows are read, by position, into `T`: a model or a tuple of column…
 - `fn` **select_all**`(text: &str) -> SelectAll` — `connection.select_all(text)`: run `text` and keep every row with its column names
 - `fn` **select_text**`() -> RawSelect` — Start a raw `SELECT`: `raw::select_text().join_sql("'foo'")` is `SELECT FROM 'foo'`
 - `fn` **update**`(table: &str) -> RawUpdate` — Start a raw `UPDATE` of `table`: `raw::update("users").set_sql("name = 'x'")`
@@ -5440,7 +5548,7 @@ since they restate the trait's own API.
 ### `ExecQuery`
 
 - `fn` **bind**`(self: Self, value: V) -> Self` — Bind the next placeholder
-- `fn` **run**`(self: Self, db: &E) -> Result<ResultSet>` — Run it. Like Rails, the query cache treats `exec_query` as a write and forgets what it
+- `fn` **run**`(self: Self, db: &E) -> Result<ResultSet>` — Run it
 
 ### `Fragments`
 
@@ -5452,7 +5560,7 @@ since they restate the trait's own API.
 
 - `variant` **Bound** — A bound value (`?` / `$n`)
 - `variant` **Literal** — SQL text, never escaped (`Arel.sql("DEFAULT")`, `Arel.sql("*")`)
-- `fn` **abstract_bool**`(value: bool) -> Self` — A boolean written as Rails' abstract `Quoting` writes it, in place: `'t'` or `'f'` (`quoted_true` / `quoted_false`)
+- `fn` **abstract_bool**`(value: bool) -> Self` — A boolean written as Rails' abstract `Quoting` writes it, in place: `'t'` or `'f'` (`quoted_true` /…
 - `fn` **bound**`(value: V) -> Self` — A bound value
 - `fn` **literal**`(sql: impl Trait) -> Self` — SQL text written as is: `InsertValue::literal("DEFAULT")`
 
@@ -5465,20 +5573,20 @@ since they restate the trait's own API.
 ### `RawCond`
 
 - `fn` **bind**`(self: Self, value: T) -> Self` — Bind the next `?`
-- `fn` **bind_items**`(self: Self, items: impl Trait) -> Self` — Bind the next `?` to a list whose items are values or raw conditions with binds of their
-- `fn` **bind_list**`(self: Self, values: impl Trait) -> Self` — Bind the next `?` to a list: it becomes `?, ?, ?` (Rails `where("id IN (?)", [1, 2, 3])`,
-- `fn` **bind_named**`(self: Self, name: &str, value: T) -> Self` — Bind the marker `:name` (Rails `where("qty > :min", min: 1)`); a `::` cast is left alone and
+- `fn` **bind_items**`(self: Self, items: impl Trait) -> Self` — Bind the next `?` to a list whose items are values or raw conditions with binds of their own (Rails…
+- `fn` **bind_list**`(self: Self, values: impl Trait) -> Self` — Bind the next `?` to a list: it becomes `?, ?, ?` (Rails `where("id IN (?)", [1, 2, 3])`, written…
+- `fn` **bind_named**`(self: Self, name: &str, value: T) -> Self` — Bind the marker `:name` (Rails `where("qty > :min", min: 1)`); a `::` cast is left alone and a name…
 - `fn` **bind_named_list**`(self: Self, name: &str, values: impl Trait) -> Self` — Bind the marker `:name` to a list (`:ids` in `id IN (:ids)`); an empty list is `NULL`
 - `fn` **bind_named_null**`(self: Self, name: &str) -> Self` — Bind the marker `:name` to NULL
 - `fn` **bind_named_sql**`(self: Self, name: &str, sql: impl Trait) -> Self` — [`bind_sql`](Self::bind_sql) for the marker `:name`
 - `fn` **bind_null**`(self: Self) -> Self` — Bind the next `?` to NULL (Rails `where("a = ?", nil)`, written `NULL`)
-- `fn` **bind_sql**`(self: Self, sql: impl Trait) -> Self` — Fill the next `?` with SQL written as it is, not quoted: Rails passing a relation
-- `fn` **bound**`(self: Self, dialect: Dialect) -> Result<String>` — Rails `replace_bind_variables` / `replace_named_bind_variables`, what a condition with
+- `fn` **bind_sql**`(self: Self, sql: impl Trait) -> Self` — Fill the next `?` with SQL written as it is, not quoted: Rails passing a relation…
+- `fn` **bound**`(self: Self, dialect: Dialect) -> Result<String>` — Rails `replace_bind_variables` / `replace_named_bind_variables`, what a condition with values goes…
 - `fn` **cond**`(self: Self) -> Cond<S>` — The condition as a [`Cond`](crate::expr::Cond) of scope `S`, to combine with `&` / `|`
-- `fn` **expr**`(self: Self) -> Expr<(), T, Nullable>` — The text with its values as a select-list or `ORDER BY` expression of Rust type `T` (Rails
-- `fn` **literal**`(self: Self) -> Result<Self>` — Rails `Arel::Nodes::BoundSqlLiteral.new(text, positional, named)`: the checks that node makes when it is built,
-- `fn` **retryable**`(self: Self) -> Self` — Rails `Arel.sql(text, retryable: true)`: a read with this condition may be retried after a connection error (a raw
-- `fn` **sanitized**`(self: Self, dialect: Dialect) -> Result<String>` — Rails `sanitize_sql_array`: the text with every value written in place as a literal, in
+- `fn` **expr**`(self: Self) -> Expr<(), T, Nullable>` — The text with its values as a select-list or `ORDER BY` expression of Rust type `T` (Rails…
+- `fn` **literal**`(self: Self) -> Result<Self>` — Rails `Arel::Nodes::BoundSqlLiteral.new(text, positional, named)`: the checks that node makes when…
+- `fn` **retryable**`(self: Self) -> Self` — Rails `Arel.sql(text, retryable: true)`: a read with this condition may be retried after a…
+- `fn` **sanitized**`(self: Self, dialect: Dialect) -> Result<String>` — Rails `sanitize_sql_array`: the text with every value written in place as a literal, in the…
 - `fn` **text**`(self: &Self) -> &str` — The SQL text as written
 
 ### `RawDelete`
@@ -5490,28 +5598,28 @@ since they restate the trait's own API.
 
 - `fn` **bind**`(self: Self, value: T) -> Self` — Bind the next placeholder
 - `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `T` to the next placeholder
-- `fn` **named**`(self: Self, name: &str) -> Self` — Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
-- `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect; they are numbered `$1..` for
-- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run the statement and return the number of affected rows. A statement that
+- `fn` **named**`(self: Self, name: &str) -> Self` — Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement…
+- `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect; they are numbered `$1..` for PostgreSQL when…
+- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run the statement and return the number of affected rows
 
 ### `RawInsert`
 
 - `fn` **bind**`(self: Self, value: V) -> Self` — Bind the next placeholder
-- `fn` **id_value**`(self: Self, id: i64) -> Self` — The id the caller already chose (`insert(sql, id_value)`): the insert runs and this is what
-- `fn` **id_value_of**`(self: Self, id: V) -> Self` — The id the caller already chose, of any type (`insert(sql, nil, nil, "vuvuzela")`): the insert runs and
-- `fn` **named**`(self: Self, name: &str) -> Self` — Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement
-- `fn` **read_back**`(self: Self, table: &str, pk: &str) -> Self` — The adapter with `insert_returning: false`: the id is read after the insert from the
+- `fn` **id_value**`(self: Self, id: i64) -> Self` — The id the caller already chose (`insert(sql, id_value)`): the insert runs and this is what comes…
+- `fn` **id_value_of**`(self: Self, id: V) -> Self` — The id the caller already chose, of any type (`insert(sql, nil, nil, "vuvuzela")`): the insert runs…
+- `fn` **named**`(self: Self, name: &str) -> Self` — Log the statement under `name` (Rails' `name` argument: `select_rows(sql, "foo")`): a statement…
+- `fn` **read_back**`(self: Self, table: &str, pk: &str) -> Self` — The adapter with `insert_returning: false`: the id is read after the insert from the connection's…
 - `fn` **returning**`(self: Self, pk: &str) -> Self` — Ask the database for column `pk` of the new row (`RETURNING "pk"`, the adapter's default)
-- `fn` **returning_primary_key**`(self: Self) -> Self` — `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema,
+- `fn` **returning_primary_key**`(self: Self) -> Self` — `insert(sql, name)` with no key given: read the table's primary key first (Rails asks the schema…
 - `fn` **run**`(self: Self, db: &E) -> Result<Option<i64>>` — Run it and answer the new id
-- `fn` **run_value**`(self: Self, db: &E) -> Result<Option<Cast>>` — [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of) chose, whatever
+- `fn` **run_value**`(self: Self, db: &E) -> Result<Option<Cast>>` — [`run`](Self::run), answering the id as a [`Cast`]: the one [`id_value_of`](Self::id_value_of)…
 
 ### `RawInsertValues`
 
 - `fn` **columns**`(self: Self, names: impl Trait) -> Self` — The columns every row names (none: `INSERT INTO t VALUES (..)`)
 - `fn` **row**`(self: Self, values: impl Trait) -> Self` — Append a row
 - `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run it and answer the number of rows inserted
-- `fn` **select_sql**`(self: Self, text: &str) -> Self` — Take the rows from a `SELECT` written as SQL text, in place of `VALUES` (Arel `InsertManager#select`):
+- `fn` **select_sql**`(self: Self, text: &str) -> Self` — Take the rows from a `SELECT` written as SQL text, in place of `VALUES` (Arel…
 - `fn` **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>` — The statement and the values bound to its placeholders, without running it
 
 ### `RawQuery<T>`
@@ -5519,7 +5627,7 @@ since they restate the trait's own API.
 - `fn` **all**`(self: Self, db: &E) -> Result<Vec<T>>` — Every row the statement returns
 - `fn` **bind**`(self: Self, value: V) -> Self` — Bind the next placeholder
 - `fn` **bind_null**`(self: Self) -> Self` — Bind NULL of the type of `V` to the next placeholder
-- `fn` **first**`(self: Self, db: &E) -> Result<Option<T>>` — The first row the statement returns. The text is sent as written: no `LIMIT`
+- `fn` **first**`(self: Self, db: &E) -> Result<Option<T>>` — The first row the statement returns
 - `fn` **one**`(self: Self, db: &E) -> Result<T>` — Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more
 - `fn` **portable**`(self: Self) -> Self` — Write the text with `?` placeholders on every dialect (see [`RawExecute::portable`])
 
@@ -5539,19 +5647,19 @@ since they restate the trait's own API.
 - `fn` **project**`(self: Self, text: &str) -> Self` — A projection written as is
 - `fn` **set_projections**`(self: Self, texts: impl Trait) -> Self` — Replace the projections (Arel `projections=`)
 - `fn` **to_sql**`(self: &Self) -> String` — The statement as SQLite writes it, without running it
-- `fn` **to_sql_for**`(self: &Self, dialect: Dialect) -> String` — The statement on `dialect`, without running it: an `OFFSET` with no `LIMIT` is `LIMIT -1 OFFSET n` on SQLite;
-- `fn` **try_to_sql_for**`(self: &Self, dialect: Dialect) -> Result<String>` — [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is PostgreSQL's
+- `fn` **to_sql_for**`(self: &Self, dialect: Dialect) -> String` — The statement on `dialect`, without running it: an `OFFSET` with no `LIMIT` is `LIMIT -1 OFFSET n`…
+- `fn` **try_to_sql_for**`(self: &Self, dialect: Dialect) -> Result<String>` — [`to_sql_for`](Self::to_sql_for), refusing what the dialect has no spelling for: `DISTINCT ON` is…
 - `fn` **where_sql**`(self: Self, text: &str) -> Self` — A condition written as SQL text, `AND`ed with the others (Arel `where`)
 
 ### `RawUpdate`
 
-- `fn` **key_sql**`(self: Self, text: &str) -> Self` — The key column the update selects its rows by (Rails `UpdateManager#key`): with an order or a
+- `fn` **key_sql**`(self: Self, text: &str) -> Self` — The key column the update selects its rows by (Rails `UpdateManager#key`): with an order or a limit…
 - `fn` **limit**`(self: Self, n: u64) -> Self` — `LIMIT n` (Rails `UpdateManager#take`)
 - `fn` **order_sql**`(self: Self, text: &str) -> Self` — An ordering written as SQL text (Rails `UpdateManager#order`); several are joined with `, `
 - `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Run it and answer the number of rows changed
 - `fn` **set_sql**`(self: Self, text: &str) -> Self` — An assignment written as is; several are joined with `, `
 - `fn` **to_sql**`(self: &Self) -> String` — The statement, without running it
-- `fn` **try_to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — [`to_sql`](Self::to_sql), refusing a statement with no table (Rails' `UpdateManager` that never had `table`
+- `fn` **try_to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — [`to_sql`](Self::to_sql), refusing a statement with no table (Rails' `UpdateManager` that never had…
 - `fn` **where_sql**`(self: Self, text: &str) -> Self` — A condition written as SQL text, `AND`ed with the others
 
 ### `ResultRow`
@@ -5564,93 +5672,96 @@ since they restate the trait's own API.
 
 ### `ResultSet`
 
-- `fn` **affected_rows**`(self: &Self) -> Option<usize>` — Rows the statement touched, when known
-- `fn` **cast_column**`(self: &Self) -> Option<Vec<Cast>>` — The cast values of a one-column result, flat (Rails returns a one-dimensional array for it);
-- `fn` **cast_values**`(self: &Self) -> Vec<Vec<Cast>>` — Every row with each value cast by its column's type
-- `fn` **cast_values_with**`(self: &Self, overrides: &[(&str, CastType)]) -> Vec<Vec<Cast>>` — [`cast_values`](Self::cast_values), with `overrides` (`(column, type)`) used instead of the
-- `fn` **column_indexes**`(self: &Self) -> Vec<(String, usize)>` — Column name to its position; when a name repeats, the last position (a Ruby hash)
-- `fn` **column_type**`(self: &Self, name: &str) -> Option<CastType>` — The cast type of column `name`: `Identity` for one with no type given
-- `fn` **column_types**`(self: &Self) -> Vec<(String, CastType)>` — Column name to the type it was given; a column without one is left out (Rails' `{}`)
-- `fn` **columns**`(self: &Self) -> &[String]` — The column names, in order
-- `fn` **declared_type**`(self: &Self, name: &str) -> Option<CastType>` — The type of the column the driver declared (Rails `result.column_types[name]`): `None` for an unknown column or one whose
-- `fn` **declared_type_at**`(self: &Self, at: usize) -> Option<CastType>` — [`declared_type`](Self::declared_type) by position (Rails `result.column_types[0]`)
-- `fn` **first**`(self: &Self) -> Option<ResultRow>` — The first row (`first`)
-- `fn` **first_n**`(self: &Self, n: usize) -> Vec<ResultRow>` — The first `n` rows (`first(n)`)
-- `fn` **includes_column**`(self: &Self, name: &str) -> bool` — `includes_column?`: is there a column named `name`
-- `fn` **is_empty**`(self: &Self) -> bool` — True when there are no rows
-- `fn` **iter**`(self: &Self) -> impl Trait` — Each row as a row hash (`each`); the iterator knows its length (a sized enumerator)
-- `fn` **last**`(self: &Self) -> Option<ResultRow>` — The last row (`last`)
-- `fn` **last_n**`(self: &Self, n: usize) -> Vec<ResultRow>` — The last `n` rows, in order (`last(n)`)
-- `fn` **len**`(self: &Self) -> usize` — Number of rows
-- `fn` **new**`(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self` — A result over `columns` and `rows`; `types[i]` casts column `i` (`None`, or a column past
-- `fn` **rows**`(self: &Self) -> &[Vec<Cast>]` — The rows as they came
-- `fn` **to_a**`(self: &Self) -> Vec<ResultRow>` — Every row as a row hash (`to_a`)
-- `fn` **with_affected_rows**`(self: Self, n: usize) -> Self` — Record the number of rows the statement touched (`Result.new(.., affected_rows: n)`)
+- **affected_rows**`(self: &Self) -> Option<usize>`
+- **cast_values**`(self: &Self) -> Vec<Vec<Cast>>`
+- **declared_type**`(self: &Self, name: &str) -> Option<CastType>`
+- **new**`(columns: Vec<String>, rows: Vec<Vec<Cast>>, types: Vec<Option<CastType>>) -> Self`
+
+#### `impl`
+
+- **cast_column**`(self: &Self) -> Option<Vec<Cast>>`
+- **cast_values_with**`(self: &Self, overrides: &[(&str, CastType)]) -> Vec<Vec<Cast>>`
+- **column_indexes**`(self: &Self) -> Vec<(String, usize)>`
+- **column_type**`(self: &Self, name: &str) -> Option<CastType>`
+- **column_types**`(self: &Self) -> Vec<(String, CastType)>`
+- **columns**`(self: &Self) -> &[String]`
+- **declared_type_at**`(self: &Self, at: usize) -> Option<CastType>`
+- **first**`(self: &Self) -> Option<ResultRow>`
+- **first_n**`(self: &Self, n: usize) -> Vec<ResultRow>`
+- **includes_column**`(self: &Self, name: &str) -> bool`
+- **is_empty**`(self: &Self) -> bool`
+- **iter**`(self: &Self) -> impl Trait`
+- **last**`(self: &Self) -> Option<ResultRow>`
+- **last_n**`(self: &Self, n: usize) -> Vec<ResultRow>`
+- **len**`(self: &Self) -> usize`
+- **rows**`(self: &Self) -> &[Vec<Cast>]`
+- **to_a**`(self: &Self) -> Vec<ResultRow>`
+- **with_affected_rows**`(self: Self, n: usize) -> Self`
 ## `raw::quoting`
 
-- `struct` **QualifiedName** — A schema-qualified name (Rails `PostgreSQL::Name`, D2133): the schema is optional, a part given
-- `fn` **abstract_quote_string**`(text: &str) -> String` — `quote_string` of Rails' abstract `Quoting` (the one an adapter without its own override inherits): the backslash is
+- `struct` **QualifiedName** — A schema-qualified name (Rails `PostgreSQL::Name`, D2133): the schema is optional, a part given…
+- `fn` **abstract_quote_string**`(text: &str) -> String` — `quote_string` of Rails' abstract `Quoting` (the one an adapter without its own override inherits)…
 - `fn` **abstract_quote_text**`(text: &str) -> String` — `quote` of a text value on the abstract `Quoting`: the string quoted with [`abstract_quote_string`]
-- `fn` **columns_for_distinct**`(columns: &str, orders: &[&str]) -> String` — Rails' PostgreSQL `columns_for_distinct(columns, orders)`: each non-blank order expression with
-- `fn` **native_database_types**`(dialect: Dialect) -> &[&str]` — Rails' `native_database_types` keys: the column types a migration may name (`t.<type>`), in the adapter's order
-- `fn` **quote**`(value: &Bind, dialect: Dialect) -> Result<String>` — `quote(value)`: the value as a SQL literal. Non-finite floats are the quoted words PostgreSQL
+- `fn` **columns_for_distinct**`(columns: &str, orders: &[&str]) -> String` — Rails' PostgreSQL `columns_for_distinct(columns, orders)`: each non-blank order expression with its…
+- `fn` **native_database_types**`(dialect: Dialect) -> &[&str]` — Rails' `native_database_types` keys: the column types a migration may name (`t.<type>`), in the…
+- `fn` **quote**`(value: &Bind, dialect: Dialect) -> Result<String>` — `quote(value)`: the value as a SQL literal
 - `fn` **quote_column_name**`(name: &str) -> String` — `quote_column_name`: `"foo"`, with `"` doubled
-- `fn` **quote_integer**`(value: i128, dialect: Dialect, raise_wider_than_64bit: bool) -> Result<String>` — `quote` for an integer of any width. PostgreSQL raises beyond 64 bits unless
+- `fn` **quote_integer**`(value: i128, dialect: Dialect, raise_wider_than_64bit: bool) -> Result<String>` — `quote` for an integer of any width
 - `fn` **quote_rational**`(numerator: i64, denominator: i64) -> String` — `quote(Rational(n, d))`: `n/d`, bare
 - `fn` **quote_string**`(text: &str) -> String` — `quote_string`: the text with `'` doubled (no surrounding quotes)
 - `fn` **quote_table_name**`(name: &str) -> String` — `quote_table_name`: `"schema"."t"`, splitting on the first `.`
-- `fn` **quote_with_timezone**`(value: &Bind, dialect: Dialect, zone: DefaultTimezone) -> Result<String>` — [`quote`] under `ActiveRecord.default_timezone`: with [`DefaultTimezone::Local`] a timestamp is
-- `fn` **table_alias_for**`(name: &str, length: usize) -> String` — `table_alias_for(name)` with the dialect's alias length: the name cut to `length` bytes (back to
+- `fn` **quote_with_timezone**`(value: &Bind, dialect: Dialect, zone: DefaultTimezone) -> Result<String>` — [`quote`] under `ActiveRecord.default_timezone`: with `DefaultTimezone::Local` a timestamp is…
+- `fn` **table_alias_for**`(name: &str, length: usize) -> String` — `table_alias_for(name)` with the dialect's alias length: the name cut to `length` bytes (back to a…
 - `fn` **table_alias_length**`(dialect: Dialect) -> usize` — `table_alias_length`: the longest table alias the dialect accepts (PostgreSQL 63, SQLite 64)
-- `fn` **type_cast**`(value: Bind, dialect: Dialect) -> Bind` — `type_cast(value)`: the value as the driver is handed it. SQLite has no boolean or decimal
+- `fn` **type_cast**`(value: Bind, dialect: Dialect) -> Bind` — `type_cast(value)`: the value as the driver is handed it
 - `fn` **valid_type**`(dialect: Dialect, name: &str) -> bool` — Rails' `valid_type?(type)`: the dialect has a native type of that name
 
 ### `QualifiedName`
 
 - `fn` **name**`(self: &Self) -> &str` — The identifier
 - `fn` **new**`(schema: Option<&str>, name: &str) -> Self` — `Name.new(schema, identifier)`: a part wrapped in `"` is unwrapped
-- `fn` **parse**`(text: &str) -> Self` — `Utils.extract_schema_qualified_name(string)`: `schema."table.name"` is
+- `fn` **parse**`(text: &str) -> Self` — `Utils.extract_schema_qualified_name(string)`: `schema."table.name"` is `("schema", "table.name")`…
 - `fn` **quoted**`(self: &Self) -> String` — `Name#quoted`: `"schema"."name"`, each part quoted, `"` doubled
 - `fn` **schema**`(self: &Self) -> Option<&str>` — The schema, when there is one
 ## `serializable`
 
 - `struct` **Serializable** — A model (or a model loaded with its relations) rendered with [`Spec`] options
 - `struct` **Spec** — The options of one level: which columns stay, and what each included relation keeps
-- `fn` **decimal**`(value: &Decimal, serializer: S) -> Result<S::Ok, S::Error>` — `#[serde(serialize_with = "loco_orm::serializable::decimal_opt")]`: a decimal the way Rails'
+- `fn` **decimal**`(value: &Decimal, serializer: S) -> Result<S::Ok, S::Error>` — `#[serde(serialize_with = "loco_orm::serializable::decimal_opt")]`: a decimal the way Rails'…
 - `fn` **decimal_opt**`(value: &Option<Decimal>, serializer: S) -> Result<S::Ok, S::Error>` — [`decimal`] for an optional column (`None` is `null`)
-- `fn` **timestamp**`(value: &Timestamp, serializer: S) -> Result<S::Ok, S::Error>` — `#[serde(serialize_with = "loco_orm::serializable::timestamp")]`: a `Timestamp` the way Rails'
+- `fn` **timestamp**`(value: &Timestamp, serializer: S) -> Result<S::Ok, S::Error>` — `#[serde(serialize_with = "loco_orm::serializable::timestamp")]`: a `Timestamp` the way Rails'…
 - `fn` **timestamp_opt**`(value: &Option<Timestamp>, serializer: S) -> Result<S::Ok, S::Error>` — [`timestamp`] for an optional column (`None` is `null`)
-- `fn` **to_json_list**`(values: &[T], spec: &Spec<M>, root: Option<&str>) -> Result<String>` — A list of models rendered with one spec (`ActiveSupport::JSON.encode(authors, only: ..)`);
+- `fn` **to_json_list**`(values: &[T], spec: &Spec<M>, root: Option<&str>) -> Result<String>` — A list of models rendered with one spec (`ActiveSupport::JSON.encode(authors, only: ..)`); `root`…
 
 ### `Serializable<M, M>`
 
-- `fn` **method**`(self: Self, name: &str, compute: impl Trait) -> Result<Self>` — Add a computed key (Rails `methods: [:name]`): `compute` runs on the model now and its
+- `fn` **method**`(self: Self, name: &str, compute: impl Trait) -> Result<Self>` — Add a computed key (Rails `methods: [:name]`): `compute` runs on the model now and its serialized…
 - `fn` **new**`(value: &M) -> Self` — Wrap a model; every column, no relation
 
 ### `Serializable<T, M>`
 
-- `fn` **computed**`(self: Self, name: &str, compute: impl Trait) -> Self where M: DeserializeOwned` — A computed key on the top level of a value loaded with relations (Rails
+- `fn` **computed**`(self: Self, name: &str, compute: impl Trait) -> Self` — A computed key on the top level of a value loaded with relations (Rails…
 - `fn` **except**`(self: Self, column: C) -> Self` — Leave this column out (`except`)
 - `fn` **include**`(self: Self, relation: R, spec: Spec<R::Target>) -> Self` — Include a loaded relation with its own spec
-- `fn` **include_root**`(self: Self) -> Self` — Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's
-- `fn` **of**`(value: &T) -> Self` — Wrap a value loaded with its relations (`Author::find(1).with(Author::posts)`), or a model,
+- `fn` **include_root**`(self: Self) -> Self` — Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's…
+- `fn` **of**`(value: &T) -> Self` — Wrap a value loaded with its relations (`Author::find(1).with(Author::posts)`), or a model, of the…
 - `fn` **only**`(self: Self, column: C) -> Self` — Keep this column (`only`)
-- `fn` **root**`(self: Self, name: &str) -> Self` — Wrap the object under a root key, `{"author": {..}}` (Rails `include_root_in_json`, whose
-- `fn` **to_json**`(self: &Self) -> Result<String>` — The JSON text: the columns left by the options, then the `method` values, then one key
+- `fn` **root**`(self: Self, name: &str) -> Self` — Wrap the object under a root key, `{"author": {..}}` (Rails `include_root_in_json`, whose key is…
+- `fn` **to_json**`(self: &Self) -> Result<String>` — The JSON text: the columns left by the options, then the `method` values, then one key per loaded…
 
 ### `Spec<M>`
 
 - `fn` **except**`(self: Self, _column: C) -> Self` — Leave this column out (`except: [..]`)
 - `fn` **include**`(self: Self, _relation: R, spec: Spec<R::Target>) -> Self` — Include a loaded relation, filtered by its own spec (`include: { rel: { only: .. } }`)
-- `fn` **method**`(self: Self, name: &str, compute: impl Trait) -> Self where M: DeserializeOwned` — A computed key on this level (Rails `include: { rel: { methods: [:name] } }`): `compute`
+- `fn` **method**`(self: Self, name: &str, compute: impl Trait) -> Self` — A computed key on this level (Rails `include: { rel: { methods: [:name] } }`): `compute` runs on…
 - `fn` **new**`() -> Self` — Every column, no relation
-- `fn` **only**`(self: Self, _column: C) -> Self` — Keep this column (`only: [..]`; call once per column). Beats `except`
+- `fn` **only**`(self: Self, _column: C) -> Self` — Keep this column (`only: [..]`; call once per column)
 ## `serialized`
 
-- `struct` **AsText** — A typed document stored in a `text` (or `varchar`) column: `serialize :content, coder: JSON`
+- `struct` **AsText** — A typed document stored in a `text` (or `varchar`) column: `serialize :content, coder: JSON` on a…
 - `struct` **Serialized** — A JSON (or `text`) column holding a typed document; NULL reads as `T::default()`
-- `struct` **SerializedBlob** — A `binary` column holding a typed document as JSON bytes; NULL and a blank blob read as
-- `trait` **Stored** — Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`, D2115):
+- `struct` **SerializedBlob** — A `binary` column holding a typed document as JSON bytes; NULL and a blank blob read as…
+- `trait` **Stored** — Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`…
 
 ### `Stored`
 
@@ -5658,7 +5769,7 @@ since they restate the trait's own API.
 - `fn` **stored_keys**`(self: &Self) -> Vec<String>` — The keys the document holds, in document order
 ## `statement_cache`
 
-- `struct` **StatementCache** — A query built once, rendered once per dialect, and run any number of times with fresh
+- `struct` **StatementCache** — A query built once, rendered once per dialect, and run any number of times with fresh values (Rails…
 
 ### `StatementCache`
 
@@ -5667,19 +5778,19 @@ since they restate the trait's own API.
 ### `StatementCache<M, A>`
 
 - `fn` **execute**`(self: &Self, args: A, db: &E) -> Result<Vec<M>>` — Run the statement with `args` in its slots: the rows it finds, decoded as `M`
-- `fn` **new**`(build: impl Trait) -> Self` — Build the cached query. `build` runs once, now, with a slot for each value the
-- `fn` **renders**`(self: &Self) -> usize` — How many times the SQL was rendered: once per dialect it ran on, however many
+- `fn` **new**`(build: impl Trait) -> Self` — Build the cached query
+- `fn` **renders**`(self: &Self) -> usize` — How many times the SQL was rendered: once per dialect it ran on, however many statements it sent
 ## `structure`
 
 - `enum` **IgnoreTable** — A table left out of a structure dump
 - `struct` **StructureDump**` { ignore_tables: Vec<IgnoreTable>, schemas: Vec<String>, search_path: Vec<String>, all_schemas: bool, extra_flags: Vec<String>, driver_flags: Vec<(Dialect, Vec<String>)>, env: Vec<(String, String)> }` — Options of a structure dump
 - `struct` **StructureLoad**` { extra_flags: Vec<String>, driver_flags: Vec<(Dialect, Vec<String>)>, env: Vec<(String, String)> }` — Options of a structure load
-- `fn` **clean_pg_dump**`(text: &str) -> String` — Remove what makes two dumps of one schema differ: the leading comment block and blank
+- `fn` **clean_pg_dump**`(text: &str) -> String` — Remove what makes two dumps of one schema differ: the leading comment block and blank lines, and…
 - `fn` **dump**`(url: &str, path: &Path, options: &StructureDump) -> Result<()>` — `db:structure:dump`: write the schema (no data) of the database at `url` to `path`
-- `fn` **dump_command**`(url: &str, path: &Path, options: &StructureDump) -> Result<String>` — The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails:
-- `fn` **load**`(url: &str, path: &Path) -> Result<()>` — `db:structure:load`: run the file at `path` against the database at `url`. SQLite reads a
+- `fn` **dump_command**`(url: &str, path: &Path, options: &StructureDump) -> Result<String>` — The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails…
+- `fn` **load**`(url: &str, path: &Path) -> Result<()>` — `db:structure:load`: run the file at `path` against the database at `url`
 - `fn` **load_with**`(url: &str, path: &Path, options: &StructureLoad) -> Result<()>` — [`load`] with `psql` flags and environment
-- `fn` **purge**`(url: &str) -> Result<bool>` — `db:purge`: drop the database and create it again, empty. `true` when it existed
+- `fn` **purge**`(url: &str) -> Result<bool>` — `db:purge`: drop the database and create it again, empty
 
 ### `IgnoreTable`
 
@@ -5688,32 +5799,32 @@ since they restate the trait's own API.
 
 ### `StructureDump`
 
-- `fn` **flags_by_driver**`(self: Self, url: &str, flags: I) -> Self where I: IntoIterator<Item = (S, Vec<String>)>, S: AsRef<str>` — Set `extra_flags` from per-driver flag lists, as Rails' `structure_dump_flags` hash
-- `fn` **schemas_from**`(self: Self, list: &str) -> Self` — Dump the schemas named by a comma-separated list, as Rails reads `schema_search_path`
+- `fn` **flags_by_driver**`(self: Self, url: &str, flags: I) -> Self` — Set `extra_flags` from per-driver flag lists, as Rails' `structure_dump_flags` hash (…
+- `fn` **schemas_from**`(self: Self, list: &str) -> Self` — Dump the schemas named by a comma-separated list, as Rails reads `schema_search_path` or a…
 
 ### `StructureLoad`
 
-- `fn` **flags_by_driver**`(self: Self, url: &str, flags: I) -> Self where I: IntoIterator<Item = (S, Vec<String>)>, S: AsRef<str>` — Set `extra_flags` from per-driver flag lists; see [`StructureDump::flags_by_driver`]
+- `fn` **flags_by_driver**`(self: Self, url: &str, flags: I) -> Self` — Set `extra_flags` from per-driver flag lists; see [`StructureDump::flags_by_driver`]
 ## `types`
 
-- `struct` **ArrayAttr** — `attribute :x, :array of T`: a PostgreSQL array column whose elements are cast by `T`. A string
-- `struct` **Attr** — A column read and written through an [`AttributeType`]: `overloaded_float: Attr<IntegerAttr<f64>>`
+- `struct` **ArrayAttr** — `attribute :x, :array of T`: a PostgreSQL array column whose elements are cast by `T`
+- `struct` **Attr** — A column read and written through an [`AttributeType`]: `overloaded_float: Attr<IntegerAttr<f64>>`…
 - `enum` **AttributeInput** — What an assignment hands to an attribute's type before it is cast (Rails passes any object)
-- `trait` **AttributeType** — The type of an attribute: how an assigned value is cast, how the column's value becomes the
-- `struct` **CompositeKey** — The key of a composite-key model (`#[model(key = (a, b))]`, §2.2): the tuple of the key
+- `trait` **AttributeType** — The type of an attribute: how an assigned value is cast, how the column's value becomes the model's…
+- `struct` **CompositeKey** — The key of a composite-key model (`#[model(key = (a, b))]`, §2.2): the tuple of the key fields'…
 - `type` **Date** — A calendar date
 - `struct` **DateTimeAttr** — `attribute :x, :datetime, precision: P, limit: L, scale: S`
 - `trait` **DbEnum** — An enum stored as text (`#[db_enum]`)
-- `trait` **DbFloatEnum** — An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with
-- `trait` **DbIntEnum** — An enum stored as an integer (`#[db_enum(int)]`): each variant's discriminant is the
+- `trait` **DbFloatEnum** — An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with…
+- `trait` **DbIntEnum** — An enum stored as an integer (`#[db_enum(int)]`): each variant's discriminant is the stored value…
 - `struct` **EncryptedColumn**` { deterministic: bool, downcase: bool }` — How an `Encrypted<S>` column is encrypted, read off its scheme
-- `trait` **EnumLabels** — The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
+- `trait` **EnumLabels** — The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by label…
 - `struct` **FloatAttr** — `attribute :x, :float` over a `double` column
-- `struct` **Id** — A typed primary or foreign key: `Id<User>` cannot be passed where `Id<Post>` is
+- `struct` **Id** — A typed primary or foreign key: `Id<User>` cannot be passed where `Id<Post>` is expected
 - `struct` **IntegerAttr** — `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..)
 - `trait` **IntoBind** — A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text
 - `struct` **Json** — A JSON column holding a typed document
-- `struct` **LenientJson**` { value: Option<T>, raw: String }` — A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the
+- `struct` **LenientJson**` { value: Option<T>, raw: String }` — A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the shape…
 - `struct` **NotNull** — The expression is never NULL
 - `struct` **Nullable** — The expression can be NULL
 - `struct` **Numeric** — A `numeric` of any width, held as its decimal text (D404): what `BigDecimal` is in Rails
@@ -5722,11 +5833,11 @@ since they restate the trait's own API.
 - `struct` **StringAttr** — `attribute :x, :string, limit: LIMIT`
 - `type` **Time** — A time of day
 - `type` **Timestamp** — A UTC instant with microsecond precision
-- `struct` **UuidAttr** — `attribute :x, :uuid` over a `uuid` column: a blank or invalid string casts to nil, and the
-- `enum` **Value** — A value bound to a statement, as the database receives it: what
-- `fn` **compute_type**`(scope: &str, name: &str) -> Result<K>` — Rails `compute_type(name)` from a model named `scope` (D2813): the class a stored type name
-- `fn` **parse_pg_array_literal**`(text: &str) -> Option<Vec<Option<String>>>` — Split a PostgreSQL array literal (`{1,2,"a b",NULL}`) into its leaf elements, in order; a
-- `fn` **parse_uuid_lenient**`(text: &str) -> Option<Uuid>` — Parse a uuid the way PostgreSQL does: 32 hex digits, a hyphen allowed after any group of four,
+- `struct` **UuidAttr** — `attribute :x, :uuid` over a `uuid` column: a blank or invalid string casts to nil, and the formats…
+- `enum` **Value** — A value bound to a statement, as the database receives it: what…
+- `fn` **compute_type**`(scope: &str, name: &str) -> Result<K>` — Rails `compute_type(name)` from a model named `scope` (D2813): the class a stored type name stands…
+- `fn` **parse_pg_array_literal**`(text: &str) -> Option<Vec<Option<String>>>` — Split a PostgreSQL array literal (`{1,2,"a b",NULL}`) into its leaf elements, in order; a `NULL`…
+- `fn` **parse_uuid_lenient**`(text: &str) -> Option<Uuid>` — Parse a uuid the way PostgreSQL does: 32 hex digits, a hyphen allowed after any group of four…
 
 ### `Attr<T>`
 
@@ -5750,11 +5861,11 @@ since they restate the trait's own API.
 
 ### `AttributeType`
 
-- `fn` **cast**`(input: AttributeInput) -> Result<Option<Self::Value>>` — The value an assignment makes (`None` is nil); an error for what the type refuses
-- `fn` **changed**`(old: &Self::Value, new: &Self::Value) -> bool` — Whether assigning `new` over `old` is a change (Rails `Type::Value#changed?(old, new, _)`,
+- `fn` **cast**`(input: AttributeInput) -> Result<Option<Self::Value>>` — The value an assignment makes (`None` is nil); an error for what the type refuses (Rails raises…
+- `fn` **changed**`(old: &Self::Value, new: &Self::Value) -> bool` — Whether assigning `new` over `old` is a change (Rails `Type::Value#changed?(old, new, _)`, which a…
 - `fn` **deserialize**`(db: Self::Db) -> Self::Value` — The model's value for what the column holds
 - `fn` **serialize**`(value: &Self::Value) -> Self::Db` — What the column stores for the model's value
-- `fn` **try_serialize**`(value: &Self::Value) -> Result<Self::Db, String>` — [`serialize`](Self::serialize) for a type whose value may not fit the column. An `Err`
+- `fn` **try_serialize**`(value: &Self::Value) -> Result<Self::Db, String>` — [`serialize`](Self::serialize) for a type whose value may not fit the column
 
 ### `DbEnum`
 
@@ -5773,7 +5884,7 @@ since they restate the trait's own API.
 
 ### `EnumLabels`
 
-- `fn` **from_label**`(label: &str) -> Option<Self>` — The variant a label names: what Rails does with `state = "archived"`. `None` for a label
+- `fn` **from_label**`(label: &str) -> Option<Self>` — The variant a label names: what Rails does with `state = "archived"`
 - `fn` **label**`(self: &Self) -> &str` — This variant's label
 
 ### `Id<M, K>`
@@ -5793,11 +5904,11 @@ since they restate the trait's own API.
 
 ### `Precision`
 
-- `fn` **truncated**`(self: Self, digits: u32) -> Self` — The value with only `digits` fractional digits (0 to 6), the rest cut off as Rails'
+- `fn` **truncated**`(self: Self, digits: u32) -> Self` — The value with only `digits` fractional digits (0 to 6), the rest cut off as Rails'…
 
 ### `Value`
 
-- `variant` **Array** — An array, bound as such by a raw statement. The typed API sends an array as
+- `variant` **Array** — An array, bound as such by a raw statement
 - `variant` **Bool** — A boolean
 - `variant` **Bytes** — Bytes
 - `variant` **Date** — A calendar date
@@ -5819,26 +5930,26 @@ since they restate the trait's own API.
 - `fn` **as_str**`(self: &Self) -> Option<&str>` — The text, when this is text
 ## `types::cast`
 
-- `struct` **BooleanAttr** — `attribute :x, :boolean` over a boolean column: `nil` and `""` are nil, `0 f F false FALSE off OFF` and a zero number are false,
-- `struct` **Casted** — A value together with the text it came from (Rails `<attr>_before_type_cast` and
-- `struct` **DateAttr** — `attribute :x, :date` over a date column: a string reads as Rails' `fast_string_to_date` / `fallback_string_to_date` do
-- `struct` **DecimalAttr** — `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is exact, a float is first
-- `struct` **JsonAttr** — `attribute :x, :json` over a text column: an assigned value is the document it encodes (a string stays a string, as in
+- `struct` **BooleanAttr** — `attribute :x, :boolean` over a boolean column: `nil` and `""` are nil, `0 f F false FALSE off OFF`…
+- `struct` **Casted** — A value together with the text it came from (Rails `<attr>_before_type_cast` and…
+- `struct` **DateAttr** — `attribute :x, :date` over a date column: a string reads as Rails' `fast_string_to_date` /…
+- `struct` **DecimalAttr** — `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is…
+- `struct` **JsonAttr** — `attribute :x, :json` over a text column: an assigned value is the document it encodes (a string…
 - `struct` **RangeError** — A number out of range for the column's size (Rails `ActiveModel::RangeError`)
-- `fn` **boolean**`(text: &str) -> Option<bool>` — `ActiveModel::Type::Boolean#cast`: `nil` for the empty string, false for
-- `fn` **date**`(text: &str) -> Option<NaiveDate>` — `ActiveModel::Type::Date#cast`: `nil` for the empty string, an ISO `YYYY-MM-DD`, then the free forms
-- `fn` **datetime**`(text: &str) -> Option<DateTime<Utc>>` — `ActiveRecord::Type::DateTime#cast` of text, in UTC (`default_timezone :utc`): an ISO
-- `fn` **decimal**`(text: &str) -> Option<Decimal>` — `ActiveModel::Type::Decimal#cast`: Ruby's `String#to_d` (`"12.50"` is 12.5, `"1,5"` is 1,
+- `fn` **boolean**`(text: &str) -> Option<bool>` — `ActiveModel::Type::Boolean#cast`: `nil` for the empty string, false for…
+- `fn` **date**`(text: &str) -> Option<NaiveDate>` — `ActiveModel::Type::Date#cast`: `nil` for the empty string, an ISO `YYYY-MM-DD`, then the free…
+- `fn` **datetime**`(text: &str) -> Option<DateTime<Utc>>` — `ActiveRecord::Type::DateTime#cast` of text, in UTC (`default_timezone :utc`): an ISO…
+- `fn` **decimal**`(text: &str) -> Option<Decimal>` — `ActiveModel::Type::Decimal#cast`: Ruby's `String#to_d` (`"12.50"` is 12.5, `"1,5"` is 1, `"abc"`…
 - `fn` **float**`(text: &str) -> Option<f64>` — `ActiveModel::Type::Float#cast`
 - `fn` **integer**`(text: &str) -> Option<i64>` — `ActiveModel::Type::Integer#cast`: `nil` for a blank string, else `to_i`
-- `fn` **integer_for_write**`(text: &str, bytes: u32) -> Result<Option<i64>, RangeError>` — The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0) checked
-- `fn` **integer_serialize**`(text: &str, bytes: u32) -> Result<Option<i64>, RangeError>` — `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment: `"abc"` is NULL) for a column of `bytes` bytes (4 for `integer`): the value
-- `fn` **time**`(text: &str) -> Option<NaiveTime>` — `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails. A clock
-- `fn` **unsigned_integer_serialize**`(value: i128, bytes: u32) -> Result<u64, RangeError>` — `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for `int unsigned`):
+- `fn` **integer_for_write**`(text: &str, bytes: u32) -> Result<Option<i64>, RangeError>` — The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0)…
+- `fn` **integer_serialize**`(text: &str, bytes: u32) -> Result<Option<i64>, RangeError>` — `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment…
+- `fn` **time**`(text: &str) -> Option<NaiveTime>` — `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails
+- `fn` **unsigned_integer_serialize**`(value: i128, bytes: u32) -> Result<u64, RangeError>` — `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for…
 
 ### `Casted<T>`
 
-- `fn` **assembled**`(raw: impl Trait, value: Option<T>) -> Self` — A value assembled from several parameters (Rails `written_on(1i)` ..): the text is the value's own,
+- `fn` **assembled**`(raw: impl Trait, value: Option<T>) -> Self` — A value assembled from several parameters (Rails `written_on(1i)` ..): the text is the value's own…
 - `fn` **before_type_cast**`(self: &Self) -> &str` — Rails `<attr>_before_type_cast`
 - `fn` **came_from_user**`(self: &Self) -> bool` — Rails `<attr>_came_from_user?`
 - `fn` **from_database**`(raw: impl Trait, value: Option<T>) -> Self` — A value read from the database: its text, and no user
@@ -5859,21 +5970,21 @@ since they restate the trait's own API.
 
 ### `TypeRegistry`
 
-- `fn` **lookup**`(self: &Self, name: &str, args: &[String], adapter: Option<&str>) -> Result<T>` — `lookup(name, *args, adapter:)`: the registration that applies, built with `args`. An
+- `fn` **lookup**`(self: &Self, name: &str, args: &[String], adapter: Option<&str>) -> Result<T>` — `lookup(name, *args, adapter:)`: the registration that applies, built with `args`
 
 ### `TypeRegistry<T>`
 
-- `fn` **add_modifier**`(self: &mut Self, keys: &[(&str, &str)], options: Options, wrap: impl Trait)` — `add_modifier({ key: value }, wrap, adapter:)`: lookups that carry these keywords build the
-- `fn` **lookup**`(self: &Self, name: &str, args: &[String], adapter: Option<&str>) -> Result<T>` — `lookup(name, *args, adapter:)`: the registration that applies, built with `args`. An
+- `fn` **add_modifier**`(self: &mut Self, keys: &[(&str, &str)], options: Options, wrap: impl Trait)` — `add_modifier({ key: value }, wrap, adapter:)`: lookups that carry these keywords build the type…
+- `fn` **lookup**`(self: &Self, name: &str, args: &[String], adapter: Option<&str>) -> Result<T>` — `lookup(name, *args, adapter:)`: the registration that applies, built with `args`
 - `fn` **lookup_for**`(self: &Self, dialect: Dialect, name: &str, args: &[String]) -> Result<T>` — [`lookup`](Self::lookup) for a connection's dialect (Rails' default `adapter:`)
-- `fn` **lookup_kw**`(self: &Self, name: &str, args: &[String], kwargs: &[(&str, &str)], adapter: Option<&str>) -> Result<T>` — [`lookup`](Self::lookup) with keyword arguments: modifiers whose keywords are all present
+- `fn` **lookup_kw**`(self: &Self, name: &str, args: &[String], kwargs: &[(&str, &str)], adapter: Option<&str>) -> Result<T>` — [`lookup`](Self::lookup) with keyword arguments: modifiers whose keywords are all present (and…
 - `fn` **new**`() -> Self` — An empty registry
 - `fn` **register**`(self: &mut Self, name: &str, options: Options, build: impl Trait)` — `register(name, ..)`: `build` makes the type from the lookup arguments
 ## `types::type_map`
 
 - `struct` **HashLookupTypeMap** — Registrations by exact key; a lookup carries extra arguments for the registration
 - `enum` **Key** — An exact key, text or number
-- `enum` **Matcher** — What a registration matches (Rails' `key === lookup_key`: a string, a case-insensitive pattern, a
+- `enum` **Matcher** — What a registration matches (Rails' `key === lookup_key`: a string, a case-insensitive pattern, a…
 - `struct` **TypeMap** — Registrations matched against a lookup key, with an optional parent
 
 ### `HashLookupTypeMap<T>`
@@ -5884,7 +5995,7 @@ since they restate the trait's own API.
 - `fn` **fetch**`(self: &Self, key: impl Trait, args: &[i64], default: impl Trait) -> T` — `fetch(key, *args) { default }`: memoised per key and arguments
 - `fn` **lookup**`(self: &Self, key: impl Trait, args: &[i64]) -> T` — `lookup(key, *args)`
 - `fn` **new**`() -> Self` — An empty map
-- `fn` **register**`(self: &mut Self, key: impl Trait, value: T) where T: Send + Sync` — `register_type(key, value)`
+- `fn` **register**`(self: &mut Self, key: impl Trait, value: T)` — `register_type(key, value)`
 - `fn` **register_with**`(self: &mut Self, key: impl Trait, build: impl Trait)` — `register_type(key) { |key, *args| .. }`
 
 ### `Key`
@@ -5902,17 +6013,17 @@ since they restate the trait's own API.
 
 ### `TypeMap<T>`
 
-- `fn` **alias**`(self: &mut Self, key: Matcher, target: &str)` — `alias_type(key, target)`: a lookup that matches `key` is looked up as `target`, keeping the
+- `fn` **alias**`(self: &mut Self, key: Matcher, target: &str)` — `alias_type(key, target)`: a lookup that matches `key` is looked up as `target`, keeping the…
 - `fn` **fetch**`(self: &Self, key: &str, default: impl Trait) -> T` — `fetch(key) { default }`: the registration, memoised, else what `default` makes
 - `fn` **lookup**`(self: &Self, key: &str) -> T` — `lookup(key)`: the registration, else the default value of `T`
 - `fn` **new**`() -> Self` — An empty map
-- `fn` **register**`(self: &mut Self, key: Matcher, value: T) where T: Send + Sync` — `register_type(key, value)`
+- `fn` **register**`(self: &mut Self, key: Matcher, value: T)` — `register_type(key, value)`
 - `fn` **register_with**`(self: &mut Self, key: Matcher, build: impl Trait)` — `register_type(key) { |sql_type| .. }`
 - `fn` **with_parent**`(parent: Arc<Self>) -> Self` — An empty map that asks `parent` for what it does not know
 ## `upsert`
 
 - `struct` **Bulk** — Cardinality: many rows (`Post::upsert_many`); runs in a transaction
-- `struct` **Copying** — State: a conflict copies the proposed value into the named columns and no others
+- `struct` **Copying** — State: a conflict copies the proposed value into the named columns and no others (`update(cols)`…
 - `struct` **Ignoring** — State: a conflict is skipped (`ignore`)
 - `struct` **Pending** — State: what a conflict does is not chosen yet
 - `trait` **Sealed**
@@ -5920,26 +6031,26 @@ since they restate the trait's own API.
 - `struct` **Single** — Cardinality: one row (`Post::upsert`); runs on any executor and returns an `Option`
 - `trait` **Updates** — A conflict that updates
 - `struct` **Updating** — State: a conflict updates every column the rows set (`update_all_columns`)
-- `struct` **Upsert** — Rows to upsert, from `Post::upsert(row)` / `Post::upsert_many(rows)`. Name the unique
+- `struct` **Upsert** — Rows to upsert, from `Post::upsert(row)` / `Post::upsert_many(rows)`
 - `struct` **UpsertOn** — An upsert with its conflict target; `S` says what a conflict does
-- `fn` **excluded**`(column: C) -> Expr<C::Model, C::Type, C::Null>` — The value an upsert proposed for `column`: `excluded.column`. Only meaningful inside
+- `fn` **excluded**`(column: C) -> Expr<C::Model, C::Type, C::Null>` — The value an upsert proposed for `column`: `excluded.column`
 
 ### `Upsert`
 
-- `fn` **on_conflict**`(self: Self, target: C) -> UpsertOn<M, Pending, R>` — The columns of the unique index (or primary key) a conflict is decided by:
-- `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: set (or leave) the managed timestamps of this
+- `fn` **on_conflict**`(self: Self, target: C) -> UpsertOn<M, Pending, R>` — The columns of the unique index (or primary key) a conflict is decided by…
+- `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: set (or leave) the managed timestamps of this upsert whatever…
 
 ### `Upsert<M, R>`
 
-- `fn` **on_conflict**`(self: Self, target: C) -> UpsertOn<M, Pending, R>` — The columns of the unique index (or primary key) a conflict is decided by:
-- `fn` **on_conflict_expr**`(self: Self, target: X) -> UpsertOn<M, Pending, R> where X: IntoExpr<Scope = M>` — The expression of a unique expression index a conflict is decided by:
-- `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: set (or leave) the managed timestamps of this
+- `fn` **on_conflict**`(self: Self, target: C) -> UpsertOn<M, Pending, R>` — The columns of the unique index (or primary key) a conflict is decided by…
+- `fn` **on_conflict_expr**`(self: Self, target: X) -> UpsertOn<M, Pending, R>` — The expression of a unique expression index a conflict is decided by…
+- `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: set (or leave) the managed timestamps of this upsert whatever…
 
 ### `UpsertOn`
 
-- `fn` **filter**`(self: Self, cond: W) -> Self where W: IntoCond<M, I>` — Only update the stored row when the condition holds (`DO UPDATE … WHERE`); it
-- `fn` **set**`(self: Self, column: C, value: V) -> UpsertOn<M, Setting, R> where C: Column<Model = M>, V: SetValue<C, C::Null, W>, V::Out: Within<M, I>` — On a conflict set `column` to a value, `None` (NULL) or an expression, which may read
-- `fn` **target_where**`(self: Self, cond: W) -> Self where W: IntoCond<M, I>` — The predicate of a partial unique index: the conflict only applies to rows it
+- `fn` **filter**`(self: Self, cond: W) -> Self` — Only update the stored row when the condition holds (`DO UPDATE … WHERE`); it may read the stored…
+- `fn` **set**`(self: Self, column: C, value: V) -> UpsertOn<M, Setting, R>` — On a conflict set `column` to a value, `None` (NULL) or an expression, which may read the stored…
+- `fn` **target_where**`(self: Self, cond: W) -> Self` — The predicate of a partial unique index: the conflict only applies to rows it holds for (…
 
 ### `UpsertOn<M, Pending, R>`
 
@@ -5947,54 +6058,54 @@ since they restate the trait's own API.
 
 ### `UpsertOn<M, S, Bulk>`
 
-- `fn` **returning**`(self: Self, db: &E) -> Result<Vec<M>> where E: Executor + Suits<MultiStatement>` — Send the rows and return the rows the database stored, in input order. A row a
-- `fn` **run**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<MultiStatement>` — Send the rows and return how many were inserted or updated. No rows, no
+- `fn` **returning**`(self: Self, db: &E) -> Result<Vec<M>>` — Send the rows and return the rows the database stored, in input order
+- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Send the rows and return how many were inserted or updated
 
 ### `UpsertOn<M, S, R>`
 
-- `fn` **filter**`(self: Self, cond: W) -> Self where W: IntoCond<M, I>` — Only update the stored row when the condition holds (`DO UPDATE … WHERE`); it
+- `fn` **filter**`(self: Self, cond: W) -> Self` — Only update the stored row when the condition holds (`DO UPDATE … WHERE`); it may read the stored…
 - `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option; see [`Upsert::record_timestamps`]
-- `fn` **set**`(self: Self, column: C, value: V) -> UpsertOn<M, Setting, R> where C: Column<Model = M>, V: SetValue<C, C::Null, W>, V::Out: Within<M, I>` — On a conflict set `column` to a value, `None` (NULL) or an expression, which may read
-- `fn` **target_where**`(self: Self, cond: W) -> Self where W: IntoCond<M, I>` — The predicate of a partial unique index: the conflict only applies to rows it
-- `fn` **target_where_sql**`(self: Self, predicate: &str) -> Self` — [`target_where`](Self::target_where) as the SQL text of the index's own predicate, for a partial index
-- `fn` **update**`(self: Self, columns: C) -> UpsertOn<M, Copying, R>` — On a conflict set these columns to the proposed values (`col = excluded.col`)
-- `fn` **update_all_columns**`(self: Self) -> UpsertOn<M, Updating, R>` — On a conflict set every column the rows set to its proposed value, except the
+- `fn` **set**`(self: Self, column: C, value: V) -> UpsertOn<M, Setting, R>` — On a conflict set `column` to a value, `None` (NULL) or an expression, which may read the stored…
+- `fn` **target_where**`(self: Self, cond: W) -> Self` — The predicate of a partial unique index: the conflict only applies to rows it holds for (…
+- `fn` **target_where_sql**`(self: Self, predicate: &str) -> Self` — [`target_where`](Self::target_where) as the SQL text of the index's own predicate, for a partial…
+- `fn` **update**`(self: Self, columns: C) -> UpsertOn<M, Copying, R>` — On a conflict set these columns to the proposed values (`col = excluded.col`) and no others (Rails…
+- `fn` **update_all_columns**`(self: Self) -> UpsertOn<M, Updating, R>` — On a conflict set every column the rows set to its proposed value, except the conflict target, the…
 
 ### `UpsertOn<M, S, Single>`
 
-- `fn` **returning**`(self: Self, db: &E) -> Result<Option<M>> where E: Executor + Suits<M::Write>` — Send the row and return it as stored, or `None` when a conflict skipped it
-- `fn` **run**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Send the row and return how many rows were inserted or updated (0 or 1)
+- `fn` **returning**`(self: Self, db: &E) -> Result<Option<M>>` — Send the row and return it as stored, or `None` when a conflict skipped it (`ignore`, or a `filter`…
+- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Send the row and return how many rows were inserted or updated (0 or 1)
 ## `validate`
 
 - `trait` **Blank** — What Rails calls `blank?`
 - `trait` **ChildCheck** — Anything that checks an owner's children against the relation's rules
 - `struct` **Children** — The children of an owner, tied to the relation they belong to: `Owner::pets.holding(&pets)`
 - `enum` **Context** — The two contexts every model has
-- `struct` **ContextName** — The name of a validation context, as it travels from an owner to its associated records
-- `enum` **DecimalInput** — What a decimal transient (`#[transient(decimal(precision = p, scale = s))]`) takes on
-- `trait` **Holding** — `owner.holding(children)`: the relation's children, to check with
+- `struct` **ContextName** — The name of a validation context, as it travels from an owner to its associated records (D249)
+- `enum` **DecimalInput** — What a decimal transient (`#[transient(decimal(precision = p, scale = s))]`) takes on assignment: a…
+- `trait` **Holding** — `owner.holding(children)`: the relation's children, to check with…
 - `struct` **RuleInfo**` { column: &str, rule: &str }` — One declared `#[validate(..)]` rule (Rails `Model.validators`)
-- `trait` **Valid** — A record or create shape that can say whether it is valid: what an association's children are
+- `trait` **Valid** — A record or create shape that can say whether it is valid: what an association's children are (D221)
 - `trait` **ValidationContext** — A validation context (Rails `on:`): when a rule runs
-- `struct` **Validator** — What a model-level validator (`#[model(validate = f)]`, SPEC §6.8) sees: the record as the
+- `struct` **Validator** — What a model-level validator (`#[model(validate = f)]`, SPEC §6.8) sees: the record as the write…
 - `fn` **absence**`(value: Option<&T>) -> Option<ErrorKind>` — `absence`: NULL or blank
 - `fn` **acceptance**`(value: Option<&bool>) -> Option<ErrorKind>` — `acceptance` (Rails `validates_acceptance_of`, D219): `NULL` or `true`; `false` is refused
-- `fn` **email**`(value: Option<&str>) -> Option<ErrorKind>` — `email`: one `@`, a non-empty local part without spaces, and a dotted domain whose
-- `fn` **enum_label**`(label: Option<&str>) -> Result<Option<E>, ErrorKind>` — Rails' `enum :x, .., validate: true`: text naming no variant is an `inclusion` error on the
+- `fn` **email**`(value: Option<&str>) -> Option<ErrorKind>` — `email`: one `@`, a non-empty local part without spaces, and a dotted domain whose labels are not…
+- `fn` **enum_label**`(label: Option<&str>) -> Result<Option<E>, ErrorKind>` — Rails' `enum :x, .., validate: true`: text naming no variant is an `inclusion` error on the column…
 - `fn` **exclusion**`(value: Option<&T>, list: &L) -> Option<ErrorKind>` — `exclusion(list)`; a NULL value passes
 - `fn` **format**`(value: Option<&T>, ok: _) -> Option<ErrorKind>` — `format(predicate)`: the typed predicate says whether the value is well formed
 - `fn` **inclusion**`(value: Option<&T>, list: &L) -> Option<ErrorKind>` — `inclusion(list)`; a NULL value passes
 - `fn` **length**`(value: Option<&T>, min: Option<usize>, max: Option<usize>, is: Option<usize>) -> Option<ErrorKind>` — `length(min, max, is)`; a NULL value passes (Rails `allow_nil`)
-- `fn` **numericality**`(value: Option<&T>) -> Option<ErrorKind>` — `numericality`: the column holds a number. A typed number column cannot hold anything
+- `fn` **numericality**`(value: Option<&T>) -> Option<ErrorKind>` — `numericality`: the column holds a number
 - `fn` **presence**`(value: Option<&T>) -> Option<ErrorKind>` — `presence`: not NULL, not blank
 - `fn` **range**`(value: Option<&T>, min: Option<&T>, max: Option<&T>) -> Option<ErrorKind>` — `range(min, max)` on any ordered value; a NULL value passes
-- `fn` **url**`(value: Option<&str>) -> Option<ErrorKind>` — `url`: an `http` or `https` URL with a host. A NULL value passes
-- `fn` **uuid**`(value: Option<&str>) -> Option<ErrorKind>` — `uuid`: the canonical 8-4-4-4-12 hexadecimal text. A NULL value passes
+- `fn` **url**`(value: Option<&str>) -> Option<ErrorKind>` — `url`: an `http` or `https` URL with a host
+- `fn` **uuid**`(value: Option<&str>) -> Option<ErrorKind>` — `uuid`: the canonical 8-4-4-4-12 hexadecimal text
 
 ### `Children<R, T>`
 
 - `fn` **message**`(self: Self, text: impl Trait) -> Self` — `validates_associated .., message: ".."`: the text filed under the relation
-- `fn` **on**`(self: Self, context: impl Trait) -> Self` — `validates_associated .., on: :context`: the check runs only when the owner is validated
+- `fn` **on**`(self: Self, context: impl Trait) -> Self` — `validates_associated .., on: :context`: the check runs only when the owner is validated in this…
 
 ### `Context`
 
@@ -6014,12 +6125,12 @@ since they restate the trait's own API.
 
 ### `Valid`
 
-- `fn` **check**`(self: &Self) -> Result<(), ValidationErrors>` — Rails `valid?`: the failures of the record's own rules. Any type may implement this
-- `fn` **check_in**`(self: &Self, context: Option<ContextName>) -> Result<(), ValidationErrors>` — [`check`](Self::check) in the custom context `name` (Rails `valid?(:name)`); the default
+- `fn` **check**`(self: &Self) -> Result<(), ValidationErrors>` — Rails `valid?`: the failures of the record's own rules
+- `fn` **check_in**`(self: &Self, context: Option<ContextName>) -> Result<(), ValidationErrors>` — [`check`](Self::check) in the custom context `name` (Rails `valid?(:name)`); the default ignores…
 
 ### `ValidationContext`
 
-- `fn` **context_name**`(self: Self) -> ContextName` — The context's name (`create`, `update`, or the name a rule gave with `on = name`): what
+- `fn` **context_name**`(self: Self) -> ContextName` — The context's name (`create`, `update`, or the name a rule gave with `on = name`): what travels…
 - `fn` **mask**`(self: Self) -> u64` — The context as a bit of a set
 
 ### `Validator<M>`
@@ -6028,88 +6139,88 @@ since they restate the trait's own API.
 - `fn` **changed**`(self: &Self, column: C) -> bool` — Whether this write sets the column (Rails `attribute_changed?` for a create or a changeset)
 - `fn` **error**`(self: &Self, column: C, message: impl Trait)` — `errors.add(:column, "message")`
 - `fn` **error_kind**`(self: &Self, column: C, kind: ErrorKind)` — `errors.add(:column, :kind)` with the kind's default message (`ErrorKind::Taken`, ..)
-- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column after this write: the value the write sets, else the
+- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — What the record holds in the column after this write: the value the write sets, else the stored one
 - `fn` **is_new**`(self: &Self) -> bool` — Whether the record is being created
 - `fn` **record**`(self: &Self) -> Option<&M>` — The stored row an update applies to; `None` while creating
 ## `write`
 
-- `struct` **Attached** — One record attached under a relation of a graph that is being built, read back before the
+- `struct` **Attached** — One record attached under a relation of a graph that is being built, read back before the save…
 - `struct` **BelongsToOf** — What `record.assoc(Rel)` answers for a `belongs_to`
 - `struct` **Built** — A create shape with the association's key already set: `.create(&db)` inserts it
-- `trait` **BulkWrite** — A bulk write [`Collection::write`] can send: `insert_many(..)` and `upsert_many(..).on_conflict(..)..`
+- `trait` **BulkWrite** — A bulk write [`Collection::write`] can send: `insert_many(..)` and…
 - `struct` **Collection** — A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`
-- `trait` **CounterCache** — `update_counters`, `increment_counter`, `decrement_counter` and `reset_counters`, which
-- `trait` **CounterReset** — The counters to reset from a count of related rows: `()` (none), a has-many relation that
+- `trait` **CounterCache** — `update_counters`, `increment_counter`, `decrement_counter` and `reset_counters`, which Rails…
+- `trait` **CounterReset** — The counters to reset from a count of related rows: `()` (none), a has-many relation that names its…
 - `struct` **Counters** — A counter update of the rows with some keys; see the module
-- `enum` **Dependent** — What a `dependent` option does to the rows that depend on a deleted record. Also the
-- `struct` **Destroy** — A stored record queued for destruction on save (Rails `mark_for_destruction`). It is
-- `enum` **Entry** — One member of a collection's target: a stored row, or a new record built with
-- `struct` **Graph** — A record to save and the associated records attached to it. Build it with
-- `struct` **HabtmOf** — What `record.assoc(Rel)` answers for a `has_and_belongs_to_many`: a collection whose join
+- `enum` **Dependent** — What a `dependent` option does to the rows that depend on a deleted record
+- `struct` **Destroy** — A stored record queued for destruction on save (Rails `mark_for_destruction`)
+- `enum` **Entry** — One member of a collection's target: a stored row, or a new record built with [`Collection::build`]…
+- `struct` **Graph** — A record to save and the associated records attached to it
+- `struct` **HabtmOf** — What `record.assoc(Rel)` answers for a `has_and_belongs_to_many`: a collection whose join table has…
 - `struct` **HasManyOf** — What `record.assoc(Rel)` answers for a `has_many` over one link
 - `struct` **HasOneOf** — What `record.assoc(Rel)` answers for a `has_one` over one link
 - `struct` **InnerError**` { attribute: &str, kind: &ErrorKind, message: &str }` — A child's own failure, as the child filed it (Rails `NestedError#inner_error`)
-- `struct` **InsertMany** — A bulk insert, from `Post::insert_many(rows)`: the rows go out in as few
-- `trait` **JoinHooks** — Hooks of a join model that has no primary key (`#[model(key = none, join_hooks)]`), whose rows an association removes by their
-- `struct` **LoadedTarget**` { stored: Vec<(T, bool)>, built: Vec<Attached<T>>, held: usize }` — What [`Graph::load_target`] answers: the stored rows (with whether the graph marks each for
-- `struct` **ManyRows** — Changeset target: every row matching a query. `PostChanges<ManyRows>` is what
-- `enum` **Member** — The record an association callback (`before_add`, `after_add`, `before_remove`,
+- `struct` **InsertMany** — A bulk insert, from `Post::insert_many(rows)`: the rows go out in as few statements as the bind…
+- `trait` **JoinHooks** — Hooks of a join model that has no primary key (`#[model(key = none, join_hooks)]`), whose rows an…
+- `struct` **LoadedTarget**` { stored: Vec<(T, bool)>, built: Vec<Attached<T>>, held: usize }` — What [`Graph::load_target`] answers: the stored rows (with whether the graph marks each for…
+- `struct` **ManyRows** — Changeset target: every row matching a query
+- `enum` **Member** — The record an association callback (`before_add`, `after_add`, `before_remove`, `after_remove`…
 - `struct` **Nested** — The nested attributes of one relation, attached to a graph
 - `struct` **NestedError** — A child's failure seen from its owner (Rails `ActiveRecord::Associations::NestedError`)
-- `struct` **NestedMany** — The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position
-- `trait` **NewRow** — A finished create shape — every required column set — as one row of
-- `struct` **NewValues** — The columns a record that has no row yet will be written with (D209): a callback reads one
-- `struct` **OneRow** — Changeset target: one stored record. `PostChanges<OneRow>` is what
-- `enum` **Owner** — The owner an association callback is told about: a record that is not written yet (the
+- `struct` **NestedMany** — The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position (…
+- `trait` **NewRow** — A finished create shape — every required column set — as one row of [`InsertMany`]
+- `struct` **NewValues** — The columns a record that has no row yet will be written with (D209): a callback reads one the way…
+- `struct` **OneRow** — Changeset target: one stored record
+- `enum` **Owner** — The owner an association callback is told about: a record that is not written yet (the owner of a…
 - `trait` **Parent** — A `belongs_to` relation (emitted by `#[model]`)
-- `trait` **Pending** — Something that can be attached to a graph as a record of `T`: a create shape, a nested
-- `struct` **ScopedGraph** — A query whose new rows are saved with nested attributes (Rails
-- `struct` **ScopedMany** — A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the
-- `struct` **Shared** — One new record that two paths of a graph reach (Rails `club.simple_members.build` and `program.members << member`, the
-- `struct` **Sibling** — A record another attachment of the same graph will have saved by the time it is read: create the
+- `trait` **Pending** — Something that can be attached to a graph as a record of `T`: a create shape, a nested [`Graph`]…
+- `struct` **ScopedGraph** — A query whose new rows are saved with nested attributes (Rails…
+- `struct` **ScopedMany** — A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the association…
+- `struct` **Shared** — One new record that two paths of a graph reach (Rails `club.simple_members.build` and…
+- `struct` **Sibling** — A record another attachment of the same graph will have saved by the time it is read: create the…
 - `enum` **TargetMember** — A member of a collection's target: a stored row, or a new record built into it
-- `struct` **Through** — A `has_many … through` attachment (D209): the target is saved like a `has_many` child, then
+- `struct` **Through** — A `has_many … through` attachment (D209): the target is saved like a `has_many` child, then one…
 - `struct` **ThroughManyOf** — What `record.assoc(Rel)` answers for a `has_many … through` over one plain link
 - `struct` **ThroughOneOf** — What `record.assoc(Rel)` answers for a `has_one … through` over one plain link
-- `struct` **Unsaved** — An unsaved record: one value per column of `M`, in column order. A column the create
-- `struct` **Written**` { output: T, deprecation: Option<Deprecation> }` — The result of [`Collection::write`]: what the bulk write answered and the deprecation Rails would have reported
-- `fn` **run_dependent_async**`(source: &R::Source, db: &E) -> Result<()> where R: Relation, R::Target: Record + Keyed + Writable, Db: Suits<R::Target::Write>, E: Executor` — `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed
-- `fn` **run_dependent_async_ensuring**`(source: &R::Source, db: &E, ensuring: _) -> Result<()> where R: Relation, R::Source: Record + Keyed + Writable, R::Target: Record + Keyed + Writable, Db: Suits<R::Target::Write> + Suits<R::Source::Write>, R::Source::Key: Send, E: Executor` — `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job
+- `struct` **Unsaved** — An unsaved record: one value per column of `M`, in column order
+- `struct` **Written**` { output: T, deprecation: Option<Deprecation> }` — The result of [`Collection::write`]: what the bulk write answered and the deprecation Rails would…
+- `fn` **run_dependent_async**`(source: &R::Source, db: &E) -> Result<()>` — `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not…
+- `fn` **run_dependent_async_ensuring**`(source: &R::Source, db: &E, ensuring: _) -> Result<()>` — `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job…
 
 ### `Attached`
 
-- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is
+- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
 
 ### `Attached<T>`
 
-- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is
+- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
 - `fn` **is_new**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
-- `fn` **key_text**`(self: &Self) -> Option<String>` — The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
+- `fn` **key_text**`(self: &Self) -> Option<String>` — The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or when the…
 - `fn` **marked_for_destruction**`(self: &Self) -> bool` — Whether the record is queued for destruction (Rails `marked_for_destruction?`)
 
 ### `BelongsToOf`
 
-- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — `comment.build_post(..)`: a create shape for the target. Nothing is written and the
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source> where E: Executor + Suits<R::Source::Write>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the
+- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — `comment.build_post(..)`: a create shape for the target
+- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
 
 ### `BelongsToOf<R>`
 
-- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — `comment.build_post(..)`: a create shape for the target. Nothing is written and the
-- `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — [`build`](Self::build) that reports the use of a deprecated association
-- `fn` **clear**`(self: &Self, db: &E) -> Result<R::Source> where E: Executor + Suits<R::Source::Write>` — `comment.post = nil; comment.save`: clear the foreign key (an optional `belongs_to`
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<(R::Source, R::Target)> where R::Target: Writable, E: Executor + Suits<R::Source::Write> + Suits<R::Target::Write>, N: NewRow<R::Target>` — `comment.create_post(..)`: insert `new`, point the owner at it and save the owner
-- `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `comment.reload_post`: the owner's current target, read again (`None` when the key is
-- `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `comment.reset_post`: forget the cached target. Nothing is cached (a read is a query), so
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source> where E: Executor + Suits<R::Source::Write>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the
-- `fn` **set_saved**`(self: &Self, target: &R::Target, db: &E) -> Result<Saved<R::Source>> where E: Executor + Suits<R::Source::Write>` — [`set`](Self::set), and the result also says what the write changed (Rails
+- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — `comment.build_post(..)`: a create shape for the target
+- `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — [`build`](Self::build) that reports the use of a deprecated association (`build_deprecated_car`…
+- `fn` **clear**`(self: &Self, db: &E) -> Result<R::Source>` — `comment.post = nil; comment.save`: clear the foreign key (an optional `belongs_to` only)
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<(R::Source, R::Target)>` — `comment.create_post(..)`: insert `new`, point the owner at it and save the owner
+- `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `comment.reload_post`: the owner's current target, read again (`None` when the key is null or…
+- `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `comment.reset_post`: forget the cached target
+- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Source>` — `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the owner, with…
+- `fn` **set_saved**`(self: &Self, target: &R::Target, db: &E) -> Result<Saved<R::Source>>` — [`set`](Self::set), and the result also says what the write changed (Rails `saved_changes`…
 
 ### `Built<M>`
 
-- `fn` **create**`(self: Self, db: &E) -> Result<M> where E: Executor + Suits<M::Write>` — Insert the row and return it as stored
-- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the unsaved row holds for the column (Rails reading an attribute of a
-- `fn` **read**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row reads for the column, as Rails reads an attribute of a record
+- `fn` **create**`(self: Self, db: &E) -> Result<M>` — Insert the row and return it as stored
+- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the unsaved row holds for the column (Rails reading an attribute of a record from `new`)…
+- `fn` **read**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row reads for the column, as Rails reads an attribute of a record from `new`…
 - `fn` **to_param**`(self: &Self) -> Option<String>` — Rails `to_param` of a record from `new`: `None` until every key column is set
-- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
+- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a new record)…
 
 ### `BulkWrite`
 
@@ -6118,49 +6229,55 @@ since they restate the trait's own API.
 
 ### `Collection`
 
-- `fn` **build**`(self: &mut Self, new: N) -> &Built<R::Target>` — `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's
-- `fn` **insert_many**`(self: &Self, rows: I) -> InsertMany<R::Target> where N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — Rails `collection.insert_all!(rows)`: the rows carry this owner's key. Send it with [`write`](Self::write), which also
-- `fn` **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>> where R::Target: Clone` — Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded
-- `fn` **upsert_many**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk> where N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_many`](Self::insert_many)
-- `fn` **write**`(self: &mut Self, write: W, db: &E) -> Result<Written<W::Output>> where E: Executor, W: BulkWrite<R::Target, E>` — Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
+- `fn` **build**`(self: &mut Self, new: N) -> &Built<R::Target>` — `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's target…
+- `fn` **insert_many**`(self: &Self, rows: I) -> InsertMany<R::Target>` — Rails `collection.insert_all!(rows)`: the rows carry this owner's key
+- `fn` **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>` — Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded or…
+- `fn` **upsert_many**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk>` — Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see…
+- `fn` **write**`(self: &mut Self, write: W, db: &E) -> Result<Written<W::Output>>` — Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many)…
 
 ### `Collection<R>`
 
-- `fn` **append**`(self: &mut Self, child: R::Target)` — Add a row you have just written to the rows in memory (Rails keeps its target in step
-- `fn` **as_slice**`(self: &Self) -> &[R::Target]` — The rows in memory; empty when not loaded
-- `fn` **build**`(self: &mut Self, new: N) -> &Built<R::Target>` — `collection.build(attrs)` (Rails): a new record of this owner's, kept in the collection's
-- `fn` **built**`(self: &Self) -> &[Built<R::Target>]` — The new records in the target, in the order they were built (Rails `target.select(&:new_record?)`)
-- `fn` **contains**`(self: &Self, child: &R::Target) -> bool` — Whether the row with `child`'s key is in memory (`include?` on a loaded collection)
-- `fn` **contains_built**`(self: &Self, shape: &Built<R::Target>) -> bool` — Rails `include?` of a record added with `build`: it is in the target. Compared by the
-- `fn` **empty**`(self: &Self, db: &E) -> Result<bool>` — Rails `empty?`: no stored rows and no new records in the target
-- `fn` **first**`(self: &Self) -> Option<&R::Target>` — The first row in memory
-- `fn` **ids**`(self: &Self) -> Vec<R::Target::Key>` — The keys of the rows in memory (`ids` on a loaded collection)
-- `fn` **ids_with_built**`(self: &Self, db: &E) -> Result<Vec<Option<R::Target::Key>>>` — Rails `ids_reader` of a collection with new records: a stored child's key, and `None`
-- `fn` **insert_many**`(self: &Self, rows: I) -> InsertMany<R::Target> where N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — Rails `collection.insert_all!(rows)`: the rows carry this owner's key. Send it with [`write`](Self::write), which also
-- `fn` **into_vec**`(self: Self) -> Vec<R::Target>` — The rows, handed over
-- `fn` **is_empty**`(self: &Self) -> bool` — Whether no row is in memory
-- `fn` **is_loaded**`(self: &Self) -> bool` — Whether the rows are in memory (`loaded?`)
-- `fn` **iter**`(self: &Self) -> Iter<R::Target>` — The rows in memory
-- `fn` **last**`(self: &Self) -> Option<&R::Target>` — The last row in memory
-- `fn` **last_entry**`(self: &mut Self, db: &E) -> Result<Option<Entry<R::Target>>> where R::Target: Clone` — The last member of the target (Rails `last`); see [`Collection::nth`]
-- `fn` **len**`(self: &Self) -> usize` — How many rows are in memory (Rails `length`); 0 when not loaded
-- `fn` **load**`(self: &mut Self, db: &E) -> Result<&[R::Target]>` — Read the rows if they are not in memory yet (Rails `load_target`)
-- `fn` **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>> where R::Target: Clone` — Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded
-- `fn` **reload**`(self: &mut Self, db: &E) -> Result<&[R::Target]>` — Read the rows again, whether loaded or not (Rails `reload`)
-- `fn` **remove**`(self: &mut Self, child: &R::Target)` — Drop the row with `child`'s key from the rows in memory (after `delete`)
-- `fn` **replace_in_memory**`(self: &mut Self, incoming: Vec<R::Target>)` — Rails' in-memory `replace` (`car.bulbs = [..]` on a loaded target whose rows are the
-- `fn` **reset**`(self: &mut Self)` — Forget the rows (Rails `reset`): the collection is not loaded until `load`
-- `fn` **save_built**`(self: &mut Self, db: &E) -> Result<usize> where E: Executor + Suits<R::Target::Write>` — Save the new records of the target (what saving the owner does with Rails' built children):
-- `fn` **size**`(self: &Self, db: &E) -> Result<usize>` — How many children there are (Rails `size`): the rows in memory when loaded, else a
-- `fn` **stale_target**`(self: &Self, owner: &R::Source) -> bool` — Rails `stale_target?` of a collection through a `belongs_to`: the target was loaded for an owner whose link key has
-- `fn` **take**`(self: &mut Self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>> where R::Target: Clone` — The first `n` members of the target (Rails `take(n)`); see [`Collection::nth`]
-- `fn` **target**`(self: &Self) -> impl Trait` — Every member of the target, stored rows first and then the new records (Rails walks the
-- `fn` **upsert_many**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk> where N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_many`](Self::insert_many)
-- `fn` **write**`(self: &mut Self, write: W, db: &E) -> Result<Written<W::Output>> where E: Executor, W: BulkWrite<R::Target, E>` — Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
+
+#### `impl where R: Relation, R::Source: Keyed + Writable, R::Target: Keyed + Writable`
+
+- **build**`(self: &mut Self, new: N) -> &Built<R::Target>`
+- **contains_built**`(self: &Self, shape: &Built<R::Target>) -> bool`
+- **insert_many**`(self: &Self, rows: I) -> InsertMany<R::Target>`
+- **save_built**`(self: &mut Self, db: &E) -> Result<usize>`
+- **upsert_many**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk>`
+- **write**`(self: &mut Self, write: W, db: &E) -> Result<Written<W::Output>>`
+
+#### `impl where R: Relation, R::Target: Keyed`
+
+- **append**`(self: &mut Self, child: R::Target)`
+- **as_slice**`(self: &Self) -> &[R::Target]`
+- **built**`(self: &Self) -> &[Built<R::Target>]`
+- **contains**`(self: &Self, child: &R::Target) -> bool`
+- **empty**`(self: &Self, db: &E) -> Result<bool>`
+- **first**`(self: &Self) -> Option<&R::Target>`
+- **ids**`(self: &Self) -> Vec<R::Target::Key>`
+- **ids_with_built**`(self: &Self, db: &E) -> Result<Vec<Option<R::Target::Key>>>`
+- **into_vec**`(self: Self) -> Vec<R::Target>`
+- **is_empty**`(self: &Self) -> bool`
+- **is_loaded**`(self: &Self) -> bool`
+- **iter**`(self: &Self) -> Iter<R::Target>`
+- **last**`(self: &Self) -> Option<&R::Target>`
+- **last_entry**`(self: &mut Self, db: &E) -> Result<Option<Entry<R::Target>>>`
+- **len**`(self: &Self) -> usize`
+- **load**`(self: &mut Self, db: &E) -> Result<&[R::Target]>`
+- **nth**`(self: &mut Self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>`
+- **reload**`(self: &mut Self, db: &E) -> Result<&[R::Target]>`
+- **remove**`(self: &mut Self, child: &R::Target)`
+- **replace_in_memory**`(self: &mut Self, incoming: Vec<R::Target>)`
+- **reset**`(self: &mut Self)`
+- **size**`(self: &Self, db: &E) -> Result<usize>`
+- **stale_target**`(self: &Self, owner: &R::Source) -> bool`
+- **take**`(self: &mut Self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>`
+- **target**`(self: &Self) -> impl Trait`
 
 ### `CounterCache`
 
-- `fn` **counters**`(keys: impl Trait) -> Counters<Self>` — Counter updates of the rows with these keys (a missing row is not an error, as in
+- `fn` **counters**`(keys: impl Trait) -> Counters<Self>` — Counter updates of the rows with these keys (a missing row is not an error, as in Rails)
 
 ### `Counters<M, Rs>`
 
@@ -6169,17 +6286,17 @@ since they restate the trait's own API.
 - `fn` **touch**`(self: Self) -> Self` — Also set `updated_at` (`touch: true`)
 - `fn` **touch_at**`(self: Self, time: Timestamp) -> Self` — Touch with this time instead of the clock (`touch: { time: .. }`)
 - `fn` **touch_columns**`(self: Self, columns: C) -> Self` — Also set `updated_at` and these timestamp columns (`touch: :written_on`)
-- `fn` **update**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<M::Write>` — Send the update; returns the rows written
+- `fn` **update**`(self: Self, db: &E) -> Result<u64>` — Send the update; returns the rows written
 
 ### `Dependent`
 
 - `variant` **Delete** — Delete each row through the typed delete path (hooks and their dependents run)
 - `variant` **DeleteAll** — One `DELETE` of every row
-- `variant` **DestroyAsync** — The children are destroyed after the owner's transaction commits, by a job the pool's
+- `variant` **DestroyAsync** — The children are destroyed after the owner's transaction commits, by a job the pool's…
 - `variant` **Nullify** — One `UPDATE` setting the foreign key to `NULL`
 - `variant` **Restrict** — `Error::ForeignKeyViolation` when a row depends on the record
-- `variant` **RestrictWithError** — `Error::Validation` with a `base` error naming the dependents (Rails
-- `variant` **RestrictWithException** — `Error::DeleteRestricted` when a row depends on the record (Rails `restrict_with_exception`,
+- `variant` **RestrictWithError** — `Error::Validation` with a `base` error naming the dependents (Rails `restrict_with_error`); the…
+- `variant` **RestrictWithException** — `Error::DeleteRestricted` when a row depends on the record (Rails `restrict_with_exception`…
 
 ### `Entry`
 
@@ -6193,155 +6310,170 @@ since they restate the trait's own API.
 
 ### `Graph`
 
-- `fn` **belongs_to**`(self: Self, _relation: R, parent: G) -> Graph<M, (Belongs<R, G::Child>, K)> where R: Parent<Source = M>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach the record a `belongs_to` points at: it is saved first and its key becomes the
-- `fn` **belongs_to_morph**`(self: Self, _field: F, parent: G) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)> where F: Morph<Model = M> + MorphTo<T>, T: Keyed + Writable, G: IntoChild<T, I>` — Attach the record a polymorphic `#[morph_to]` field points at (`chef.employable =
-- `fn` **create**`(shape: N) -> Self` — A new record: its create shape (a `belongs_to` key or an owner key may be left unset
-- `fn` **load_target**`(self: &Self, relation: R, db: &E) -> Result<LoadedTarget<R::Target>> where R: Relation<Source = M>, R::Target: Keyed, E: Executor, K: Sync` — The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the
+- `fn` **belongs_to**`(self: Self, _relation: R, parent: G) -> Graph<M, (Belongs<R, G::Child>, K)>` — Attach the record a `belongs_to` points at: it is saved first and its key becomes the parent's…
+- `fn` **belongs_to_morph**`(self: Self, _field: F, parent: G) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)>` — Attach the record a polymorphic `#[morph_to]` field points at (…
+- `fn` **create**`(shape: N) -> Self` — A new record: its create shape (a `belongs_to` key or an owner key may be left unset when the graph…
+- `fn` **load_target**`(self: &Self, relation: R, db: &E) -> Result<LoadedTarget<R::Target>>` — The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the owner)…
 - `fn` **of**`(record: &M) -> Self` — A stored record without changes of its own (Rails `post.save` after building children)
-- `fn` **save**`(self: Self, db: &E) -> Result<M> where E: Executor + Suits<MultiStatement> + Transact` — Save the record and what is attached, atomically: a transaction on a pool, a savepoint
-- `fn` **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self` — Hand the record this graph saves to `sibling`, so another attachment of the same owner can
-- `fn` **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)> where R: Assoc<Source = M>, R::Target: Keyed, R::Proxy: CollectionIds<R>, I: IntoIterator, I::Item: Into<R::Target::Key>` — Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the
-- `fn` **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)> where R: ThroughJoin + Relation<Source = M, Card = Many>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach a record to a `has_many … through` over one plain link (D209): the target is
+- `fn` **save**`(self: Self, db: &E) -> Result<M>` — Save the record and what is attached, atomically: a transaction on a pool, a savepoint inside an…
+- `fn` **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self` — Hand the record this graph saves to `sibling`, so another attachment of the same owner can refer to…
+- `fn` **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>` — Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the row is…
+- `fn` **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>` — Attach a record to a `has_many … through` over one plain link (D209): the target is saved as…
 - `fn` **update**`(changes: impl Trait) -> Self` — A stored record with changes: `Graph::update(post.change().title("x"))`
 
 ### `Graph<M, ()>`
 
-- `fn` **create**`(shape: N) -> Self` — A new record: its create shape (a `belongs_to` key or an owner key may be left unset
+- `fn` **create**`(shape: N) -> Self` — A new record: its create shape (a `belongs_to` key or an owner key may be left unset when the graph…
 - `fn` **of**`(record: &M) -> Self` — A stored record without changes of its own (Rails `post.save` after building children)
 - `fn` **update**`(changes: impl Trait) -> Self` — A stored record with changes: `Graph::update(post.change().title("x"))`
 
 ### `Graph<M, K>`
 
-- `fn` **assigned_link**`(self: &Self, relation: R) -> Vec<(&str, Option<Bind>)>` — The foreign-key columns a `belongs_to` attachment sets on the owner, as Rails reads them
-- `fn` **association_changed**`(self: &Self, relation: R) -> bool` — Whether the graph changes the link of a `belongs_to` (Rails `parent_changed?`), read before
-- `fn` **attached**`(self: &Self, _relation: R) -> usize` — How many records are attached under `relation` (a `through` relation also counts under
-- `fn` **belongs_to**`(self: Self, _relation: R, parent: G) -> Graph<M, (Belongs<R, G::Child>, K)> where R: Parent<Source = M>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach the record a `belongs_to` points at: it is saved first and its key becomes the
-- `fn` **belongs_to_both**`(self: Self, _first: R1, _second: R2, parent: G) -> Graph<M, (BelongsBoth<R1, R2, G::Child>, K)> where R1: Parent<Source = M>, R2: Parent<Source = M, Target = R1::Target>, R1::Target: Keyed + Writable, G: IntoChild<R1::Target, I>` — Attach one new record as the parent of two `belongs_to` relations that point at the
-- `fn` **belongs_to_morph**`(self: Self, _field: F, parent: G) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)> where F: Morph<Model = M> + MorphTo<T>, T: Keyed + Writable, G: IntoChild<T, I>` — Attach the record a polymorphic `#[morph_to]` field points at (`chef.employable =
-- `fn` **detach**`(self: Self, _relation: R, shape: N) -> Self` — Take back a record that was attached as a create shape and not saved yet (Rails
-- `fn` **habtm**`(self: Self, _relation: R, child: G) -> Graph<M, (HabtmKid<R, G::Child>, K)> where R: Habtm + Relation<Source = M>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach a record to a `has_and_belongs_to_many`: it is saved as the relation's `autosave`
-- `fn` **habtm_loaded**`(self: Self, _relation: R, child: G) -> Graph<M, (HabtmKid<R, G::Child>, K)> where R: Habtm + Relation<Source = M>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach a record that is already one of the owner's `has_and_belongs_to_many` targets
-- `fn` **has_many**`(self: Self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)> where R: Owns<Source = M, Card = Many>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach a record to a `has_many`
-- `fn` **has_one**`(self: Self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)> where R: Owns<Source = M, Card = OptionalOne>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach a record to a `has_one`
-- `fn` **ids**`(self: &Self, _relation: R) -> Vec<R::Target::Key> where R::Target: Keyed` — The keys [`set_ids`](Self::set_ids) named for `relation`, in the order given (Rails
-- `fn` **includes**`(self: &Self, _relation: R, record: &R::Target) -> bool where R: Relation<Source = M>, R::Target: Keyed` — Whether `record` is attached under `relation` (Rails `firm.clients.include?(client)` on a
-- `fn` **index_errors**`(self: Self) -> Self` — File the failures of a collection under `birds[0].name` (Rails `index_errors`)
-- `fn` **inverse_loaded**`(self: &Self, relation: R) -> bool` — Whether the records attached under a `has_one` / `has_many` have their parent set in
-- `fn` **inverse_size**`(self: &Self, relation: R) -> usize` — How many records the inverse collection of the parent attached under a `belongs_to` holds
-- `fn` **load_target**`(self: &Self, relation: R, db: &E) -> Result<LoadedTarget<R::Target>> where R: Relation<Source = M>, R::Target: Keyed, E: Executor, K: Sync` — The target of `relation` as Rails loads it (`owner.relation.to_a`, a `Preloader` over the
-- `fn` **mark_for_destruction**`(self: Self) -> Self` — Queue this record for destruction when it is attached to another graph (Rails
-- `fn` **morph_target**`(self: &Self, _field: F) -> Option<Attached<T>> where F: Morph<Model = M> + MorphTo<T>, T: Keyed + Writable` — The record attached under the polymorphic `belongs_to` `field` as a `T`, before the save
-- `fn` **nested**`(self: Self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)> where R: NestedRel<Source = M>, R::Target: NestedModel, N: IntoEntries<R::Target::Params>` — Attach nested attributes to a relation that declares `nested(..)`: one record
-- `fn` **nested_morph**`(self: Self, field: F, params: T::Params) -> Graph<M, (BelongsMorph<F, Graph<T, ()>, T>, K)> where F: Morph<Model = M> + MorphTo<T>, T: NestedModel` — `entryable_type: "Message", entryable_attributes: { .. }` on a polymorphic `belongs_to` (a
-- `fn` **save**`(self: Self, db: &E) -> Result<M> where E: Executor + Suits<MultiStatement> + Transact` — Save the record and what is attached, atomically: a transaction on a pool, a savepoint
-- `fn` **save_ref**`(self: &Self, db: &E) -> Result<M> where Self: Clone + Sync, E: Executor + Suits<MultiStatement> + Transact` — [`save`](Self::save) that leaves the graph intact: a failed save keeps what was built, so
-- `fn` **save_saved**`(self: Self, db: &E) -> Result<Saved<M>> where E: Executor + Suits<MultiStatement> + Transact` — [`save`](Self::save), and the result also says what the write changed
-- `fn` **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self` — Hand the record this graph saves to `sibling`, so another attachment of the same owner can
-- `fn` **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)> where R: Assoc<Source = M>, R::Target: Keyed, R::Proxy: CollectionIds<R>, I: IntoIterator, I::Item: Into<R::Target::Key>` — Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the
-- `fn` **skip_validation**`(self: Self) -> Self` — Save without the parent's validation (Rails `save(validate: false)`); attached records
-- `fn` **targets**`(self: &Self, _relation: R) -> Vec<Attached<R::Target>>` — The records attached under `relation`, oldest first, read back before the save (Rails
-- `fn` **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)> where R: ThroughJoin + Relation<Source = M, Card = Many>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Attach a record to a `has_many … through` over one plain link (D209): the target is
-- `fn` **through_one**`(self: Self, _relation: R, child: G, join: J) -> Graph<M, (Through<R, G::Child>, K)> where R: ThroughJoin + Relation<Source = M, Card = OptionalOne>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>, J: PartialRow<R::Join>` — Attach a record to a `has_one … through` over one plain link (Rails `member.club = club` on a member that is
-- `fn` **through_parent**`(self: Self, _relation: R, target: G) -> Graph<M, (Belongs<R::JoinRel, Graph<R::Join, (Belongs<R::Via, G::Child>, ())>>, K)> where R: ThroughJoin + Relation<Source = M, Card = OptionalOne>, R::JoinRel: Parent<Source = M, Target = R::Join>, R::Via: Parent<Source = R::Join, Target = R::Target>, R::Join: Keyed + Writable, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>` — Assign the target of a `has_one … through` a `belongs_to` (Rails `MemberDetail.new(member_type: type)`): the join
-- `fn` **through_targets**`(self: &Self, _relation: R) -> Vec<Attached<R::Target>>` — The records a `through` relation reaches among the new records of the graph (Rails `author.comments` on an author
-- `fn` **through_with**`(self: Self, _relation: R, child: G, join: J) -> Graph<M, (Through<R, G::Child>, K)> where R: ThroughJoin + Relation<Source = M, Card = Many>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>, J: PartialRow<R::Join>` — [`through`](Self::through) with attributes on the join record
-- `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the record and what is attached pass their rules (Rails `valid?`); rules that
-- `fn` **validate_absence_of**`(self: &Self, relation: R) -> Result<(), ValidationErrors>` — `validates_absence_of :relation` over what is attached: a record marked for destruction
-- `fn` **validate_presence_of**`(self: &Self, relation: R) -> Result<(), ValidationErrors>` — `validates_presence_of :relation` over what is attached: a record marked for destruction
+
+#### `impl where M: Keyed + Writable`
+
+- **belongs_to**`(self: Self, _relation: R, parent: G) -> Graph<M, (Belongs<R, G::Child>, K)>`
+- **belongs_to_both**`(self: Self, _first: R1, _second: R2, parent: G) -> Graph<M, (BelongsBoth<R1, R2, G::Child>, K)>`
+- **belongs_to_morph**`(self: Self, _field: F, parent: G) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)>`
+- **habtm**`(self: Self, _relation: R, child: G) -> Graph<M, (HabtmKid<R, G::Child>, K)>`
+- **habtm_loaded**`(self: Self, _relation: R, child: G) -> Graph<M, (HabtmKid<R, G::Child>, K)>`
+- **has_many**`(self: Self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>`
+- **has_one**`(self: Self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>`
+- **index_errors**`(self: Self) -> Self`
+- **mark_for_destruction**`(self: Self) -> Self`
+- **nested**`(self: Self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)>`
+- **nested_morph**`(self: Self, field: F, params: T::Params) -> Graph<M, (BelongsMorph<F, Graph<T, ()>, T>, K)>`
+- **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self`
+- **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>`
+- **skip_validation**`(self: Self) -> Self`
+- **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>`
+- **through_one**`(self: Self, _relation: R, child: G, join: J) -> Graph<M, (Through<R, G::Child>, K)>`
+- **through_parent**`(self: Self, _relation: R, target: G) -> Graph<M, (Belongs<R::JoinRel, Graph<R::Join, (Belongs<R::Via, G::Child>, ())>>, K)>`
+- **through_with**`(self: Self, _relation: R, child: G, join: J) -> Graph<M, (Through<R, G::Child>, K)>`
+
+#### `impl where M: Keyed + Writable, K: Kids<M>`
+
+- **assigned_link**`(self: &Self, relation: R) -> Vec<(&str, Option<Bind>)>`
+- **association_changed**`(self: &Self, relation: R) -> bool`
+- **attached**`(self: &Self, _relation: R) -> usize`
+- **detach**`(self: Self, _relation: R, shape: N) -> Self`
+- **ids**`(self: &Self, _relation: R) -> Vec<R::Target::Key>`
+- **includes**`(self: &Self, _relation: R, record: &R::Target) -> bool`
+- **inverse_loaded**`(self: &Self, relation: R) -> bool`
+- **inverse_size**`(self: &Self, relation: R) -> usize`
+- **load_target**`(self: &Self, relation: R, db: &E) -> Result<LoadedTarget<R::Target>>`
+- **morph_target**`(self: &Self, _field: F) -> Option<Attached<T>>`
+- **save**`(self: Self, db: &E) -> Result<M>`
+- **save_ref**`(self: &Self, db: &E) -> Result<M>`
+- **save_saved**`(self: Self, db: &E) -> Result<Saved<M>>`
+- **targets**`(self: &Self, _relation: R) -> Vec<Attached<R::Target>>`
+- **through_targets**`(self: &Self, _relation: R) -> Vec<Attached<R::Target>>`
+- **validate**`(self: &Self) -> Result<(), ValidationErrors>`
+- **validate_absence_of**`(self: &Self, relation: R) -> Result<(), ValidationErrors>`
+- **validate_presence_of**`(self: &Self, relation: R) -> Result<(), ValidationErrors>`
 
 ### `HabtmOf`
 
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the
+- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
 
 ### `HabtmOf<R>`
 
-- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`project.developers.build`) with the collection's
-- `fn` **clear**`(self: &Self, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Unlink every target (`collection.clear`, `delete_all`, `destroy_all`; a habtm destroys
-- `fn` **collection**`(self: &Self) -> Collection<R>` — A collection not read yet (`post.comments` before anything touched it): a
-- `fn` **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — Insert the target (`developer.projects.create(..)`) and the join row that links it
-- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Unlink `target` (`collection.delete`): its join rows go, the row stays. Answers how many
-- `fn` **delete_all_of**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Unlink every target in the list
-- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>, C: IntoCond<R::Target, I>` — The first target matching `condition`, or a new one made from `new` with its join row
-- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — The first target, or a new one made from `new` with its join row
+- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`project.developers.build`) with the collection's `before_add` /…
+- `fn` **clear**`(self: &Self, db: &E) -> Result<u64>` — Unlink every target (`collection.clear`, `delete_all`, `destroy_all`; a habtm destroys its join…
+- `fn` **collection**`(self: &Self) -> Collection<R>` — A collection not read yet (`post.comments` before anything touched it): a [`Collection`] with no…
+- `fn` **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within the owner's children
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target (`developer.projects.create(..)`) and the join row that links it
+- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>` — Unlink `target` (`collection.delete`): its join rows go, the row stays
+- `fn` **delete_all_of**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Unlink every target in the list
+- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target matching `condition`, or a new one made from `new` with its join row
+- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>` — The first target, or a new one made from `new` with its join row
 - `fn` **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>` — The keys of the children (`comment_ids`)
 - `fn` **load**`(self: &Self, db: &E) -> Result<Collection<R>>` — Read the collection into a [`Collection`] value (`post.comments.load`)
-- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<()> where E: Executor + Suits<R::Target::Write>` — Link `target` (`developer.projects << project`): one join row, as many times as asked
-- `fn` **push_all**`(self: &Self, targets: &[R::Target], db: &E) -> Result<()> where E: Executor + Suits<R::Target::Write>` — Link every target (`developer.projects.concat(a, b)`): one join row each, one statement
-- `fn` **query**`(self: &Self) -> Query<R::Target>` — The collection as a query, for an extension trait implemented on the proxy
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the
-- `fn` **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>, K: Into<R::Target::Key>` — `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and
+- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<()>` — Link `target` (`developer.projects << project`): one join row, as many times as asked
+- `fn` **push_all**`(self: &Self, targets: &[R::Target], db: &E) -> Result<()>` — Link every target (`developer.projects.concat(a, b)`): one join row each, one statement
+- `fn` **query**`(self: &Self) -> Query<R::Target>` — The collection as a query, for an extension trait implemented on the proxy (Rails'…
+- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
+- `fn` **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64>` — `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and…
 
 ### `HasManyOf`
 
 - `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`post.comments.build`); nothing is written
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — Insert a child of this owner (`post.comments.create(..)`): the shape plus the key
-- `fn` **destroy**`(self: &Self, child: &R::Target, db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>` — Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
-- `fn` **replace**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>` — Make the collection exactly `children` (`post.comments = [..]`): the current ones that
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert a child of this owner (`post.comments.create(..)`): the shape plus the key
+- `fn` **destroy**`(self: &Self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>` — Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own delete…
+- `fn` **replace**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>` — Make the collection exactly `children` (`post.comments = [..]`): the current ones that are not in…
 
 ### `HasManyOf<R>`
 
-- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`post.comments.build`); nothing is written
-- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
-- `fn` **clear**`(self: &Self, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Empty the collection without running the children's callbacks (`collection.clear`,
-- `fn` **collection**`(self: &Self) -> Collection<R>` — A collection not read yet (`post.comments` before anything touched it): a
-- `fn` **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — Insert a child of this owner (`post.comments.create(..)`): the shape plus the key
-- `fn` **create_many**`(self: &Self, rows: I, db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — One [`create`](Self::create) per shape, in order (`post.comments.create([{..}, {..}])`);
-- `fn` **delete**`(self: &Self, child: &R::Target, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Take `child` out of the collection as `dependent` says (Rails `collection.delete`):
-- `fn` **delete_all**`(self: &Self, how: Dependent, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
-- `fn` **delete_many**`(self: &Self, children: &[R::Target], db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>` — Take each of `children` out of the collection as `dependent` says (Rails
-- `fn` **destroy**`(self: &Self, child: &R::Target, db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>` — Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
-- `fn` **destroy_all**`(self: &Self, db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>` — Destroy every child (`collection.destroy_all`) and answer the records destroyed. The
-- `fn` **destroy_many**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>` — Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
-- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>, C: IntoCond<R::Target, I>` — The first child matching `condition`, or a new one made from `new`
-- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — The first child, or a new one made from `new` (`comments.first_or_create`)
-- `fn` **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>` — The keys of the children (`comment_ids`)
-- `fn` **insert_many**`(self: &Self, rows: I) -> InsertMany<R::Target> where N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — Rails `author.books.insert_all!(rows)`: one bulk insert whose rows all carry this
-- `fn` **load**`(self: &Self, db: &E) -> Result<Collection<R>>` — Read the collection into a [`Collection`] value (`post.comments.load`)
-- `fn` **owner**`(self: &Self) -> &R::Source` — Rails `proxy_association.owner`: the record this collection belongs to, for an extension
-- `fn` **proxy_association**`(self: &Self) -> Self` — Rails `proxy_association`: the association itself
-- `fn` **push**`(self: &Self, child: &R::Target, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>` — Make `child` this owner's (`post.comments << comment`): sets the key and saves,
-- `fn` **query**`(self: &Self) -> Query<R::Target>` — The collection as a query, for an extension trait implemented on the proxy
-- `fn` **replace**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>` — Make the collection exactly `children` (`post.comments = [..]`): the current ones that
-- `fn` **replace_with**`(self: &Self, children: &[R::Target], new: I, db: &E) -> Result<Vec<R::Target>> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — `firm.accounts = [stored, .., Account.new(..)]` (Rails `replace` with new records among
-- `fn` **scoped**`(self: Self, narrow: impl Trait) -> ScopedMany<R>` — `post.comments.where(..)`: the collection narrowed by `narrow`; it keeps its association
-- `fn` **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64> where E: Executor + Suits<R::Target::Write>, K: Into<R::Target::Key>` — `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
-- `fn` **size**`(self: &Self, db: &E) -> Result<i64>` — `collection.size` (HB, D218): the owner's counter column when the relation declares
-- `fn` **upsert_many**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk> where N: PartialRow<R::Target>, I: IntoIterator<Item = N>` — Rails `author.books.upsert_all(rows)`; the rows carry this owner's key
+
+#### `impl where R: Owns, R::Source: Keyed + Writable, R::Target: Keyed + Writable`
+
+- **build**`(self: &Self, new: N) -> Built<R::Target>`
+- **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>`
+- **clear**`(self: &Self, db: &E) -> Result<u64>`
+- **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>`
+- **create_many**`(self: &Self, rows: I, db: &E) -> Result<Vec<R::Target>>`
+- **delete**`(self: &Self, child: &R::Target, db: &E) -> Result<u64>`
+- **delete_all**`(self: &Self, how: Dependent, db: &E) -> Result<u64>`
+- **delete_many**`(self: &Self, children: &[R::Target], db: &E) -> Result<u64>`
+- **destroy**`(self: &Self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>`
+- **destroy_all**`(self: &Self, db: &E) -> Result<Vec<R::Target>>`
+- **destroy_many**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>`
+- **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>`
+- **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>`
+- **insert_many**`(self: &Self, rows: I) -> InsertMany<R::Target>`
+- **push**`(self: &Self, child: &R::Target, db: &E) -> Result<R::Target>`
+- **replace**`(self: &Self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>`
+- **replace_with**`(self: &Self, children: &[R::Target], new: I, db: &E) -> Result<Vec<R::Target>>`
+- **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64>`
+- **upsert_many**`(self: &Self, rows: I) -> Upsert<R::Target, Bulk>`
+
+#### `impl where R: Relation`
+
+- **owner**`(self: &Self) -> &R::Source`
+- **proxy_association**`(self: &Self) -> Self`
+
+#### `impl where R: Relation, R::Target: Keyed`
+
+- **collection**`(self: &Self) -> Collection<R>`
+- **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>`
+- **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>`
+- **load**`(self: &Self, db: &E) -> Result<Collection<R>>`
+- **query**`(self: &Self) -> Query<R::Target>`
+- **scoped**`(self: Self, narrow: impl Trait) -> ScopedMany<R>`
+- **size**`(self: &Self, db: &E) -> Result<i64>`
 
 ### `HasOneOf`
 
-- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and
-- `fn` **clear**`(self: &Self, db: &E) -> Result<bool> where E: Executor + Suits<R::Target::Write>` — `firm.account = nil`: the current target leaves as `dependent` says. Answers whether
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — Insert the new target (`create_account`), then take the old one out as `dependent`
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>` — Make `target` this owner's one (`firm.account = account`): the current target, when
+- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and the current…
+- `fn` **clear**`(self: &Self, db: &E) -> Result<bool>` — `firm.account = nil`: the current target leaves as `dependent` says
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…
+- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Target>` — Make `target` this owner's one (`firm.account = account`): the current target, when it is another…
 
 ### `HasOneOf<R>`
 
-- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and
-- `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — [`build`](Self::build) that reports the use of a deprecated association (`build_account`
-- `fn` **clear**`(self: &Self, db: &E) -> Result<bool> where E: Executor + Suits<R::Target::Write>` — `firm.account = nil`: the current target leaves as `dependent` says. Answers whether
-- `fn` **clear_over**`(self: &Self, held: Option<&R::Target>, db: &E) -> Result<bool> where E: Executor + Suits<R::Target::Write>` — [`clear`](Self::clear) for an owner that already holds its target (`firm.account`
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — Insert the new target (`create_account`), then take the old one out as `dependent`
+- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and the current…
+- `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — [`build`](Self::build) that reports the use of a deprecated association (`build_account` on a…
+- `fn` **clear**`(self: &Self, db: &E) -> Result<bool>` — `firm.account = nil`: the current target leaves as `dependent` says
+- `fn` **clear_over**`(self: &Self, held: Option<&R::Target>, db: &E) -> Result<bool>` — [`clear`](Self::clear) for an owner that already holds its target (`firm.account` loaded): `held`…
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…
 - `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `firm.reload_account`: the owner's current target, read again (`None` when it has none)
-- `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `firm.reset_account`: forget the cached target. A read here is always a query and nothing
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>` — Make `target` this owner's one (`firm.account = account`): the current target, when
-- `fn` **set_counted**`(self: &Self, target: &R::Target, db: &E) -> Result<(R::Target, R::Source)> where R::Source: Model, E: Executor + Suits<R::Target::Write>` — [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count
-- `fn` **set_new**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>, N: PartialRow<R::Target>` — Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves
-- `fn` **set_over**`(self: &Self, held: Option<&R::Target>, target: &R::Target, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write>` — [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded):
-- `fn` **set_tracked**`(self: &Self, target: &mut Tracked<R::Target>, db: &E) -> Result<()> where R::Target: Model + Clone, E: Executor + Suits<R::Target::Write>` — `pirate.ship = ship` for a `ship` changed in place (Rails saves the dirty record with the assignment): the changed
+- `fn` **reset**`(self: &Self, db: &E) -> Result<()>` — `firm.reset_account`: forget the cached target
+- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Target>` — Make `target` this owner's one (`firm.account = account`): the current target, when it is another…
+- `fn` **set_counted**`(self: &Self, target: &R::Target, db: &E) -> Result<(R::Target, R::Source)>` — [`set`](Self::set) that also answers the owner as Rails holds it afterwards: the count columns the…
+- `fn` **set_new**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves as…
+- `fn` **set_over**`(self: &Self, held: Option<&R::Target>, target: &R::Target, db: &E) -> Result<R::Target>` — [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded): `held` is…
+- `fn` **set_tracked**`(self: &Self, target: &mut Tracked<R::Target>, db: &E) -> Result<()>` — `pirate.ship = ship` for a `ship` changed in place (Rails saves the dirty record with the…
 
 ### `InsertMany<M>`
 
-- `fn` **new**`(rows: R) -> Self where R: IntoIterator, R::Item: NewRow<M>` — A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
-- `fn` **on_conflict_ignore**`(self: Self) -> Self` — Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`)
-- `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: stamp (or do not stamp) the managed timestamps
-- `fn` **returning**`(self: Self, db: &E) -> Result<Vec<M>> where E: Executor + Suits<MultiStatement>` — Insert the rows and return them as the database stored them, in input order
-- `fn` **returning_keys**`(self: Self, db: &E) -> Result<Vec<M::Key>> where E: Executor + Suits<MultiStatement>` — Insert the rows and return their keys, in input order (rows skipped by
-- `fn` **returning_with**`(self: Self, projection: P, db: &E) -> Result<Vec<P::Output>> where P: Projection<M, I>, E: Executor + Suits<MultiStatement>` — Insert the rows and return expressions over what was stored, in input order
-- `fn` **run**`(self: Self, db: &E) -> Result<u64> where E: Executor + Suits<MultiStatement>` — Insert the rows and return how many were inserted. No rows, no statement
-- `fn` **single**`(self: Self) -> Self` — Rails `insert` (one row) rather than `insert_all`: the statement is named `Book Insert`
+- `fn` **new**`(rows: R) -> Self` — A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or whole records)
+- `fn` **on_conflict_ignore**`(self: Self) -> Self` — Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`) instead of failing…
+- `fn` **record_timestamps**`(self: Self, record: bool) -> Self` — Rails' `record_timestamps:` option: stamp (or do not stamp) the managed timestamps of these rows…
+- `fn` **returning**`(self: Self, db: &E) -> Result<Vec<M>>` — Insert the rows and return them as the database stored them, in input order (rows skipped by…
+- `fn` **returning_keys**`(self: Self, db: &E) -> Result<Vec<M::Key>>` — Insert the rows and return their keys, in input order (rows skipped by `on_conflict_ignore` are…
+- `fn` **returning_with**`(self: Self, projection: P, db: &E) -> Result<Vec<P::Output>>` — Insert the rows and return expressions over what was stored, in input order (…
+- `fn` **run**`(self: Self, db: &E) -> Result<u64>` — Insert the rows and return how many were inserted
+- `fn` **single**`(self: Self) -> Self` — Rails `insert` (one row) rather than `insert_all`: the statement is named `Book Insert` in logs and…
 
 ### `JoinHooks`
 
@@ -6377,7 +6509,7 @@ since they restate the trait's own API.
 
 ### `NewRow`
 
-- `fn` **unsaved**`(self: Self, db: &E) -> impl Trait where Self: Sized + Send` — The record `Model.new(..)` is in Rails, held as a value (D403): every column as the
+- `fn` **unsaved**`(self: Self, db: &E) -> impl Trait` — The record `Model.new(..)` is in Rails, held as a value (D403): every column as the shape sets it…
 
 ### `NewValues<T>`
 
@@ -6395,10 +6527,10 @@ since they restate the trait's own API.
 
 ### `ScopedGraph<M, S, K>`
 
-- `fn` **create**`(self: Self, new: N, db: &E) -> Result<M> where E: Executor + Suits<MultiStatement> + Transact, N: PartialRow<M>` — Insert a row: `new`'s values over the query's scope, then the nested entries, in one
-- `fn` **filter**`(self: Self, condition: C) -> Self where C: IntoCond<S, I>` — Keep the rows matching a condition: the query's scope, as for `Query::filter`
-- `fn` **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)> where E: Executor + Suits<MultiStatement> + Transact, C: IntoCond<S, I>, N: PartialRow<M>` — The first row matching `condition`, else the row `new` creates with the nested entries;
-- `fn` **nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, K)> where R: NestedRel<Source = M>, R::Target: NestedModel, N: IntoEntries<R::Target::Params>` — Nested attributes for one more relation (Rails calling `create_with` again)
+- `fn` **create**`(self: Self, new: N, db: &E) -> Result<M>` — Insert a row: `new`'s values over the query's scope, then the nested entries, in one transaction…
+- `fn` **filter**`(self: Self, condition: C) -> Self` — Keep the rows matching a condition: the query's scope, as for `Query::filter`
+- `fn` **find_or_create_by**`(self: Self, condition: C, new: N, db: &E) -> Result<(M, bool)>` — The first row matching `condition`, else the row `new` creates with the nested entries; `true` when…
+- `fn` **nested**`(self: Self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, K)>` — Nested attributes for one more relation (Rails calling `create_with` again)
 
 ### `ScopedMany<R>`
 
@@ -6421,144 +6553,152 @@ since they restate the trait's own API.
 
 ### `ThroughManyOf`
 
-- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`post.people.build`) with the relation's `before_add` /
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write> + Suits<R::Join::Write>, N: NewRow<R::Target>` — Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
-- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken
-- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Link `target` to this owner (`post.tags << tag`): insert the join row and answer it
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that
+- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`post.people.build`) with the relation's `before_add` / `after_add`…
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target (`post.tags.create(..)`), then the join row that links it
+- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>` — Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken out as…
+- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join>` — Link `target` to this owner (`post.tags << tag`): insert the join row and answer it
+- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>` — Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that are not in…
 
 ### `ThroughManyOf<R>`
 
-- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`post.people.build`) with the relation's `before_add` /
-- `fn` **build_through**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — A create shape for a target of a `through` over one singular link (`organization.posts.build`, the organization's
-- `fn` **clear**`(self: &Self, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Unlink every target (`collection.clear`): the join rows are deleted
-- `fn` **collection**`(self: &Self) -> Collection<R>` — A collection not read yet (`post.comments` before anything touched it): a
-- `fn` **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write> + Suits<R::Join::Write>, N: NewRow<R::Target>` — Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
-- `fn` **create_with**`(self: &Self, new: N, join: J, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write> + Suits<R::Join::Write>, N: NewRow<R::Target>, J: PartialRow<R::Join>` — [`create`](Self::create) with attributes on the join row
-- `fn` **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken
-- `fn` **delete_all**`(self: &Self, how: Dependent, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write>` — Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
-- `fn` **destroy**`(self: &Self, target: &R::Target, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Unlink `target` by destroying each join row through its own delete, whatever
-- `fn` **discard_built**`(self: &Self, built: &Built<R::Target>) -> Result<()>` — Drop a record [`build_added`](Self::build_added) shaped (`post.people = [..]` replacing
-- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)> where E: Executor + Suits<R::Target::Write> + Suits<R::Join::Write>, N: NewRow<R::Target>, C: IntoCond<R::Target, I>` — The first target matching `condition`, or a new one made from `new` with its join row
-- `fn` **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)> where E: Executor + Suits<R::Target::Write> + Suits<R::Join::Write>, N: NewRow<R::Target>` — The first target, or a new one made from `new` with its join row
-- `fn` **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>` — The keys of the children (`comment_ids`)
-- `fn` **load**`(self: &Self, db: &E) -> Result<Collection<R>>` — Read the collection into a [`Collection`] value (`post.comments.load`)
-- `fn` **push**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Link `target` to this owner (`post.tags << tag`): insert the join row and answer it
-- `fn` **push_with**`(self: &Self, target: &R::Target, join: N, db: &E) -> Result<R::Join> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>, N: PartialRow<R::Join>` — [`push`](Self::push) with attributes on the join row
-- `fn` **query**`(self: &Self) -> Query<R::Target>` — The collection as a query, for an extension trait implemented on the proxy
-- `fn` **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>` — Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that
-- `fn` **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>, K: Into<R::Target::Key>` — `post.tag_ids = [..]`: find the rows (`NotFound` when one is missing) and
-- `fn` **set_ids_by**`(self: &Self, column: C, ids: impl Trait, db: &E) -> Result<u64> where E: Executor + Suits<R::Join::Write> + Suits<R::Source::Write>, C: Column<Model = R::Target> + IntoExpr, V: Value<C, C::Type>` — `author.essay_category_ids = [..]` over a source `belongs_to(.., primary_key = column)`: the
+
+#### `impl where R: Relation, R::Target: Keyed`
+
+- **collection**`(self: &Self) -> Collection<R>`
+- **contains**`(self: &Self, child: &R::Target, db: &E) -> Result<bool>`
+- **ids**`(self: &Self, db: &E) -> Result<Vec<R::Target::Key>>`
+- **load**`(self: &Self, db: &E) -> Result<Collection<R>>`
+- **query**`(self: &Self) -> Query<R::Target>`
+
+#### `impl where R: ThroughJoin, R::Source: Keyed, R::Target: Keyed + Writable, R::Join: Keyed`
+
+- **build_through**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>`
+
+#### `impl where R: ThroughJoin, R::Via: ThroughSource, R::Source: Keyed + Writable, R::Target: Keyed + Writable`
+
+- **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>`
+- **clear**`(self: &Self, db: &E) -> Result<u64>`
+- **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>`
+- **create_with**`(self: &Self, new: N, join: J, db: &E) -> Result<R::Target>`
+- **delete**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>`
+- **delete_all**`(self: &Self, how: Dependent, db: &E) -> Result<u64>`
+- **destroy**`(self: &Self, target: &R::Target, db: &E) -> Result<u64>`
+- **discard_built**`(self: &Self, built: &Built<R::Target>) -> Result<()>`
+- **find_or_create_by**`(self: &Self, condition: C, new: N, db: &E) -> Result<(R::Target, bool)>`
+- **first_or_create**`(self: &Self, new: N, db: &E) -> Result<(R::Target, bool)>`
+- **push**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join>`
+- **push_with**`(self: &Self, target: &R::Target, join: N, db: &E) -> Result<R::Join>`
+- **replace**`(self: &Self, targets: &[R::Target], db: &E) -> Result<u64>`
+- **set_ids**`(self: &Self, ids: impl Trait, db: &E) -> Result<u64>`
+- **set_ids_by**`(self: &Self, column: C, ids: impl Trait, db: &E) -> Result<u64>`
 
 ### `ThroughOneOf<R>`
 
-- `fn` **clear**`(self: &Self, db: &E) -> Result<bool> where E: Executor + Suits<R::Join::Write>` — `member.club = nil`: the join row is destroyed (Rails). Answers whether there was one
-- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target> where E: Executor + Suits<R::Target::Write> + Suits<R::Join::Write>, N: NewRow<R::Target>` — Insert the target, then link it (`member.create_club(..)`). Answers the target
+- `fn` **clear**`(self: &Self, db: &E) -> Result<bool>` — `member.club = nil`: the join row is destroyed (Rails)
+- `fn` **create**`(self: &Self, new: N, db: &E) -> Result<R::Target>` — Insert the target, then link it (`member.create_club(..)`)
 - `fn` **reload**`(self: &Self, db: &E) -> Result<Option<R::Target>>` — `member.reload_club`: the owner's current target through its join row, read again
-- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join> where E: Executor + Suits<R::Join::Write>` — Point the owner's join row at `target` (`member.club = club`): an existing join row is
+- `fn` **set**`(self: &Self, target: &R::Target, db: &E) -> Result<R::Join>` — Point the owner's join row at `target` (`member.club = club`): an existing join row is updated (so…
 
 ### `Unsaved`
 
 - `fn` **errors**`(self: &Self) -> ValidationErrors` — Rails `errors`: what the last [`validate`](Self::validate) found, none before it
-- `fn` **validate**`(self: &mut Self) -> bool` — Rails `valid?` of the new record: the model's rules over its values (those that need no query). What
+- `fn` **validate**`(self: &mut Self) -> bool` — Rails `valid?` of the new record: the model's rules over its values (those that need no query)
 
 ### `Unsaved<M>`
 
 - `fn` **attribute_inspect**`(self: &Self, _column: C) -> String` — Rails' `attribute_for_inspect(:name)` of the new record (see [`Model::attribute_inspect`])
 - `fn` **attributes**`(self: &Self) -> Vec<(&str, Bind)>` — Rails `attributes`: every column and its value, in column order (`NULL` for a column nothing set)
-- `fn` **becomes**`(self: &Self) -> Unsaved<T>` — Rails `becomes` of a new record: the same values read as another model over the same
-- `fn` **changed**`(self: &Self) -> Vec<ColumnRef<M>>` — The columns that hold a value other than the table's default (Rails `changed` of a new
+- `fn` **becomes**`(self: &Self) -> Unsaved<T>` — Rails `becomes` of a new record: the same values read as another model over the same table
+- `fn` **changed**`(self: &Self) -> Vec<ColumnRef<M>>` — The columns that hold a value other than the table's default (Rails `changed` of a new record)
 - `fn` **errors**`(self: &Self) -> ValidationErrors` — Rails `errors`: what the last [`validate`](Self::validate) found, none before it
 - `fn` **full_inspect**`(self: &Self) -> String` — Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists
-- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the new record holds for `column` (Rails `record.attribute` on a new record):
-- `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see
+- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the new record holds for `column` (Rails `record.attribute` on a new record): what the…
+- `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see [`crate::inspect`])
 - `fn` **pretty_print**`(self: &Self) -> String` — Ruby's `PP.pp` of the new record (see [`Model::pretty_print`])
-- `fn` **primary_key_values_present**`(self: &Self) -> bool` — Rails `primary_key_values_present?`: every part of the key is set (`Topic.new(id: 1)`, not
-- `fn` **validate**`(self: &mut Self) -> bool` — Rails `valid?` of the new record: the model's rules over its values (those that need no query). What
-
-### `Written`
-
-- `field` **deprecation** — Set when the collection held unsaved records
+- `fn` **primary_key_values_present**`(self: &Self) -> bool` — Rails `primary_key_values_present?`: every part of the key is set (`Topic.new(id: 1)`, not…
+- `fn` **validate**`(self: &mut Self) -> bool` — Rails `valid?` of the new record: the model's rules over its values (those that need no query)
 ## `write::callbacks`
 
 - `type` **After** — A callback that sees the stored row
-- `type` **AfterWrite** — An `after_create` / `after_update` / `after_save` callback: the stored row and what the write changed
+- `type` **AfterWrite** — An `after_create` / `after_update` / `after_save` callback: the stored row and what the write…
 - `type` **Before** — A callback that may read and change what a write sets
-- `type` **Built** — `after_initialize` for a record an association builds: it sees the values the owner set
-- `struct` **Chain** — The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks)
-- `struct` **Pending** — Children a `before_save_with_children` / `before_create_with_children` callback built
+- `type` **Built** — `after_initialize` for a record an association builds: it sees the values the owner set (the…
+- `struct` **Chain** — The callbacks of one model, built once by…
+- `struct` **Pending** — Children a `before_save_with_children` / `before_create_with_children` callback built for the…
 - `enum` **Point** — A place in the chain where callbacks are registered (Rails' `:save, :before` pairs)
-- `struct` **SavedChanges** — What the last write changed (Rails `saved_changes`, `saved_change_to_<attr>?`,
-- `enum` **Yield** — What an around callback's before half decides (`around_*_or_skip`): `Run` yields to the rest of the chain, and
+- `struct` **SavedChanges** — What the last write changed (Rails `saved_changes`, `saved_change_to_<attr>?`…
+- `enum` **Yield** — What an around callback's before half decides (`around_*_or_skip`): `Run` yields to the rest of the…
 
 ### `Chain`
 
-- `fn` **after_find_with**`(self: &mut Self, _inverse: I, callback: impl Trait) -> &mut Self` — `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance
-- `fn` **before_save_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_save` that builds children: a create and an update. The callback gets the
-- `fn` **commit_in_reverse_order**`(self: &mut Self) -> &mut Self` — Commit and rollback callbacks of this model run in reverse of the order they were
+- `fn` **after_find_with**`(self: &mut Self, _inverse: I, callback: impl Trait) -> &mut Self` — `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance before…
+- `fn` **before_save_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_save` that builds children: a create and an update
+- `fn` **commit_in_reverse_order**`(self: &mut Self) -> &mut Self` — Commit and rollback callbacks of this model run in reverse of the order they were registered…
 
 ### `Chain<M>`
 
-- `fn` **after_build**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_initialize` of a record an association builds (`car.build_bulb`,
-- `fn` **after_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_commit`, for every write: in the order written (the pool's
-- `fn` **after_commit_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self` — `after_commit(on: [..])` (`on: :destroy` is `Op::Delete`; `after_save_commit` is
-- `fn` **after_commit_prepend**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_commit(prepend: true)`: first in the list, ahead of everything registered so far
-- `fn` **after_create**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_create`: the row as stored
-- `fn` **after_create_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_create` that reads what the write changed (Rails `saved_change_to_<attr>?`)
-- `fn` **after_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_destroy`: the row that was deleted
-- `fn` **after_find**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_find`: after a query loaded a row, before `after_initialize`
-- `fn` **after_find_with**`(self: &mut Self, _inverse: I, callback: impl Trait) -> &mut Self` — `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance
-- `fn` **after_initialize**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_initialize`: after a record is built (`None`) and after a row is loaded
-- `fn` **after_initialize_with**`(self: &mut Self, _inverse: I, callback: impl Trait) -> &mut Self` — `after_initialize` of a row loaded through `inverse`'s owner; see
-- `fn` **after_rollback**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_rollback`, for every write
-- `fn` **after_rollback_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self` — `after_rollback(on: [..])`
-- `fn` **after_save**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_save`: after `after_create` / `after_update`. Registered at the front of the save list, as
-- `fn` **after_save_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_save` that reads what the write changed (`after_save { .. if saved_change_to_qty? }`)
-- `fn` **after_touch**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_touch`: after `touch` wrote the timestamps
-- `fn` **after_update**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_update`
-- `fn` **after_update_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_update` that reads what the write changed
-- `fn` **after_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_validation`, for every write
-- `fn` **after_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self` — `after_validation(on: op)`
-- `fn` **around_create**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_create`
-- `fn` **around_create_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_create` that may not yield ([`Yield::Skip`])
-- `fn` **around_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_destroy`
-- `fn` **around_destroy_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_destroy` that may not yield ([`Yield::Skip`]): the row stays and the destroy is
-- `fn` **around_save**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_save`: run the before half, return the after half
-- `fn` **around_save_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_save` that may not yield ([`Yield::Skip`])
-- `fn` **around_update**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_update`
-- `fn` **around_update_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `around_update` that may not yield ([`Yield::Skip`])
-- `fn` **autosave**`(self: &mut Self, _relation: R) -> &mut Self` — Where the autosave of a `has_one` / `has_many` runs among the callbacks (D209)
-- `fn` **before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_commit`: just before the transaction's `COMMIT`, in registration order
-- `fn` **before_commit_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self` — `before_commit(on: [..])`
-- `fn` **before_create**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_create`
-- `fn` **before_create_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self` — [`before_save_with_children`](Self::before_save_with_children) for a create only
-- `fn` **before_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_destroy`
-- `fn` **before_destroy_by**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_destroy` that also learns `destroyed_by_association`: `true` when the row is
-- `fn` **before_save**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_save`: a create and an update, before `before_create` / `before_update`
-- `fn` **before_save_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_save` that builds children: a create and an update. The callback gets the
-- `fn` **before_update**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_update`
-- `fn` **before_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_validation`, for every write
-- `fn` **before_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self` — `before_validation(on: op)`: only when the write is a create (or an update)
-- `fn` **commit_in_definition_order**`(self: &mut Self) -> &mut Self` — Commit and rollback callbacks of this model run in the order they were registered,
-- `fn` **commit_in_reverse_order**`(self: &mut Self) -> &mut Self` — Commit and rollback callbacks of this model run in reverse of the order they were
-- `fn` **dependents**`(self: &mut Self) -> &mut Self` — Where the `dependent` cascades of the relations run among the `before_destroy` callbacks (D1836)
-- `fn` **destroy_hooks_before_dependents**`(self: &mut Self) -> &mut Self` — Run the `before_destroy` callbacks before the `dependent` cascade. The default is Rails'
-- `fn` **inherit**`(self: &mut Self) -> &mut Self` — Take the callbacks of `B`, the model this one is a subtype of, as Rails' subclasses do: they run
-- `fn` **name**`(self: &mut Self, point: Point, name: &str) -> &mut Self` — Name the callback registered last at `point` (Rails' `before_save :audit` names it `audit`), so a
-- `fn` **new**`() -> Self` — An empty chain
-- `fn` **prepend**`(self: &mut Self, register: impl Trait) -> &mut Self` — `before_*(prepend: true)`, `around_*(prepend: true)` and `validate(prepend: true)`: what `register` adds
-- `fn` **skip_callback**`(self: &mut Self, point: Point, name: &str) -> &mut Self` — Rails `skip_callback(:save, :before, :name)`: switch off the inherited callback named `name` at
-- `fn` **try_after_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_commit` that may raise: the transaction has committed, and the error is the
-- `fn` **try_after_rollback**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `after_rollback` that may raise: every callback still runs, and the first error is
-- `fn` **try_before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `before_commit` that may raise: an `Err` rolls the transaction back and is the
-- `fn` **validate**`(self: &mut Self, callback: impl Trait) -> &mut Self` — `validate { .. }`: add errors after the declared rules
-- `fn` **validate_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self` — `validate(on: op)`
+
+#### `impl where M: Model`
+
+- **after_build**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_commit_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self`
+- **after_commit_prepend**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_create**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_create_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_find**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_find_with**`(self: &mut Self, _inverse: I, callback: impl Trait) -> &mut Self`
+- **after_initialize**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_initialize_with**`(self: &mut Self, _inverse: I, callback: impl Trait) -> &mut Self`
+- **after_rollback**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_rollback_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self`
+- **after_save**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_save_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_touch**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_update_changes**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **after_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
+- **around_create**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_create_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_destroy_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_save**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_save_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **around_update_or_skip**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **autosave**`(self: &mut Self, _relation: R) -> &mut Self`
+- **before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_commit_on**`(self: &mut Self, on: &[Op], callback: impl Trait) -> &mut Self`
+- **before_create**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_create_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_destroy**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_destroy_by**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_save**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_save_with_children**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_update**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_validation**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **before_validation_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
+- **commit_in_definition_order**`(self: &mut Self) -> &mut Self`
+- **commit_in_reverse_order**`(self: &mut Self) -> &mut Self`
+- **dependents**`(self: &mut Self) -> &mut Self`
+- **destroy_hooks_before_dependents**`(self: &mut Self) -> &mut Self`
+- **inherit**`(self: &mut Self) -> &mut Self`
+- **name**`(self: &mut Self, point: Point, name: &str) -> &mut Self`
+- **new**`() -> Self`
+- **prepend**`(self: &mut Self, register: impl Trait) -> &mut Self`
+- **skip_callback**`(self: &mut Self, point: Point, name: &str) -> &mut Self`
+- **try_after_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **try_after_rollback**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **try_before_commit**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **validate**`(self: &mut Self, callback: impl Trait) -> &mut Self`
+- **validate_on**`(self: &mut Self, op: Op, callback: impl Trait) -> &mut Self`
 
 ### `Pending<M>`
 
-- `fn` **build**`(self: &mut Self, _relation: R, child: G) where R: Owns<Source = M, Card = Many>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>, Has<R, G::Child>: Kid<M>` — Build a record of a `has_many` (Rails `audit_logs.build message: ".."`)
-- `fn` **build_one**`(self: &mut Self, _relation: R, child: G) where R: Owns<Source = M, Card = OptionalOne>, R::Target: Keyed + Writable, G: IntoChild<R::Target, I>, Has<R, G::Child>: Kid<M>` — Build the record of a `has_one`
+- `fn` **build**`(self: &mut Self, _relation: R, child: G)` — Build a record of a `has_many` (Rails `audit_logs.build message: ".."`)
+- `fn` **build_one**`(self: &mut Self, _relation: R, child: G)` — Build the record of a `has_one`
 - `fn` **is_empty**`(self: &Self) -> bool` — Whether nothing is waiting
 - `fn` **len**`(self: &Self) -> usize` — How many records are waiting to be inserted
 
@@ -6602,19 +6742,19 @@ since they restate the trait's own API.
 ## `write::dirty`
 
 - `struct` **AttributeChange** — One column that differs: the value it held and the value it holds (or will hold)
-- `struct` **ColumnRef** — One column of model `M`, as a changeset or a save reports it. Compare it with a
-- `struct` **Key** — A field of a `Json<T>` (or `hstore`, see [`Key::hstore`]) document column, as a typed projection (Rails `store_accessor :settings, :color`):
-- `struct` **Saved** — A record just written by [`update_saved`](crate::write::Changes::update_saved), with
+- `struct` **ColumnRef** — One column of model `M`, as a changeset or a save reports it
+- `struct` **Key** — A field of a `Json<T>` (or `hstore`, see [`Key::hstore`]) document column, as a typed projection…
+- `struct` **Saved** — A record just written by [`update_saved`](crate::write::Changes::update_saved), with what that…
 
 ### `AttributeChange`
 
-- `fn` **now**`(self: &Self, _column: C) -> Option<C::Type>` — The value after, when this change is of column `C`; `None` for NULL, an expression
+- `fn` **now**`(self: &Self, _column: C) -> Option<C::Type>` — The value after, when this change is of column `C`; `None` for NULL, an expression or another column
 
 ### `AttributeChange<M>`
 
 - `fn` **column**`(self: &Self) -> ColumnRef<M>` — The column
 - `fn` **known**`(self: &Self) -> bool` — Whether the new value is known (it is not when an expression sets it)
-- `fn` **now**`(self: &Self, _column: C) -> Option<C::Type>` — The value after, when this change is of column `C`; `None` for NULL, an expression
+- `fn` **now**`(self: &Self, _column: C) -> Option<C::Type>` — The value after, when this change is of column `C`; `None` for NULL, an expression or another column
 - `fn` **was**`(self: &Self, _column: C) -> Option<C::Type>` — The value before, when this change is of column `C`; `None` for NULL or another column
 
 ### `ColumnRef`
@@ -6624,52 +6764,52 @@ since they restate the trait's own API.
 ### `ColumnRef<M>`
 
 - `fn` **is**`(self: &Self, _column: C) -> bool` — Whether this is the column `C`
-- `fn` **name**`(self: &Self) -> &str` — The column's name in the database, for reports and logs. A column is chosen with its
+- `fn` **name**`(self: &Self) -> &str` — The column's name in the database, for reports and logs
 
 ### `Key`
 
-- `fn` **hstore**`(_column: C, read: _) -> Self where C: Column<Model = M, Type = Hstore>` — The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over
+- `fn` **hstore**`(_column: C, read: _) -> Self` — The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over an…
 
 ### `Key<M, Hstore, V>`
 
-- `fn` **hstore**`(_column: C, read: _) -> Self where C: Column<Model = M, Type = Hstore>` — The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over
+- `fn` **hstore**`(_column: C, read: _) -> Self` — The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over an…
 
 ### `Key<M, T, V>`
 
-- `fn` **new**`(_column: C, read: _) -> Self where C: Column<Model = M, Type = Json<T>>, T: Serialize + DeserializeOwned + Clone + Send + Sync` — The key `read` of the document column `column`. The column must be a `Json<T>` column of `M`
-- `fn` **text_json**`(_column: C, read: _) -> Self where C: Column<Model = M, Type = AsText<Json<T>>>, T: Serialize + DeserializeOwned + Clone + Send + Sync` — The key `read` of a JSON document kept in a `text` column (`AsText<Json<T>>`), Rails' default `store
-- `fn` **text_serialized**`(_column: C, read: _) -> Self where C: Column<Model = M, Type = AsText<Serialized<T>>>, T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync` — The key `read` of a store kept in a `text` column that writes the empty store as NULL
+- `fn` **new**`(_column: C, read: _) -> Self` — The key `read` of the document column `column`
+- `fn` **text_json**`(_column: C, read: _) -> Self` — The key `read` of a JSON document kept in a `text` column (`AsText<Json<T>>`), Rails' default…
+- `fn` **text_serialized**`(_column: C, read: _) -> Self` — The key `read` of a store kept in a `text` column that writes the empty store as NULL…
 
 ### `Saved`
 
-- `fn` **association_previously_changed**`(self: &Self, _relation: R) -> bool` — Whether the write changed the link of the relation (Rails `parent_previously_changed?`
+- `fn` **association_previously_changed**`(self: &Self, _relation: R) -> bool` — Whether the write changed the link of the relation (Rails `parent_previously_changed?` of a…
 
 ### `Saved<M>`
 
-- `fn` **and_then**`(self: Self, later: Saved<M>) -> Saved<M>` — Two writes of one transaction taken together (Rails keeps one `changes` across `save`s
-- `fn` **association_previously_changed**`(self: &Self, _relation: R) -> bool` — Whether the write changed the link of the relation (Rails `parent_previously_changed?`
-- `fn` **association_previously_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool, Error> where R: Relation<Source = M>, E: Executor` — [`association_previously_changed`](Self::association_previously_changed) as Rails' method
+- `fn` **and_then**`(self: Self, later: Saved<M>) -> Saved<M>` — Two writes of one transaction taken together (Rails keeps one `changes` across `save`s until the…
+- `fn` **association_previously_changed**`(self: &Self, _relation: R) -> bool` — Whether the write changed the link of the relation (Rails `parent_previously_changed?` of a…
+- `fn` **association_previously_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool, Error>` — [`association_previously_changed`](Self::association_previously_changed) as Rails' method call: a…
 - `fn` **attribute_before_last_save**`(self: &Self, column: C) -> Option<C::Type>` — The value the column held before the write (Rails `attribute_before_last_save`)
-- `fn` **dup**`(self: &Self) -> Self where M: Clone, AttributeChange<M>: Clone` — Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`
+- `fn` **dup**`(self: &Self) -> Self` — Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`
 - `fn` **has_saved_changes**`(self: &Self) -> bool` — Whether the write changed anything (Rails `saved_changes?`)
 - `fn` **into_record**`(self: Self) -> M` — The record as stored
-- `fn` **key_before_last_save**`(self: &Self, key: Key<M, T, V>) -> Option<V>` — The key's value before the write (Rails `color_before_last_save`); `None` when the write did
-- `fn` **morph_previously_changed**`(self: &Self, _field: P) -> bool` — Whether the write changed the polymorphic reference `field` (Rails
-- `fn` **nested_target**`(self: &Self, _relation: R) -> Vec<Option<R::Target>> where R: Relation<Source = M>, R::Target: Model` — What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the
-- `fn` **parent**`(self: &Self, _relation: R) -> Option<&R::Target> where R: Relation<Source = M>, R::Target: Model` — The parent a [`Graph`](crate::write::Graph) built and saved through the `belongs_to`
-- `fn` **rolled_back**`(self: &Self, original: M) -> M::Changes` — The dirty state a rolled-back write leaves (Rails `test_rollback_dirty_changes`: after
-- `fn` **saved_change_to**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>` — The old and new value the write gave the column (Rails `saved_change_to_attribute`):
+- `fn` **key_before_last_save**`(self: &Self, key: Key<M, T, V>) -> Option<V>` — The key's value before the write (Rails `color_before_last_save`); `None` when the write did not…
+- `fn` **morph_previously_changed**`(self: &Self, _field: P) -> bool` — Whether the write changed the polymorphic reference `field` (Rails `author_previously_changed?`)…
+- `fn` **nested_target**`(self: &Self, _relation: R) -> Vec<Option<R::Target>>` — What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph…
+- `fn` **parent**`(self: &Self, _relation: R) -> Option<&R::Target>` — The parent a [`Graph`](crate::write::Graph) built and saved through the `belongs_to` relation `R`…
+- `fn` **rolled_back**`(self: &Self, original: M) -> M::Changes` — The dirty state a rolled-back write leaves (Rails `test_rollback_dirty_changes`: after…
+- `fn` **saved_change_to**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>` — The old and new value the write gave the column (Rails `saved_change_to_attribute`): `None` when it…
 - `fn` **saved_change_to_attribute**`(self: &Self, _column: C) -> bool` — Whether the write changed the column (Rails `saved_change_to_attribute?`)
 - `fn` **saved_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool` — Whether the write changed the key of a document column (Rails `saved_change_to_color?`)
 - `fn` **saved_changes**`(self: &Self) -> &[AttributeChange<M>]` — Every column the write changed, with its old and new value (Rails `saved_changes`)
-- `fn` **saved_key_change**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>` — The key's value before and after the write (Rails `saved_change_to_color`); `None` when the
+- `fn` **saved_key_change**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>` — The key's value before and after the write (Rails `saved_change_to_color`); `None` when the write…
 ## `write::tracked`
 
 - `type` **AttributeHandler** — What an attribute method answers: the attribute's name and the call's arguments
-- `struct` **AttributeMethods** — Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`,
+- `struct` **AttributeMethods** — Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`…
 - `struct` **Tracked** — A record and the values it had when it was wrapped
 - `fn` **attribute_names**`() -> Vec<&str>` — Rails `attribute_names` of a record, by name
-- `fn` **read_attribute**`(record: &M, name: &str) -> Option<Bind>` — Rails `read_attribute(name)`: the value of the attribute (or alias) called `name`; `None`
+- `fn` **read_attribute**`(record: &M, name: &str) -> Option<Bind>` — Rails `read_attribute(name)`: the value of the attribute (or alias) called `name`; `None` for a…
 
 ### `AttributeMethods<M>`
 
@@ -6694,18 +6834,18 @@ since they restate the trait's own API.
 - `fn` **changes_applied**`(self: &mut Self)` — Rails `changes_applied`: the current values become the original ones
 - `fn` **into_record**`(self: Self) -> M` — The record, dropping the snapshot
 - `fn` **new**`(record: M) -> Self` — Wrap `record`: its present values are the original ones
-- `fn` **normalize_changed_in_place**`(self: &mut Self)` — Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed since it was
-- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().x(..).update(db)` writes
+- `fn` **normalize_changed_in_place**`(self: &mut Self)` — Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed…
+- `fn` **original**`(self: &Self) -> &M` — The record as it was when wrapped: `tracked.original().change().x(..).update(db)` writes the…
 ## `zone`
 
-- `struct` **TimeWithZone** — `ActiveSupport::TimeWithZone`: an instant shown in a zone. Equal when the instants are
+- `struct` **TimeWithZone** — `ActiveSupport::TimeWithZone`: an instant shown in a zone
 - `struct` **TimeZone** — A time zone: a named one (Rails friendly name or IANA) or a fixed offset (`in_time_zone 1`)
 - `struct` **ZoneError** — A zone Rails would not know (`ArgumentError: Invalid Timezone`)
 - `type` **Zoned** — A zone-aware `datetime` field
-- `struct` **ZonedAttr** — A time-zone-aware `datetime` attribute (`time_zone_aware_attributes`): a `timestamp` column
-- `type` **ZonedRange** — A range of zone-aware times (`self.time_zone_aware_types += [:tsrange, :tstzrange]`): each
+- `struct` **ZonedAttr** — A time-zone-aware `datetime` attribute (`time_zone_aware_attributes`): a `timestamp` column read…
+- `type` **ZonedRange** — A range of zone-aware times (`self.time_zone_aware_types += [:tsrange, :tstzrange]`): each bound is…
 - `struct` **ZonedTimeAttr** — A time-zone-aware `time` attribute: `"10:00:00"` is `2000-01-01 10:00` in the current zone
-- `struct` **ZonedTimeOfDayAttr** — A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of
+- `struct` **ZonedTimeOfDayAttr** — A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time…
 - `struct` **ZonedTsRangeAttr** — A zone-aware `tsrange` column: the column holds UTC wall times
 - `struct` **ZonedTsRangesAttr** — A zone-aware `tsrange[]` column
 - `struct` **ZonedTstzRangeAttr** — A zone-aware `tstzrange` column
@@ -6721,20 +6861,20 @@ since they restate the trait's own API.
 - `fn` **offset_hours**`(self: &Self) -> i32` — The zone's UTC offset in whole hours at this instant (`utc_offset / 3600`)
 - `fn` **time**`(self: &Self) -> NaiveDateTime` — The wall clock in the zone (`time`)
 - `fn` **time_zone**`(self: &Self) -> TimeZone` — The zone it is shown in (`time_zone`)
-- `fn` **to_a**`(self: &Self) -> (u32, u32, u32, u32, u32, i32, u32, u32, bool, String)` — `Time#to_a`: `[sec, min, hour, day, month, year, wday, yday, isdst, zone]` as Ruby gives it
+- `fn` **to_a**`(self: &Self) -> (u32, u32, u32, u32, u32, i32, u32, u32, bool, String)` — `Time#to_a`: `[sec, min, hour, day, month, year, wday, yday, isdst, zone]` as Ruby gives it (`wday`…
 - `fn` **to_rails_string**`(self: &Self) -> String` — `to_s`: `2007-12-31 16:00:00 -0800`, or `... UTC` in UTC
 - `fn` **utc**`(self: &Self) -> Timestamp` — The instant in UTC (`utc`)
 - `fn` **zone**`(self: &Self) -> String` — `zone`: the zone's abbreviation at this instant (`PST`, `PDT`, `UTC`), as Rails' `Time#zone`
 
 ### `TimeZone`
 
-- `fn` **at**`(self: &Self, wall: NaiveDateTime) -> TimeWithZone` — `Time.zone.local(..)` / the instant that reads `wall` here. A wall time that happens twice
-- `fn` **hours**`(hours: i32) -> Self` — `ActiveSupport::TimeZone[1]`: the first of Rails' named zones whose standard offset is
+- `fn` **at**`(self: &Self, wall: NaiveDateTime) -> TimeWithZone` — `Time.zone.local(..)` / the instant that reads `wall` here
+- `fn` **hours**`(hours: i32) -> Self` — `ActiveSupport::TimeZone[1]`: the first of Rails' named zones whose standard offset is `hours` east…
 - `fn` **local**`(self: &Self, y: i32, m: u32, d: u32, h: u32, mi: u32, s: u32) -> Option<TimeWithZone>` — `Time.zone.local(y, m, d, h, mi, s)`
 - `fn` **name**`(self: &Self) -> String` — The zone's name (`Pacific Time (US & Canada)`, an IANA name, or `+01:00`)
 - `fn` **named**`(name: &str) -> Result<Self, ZoneError>` — `ActiveSupport::TimeZone["Pacific Time (US & Canada)"]`, or an IANA name
-- `fn` **parse**`(self: &Self, text: &str) -> Option<TimeWithZone>` — `Time.zone.parse(text)`: a date and time read in the zone, or with its own offset; `None`
-- `fn` **parse_range**`(self: &Self, lower: Option<&str>, upper: Option<&str>, exclude_end: bool) -> ZonedRange` — `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each bound
+- `fn` **parse**`(self: &Self, text: &str) -> Option<TimeWithZone>` — `Time.zone.parse(text)`: a date and time read in the zone, or with its own offset; `None` for what…
+- `fn` **parse_range**`(self: &Self, lower: Option<&str>, upper: Option<&str>, exclude_end: bool) -> ZonedRange` — `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each…
 - `fn` **parse_time_of_day**`(self: &Self, text: &str) -> Option<TimeWithZone>` — A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column)
 - `fn` **show**`(self: &Self, instant: Timestamp) -> TimeWithZone` — An instant shown in this zone (`time.in_time_zone(zone)`)
 - `fn` **utc**`() -> Self` — UTC
