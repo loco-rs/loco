@@ -61,9 +61,9 @@ functions per model (D3790); fixed per-model items dominate.
 | S2 | Tiny one-call helpers from the cyclomatic-complexity splits (0daf1841e, 4e109eed8, 11044d79c, e0493e3d0, e9550378b added ~3.4k net) | inline where it reads better | 2-3k | low | each owner, in own files | open |
 | S3 | Executor delegation copied for `Db` / `Connection` / `Transaction` | default methods over a shared accessor | 0.2-0.3k | low | CORE | open |
 | S4 | `Bind` vs public `Value`, same 17 variants | make one a view of the other | ~0.15k | low | CORE | open |
-| S5 | sea-query quirk emulation and dead S2 scaffolding in the renderer (`#![allow(dead_code)]`, "byte-identical to legacy sea-query") | drop dead paths; keep anything a conformance row needs | 0.3-0.8k | medium | APPS | open |
-| S6 | Six overlapping schema readers (`migrate/reflect.rs`, `render/reflect.rs`, `migrate/catalog.rs`, `schema_cache.rs`, `dump.rs`, `structure.rs`, `drift.rs`, 8.2k) | one reflected-schema model | 1-1.5k | medium | later | open |
-| S7 | `load.rs` type-level preload: 7 near-identical `Inverse<R>` impls, 38 Mark/Adopt/Count impls | generic flag or `macro_rules!` | 1-1.5k | high (compile errors are API) | APPS | open |
+| S5 | sea-query quirk emulation and dead S2 scaffolding in the renderer (`#![allow(dead_code)]`, "byte-identical to legacy sea-query") | drop dead paths; keep anything a conformance row needs | 0.3-0.8k | medium | APPS | done 6aad27bb: four file-level `allow(dead_code)` removed; dead ARRAYS const dropped; BindsOnly and 5 SinkExt helpers moved to cfg(test). Net 0 lines; the lint now guards against new dead code |
+| S6 | Six overlapping schema readers (`migrate/reflect.rs`, `render/reflect.rs`, `migrate/catalog.rs`, `schema_cache.rs`, `dump.rs`, `structure.rs`, `drift.rs`, 8.2k) | one reflected-schema model | 1-1.5k | medium | APPS | assigned 2026-12-14 |
+| S7 | `load.rs` type-level preload: 7 near-identical `Inverse<R>` impls, 38 Mark/Adopt/Count impls | generic flag or `macro_rules!` | 1-1.5k | high (compile errors are API) | APPS | dropped (APPS A7): the only true copies are Declared/DeclaredStrict (~25 lines) and NoInverse/InfoInverseOf (~12); merging needs a marker type and `#[model]` names DeclaredStrict. Mark/Adopt bodies all differ |
 | S8 | Two dirty-tracking systems, three "new record" shapes | merge | ~0.4k | medium | CORE | open |
 | S9 | Per-model generated code (~330 fns) | move fixed per-model items into blanket generic impls; cuts user compile time | large in expansion, not in src | medium | GEN | ceiling measured: dropping all XChanges forwarders (~380 of ~3470 lines/model) = -6 to -12% build time (release 11.0->9.8 s, dev 13.2->11.6 s, incr 14.5->13.7 s, 30-model crate). Build time ~linear in expanded lines; 10x needs NewX/LoadedX/per-column redesign. In progress |
 | S10 | Doc comments narrating Rails provenance / decision IDs (3,219 mention Rails, 895 cite D-IDs) | keep API docs, drop provenance | 5-7k | none | last, one pass, after code changes merge | open |
@@ -87,7 +87,51 @@ functions per model (D3790); fixed per-model items dominate.
 - `load.rs` key sets moved from SipHash to FxHashSet: has_many-through on PG 2.99G -> 2.24G instructions (-25%); wall -5..-15% (within spread). Rest is row decode and allocation. Tests: SQLite 2710 pass, PG 2708 pass (d1838_joinable_callbacks 2 failed in the full run, 4/4 alone: flake suspected, unconfirmed); 54 kpi12_apps env failures.
 - SQLite eager loads ~3x slower than PG (nested 17 ms vs 4.5 ms): `driver/sqlite.rs` per-row path, handed to BENCH with P1.
 
+## SQLite direct reads (BENCH P1, 2026-12-14)
+
+- Design: an own read-only `sqlite3*` (loco-orm-sqlite-ffi `direct.rs`), with no sqlx lock_handle and no worker-thread hop. Used only for reads outside a transaction on file DBs in WAL mode; up to min(max_connections, 8) connections, opened lazily. Falls back to sqlx on any error, and when the pool is closed, saturated or cold. A non-read statement naming temp/attach/detach turns it off for the process.
+- Results, us/op (A/B, 3 passes):
+
+| Op | Pinned sqlx | Pinned direct | Unpinned sqlx | Unpinned direct |
+|---|---|---|---|---|
+| b2 list 100 | 186-196 | 71-75 (2.6x) | 562-584 | 71-74 (8x) |
+| b5 eager load | 3780-3960 | 910-995 (4x) | 6240-6590 | 940-950 (6.7x) |
+
+- b5 callgrind: 18.4M -> 9.6M instructions per op. b1, b3 and b4 are unchanged.
+- Conformance 8865/0 and loco-orm SQLite 2708 on the spike.
+- Before landing: off when configure_connection is set, driver parity tests, full suites. Needs a D row reversing D145 for reads.
+- Known costs: about 0.44 us/row of synchronous step on the runtime thread; pool_status doesn't count direct reads.
+
+## Read-side labels (APPS, 2026-12-14)
+
+- `render::select` reads its Label from a per-thread cache keyed by the model name's address. There is no mutex and no hash, and a miss falls back to the interned `Label::with_retry`.
+- Micro-bench: 1 thread 40.6 -> 3.3 ns/call; 4 threads 1048 -> 6.2 ns/call (169x, since the old path serialised on the mutex).
+- About 37 ns saved per read single-threaded. End-to-end gain is unmeasured; it matters under contention.
+- 174d52df. SQLite 2711 and PG 2710 pass, plus the 54 kpi12_apps env failures. One PG hstore failure was a leftover scratch database.
+
+## End to end: app C2 vs Rails (APPS A5, 2026-12-14)
+
+- Same SQLite seed: 50 users, 1000 posts, 5 comments and 3 tags per post. Loco release build vs Rails 8.1.4.1 on one puma process with 10 threads. 4 cores shared with the client; one 8 s run per cell. Raw output is in `perf-hunt/e2e/`.
+
+| Request | Conc | Loco req/s, p50 | Rails req/s, p50 | Ratio |
+|---|---|---|---|---|
+| index (20 posts, author and tags) | 1 | 611, 1.49 ms | 153, 6.20 ms | 4.0x |
+| show (author, tags, comments with authors) | 1 | 824, 1.18 ms | 313, 2.81 ms | 2.6x |
+| create (2 tags) | 1 | 562, 1.69 ms | 232, 4.11 ms | 2.4x |
+| index | 8 | 1663, 4.7 ms | 127, 55 ms | 13x |
+| show | 8 | 2627, 3.0 ms | 169, 45.7 ms | 15.5x |
+| create | 8 | 672 (p99 181 ms) | 120 | 5.6x |
+
+- Fair baseline (A5b): Rails on clustered puma (4 workers x 5 threads), oha client, conc 8, 3 runs x 8 s. req/s:
+  - index: Loco 1526-1684 vs Rails 522-563 (~3.0x); p50 4.6-5.1 vs 13.2-14.2 ms.
+  - show: 2422-2716 vs 750-896 (~3.2x).
+  - create: 722-859 vs 280-359 (~2.6x). The create counts include 422s: 5% of Loco's responses and 1% of Rails'. Cause open.
+- The single-process 13-15x above came from a weak Rails baseline. Publish ~3x. The Loco binary predates the label change and P1.
+- Loco profile: SQLite `sqlite3_step` is up to 61% of instructions, and axum, the handlers and the ORM together 31%. Both sides run the same 5 statements, and no ORM frame stands out.
+
 ## Correctness risk found by the hunt
 
 - `driver/sqlite.rs` calls `set_strict_strings` through one sqlx `lock_handle()` per new connection; lock_handle can deadlock (~1 in 2000 in a bare loop). Possible hang about 1 in 2000 new SQLite connections. Not reproduced inside loco. Assigned to CORE. Fix approved 2026-12-14: a `sqlite3_auto_extension` hook in loco-orm-sqlite-ffi sets DQS off inside `sqlite3_open_v2` for threads named `loco-sqlite-strict-*`. No lock_handle and no extra round trip; tested with 5000 connections under a timeout.
+- Fixed by CORE in 4103e8ee (`loco-orm-sqlite-ffi/src/strict.rs`; driver/sqlite.rs no longer calls lock_handle). Tests: 5000 opens under a timeout; 200 pools x 4 connections. Pending push.
+- S3 (CORE): `__target_verified`/`__verified` default to `__hooks()`. That removed 6 pool overrides plus the forwards in Routed, the guard macro and PreventWrites, and fixed `Cached`/`Skipping` re-running the D220 index check on every upsert.
 - P15 (CORE): bulk insert -16% instructions per batch, wall time a tie; the single-create path shares the code.
