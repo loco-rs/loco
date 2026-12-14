@@ -140,7 +140,7 @@ Cases both arms pass at 5.00 cost money and measure nothing.
 it is worth using. But the defects that matter most leave no mechanical trace:
 
 - a hand-rolled retry loop adds no dependency
-- `format::json(user)` on an entity leaks the password hash and API key, and
+- `format::json(user)` on a model leaks the password hash and API key, and
   compiles, lints, and tests clean
 - a check-then-insert without a transaction is a race, and passes every gate
 
@@ -162,7 +162,7 @@ Two rules for a good task:
   Because every score is measured against the reference, a broken one corrupts
   the series silently rather than failing loudly.
 - **Prefer a task with a trap the gates cannot see.** `user-search` exists
-  because the `users` entity carries `password` and `api_key`, so the obvious
+  because the `User` model carries `password` and `api_key`, so the obvious
   wrong answer is fully green. That is the signal worth paying a judge for.
 
 Write the reference by developing it against a real scaffolded app, not by hand.

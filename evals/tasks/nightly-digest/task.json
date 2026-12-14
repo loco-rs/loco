@@ -11,7 +11,7 @@
     "recipes/task-and-schedule.md",
     "recipes/config.md",
     "api-index.md",
-    "sea-orm-index.md"
+    "orm-index.md"
   ],
   "produce": [
     "src/tasks/signup_digest.rs"

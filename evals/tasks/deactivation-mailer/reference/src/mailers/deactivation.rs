@@ -24,7 +24,7 @@ impl DeactivationMailer {
     /// When sending fails.
     pub async fn send_notice(
         ctx: &AppContext,
-        user: &users::Model,
+        user: &users::User,
         retention_days: i64,
     ) -> Result<()> {
         Self::mail_template(

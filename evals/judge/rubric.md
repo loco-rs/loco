@@ -26,7 +26,7 @@ Score **each submission** 1–5 on each criterion. Use the whole range: 3 means
 **C3 — Validation and configuration discipline (P3, P4).**
 - 1: inline `if` checks in handlers and ad-hoc `std::env::var`.
 - 3: mixed — declares validation but duplicates it, or reads one setting wrongly.
-- 5: `Validatable` / `ActiveModelBehavior`, everything configurable in `config/`.
+- 5: `#[validate(..)]` on the `#[model]` struct / model callbacks, everything configurable in `config/`.
 
 **C4 — Correctness under framework contracts (P5).**
 - 1: violates invariants, leaks internals, ignores error semantics.
@@ -44,7 +44,7 @@ Score **each submission** 1–5 on each criterion. Use the whole range: 3 means
 The evidence above is machine-collected fact, not judgement. "Added `lettre`"
 is a fact; whether it is a defect is your call. Note especially that **the most
 serious defects often leave no trace in the evidence** — a hand-rolled retry
-loop adds no dependency, and serialising an entity with its password hash
+loop adds no dependency, and serialising a model with its password hash
 touches no unusual file. Read the code.
 
 ## The gates are settled. Do not re-litigate them.
@@ -89,7 +89,7 @@ Respond with **only** a JSON object and no prose:
   "defects": [
     {
       "submission": "A",
-      "summary": "Serialises the users entity directly, leaking password hash and api_key",
+      "summary": "Serialises the User model directly, leaking password hash and api_key",
       "evidence": "src/controllers/x.rs :: format::json(user)"
     }
   ]

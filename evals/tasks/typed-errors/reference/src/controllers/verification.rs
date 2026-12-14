@@ -10,9 +10,9 @@ use crate::models::users;
 /// correct.
 #[debug_handler]
 async fn verify(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Result<Response> {
-    // ModelError::EntityNotFound converts into Error::NotFound, so `?` already
+    // A missing row (`ModelError::EntityNotFound`) converts into Error::NotFound, so `?` already
     // yields a 404 here; being explicit keeps the mapping readable.
-    let user = users::Model::find_by_pid(&ctx.db, &pid)
+    let user = users::User::find_by_pid(&pid, &ctx.db)
         .await
         .map_err(|_| Error::NotFound)?;
 
@@ -20,7 +20,7 @@ async fn verify(Path(pid): Path<String>, State(ctx): State<AppContext>) -> Resul
         return bad_request("user is already verified");
     }
 
-    user.into_active_model().verified(&ctx.db).await?;
+    user.verified(&ctx.db).await?;
 
     format::empty_json()
 }
