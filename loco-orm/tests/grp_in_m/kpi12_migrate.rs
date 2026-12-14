@@ -221,12 +221,13 @@ async fn battery(db: &Db) -> loco_orm::Result<()> {
     Ok(())
 }
 
+// Prefixes differ from kpi12_misc.rs, which uses the same `each_db` names in this binary.
 async fn each_db(
     name: &str,
     opts: impl Fn(ConnectOptions) -> ConnectOptions,
 ) -> scratch::Held<Vec<(&'static str, Db)>> {
     let mut out = Vec::new();
-    let dir = scratch::path(format!("kpi12m_{name}_{}.db", std::process::id()));
+    let dir = scratch::path(format!("kpi12mig_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     out.push((
@@ -237,7 +238,7 @@ async fn each_db(
     ));
     if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
         let admin = Db::connect(&pg_url).await.unwrap();
-        let schema = format!("km_{name}");
+        let schema = format!("kmig_{name}");
         for sql in [
             format!("DROP SCHEMA IF EXISTS {schema} CASCADE"),
             format!("CREATE SCHEMA {schema}"),
