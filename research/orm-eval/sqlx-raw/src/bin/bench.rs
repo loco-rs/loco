@@ -135,6 +135,22 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    if let Ok(only) = std::env::var("BENCH_ONLY") {
+        // profiling aid (mirrors loco-orm's): run just b2 or b5 in a loop, BENCH_ITERS times
+        let n: usize = std::env::var("BENCH_ITERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
+        for _ in 0..n {
+            if only == "b2" {
+                let ps: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100")
+                    .fetch_all(&db)
+                    .await?;
+                std::hint::black_box(ps);
+            } else {
+                std::hint::black_box(users_with_posts(&db).await?);
+            }
+        }
+        return Ok(());
+    }
+
     let b1 = time(10_000, |i| {
         let db = db.clone();
         async move {

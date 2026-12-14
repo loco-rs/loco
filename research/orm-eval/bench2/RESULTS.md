@@ -5,7 +5,7 @@ Every number below was measured by `bench2/run.sh` on one machine, in one sessio
 ## Headline, honestly
 
 - **Single-statement work (b1 find, b3 insert, b4 update):** loco-orm is at or ahead of raw sqlx on Postgres (b1 0.39-0.50x, b3 0.41-0.53x of sqlx's time) and level with it on pinned SQLite. It is ahead of SeaORM everywhere and of ActiveRecord by 3-15x.
-- **Where loco-orm loses:** on pinned SQLite, **b2 (list 100) is 1.85x and b5 (eager load) is 2.37x raw sqlx's time**, and about the same as SeaORM there (302 vs 295 us, 4,647 vs 4,108 us). Unpinned SQLite and Postgres do not show the loss (b5 on Postgres is 1.00x-0.80x). I did not profile it, so I do not know the cause. The pinned-SQLite b2/b5 cost is per-row decoding or allocation work rather than waiting, because pinning removes thread-handoff effects. That is a hypothesis, not a measurement.
+- **Where loco-orm loses:** on pinned SQLite, **b2 (list 100) is 1.85x and b5 (eager load) is 2.37x raw sqlx's time**, and about the same as SeaORM there (302 vs 295 us, 4,647 vs 4,108 us). Unpinned SQLite and Postgres do not show the loss (b5 on Postgres is 1.00x-0.80x). **Profiled and partly fixed, see "SQLite b2/b5 follow-up" below:** the tables on this page are the original run (before the fix). About a quarter of the instructions were chrono timestamp parsing in the SQLite driver; with a fast-path parser b2 is 0.98x raw sqlx. b5 is still 1.64x, and that remainder is not instruction count (see below).
 - **Concurrency (Postgres, b1):** loco-orm reaches 108k ops/s at 32 tasks, 2.9x raw sqlx with its default pool ping, 2.3x sqlx with the ping off. See the caveat on pool ping below before reading this as "faster than sqlx".
 - **Laravel for Rust** is close to loco-orm on b1/b3/b4 but 2-3x slower than raw sqlx on b5 (eager load); I did not investigate why.
 - **ActiveRecord** is 2-9x slower than sqlx on everything except b1 on Postgres, and its throughput **falls** as threads are added (6.7k ops/s at 1 thread, 2.1k at 32).
@@ -17,7 +17,7 @@ Two passes per cell. The table shows the mean of the two passes and, when the tw
 
 ## Why the ratio baseline is "sqlx (raw)" with its default pool ping
 
-sqlx and SeaORM check each pooled connection with a ping before handing it out (`test_before_acquire`, default on). Laravel for Rust turns it off. loco-orm has its own pool and its default is off. That ping is one extra round trip per query, so it dominates single-row Postgres latency (b1 139 us with the ping, 85 us without). To keep this fair, `run.sh` also runs **"pool ping off"** variants of sqlx and SeaORM (`BENCH_POOL_CHECK=off`). Ratios are always against the default-settings sqlx row; compare loco-orm against the "pool ping off" rows to see the like-for-like cost. Doing so, loco-orm on Postgres is still ahead of sqlx with the ping off on b1 (54 vs 85 us pinned) but that gap is probably not all ORM; loco-orm also uses its own driver code rather than sqlx's, so it is not a pure ORM-layer comparison.
+sqlx and SeaORM check each pooled connection with a ping before handing it out (`test_before_acquire`, default on). Laravel for Rust turns it off. loco-orm has its own pool (`driver/slots.rs`) and its default is off. That ping is one extra round trip per query, so it dominates single-row Postgres latency (b1 139 us with the ping, 85 us without). To keep this fair, `run.sh` also runs **"pool ping off"** variants of sqlx and SeaORM (`BENCH_POOL_CHECK=off`). Ratios are always against the default-settings sqlx row; compare loco-orm against the "pool ping off" rows to see the like-for-like cost. Doing so, loco-orm on Postgres is still ahead of sqlx with the ping off on b1 (54 vs 85 us pinned) but that gap is probably not all ORM; loco-orm also has its own pool and its own statement/row layer on top of sqlx's connections, so it is not a pure ORM-layer comparison.
 
 Pinned vs unpinned: async Rust stacks hand each query to another thread (sqlx's SQLite worker thread), so wake-up latency dominates unpinned SQLite. `taskset -c 0` removes that. ActiveRecord is single-threaded and barely changes. On Postgres only the client process is pinned; the server is not. See `research/orm-eval/BENCH-RESULTS.md` for the original discussion.
 
@@ -96,7 +96,7 @@ Ratio in brackets = this row / "sqlx 0.9.1 (raw)" for the same column; below 1.0
 
 | stack | version |
 |---|---|
-| loco-orm | `loco-orm` 0.1.0 from this repo, commit `bb17670` (path dependency); own pool and own SQLite FFI; sqlx 0.9.1 is only in the dependency tree for other reasons |
+| loco-orm | `loco-orm` 0.1.0 from this repo, commit `bb17670` (path dependency); own pool (`driver/slots.rs`); executes and decodes through sqlx 0.9.1 connections (sqlx is used inside `driver/`) plus a small `loco-orm-sqlite-ffi` helper |
 | Laravel for Rust | `laravel/rust-framework` commit `3693a2dc291f2c0508ca3209cac50f0087fa7f05` (workspace 0.1.3); built with its sqlx 0.9.0; features `database-sqlite` + `database-postgres` |
 | SeaORM | 2.0.4 with sqlx 0.9.1 |
 | raw sqlx | 0.9.1 (`query_as` + `FromRow`) |
@@ -130,3 +130,27 @@ Rerun everything with one command: `bash research/orm-eval/bench2/run.sh all` (b
 - b4 for Laravel for Rust updates `title`, others `votes`; the SQL cost is the same shape.
 - SeaORM b5 uses `load_many` (2 statements), matching the other eager loads; the JOIN and dense-entity-loader variants are in the raw JSON but are not in the tables (the join variant was ~2.5x slower).
 - `loco-orm/`, `loco-orm-macros/`, `loco-orm-conformance/`, `scripts/orm/` and `research/orm-eval/state/` were not touched. loco-orm was benchmarked as it is; the slow spots above are reported, not fixed.
+
+
+## SQLite b2/b5 follow-up (profile, fix, rerun)
+
+Same machine, same `run.sh` (`STACKS="loco-orm sqlx-raw" BACKENDS=sqlite PINS=pinned PASSES=2`), run in one go, raw output in `results/2026-12-14-fix/`. The fix is in `loco-orm/src/driver/sqlite.rs`: `parse_naive_fast` (a fixed-offset `YYYY-MM-DD[ T]HH:MM:SS[.f]` parser, tried before chrono's strftime parser and before RFC 3339) and borrowed `&str` timestamp cells (no per-cell `String`). Anything not of that exact shape still goes to the old parsers.
+
+| pinned SQLite, us/op | b1 | b2 list 100 | b3 | b4 | b5 eager 100x10 |
+|---|---:|---:|---:|---:|---:|
+| sqlx raw, this rerun | 14.1 | 153 | 39.5 | 21.4 | 1,801 |
+| loco-orm before | 8.4 | 302 (1.85x) | 42.5 | 24.5 | 4,647 (2.37x) |
+| loco-orm after | 6.4 (0.45x) | 151 (0.98x) | 32.0 (0.81x) | 19.8 (0.93x) | 2,952 (1.64x) |
+
+(The "before" row is from the original run, not the rerun; the 2-pass spread on these is often 15-40%.)
+
+Callgrind, `BENCH_ONLY=b5 BENCH_ITERS=300`, whole program including seeding, in `profile/`:
+
+| | loco-orm before | loco-orm after | raw sqlx |
+|---|---:|---:|---:|
+| b5 instructions | 7.28 G | 5.55 G | 5.62 G |
+| b2 instructions | 688 M | 518 M | 636 M |
+
+So after the fix loco-orm executes the same number of instructions as raw sqlx on b5, yet is 1.64x slower on a pinned core. The gap is wake-ups, not CPU work (`strace -f -c`, `BENCH_ONLY=b5`, 1,000 iterations, pinned): loco-orm 380,201 futex calls and 0.75 s system time (2.99 s wall) against raw sqlx 114,525 futex calls and 0.08 s system time (1.79 s wall). The stack traces of the futex calls (`strace -k`) are the sqlx SQLite worker thread and the calling thread handing rows to each other through flume (`flume::AsyncSignal::fire`, a contended flume mutex, `tokio park`). I measured that this ping-pong is much heavier in the loco-orm run; I have not isolated why (the fetch path is `fetch_all` on a connection from loco-orm's own pool in both cases). Unpinned it does not matter: unpinned loco-orm b5 is 0.40x raw sqlx (see the unpinned table).
+
+Remaining profile of loco-orm b5 after the fix (top of `profile/top.b5.after.txt`): malloc/free about 29%, mostly `sqlite3_value_dup` / `sqlite3_value_free` inside sqlx's `SqliteRow::current` (34% inclusive) and the drop of the retained rows (19%), `sqlite3VdbeExec` 7.7%, mutex lock/unlock 8.5%. Raw sqlx pays the same row duplication; its top list (`profile/top.sqlx.b5.txt`) also has `chrono::parse_rfc3339` at 3.4% and column-name lookup at 4%.

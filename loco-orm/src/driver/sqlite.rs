@@ -579,7 +579,63 @@ pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>
         .map_err(|e| fail(index, e))
 }
 
+/// The text of a cell, borrowed from the row (no allocation).
+fn text_ref(row: &SqliteRow, index: usize) -> Result<Option<&str>> {
+    row.try_get_unchecked::<Option<&str>, _>(index)
+        .map_err(|e| fail(index, e))
+}
+
+/// Fixed-offset parser for `YYYY-MM-DD[ T]HH:MM:SS[.f{1,9}]` with nothing trailing: the shape
+/// SQLite stores. chrono's strftime parser re-reads its format string for every cell, which was
+/// ~25% of the instructions of a 100-row read. `None` means "not this shape": the caller falls
+/// back to the general parsers, so the set of accepted inputs does not change.
+fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
+    let b = value.as_bytes();
+    if b.len() < 19 || b.len() > 29 {
+        return None;
+    }
+    let digits = |from: usize, n: usize| -> Option<u32> {
+        let mut acc = 0u32;
+        for &c in &b[from..from + n] {
+            if !c.is_ascii_digit() {
+                return None;
+            }
+            acc = acc * 10 + u32::from(c - b'0');
+        }
+        Some(acc)
+    };
+    if b[4] != b'-'
+        || b[7] != b'-'
+        || (b[10] != b' ' && b[10] != b'T')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
+        return None;
+    }
+    let nanos = if b.len() == 19 {
+        0
+    } else {
+        // `.` then 1..=9 digits, nothing else.
+        if b[19] != b'.' || b.len() == 20 {
+            return None;
+        }
+        let frac = digits(20, b.len() - 20)?;
+        let scale = 10u32.pow(u32::try_from(9 - (b.len() - 20)).ok()?);
+        frac * scale
+    };
+    let (sec, min, hour) = (digits(17, 2)?, digits(14, 2)?, digits(11, 2)?);
+    if sec > 59 {
+        return None;
+    }
+    let year = i32::try_from(digits(0, 4)?).ok()?;
+    chrono::NaiveDate::from_ymd_opt(year, digits(5, 2)?, digits(8, 2)?)?
+        .and_hms_nano_opt(hour, min, sec, nanos)
+}
+
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
+    if let Some(fast) = parse_naive_fast(value) {
+        return Ok(fast);
+    }
     NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
         .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
         // Rails writes a Date given to a datetime column as the bare date: midnight.
@@ -597,13 +653,17 @@ pub(super) fn get_timestamp(
     index: usize,
     local: bool,
 ) -> Result<Option<Timestamp>> {
-    match text(row, index)? {
+    match text_ref(row, index)? {
         None => Ok(None),
         Some(value) => {
-            if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&value) {
+            // Zone-less text is never valid RFC 3339, so trying the fast shape first is safe.
+            let naive = if let Some(fast) = parse_naive_fast(value) {
+                fast
+            } else if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(value) {
                 return Ok(Some(parsed.with_timezone(&chrono::Utc)));
-            }
-            let naive = parse_naive(index, &value)?;
+            } else {
+                parse_naive(index, value)?
+            };
             Ok(Some(if local {
                 super::local_instant(naive)
             } else {
@@ -614,9 +674,9 @@ pub(super) fn get_timestamp(
 }
 
 pub(super) fn get_naive_datetime(row: &SqliteRow, index: usize) -> Result<Option<NaiveDateTime>> {
-    match text(row, index)? {
+    match text_ref(row, index)? {
         None => Ok(None),
-        Some(value) => Ok(Some(parse_naive(index, &value)?)),
+        Some(value) => Ok(Some(parse_naive(index, value)?)),
     }
 }
 
@@ -782,5 +842,68 @@ pub(super) fn get_json(row: &SqliteRow, index: usize) -> Result<Option<serde_jso
         Some(value) => serde_json::from_str(&value)
             .map(Some)
             .map_err(|e| fail(index, format!("stored text is not JSON: {e}"))),
+    }
+}
+
+#[cfg(test)]
+mod fast_timestamp_tests {
+    use super::parse_naive_fast;
+    use chrono::Timelike as _;
+
+    #[test]
+    fn fractional_one_to_nine_digits() {
+        for n in 1..=9usize {
+            let value = format!("2024-03-05 06:07:08.{}", "123456789".get(..n).unwrap());
+            let parsed = parse_naive_fast(&value).unwrap_or_else(|| panic!("{value}"));
+            let expect = 123_456_789u32 / 10u32.pow(9 - n as u32) * 10u32.pow(9 - n as u32);
+            assert_eq!(parsed.nanosecond(), expect, "{value}");
+        }
+    }
+
+    #[test]
+    fn both_separators_and_no_fraction() {
+        let a = parse_naive_fast("2024-03-05 06:07:08").unwrap();
+        let b = parse_naive_fast("2024-03-05T06:07:08").unwrap();
+        assert_eq!(a, b);
+        assert_eq!(a.to_string(), "2024-03-05 06:07:08");
+    }
+
+    #[test]
+    fn agrees_with_chrono() {
+        for v in [
+            "2024-03-05 06:07:08.5",
+            "1999-12-31T23:59:59.999999999",
+            "0001-01-01 00:00:00",
+        ] {
+            let slow = chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%d %H:%M:%S%.f")
+                .or_else(|_| chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%dT%H:%M:%S%.f"))
+                .unwrap();
+            assert_eq!(parse_naive_fast(v), Some(slow), "{v}");
+        }
+    }
+
+    #[test]
+    fn rejects_so_the_caller_falls_back() {
+        for v in [
+            "2024-03-05 06:07:08Z",
+            "2024-03-05 06:07:08+02:00",
+            "2024-03-05T06:07:08.123Z",
+            "2024-03-05 06:07:08 ",
+            "2024-03-05 06:07:08.",
+            "2024-03-05 06:07:08.1234567890",
+            "2024-03-05 06:07:60",
+            "2024-02-30 06:07:08",
+            "2024-13-05 06:07:08",
+            "2024-03-05 24:07:08",
+            "2024-03-05 06:60:08",
+            "2024-03-05",
+            "2024/03/05 06:07:08",
+            "2024-03-05_06:07:08",
+            "20x4-03-05 06:07:08",
+            "+024-03-05 06:07:08",
+            "",
+        ] {
+            assert_eq!(parse_naive_fast(v), None, "{v:?}");
+        }
     }
 }
