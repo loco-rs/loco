@@ -34,7 +34,7 @@ You don't have to run things through `cargo` but in development it's highly reco
 
 Loco reached 1.0 in July 2026, marking its first stable release, but its roots are older. It's almost a rewrite of `Hyperstackjs.io`, and Hyperstack is based on an internal Rails-like framework which is production ready.
 
-Most of Loco is glue code around Axum, SeaORM, and other stable frameworks, so you can consider that.
+Most of Loco is glue code around Axum, sqlx, and other stable frameworks, so you can consider that.
 
 As with any framework, evaluate Loco against your application's requirements and report issues if they arise.
 

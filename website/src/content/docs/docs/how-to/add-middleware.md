@@ -100,7 +100,8 @@ use loco_rs::prelude::*;
 #[debug_handler]
 pub async fn list(ip: RemoteIP, State(ctx): State<AppContext>) -> Result<Response> {
     tracing::info!(%ip, "handling request");
-    format::json(Entity::find().all(&ctx.db).await?)
+    let posts = Post::query().all(&ctx.db).await?;
+    format::json(posts.into_iter().map(PostDto::from).collect::<Vec<_>>())
 }
 ```
 

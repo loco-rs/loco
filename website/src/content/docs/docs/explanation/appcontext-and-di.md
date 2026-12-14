@@ -9,7 +9,7 @@ Rust doesn't let you reach for a mutable global app instance the way Rails or Dj
 
 ## `AppContext` as the one shared-state object
 
-Every handler, background worker, task, and scheduled job in a Loco app receives the same `AppContext` value — assembled once at boot (see [Architecture](/docs/explanation/architecture)) and cloned cheaply wherever it's needed, because most of its fields are already `Arc<...>`-wrapped or otherwise cheap to clone. It carries nine fields:
+Every handler, background worker, task, and scheduled job in a Loco app receives the same `AppContext` value — assembled once at boot (see [Architecture](/docs/explanation/architecture)) and cloned cheaply wherever it's needed, because most of its fields are already `Arc<...>`-wrapped or otherwise cheap to clone. It carries ten fields:
 
 ```rust
 #[derive(Clone, FromRef)]
@@ -17,7 +17,7 @@ Every handler, background worker, task, and scheduled job in a Loco app receives
 pub struct AppContext {
     pub environment: Environment,
     #[cfg(feature = "with-db")]
-    pub db: DatabaseConnection,
+    pub db: loco_rs::orm::Db,
     pub queue_provider: Option<Arc<bgworker::Queue>>,
     pub config: Config,
     pub mailer: Option<EmailSender>,
@@ -25,19 +25,20 @@ pub struct AppContext {
     pub cache: Arc<cache::Cache>,
     pub shared_store: Arc<SharedStore>,
     pub clock: Clock,
+    pub routes: RouteTable,
 }
 ```
 
 The full field-by-field reference — types, feature gates, purpose — lives in [AppContext & prelude](/docs/reference/app-context). What's worth explaining here is the *design*, not the field list:
 
-- **One struct, not seven services.** Rather than injecting the DB pool, the cache, the mailer, storage, and the queue as five separate pieces of Axum state, Loco bundles them into one `AppContext` and derives `FromRef` on it. That derive is what lets a handler ask for exactly the piece it needs — `State<DatabaseConnection>` or `State<Arc<cache::Cache>>` — while a background worker or the boot sequence can still ask for the whole thing. You get the ergonomics of narrow, single-purpose extraction without the boilerplate of hand-writing `FromRef` impls for every field.
+- **One struct, not seven services.** Rather than injecting the DB pool, the cache, the mailer, storage, and the queue as five separate pieces of Axum state, Loco bundles them into one `AppContext` and derives `FromRef` on it. That derive is what lets a handler ask for exactly the piece it needs — `State<Db>` or `State<Arc<cache::Cache>>` — while a background worker or the boot sequence can still ask for the whole thing. You get the ergonomics of narrow, single-purpose extraction without the boilerplate of hand-writing `FromRef` impls for every field.
 - **`db` is the only field that's compiled away, not just empty.** Every other field degrades gracefully when unconfigured (`None` for `mailer`/`queue_provider`, a `Null` driver for `cache`/`storage`) — an app with no mailer configured still has a `mailer: Option<EmailSender>` field, just set to `None`. `db` is different: with the `with-db` feature off, the field doesn't exist on the struct at all, which is a compile-time way of saying "this deployment shape genuinely has no database," rather than a runtime `Option` a caller could forget to check.
 - **It's the same value everywhere.** Because `create_context` builds `AppContext` exactly once at boot and every subsystem downstream — routing, middleware, handlers, `connect_workers`, tasks, the scheduler — receives that same value, there's no risk of a handler and a background job disagreeing about which DB pool or cache instance is "the real one." This is also why `Hooks::after_context(ctx: AppContext) -> Result<AppContext>` (which runs immediately after assembly, before routes are built) is the one hook that can rewrite the context itself — it's your last and only chance to add something to it before it's handed out everywhere.
 - **It's `#[non_exhaustive]`, so it's built through a builder.** Marking the struct `#[non_exhaustive]` means app code can neither write an `AppContext { .. }` literal nor use functional-update syntax — which is what makes adding a field in a later Loco release a non-breaking change. In its place, `AppContext::builder(..)` takes the required components as arguments and defaults the optional ones to no-op providers, and `ctx.into_builder()` turns an existing context back into a builder with every component carried over. The second one is what `after_context` should use: rebuilding from scratch would silently discard the mailer, queue provider, cache and shared store that boot had already put in place, whereas a round-trip replaces one component and keeps the rest.
 
 ## The gap `AppContext`'s fixed fields can't fill
 
-`AppContext`'s nine fields cover what *every* Loco app needs. They obviously can't cover what *your* app needs — a third-party API client, a feature-flag SDK handle, an app-specific cache of precomputed data. Two options exist, and they aren't in tension, they're the same design carried into two different lifecycles:
+`AppContext`'s ten fields cover what *every* Loco app needs. They obviously can't cover what *your* app needs — a third-party API client, a feature-flag SDK handle, an app-specific cache of precomputed data. Two options exist, and they aren't in tension, they're the same design carried into two different lifecycles:
 
 - **`Initializer`** (see [Add middleware](/docs/how-to/add-middleware)) is the *install-time* extension point: a trait with `before_run`, `after_routes`, and `check` hooks, used to wire a whole piece of infrastructure into the app (register an Axum `Extension`, mount a session layer, install a doctor health check).
 - **`SharedStore`** is the *storage* extension point: a place to actually hold a value of a type Loco has never heard of, so it can be read back out in a handler, a worker, or anywhere else `AppContext` reaches.

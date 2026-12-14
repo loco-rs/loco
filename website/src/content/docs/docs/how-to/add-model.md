@@ -1,11 +1,11 @@
 ---
 title: Add a model
-description: Generate a model with a migration, add fields to it, and run the migration to get working entities.
+description: Generate a model with a migration, add fields to it, and run the migration to get a working loco-orm model.
 sidebar:
   order: 1
 ---
 
-**Goal:** add a new database-backed model to a Loco app — a migration, a Sea-ORM entity, and your own model file to extend it — using the model generator.
+**Goal:** add a new database-backed model to a Loco app — a migration and a `#[model]` struct you extend with your own methods — using the model generator.
 
 This assumes a working Loco app with the `with-db` feature enabled (the default). For the full field-type mini-language and every generator kind, see [Generators & field types](/docs/reference/generators). For the migration DSL used under the hood, see [Schema & ColType DSL](/docs/reference/schema-dsl).
 
@@ -17,26 +17,51 @@ Run the model generator with a name and a list of `field:type` pairs:
 $ cargo loco generate model posts title:string! content:text user:references
 ```
 
-This does three things in one step:
+This writes source files and wires them in — nothing else:
 
-1. Writes a migration under `migration/src/` that creates a `posts` table.
-2. Applies the migration against your development database.
-3. Regenerates Sea-ORM entities into `src/models/_entities/`, and scaffolds `src/models/posts.rs` for your own model code.
+1. A migration under `src/migrations/` that creates a `posts` table, registered in `src/migrations/mod.rs`.
+2. `src/models/posts.rs` with a `#[model(crate = loco_rs::orm)]` struct `Post` — the model *is* that struct; there is no separate generated entity to keep in sync. The `user:references` column also adds `#[belongs_to(user: User)]` here and the matching `#[has_many(posts: ...)]` on `User`.
+3. A model test in `tests/models/posts.rs`.
 
 You end up with:
 
 ```
 src/
   models/
-    _entities/
-      posts.rs   <-- generated entity (Entity, Model, ActiveModel, Column, Relation)
-    posts.rs     <-- your extension point
-migration/
-  src/
+    posts.rs     <-- the model: #[model] struct + your own methods
+  migrations/
     m20240101_000002_posts.rs
+    mod.rs       <-- lists every migration in order
+tests/
+  models/
+    posts.rs
 ```
 
-Set the `SKIP_MIGRATION` environment variable if you want the generator to only write the migration file, without applying it or regenerating entities — useful when scripting several `generate model` calls back to back before running `db migrate` once at the end.
+The generator does not touch the database. Apply the migration yourself:
+
+```sh
+$ cargo loco db migrate
+```
+
+The model file looks like this — the struct is the schema as Rust sees it, so add methods to an `impl Post` block below it:
+
+```rust
+use super::users::User;
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+#[belongs_to(user: User)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    #[validate(presence)]
+    pub title: String,
+    pub content: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+```
 
 ## 2. Read the field syntax
 
@@ -62,11 +87,14 @@ To add columns to a table you already created, generate a plain migration instea
 $ cargo loco generate migration AddViewsToPosts views:int
 ```
 
-Apply it and regenerate entities:
+Apply it, then add the matching field to the struct in `src/models/posts.rs` yourself — nothing regenerates the model:
 
 ```sh
 $ cargo loco db migrate
-$ cargo loco db entities
+```
+
+```rust
+pub views: Option<i64>,
 ```
 
 Removing columns follows the mirror-image naming convention, `Remove<Columns>From<Table>`:
@@ -75,7 +103,7 @@ Removing columns follows the mirror-image naming convention, `Remove<Columns>Fro
 $ cargo loco generate migration RemoveViewsFromPosts views:int
 ```
 
-Expect a few test failures right after `db entities`: a generated app's tests snapshot whole models (`assert_debug_snapshot!(user)`), so an added column changes their output. Re-accept the snapshots in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
+Expect a few test failures right after adding a field: a generated app's tests snapshot whole models (`assert_debug_snapshot!(user)`), so an added column changes their output. Re-accept the snapshots in the same commit as the migration — see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots#verify-it).
 
 ## 4. Generate without timestamps (optional)
 
@@ -91,11 +119,10 @@ The flag is <code>--without-tz</code>, not <code>--without-timestamps</code> —
 
 ## 5. Verify
 
-Confirm the migration applied and entities exist:
+Confirm the migration applied:
 
 ```sh
 $ cargo loco db status
-$ ls src/models/_entities/
 ```
 
 Then write against the model directly — e.g. in a `cargo playground` script or a test:
@@ -103,23 +130,21 @@ Then write against the model directly — e.g. in a `cargo playground` script or
 ```rust
 use loco_rs::testing::prelude::*;
 use myapp::app::App;
-use myapp::models::_entities::posts;
+use myapp::models::posts::Post;
 
 let boot = boot_test::<App>().await?;
-let post = posts::ActiveModel {
-    title: sea_orm::ActiveValue::set("hello".to_string()),
-    user_id: sea_orm::ActiveValue::set(1),
-    ..Default::default()
-}
-.insert(&boot.app_context.db)
-.await?;
+let post = Post::new()
+    .user_id(Id::new(1))
+    .title("hello")
+    .create(&boot.app_context.db)
+    .await?;
 
 assert_eq!(post.title, "hello");
 ```
 
-**Result:** a `posts` table exists in your database, `posts::Entity`/`Model`/`ActiveModel` compile, and `src/models/posts.rs` is where you add custom methods (e.g. `Model::find_by_title`) the same way `examples/demo/src/models/users.rs` extends the generated `users` entity.
+**Result:** a `posts` table exists in your database, the `Post` model compiles against it, and `src/models/posts.rs` is where you add custom methods (e.g. `Post::find_by_title`) the same way `src/models/users.rs` in a generated app adds `User::find_by_email`.
 
 ## Next
 
-- [Query data](/docs/how-to/query-data) with the `ConditionBuilder` DSL.
+- [Query data](/docs/how-to/query-data) with typed column conditions.
 - [Foreign-key relationships](/docs/reference/schema-dsl#table-level-operations) and [request/model validation](/docs/how-to/validate-requests) beyond a single table.

@@ -14,7 +14,6 @@ snippets:
   quick-installation-command:
     content: |-
       cargo install loco
-      cargo install sea-orm-cli # Only when DB is needed
     path: ./snipdoc.yml
   loco-cli-new-from-template:
     content: |-
@@ -78,7 +77,6 @@ snippets:
       $ cargo loco doctor
           Finished dev [unoptimized + debuginfo] target(s) in 0.32s
           Running `target/debug/myapp-cli doctor`
-      ✅ SeaORM CLI is installed
       ✅ DB connection: success
       ✅ Redis connection: success
     path: ./snipdoc.yml

@@ -89,15 +89,17 @@ When the handler needs the actual user row (not just the `pid`), use `auth::JWTW
 use loco_rs::prelude::*;
 use loco_rs::controller::extractor::auth;
 
+use crate::{models::users::User, views::auth::CurrentResponse};
+
 async fn current(
-    auth: auth::JWTWithUser<users::Model>,
+    auth: auth::JWTWithUser<User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
-    format::json(&auth.user)
+    format::json(CurrentResponse::new(&auth.user))
 }
 ```
 
-Internally, `JWTWithUser` validates the token exactly like `auth::JWT`, then calls `T::find_by_claims_key(&ctx.db, &claims.pid)` to load the user. A database miss becomes `401 Unauthorized`; a database error becomes `500 Internal Server Error`.
+Internally, `JWTWithUser` validates the token exactly like `auth::JWT`, then calls `T::find_by_claims_key(&claims.pid, &ctx.db)` to load the user. A database miss becomes `401 Unauthorized`; a database error becomes `500 Internal Server Error`.
 
 ## The `Authenticable` contract
 
@@ -106,30 +108,26 @@ Both `JWTWithUser<T>` and `ApiToken<T>` (see the [API-key guide](/docs/how-to/ap
 ```rust
 #[async_trait]
 pub trait Authenticable: Clone {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self>;
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self>;
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self>;
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self>;
 }
 ```
 
-A typical Sea-ORM implementation looks up the row by the relevant column and maps a miss to `ModelError::EntityNotFound`. The trait is `#[async_trait]`, so your `impl` needs the same attribute (`async_trait` is re-exported from `loco_rs::prelude`):
+A typical implementation looks the row up by the relevant column with `find_by` and turns a miss into NotFound with `.required()`; `?` maps that to `ModelError::EntityNotFound`. The trait is `#[async_trait]`, so your `impl` needs the same attribute (`async_trait` is re-exported from `loco_rs::prelude`):
 
 ```rust
 #[async_trait]
-impl Authenticable for super::_entities::users::Model {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        let user = super::_entities::users::Entity::find()
-            .filter(super::_entities::users::Column::ApiKey.eq(api_key))
-            .one(db)
-            .await?;
-        user.ok_or(ModelError::EntityNotFound)
+impl Authenticable for User {
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+            .await
+            .required()?)
     }
 
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
-        let user = super::_entities::users::Entity::find()
-            .filter(super::_entities::users::Column::Pid.eq(claims_key))
-            .one(db)
-            .await?;
-        user.ok_or(ModelError::EntityNotFound)
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
+        // the claim is a string; `pid` is a Uuid column
+        let pid = Uuid::parse_str(claims_key).map_err(|e| ModelError::Any(e.into()))?;
+        Ok(Self::find_by(Self::pid.eq(pid), db).await.required()?)
     }
 }
 ```

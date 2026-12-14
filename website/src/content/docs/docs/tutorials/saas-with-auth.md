@@ -122,7 +122,7 @@ Under the hood, `current` is nothing special — it's a normal handler that take
 
 ```rust
 async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let user = User::find_by_pid(&auth.claims.pid, &ctx.db).await?;
     format::json(CurrentResponse::new(&user))
 }
 ```
@@ -131,31 +131,35 @@ If the `Authorization` header is missing, malformed, or carries an expired/inval
 
 ## 7. Protect a resource of your own
 
-The pattern above works for any handler, not just the built-in ones. Generate a `notes` scaffold:
+The pattern above works for any handler, not just the built-in ones. Generate a `notes` scaffold and apply its migration:
 
 ```sh
 $ cargo loco generate scaffold notes title:string content:text
+$ cargo loco db migrate
 ```
 
-Open `src/controllers/notes.rs` and change the `add` handler's signature to also require `auth::JWT`:
+Scaffolds are secure by default: every handler in `src/controllers/notes.rs` already takes the JWT extractor (as `_auth`, because it only gates the request). To also know *who* is calling, rename it and look the user up in the `create` handler:
 
 ```rust
-pub async fn add(
+async fn create(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Json(params): Json<Params>,
+    Json(params): Json<CreateNote>,
 ) -> Result<Response> {
     // we only need to know the request carries a valid, known user
-    let _current_user = crate::models::users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let _current_user = User::find_by_pid(&auth.claims.pid, &ctx.db).await?;
 
-    let mut item = ActiveModel { ..Default::default() };
-    params.update(&mut item);
-    let item = item.insert(&ctx.db).await?;
-    format::json(item)
+    let item = Note::new()
+        .title(params.title)
+        .content(params.content)
+        .create(&ctx.db)
+        .await?;
+
+    Ok((StatusCode::CREATED, Json(NoteDto::from(item))).into_response())
 }
 ```
 
-`auth::JWT` is already in scope through `loco_rs::prelude::*`, which every generated controller imports. Restart the app and confirm the two behaviors:
+`auth::JWT` is already in scope through `loco_rs::prelude::*`, which every generated controller imports; add `models::users::User` to the controller's `use crate::{..}` block. Restart the app and confirm the two behaviors:
 
 ```sh
 # no token: rejected before your handler even runs
@@ -163,14 +167,14 @@ $ curl -X POST -H "Content-Type: application/json" \
     -d '{"title":"secret","content":"shh"}' localhost:5150/api/notes
 # 401 Unauthorized
 
-# with token: goes through
+# with token: goes through (201 Created)
 $ curl -X POST -H "Content-Type: application/json" \
     -H "Authorization: Bearer TOKEN" \
     -d '{"title":"secret","content":"shh"}' localhost:5150/api/notes
-{"id":1,"created_at":"...","updated_at":"...","title":"secret","content":"shh"}
+{"id":1,"title":"secret","content":"shh","created_at":"...","updated_at":"..."}
 ```
 
-`list`, `get_one`, `update`, and `remove` on `notes` are still open to anyone — add `auth: auth::JWT` to their signatures the same way if you want the whole resource locked down.
+`list`, `get_one`, `update`, and `remove` on `notes` are protected the same way. For a public resource, generate it with `--no-auth`, or drop the `_auth: auth::JWT` argument from the handlers you want open.
 
 ## What's actually enforced, and what isn't
 

@@ -1,7 +1,7 @@
 # Agent guide for this Loco app
 
 This is a **Loco** (loco.rs) application — an all-in-one, batteries-included Rust
-web framework. Routing, the database (Sea-ORM), background jobs, a scheduler,
+web framework. Routing, the database (loco-orm), background jobs, a scheduler,
 mailers, tasks, storage, caching, and testing are already integrated. **Prefer
 Loco's built-ins and generators over adding external crates or wiring
 infrastructure by hand.**
@@ -11,12 +11,11 @@ infrastructure by hand.**
 ```
 src/app.rs            # impl Hooks for App — registers routes/workers/tasks (the wiring hub)
 src/controllers/      # HTTP handlers grouped into Routes
-src/models/_entities/ # GENERATED Sea-ORM entities — do not hand-edit
-src/models/*.rs       # your model logic
+src/models/*.rs       # `#[model]` structs and their logic
 src/workers/          # background jobs
 src/tasks/            # CLI/admin tasks
 src/mailers/          # email
-migration/            # Sea-ORM migrations
+src/migrations/       # schema migrations
 config/*.yaml         # per-environment config (LOCO_ENV)
 tests/                # request/model/task tests
 ```

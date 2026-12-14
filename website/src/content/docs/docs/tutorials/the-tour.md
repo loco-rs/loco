@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-This tour moves faster than [Your First App](/docs/tutorials/your-first-app) and assumes you've already installed `loco` and `sea-orm-cli` and generated at least one app. In one pass, you'll touch the four pieces that make up almost every Loco feature: **models**, **controllers**, **workers**, and **tasks**. Each section links to the reference page that documents its full surface — this page only shows you the working path.
+This tour moves faster than [Your First App](/docs/tutorials/your-first-app) and assumes you've already installed `loco` and generated at least one app. In one pass, you'll touch the four pieces that make up almost every Loco feature: **models**, **controllers**, **workers**, and **tasks**. Each section links to the reference page that documents its full surface — this page only shows you the working path.
 
 ## Set up
 
@@ -20,7 +20,7 @@ Picking a database (<code>--db sqlite</code>) also gives this app a ready-made a
 
 ## Models and controllers: a scaffold, and a plain model with a relation
 
-Generate a `posts` scaffold — model, migration, entity, CRUD controller, and tests in one step (without authentication):
+Generate a `posts` scaffold — model, migration, DTOs, CRUD controller, and tests in one step (without authentication):
 
 ```sh
 $ cargo loco generate scaffold posts title:string! content:text --no-auth
@@ -32,37 +32,48 @@ Now generate a `comments` **model only** (no controller yet — you'll hand-writ
 $ cargo loco generate model comments content:text post:references
 ```
 
-Both commands write a migration, **apply it immediately**, and regenerate Sea-ORM entities — there's no separate "now run the migration" step. Open the comments migration and you'll see the relation as a plain data description, not hand-rolled SQL builder calls:
+Each command writes a migration into `src/migrations/` and lists it in `src/migrations/mod.rs`; neither one touches the database. Apply both:
+
+```sh
+$ cargo loco db migrate
+```
+
+Open the comments migration and you'll see the relation as a plain data description, not hand-rolled SQL:
 
 ```rust
-// migration/src/mYYYYMMDD_HHMMSS_comments.rs
-use loco_rs::schema::*;
-use sea_orm_migration::prelude::*;
+// src/migrations/mYYYYMMDD_HHMMSS_comments.rs
+use loco_rs::orm::migrate::prelude::*;
 
-#[derive(DeriveMigrationName)]
 pub struct Migration;
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        create_table(m, "comments",
-            &[
-            ("id", ColType::PkAuto),
-            ("content", ColType::TextNull),
-            ],
-            &[
-            ("post", ""),
-            ]
-        ).await
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        drop_table(m, "comments").await
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("comments", |t| {
+            t.id();
+            t.text("content").null();
+            t.references("post_id", "posts").foreign_key(true);
+            t.timestamps();
+        });
     }
 }
 ```
 
-`("post", "")` means "add a foreign key to `posts`, and figure out the column name for me" — it becomes a required `post_id` column. That column is a 64-bit integer (`BigInteger`), matching the 64-bit auto-increment primary keys Loco 1.0 uses everywhere; see [Schema & ColType DSL](/docs/reference/schema-dsl) for the full column-type story.
+`post:references` became a required `post_id` column with a foreign key to `posts`. There is one `change`, not an `up`/`down` pair: the migrator works out how to reverse it. The model side is just as direct. `src/models/comments.rs` is a plain struct, and that struct *is* the model — there's no generated entity layer behind it:
+
+```rust
+#[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+#[belongs_to(post: Post)]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub post_id: Id<Post>,
+    pub content: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+```
+
+The generator also added `#[has_many(comments: crate::models::comments::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
 
 ## Controllers: a generated one, and one you wire by hand
 
@@ -80,7 +91,7 @@ use axum::http::StatusCode;
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::_entities::comments::ActiveModel;
+use crate::models::comments::Comment;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Params {
@@ -88,15 +99,32 @@ pub struct Params {
     pub post_id: i64,
 }
 
-async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
-    let item = ActiveModel { 
-        content: Set(params.content),
-        post_id: Set(params.post_id),
-        ..Default::default()
-    };
-    let item = item.insert(&ctx.db).await?;
+/// What a comment looks like on the wire — the model itself is never serialized.
+#[derive(Serialize)]
+pub struct CommentResponse {
+    pub id: i64,
+    pub post_id: i64,
+    pub content: Option<String>,
+}
 
-    Ok((StatusCode::CREATED, format::json(item)).into_response())
+impl From<Comment> for CommentResponse {
+    fn from(c: Comment) -> Self {
+        Self {
+            id: c.id.into_inner(),
+            post_id: c.post_id.into_inner(),
+            content: c.content,
+        }
+    }
+}
+
+async fn create(State(ctx): State<AppContext>, Json(params): Json<Params>) -> Result<Response> {
+    let item = Comment::new()
+        .content(params.content)
+        .post_id(Id::new(params.post_id))
+        .create(&ctx.db)
+        .await?;
+
+    Ok((StatusCode::CREATED, Json(CommentResponse::from(item))).into_response())
 }
 
 pub fn routes() -> Routes {
@@ -106,22 +134,24 @@ pub fn routes() -> Routes {
 }
 ```
 
-Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (generated by the scaffold), add a route and a handler that loads a post's comments through the relation Sea-ORM generated for you:
+Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (generated by the scaffold), add a route and a handler that loads a post's comments:
 
 ```rust
 // add to the existing imports
-use crate::models::_entities::comments;
+use crate::{controllers::comments::CommentResponse, models::comments::Comment};
 
 async fn comments_for_post(
     Path(id): Path<i64>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("post not found"));
-    };
-    let comments = model.find_related(comments::Entity).all(&ctx.db).await?;
+    // A missing post is an `Err(NotFound)`, which `?` turns into a 404.
+    let post = Post::find(Id::new(id), &ctx.db).await?;
+    let comments = Comment::filter(Comment::post_id.eq(post.id))
+        .order_by(Comment::id)
+        .all(&ctx.db)
+        .await?;
 
-    format::json(comments)
+    format::json(comments.into_iter().map(CommentResponse::from).collect::<Vec<_>>())
 }
 
 pub fn routes() -> Routes {
@@ -150,7 +180,7 @@ $ curl -X POST -H "Content-Type: application/json" -d '{"content":"nice post","p
 {"id":1,...}
 
 $ curl localhost:5150/api/posts/1/comments
-[{"id":1,"content":"nice post","post_id":1,...}]
+[{"id":1,"post_id":1,"content":"nice post"}]
 ```
 
 ## Workers: do something in the background
@@ -187,25 +217,24 @@ impl BackgroundWorker<WorkerArgs> for Worker {
 }
 ```
 
-Now enqueue it from `posts::add` in `src/controllers/posts.rs`, right after the post is inserted:
+Now enqueue it from `create` in `src/controllers/posts.rs`, right after the post is inserted:
 
 ```rust
 #[debug_handler]
 async fn create(State(ctx): State<AppContext>, Json(params): Json<CreatePost>) -> Result<Response> {
-    let item = ActiveModel {
-        title: Set(params.title),
-        content: Set(params.content),
-        ..Default::default()
-    };
-    let item = item.insert(&ctx.db).await?;
+    let item = Post::new()
+        .title(params.title)
+        .content(params.content)
+        .create(&ctx.db)
+        .await?;
 
     crate::workers::notifier::Worker::perform_later(
         &ctx,
-        crate::workers::notifier::WorkerArgs { post_id: item.id },
+        crate::workers::notifier::WorkerArgs { post_id: item.id.into_inner() },
     )
     .await?;
 
-    Ok((StatusCode::CREATED, format::json(item)).into_response())
+    Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
 }
 ```
 
@@ -226,7 +255,7 @@ Edit `src/tasks/posts_report.rs`:
 ```rust
 use loco_rs::prelude::*;
 
-use crate::models::_entities::posts;
+use crate::models::posts::Post;
 
 pub struct PostsReport;
 #[async_trait]
@@ -238,7 +267,7 @@ impl Task for PostsReport {
         }
     }
     async fn run(&self, app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
-        let posts = posts::Entity::find().all(&app_context.db).await?;
+        let posts = Post::query().all(&app_context.db).await?;
         for post in &posts {
             println!("- {}", post.title);
         }

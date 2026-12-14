@@ -51,7 +51,6 @@ Loco의 작동 방식에 대해 더 자세히 알아보려면 가이드, 예제,
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->
 ```sh
 cargo install loco
-cargo install sea-orm-cli # Only when DB is needed
 ```
 <!-- </snip> -->
 

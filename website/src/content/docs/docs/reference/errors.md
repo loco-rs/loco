@@ -27,11 +27,11 @@ sidebar:
 | `JsonRejection(JsonRejection)` | Axum's `Json` extractor rejects a malformed/missing request body (surfaced via the `Json<T>` wrapper's `#[from_request(rejection(Error))]`). Logs `tracing::debug!(err = err.body_text(), ...)`. | `err.status()` — axum's own rejection status (commonly 400/415/422) | `{"error":"Bad Request"}` |
 | `AxumFormRejection(FormRejection)` | Axum's `Form` extractor rejects a malformed request body. Logs `tracing::debug!(err = err.body_text(), ...)` (`mod.rs:254-257`). | `err.status()` — axum's own rejection status | `{"error":"Bad Request"}` |
 | `Validation(ModelValidationErrors)` | A `validator`-crate validation failure converted `#[from] ModelValidationErrors`. | 400 | `{"errors": <serde_json::Value of the field errors>}` — note `error`/`description` are `None` here; only `errors` is populated |
-| `Model(ModelError::EntityNotFound)` | A model lookup found no row (`with-db`, `mod.rs:261-265`). | 404 | `{"error":"not_found","description":"Resource was not found"}` |
-| `Model(ModelError::EntityAlreadyExists)` | A model insert collided with an existing row (`with-db`, `mod.rs:266-270`). | 409 | `{"error":"conflict","description":"Resource already exists"}` |
-| `Model(ModelError::TenantMismatch)` | `TenantActiveModelExt::set_tenant` was asked to overwrite a different tenant key (`multi-tenancy` feature). | 400 | `{"error":"tenant_mismatch","description":"Model belongs to a different tenant"}` |
-| `Model(ModelError::Validation(..))` | A model-level validation failure (`with-db`, `mod.rs:271-272`); same body as the top-level `Validation`. | 400 | `{"errors": <serde_json::Value of the field errors>}` |
-| **every remaining variant**, each listed by name in the match | The internal/infrastructure variants (`DB`, `IO`, `Redis`, `Sqlx`, `Tera`, `YAML`, `Message`, `Any`, `InternalServerError`, the remaining `Model` variants — `DbErr`, `Any`, `Message`, `Jwt` — etc.; see the full list below) | **500** | `{"error":"internal_server_error","description":"Internal Server Error"}` |
+| `Orm(Box<loco_orm::Error>)` | `?` on any loco-orm call (`with-db`; `impl From<loco_orm::Error> for Error`, `src/errors.rs:209`). Mapped by `orm_error_response` (`src/controller/mod.rs:257-284`), which is also used for `Model(ModelError::Orm(..))`. | by ORM error: `NotFound` → **404**; `Validation` → **400**; `UniqueViolation` → **409**; `Stale` (optimistic lock) → **409**; `Aborted` (a callback refused the write) → **422**; anything else → **500** | `NotFound`: `{"error":"not_found","description":"Resource was not found"}`; `Validation`: `{"errors": ..}` as below; `UniqueViolation`: `{"error":"conflict","description":"Resource already exists"}`; `Stale`: `{"error":"stale","description":"Resource was changed by someone else"}`; `Aborted`: `{"error":"aborted","description":"The change was refused"}`; otherwise the 500 body |
+| `Model(ModelError::EntityNotFound)` | A model lookup found no row (`with-db`). `ModelError` converts a loco-orm `NotFound` into this variant. | 404 | `{"error":"not_found","description":"Resource was not found"}` |
+| `Model(ModelError::EntityAlreadyExists)` | A model insert collided with an existing row (`with-db`; converted from a loco-orm `UniqueViolation`). | 409 | `{"error":"conflict","description":"Resource already exists"}` |
+| `Model(ModelError::Validation(..))` | A model-level validation failure (`with-db`; converted from a loco-orm `Validation`); same body as the top-level `Validation`. | 400 | `{"errors": <serde_json::Value of the field errors>}` |
+| **every remaining variant**, each listed by name in the match | The internal/infrastructure variants (`IO`, `Redis`, `Sqlx`, `Tera`, `YAML`, `Message`, `Any`, `InternalServerError`, the remaining `Model` variants — `Any`, `Message`, `Jwt` — etc.; see the full list below) | **500** | `{"error":"internal_server_error","description":"Internal Server Error"}` |
 
 Every response, regardless of variant, is first logged at `tracing::error!` with `error.msg` / `error.details` fields before the match runs (`src/controller/mod.rs:184-202`).
 
@@ -107,7 +107,7 @@ The complete `#[non_exhaustive] enum Error` (`src/errors.rs:32-151`), with featu
 | `Smtp(#[from] smtp::Error)` | — |
 | `Worker(String)` | — |
 | `IO(#[from] std::io::Error)` | — |
-| `DB(#[from] sea_orm::DbErr)` | `with-db` |
+| `Orm(Box<loco_orm::Error>)` | `with-db` (hand-rolled `From<loco_orm::Error>`, boxed to keep `Error` small) |
 | `ParseAddress(#[from] AddressError)` | — |
 | `Unauthorized(String)` | — |
 | `NotFound` | — |

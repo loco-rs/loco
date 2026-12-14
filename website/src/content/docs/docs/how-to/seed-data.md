@@ -36,23 +36,24 @@ Include every `NOT NULL` column your migration defined; nullable columns can be 
 
 ## 2. Wire the fixture into `Hooks::seed`
 
-Add a call to `db::seed::<ActiveModel>` in your app's `Hooks::seed` implementation, one line per fixture file:
+Add a call to `db::seed::<Model>` in your app's `Hooks::seed` implementation, one line per fixture file:
 
 ```rust
 use std::path::Path;
 use loco_rs::{app::{AppContext, Hooks}, db, Result};
 
+use crate::models::users::User;
+
 impl Hooks for App {
     // ...
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string())
-            .await?;
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
 }
 ```
 
-`db::seed` reads the YAML into `Vec<serde_json::Value>`, converts each row through `A::from_json`, inserts them with `insert_many`, and resets the table's auto-increment sequence afterward so subsequently-created rows don't collide with the seeded IDs.
+`db::seed` reads the YAML through the model's own `Deserialize` into a `Vec<Model>`, inserts the rows whole (keys and timestamps as written) with one `insert_many`, and on PostgreSQL moves the key sequence past the largest seeded ID afterward so subsequently-created rows don't collide.
 
 ## 3. Run the seed command
 
@@ -97,11 +98,13 @@ use loco_rs::testing::prelude::*;
 #[tokio::test]
 #[serial]
 async fn can_find_seeded_user() {
-    let boot = boot_test::<App>().await?;
-    seed::<App>(&boot.app_context).await?;
+    let boot = boot_test::<App>().await.unwrap();
+    seed::<App>(&boot.app_context).await.unwrap();
 
-    let user = Model::find_by_email(&boot.app_context.db, "user1@example.com").await;
-    assert!(user.is_ok());
+    let user = User::find_by_email("user1@example.com", &boot.app_context.db)
+        .await
+        .unwrap();
+    assert!(user.is_some());
 }
 ```
 

@@ -2,7 +2,7 @@
 
 A medium blog on `loco-orm` (W6-C, `research/orm-eval/coord/w6-plan.md` §3.2): users, posts,
 comments, tags (a join table `posts_tags` with no model), pagination, transactions, a worker
-(`ReadingTimeWorker`) and a task (`prune_drafts`). No Sea-ORM.
+(`ReadingTimeWorker`) and a task (`prune_drafts`).
 
 ```sh
 cargo test                                                     # SQLite

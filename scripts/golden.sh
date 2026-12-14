@@ -12,7 +12,7 @@
 #   scripts/golden.sh            # every app, from GOLDEN_REV (default below)
 #   scripts/golden.sh saas       # just the named apps
 #
-# It needs cargo, sea-orm-cli and git; it uses one worktree of the release
+# It needs cargo and git; it uses one worktree of the release
 # commit under $TMPDIR and removes it afterwards. Nothing here is run by CI.
 set -euo pipefail
 
