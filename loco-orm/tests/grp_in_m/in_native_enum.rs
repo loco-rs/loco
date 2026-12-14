@@ -83,6 +83,7 @@ async fn sqlite_stores_text() {
 }
 
 #[db_enum(native = "in_mood_arr")]
+#[allow(dead_code)]
 pub enum ArrMood {
     Happy,
     Sad,

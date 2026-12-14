@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-`Hooks` (`#[async_trait]`, `Send`, `src/app.rs:281-443`) is the single trait every Loco application implements — typically on a `struct App` in `src/app.rs` — to wire routing, workers, tasks, database seed/truncate, and lifecycle callbacks. `cargo loco generate` scaffolds an `impl Hooks for App` for you; this page is the exhaustive reference for what that `impl` can and must contain.
+`Hooks` (`#[async_trait]`, `Send + 'static`, `src/app.rs:584-771`) is the single trait every Loco application implements — typically on a `struct App` in `src/app.rs` — to wire routing, workers, tasks, migrations, database seed/truncate, and lifecycle callbacks. `loco new` writes an `impl Hooks for App` for you; this page is the exhaustive reference for what that `impl` can and must contain.
 
 ## Required methods
 
@@ -13,15 +13,9 @@ No default implementation. The trait will not compile without these.
 
 | Method | Signature | Purpose |
 |---|---|---|
-| `app_name` | `fn app_name() -> &'static str` (`:296`) | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
-| `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` (`:323`) | Initializes and boots the application for the given `StartMode` and `Environment`. Typically delegates to `create_app::<Self, Migrator>(mode, environment, config)` (with DB) or `create_app::<Self>(mode, environment, config)` (without DB). |
-| `routes` | `fn routes(_ctx: &AppContext) -> AppRoutes` (`:413`) | Defines the application's routing configuration. |
-| `connect_workers` | `async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()>` (`:422`) | Registers background-job workers against the provided `Queue`. |
-| `register_tasks` | `fn register_tasks(tasks: &mut Tasks)` (`:425`) | Registers custom `cargo loco task` entries with the `Tasks` registry. |
-| `truncate` | `#[cfg(feature = "with-db")] async fn truncate(_ctx: &AppContext) -> Result<()>` (`:433`) | Truncates application tables. Invoked when `config.database.dangerously_truncate` is `true`; useful before tests. |
-| `seed` | `#[cfg(feature = "with-db")] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` (`:437`) | Seeds the database with initial data from `path`. |
-
-`truncate` and `seed` only exist on the trait when the `with-db` Cargo feature is enabled.
+| `app_name` | `fn app_name() -> &'static str` (`:598`) | Returns the app's crate name (conventionally `env!("CARGO_CRATE_NAME")`). |
+| `routes` | `fn routes(_ctx: &AppContext) -> AppRoutes` (`:700`) | Defines the application's routing configuration. |
+| `migrations` | `#[cfg(feature = "with-db")] fn migrations() -> loco_rs::orm::migrate::Migrations` (`:720`) | The app's migrations, in order. Conventionally `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. Required whenever `with-db` is on, so a missing list is a compile error rather than a database that silently never migrates. |
 
 ## Provided methods
 
@@ -29,18 +23,25 @@ Have a default implementation; override to change behavior.
 
 | Method | Signature | Default behavior |
 |---|---|---|
-| `app_version` | `fn app_version() -> String` (`:285`) | Returns `"dev".to_string()`. |
-| `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` (`:331-351`) | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and runs `axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())` with graceful shutdown; on shutdown, calls `Self::on_shutdown(&ctx)`. |
-| `init_logger` | `fn init_logger(_ctx: &AppContext) -> Result<bool>` (`:360-362`) | Returns `Ok(false)`, meaning Loco initializes its own tracing/logging stack. |
-| `load_config` | `async fn load_config(env: &Environment) -> Result<Config>` (`:368-370`) | Returns `env.load()` — the standard `config/{env}.yaml` (+ `.local.yaml` overlay) loading path. |
-| `before_routes` | `async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>>` (`:378`) | Returns `Ok(AxumRouter::new())` — an empty router. |
-| `after_routes` | `async fn after_routes(router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter>` (`:388`) | Returns `Ok(router)` unchanged. |
-| `initializers` | `async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>>` (`:395`) | Returns `Ok(vec![])` — no initializers. |
-| `middlewares` | `fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` (`:401-403`) | Returns `middleware::default_middleware_stack(ctx)`. |
-| `before_run` | `async fn before_run(_app_context: &AppContext) -> Result<()>` (`:408`) | Returns `Ok(())` — no-op. |
-| `after_context` | `async fn after_context(ctx: AppContext) -> Result<AppContext>` (`:416`) | Returns `Ok(ctx)` unchanged. |
-| `dump` | `#[cfg(feature = "with-db")] async fn dump(ctx: &AppContext, base: &Path) -> Result<()>` (`:593-596`) | Dumps every table to YAML fixtures under `base` via schema introspection (`db::dump_tables`). The counterpart to `seed`, backing `cargo loco db seed --dump`. Override it to dump specific entities with the typed, streaming `db::dump::<users::ActiveModel>(..)` instead, for full type fidelity and bounded memory. Only on the trait when `with-db` is enabled. |
-| `on_shutdown` | `async fn on_shutdown(_ctx: &AppContext)` (`:442`) | No-op. |
+| `app_version` | `fn app_version() -> String` (`:587`) | Returns `"dev".to_string()`. |
+| `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` (`:609`) | Calls `create_app::<Self>(mode, environment, config)`, which builds the context, converges the database (migrate, truncate, seed as configured) and the queue, then runs the app. Override only to boot differently. |
+| `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` (`:627`) | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and runs `axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())` with graceful shutdown; on shutdown, calls `Self::on_shutdown(&ctx)`. |
+| `init_logger` | `fn init_logger(_ctx: &AppContext) -> Result<bool>` (`:647`) | Returns `Ok(false)`, meaning Loco initializes its own tracing/logging stack. |
+| `load_config` | `async fn load_config(env: &Environment) -> Result<Config>` (`:655`) | Returns `env.load()` — the standard `config/{env}.yaml` (+ `.local.yaml` overlay) loading path. |
+| `before_routes` | `async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>>` (`:665`) | Returns `Ok(AxumRouter::new())` — an empty router. |
+| `after_routes` | `async fn after_routes(router: AxumRouter, _ctx: &AppContext) -> Result<AxumRouter>` (`:675`) | Returns `Ok(router)` unchanged. |
+| `initializers` | `async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>>` (`:682`) | Returns `Ok(vec![])` — no initializers. |
+| `middlewares` | `fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>>` (`:688`) | Returns `middleware::default_middleware_stack(ctx)`. |
+| `before_run` | `async fn before_run(_app_context: &AppContext) -> Result<()>` (`:695`) | Returns `Ok(())` — no-op. |
+| `after_context` | `async fn after_context(ctx: AppContext) -> Result<AppContext>` (`:703`) | Returns `Ok(ctx)` unchanged. |
+| `connect_workers` | `async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()>` (`:709`) | Registers no workers. Override to register background-job workers against the provided `Queue`. |
+| `register_tasks` | `fn register_tasks(_tasks: &mut Tasks)` (`:715`) | Registers no tasks. Override to add `cargo loco task` entries to the `Tasks` registry. |
+| `truncate` | `#[cfg(feature = "with-db")] async fn truncate(ctx: &AppContext) -> Result<()>` (`:730`) | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Invoked when `config.database.dangerously_truncate` is `true` and by the test helpers. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
+| `seed` | `#[cfg(feature = "with-db")] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` (`:748`) | Seeds nothing (logs that it is not overridden). Override to load fixtures model by model: `db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
+| `dump` | `#[cfg(feature = "with-db")] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` (`:761`) | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML fixtures under `base`. |
+| `on_shutdown` | `async fn on_shutdown(_ctx: &AppContext)` (`:770`) | No-op. |
+
+`migrations`, `truncate`, `seed` and `dump` only exist on the trait when the `with-db` Cargo feature is enabled.
 
 ## Override points
 
@@ -115,4 +116,4 @@ Called wherever Loco reports its version (e.g. `cargo loco version`, `/_ping`/`/
 async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>
 ```
 
-Some older docs and snippets in circulation show `environment: &str`; that signature is stale. The rustdoc examples on `boot` itself (`src/app.rs:448,455`) use `&Environment`, as does `src/controller/mod.rs:47`.
+Some older docs and snippets in circulation show `environment: &str`; that signature is stale. The trait itself (`src/app.rs:609`) uses `&Environment`.

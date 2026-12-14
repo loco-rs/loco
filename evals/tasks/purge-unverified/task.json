@@ -9,7 +9,7 @@
     "doctrine.md",
     "recipes/background-job.md",
     "api-index.md",
-    "sea-orm-index.md"
+    "orm-index.md"
   ],
   "produce": [
     "src/workers/purge_unverified.rs"

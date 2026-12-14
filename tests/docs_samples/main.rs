@@ -1,0 +1,466 @@
+//! The query samples from the docs, compiled and run.
+//!
+//! Each test copies a sample from `website/src/content/docs/docs/how-to/*.md` or
+//! `skills/loco/*.md` as closely as a test allows, and checks that it does what the
+//! page says. When a sample changes, change it here too; when this file stops
+//! compiling, the page is wrong.
+//!
+//! Runs on SQLite. When `ORM_PG_URL` is set, the raw-SQL placeholder test runs on
+//! PostgreSQL as well.
+#![cfg(feature = "with-db")]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
+use loco_rs::prelude::*;
+
+#[model(table = "doc_posts")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+    pub views: i64,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model(table = "doc_tenants")]
+pub struct Tenant {
+    pub id: Id<Tenant>,
+    pub name: String,
+}
+
+#[model(table = "doc_documents")]
+pub struct Document {
+    pub id: Id<Document>,
+    pub tenant_id: Id<Tenant>,
+    pub title: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[cfg(feature = "multi-tenancy")]
+impl TenantModel for Document {
+    type TenantId = Id<Tenant>;
+    const TENANT_COLUMN: &'static str = "tenant_id";
+}
+
+struct CreateTables;
+impl Change for CreateTables {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("doc_posts", |t| {
+            t.id();
+            t.string("title");
+            t.big_integer("views").default(0);
+            t.timestamp("published_at").null();
+            t.timestamps();
+        });
+        s.create_table("doc_tenants", |t| {
+            t.id();
+            t.string("name");
+        });
+        s.create_table("doc_documents", |t| {
+            t.id();
+            t.references("tenant_id", "doc_tenants").foreign_key(true);
+            t.string("title");
+            t.timestamps();
+        });
+    }
+}
+
+async fn migrated(url: &str) -> Db {
+    let db = Db::connect(url).await.expect("connect");
+    Migrator::new(&db, Migrations::new().add(1, "create_tables", CreateTables))
+        .up()
+        .await
+        .expect("migrate");
+    db
+}
+
+async fn sqlite() -> Db {
+    migrated("sqlite::memory:").await
+}
+
+async fn post(db: &Db, title: &str, views: i64, published: bool) -> Post {
+    Post::new()
+        .title(title)
+        .views(views)
+        .published_at(published.then(loco_rs::clock::now))
+        .create(db)
+        .await
+        .expect("create post")
+}
+
+fn titles(posts: &[Post]) -> Vec<&str> {
+    posts.iter().map(|p| p.title.as_str()).collect()
+}
+
+/// query-data.md §2: `find_by` returns an `Option`; `.required()` makes `None` an error.
+#[tokio::test]
+async fn find_by_and_required() {
+    let db = sqlite().await;
+    post(&db, "hello", 1, true).await;
+
+    let found = Post::find_by(Post::title.eq("hello"), &db).await.unwrap();
+    assert!(found.is_some());
+
+    let missing = Post::find_by(Post::title.eq("nope"), &db).await.required();
+    assert!(matches!(missing, Err(orm::Error::NotFound { .. })));
+}
+
+/// query-data.md §3: `|`, several `.filter` calls, `contains`, `gt`, `is_not_null`.
+#[tokio::test]
+async fn chained_conditions() {
+    let db = sqlite().await;
+    post(&db, "loco rocks", 20, true).await;
+    post(&db, "Loco rolls", 20, true).await;
+    post(&db, "loco draft", 20, false).await;
+    post(&db, "loco quiet", 5, true).await;
+    post(&db, "LOCO loud", 50, true).await;
+
+    let published = Post::filter(Post::title.contains("loco") | Post::title.contains("Loco"))
+        .filter(Post::views.gt(10))
+        .filter(Post::published_at.is_not_null())
+        .order_by(Post::id)
+        .all(&db)
+        .await
+        .unwrap();
+    // `contains` is case-sensitive: "LOCO loud" does not match.
+    assert_eq!(titles(&published), ["loco rocks", "Loco rolls"]);
+
+    let any = Post::filter(Cond::any_of([Post::views.eq(5), Post::views.eq(50)]))
+        .order_by(Post::id)
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(titles(&any), ["loco quiet", "LOCO loud"]);
+
+    let all = Post::filter(Cond::all_of([
+        Post::views.eq(20),
+        Post::published_at.is_null(),
+    ]))
+    .all(&db)
+    .await
+    .unwrap();
+    assert_eq!(titles(&all), ["loco draft"]);
+}
+
+/// query-data.md §3 and errors.md §2: escape user input, then `ilike`.
+#[tokio::test]
+async fn case_insensitive_search_on_user_input() {
+    let db = sqlite().await;
+    post(&db, "100% Rust", 1, true).await;
+    post(&db, "1000 Rust tips", 1, true).await;
+
+    let term = "100%";
+    let pattern = format!("%{}%", orm::sanitize_like(term, '!'));
+    let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape('!')))
+        .all(&db)
+        .await
+        .unwrap();
+    // The `%` in the input is literal, so "1000 Rust tips" does not match.
+    assert_eq!(titles(&found), ["100% Rust"]);
+
+    let found = Post::filter(Post::title.ilike("%rust%"))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 2);
+}
+
+#[derive(Default)]
+struct SearchParams {
+    title: Option<String>,
+    min_views: Option<i64>,
+}
+
+/// query-data.md §3, paginate.md and errors.md §2: `filter` takes an `Option<Cond>`.
+#[tokio::test]
+async fn optional_filters() {
+    let db = sqlite().await;
+    post(&db, "loco a", 1, true).await;
+    post(&db, "loco b", 30, true).await;
+    post(&db, "other", 30, true).await;
+
+    let run = |params: SearchParams| {
+        let db = db.clone();
+        async move {
+            Post::query()
+                .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+                .filter(params.min_views.map(|v| Post::views.ge(v)))
+                .order_by(Post::id)
+                .all(&db)
+                .await
+                .unwrap()
+        }
+    };
+
+    assert_eq!(run(SearchParams::default()).await.len(), 3);
+    let only_title = run(SearchParams {
+        title: Some("loco".into()),
+        ..SearchParams::default()
+    })
+    .await;
+    assert_eq!(titles(&only_title), ["loco a", "loco b"]);
+    let both = run(SearchParams {
+        title: Some("loco".into()),
+        min_views: Some(10),
+    })
+    .await;
+    assert_eq!(titles(&both), ["loco b"]);
+
+    // errors.md §2: `None::<Cond<Post>>` adds no condition at all.
+    let everything = Post::query()
+        .filter(None::<Cond<Post>>)
+        .count(&db)
+        .await
+        .unwrap();
+    assert_eq!(everything, 3);
+}
+
+/// errors.md §6: a bulk write whose only filter was `None` is still unfiltered.
+#[tokio::test]
+async fn none_filter_does_not_make_a_bulk_write_filtered() {
+    let db = sqlite().await;
+    post(&db, "a", 1, true).await;
+
+    let err = Post::query()
+        .filter(None::<Cond<Post>>)
+        .delete_all(&db)
+        .await
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("all_rows"),
+        "unexpected error: {err}"
+    );
+    assert_eq!(Post::query().all_rows().delete_all(&db).await.unwrap(), 1);
+}
+
+/// query-data.md §4 and §5: half-open ranges, `between`, `order_by` with `.desc()`.
+#[tokio::test]
+async fn ranges_and_ordering() {
+    let db = sqlite().await;
+    for (title, views) in [("a", 1), ("b", 5), ("c", 10), ("d", 15)] {
+        post(&db, title, views, true).await;
+    }
+
+    let half_open = Post::filter(Post::views.ge(5) & Post::views.lt(15))
+        .order_by(Post::id)
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(titles(&half_open), ["b", "c"]);
+
+    let between = Post::filter(Post::views.between(5, 15))
+        .order_by(Post::views.desc())
+        .order_by(Post::id.desc())
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(titles(&between), ["d", "c", "b"]);
+}
+
+/// paginate.md: `.paginate(page, page_size, db)`; page 0 reads as page 1.
+#[tokio::test]
+async fn paginate() {
+    let db = sqlite().await;
+    for i in 0..5 {
+        post(&db, &format!("p{i}"), i, true).await;
+    }
+
+    let page = Post::query()
+        .order_by(Post::id)
+        .paginate(2, 2, &db)
+        .await
+        .unwrap();
+    assert_eq!(titles(&page.items), ["p2", "p3"]);
+    assert_eq!((page.page, page.total_items, page.total_pages), (2, 5, 3));
+
+    let first = Post::query()
+        .order_by(Post::id)
+        .paginate(0, 2, &db)
+        .await
+        .unwrap();
+    assert_eq!(first.page, 1);
+    assert_eq!(titles(&first.items), ["p0", "p1"]);
+
+    let titles_only = first.map(|p| p.title);
+    assert_eq!(titles_only.items, ["p0", "p1"]);
+}
+
+/// errors.md §10: raw SQL uses the dialect's placeholders; `.portable()` writes `?`
+/// everywhere.
+async fn raw_sql(db: &Db, dialect_placeholders: (&str, &str)) {
+    post(db, "raw", 1, true).await;
+    let (status, id) = dialect_placeholders;
+
+    let affected = orm::raw::execute(&format!(
+        "UPDATE doc_posts SET views = {status} WHERE title = {id}"
+    ))
+    .bind(7_i64)
+    .bind("raw")
+    .run(db)
+    .await
+    .unwrap();
+    assert_eq!(affected, 1);
+
+    let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, views FROM doc_posts")
+        .all(db)
+        .await
+        .unwrap();
+    assert_eq!(rows, [("raw".to_string(), 7)]);
+
+    let affected = orm::raw::execute("UPDATE doc_posts SET views = ? WHERE title = ?")
+        .portable()
+        .bind(8_i64)
+        .bind("raw")
+        .run(db)
+        .await
+        .unwrap();
+    assert_eq!(affected, 1);
+    let first: Option<(String, i64)> =
+        orm::raw::query("SELECT title, views FROM doc_posts WHERE views = ?")
+            .portable()
+            .bind(8_i64)
+            .first(db)
+            .await
+            .unwrap();
+    assert_eq!(first, Some(("raw".to_string(), 8)));
+}
+
+#[tokio::test]
+async fn raw_sql_on_sqlite() {
+    let db = sqlite().await;
+    raw_sql(&db, ("?", "?")).await;
+}
+
+#[tokio::test]
+async fn raw_sql_on_postgres() {
+    let Ok(base) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    // A database of its own, dropped afterwards.
+    let name = format!("docs_samples_{}", std::process::id());
+    let admin = Db::connect(&base).await.expect("admin connection");
+    orm::raw::execute(&format!("CREATE DATABASE {name}"))
+        .run(&admin)
+        .await
+        .unwrap();
+    let url = format!("{}/{name}", base.rsplit_once('/').unwrap().0);
+    {
+        let db = migrated(&url).await;
+        raw_sql(&db, ("$1", "$2")).await;
+        db.close().await;
+    }
+    orm::raw::execute(&format!("DROP DATABASE {name}"))
+        .run(&admin)
+        .await
+        .unwrap();
+}
+
+/// query-data.md §6 and errors.md §6: bulk update through `change()`.
+#[tokio::test]
+async fn bulk_update() {
+    let db = sqlite().await;
+    post(&db, "a", 1, true).await;
+    post(&db, "b", 1, false).await;
+
+    let updated = Post::filter(Post::published_at.is_null())
+        .change()
+        .views(99)
+        .update_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(updated, 1);
+    let b = Post::find_by(Post::title.eq("b"), &db)
+        .await
+        .required()
+        .unwrap();
+    assert_eq!(b.views, 99);
+}
+
+/// multi-tenancy.md §4–§6, run as written.
+#[cfg(feature = "multi-tenancy")]
+#[tokio::test]
+async fn multi_tenancy() {
+    struct Params {
+        title: String,
+    }
+
+    let db = sqlite().await;
+    let ours = Tenant::new().name("ours").create(&db).await.unwrap();
+    let theirs = Tenant::new().name("theirs").create(&db).await.unwrap();
+    let tenant_id = ours.id;
+
+    // §5: the scope fills in the tenant column.
+    let params = Params {
+        title: "plan".into(),
+    };
+    let document = Document::query()
+        .in_tenant(tenant_id)
+        .create(Document::new().title(params.title), &db)
+        .await
+        .unwrap();
+    assert_eq!(document.tenant_id, ours.id);
+
+    let other = Document::query()
+        .in_tenant(theirs.id)
+        .create(Document::new().title("secret"), &db)
+        .await
+        .unwrap();
+    assert_eq!(other.tenant_id, theirs.id);
+
+    // §4: reads see only the tenant's rows.
+    let documents = Document::query()
+        .in_tenant(tenant_id)
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(documents.len(), 1);
+
+    let document_id = document.id.into_inner();
+    let found = Document::query()
+        .in_tenant(tenant_id)
+        .find(Id::new(document_id), &db)
+        .await
+        .unwrap();
+    assert_eq!(found.title, "plan");
+
+    // Another tenant's id behaves like a missing row.
+    let cross = Document::query()
+        .in_tenant(tenant_id)
+        .find(other.id, &db)
+        .await;
+    assert!(matches!(cross, Err(orm::Error::NotFound { .. })));
+
+    // §6: scoped bulk writes touch only the tenant's rows.
+    let params = Params {
+        title: "renamed".into(),
+    };
+    let updated = Document::filter(Document::id.eq(Id::new(document_id)))
+        .in_tenant(tenant_id)
+        .change()
+        .title(params.title)
+        .update_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(updated, 1);
+
+    let cross_update = Document::filter(Document::id.eq(other.id))
+        .in_tenant(tenant_id)
+        .change()
+        .title("hijacked")
+        .update_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(cross_update, 0);
+
+    let deleted = Document::filter(Document::id.eq(Id::new(document_id)))
+        .in_tenant(tenant_id)
+        .delete_all(&db)
+        .await
+        .unwrap();
+    assert_eq!(deleted, 1);
+
+    let untouched = Document::find(other.id, &db).await.unwrap();
+    assert_eq!(untouched.title, "secret");
+}

@@ -48,7 +48,6 @@ Locoの詳細な機能については、[ドキュメントウェブサイト](h
 ## 始め方
 ```sh
 cargo install loco
-cargo install sea-orm-cli # データベースが必要な場合のみ
 ```
 
 以下で新しいアプリを作成できます（「`SaaS`アプリ」を選択）。

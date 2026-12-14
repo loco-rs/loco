@@ -71,7 +71,7 @@ impl std::fmt::Display for LogLevel {
 // Function to initialize the logger based on the provided configuration
 const MODULE_WHITELIST: &[&str] = &[
     "loco_rs",
-    "sea_orm_migration",
+    "loco_orm",
     "tower_http",
     "sqlx::query",
     "playground",

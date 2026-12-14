@@ -15,7 +15,7 @@ pub mod helpers;
 pub mod tera_builtins;
 use crate::Result;
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 pub mod pagination;
 
 #[diagnostic::on_unimplemented(

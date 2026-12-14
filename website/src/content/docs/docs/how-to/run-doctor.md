@@ -18,9 +18,8 @@ Each check prints one line with a status icon, and a description on the line(s) 
 ```
 ✅ DB connection: success
 ✅ queue connection: success
-❌ SeaORM CLI was not found
-   To fix, run:
-      $ cargo install sea-orm-cli
+❌ DB connection: fails
+   <the connection error>
 ```
 
 - ✅ = `Ok`
@@ -38,22 +37,23 @@ If **any** check comes back `NotOk`, the process exits with a non-zero status �
 | Database | `with-db` enabled | Connects, pings, and verifies access using `config.database`. |
 | Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; reports `NotConfigure` if no queue is set up. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
+| Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
+| Routes | always | Lists route conflicts (which would stop the boot) and suspicious routes. |
 
-...and, **only when the resolved environment is not `production`**, three more:
+...and, **only when the resolved environment is not `production`**, two more:
 
 | Check | What it does |
 |---|---|
 | Deps | Reads `Cargo.lock` and flags any "blessed" dependency below its minimum version. |
-| SeaOrmCLI | Runs `sea-orm-cli --version` and checks it against the minimum. |
 | PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io. |
 
-Blessed minimum versions: `tokio 1.33.0`, `sea-orm 2.0.0-rc`, `validator 0.20.0`, `axum 0.8.1` (the `sea-orm` floor names the `2.0.0-rc` line so pre-release and stable `2.0` both clear it).
+Blessed minimum versions: `tokio 1.33.0`, `validator 0.20.0`, `axum 0.8.1`. There is no external ORM CLI to check: migrations and the schema are handled by `cargo loco db` itself.
 
-In `production` those three are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a loopback `server.binding`, `logger.pretty_backtrace`, and similar).
+In `production` those two are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a loopback `server.binding`, `logger.pretty_backtrace`, and similar).
 
 ## 3. Check a production environment
 
-Deployed environments typically don't have `sea-orm-cli` installed, may not have network access to crates.io, and don't need a "you're behind on X" nag on every boot. Which set of checks runs follows from the environment `doctor` resolved — there is no separate filter:
+Deployed environments typically don't have a full Rust toolchain or `Cargo.lock` next to the binary, may not have network access to crates.io, and don't need a "you're behind on X" nag on every boot. Which set of checks runs follows from the environment `doctor` resolved — there is no separate filter:
 
 ```sh
 cargo loco doctor --environment production

@@ -2,23 +2,17 @@
 source: loco-gen/tests/templates/migration.rs
 expression: "fs::read_to_string(&migration_file).expect(\"Failed to read the migration file\")"
 ---
-use loco_rs::schema::*;
-use sea_orm_migration::prelude::*;
+use loco_rs::orm::migrate::prelude::*;
 
-#[derive(DeriveMigrationName)]
 pub struct Migration;
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        remove_column(m, "users", "name").await?;
-        remove_column(m, "users", "age").await?;
-        Ok(())
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        add_column(m, "users", "name", ColType::StringNull).await?;
-        add_column(m, "users", "age", ColType::BigIntegerNull).await?;
-        Ok(())
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.remove_column_with("users", "name", |c| {
+            c.string().null();
+        });
+        s.remove_column_with("users", "age", |c| {
+            c.big_integer().null();
+        });
     }
 }

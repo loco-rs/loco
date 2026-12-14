@@ -1,20 +1,23 @@
-use loco_rs::model::query;
 
-impl Model {
-    /// Searches users whose name or email contains `term`.
+impl User {
+    /// Searches users whose name or email contains `term`, case-insensitively,
+    /// one page at a time. `term` is matched literally: a `%` or `_` in it is
+    /// not a wildcard.
     ///
     /// # Errors
     ///
     /// When the query fails.
     pub async fn search(
-        db: &DatabaseConnection,
+        db: &Db,
         term: &str,
-        pagination: &query::PaginationQuery,
-    ) -> Result<query::PageResponse<Self>> {
-        let matches = Condition::any()
-            .add(users::Column::Name.contains(term))
-            .add(users::Column::Email.contains(term));
-
-        query::paginate(db, users::Entity::find(), Some(matches), pagination).await
+        pagination: &PaginationQuery,
+    ) -> orm::Result<orm::Page<Self>> {
+        let pattern = || {
+            orm::LikePattern::new(format!("%{}%", orm::sanitize_like(term, '!'))).escape('!')
+        };
+        Self::filter(Self::name.ilike(pattern()) | Self::email.ilike(pattern()))
+            .order_by(Self::id.asc())
+            .paginate(pagination.page, pagination.page_size, db)
+            .await
     }
 }

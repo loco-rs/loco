@@ -51,7 +51,7 @@ async fn create(
     session: Session,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    match posts::Model::create(&ctx.db, &params).await {
+    match Post::create_from(&params, &ctx.db).await {
         Ok(post) => Ok((
             session.flash("notice", "Post created")?,
             format::redirect(&format!("/posts/{}", post.id))?,
@@ -107,17 +107,17 @@ async fn create(
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{models::posts, views::post::PostResponse};
+use crate::{models::posts::{CreateParams, Post}, views::post::PostResponse};
 
 #[debug_handler]
 async fn list(State(ctx): State<AppContext>) -> Result<Response> {
-    let posts = posts::Model::published(&ctx.db).await?;
+    let posts = Post::published(&ctx.db).await?;
     format::json(posts.iter().map(PostResponse::from).collect::<Vec<_>>())
 }
 
 #[debug_handler]
-async fn show(Path(id): Path<i32>, State(ctx): State<AppContext>) -> Result<Response> {
-    let post = posts::Model::find_by_id(&ctx.db, id).await?;
+async fn show(Path(id): Path<i64>, State(ctx): State<AppContext>) -> Result<Response> {
+    let post = Post::find(id, &ctx.db).await?;
     format::json(PostResponse::from(&post))
 }
 
@@ -126,7 +126,7 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<CreateParams>,
 ) -> Result<Response> {
-    let post = posts::Model::create(&ctx.db, &params).await?;
+    let post = Post::create_from(&params, &ctx.db).await?;
     format::json(PostResponse::from(&post))
 }
 
@@ -187,11 +187,11 @@ Rails names a route (`post_path(post)`):
 
 ```rust
 // in a handler: the table of the app serving this request
-let href = path(posts::show, post.id)?;                    // "/api/posts/7"
+let href = path(posts::show, post.id.into_inner())?;       // "/api/posts/7"
 let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
 
 // anywhere there is a ctx (a mailer, a worker, a task): no request needed
-let href = ctx.path(posts::show, post.id)?;                // "/api/posts/7"
+let href = ctx.path(posts::show, post.id.into_inner())?;   // "/api/posts/7"
 let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:5150/api/auth/verify/…"
 ```
 
@@ -203,7 +203,7 @@ let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:
   it at compile time. The handler must be reachable from where you link
   (`pub async fn show`).
 - One param: pass the value (any integer type, `&str`, `String`, `&String`,
-  `Uuid`, `&Uuid`). Several: pass `[(name, value); N]` or a
+  `Uuid`, `&Uuid`; a model's `Id<Post>` is `post.id.into_inner()`). Several: pass `[(name, value); N]` or a
   `BTreeMap<String, String>`. No params: `()`. A missing or unknown param is
   an `Err`, not a broken URL. Values are percent-encoded; a `{*rest}` param
   keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
@@ -227,26 +227,27 @@ let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:
   only inside `Hooks::routes` and `after_context` themselves, and in a
   context made with `AppContext::builder`.
 
-## Responses — never serialize an entity
+## Responses — never serialize a model
 
-`format::json(user)` on a `users::Model` puts the password hash and API key on
-the wire. Render a response type from `src/dtos/` (where `scaffold` puts them) or
+`format::json(user)` on a `User` would put the password hash and API key on the
+wire (`#[model]` does not derive `Serialize`, so it does not compile until
+someone adds the derive — do not). Render a response type from `src/dtos/` (where `scaffold` puts them) or
 `src/views/` (where the starter keeps its auth responses):
 
 ```rust
 // src/views/post.rs
 use serde::{Deserialize, Serialize};
-use crate::models::_entities::posts;
+use crate::models::posts::Post;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct PostResponse {
-    pub id: i32,
+    pub id: i64,
     pub title: String,
 }
 
-impl From<&posts::Model> for PostResponse {
-    fn from(post: &posts::Model) -> Self {
-        Self { id: post.id, title: post.title.clone() }
+impl From<&Post> for PostResponse {
+    fn from(post: &Post) -> Self {
+        Self { id: post.id.into_inner(), title: post.title.clone() }
     }
 }
 ```
@@ -264,24 +265,27 @@ it is an extractor:
 #[debug_handler]
 async fn list(
     State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
+    Query(p): Query<PaginationQuery>,
 ) -> Result<Response> {
-    let res = query::paginate(&ctx.db, posts::Entity::find(), None, &pagination).await?;
-    let results: Vec<PostResponse> = res.page.iter().map(PostResponse::from).collect();
-    format::json(Pager::new(results, res.meta))
+    let page = Post::query()
+        .order_by(Post::id.desc())
+        .paginate(p.page, p.page_size, &ctx.db)
+        .await?;
+    format::json(Pager::from(page.map(|post| PostResponse::from(&post))))
 }
 ```
 
-`paginate` returns `PageResponse { page: Vec<Model>, meta: PagerMeta }`, and
-`res.meta` is already the `PagerMeta` that `Pager` wants — map the rows to your
-view type and hand the meta straight through. The body is:
+`paginate` returns an `orm::Page<Post>` (`items`, `page`, `page_size`,
+`total_pages`, `total_items`); `page.map(..)` turns the rows into your view
+type and `Pager::from` builds the envelope. The body is:
 
 ```json
 { "results": [ ... ], "pagination": { "page": 1, "page_size": 25, "total_pages": 4, "total_items": 87 } }
 ```
 
-Note it serializes as `pagination`, not `info`. Pass a condition as the third
-argument to filter: `query::paginate(&ctx.db, E::find(), Some(cond), &pagination)`.
+Note it serializes as `pagination`, not `info`. To filter, paginate a filtered
+query: `Post::filter(cond).paginate(..)`. A scaffold's typed `dtos::common::Page`
+is built the same way, with `Page::<PostDto>::from_orm(page)`.
 
 ### The `format` helpers
 
@@ -303,7 +307,7 @@ Each returns `Result<Response>`, so a handler ends with one of these and no
 ```rust
 #[debug_handler]
 async fn go(State(ctx): State<AppContext>, Path(slug): Path<String>) -> Result<Response> {
-    let link = links::Model::find_by_slug(&ctx, &slug).await?;
+    let link = Link::find_by_slug(&slug, &ctx).await?;
     format::redirect(&link.url)
 }
 ```
@@ -343,7 +347,7 @@ async fn create(
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    let post = posts::Model::create_from(&ctx.db, &params).await?;
+    let post = Post::create_from(&params, &ctx.db).await?;
     let stream = TurboStream::prepend("posts", "")
         .render(&v, "posts/_post.html", data!({ "post": post }))?;
     Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream.clone());
@@ -377,10 +381,10 @@ Rails' `respond_to do |format|` is `format::respond_to`. Do not write a second
 async fn show(
     Format(respond_to): Format,
     ViewEngine(v): ViewEngine<TeraView>,
-    Path(id): Path<i32>,
+    Path(id): Path<i64>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let post = Model::find_by_id(&ctx.db, id).await?;
+    let post = Post::find(id, &ctx.db).await?;
     format::respond_to(&respond_to)
         .html(|| format::render().view(&v, "posts/show.html", data!({ "post": &post })))
         .json(|| format::json(PostResponse::from(&post)))
@@ -435,19 +439,24 @@ any*. Know what you get before you add a `match`:
 | `ModelError::EntityNotFound` | **404** | `{"error": "not_found", ...}` |
 | `ModelError::EntityAlreadyExists` | **409** | `{"error": "conflict", ...}` |
 | `ModelError::Validation(..)` | **422** or **400** | the per-field validation errors; see "What the caller gets" below |
-| `ModelError::DbErr`, `Jwt`, `Any`, `Message` | **500** | generic; details are not leaked |
+| `ModelError::Jwt`, `Any`, `Message` | **500** | generic; details are not leaked |
+
+An `orm::Error` (or `ModelError::Orm` wrapping one) maps the same way: `NotFound`
+is 404, a validation failure is the validation response, `UniqueViolation` and
+`Stale` are 409, a callback's `Aborted` is 422, anything else 500.
 
 ```rust
 // The 404 is already correct — there is nothing to add.
-let user = users::Model::find_by_pid(&ctx.db, &pid).await?;
+let user = User::find_by_pid(&pid, &ctx.db).await?;
 ```
 
-**409, not 400, is the default for a duplicate.** If your API contract says a
-conflict must be 400, you have to say so explicitly — `?` will not do it:
+**409, not 400, is the default for a duplicate** that reaches the unique index
+(a `#[validate(unique)]` rule catches most first, as a validation error). If
+your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust
-match users::Model::find_by_pid(&ctx.db, &pid).await {
-    Err(ModelError::EntityAlreadyExists) => bad_request("that slug is taken"),
+match User::create_with_password(&params, &ctx.db).await {
+    Err(ModelError::EntityAlreadyExists) => bad_request("that email is taken"),
     other => other?,
 };
 ```
@@ -458,12 +467,12 @@ common form of redundant error handling in a Loco handler.
 
 ### Missing rows: `or_404()`
 
-`find_by_id(..).one(..)` returns `Result<Option<Model>, DbErr>`. Do not unwrap
+`find_by(..)` and `.first(..)` return `orm::Result<Option<Post>>`. Do not unwrap
 the `Option` by hand; `OrNotFound` (in the prelude) turns `None` into a 404 and
 passes a real database error through as a 500:
 
 ```rust
-let post = posts::Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
+let post = Post::find_by(Post::slug.eq(&slug), &ctx.db).await.or_404()?;
 let user = maybe_user.or_404()?;            // works on a plain Option too
 ```
 
@@ -481,9 +490,9 @@ use loco_rs::prelude::*;
 #[derive(Debug, thiserror::Error)]
 pub enum OrderError {
     #[error("order {0} already shipped")]
-    Shipped(i32),
+    Shipped(i64),
     #[error(transparent)]
-    Db(#[from] sea_orm::DbErr),
+    Db(#[from] orm::Error),
 }
 
 impl HttpError for OrderError {
@@ -516,10 +525,10 @@ instead:
 pub enum OrderError {
     #[error("order {0} already shipped")]
     #[http(status = 409, code = "order_shipped")]
-    Shipped(i32),
+    Shipped(i64),
     #[error(transparent)]
     #[http(status = 500)]
-    Db(#[from] sea_orm::DbErr),
+    Db(#[from] orm::Error),
 }
 ```
 
@@ -582,15 +591,15 @@ pub struct CreatePost {
     #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
     pub slug: String,
-    pub category_id: i64,
+    pub category_id: Id<Category>,
 }
 
 async fn create(
     State(ctx): State<AppContext>,
     Valid(Json(params)): Valid<Json<CreatePost>>,
 ) -> Result<Response> {
-    let post = posts::Model::create(&ctx.db, &params).await?;
-    format::json(PostResponse::from(post))
+    let post = Post::create_from(&params, &ctx.db).await?;
+    format::json(PostResponse::from(&post))
 }
 ```
 
@@ -603,11 +612,11 @@ extractor decides where the data comes from.
 attributes: those are synchronous and cannot see the database. Put them in
 `ValidateWith` and extract with `ValidWith`:
 
-```rust no-syntax-check="fragment; the entities are the app's"
+```rust no-syntax-check="fragment; the models are the app's"
 impl ValidateWith for CreatePost {
     async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
-        rules.unique("slug", posts::Column::Slug, self.slug.as_str()).await?;
-        rules.exists("category_id", categories::Column::Id, self.category_id).await?;
+        rules.unique("slug", Post::slug.eq(self.slug.clone())).await?;
+        rules.exists("category_id", Category::id.eq(self.category_id)).await?;
         Ok(())
     }
 }
@@ -620,22 +629,22 @@ async fn create(
 
 - The `validator` rules run first; the database rules only run when those
   pass, so a blank form costs no query.
-- `rules.add("field", "message")` records a failure from a check of your own;
-  `rules.db()` is the connection.
+- `rules.add("field", error)` records a `ValidationError` from a check of your
+  own; `rules.db()` is the connection.
 - An update must not collide with itself, and the id is in the path, which a
   body extractor cannot see. Run that rule in the handler:
 
   ```rust no-syntax-check="handler fragment"
   let mut rules = Rules::new(&ctx.db);
   rules
-      .unique_except("slug", posts::Column::Slug, params.slug.as_str(), posts::Column::Id, id)
+      .unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(Id::new(id)))
       .await?;
   rules.finish()?;
   ```
 - `unique` is a courtesy to the caller, not the guarantee: two requests can
   both pass it. **Keep the unique index.** The request that loses the race
   gets `ModelError::EntityAlreadyExists` (`409`) from the insert.
-- A hand-written `Entity::find().filter(..).count()` in a handler to check
+- A hand-written `Post::filter(..).count(db)` in a handler to check
   uniqueness is the smell this replaces.
 - `ValidWith<Json<T>>` on a type without `ValidateWith` does not compile; the
   message says to use `Valid`.
@@ -646,21 +655,21 @@ writes all of this: `string!`/`text!` become the blank rule, `^` becomes
 
 ### What the caller gets
 
-Set by `errors.validation_response` in `config/<env>.yaml` (`loco new` writes
-`unprocessable_entity`):
+Set by `errors.validation_response` in `config/<env>.yaml` (`unprocessable_entity`
+is the default):
 
 | `validation_response` | Status | Body |
 |---|---|---|
 | `unprocessable_entity` | **422** | `{"error":"unprocessable_entity","description":"Validation failed","errors":{"title":["can't be blank"]}}` |
-| `legacy` (the default when the key is absent) | **400** | `{"errors":{"title":[{"code":"length","message":"can't be blank"}]}}` |
+| `bad_request` (or `legacy`) | **400** | `{"errors":{"title":[{"code":"length","message":"can't be blank"}]}}` |
 
-The same shape answers `ModelError::Validation` from a model's `Validatable`,
+The same shape answers a failed `#[validate(..)]` rule on a model's write,
 so input rules and model rules look alike to a client. A struct-level
 (`#[validate(schema(..))]`) failure is keyed `base`. A body that cannot be
 parsed at all is not a validation failure: it keeps axum's status and
 `{"error":"Bad Request"}`.
 
-Model invariants still belong on the model (`Validatable`, P3). `Valid` is for
+Model invariants still belong on the model (`#[validate(..)]`, P3). `Valid` is for
 the shape of the request; do not restate a model rule on the params struct
 unless the caller needs the message before the insert.
 
@@ -681,7 +690,7 @@ async fn create(
             return Ok((invalid.flash(session)?, format::redirect("/posts/new")?).into_response())
         }
     };
-    let post = posts::Model::create(&ctx.db, &params).await?;
+    let post = Post::create_from(&params, &ctx.db).await?;
     Ok((
         session.flash("notice", "Post created")?,
         format::redirect(&format!("/posts/{}", post.id))?,

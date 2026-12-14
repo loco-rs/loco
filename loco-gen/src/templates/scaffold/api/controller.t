@@ -18,24 +18,21 @@ use crate::{
         common::Page,
         {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
     },
-    models::_entities::{{ snake_plural }}::{ActiveModel, Column, Entity},
+    models::{{ snake_plural }}::{{ pascal_singular }},
 };
 
 #[debug_handler]
 async fn list(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
+    Query(pagination): Query<PaginationQuery>,
 ) -> Result<Json<Page<{{ pascal_singular }}Dto>>> {
-    let res = query::paginate(
-        &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
-        None,
-        &pagination,
-    )
-    .await?;
+    let page = {{ pascal_singular }}::query()
+        .order_by({{ pascal_singular }}::id)
+        .paginate(pagination.page, pagination.page_size, &ctx.db)
+        .await?;
 
-    Ok(Json(Page::from_query(res)))
+    Ok(Json(Page::from_orm(page)))
 }
 
 #[debug_handler]
@@ -44,24 +41,22 @@ async fn get_one(
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let model = Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
-    Ok(Json({{ pascal_singular }}Dto::from(model)).into_response())
+    let item = {{ pascal_singular }}::find(Id::new(id), &ctx.db).await?;
+    Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())
 }
 
 #[debug_handler]
 async fn create(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-{% if has_db_rules %}    ValidWith(Json(params)): ValidWith<Json<Create{{ pascal_singular }}>>,
-{% else %}    Valid(Json(params)): Valid<Json<Create{{ pascal_singular }}>>,
-{% endif %}) -> Result<Response> {
-    let item = ActiveModel {
-        {% for f in fields -%}
-        {{ f.field_name }}: Set({{ f.set_expr }}),
-        {% endfor -%}
-        ..Default::default()
-    };
-    let item = item.insert(&ctx.db).await?;
+    Json(params): Json<Create{{ pascal_singular }}>,
+) -> Result<Response> {
+    let item = {{ pascal_singular }}::new()
+        {%- for f in fields %}
+        .{{ f.field_name }}({{ f.set_expr }})
+        {%- endfor %}
+        .create(&ctx.db)
+        .await?;
 
     Ok((StatusCode::CREATED, Json({{ pascal_singular }}Dto::from(item))).into_response())
 }
@@ -71,17 +66,16 @@ async fn update(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<i64>,
-{% if has_db_rules and not has_unique_rules %}    ValidWith(Json(params)): ValidWith<Json<Update{{ pascal_singular }}>>,
-{% else %}    Valid(Json(params)): Valid<Json<Update{{ pascal_singular }}>>,
-{% endif %}) -> Result<Response> {
-    let model = Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
-{% if has_unique_rules %}    params.validate_for(&ctx.db, id).await?;
-{% endif %}
-    let mut item = model.into_active_model();
-    {% for f in fields -%}
-    item.{{ f.field_name }} = Set({{ f.set_expr }});
-    {% endfor -%}
-    let item = item.update(&ctx.db).await?;
+    Json(params): Json<Update{{ pascal_singular }}>,
+) -> Result<Response> {
+    let item = {{ pascal_singular }}::find(Id::new(id), &ctx.db)
+        .await?
+        .change()
+        {%- for f in fields %}
+        .{{ f.field_name }}({{ f.set_expr }})
+        {%- endfor %}
+        .update(&ctx.db)
+        .await?;
 
     Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())
 }
@@ -92,9 +86,10 @@ async fn remove(
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let model = Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
-
-    model.into_active_model().delete(&ctx.db).await?;
+    {{ pascal_singular }}::find(Id::new(id), &ctx.db)
+        .await?
+        .delete(&ctx.db)
+        .await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
 }

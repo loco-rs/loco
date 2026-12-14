@@ -1183,7 +1183,7 @@ pub trait Callbacks: Record {
     }
 
     /// [`after_write`](Self::after_write) that may take a row lock: it receives a
-    /// [`Lockable`](crate::query::Lockable) primary executor, so the hook can lock the row it
+    /// [`Lockable`] primary executor, so the hook can lock the row it
     /// just stored (`after_save { with_lock { } }`) or any other. An `Err` fails the call like
     /// `after_write`. Runs right after `after_write`.
     fn after_write_in<E: Primary + Lockable>(
@@ -2836,7 +2836,7 @@ pub(crate) fn random_token(length: usize) -> String {
 }
 
 /// A `String` column declared `#[column(secure_token)]`: the token length, and the columns
-/// [`Record::regenerate`](crate::Record::regenerate) accepts.
+/// [`Record::regenerate`] accepts.
 pub trait SecureToken: Column {
     /// The token's length in characters.
     const LENGTH: usize;

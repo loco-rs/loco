@@ -49,7 +49,7 @@ async fn run(db: &Db) -> Result<()> {
 
     let names = db.schema().views().await?;
     assert!(names.contains(&"xjv_plain".to_owned()));
-    assert_eq!(names.contains(&"xjv_totals".to_owned()), true); // a matview is a view (Rails `views`)
+    assert!(names.contains(&"xjv_totals".to_owned())); // a matview is a view (Rails `views`)
 
     let dump = db.dump_schema(&DumpOptions::default()).await?;
     let text = dump.render();

@@ -1,4 +1,4 @@
-# Page size is configuration, not a literal in the handler.
-settings:
+  # Page size is configuration, not a literal in the handler. This extends the
+  # `settings:` block the starter ends with.
   user_search:
     page_size: 25

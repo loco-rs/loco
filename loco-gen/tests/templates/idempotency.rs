@@ -4,7 +4,7 @@
 //! is guarded by `skip_glob`, so a second run leaves the file alone — but the
 //! injections are a separate mechanism with their own idea of what "already
 //! there" means. If the two disagree, the second run silently appends a
-//! duplicate `mod` / `Box::new(..)` line to `migration/src/lib.rs` and the app
+//! duplicate `mod` / `Box::new(..)` line to `src/migrations/mod.rs` and the app
 //! stops compiling, with nothing in the output saying why.
 //!
 //! Nobody runs a generator twice on purpose. They run it after a typo, after a
@@ -52,15 +52,9 @@ fn generating_twice_does_not_duplicate_migrator_entries(
     #[case] name: &str,
     #[case] fields: Vec<(&str, &str)>,
 ) {
-    // `generate model` shells out to `cargo loco-tool db migrate` unless told
-    // not to; there is no app here to run it against.
-    // SAFETY: test-local env setup; no other thread reads the environment
-    // during this test.
-    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
-
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add_empty("tests/models/mod.rs")
         .add_empty("src/models/mod.rs")
         .create()
@@ -72,7 +66,7 @@ fn generating_twice_does_not_duplicate_migrator_entries(
         working_dir: tree_fs.root.clone(),
     };
 
-    let migrator = tree_fs.root.join("migration").join("src").join("lib.rs");
+    let migrator = tree_fs.root.join("src").join("migrations").join("mod.rs");
 
     generate(&rrgen, build(kind, name, &fields), &appinfo).expect("the first run should succeed");
     let after_first = fs::read_to_string(&migrator).expect("the migrator should be readable");
@@ -84,7 +78,7 @@ fn generating_twice_does_not_duplicate_migrator_entries(
 
     for line in after_second
         .lines()
-        .filter(|line| line.contains("Box::new("))
+        .filter(|line| line.trim_start().starts_with('m') && line.trim_end().ends_with(','))
     {
         assert_eq!(
             after_second.matches(line.trim()).count(),

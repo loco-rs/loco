@@ -5,7 +5,7 @@ sidebar:
   order: 51
 ---
 
-Goal: exercise your Sea-ORM models against a real database in a test, with fixture data loaded and the database cleaned up afterwards — with no manual teardown code.
+Goal: exercise your loco-orm models against a real database in a test, with fixture data loaded and the database cleaned up afterwards — with no manual teardown code.
 
 This page covers the `with-db` half of the `testing` feature (`db.rs`): `boot_test`, `seed`, and the two DB-lifecycle strategies Loco supports. For HTTP-level tests, see [request tests](/docs/how-to/request-tests); for insta snapshots/redactions, see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots).
 
@@ -35,7 +35,7 @@ database:
 ```
 
 ```rust
-use demo::app::App;
+use demo::{app::App, models::users::User};
 use loco_rs::testing::prelude::*;
 use serial_test::serial;
 
@@ -45,12 +45,12 @@ async fn can_find_by_pid() {
     let boot = boot_test::<App>().await.expect("failed to boot test app");
     seed::<App>(&boot.app_context).await.expect("failed to seed");
 
-    let existing = Model::find_by_pid(&boot.app_context.db, "11111111-1111-1111-1111-111111111111").await;
+    let existing = User::find_by_pid("11111111-1111-1111-1111-111111111111", &boot.app_context.db).await;
     assert!(existing.is_ok());
 }
 ```
 
-> ⚠️ `dangerously_truncate` clears data on every `boot_test` call — never point it at a database you care about (never production). Control exactly which tables get truncated via the `truncate` hook on your `Hooks` impl (`async fn truncate(ctx: &AppContext) -> Result<()> { truncate_table(&ctx.db, users::Entity).await?; Ok(()) }` — `truncate_table` returns `Result<(), DbErr>`, so it needs the `?`).
+> ⚠️ `dangerously_truncate` clears data on every `boot_test` call — never point it at a database you care about (never production). Control exactly which tables get truncated via the `truncate` hook on your `Hooks` impl (`async fn truncate(ctx: &AppContext) -> Result<()> { db::truncate::<User>(&ctx.db).await?; Ok(()) }` — `db::truncate` returns the number of rows deleted, so it needs the `?` and the trailing `Ok(())`).
 
 ### B. Fresh, unique database per test (no `#[serial]` needed for DB isolation)
 
@@ -102,7 +102,7 @@ This is the same fixture format used by `cargo loco db seed` — see the [`db se
 
 ## 4. Generated model tests already do this for you
 
-`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs` that already follows pattern A above — `boot_test::<App>()`, `seed::<App>()`, a local `configure_insta!()` macro for snapshot naming, and a commented-out `assert_debug_snapshot!` call for you to fill in. See [Using generators](/docs/how-to/use-generators).
+`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs`, marked `#[serial]`, that boots the app and runs `<Model>::count(&boot.app_context.db)` — a query over the table that fails if the migration never ran or the model and the schema disagree. Extend it with `seed::<App>()` and your own assertions as the model grows. See [Using generators](/docs/how-to/use-generators).
 
 ## Verify it
 

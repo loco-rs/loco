@@ -1,11 +1,12 @@
 //! Extractors for what the app registered on its [`AppContext`]: services in
-//! the shared store, the database connection, and typed settings.
+//! the shared store and typed settings. The database handle needs no
+//! extractor of its own: it is `State(db): State<Db>`.
 //!
 //! ```rust,ignore
 //! use loco_rs::prelude::*;
 //!
 //! async fn show(
-//!     Db(db): Db,
+//!     State(db): State<Db>,
 //!     Settings(settings): Settings<AppSettings>,
 //!     Service(pricing): Service<Arc<Pricing>>,
 //! ) -> Result<Response> {
@@ -18,8 +19,6 @@ use axum::{
     extract::{FromRef, FromRequestParts},
     http::request::Parts,
 };
-#[cfg(feature = "with-db")]
-use sea_orm::DatabaseConnection;
 use serde::de::DeserializeOwned;
 
 use crate::{
@@ -66,27 +65,6 @@ where
             tracing::error!("{message}");
             Error::Message(message)
         })
-    }
-}
-
-/// The database connection, named: `Db(db): Db`.
-///
-/// The same as `State(db): State<DatabaseConnection>`; the connection is a
-/// pool handle, so cloning it per request is cheap.
-#[cfg(feature = "with-db")]
-pub struct Db(pub DatabaseConnection);
-
-#[cfg(feature = "with-db")]
-impl<S> FromRequestParts<S> for Db
-where
-    DatabaseConnection: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = std::convert::Infallible;
-
-    // See the note on `Service`.
-    async fn from_request_parts(_: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        Ok(Self(DatabaseConnection::from_ref(state)))
     }
 }
 

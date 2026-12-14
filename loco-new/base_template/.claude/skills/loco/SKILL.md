@@ -1,6 +1,6 @@
 ---
 name: loco
-description: Use when writing, reviewing, or debugging a Loco app (loco-rs, "Rails for Rust") — anything involving AppContext, controllers, Sea-ORM models and migrations, background workers, tasks, the scheduler, mailers, middleware, or `cargo loco`. Carries Loco's doctrine, its full public API index, and task recipes, so you can write idiomatic Loco without guessing at API names or reading framework source.
+description: Use when writing, reviewing, or debugging a Loco app (loco-rs, "Rails for Rust") — anything involving AppContext, controllers, loco-orm models and migrations, background workers, tasks, the scheduler, mailers, middleware, or `cargo loco`. Carries Loco's doctrine, its full public API index, and task recipes, so you can write idiomatic Loco without guessing at API names or reading framework source.
 ---
 
 # Building Loco apps
@@ -19,8 +19,8 @@ forced it, never because Loco disagreed with Rails.
    runner, storage, cache, and test harness. Adding a crate — or hand-writing
    infrastructure — for something Loco already does is the most common way
    agent-written Loco code goes wrong. See the P1 table in `doctrine.md`.
-3. **Fat model, slim controller.** Finders and creation on `impl Model`, state
-   transitions on `impl ActiveModel`. Handlers parse, call one or two model
+3. **Fat model, slim controller.** Finders, creation and state transitions on
+   the model's `impl` (`impl User`). Handlers parse, call one or two model
    methods, and render.
 
 ## Everything hangs off `AppContext`
@@ -30,7 +30,7 @@ are the answer to most "how do I get at X" questions:
 
 | Field | Use |
 |---|---|
-| `ctx.db` | `DatabaseConnection` — all Sea-ORM calls |
+| `ctx.db` | `Db` — every loco-orm call takes `&ctx.db` (or a transaction) |
 | `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings. Your own `settings:` block: `ctx.settings::<T>()` (parsed once), `Settings(s): Settings<T>` in a handler |
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |
@@ -48,16 +48,15 @@ src/
   app.rs                  Hooks impl: routes, workers, tasks, seeds, initializers
   controllers/            thin handlers + `routes()` returning `Routes`
   models/
-    _entities/            GENERATED from schema — never hand-edit
-    <name>.rs             your domain logic; re-exports from _entities
+    <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
+  migrations/             loco-orm migrations (`impl Change`), listed in mod.rs
   dtos/                   typed JSON DTOs: `common.rs` (Page<T>, ApiError) + one per scaffolded model (db apps)
   views/                  the starter's own response types (auth.rs, or home.rs without a db)
-                          — either way, entities never go on the wire directly
+                          — either way, models never go on the wire directly
   workers/                BackgroundWorker impls
   mailers/                mailer structs + templates/
   tasks/                  Task impls (the `rake task` equivalent)
   initializers/           startup wiring
-migration/src/            Sea-ORM migrations
 config/<env>.yaml         all settings, incl. middleware and scheduler
 tests/requests/           request tests via `loco_rs::testing::prelude`
 ```
@@ -78,7 +77,7 @@ Then, by subject:
 |---|---|
 | **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/worker/scheduler decision table, and the ranked smell list. |
 | `api-index.md` | You need to know whether a `loco_rs` symbol exists or what it is called. Generated from rustdoc — it cannot drift. Check here *before* guessing an API name. |
-| `sea-orm-index.md` | **Anything touching the database.** A Loco app is Loco *plus* Sea-ORM, and the ORM is API you write directly, not a detail the framework hides. Its query surface is almost entirely traits — `ColumnTrait`, `QueryFilter`, `QueryOrder`, `PaginatorTrait` — so the method you want is on a trait, not on the type it appears to belong to. |
+| `orm-index.md` | **Anything touching the database.** The complete public surface of loco-orm (`loco_rs::orm`), generated from rustdoc JSON. The ORM is API you write directly, not a detail the framework hides: columns are associated constants (`Post::title`), and their operators (`eq`, `ge`, `ilike`, `in_list`) live on traits the prelude imports for you. |
 | `recipes/model-and-migration.md` | Adding or changing a model, columns, relations, migrations |
 | `recipes/endpoint.md` | Adding a controller, route, params, response |
 | `recipes/background-job.md` | Work that must outlive the request |
@@ -92,17 +91,18 @@ Then, by subject:
 
 ## Do not guess API names
 
-`api-index.md` and `sea-orm-index.md` are the complete public surfaces of
-`loco_rs` and `sea-orm`, generated from rustdoc JSON and grouped by module.
+`api-index.md` and `orm-index.md` are the complete public surfaces of
+`loco_rs` and loco-orm (`loco_rs::orm`), generated from rustdoc JSON and grouped
+by module.
 Symbols that sound plausible but **do not exist**: `loco_rs::app::AppState`,
 `loco_rs::jobs::Job`, `loco_rs::controller::Controller`,
 `loco_rs::mailer::send_mail`, `loco_rs::db::Pool`. If you are about to write an
 import or call you have not verified, check the index first.
 
-The inverse mistake is more common: a method that **does** exist and appears not
-to, because Sea-ORM's query surface is traits and the trait is not imported.
-`.filter()` works from the prelude and `.order_by_desc()` on the next line does
-not. See `errors.md` §1 before concluding a method is wrong.
+The inverse mistake is more common: reaching for the Rails or SQL name of a
+method that exists under another one. `.ge()` not `.gte()`, `.in_list()` not
+`.is_in()`, `a | b` not `Cond::or`, `change().title(..).update(db)` not
+`save(db)`. See `errors.md` §1 before concluding a method is missing.
 
 ## Escape hatch — reading framework source
 
@@ -127,7 +127,7 @@ cargo loco start                          # run the server
 cargo loco generate model posts title:string content:text
 cargo loco generate scaffold posts title:string   # adaptive: no --api/--html flag
 cargo loco generate controller|worker|mailer|task|migration <name>
-cargo loco db migrate|entities|reset|seed
+cargo loco db migrate|down|reset|status|seed
 cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs
 cargo loco routes                         # every registered route
@@ -141,5 +141,5 @@ cargo loco version
 - `cargo fmt --all`
 - `cargo clippy --all-targets -- -D warnings`
 - `cargo test`
-- No entity serialized straight to a response; no `tokio::spawn`; no
-  `std::env::var`; no `.unwrap()` in a handler; no edits under `_entities/`.
+- No model serialized straight to a response; no `tokio::spawn`; no
+  `std::env::var`; no `.unwrap()` in a handler.

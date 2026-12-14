@@ -250,7 +250,7 @@ impl DbColumn {
 
     /// Rails' `column.type`: the symbol the adapter's type map gives the declared type (`:string`, `:interval`, `:oid`,
     /// `:binary`, ..); a type the map does not know is its own name (`:mood` for an enum is `:enum` when
-    /// [`DbColumn::enum_type`] says so, which this method cannot tell: it returns the type's name).
+    /// `DbColumn::enum_type` says so, which this method cannot tell: it returns the type's name).
     #[must_use]
     pub fn rails_type(&self) -> String {
         rails_type_of(self.rails_sql_type())

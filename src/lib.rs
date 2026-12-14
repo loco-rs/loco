@@ -27,19 +27,9 @@ pub mod doctor;
 pub mod db;
 #[cfg(feature = "with-db")]
 pub mod model;
-// Under `orm` the database modules keep their paths (`loco_rs::db`, `loco_rs::model`), so the
-// final switch renames nothing in apps.
-#[cfg(loco_orm_db)]
-#[path = "orm/db.rs"]
-pub mod db;
-#[cfg(loco_orm_db)]
-#[path = "orm/model.rs"]
-pub mod model;
-/// loco-orm, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
-#[cfg(feature = "orm")]
-pub use loco_orm as orm;
+/// loco-orm, Loco's ORM, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
 #[cfg(feature = "with-db")]
-pub mod schema;
+pub use loco_orm as orm;
 #[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]
 pub(crate) mod sqlite_pragmas;
 mod tera;
@@ -74,8 +64,6 @@ pub mod storage;
 pub mod tests_cfg;
 pub mod validation;
 pub use validator;
-#[cfg(feature = "with-db")]
-pub mod cargo_config;
 
 /// Application results options list
 pub type Result<T, E = Error> = std::result::Result<T, E>;

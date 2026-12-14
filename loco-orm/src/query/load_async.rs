@@ -205,7 +205,7 @@ macro_rules! spawn_or_lazy {
 
 impl<M: Model, S, L> Query<M, S, L> {
     /// Start loading the rows in the background (Rails `load_async`); read them with
-    /// [`Loading::get`]. See the [module](self) for how this maps to Rails' promise.
+    /// [`Loading::get`]. See the module docs for how this maps to Rails' promise.
     pub fn load_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, Vec<L::Output>>
     where
         L: LoadSet<M> + Send + 'static,

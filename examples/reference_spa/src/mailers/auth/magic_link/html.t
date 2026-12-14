@@ -1,7 +1,7 @@
 ;<html>
 <body>
 <p>Magic link example:</p>
-<a href="{{host}}/api/auth/magic-link/{{token}}">
+<a href="{{magicLinkUrl}}">
 Verify Your Account
 </a>
 </body>

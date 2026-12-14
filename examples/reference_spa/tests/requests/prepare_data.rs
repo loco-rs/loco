@@ -1,12 +1,13 @@
 use axum::http::{HeaderName, HeaderValue};
+use loco_rs::orm::Required;
 use loco_rs::{app::AppContext, TestServer};
-use reference_spa::{models::users, views::auth::LoginResponse};
+use reference_spa::{models::users::User, views::auth::LoginResponse};
 
 const USER_EMAIL: &str = "test@loco.com";
 const USER_PASSWORD: &str = "1234";
 
 pub struct LoggedInUser {
-    pub user: users::Model,
+    pub user: User,
     pub token: String,
 }
 
@@ -22,8 +23,9 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
         .post("/api/auth/register")
         .json(&register_payload)
         .await;
-    let user = users::Model::find_by_email(&ctx.db, USER_EMAIL)
+    let user = User::find_by_email(USER_EMAIL, &ctx.db)
         .await
+        .required()
         .unwrap();
 
     let verify_payload = serde_json::json!({
@@ -43,15 +45,16 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
     let login_response: LoginResponse = serde_json::from_str(&response.text()).unwrap();
 
     LoggedInUser {
-        user: users::Model::find_by_email(&ctx.db, USER_EMAIL)
+        user: User::find_by_email(USER_EMAIL, &ctx.db)
             .await
+            .required()
             .unwrap(),
         token: login_response.token,
     }
 }
 
 pub fn auth_header(token: &str) -> (HeaderName, HeaderValue) {
-    let auth_header_value = HeaderValue::from_str(&format!("Bearer {}", &token)).unwrap();
+    let auth_header_value = HeaderValue::from_str(&format!("Bearer {token}")).unwrap();
 
     (HeaderName::from_static("authorization"), auth_header_value)
 }

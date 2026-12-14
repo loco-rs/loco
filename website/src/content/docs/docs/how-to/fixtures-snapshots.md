@@ -24,7 +24,7 @@ use insta::assert_debug_snapshot;
 use loco_rs::testing::prelude::*;
 
 let boot = boot_test::<App>().await.unwrap();
-let user = users::Model::find_by_email(&boot.app_context.db, "user1@example.com").await;
+let user = User::find_by_email("user1@example.com", &boot.app_context.db).await;
 
 assert_debug_snapshot!(user);
 ```
@@ -39,7 +39,7 @@ A freshly created user has a random UUID `pid`, an incrementing `id`, a bcrypt `
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 
-let res = Model::create_with_password(&boot.app_context.db, &params).await;
+let res = User::create_with_password(&params, &boot.app_context.db).await;
 
 with_settings!({
     filters => cleanup_user_model()

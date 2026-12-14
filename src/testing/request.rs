@@ -3,7 +3,7 @@ use std::net::SocketAddr;
 use axum_test::{TestServer, TestServerConfig};
 use tokio::net::TcpListener;
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 use crate::Error;
 
 use crate::{
@@ -13,16 +13,16 @@ use crate::{
     environment::Environment,
     Result,
 };
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 use std::ops::Deref;
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 pub struct BootResultWrapper {
     inner: BootResult,
     test_db: Box<dyn super::db::TestSupport>,
 }
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 impl BootResultWrapper {
     #[must_use]
     pub fn new(boot: BootResult, test_db: Box<dyn super::db::TestSupport>) -> Self {
@@ -33,7 +33,7 @@ impl BootResultWrapper {
     }
 }
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 impl Deref for BootResultWrapper {
     type Target = BootResult;
 
@@ -42,7 +42,7 @@ impl Deref for BootResultWrapper {
     }
 }
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 impl Drop for BootResultWrapper {
     fn drop(&mut self) {
         self.test_db.cleanup_db();
@@ -206,9 +206,27 @@ pub async fn boot_test<H: Hooks>() -> Result<BootResult> {
 ///
 /// # Errors
 /// when could not bootstrap the test environment
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 pub async fn boot_test_with_create_db<H: Hooks>() -> Result<BootResultWrapper> {
-    let mut config = H::load_config(&Environment::Test).await?;
+    let config = H::load_config(&Environment::Test).await?;
+    boot_test_with_create_db_from::<H>(config).await
+}
+
+/// [`boot_test_with_create_db`] with a config the test built itself.
+///
+/// The database named by `config.database.uri` is replaced with one made for
+/// this boot: on PostgreSQL a fresh database next to it (dropped, even with
+/// connections still open, when the returned value goes out of scope); on
+/// SQLite a file in a temporary directory. The app's boot then migrates it
+/// as it would in production (`auto_migrate`), so the test starts from an
+/// empty, migrated schema.
+///
+/// # Errors
+/// When the test database cannot be made or the app cannot boot.
+#[cfg(feature = "with-db")]
+pub async fn boot_test_with_create_db_from<H: Hooks>(
+    mut config: crate::config::Config,
+) -> Result<BootResultWrapper> {
     let test_db = super::db::init_test_db_creation(&config.database.uri)?;
     test_db.init_db().await;
     config.database.uri = test_db.get_connection_str().to_string();
@@ -328,7 +346,7 @@ where
 /// When could not initialize the test request.this errors can be when could not
 /// initialize the test app
 #[allow(clippy::future_not_send)]
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 pub async fn request_with_create_db<H: Hooks, F, Fut>(callback: F)
 where
     F: FnOnce(TestServer, AppContext) -> Fut,
@@ -379,7 +397,7 @@ where
 /// });
 /// ```
 #[allow(clippy::future_not_send)]
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 pub async fn request_config_with_create_db<H: Hooks, F, Fut>(config: RequestConfig, callback: F)
 where
     F: FnOnce(TestServer, AppContext) -> Fut,

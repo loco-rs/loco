@@ -26,7 +26,7 @@ pub fn test_config() -> Config {
             ident: None,
             middlewares: middleware::Config::default(),
         },
-        #[cfg(loco_any_db)]
+        #[cfg(feature = "with-db")]
         database: get_database_config(),
         queue: None,
         auth: None,

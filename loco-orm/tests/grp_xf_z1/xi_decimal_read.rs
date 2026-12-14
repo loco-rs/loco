@@ -57,7 +57,7 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         .create(db)
         .await?;
     let read = Line::find(big.id, db).await?;
-    assert_eq!(read.wide.is_some(), true);
+    assert!(read.wide.is_some());
     if !sqlite {
         assert_eq!(read.wide, Some(d("1234567890123456.1234567891")));
     }

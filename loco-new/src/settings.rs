@@ -71,7 +71,13 @@ impl Settings {
     pub fn from_wizard(package_name: &str, prompt_selection: &wizard::Selections, os: OS) -> Self {
         let mut features = match prompt_selection.db {
             DBOption::Sqlite => Features::defaults_without("db-postgres"),
-            DBOption::Postgres => Features::defaults_without("db-sqlite"),
+            DBOption::Postgres => {
+                let mut features = Features::defaults_without("db-sqlite");
+                if POSTGRES_NEEDS_SQLITE_DRIVER {
+                    features.add("db-sqlite");
+                }
+                features
+            }
             DBOption::None => Features::disable_features(),
         };
 
@@ -225,7 +231,7 @@ impl Features {
         }
     }
 
-    /// `loco-rs`'s default features minus one database driver, spelled out.
+    /// `loco-rs`'s default features minus one database driver, spelled out,
     /// An app that kept the defaults would compile the driver it does not use
     /// (`libsqlite3-sys` for Postgres, `sqlx-postgres` for SQLite).
     #[must_use]
@@ -235,7 +241,7 @@ impl Features {
             names: LOCO_DEFAULT_FEATURES
                 .iter()
                 .filter(|name| **name != driver)
-                .map(ToString::to_string)
+                .map(|name| (*name).to_string())
                 .collect(),
         }
     }
@@ -247,6 +253,16 @@ impl Features {
         }
     }
 }
+
+/// The `loco-rs` feature that turns the database layer on in a generated app
+/// (loco-orm). This is the one place a rename in `loco-rs` has to be followed.
+pub const ORM_FEATURE: &str = "with-db";
+
+/// loco-orm does not compile without its `sqlite` feature today
+/// (`loco-orm/src/driver/mod.rs` calls `sqlite::is_in_memory` unconditionally),
+/// so Postgres apps keep `db-sqlite` on. Set to `false` once loco-orm builds
+/// Postgres-only; the test `postgres_app_does_not_compile_sqlite` follows it.
+pub const POSTGRES_NEEDS_SQLITE_DRIVER: bool = true;
 
 /// Must match `[features] default` in the `loco-rs` `Cargo.toml`. A test
 /// reads that file and fails when the two drift.

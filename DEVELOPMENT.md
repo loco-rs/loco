@@ -6,9 +6,9 @@ If stale, may require an upgrade as a must.
 
 Example for such dependencies:
 
-* The `sea-orm-cli` - while Loco uses `SeaORM`, it uses the `SeaORM` CLI to generate entities, and so there may be an incompatibility if `SeaORM` has a too large breaking change between their CLI (which ships separately) and their framework. 
+* `tokio`
+* `validator`
 * `axum`
-* etc.
 
 This is why we are checking these automatically as part of `loco doctor`.
 
@@ -50,7 +50,7 @@ socket, e.g. for Colima:
 $ export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 ```
 
-## Rebuilding your database and local generated entities
+## Rebuilding your database
 
 This should write out a fresh DB structure (drops and migrates):
 
@@ -58,11 +58,9 @@ This should write out a fresh DB structure (drops and migrates):
 $ cargo loco db reset
 ```
 
-And then, the entities generators connect to that newly minted DB, to generate a corresponding entities code:
-
-```
-$ cargo loco db entities
-```
+There is no entity-generation step: with loco-orm the `#[model]` structs in
+`src/models/` are the source of truth, and `cargo loco db schema` dumps the
+resulting schema if you need to inspect it.
 
 ## Publishing a new version
 

@@ -7,16 +7,13 @@
 //! ```rust,ignore
 //! use myapp::app::App;
 //! use loco_rs::cli;
-//! use migration::Migrator;
 //!
 //! #[tokio::main]
 //! async fn main() {
-//!     cli::main::<App, Migrator>().await
+//!     cli::main::<App>().await
 //! }
 //! ```
 #[cfg(feature = "with-db")]
-use sea_orm_migration::MigratorTrait;
-#[cfg(loco_any_db)]
 use {crate::boot::run_db, crate::db};
 
 mod tree;
@@ -95,7 +92,7 @@ enum Commands {
         #[arg(short, long, action = ArgAction::SetTrue)]
         no_banner: bool,
     },
-    #[cfg(loco_any_db)]
+    #[cfg(feature = "with-db")]
     /// Perform DB operations
     Db {
         #[command(subcommand)]
@@ -263,8 +260,6 @@ enum ComponentArg {
 After running the migration, follow these steps to complete the process:
   - Apply the migration:
     $ cargo loco db migrate
-  - Generate the model entities:
-    $ cargo loco db entities
 ", "Examples:".bold().underline()))]
     Migration {
         /// Name of the migration to generate
@@ -540,7 +535,7 @@ enum DbCommands {
         steps: u32,
     },
     /// Roll back the last migrations and apply them again
-    #[cfg(loco_orm_db)]
+    #[cfg(feature = "with-db")]
     Redo {
         /// The number of migrations to redo
         #[arg(default_value_t = 1)]
@@ -550,22 +545,16 @@ enum DbCommands {
     Reset,
     /// Migration status
     Status,
-    /// Generate entity .rs files from database schema
-    #[cfg(all(debug_assertions, feature = "with-db"))]
-    Entities,
     /// Truncate data in tables (without dropping)
     Truncate,
-    /// Seed your database with initial data or dump tables to files.
+    /// Seed your database with initial data, or dump it with `Hooks::dump`.
     Seed {
         /// Clears all data in the database before seeding.
         #[arg(short, long)]
         reset: bool,
-        /// Dumps all database tables to files.
+        /// Dumps the database through `Hooks::dump`.
         #[arg(short, long)]
         dump: bool,
-        /// Specifies specific tables to dump.
-        #[arg(long, value_delimiter = ',')]
-        dump_tables: Option<Vec<String>>,
         /// Specifies the folder containing seed files (defaults to
         /// 'src/fixtures').
         #[arg(long, default_value = "src/fixtures")]
@@ -581,24 +570,12 @@ impl From<DbCommands> for RunDbCommand {
         match value {
             DbCommands::Migrate => Self::Migrate,
             DbCommands::Down { steps } => Self::Down(steps),
-            #[cfg(loco_orm_db)]
+            #[cfg(feature = "with-db")]
             DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset => Self::Reset,
             DbCommands::Status => Self::Status,
-            #[cfg(all(debug_assertions, feature = "with-db"))]
-            DbCommands::Entities => Self::Entities,
             DbCommands::Truncate => Self::Truncate,
-            DbCommands::Seed {
-                reset,
-                from,
-                dump,
-                dump_tables,
-            } => Self::Seed {
-                reset,
-                from,
-                dump,
-                dump_tables,
-            },
+            DbCommands::Seed { reset, from, dump } => Self::Seed { reset, from, dump },
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
@@ -633,7 +610,7 @@ impl DeploymentKind {
                 port: config.server.port,
             },
             Self::Lambda => loco_gen::DeploymentKind::Lambda {
-                db: cfg!(loco_any_db),
+                db: cfg!(feature = "with-db"),
                 include_paths: Self::runtime_asset_paths(config),
             },
         };
@@ -758,7 +735,7 @@ where
     Ok((s[..pos].parse()?, s[pos + 1..].parse()?))
 }
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 /// run playgroup code
 ///
 /// # Errors
@@ -783,8 +760,8 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 /// The `main` function is the entry point for the command-line interface (CLI)
 /// of the application. It parses command-line arguments, interprets the
 /// specified commands, and performs corresponding actions. This function is
-/// generic over `H` and `M`, where `H` represents the application hooks and `M`
-/// represents the migrator trait for handling database migrations.
+/// generic over `H`, the application hooks; the migrations come from
+/// [`Hooks::migrations`].
 ///
 /// # Errors
 ///
@@ -795,78 +772,19 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 /// ```rust,ignore
 /// use myapp::app::App;
 /// use loco_rs::cli;
-/// use migration::Migrator;
 ///
 /// #[tokio::main]
 /// async fn main()  {
-///     cli::main::<App, Migrator>().await
+///     cli::main::<App>().await
 /// }
 /// ```
 #[cfg(feature = "with-db")]
-pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
-    main_with::<H, SeaOrm<M>>(Cli::parse()).await
-}
-
-/// The CLI entry point under loco-orm: the same commands as the Sea-ORM `main`, with
-/// the app's migrations taken from [`Hooks::migrations`] (so there is no migrator type
-/// argument).
-///
-/// # Errors
-///
-/// Returns an any error indicating success or failure during the CLI execution.
-#[cfg(loco_orm_db)]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    main_with::<H, LocoOrm>(Cli::parse()).await
-}
-
-/// What the two database flavours of [`main`] do differently: boot (migrations, the
-/// migrator type) and `cargo loco db ..`.
-#[cfg(loco_any_db)]
-trait DbBackend<H: Hooks> {
-    async fn create_app(
-        mode: StartMode,
-        environment: &Environment,
-        config: crate::config::Config,
-    ) -> crate::Result<crate::boot::BootResult>;
-    async fn run_db(app_context: &AppContext, command: RunDbCommand) -> crate::Result<()>;
+    main_with::<H>(Cli::parse()).await
 }
 
 #[cfg(feature = "with-db")]
-struct SeaOrm<M>(std::marker::PhantomData<M>);
-
-#[cfg(feature = "with-db")]
-impl<H: Hooks, M: MigratorTrait> DbBackend<H> for SeaOrm<M> {
-    async fn create_app(
-        mode: StartMode,
-        environment: &Environment,
-        config: crate::config::Config,
-    ) -> crate::Result<crate::boot::BootResult> {
-        create_app::<H, M>(mode, environment, config).await
-    }
-    async fn run_db(app_context: &AppContext, command: RunDbCommand) -> crate::Result<()> {
-        run_db::<H, M>(app_context, command).await
-    }
-}
-
-#[cfg(loco_orm_db)]
-struct LocoOrm;
-
-#[cfg(loco_orm_db)]
-impl<H: Hooks> DbBackend<H> for LocoOrm {
-    async fn create_app(
-        mode: StartMode,
-        environment: &Environment,
-        config: crate::config::Config,
-    ) -> crate::Result<crate::boot::BootResult> {
-        create_app::<H>(mode, environment, config).await
-    }
-    async fn run_db(app_context: &AppContext, command: RunDbCommand) -> crate::Result<()> {
-        run_db::<H>(app_context, command).await
-    }
-}
-
-#[cfg(loco_any_db)]
-async fn main_with<H: Hooks, B: DbBackend<H>>(cli: Cli) -> crate::Result<()> {
+async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
     // `doctor --production` used to be a filter over which checks ran, while the
@@ -923,8 +841,12 @@ async fn main_with<H: Hooks, B: DbBackend<H>>(cli: Cli) -> crate::Result<()> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot_result =
-                Box::pin(B::create_app(start_mode, &environment, app_context.config)).await?;
+            let boot_result = Box::pin(create_app::<H>(
+                start_mode,
+                &environment,
+                app_context.config,
+            ))
+            .await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding
@@ -932,9 +854,8 @@ async fn main_with<H: Hooks, B: DbBackend<H>>(cli: Cli) -> crate::Result<()> {
             };
             start::<H>(boot_result, serve_params, no_banner).await?;
         }
-        #[cfg(loco_any_db)]
         Commands::Db { command } => {
-            B::run_db(&app_context, command.into()).await?;
+            run_db::<H>(&app_context, command.into()).await?;
         }
         command => dispatch_common::<H>(command, &environment, app_context).await?,
     }
@@ -942,7 +863,7 @@ async fn main_with<H: Hooks, B: DbBackend<H>>(cli: Cli) -> crate::Result<()> {
 }
 
 /// Handles every CLI command whose behavior does not depend on the `with-db`
-/// feature (i.e. does not need the `M: MigratorTrait` generic), given an
+/// feature, given an
 /// already-initialized [`AppContext`]. Shared by both the `with-db` and
 /// non-`with-db` flavors of [`main`].
 #[allow(clippy::too_many_lines)]
@@ -1071,7 +992,7 @@ async fn dispatch_common<H: Hooks>(
                  `dispatch_common`",
             ));
         }
-        #[cfg(loco_any_db)]
+        #[cfg(feature = "with-db")]
         Commands::Db { .. } => {
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
@@ -1082,7 +1003,7 @@ async fn dispatch_common<H: Hooks>(
     Ok(())
 }
 
-#[cfg(not(loco_any_db))]
+#[cfg(not(feature = "with-db"))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     let cli = Cli::parse();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();

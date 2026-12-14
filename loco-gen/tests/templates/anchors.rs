@@ -30,11 +30,7 @@ fn read(relative: &str) -> String {
 }
 
 /// Both the template new apps are built from and the example apps users clone.
-const MIGRATORS: [&str; 3] = [
-    "loco-new/base_template/migration/src/lib.rs.t",
-    "examples/demo/migration/src/lib.rs",
-    "examples/reference_spa/migration/src/lib.rs",
-];
+const MIGRATORS: [&str; 1] = ["loco-new/base_template/src/migrations/mod.rs.t"];
 
 const ROUTE_TABLES: [&str; 2] = [
     "loco-new/base_template/frontend/src/routes.tsx",

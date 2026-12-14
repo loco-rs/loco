@@ -1,4 +1,4 @@
-use loco_rs::{task, testing::prelude::*};
+use loco_rs::task;
 use orm_saas::{
     app::App,
     models::users::{RegisterParams, User},

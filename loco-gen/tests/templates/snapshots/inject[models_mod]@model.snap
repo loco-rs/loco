@@ -1,0 +1,6 @@
+---
+source: loco-gen/tests/templates/model.rs
+expression: "fs::read_to_string(tree_fs.root.join(\"src/models/mod.rs\")).expect(\"models mod\")"
+---
+
+pub mod movies;

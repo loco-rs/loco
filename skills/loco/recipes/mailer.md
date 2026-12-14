@@ -17,7 +17,7 @@ That creates `src/mailers/auth.rs` plus a template directory per message.
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::models::users;
+use crate::models::users::User;
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 
@@ -27,7 +27,7 @@ impl Mailer for AuthMailer {}
 impl AuthMailer {
     /// # Errors
     /// When email sending fails.
-    pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> {
         Self::mail_template(
             ctx,
             &welcome,
@@ -90,7 +90,7 @@ Verify your address: {{ verifyUrl }}
 From a controller — one line, after the model work:
 
 ```rust
-let user = users::Model::create_with_password(&ctx.db, &params).await?;
+let user = User::create_with_password(&params, &ctx.db).await?;
 AuthMailer::send_welcome(&ctx, &user).await?;
 ```
 

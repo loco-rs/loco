@@ -26,7 +26,7 @@ logger:
 
 ## 2. Know the filtering precedence
 
-Loco doesn't just apply `level` globally to every crate — by default it whitelists a small set of modules (`loco_rs`, `sea_orm_migration`, `tower_http`, `sqlx::query`, `playground`, `loco_gen`) plus your own app crate, and applies `level` only to those. Everything else stays quiet.
+Loco doesn't just apply `level` globally to every crate — by default it whitelists a small set of modules (`loco_rs`, `loco_orm`, `tower_http`, `sqlx::query`, `playground`, `loco_gen`) plus your own app crate, and applies `level` only to those. Everything else stays quiet.
 
 Three ways to control this, in strict precedence order:
 

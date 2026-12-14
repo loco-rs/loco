@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "2026-12-12 06:05 sprint fix phase done at cda11fe92; verify 144 6 failures all fixed and rechecked; next: full verify on cda11fe92 as clean record, write mutants.sh/eval.sh for V5 (HANDOFF Next actions).",
+  "step": "2026-12-14 verify 148 green on 9ab74c97a after env fixes D3799/D3800 (Rails 9,494/9,494; loco-orm 2,638 SQLite / 2,747 PG); next: merge orm-unit-core + gen, loco-orm is_in_memory cfg gate, mutants, full verify 149",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -698,7 +698,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": "116 (SQLite; V3 guide doctests failed)",
+  "last_green": "148 (after env fixes D3799/D3800; see verify/148-green-after-env)",
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
