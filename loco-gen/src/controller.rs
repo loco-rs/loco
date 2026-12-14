@@ -45,8 +45,7 @@ pub fn generate(
             "member": member,
         }));
     }
-    let vars =
-        json!({"name": name, "actions": stubs, "auth": auth, "pkg_name": appinfo.app_name});
+    let vars = json!({"name": name, "actions": stubs, "auth": auth, "pkg_name": appinfo.app_name});
     r#gen::render_template(rrgen, Path::new("controller/api"), &vars)
 }
 

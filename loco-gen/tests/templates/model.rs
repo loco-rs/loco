@@ -347,7 +347,10 @@ fn references_and_enums_generate_associations() {
                 ("body".to_string(), "text!".to_string()),
                 ("status".to_string(), "enum:draft,published".to_string()),
                 ("user".to_string(), "references".to_string()),
-                ("editor".to_string(), "references:editor_id{to_table=users}".to_string()),
+                (
+                    "editor".to_string(),
+                    "references:editor_id{to_table=users}".to_string(),
+                ),
             ],
         },
         &AppInfo {
@@ -423,7 +426,10 @@ fn to_table_points_a_reference_at_an_existing_model() {
         Component::Model {
             name: "post".to_string(),
             with_tz: true,
-            fields: vec![("author".to_string(), "references{to_table=users}".to_string())],
+            fields: vec![(
+                "author".to_string(),
+                "references{to_table=users}".to_string(),
+            )],
         },
         &AppInfo {
             app_name: "tester".to_string(),

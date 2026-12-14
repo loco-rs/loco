@@ -179,7 +179,10 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         1,
         "{controller}"
     );
-    assert!(controller.contains(".prefix(\"/api/movies\")"), "{controller}");
+    assert!(
+        controller.contains(".prefix(\"/api/movies\")"),
+        "{controller}"
+    );
     assert!(
         controller.contains("Path(_id): Path<i64>, State(_ctx)"),
         "member actions take the id:\n{controller}"

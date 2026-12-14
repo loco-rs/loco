@@ -77,11 +77,11 @@ fn ensure_dtos_module(rrgen: &RRgen, appinfo: &AppInfo) -> Result<()> {
         std::fs::write(root.join("src/dtos/mod.rs"), "")?;
     }
     let lib = root.join("src/lib.rs");
-    if let Ok(src) = std::fs::read_to_string(&lib) {
-        if !src.lines().any(|l| l.trim() == "pub mod dtos;") {
-            let sep = if src.ends_with('\n') { "" } else { "\n" };
-            std::fs::write(&lib, format!("{src}{sep}pub mod dtos;\n"))?;
-        }
+    if let Ok(src) = std::fs::read_to_string(&lib)
+        && !src.lines().any(|l| l.trim() == "pub mod dtos;")
+    {
+        let sep = if src.ends_with('\n') { "" } else { "\n" };
+        std::fs::write(&lib, format!("{src}{sep}pub mod dtos;\n"))?;
     }
     Ok(())
 }
