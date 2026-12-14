@@ -1,0 +1,43 @@
+seeded
+  run 97.9us/op
+  run 109.8us/op
+  run 95.1us/op
+  run 99.6us/op
+  run 99.6us/op
+stage done
+  run 276.4us/op
+  run 273.4us/op
+  run 298.6us/op
+  run 320.8us/op
+  run 324.7us/op
+stage done
+  run 275.2us/op
+  run 243.2us/op
+  run 235.2us/op
+  run 216.7us/op
+  run 220.2us/op
+stage done
+  run 165.8us/op
+  run 213.2us/op
+  run 245.9us/op
+  run 236.1us/op
+  run 275.3us/op
+stage done
+  run 2938.8us/op
+  run 3041.3us/op
+  run 3058.6us/op
+  run 2619.6us/op
+  run 2833.2us/op
+stage done
+  run 4003.1us/op
+  run 3803.2us/op
+  run 3031.7us/op
+  run 2795.1us/op
+  run 2934.4us/op
+stage done
+  run 1811.1us/op
+  run 1856.8us/op
+  run 1865.7us/op
+  run 1892.1us/op
+  run 2095.9us/op
+stage done

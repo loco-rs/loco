@@ -1,0 +1,11 @@
+{
+  "backend": "postgres",
+  "concurrent_b1_ops_per_s": {
+    "1": 8989.64558991916,
+    "32": 44592.17534957886,
+    "8": 22755.78301290453
+  },
+  "orm": "sqlx 0.9.1 (raw SQL)",
+  "scenario": "b1 find by pk, N concurrent tasks, one pool of 32 connections, fixed duration",
+  "unit": "ops/s"
+}
