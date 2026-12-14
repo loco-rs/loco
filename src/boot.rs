@@ -719,10 +719,12 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
+        #[cfg(feature = "with-db")]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
+        #[cfg(feature = "with-db")]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }

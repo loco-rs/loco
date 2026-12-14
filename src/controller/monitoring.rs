@@ -111,8 +111,11 @@ pub fn routes() -> Routes {
 #[cfg(test)]
 mod tests {
     use axum::routing::get;
+    #[cfg(any(feature = "cache_inmem", feature = "cache_redis"))]
+    use loco_rs::cache;
+    #[cfg(feature = "with-db")]
     use loco_rs::tests_cfg::db::fail_connection;
-    use loco_rs::{bgworker, cache, config, controller::monitoring, tests_cfg};
+    use loco_rs::{bgworker, config, controller::monitoring, tests_cfg};
     use serde_json::Value;
     use tower::ServiceExt;
 
