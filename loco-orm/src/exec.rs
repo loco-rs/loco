@@ -952,20 +952,28 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     }
     /// Report the deprecated associations a load used (see [`Db::set_deprecated_associations`]).
     #[doc(hidden)]
-    fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        Ok(())
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.__hooks().map_or(Ok(()), |hooks| hooks.report(uses))
     }
     /// Report that a result set became `count` records of `model` (see [`Db::on_instantiation`]).
     #[doc(hidden)]
-    fn __instantiated(&self, _model: &'static str, _count: usize) {}
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        if let Some(hooks) = self.__hooks() {
+            hooks.instantiated(model, count);
+        }
+    }
     /// Whether the upsert target `key` already passed its unique-index check on this pool
     /// (D220); `verified` records it.
     #[doc(hidden)]
-    fn __target_verified(&self, _key: &str) -> bool {
-        false
+    fn __target_verified(&self, key: &str) -> bool {
+        self.__hooks().is_some_and(|hooks| hooks.target_verified(key))
     }
     #[doc(hidden)]
-    fn __verified(&self, _key: String) {}
+    fn __verified(&self, key: String) {
+        if let Some(hooks) = self.__hooks() {
+            hooks.verify_target(key);
+        }
+    }
     /// A statement that reads but is a write as far as the query cache goes
     /// (`exec_query`) is about to be sent: forget every cached read. Only a `Cached`
     /// executor has anything to forget.
@@ -1517,24 +1525,6 @@ pub fn disable_prepared_statements() -> bool {
     DISABLE_PREPARED_STATEMENTS.load(std::sync::atomic::Ordering::Acquire)
 }
 
-/// The server-side statement timeout: PostgreSQL's default is 30 s unless the options set it (or `None` for none);
-/// SQLite has no such setting.
-fn statement_timeout_for(dialect: Dialect, setting: Option<Option<Duration>>) -> Option<Duration> {
-    match dialect {
-        Dialect::Postgres => setting.unwrap_or(Some(Duration::from_secs(30))),
-        Dialect::Sqlite => None,
-    }
-}
-
-/// The statements kept prepared per connection: none when prepared statements are disabled for the process.
-fn statement_cache_capacity_for(requested: usize) -> usize {
-    if disable_prepared_statements() {
-        0
-    } else {
-        requested
-    }
-}
-
 /// Rails' SQLite3Adapter: a configuration with no database is an `ArgumentError`.
 fn require_sqlite_database(url: &str) -> Result<()> {
     let rest = url.trim_start_matches("sqlite:");
@@ -1924,7 +1914,13 @@ impl Db {
             idle_timeout: options.idle_timeout,
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
-            statement_timeout: statement_timeout_for(dialect, options.statement_timeout),
+            // PostgreSQL's default is 30 s unless the options set it (or `None` for none); SQLite has no such setting.
+            statement_timeout: match dialect {
+                Dialect::Postgres => options
+                    .statement_timeout
+                    .unwrap_or(Some(Duration::from_secs(30))),
+                Dialect::Sqlite => None,
+            },
             test_before_acquire: options.test_before_acquire,
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
@@ -1936,9 +1932,12 @@ impl Db {
                 .unwrap_or_else(strict_strings_by_default),
             read_only: options.read_only,
             shared_cache: options.shared_cache,
-            statement_cache_capacity: statement_cache_capacity_for(
-                options.statement_cache_capacity,
-            ),
+            // None kept prepared when prepared statements are disabled for the process.
+            statement_cache_capacity: if disable_prepared_statements() {
+                0
+            } else {
+                options.statement_cache_capacity
+            },
             local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -2970,18 +2969,6 @@ impl Executor for Db {
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.inner.hooks.report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.inner.hooks.instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.inner.hooks.target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.inner.hooks.verify_target(key);
-    }
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         Some(&self.inner.hooks)
     }
@@ -3119,18 +3106,6 @@ impl Executor for Replica {
     fn now(&self) -> Timestamp {
         self.db.now()
     }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.db.inner.hooks.report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.db.inner.hooks.instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.db.inner.hooks.target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.db.inner.hooks.verify_target(key);
-    }
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         Some(&self.db.inner.hooks)
     }
@@ -3203,18 +3178,6 @@ impl Executor for RoleDb {
     }
     fn now(&self) -> Timestamp {
         self.db.now()
-    }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.db.inner.hooks.report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.db.inner.hooks.instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.db.inner.hooks.target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.db.inner.hooks.verify_target(key);
     }
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         Some(&self.db.inner.hooks)
@@ -3773,18 +3736,6 @@ impl Executor for Connection {
     fn now(&self) -> Timestamp {
         truncate_micros(self.clock.now())
     }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.hooks.report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.hooks.instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.hooks.target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.hooks.verify_target(key);
-    }
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         Some(&self.hooks)
     }
@@ -3855,14 +3806,6 @@ async fn send_later(
         open.hooks.tag(&mut statement, open.context.as_deref());
         let traced = open.hooks.start(&statement, dialect);
         instrument::executed(traced, tx.execute(statement).await)?;
-    }
-    Ok(())
-}
-
-/// Run each row's `before_commit`; the first error is the commit's.
-fn before_committing_all(deferred: &mut [Deferred]) -> Result<()> {
-    for d in deferred {
-        d.before_committing()?;
     }
     Ok(())
 }
@@ -4885,7 +4828,9 @@ impl Transaction<'_> {
         // transaction back and is the error of the commit (Rails: the exception rolls
         // the transaction back and propagates).
         if sent.is_ok() {
-            sent = before_committing_all(&mut deferred);
+            sent = deferred
+                .iter_mut()
+                .try_for_each(Deferred::before_committing);
         }
         // A transaction whose `BEGIN` never went out ends without a word.
         let begun = !tx.is_pending();
@@ -5071,18 +5016,6 @@ impl Executor for Transaction<'_> {
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.core.clock.now())
-    }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.core.open.hooks.report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.core.open.hooks.instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.core.open.hooks.target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.core.open.hooks.verify_target(key);
     }
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         Some(&self.core.open.hooks)
@@ -5438,18 +5371,6 @@ impl Executor for Savepoint<'_> {
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.core.clock.now())
-    }
-    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
-        self.core.open.hooks.report(uses)
-    }
-    fn __instantiated(&self, model: &'static str, count: usize) {
-        self.core.open.hooks.instantiated(model, count);
-    }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.core.open.hooks.target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.core.open.hooks.verify_target(key);
     }
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
         Some(&self.core.open.hooks)
