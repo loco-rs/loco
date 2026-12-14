@@ -14,7 +14,7 @@ impl Change for Migration {
             t.text("body");
             t.enum_text("status", ["draft", "published"]).null();
             t.references("user_id", "users").foreign_key(true);
-            t.references("editor_id", "editors").foreign_key(true);
+            t.references("editor_id", "users").foreign_key(true);
             t.timestamps();
         });
     }

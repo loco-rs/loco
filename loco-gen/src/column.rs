@@ -127,6 +127,8 @@ impl Flag {
 ///   `NOT NULL`, `references?` is nullable -- the opposite bare-is-nullable
 ///   convention on purpose, matching the retired field-type parser this
 ///   replaced)
+///   Append `{to_table=users}` (`author:references{to_table=users}`) when the
+///   target table is not named like the relation; the key stays `author_id`.
 /// * `enum:a,b,c` (+ `!`/`^`)          => `ScalarType::Enum`
 /// * `decimal_len:P:S` (+ `!`/`^`)     => `ScalarType::DecimalLen`
 /// * `var_binary:N` (+ `!`/`^`)        => `ScalarType::VarBinary`
@@ -164,6 +166,36 @@ fn peel_flags(spec: &str) -> (&str, bool, bool) {
     }
 }
 
+/// Splits a trailing `{to_table=users}` (or `{to_table:users}`) option block
+/// off a `references` spec.
+///
+/// # Errors
+/// An unterminated block, an unknown option, or an empty table name.
+fn split_reference_options(spec: &str) -> Result<(&str, Option<String>)> {
+    let Some((head, opts)) = spec.split_once('{') else {
+        return Ok((spec, None));
+    };
+    let Some(opts) = opts.strip_suffix('}') else {
+        return Err(Error::Message(format!(
+            "unterminated option block in `{spec}` (expected `references{{to_table=users}}`)"
+        )));
+    };
+    let Some(table) = opts
+        .strip_prefix("to_table=")
+        .or_else(|| opts.strip_prefix("to_table:"))
+    else {
+        return Err(Error::Message(format!(
+            "unknown reference option `{opts}`; the only one is `to_table=<table>`"
+        )));
+    };
+    if table.is_empty() {
+        return Err(Error::Message(
+            "`to_table` needs a table name, e.g. `author:references{to_table=users}`".to_string(),
+        ));
+    }
+    Ok((head, Some(table.to_string())))
+}
+
 /// Parses one `name:spec` pair from a generator invocation into a [`Column`].
 ///
 /// # Errors
@@ -178,6 +210,16 @@ fn peel_flags(spec: &str) -> (&str, bool, bool) {
 // scatter the grammar across helpers without making any single branch clearer.
 #[allow(clippy::too_many_lines)]
 pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
+    // `author:references{to_table=users}` names the table (and so the model)
+    // the key points at, when it is not called like the relation -- Rails'
+    // `foreign_key: {to_table: :users}`. Peel the options off first so the
+    // rest of the grammar sees a plain `references[?][:fk]`.
+    let (spec, to_table) = split_reference_options(spec)?;
+    if to_table.is_some() && !spec.starts_with("references") {
+        return Err(Error::Message(format!(
+            "`{{to_table=..}}` only applies to `references` columns, got `{name}:{spec}`"
+        )));
+    }
     if spec == "references"
         || spec == "references?"
         || spec.starts_with("references:")
@@ -194,7 +236,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         return Ok(Column {
             name: name.to_string(),
             kind: ColumnKind::Reference {
-                target: name.to_string(),
+                target: to_table.unwrap_or_else(|| name.to_string()),
                 fk_field,
             },
             nullable,

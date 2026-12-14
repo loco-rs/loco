@@ -347,7 +347,7 @@ fn references_and_enums_generate_associations() {
                 ("body".to_string(), "text!".to_string()),
                 ("status".to_string(), "enum:draft,published".to_string()),
                 ("user".to_string(), "references".to_string()),
-                ("editor".to_string(), "references:editor_id".to_string()),
+                ("editor".to_string(), "references:editor_id{to_table=users}".to_string()),
             ],
         },
         &AppInfo {
@@ -371,5 +371,83 @@ fn references_and_enums_generate_associations() {
     assert_snapshot!(
         "associations[migration_file]",
         fs::read_to_string(migration_file).unwrap()
+    );
+}
+
+/// `author:references` used to invent an `authors` table and
+/// `use super::authors::Author` (E0432). A reference must point at a model
+/// that exists; the error names the fix.
+#[test]
+fn a_reference_to_a_missing_model_is_an_error_with_a_hint() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/models/mod.rs", "")
+        .add_empty("tests/models/mod.rs")
+        .create()
+        .unwrap();
+    let err = generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![("author".to_string(), "references".to_string())],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect_err("author has no model");
+    let msg = err.to_string();
+    assert!(msg.contains("src/models/authors.rs"), "{msg}");
+    assert!(msg.contains("{to_table=<table>}"), "{msg}");
+    assert!(!tree_fs.root.join("src/models/posts.rs").exists());
+}
+
+/// `author:references{to_table=users}` points the relation `author` (key
+/// `author_id`) at the existing `users` model.
+#[test]
+fn to_table_points_a_reference_at_an_existing_model() {
+    let users = "use loco_rs::prelude::*;\n\n#[model(crate = loco_rs::orm)]\n#[derive(serde::Deserialize)]\npub struct User {\n    pub id: Id<User>,\n    pub email: String,\n}\n";
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/models/mod.rs", "pub mod users;\n")
+        .add("src/models/users.rs", users)
+        .add_empty("tests/models/mod.rs")
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![("author".to_string(), "references{to_table=users}".to_string())],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let post = fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap();
+    assert!(post.contains("use super::users::User;"), "{post}");
+    assert!(
+        post.contains("#[belongs_to(author: User, foreign_key = author_id)]"),
+        "{post}"
+    );
+    assert!(post.contains("pub author_id: Id<User>,"), "{post}");
+    let users = fs::read_to_string(tree_fs.root.join("src/models/users.rs")).unwrap();
+    assert!(
+        users.contains("#[has_many(posts: crate::models::posts::Post, foreign_key = author_id)]"),
+        "{users}"
+    );
+    let mig = guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
+        .expect("migration file");
+    let mig = fs::read_to_string(mig).unwrap();
+    assert!(
+        mig.contains(r#"t.references("author_id", "users").foreign_key(true);"#),
+        "{mig}"
     );
 }

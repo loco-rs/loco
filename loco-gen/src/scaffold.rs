@@ -169,9 +169,9 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
     // Deriving `{target}_id` unconditionally made the scaffold reference a
     // column the entity does not have, and the generated app did not compile.
     let field_name = match &col.kind {
-        ColumnKind::Reference { target, fk_field } => {
-            fk_field.clone().unwrap_or_else(|| format!("{target}_id"))
-        }
+        ColumnKind::Reference { fk_field, .. } => fk_field
+            .clone()
+            .unwrap_or_else(|| format!("{}_id", col.name)),
         _ => col.name.clone(),
     };
     let label = humanize_label(&field_name);

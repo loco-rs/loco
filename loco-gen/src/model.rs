@@ -36,17 +36,20 @@ fn column_vars(col: &column::Column) -> Value {
 ///
 /// `user:references` gives relation `user` on key `user_id`, pointing at
 /// `users`. `user:references:admin_id` keeps the table but names the key
-/// `admin_id`, and the relation `admin`.
+/// `admin_id`, and the relation `admin`. `author:references{to_table=users}`
+/// keeps the relation `author` and key `author_id` but points at `users`.
 fn reference_vars(col: &column::Column, target: &str, fk_field: Option<&str>) -> Value {
-    let fk = fk_field.map_or_else(|| format!("{target}_id"), ToString::to_string);
+    let fk = fk_field.map_or_else(|| format!("{}_id", col.name), ToString::to_string);
     let relation = fk_field.map_or_else(
-        || heck::ToSnakeCase::to_snake_case(target),
+        || heck::ToSnakeCase::to_snake_case(col.name.as_str()),
         |f| f.strip_suffix("_id").unwrap_or(f).to_string(),
     );
+    let renamed = heck::ToSnakeCase::to_snake_case(col.name.as_str())
+        != heck::ToSnakeCase::to_snake_case(target);
     json!({
         "relation": relation,
         "fk": fk,
-        "custom_fk": fk_field.is_some(),
+        "custom_fk": fk_field.is_some() || renamed,
         "table": target.to_plural().to_snake_case(),
         "module": target.to_plural().to_snake_case(),
         "model": target.to_singular().to_upper_camel_case(),
@@ -87,6 +90,25 @@ fn has_many_targets(rrgen: &RRgen, self_module: &str, references: &[Value]) -> V
         .collect()
 }
 
+/// A `references` column must point at a model that exists: generating
+/// `author:references` used to invent an `authors` table and
+/// `use super::authors::Author`, which does not compile.
+fn require_reference_targets(rrgen: &RRgen, self_module: &str, references: &[Value]) -> Result<()> {
+    for r in references {
+        let module = r["module"].as_str().unwrap_or_default();
+        if module == self_module || rrgen.exists(&format!("src/models/{module}.rs")) {
+            continue;
+        }
+        let relation = r["relation"].as_str().unwrap_or_default();
+        return Err(crate::Error::Message(format!(
+            "`{relation}:references` points at the `{module}` table, but there is no model \
+             `src/models/{module}.rs`. Generate it first (`generate model {module} ...`), or \
+             name the model the key points at: `{relation}:references{{to_table=<table>}}`"
+        )));
+    }
+    Ok(())
+}
+
 pub fn generate(
     rrgen: &RRgen,
     name: &str,
@@ -114,6 +136,7 @@ pub fn generate(
         col["rust_type"] = json!(rust);
     }
     let module = name.to_plural().to_snake_case();
+    require_reference_targets(rrgen, &module, &references)?;
     let targets = has_many_targets(rrgen, &module, &references);
     let enums: Vec<&Value> = columns
         .iter()
