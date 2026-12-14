@@ -673,7 +673,6 @@ pub(super) fn get_array_nullable(
     })
 }
 
-
 /// Binary-format fast path (P-APPS-1): the column's type OID and, when the value is not NULL,
 /// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
 /// keeps sqlx's type-compatibility checks and error messages for everything unusual.
@@ -720,7 +719,11 @@ pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Op
         }
         Some((OID_TIMESTAMP, Some(bytes))) => {
             if let Some(t) = timestamp_micros(bytes) {
-                return Ok(Some(if local { super::local_instant(t.naive_utc()) } else { t }));
+                return Ok(Some(if local {
+                    super::local_instant(t.naive_utc())
+                } else {
+                    t
+                }));
             }
         }
         _ => {}

@@ -8,3 +8,4 @@ Src: M = measured, R = read only.
 | # | Item | Where | Src | Before | After | Status |
 |---|---|---|---|---|---|---|
 
+| A1 | PG read decode: `get_i64`/`get_string`/`get_timestamp` decoded the binary cell by sqlx `try_get` (type-compat check `PgType::eq_impl` 3.7%, `PgTypeInfo` drop 1.7%, `try_oid` 1.6%, chrono `add_days`) | `driver/postgres.rs` `binary_cell`, `get_i64`, `get_string`, `get_timestamp` | M (callgrind b2/b5 on PG) | b2 0.71M Ir/op, b5 7.96M Ir/op | b2 0.54M (-23%), b5 6.17M (-22%) | kept; falls back to sqlx for non-binary or other types. Tests (PG+SQLite) pass, clippy/fmt clean. Not 10x: remaining cost is sqlx DataRow parse, async stream, malloc, per-cell `String`. |
