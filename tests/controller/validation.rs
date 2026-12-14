@@ -14,44 +14,21 @@ use loco_rs::{
     validation::{ModelValidationErrors, ValidationError},
     TestServer,
 };
-use sea_orm::ConnectionTrait;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-mod categories {
-    use sea_orm::entity::prelude::*;
-
-    #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
-    #[sea_orm(table_name = "categories")]
-    pub struct Model {
-        #[sea_orm(primary_key)]
-        pub id: i32,
-        pub name: String,
-    }
-
-    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-    pub enum Relation {}
-
-    impl ActiveModelBehavior for ActiveModel {}
+#[model(crate = loco_rs::orm)]
+pub struct Category {
+    pub id: Id<Category>,
+    pub name: String,
 }
 
-mod posts {
-    use sea_orm::entity::prelude::*;
-
-    #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
-    #[sea_orm(table_name = "posts")]
-    pub struct Model {
-        #[sea_orm(primary_key)]
-        pub id: i32,
-        pub title: String,
-        pub slug: String,
-        pub category_id: i32,
-    }
-
-    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-    pub enum Relation {}
-
-    impl ActiveModelBehavior for ActiveModel {}
+#[model(crate = loco_rs::orm)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+    pub slug: String,
+    pub category_id: i32,
 }
 
 #[derive(Debug, Deserialize, Serialize, Validate)]
@@ -72,10 +49,12 @@ struct CreatePost {
 
 impl ValidateWith for CreatePost {
     async fn validate_with(&self, r: &mut Rules<'_>) -> Result<()> {
-        r.unique("slug", posts::Column::Slug, self.slug.as_str())
-            .await?;
-        r.exists("category_id", categories::Column::Id, self.category_id)
-            .await?;
+        r.unique("slug", Post::slug.eq(self.slug.clone())).await?;
+        r.exists(
+            "category_id",
+            Category::id.eq(Id::<Category>::from(i64::from(self.category_id))),
+        )
+        .await?;
         Ok(())
     }
 }
@@ -140,10 +119,10 @@ async fn model_error() -> Result<Response> {
 }
 
 /// One connection, so every query sees the same in-memory database.
-async fn database() -> sea_orm::DatabaseConnection {
-    let mut opt = sea_orm::ConnectOptions::new("sqlite::memory:");
-    opt.min_connections(1).max_connections(1);
-    let db = sea_orm::Database::connect(opt).await.expect("connect");
+async fn database() -> loco_rs::orm::Db {
+    let db = loco_rs::orm::Db::connect("sqlite::memory:")
+        .await
+        .expect("connect");
     for sql in [
         "CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
         "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug \
@@ -152,7 +131,10 @@ async fn database() -> sea_orm::DatabaseConnection {
         "INSERT INTO posts (id, title, slug, category_id) VALUES (1, 'Hello', 'hello', 1)",
         "INSERT INTO posts (id, title, slug, category_id) VALUES (2, 'Other', 'other', 1)",
     ] {
-        db.execute_unprepared(sql).await.expect("seed");
+        loco_rs::orm::raw::execute(sql)
+            .run(&db)
+            .await
+            .expect("seed");
     }
     db
 }
@@ -205,7 +187,7 @@ async fn legacy_mode_keeps_400_body_byte_identical() {
 }
 
 #[tokio::test]
-async fn the_default_config_is_legacy() {
+async fn the_default_config_is_unprocessable_entity() {
     let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
     ctx.db = database().await;
     let server = serve(ctx);
@@ -213,7 +195,7 @@ async fn the_default_config_is_legacy() {
         .post("/signup")
         .json(&json!({ "title": "", "email": "a@example.com" }))
         .await;
-    assert_eq!(res.status_code(), StatusCode::BAD_REQUEST);
+    assert_eq!(res.status_code(), StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]
@@ -301,7 +283,11 @@ async fn unique_except_ignores_self() {
     // Post 1 keeping its own slug is fine.
     let mut rules = Rules::new(&db);
     rules
-        .unique_except("slug", posts::Column::Slug, "hello", posts::Column::Id, 1)
+        .unique_except(
+            "slug",
+            Post::slug.eq("hello"),
+            Post::id.eq(Id::<Post>::from(1)),
+        )
         .await
         .unwrap();
     assert!(rules.is_empty());
@@ -310,7 +296,11 @@ async fn unique_except_ignores_self() {
     // Post 2 taking post 1's slug is not.
     let mut rules = Rules::new(&db);
     rules
-        .unique_except("slug", posts::Column::Slug, "hello", posts::Column::Id, 2)
+        .unique_except(
+            "slug",
+            Post::slug.eq("hello"),
+            Post::id.eq(Id::<Post>::from(2)),
+        )
         .await
         .unwrap();
     let errors = rules.finish().unwrap_err();
@@ -321,39 +311,15 @@ async fn unique_except_ignores_self() {
 
     // Without the exception, a row collides with itself.
     let mut rules = Rules::new(&db);
-    rules
-        .unique("slug", posts::Column::Slug, "hello")
-        .await
-        .unwrap();
+    rules.unique("slug", Post::slug.eq("hello")).await.unwrap();
     assert!(!rules.is_empty());
-}
-
-#[tokio::test]
-async fn unique_skips_a_null_value() {
-    let db = database().await;
-    let mut rules = Rules::new(&db);
-    rules
-        .unique("slug", posts::Column::Slug, None::<String>)
-        .await
-        .unwrap();
-    rules
-        .unique_except(
-            "slug",
-            posts::Column::Slug,
-            None::<String>,
-            posts::Column::Id,
-            1,
-        )
-        .await
-        .unwrap();
-    assert!(rules.is_empty());
 }
 
 #[tokio::test]
 async fn a_rule_that_cannot_be_checked_is_a_500() {
     let mut ctx = context(ValidationResponse::UnprocessableEntity).await;
-    ctx.db
-        .execute_unprepared("DROP TABLE posts")
+    loco_rs::orm::raw::execute("DROP TABLE posts")
+        .run(&ctx.db)
         .await
         .expect("drop");
     ctx.config.logger.enable = false;

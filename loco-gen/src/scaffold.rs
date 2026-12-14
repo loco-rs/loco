@@ -65,9 +65,8 @@ pub fn generate(
     Ok(gen_result)
 }
 
-/// The `sea_orm::prelude` type this column's Rust type needs imported, or
-/// `None` when it maps to a primitive/`String`/enum type that needs no
-/// prelude import.
+/// The `loco_rs::prelude` name this column's DTO type (or its conversion)
+/// needs imported, or `None` when it maps to a primitive/`String`/enum type.
 const fn prelude_import_for(col: &Column) -> Option<&'static str> {
     let scalar = match &col.kind {
         ColumnKind::Reference { .. } => return None,
@@ -75,8 +74,7 @@ const fn prelude_import_for(col: &Column) -> Option<&'static str> {
     };
     match scalar {
         ScalarType::Decimal | ScalarType::DecimalLen { .. } | ScalarType::Money => Some("Decimal"),
-        ScalarType::DateTimeTz => Some("DateTimeWithTimeZone"),
-        ScalarType::DateTime => Some("DateTime"),
+        ScalarType::DateTimeTz => Some("Timestamp"),
         ScalarType::Date => Some("Date"),
         ScalarType::Time => Some("Time"),
         ScalarType::Uuid => Some("Uuid"),
@@ -151,92 +149,6 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
     }
 }
 
-/// The `validator` attribute a column gets on `Create<X>`/`Update<X>`, with
-/// its indentation and trailing newline, or `None`.
-///
-/// Only one rule can be inferred from the column DSL without guessing: a
-/// non-null `string`/`text` must not be blank. Rails makes the same call with
-/// `null: false` + `validates :title, presence: true`.
-fn validate_attr(col: &Column) -> Option<&'static str> {
-    let required_text = matches!(
-        col.kind,
-        ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
-    ) && !col.nullable;
-    required_text.then_some("#[validate(custom(function = \"loco_rs::validation::not_blank\"))]")
-}
-
-/// How a DTO field is handed to `Rules::unique` as an
-/// `Into<sea_orm::sea_query::Value>`: borrowed for strings and enums, by
-/// value for `Copy` types, cloned for the rest.
-fn unique_value_expr(scalar: &ScalarType, field_name: &str) -> String {
-    match scalar {
-        ScalarType::String | ScalarType::Text | ScalarType::Enum { .. } => {
-            format!("self.{field_name}.as_str()")
-        }
-        ScalarType::Json
-        | ScalarType::Jsonb
-        | ScalarType::Blob
-        | ScalarType::VarBinary { .. }
-        | ScalarType::BinaryLen { .. } => format!("self.{field_name}.clone()"),
-        _ => format!("self.{field_name}"),
-    }
-}
-
-/// The database-backed rules the column DSL implies, as the bodies of the
-/// generated `validate_with` (create) and its update counterpart:
-///
-/// - `string^` (unique) → `Rules::unique`, and `Rules::unique_except` on
-///   update so a row does not collide with itself;
-/// - `references` → `Rules::exists` against the target's `id`.
-///
-/// Each returned string is zero or more statements indented for a method
-/// body, every line ending in a newline. The `bool` is whether any of them
-/// is a uniqueness rule, which is what makes update need the row id.
-fn db_rules(columns: &[Column]) -> (String, String, bool) {
-    const INDENT: &str = "        ";
-    let mut create: Vec<String> = Vec::new();
-    let mut update: Vec<String> = Vec::new();
-    let mut has_unique = false;
-
-    for col in columns {
-        match &col.kind {
-            ColumnKind::Scalar(scalar) if col.unique => {
-                has_unique = true;
-                let field = &col.name;
-                let column = field.to_upper_camel_case();
-                let value = unique_value_expr(scalar, field);
-                create.push(format!(
-                    "{INDENT}rules.unique(\"{field}\", Column::{column}, {value}).await?;\n"
-                ));
-                update.push(format!(
-                    "{INDENT}rules\n{INDENT}    .unique_except(\"{field}\", Column::{column}, \
-                     {value}, Column::Id, id)\n{INDENT}    .await?;\n"
-                ));
-            }
-            ColumnKind::Reference { target, fk_field } => {
-                let field = fk_field.clone().unwrap_or_else(|| format!("{target}_id"));
-                let table = heck::ToSnakeCase::to_snake_case(target.to_plural().as_str());
-                let column = format!("crate::models::_entities::{table}::Column::Id");
-                let rule = if col.nullable {
-                    format!(
-                        "{INDENT}if let Some(value) = self.{field} {{\n{INDENT}    \
-                         rules.exists(\"{field}\", {column}, value).await?;\n{INDENT}}}\n"
-                    )
-                } else {
-                    format!(
-                        "{INDENT}rules\n{INDENT}    .exists(\"{field}\", {column}, \
-                         self.{field})\n{INDENT}    .await?;\n"
-                    )
-                };
-                create.push(rule.clone());
-                update.push(rule);
-            }
-            _ => {}
-        }
-    }
-    (create.concat(), update.concat(), has_unique)
-}
-
 /// Builds the per-column template context for one user column (`fields` in
 /// the DTO/controller/frontend templates), plus the enum definition it
 /// carries when it's an enum column.
@@ -273,33 +185,29 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
             .iter()
             .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
             .collect();
-        let match_arms: Vec<Value> = values[1..]
-            .iter()
-            .map(|v| json!({ "variant": v.to_upper_camel_case(), "value": v }))
-            .collect();
-        let fallback_variant = values[0].to_upper_camel_case();
 
         let rust_type = if col.nullable {
             format!("Option<{enum_type}>")
         } else {
             enum_type.clone()
         };
+        // The model's enum (`#[db_enum]`) and the DTO's are two types with the
+        // same variants; `From` impls in the DTO file convert between them.
         let from_expr = if col.nullable {
             format!("m.{field_name}.map({enum_type}::from)")
         } else {
             format!("{enum_type}::from(m.{field_name})")
         };
         let set_expr = if col.nullable {
-            format!("params.{field_name}.map(|v| v.as_str().to_string())")
+            format!("params.{field_name}.map(Into::into)")
         } else {
-            format!("params.{field_name}.as_str().to_string()")
+            format!("params.{field_name}.into()")
         };
 
         let field = json!({
             "field_name": field_name,
             "rust_type": rust_type,
             "ts_override": Value::Null,
-            "validate_attr": Value::Null,
             "from_expr": from_expr,
             "set_expr": set_expr,
             "label": label,
@@ -313,8 +221,6 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
         let enum_entry = json!({
             "enum_type": enum_type,
             "variants": variants,
-            "match_arms": match_arms,
-            "fallback_variant": fallback_variant,
             "options_const": options_const,
         });
         return (field, Some(enum_entry));
@@ -323,13 +229,45 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
     let input_kind = frontend_input_kind(col);
     let initial_value = frontend_initial_value(col, input_kind);
 
+    // What the model stores differs from what the wire carries for two kinds:
+    // a key is an `Id<Target>` in the model and a plain number on the wire,
+    // and a json column is wrapped in `orm::Json`.
+    let (from_expr, set_expr) = match &col.kind {
+        ColumnKind::Reference { .. } if col.nullable => (
+            format!("m.{field_name}.map(Id::into_inner)"),
+            format!("params.{field_name}.map(Id::new)"),
+        ),
+        ColumnKind::Reference { .. } => (
+            format!("m.{field_name}.into_inner()"),
+            format!("Id::new(params.{field_name})"),
+        ),
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) if col.nullable => (
+            format!("m.{field_name}.map(|j| j.0)"),
+            format!("params.{field_name}.map(orm::Json)"),
+        ),
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => (
+            format!("m.{field_name}.0"),
+            format!("orm::Json(params.{field_name})"),
+        ),
+        _ => (format!("m.{field_name}"), format!("params.{field_name}")),
+    };
+    let rust_type = match &col.kind {
+        ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb) => {
+            if col.nullable {
+                "Option<serde_json::Value>".to_string()
+            } else {
+                "serde_json::Value".to_string()
+            }
+        }
+        _ => col.orm_rust_type(),
+    };
+
     let field = json!({
         "field_name": field_name,
-        "rust_type": col.dto_rust_type(),
+        "rust_type": rust_type,
         "ts_override": col.ts_type(),
-        "validate_attr": validate_attr(col),
-        "from_expr": format!("m.{field_name}"),
-        "set_expr": format!("params.{field_name}"),
+        "from_expr": from_expr,
+        "set_expr": set_expr,
         "label": label,
         "nullable": col.nullable,
         "is_enum": false,
@@ -344,7 +282,7 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
 /// Builds the full Tera context for the API scaffold's `dto.t`/`controller.t`
 /// templates: resource name forms (`cruet` for plural/singular, `heck` for
 /// case -- see `infer.rs`'s inflection note), per-column field data, enum
-/// definitions, and the `sea_orm::prelude` import line.
+/// definitions, and the `loco_rs::prelude` import line.
 fn build_api_context(
     name: &str,
     columns: &[Column],
@@ -384,14 +322,26 @@ fn build_api_context(
     }
 
     if with_tz {
-        prelude_imports.insert("DateTimeWithTimeZone");
+        prelude_imports.insert("Timestamp");
+    }
+    if columns.iter().any(|c| {
+        matches!(
+            &c.kind,
+            ColumnKind::Scalar(ScalarType::Json | ScalarType::Jsonb)
+        )
+    }) {
+        prelude_imports.insert("orm");
     }
 
     let prelude_use = if prelude_imports.is_empty() {
         Value::Null
     } else {
-        let joined = prelude_imports.into_iter().collect::<Vec<_>>().join(", ");
-        Value::String(format!("use sea_orm::prelude::{{{joined}}};"))
+        let names = prelude_imports.into_iter().collect::<Vec<_>>();
+        if let [one] = names.as_slice() {
+            Value::String(format!("use loco_rs::prelude::{one};"))
+        } else {
+            Value::String(format!("use loco_rs::prelude::{{{}}};", names.join(", ")))
+        }
     };
 
     // `Show.tsx`'s `<h1>` picks the first bare (non-`text`, non-nullable-vs-
@@ -400,9 +350,6 @@ fn build_api_context(
     // *other* field. Falls back to the first column at all when no bare
     // `string` column exists, so the template always has something to head
     // the page with.
-    let (create_rules, update_rules, has_unique_rules) = db_rules(columns);
-    let has_db_rules = !create_rules.is_empty();
-
     let title_field_name = columns
         .iter()
         .find(|c| matches!(c.kind, ColumnKind::Scalar(ScalarType::String)))
@@ -474,10 +421,6 @@ fn build_api_context(
         "prelude_use": prelude_use,
         "fields": fields,
         "enums": enums,
-        "has_db_rules": has_db_rules,
-        "has_unique_rules": has_unique_rules,
-        "create_rules": create_rules,
-        "update_rules": update_rules,
         "title_field_name": title_field_name,
         "frontend_imports_injection": frontend_imports_injection,
         "frontend_routes_injection": frontend_routes_injection,

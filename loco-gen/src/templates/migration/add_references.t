@@ -1,47 +1,28 @@
 {% set mig_ts = ts | date(format="%Y%m%d_%H%M%S") -%}
 {% set mig_name = name | snake_case -%}
 {% set plural_snake = table | plural | snake_case -%}
-{% set module_name = "m" ~  mig_ts ~ "_" ~ mig_name -%}
-to: "migration/src/{{module_name}}.rs"
-skip_glob: "migration/src/m????????_??????_{{mig_name}}.rs"
-message: "Migration `{{mig_name}}` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`."
+{% set module_name = "m" ~ mig_ts ~ "_" ~ mig_name -%}
+to: "src/migrations/{{module_name}}.rs"
+skip_glob: "src/migrations/m????????_??????_{{mig_name}}.rs"
+message: "Migration `{{mig_name}}` added! Apply it with `$ cargo loco db migrate`."
 injections:
-- into: "migration/src/lib.rs"
+- into: "src/migrations/mod.rs"
   before: "inject-above"
-  content: "            Box::new({{module_name}}::Migration),"
-- into: "migration/src/lib.rs"
-  before: "pub struct Migrator"
-  content: "mod {{module_name}};"
+  content: "    {{module_name}},"
 ---
-use loco_rs::schema::*;
-use sea_orm_migration::prelude::*;
+use loco_rs::orm::migrate::prelude::*;
 
-#[derive(DeriveMigrationName)]
 pub struct Migration;
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        {% for column in columns -%}
-        add_column(m, "{{plural_snake}}", "{{column[0]}}", ColType::{{column[1]}}).await?;
-        {% endfor -%}
-
-        {% for ref in references -%}
-        add_reference(m, "{{plural_snake}}", "{{ref[0]}}", "{{ref[1]}}").await?;
-        {% endfor -%}
-
-        Ok(())
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        {% for ref in references -%}
-        remove_reference(m, "{{plural_snake}}", "{{ref[0]}}", "{{ref[1]}}").await?;
-        {% endfor -%}
-
-        {% for column in columns -%}
-        remove_column(m, "{{plural_snake}}", "{{column[0]}}").await?;
-        {% endfor -%}
-        
-        Ok(())
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        {%- for c in columns %}
+        s.add_column("{{plural_snake}}", "{{c.name}}", |c| {
+            c.{{c.method}}({{c.args}}){{c.mods}};
+        });
+        {%- endfor %}
+        {%- for r in references %}
+        s.add_reference("{{plural_snake}}", "{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %};
+        {%- endfor %}
     }
 }

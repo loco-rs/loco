@@ -88,30 +88,25 @@ All of it is on `ctx.cache`, all `async`.
 | `with_lock(key, ttl, \|\| async { .. })` | run a closure under the lock; `Ok(None)` when it is held |
 | `get_or_refresh(key, Refresh, \|\| async { .. })` | stale-while-revalidate read-through |
 
-Values are serialized, so `T` needs `Serialize` + `DeserializeOwned`. An entity
-`Model` satisfies both.
+Values are serialized, so `T` needs `Serialize` + `DeserializeOwned`. A
+`#[model]` struct derives neither on its own; add
+`#[derive(serde::Serialize, serde::Deserialize)]` to one you cache.
 
 ## The normal shape
 
 Read-through on a hot lookup, with a TTL:
 
 ```rust
-impl Model {
+impl Link {
     /// # Errors
-    /// Returns `ModelError::EntityNotFound` when no such slug exists.
-    pub async fn find_by_slug(ctx: &AppContext, slug: &str) -> ModelResult<Self> {
+    /// A not-found error (404) when no such slug exists.
+    pub async fn find_by_slug(slug: &str, ctx: &AppContext) -> Result<Self> {
         let key = format!("link:{slug}");
-        let found = ctx
-            .cache
+        ctx.cache
             .get_or_insert_with_expiry(&key, Duration::from_secs(300), async {
-                links::Entity::find()
-                    .filter(links::Column::Slug.eq(slug))
-                    .one(&ctx.db)
-                    .await?
-                    .ok_or(ModelError::EntityNotFound)
+                Ok(Self::find_by(Self::slug.eq(slug), &ctx.db).await.required()?)
             })
-            .await?;
-        Ok(found)
+            .await
     }
 }
 ```
@@ -254,7 +249,7 @@ let feed: Feed = ctx
 - **Invalidate on write.** The state transition that changes a row removes the
   key. A read-through cache with no invalidation serves stale data for a TTL,
   which is a bug you will find in production and not in tests.
-- **Never cache a whole entity that carries secrets.** `users::Model` holds the
+- **Never cache a whole model that carries secrets.** `User` holds the
   password hash and API key; cache the id or a view struct instead.
 - **A cache is not a database.** Anything you cannot recompute from the database
   does not belong in it — every entry can vanish at any time.

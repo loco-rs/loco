@@ -1,28 +1,59 @@
-pub use super::_entities::posts::{ActiveModel, Entity, Model};
-use sea_orm::entity::prelude::*;
-pub type Posts = Entity;
+use loco_rs::prelude::*;
+use serde::Deserialize;
 
-#[async_trait::async_trait]
-impl ActiveModelBehavior for ActiveModel {
-    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
-    where
-        C: ConnectionTrait,
-    {
-        if !insert && self.updated_at.is_unchanged() {
-            let mut this = self;
-            this.updated_at = sea_orm::ActiveValue::Set(chrono::Utc::now().into());
-            Ok(this)
-        } else {
-            Ok(self)
-        }
-    }
+use crate::dtos::posts::{CreatePost, UpdatePost};
+
+#[model(crate = loco_rs::orm)]
+#[derive(Deserialize)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+    pub content: String,
+    pub status: String,
+    pub price: Decimal,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
-// implement your read-oriented logic here
-impl Model {}
+impl Post {
+    /// The post with this id, `None` when there is none.
+    pub async fn find_by_id(id: i64, db: &Db) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::id.eq(Id::new(id)), db).await
+    }
 
-// implement your write-oriented logic here
-impl ActiveModel {}
+    /// Posts ordered by id, optionally narrowed to one `status`.
+    pub async fn list(
+        status: Option<&str>,
+        page: u64,
+        page_size: u64,
+        db: &Db,
+    ) -> orm::Result<orm::Page<Self>> {
+        Self::filter(status.map(|status| Self::status.eq(status)))
+            .order_by(Self::id.asc())
+            .paginate(page, page_size, db)
+            .await
+    }
 
-// implement your custom finders, selectors oriented logic here
-impl Entity {}
+    pub async fn create_from(params: CreatePost, db: &Db) -> ModelResult<Self> {
+        Ok(Self::new()
+            .title(params.title)
+            .content(params.content)
+            .status(params.status.as_str())
+            .price(params.price)
+            .published_at(None)
+            .create(db)
+            .await?)
+    }
+
+    pub async fn update_from(self, params: UpdatePost, db: &Db) -> ModelResult<Self> {
+        Ok(self
+            .change()
+            .title(params.title)
+            .content(params.content)
+            .status(params.status.as_str())
+            .price(params.price)
+            .update(db)
+            .await?)
+    }
+}

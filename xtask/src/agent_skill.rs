@@ -43,17 +43,33 @@ const SKILL_DIR: &str = "skills/loco";
 /// The crates an agent needs in order to write a Loco app, and where each
 /// one's index is written.
 ///
-/// A Loco app is Loco *plus Sea-ORM* — the ORM is not an implementation detail
-/// the framework hides, it is API the author writes directly. Indexing only
-/// `loco_rs` left the larger half undocumented, and eval submissions failed on
-/// Sea-ORM query builders (`Expr::like`) that no amount of Loco documentation
-/// could have prevented. Axum is deliberately absent: models already know it
-/// well, and every file added here is context spent.
+/// A Loco app is Loco *plus its ORM* — loco-orm is not an implementation
+/// detail the framework hides, it is API the author writes directly (as
+/// `loco_rs::orm`). Indexing only `loco_rs` left the larger half undocumented,
+/// and eval submissions failed on query builders that no amount of Loco
+/// documentation could have prevented. Axum is deliberately absent: models
+/// already know it well, and every file added here is context spent.
 ///
-/// `(package, crate file stem, output path, workspace member)`
-const CRATES: &[(&str, &str, &str, bool)] = &[
-    ("loco-rs", "loco_rs", "skills/loco/api-index.md", true),
-    ("sea-orm", "sea_orm", "skills/loco/sea-orm-index.md", false),
+/// `(package, crate file stem, output path, all features, path apps use)`
+///
+/// loco-orm is indexed with its default features: `--all-features` would add
+/// the `guide` feature's bookstore models, which are documentation fixtures,
+/// not API.
+const CRATES: &[(&str, &str, &str, bool, &str)] = &[
+    (
+        "loco-rs",
+        "loco_rs",
+        "skills/loco/api-index.md",
+        true,
+        "loco_rs",
+    ),
+    (
+        "loco-orm",
+        "loco_orm",
+        "skills/loco/orm-index.md",
+        false,
+        "loco_rs::orm",
+    ),
 ];
 
 /// Where `loco new` picks the skill up from, relative to the project root.
@@ -76,10 +92,10 @@ const SKIP_PREFIXES: &[&str] = &["tests", "testing::prelude::__"];
 /// rustdoc fails, or — in `check` mode — if either the index or the shipped
 /// copy is stale.
 pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
-    for (package, stem, out, workspace) in CRATES {
-        let json = rustdoc_json(project_dir, package, stem, *workspace)?;
+    for (package, stem, out, all_features, root) in CRATES {
+        let json = rustdoc_json(project_dir, package, stem, *all_features)?;
         let doc: Value = serde_json::from_str(&json)?;
-        let rendered = render(&doc, package)?;
+        let rendered = render(&doc, package, root)?;
 
         let target = project_dir.join(out);
         if check {
@@ -228,7 +244,7 @@ fn rustdoc_json(
     project_dir: &Path,
     package: &str,
     stem: &str,
-    workspace: bool,
+    all_features: bool,
 ) -> eyre::Result<String> {
     let version = duct::cmd!("rustc", "+nightly", "--version")
         .read()
@@ -243,8 +259,7 @@ fn rustdoc_json(
         "-p".into(),
         package.to_string(),
     ];
-    // Cargo refuses `--all-features` for a package outside the workspace.
-    if workspace {
+    if all_features {
         args.push("--all-features".into());
     }
     args.extend(
@@ -371,7 +386,7 @@ fn public_module(module: &str, public: &std::collections::HashSet<String>) -> St
 }
 
 /// Render the whole index, grouped by module.
-fn render(doc: &Value, package: &str) -> eyre::Result<String> {
+fn render(doc: &Value, package: &str, root: &str) -> eyre::Result<String> {
     let paths = doc
         .get("paths")
         .and_then(Value::as_object)
@@ -389,7 +404,7 @@ fn render(doc: &Value, package: &str) -> eyre::Result<String> {
     items.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
     items.dedup_by(|a, b| a.sort_key() == b.sort_key() && a.signature == b.signature);
 
-    Ok(emit(&items, &preludes(paths, index), package))
+    Ok(emit(&items, &preludes(paths, index), package, root))
 }
 
 /// Structs, enums, traits, free functions and type aliases — everything that
@@ -430,11 +445,9 @@ fn top_level_items(
     items
 }
 
-/// Trait methods. Sea-ORM's entire query surface is traits — `ColumnTrait`,
-/// `QueryFilter`, `QueryOrder`, `PaginatorTrait` — so a trait rendered as a
-/// bare name teaches nothing. Both eval arms invented `Expr::like` with
-/// `ColumnTrait::contains` sitting undocumented one line away. This applies
-/// to Loco too: `BackgroundWorker` listed no `perform_later`.
+/// Trait methods. A trait rendered as a bare name teaches nothing: eval runs
+/// invented query builders with the real trait method sitting undocumented
+/// one line away, and `BackgroundWorker` listed no `perform_later`.
 fn trait_methods(
     paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,
@@ -590,12 +603,18 @@ fn preludes(
 }
 
 /// Format the collected items as grouped markdown.
-fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str) -> String {
+fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str, root: &str) -> String {
+    let title = if root.replace("::", "_") == package.replace('-', "_") {
+        format!("`{package}`")
+    } else {
+        format!("`{package}` (as `{root}`)")
+    };
     let mut out = format!(
-        "# `{package}` public API index\n\n\
-         GENERATED by `cargo xtask api-index` from rustdoc JSON. Do not edit by hand.\n\n\
-         Every public symbol in `{package}`, grouped by module. If a symbol is not\n\
-         here, it does not exist — do not import it. Inherent methods and trait\n\
+        "# {title} public API index\n\n\
+         GENERATED by `cargo xtask agent-skill` from rustdoc JSON. Do not edit by hand.\n\n\
+         Every public symbol in `{package}`, grouped by module; module headings are\n\
+         relative to `{root}`. If a symbol is not here, it does not exist — do not\n\
+         import it. Inherent methods and trait\n\
          methods are listed under their type; trait *implementations* are omitted,\n\
          since they restate the trait's own API.\n"
     );
@@ -603,8 +622,8 @@ fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str) -> St
     for (path, members) in preludes {
         let _ = write!(
             out,
-            "\n## `loco_rs::{path}`\n\n\
-             `use loco_rs::{path}::*;` brings these into scope. They are already \
+            "\n## `{root}::{path}`\n\n\
+             `use {root}::{path}::*;` brings these into scope. They are already \
              available — importing them again is redundant.\n\n{}\n",
             members
                 .iter()
@@ -618,7 +637,7 @@ fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str) -> St
     let mut current_owner: Option<&str> = None;
     for item in items {
         let module = if item.module.is_empty() {
-            "loco_rs"
+            root
         } else {
             &item.module
         };

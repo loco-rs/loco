@@ -95,10 +95,10 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 
 Source: `loco-new/src/settings.rs:58-89`.
 
-- DB enabled → `default-features = false` with loco-rs's default features spelled out, minus the driver the app does not use: a SQLite app leaves out `db-postgres`, a Postgres app `db-sqlite`. The template lists only the matching sea-orm driver.
+- DB enabled → `default-features = false` with loco-rs's default features spelled out, minus the driver the app does not use: a SQLite app leaves out `db-postgres`. A Postgres app currently keeps `db-sqlite` too, because loco-orm does not yet build Postgres-only (`POSTGRES_NEEDS_SQLITE_DRIVER`, `loco-new/src/settings.rs:265`). The generated `Cargo.toml` has no ORM dependency of its own: loco-orm comes through `loco-rs`.
 - DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, feature names = `["cli", "generators", "compression"]`; if background is `queue-redis`, `"worker_redis"` is appended; if background is `queue-postgres`, `"worker"` and `"db-postgres"` are appended; if background is `queue-sqlite`, `"worker"` and `"db-sqlite"` are appended.
 - `auth` and `mailer` scaffolding are enabled iff DB is enabled.
-- The DB choice is **expensive to reverse**: `--db none` removes the `migration` crate, the `models` module, `AppContext::db`, and the two `with-db`-only `Hooks` methods, and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
+- The DB choice is **expensive to reverse**: `--db none` removes `src/migrations/`, the `models` module, `AppContext::db`, and the `with-db`-only `Hooks` methods (`migrations`, `truncate`, `seed`, `dump`), and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
 - Serverside assets → generated `Initializers { view_engine: true }`.
 - `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `1.1`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
 - Generated app's own edition is pinned in `loco-new/base_template/Cargo.toml.t` independent of the `loco-rs` framework edition.
@@ -129,18 +129,18 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 ### 2.2 `db` subcommands
 
-`enum DbCommands`, `src/cli.rs:483-523` — only present when `with-db` is enabled.
+`enum DbCommands`, `src/cli.rs:524-566` — only present when `with-db` is enabled. Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.
 
 | Command | Flags | Purpose |
 |---|---|---|
 | `create` | — | Create the schema/database |
 | `migrate` | — | Apply all pending up-migrations |
 | `down` | `[steps]` (default `1`) | Roll back the given number of migrations |
+| `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
 | `reset` | — | Drop all tables, then reapply every migration |
 | `status` | — | Show migration status |
-| `entities` | — (`#[cfg(debug_assertions)]`) | Generate entity `.rs` files from the current DB schema |
 | `truncate` | — | Truncate table data without dropping tables |
-| `seed` | `-r/--reset`, `-d/--dump`, `--dump-tables <csv>`, `--from <DIR>` (default `src/fixtures`) | Seed the DB from files, or dump tables to files (`cli.rs:505-520`) |
+| `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `src/fixtures`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` (`cli.rs:550-562`) |
 | `schema` | — | Dump the database schema |
 
 ### 2.3 `jobs` subcommands

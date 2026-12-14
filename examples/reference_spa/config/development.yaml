@@ -99,3 +99,7 @@ auth:
     secret: YVxGkaDN2k6m0fOPMKd3
     # Token expiration time in seconds
     expiration: 604800 # 7 days
+
+# The app's own settings, read as `AppSettings` (src/settings.rs).
+settings:
+  support_email: support@example.com

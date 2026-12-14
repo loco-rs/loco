@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use chrono::DateTime;
-use cruet::string::pluralize;
+use cruet::string::{pluralize, singularize};
 use heck::{ToKebabCase, ToLowerCamelCase, ToSnakeCase, ToTitleCase, ToUpperCamelCase};
 use regex::Regex;
 use serde::{Deserialize, Deserializer};
@@ -262,6 +262,9 @@ fn template_engine() -> Tera {
     tera.register_filter("plural", |s: &str, _: Kwargs, _: &State<'_>| {
         pluralize::to_plural(s)
     });
+    tera.register_filter("singular", |s: &str, _: Kwargs, _: &State<'_>| {
+        singularize::to_singular(s)
+    });
     tera.register_filter("date", date);
     tera
 }
@@ -350,6 +353,17 @@ impl RRgen {
         Ok(GenResult::Generated {
             message: frontmatter.message.clone(),
         })
+    }
+
+    /// Whether `rel_path` (relative to the generation root) exists. Generators
+    /// use it to inject into a file only when it is there, since an injection
+    /// into a missing file is an error.
+    #[must_use]
+    pub fn exists(&self, rel_path: &str) -> bool {
+        self.working_dir
+            .as_ref()
+            .map_or_else(|| PathBuf::from(rel_path), |dir| dir.join(rel_path))
+            .exists()
     }
 
     fn plan_injections(&self, injections: Option<&[Injection]>) -> Result<Vec<(PathBuf, String)>> {

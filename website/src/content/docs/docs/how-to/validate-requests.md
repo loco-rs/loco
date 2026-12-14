@@ -51,15 +51,15 @@ The inner extractor decides where the data comes from:
 
 ## 3. Rules that need the database
 
-A `validator` attribute is synchronous and cannot see the database. For "this slug is taken" or "that category exists", implement `ValidateWith` and extract with `ValidWith`:
+A `validator` attribute is synchronous and cannot see the database. For "this slug is taken" or "that category exists", implement `ValidateWith` and extract with `ValidWith`. Each rule takes the same condition you would pass to `Model::filter`:
 
 ```rust
 use loco_rs::prelude::*;
 
 impl ValidateWith for CreatePost {
     async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
-        rules.unique("slug", posts::Column::Slug, self.slug.as_str()).await?;
-        rules.exists("category_id", categories::Column::Id, self.category_id).await?;
+        rules.unique("slug", Post::slug.eq(self.slug.clone())).await?;
+        rules.exists("category_id", Category::id.eq(Id::new(self.category_id))).await?;
         Ok(())
     }
 }
@@ -78,7 +78,7 @@ The `validator` rules run first, and the database rules only when those pass. Fo
 ```rust
 let mut rules = Rules::new(&ctx.db);
 rules
-    .unique_except("slug", posts::Column::Slug, params.slug.as_str(), posts::Column::Id, id)
+    .unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(Id::new(id)))
     .await?;
 rules.finish()?;
 ```

@@ -42,7 +42,7 @@ impl Task for CleanupSessions {
         // Optional CLI arguments: `cargo loco task cleanup_sessions days:30`
         let days: i64 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
 
-        let removed = sessions::Model::purge_older_than(&ctx.db, days).await?;
+        let removed = Session::purge_older_than(days, &ctx.db).await?;
         tracing::info!(removed, days, "cleaned up sessions");
         Ok(())
     }

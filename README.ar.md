@@ -45,7 +45,6 @@
 
 ```sh
 cargo install loco
-cargo install sea-orm-cli # Only when DB is needed
 ```
 
 الآن يمكنك إنشاء تطبيقك الجديد (اختر "`SaaS` app"):

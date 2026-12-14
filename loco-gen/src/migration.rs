@@ -29,7 +29,7 @@ pub fn generate(
         infer::MigrationType::CreateTable { table } => {
             let (columns, references) = get_columns_and_references(fields)?;
             let vars = json!({"name": table, "ts": ts, "with_tz": with_tz,"pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references});
-            render_template(rrgen, Path::new("model/model.t"), &vars)
+            render_template(rrgen, Path::new("model/migration.t"), &vars)
         }
         infer::MigrationType::AddColumns { table } => {
             let (columns, references) = get_columns_and_references(fields)?;
@@ -54,12 +54,9 @@ pub fn generate(
             let table = format!("{table_a}_{table_b}");
             let (columns, extra_references) = get_columns_and_references(fields)?;
 
-            let references = [(table_a, String::new()), (table_b, String::new())]
-                .into_iter()
-                .chain(extra_references)
-                .collect::<Vec<_>>();
-
-            let vars = json!({"name": name, "table": table, "ts": ts, "pkg_name": pkg_name, "columns": columns, "references": references});
+            // The join table's own keys (`<a>_id`, `<b>_id`) come from
+            // `create_join_table`; only extra references are written out.
+            let vars = json!({"name": name, "table": table, "table_a": table_a, "table_b": table_b, "ts": ts, "with_tz": with_tz, "pkg_name": pkg_name, "columns": columns, "references": extra_references});
             render_template(rrgen, Path::new("migration/join_table.t"), &vars)
         }
         infer::MigrationType::Empty => {

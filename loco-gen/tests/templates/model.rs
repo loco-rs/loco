@@ -20,8 +20,9 @@ fn can_generate() {
     configure_insta!();
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
 
@@ -44,12 +45,13 @@ fn can_generate() {
 
     assert_eq!(
         collect_messages(&gen_result),
-        r"* Migration for `movies` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
-* A test for model `Movies` was added. Run with `cargo test`.
+        r"* Migration for `movies` added! Apply it with `$ cargo loco db migrate`.
+* Model `Movie` added in `src/models/movies.rs`.
+* A test for model `Movie` was added. Run with `cargo test`.
 "
     );
 
-    let migration_path = tree_fs.root.join("migration/src");
+    let migration_path = tree_fs.root.join("src/migrations");
     let migration_file = guess_file_by_time(&migration_path, "m{TIME}_movies.rs", 3)
         .expect("Failed to find the generated migration file");
 
@@ -62,10 +64,19 @@ fn can_generate() {
         filters => vec![(r"\d{8}_\d{6}", "[TIME]")]
     }, {
         assert_snapshot!(
-            "inject[migration_lib]",
-            fs::read_to_string(migration_path.join("lib.rs")).expect("Failed to read lib.rs")
+            "inject[migrations_mod]",
+            fs::read_to_string(migration_path.join("mod.rs")).expect("Failed to read mod.rs")
         );
     });
+
+    assert_snapshot!(
+        "generate[model_file]",
+        fs::read_to_string(tree_fs.root.join("src/models/movies.rs")).expect("model file")
+    );
+    assert_snapshot!(
+        "inject[models_mod]",
+        fs::read_to_string(tree_fs.root.join("src/models/mod.rs")).expect("models mod")
+    );
 
     let tests_path = tree_fs.root.join("tests/models");
     assert_snapshot!(
@@ -87,8 +98,9 @@ fn generate_without_fields_still_emits_primary_key() {
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
 
@@ -109,13 +121,13 @@ fn generate_without_fields_still_emits_primary_key() {
     )
     .expect("Generation failed");
 
-    let migration_path = tree_fs.root.join("migration/src");
+    let migration_path = tree_fs.root.join("src/migrations");
     let migration_file = guess_file_by_time(&migration_path, "m{TIME}_posts.rs", 3)
         .expect("Failed to find the generated migration file");
     let migration = fs::read_to_string(&migration_file).expect("read migration");
 
     assert!(
-        migration.contains("(\"id\", ColType::PkAuto)"),
+        migration.contains("t.id();"),
         "a field-less model must still emit its id primary key, got:\n{migration}"
     );
 }
@@ -127,6 +139,7 @@ fn fail_when_migration_lib_not_exists() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
 
@@ -149,7 +162,7 @@ fn fail_when_migration_lib_not_exists() {
 
     assert_eq!(
         err.to_string(),
-        "cannot inject into `migration/src/lib.rs`: file does not exist"
+        "cannot inject into `src/migrations/mod.rs`: file does not exist"
     );
 }
 
@@ -159,7 +172,8 @@ fn fail_when_test_models_mod_not_exists() {
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
 
@@ -190,7 +204,7 @@ fn fail_when_test_models_mod_not_exists() {
 ///
 /// This is the failure a user hit for real. Through rrgen 0.5, a `before:`
 /// injection that could not find its anchor line rewrote the file unchanged and
-/// still printed `injected: migration/src/lib.rs`. The migration file was
+/// still printed `injected: src/migrations/mod.rs`. The migration file was
 /// created and compiled, was never registered, therefore never ran, so the
 /// table was never created and `db entities` correctly wrote nothing. Every
 /// step reported success; the first insert 500s at runtime.
@@ -205,11 +219,9 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
     unsafe { std::env::set_var("SKIP_MIGRATION", "") };
 
     // The same migrator, with the `inject-above` comment removed — exactly what
-    // a hand-written or hand-edited `migration/src/lib.rs` looks like.
-    let migrator_without_anchor = MIGRATION_SRC_LIB.replace(
-        "            // inject-above (do not remove this comment)\n",
-        "",
-    );
+    // a hand-written or hand-edited `src/migrations/mod.rs` looks like.
+    let migrator_without_anchor =
+        MIGRATION_SRC_LIB.replace("    // inject-above (do not remove this comment)\n", "");
     assert!(
         !migrator_without_anchor.contains("inject-above"),
         "fixture must have no anchor"
@@ -217,8 +229,9 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", &migrator_without_anchor)
+        .add("src/migrations/mod.rs", &migrator_without_anchor)
         .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
 
@@ -238,7 +251,7 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
 
     let message = err.to_string();
     assert!(
-        message.contains("migration/src/lib.rs"),
+        message.contains("src/migrations/mod.rs"),
         "the error must name the file it could not edit, got: {message}"
     );
     assert!(
@@ -246,25 +259,25 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
         "the error must name the anchor to restore, got: {message}"
     );
     assert!(
-        message.contains("_movies::Migration"),
+        message.contains("_movies,"),
         "the error must show the registration that was dropped, got: {message}"
     );
 
     // Nothing may be left behind. A migration file written by the failed run
     // would make the retry hit `skip_glob` and return before ever reaching the
     // injection — the one state that could never repair itself.
-    let migrations = std::fs::read_dir(tree_fs.root.join("migration/src"))
+    let migrations = std::fs::read_dir(tree_fs.root.join("src/migrations"))
         .unwrap()
         .filter_map(Result::ok)
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name != "lib.rs")
+        .filter(|name| name != "mod.rs")
         .collect::<Vec<_>>();
     assert!(
         migrations.is_empty(),
         "the failed generation left migrations behind: {migrations:?}"
     );
     assert_eq!(
-        std::fs::read_to_string(tree_fs.root.join("migration/src/lib.rs")).unwrap(),
+        std::fs::read_to_string(tree_fs.root.join("src/migrations/mod.rs")).unwrap(),
         migrator_without_anchor,
         "the failed generation rewrote the migrator"
     );
@@ -280,10 +293,11 @@ fn generating_a_model_fails_when_an_earlier_migration_is_unregistered() {
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         // Present on disk, absent from the migrator.
-        .add("migration/src/m20240101_000000_orphans.rs", "// orphan")
+        .add("src/migrations/m20240101_000000_orphans.rs", "// orphan")
         .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
         .create()
         .unwrap();
 
@@ -304,5 +318,58 @@ fn generating_a_model_fails_when_an_earlier_migration_is_unregistered() {
     assert!(
         err.to_string().contains("m20240101_000000_orphans"),
         "got: {err}"
+    );
+}
+
+/// A reference becomes an `Id<Target>` field plus `#[belongs_to]`, a
+/// `foreign_key(true)` column in the migration, and a `#[has_many]` on the
+/// target model when that model already exists in the app.
+#[test]
+fn references_and_enums_generate_associations() {
+    configure_insta!();
+    let users = "use loco_rs::prelude::*;\n\n#[model(crate = loco_rs::orm)]\n#[derive(serde::Deserialize)]\npub struct User {\n    pub id: Id<User>,\n    pub email: String,\n}\n";
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/models/mod.rs", "pub mod users;\n")
+        .add("src/models/users.rs", users)
+        .add_empty("tests/models/mod.rs")
+        .create()
+        .unwrap();
+
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![
+                ("title".to_string(), "string^".to_string()),
+                ("body".to_string(), "text!".to_string()),
+                ("status".to_string(), "enum:draft,published".to_string()),
+                ("user".to_string(), "references".to_string()),
+                ("editor".to_string(), "references:editor_id".to_string()),
+            ],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+
+    assert_snapshot!(
+        "associations[model_file]",
+        fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap()
+    );
+    assert_snapshot!(
+        "associations[users_file]",
+        fs::read_to_string(tree_fs.root.join("src/models/users.rs")).unwrap()
+    );
+    let migration_file =
+        guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
+            .expect("migration file");
+    assert_snapshot!(
+        "associations[migration_file]",
+        fs::read_to_string(migration_file).unwrap()
     );
 }

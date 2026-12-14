@@ -1,8 +1,6 @@
 //! This module contains the core components and traits for building a web
 //! server application.
 #[cfg(feature = "with-db")]
-use sea_orm::DatabaseConnection;
-#[cfg(loco_any_db)]
 use std::path::Path;
 
 use std::{
@@ -263,12 +261,9 @@ impl<T: 'static + Send + Sync> std::ops::Deref for RefGuard<'_, T> {
 pub struct AppContext {
     /// The environment in which the application is running.
     pub environment: Environment,
-    #[cfg(feature = "with-db")]
-    /// A database connection used by the application.
-    pub db: DatabaseConnection,
     /// The database handle (loco-orm): a cloneable pool, also available to
     /// handlers as `State<Db>`.
-    #[cfg(loco_orm_db)]
+    #[cfg(feature = "with-db")]
     pub db: loco_orm::Db,
     /// Queue provider
     pub queue_provider: Option<Arc<bgworker::Queue>>,
@@ -306,8 +301,6 @@ pub struct AppContext {
 pub struct AppContextBuilder {
     environment: Environment,
     #[cfg(feature = "with-db")]
-    db: DatabaseConnection,
-    #[cfg(loco_orm_db)]
     db: loco_orm::Db,
     config: Config,
     queue_provider: Option<Arc<bgworker::Queue>>,
@@ -321,30 +314,8 @@ pub struct AppContextBuilder {
 }
 
 impl AppContext {
-    /// Start building an [`AppContext`]. (with-db)
+    /// Start building an [`AppContext`] around a database handle.
     #[cfg(feature = "with-db")]
-    pub fn builder(
-        environment: Environment,
-        db: DatabaseConnection,
-        config: Config,
-    ) -> AppContextBuilder {
-        AppContextBuilder {
-            environment,
-            db,
-            config,
-            queue_provider: None,
-            #[cfg(feature = "mailer")]
-            mailer: None,
-            storage: None,
-            cache: None,
-            shared_store: None,
-            clock: None,
-            routes: None,
-        }
-    }
-
-    /// Start building an [`AppContext`]. (loco-orm)
-    #[cfg(loco_orm_db)]
     pub fn builder(
         environment: Environment,
         db: loco_orm::Db,
@@ -366,7 +337,7 @@ impl AppContext {
     }
 
     /// Start building an [`AppContext`]. (no-db)
-    #[cfg(not(loco_any_db))]
+    #[cfg(not(feature = "with-db"))]
     pub fn builder(environment: Environment, config: Config) -> AppContextBuilder {
         AppContextBuilder {
             environment,
@@ -405,7 +376,7 @@ impl AppContext {
     pub fn into_builder(self) -> AppContextBuilder {
         AppContextBuilder {
             environment: self.environment,
-            #[cfg(loco_any_db)]
+            #[cfg(feature = "with-db")]
             db: self.db,
             config: self.config,
             queue_provider: self.queue_provider,
@@ -577,7 +548,7 @@ impl AppContextBuilder {
     pub fn build(self) -> AppContext {
         AppContext {
             environment: self.environment,
-            #[cfg(loco_any_db)]
+            #[cfg(feature = "with-db")]
             db: self.db,
             queue_provider: self.queue_provider,
             config: self.config,
@@ -610,7 +581,7 @@ impl AppContextBuilder {
     label = "the app type passed here must implement `Hooks`",
     note = "`Hooks` is implemented once for your app struct in `src/app.rs` (`loco new` writes it); pass that type, e.g. `create_app::<App>`"
 )]
-pub trait Hooks: Send {
+pub trait Hooks: Send + 'static {
     /// Defines the composite app version
     #[must_use]
     fn app_version() -> String {
@@ -629,30 +600,18 @@ pub trait Hooks: Send {
     /// Initializes and boots the application based on the specified mode and
     /// environment.
     ///
-    /// The boot initialization process may vary depending on whether a DB
-    /// migrator is used or not.
-    ///
-    /// # Examples
-    ///
-    /// With DB:
-    /// ```rust,ignore
-    /// async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-    ///     create_app::<Self, Migrator>(mode, environment, config).await
-    /// }
-    /// ````
-    ///
-    /// Without DB:
-    /// ```rust,ignore
-    /// async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-    ///     create_app::<Self>(mode, environment, config).await
-    /// }
-    /// ````
-    ///
+    /// The default is [`create_app`](crate::boot::create_app), which builds the
+    /// context, converges the database (migrate, truncate, seed as configured)
+    /// and the queue, then runs the app. Override it only to boot differently.
     ///
     /// # Errors
     /// Could not boot the application
-    async fn boot(mode: StartMode, environment: &Environment, config: Config)
-        -> Result<BootResult>;
+    async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>
+    where
+        Self: Sized,
+    {
+        crate::boot::create_app::<Self>(mode, environment, config).await
+    }
 
     /// Start serving the Axum web application on the specified address and
     /// port.
@@ -746,55 +705,62 @@ pub trait Hooks: Send {
     }
 
     /// Connects custom workers to the application using the provided
-    /// [`Queue`] and [`AppContext`].
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()>;
+    /// [`Queue`] and [`AppContext`]. Defaults to registering no workers.
+    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
+        Ok(())
+    }
 
-    /// Registers custom tasks with the provided [`Tasks`] object.
-    fn register_tasks(tasks: &mut Tasks);
+    /// Registers custom tasks with the provided [`Tasks`] object. Defaults to
+    /// registering no tasks.
+    fn register_tasks(_tasks: &mut Tasks) {}
 
     /// The app's migrations, in order: `crate::migrations::all()` (built with
     /// `loco_orm::migrations!`). Required, so a missing list is a compile error.
-    #[cfg(loco_orm_db)]
+    #[cfg(feature = "with-db")]
     fn migrations() -> loco_orm::migrate::Migrations;
 
-    /// Truncates the database as required. Users should implement this
-    /// function. The truncate controlled from the [`crate::config::Database`]
-    /// by changing `dangerously_truncate` to true (default false).
-    /// Truncate can be useful when you want to truncate the database before any
-    /// test.
-    #[cfg(loco_any_db)]
-    async fn truncate(_ctx: &AppContext) -> Result<()>;
-
-    /// Seeds the database with initial data.
-    #[cfg(loco_any_db)]
-    async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>;
-
-    /// Dumps database tables to YAML fixtures under `base`, the counterpart to
-    /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
+    /// Empties the database. Runs when `database.dangerously_truncate` is set
+    /// (typically in `config/test.yaml`) and from the test helpers, so every
+    /// test starts from empty tables.
     ///
-    /// The default implementation dumps every table via schema introspection
-    /// ([`crate::db::dump_tables`]). Override it to dump specific entities with
-    /// the typed, streaming [`crate::db::dump`] for full type fidelity and
-    /// bounded memory:
+    /// The default empties every table except `schema_migrations` (Rails'
+    /// `truncate_all`). Override it to keep some tables, or to empty them in a
+    /// particular way.
+    #[cfg(feature = "with-db")]
+    async fn truncate(ctx: &AppContext) -> Result<()> {
+        loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
+        Ok(())
+    }
+
+    /// Seeds the database with initial data from the fixtures under `path`
+    /// (`cargo loco db seed`, and `database.seed` at boot).
     ///
-    /// ```ignore
-    /// async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
-    ///     db::dump::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").to_string_lossy()).await?;
+    /// The default seeds nothing. Override it to load fixtures model by model,
+    /// with [`crate::db::seed`]:
+    ///
+    /// ```rust,ignore
+    /// async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+    ///     db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
     ///     Ok(())
     /// }
     /// ```
     #[cfg(feature = "with-db")]
-    async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
-        crate::db::dump_tables(&ctx.db, base, None).await
+    async fn seed(_ctx: &AppContext, path: &Path) -> Result<()> {
+        tracing::info!(
+            path = %path.display(),
+            "Hooks::seed is not overridden; nothing to seed"
+        );
+        Ok(())
     }
 
     /// Dumps database tables to YAML fixtures under `base`, the counterpart to
-    /// [`Hooks::seed`] used by `cargo loco db seed --dump`. Not available by
-    /// default under loco-orm.
-    #[cfg(loco_orm_db)]
+    /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
+    ///
+    /// There is no default: override it to write the models you want dumped.
+    #[cfg(feature = "with-db")]
     async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()> {
         Err(crate::Error::string(
-            "`db seed --dump` needs G4; override Hooks::dump",
+            "`db seed --dump` is not implemented for this app: override Hooks::dump",
         ))
     }
 

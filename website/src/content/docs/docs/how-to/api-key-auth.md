@@ -13,31 +13,31 @@ Loco provides `auth::ApiToken<T>`, an axum extractor that reads a key from the `
 
 - The `with-db` feature (on by default) — `ApiToken<T>` is compiled only under `#[cfg(feature = "with-db")]`.
 - Your user model implements `loco_rs::model::Authenticable`, in particular `find_by_api_key`. See [the `Authenticable` contract](/docs/how-to/jwt-auth#the-authenticable-contract) for the trait shape and an example implementation.
-- A column on your user model to store the key (e.g. `api_key`), and a way to populate it — `loco_rs::hash::random_string` is a convenient generator; see [Hash and verify passwords](/docs/how-to/hash-passwords#generate-random-tokens).
+- A column on your user model to store the key (e.g. `api_key`), and a way to populate it. The starter's `User` already has one, filled on insert by `#[column(generate = new_api_key)]`; for your own model, `loco_rs::hash::random_string` is a convenient generator — see [Hash and verify passwords](/docs/how-to/hash-passwords#generate-random-tokens).
 
 Unlike JWT auth, `ApiToken<T>` needs **no `auth.jwt` configuration at all** — it doesn't call into `auth.jwt.secret`/`expiration`/`location`. It only needs a database and an `Authenticable` implementation.
 
 ## 1. Implement `find_by_api_key`
 
+In `src/models/users.rs` (the SaaS starter already ships this impl):
+
 ```rust
 use async_trait::async_trait;
-use loco_rs::model::{Authenticable, ModelError, ModelResult};
-use sea_orm::{DatabaseConnection, EntityTrait, ColumnTrait, QueryFilter};
+use loco_rs::prelude::*;
 
 #[async_trait]
-impl Authenticable for super::_entities::users::Model {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        let user = super::_entities::users::Entity::find()
-            .filter(super::_entities::users::Column::ApiKey.eq(api_key))
-            .one(db)
-            .await?;
-        user.ok_or(ModelError::EntityNotFound)
+impl Authenticable for User {
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+        // `.required()` turns "no row" into NotFound, which `?` maps to ModelError::EntityNotFound
+        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+            .await
+            .required()?)
     }
 
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
         // Required by the trait even if this app only uses ApiToken.
         // See jwt-auth.md if you also support JWTWithUser<T>.
-        unimplemented!()
+        Self::find_by_pid(claims_key, db).await
     }
 }
 ```
@@ -48,11 +48,13 @@ impl Authenticable for super::_entities::users::Model {
 use loco_rs::prelude::*;
 use loco_rs::controller::extractor::auth;
 
+use crate::{models::users::User, views::auth::CurrentResponse};
+
 async fn current_by_api_key(
-    auth: auth::ApiToken<users::Model>,
+    auth: auth::ApiToken<User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
-    format::json(&auth.user)
+    format::json(CurrentResponse::new(&auth.user))
 }
 
 pub fn routes() -> Routes {
@@ -62,7 +64,7 @@ pub fn routes() -> Routes {
 }
 ```
 
-`auth.user` is the fully loaded `T` (your `Authenticable` model) — there's no separate claims struct to unwrap, unlike the JWT extractors.
+`auth.user` is the fully loaded `T` (your `Authenticable` model) — there's no separate claims struct to unwrap, unlike the JWT extractors. Render it through a view or DTO (here the starter's `CurrentResponse`) rather than serializing the model itself.
 
 ## 3. Send the key as a Bearer token
 

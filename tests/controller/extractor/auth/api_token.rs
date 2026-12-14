@@ -21,10 +21,7 @@ struct TestUser {
 
 #[async_trait::async_trait]
 impl Authenticable for TestUser {
-    async fn find_by_claims_key(
-        _db: &sea_orm::DatabaseConnection,
-        pid: &str,
-    ) -> Result<Self, ModelError> {
+    async fn find_by_claims_key(pid: &str, _db: &loco_rs::orm::Db) -> Result<Self, ModelError> {
         // Simple mock: return user if pid matches, otherwise not found
         if pid == "test_pid_123" {
             Ok(Self {
@@ -36,10 +33,7 @@ impl Authenticable for TestUser {
         }
     }
 
-    async fn find_by_api_key(
-        _db: &sea_orm::DatabaseConnection,
-        api_key: &str,
-    ) -> Result<Self, ModelError> {
+    async fn find_by_api_key(api_key: &str, _db: &loco_rs::orm::Db) -> Result<Self, ModelError> {
         // Simple mock: return user if api_key matches, otherwise not found
         if api_key == "test_api_key_123" {
             Ok(Self {

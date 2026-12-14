@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// Database configuration
 ///
-/// Configures the [SeaORM](https://www.sea-ql.org/SeaORM/) connection and pool, as well as Loco's additional DB
+/// Configures the loco-orm connection and pool, as well as Loco's additional DB
 /// management utils such as `auto_migrate`, `truncate` and `recreate`.
 ///
 /// Example (development):

@@ -1,14 +1,15 @@
 ---
 source: src/bgworker/pg.rs
+assertion_line: 1322
 expression: after_complete_job
 ---
 Job {
     id: "<REDACTED>",
     name: "PasswordChangeNotification",
     data: Object {
-        "change_time": String("<REDACTED>"),
         "email": String("user12@example.com"),
         "user_id": Number(134),
+        "change_time": String("<REDACTED>"),
     },
     status: Queued,
     run_at: <REDACTED>,

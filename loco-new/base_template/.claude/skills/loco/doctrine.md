@@ -13,7 +13,7 @@ This file tells you what good Loco code looks like. Read it before writing any.
 
 **Convention over configuration.** File layout, naming, and wiring are fixed.
 `src/models/users.rs`, `src/controllers/auth.rs`, `src/mailers/auth.rs`,
-`migration/src/mYYYYMMDD_HHMMSS_name.rs`. Do not invent a layout. Do not add a
+`src/migrations/mYYYYMMDD_HHMMSS_name.rs`. Do not invent a layout. Do not add a
 `services/` or `repositories/` or `utils/` directory — Rails does not have them
 and neither does Loco. If you feel the need for one, the code belongs on a model.
 
@@ -41,45 +41,41 @@ guessing "what would Rails do" produces code that does not compile, and guessing
 ### 1. No `method_missing` → you write the finders yourself
 
 Rails synthesizes `User.find_by_email(...)` at runtime. Rust has no such thing,
-so Loco's convention is that you **write it explicitly on `impl Model`**. The
+so Loco's convention is that you **write it explicitly on `impl User`**. The
 doctrine is unchanged — a named finder on the model — only the implementation is
 manual.
 
 ```rust
-impl Model {
+impl User {
     /// # Errors
-    /// Returns `ModelError::EntityNotFound` if no such user exists.
-    pub async fn find_by_email(db: &DatabaseConnection, email: &str) -> ModelResult<Self> {
-        users::Entity::find()
-            .filter(model::query::condition().eq(users::Column::Email, email).build())
-            .one(db)
-            .await?
-            .ok_or_else(|| ModelError::EntityNotFound)
+    /// On a database error. A missing user is `Ok(None)`.
+    pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email), db).await
     }
 }
 ```
 
-A raw `Entity::find().filter(...)` inside a controller is the fat-controller
-smell. It means a finder that should exist on the model does not.
+A raw `User::filter(...)` inside a controller is the fat-controller smell. It
+means a finder that should exist on the model does not.
 
-### 2. Ownership → state transitions consume `self` and return the persisted `Model`
+### 2. Ownership → state transitions consume `self` and return the persisted record
 
-Rails mutates in place: `user.update!(verified_at: Time.now)`. Rust's ownership
-model makes in-place mutation of a persisted row awkward, so Loco's convention is
-a **consuming transition on `impl ActiveModel`** that returns the new `Model`:
+Rails mutates in place: `user.update!(verified_at: Time.now)`. A loco-orm record
+is a plain value — assigning a field changes nothing in the database, and there
+is no `save` — so Loco's convention is a **consuming transition on the model**
+that says what changes and returns the updated record:
 
 ```rust
-impl ActiveModel {
-    pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.email_verified_at = ActiveValue::Set(Some(loco_rs::clock::now().into()));
-        Ok(self.update(db).await?)
+impl User {
+    pub async fn verified(self, db: &Db) -> orm::Result<Self> {
+        self.change().email_verified_at(Some(db.now())).update(db).await
     }
 }
 ```
 
-Called as `user.into_active_model().verified(&ctx.db).await?`. Same doctrine as
-Rails — a named domain operation on the model, not a field poke in a controller.
-Ownership just made it a consuming method instead of a mutating one.
+Called as `user.verified(&ctx.db).await?`. Same doctrine as Rails — a named
+domain operation on the model, not a field poke in a controller. Ownership just
+made it a consuming method instead of a mutating one.
 
 ### 3. No autoloading → the generators are not optional
 
@@ -89,9 +85,9 @@ mechanical, easy to get subtly wrong, and there is a generator for every piece
 of it. **This makes `cargo loco generate` more important in Loco than `rails g`
 is in Rails, not less.** Generate first, then edit the generated file.
 
-Never hand-edit `src/models/_entities/` — it is regenerated from the database
-schema and your edits will be destroyed. Your code goes in `src/models/<name>.rs`,
-which re-exports from `_entities`.
+There is no generated layer to keep in sync: the `#[model]` struct in
+`src/models/<name>.rs` *is* the model, and its fields must match the columns the
+migrations create. Change the schema with a migration, then change the struct.
 
 ### 4. No inheritance → `ApplicationController` becomes middleware + extractors
 
@@ -132,8 +128,8 @@ Rails uses `include Concern`. Loco uses traits, and the important ones are:
 
 | Trait | Rails ancestor | Purpose |
 |---|---|---|
-| `Validatable` | `validates :email, ...` | declarative validation on `ActiveModel` |
-| `ActiveModelBehavior` | `before_save` callbacks | lifecycle hooks; call `self.validate()?` here |
+| `#[validate(..)]` on a field | `validates :email, ...` | declarative validation, run by every `create`/`update` |
+| `Callbacks` (opt in with `#[model(callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
 | `Authenticable` | Devise's user contract | lets the auth middleware find your user |
 | `Hooks` | `config/application.rb` | app-level wiring: routes, workers, tasks, seeds |
 
@@ -200,8 +196,8 @@ mode in agent-written Loco code.
 | store a file | `ctx.storage` | `std::fs`, an S3 SDK |
 | cache a value | `ctx.cache` | a `HashMap` in a `OnceLock` |
 | a unique public id | the generated `pid` (`Uuid`) | your own id scheme |
-| paginate | `model::query::PaginationQuery` | manual `LIMIT`/`OFFSET` arithmetic |
-| validate | `Validatable` | `if` checks in a handler |
+| paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size, db)` | manual `LIMIT`/`OFFSET` arithmetic |
+| validate | `#[validate(..)]` on the model | `if` checks in a handler |
 | read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
 | the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
 
@@ -210,8 +206,9 @@ adds no dependency and is still a P1 violation.
 
 ### P2 — Fat model, slim controller
 
-Finders and creation on `impl Model`. State transitions on `impl ActiveModel`,
-consuming `self`, returning the persisted `Model`. The handler orchestrates:
+Finders, creation and state transitions on the model's `impl` (`impl User`).
+Transitions consume `self` and return the updated record. The handler
+orchestrates:
 
 ```rust
 #[debug_handler]
@@ -219,22 +216,23 @@ async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    let user = users::Model::create_with_password(&ctx.db, &params).await?;
+    let user = User::create_with_password(&params, &ctx.db).await?;
     AuthMailer::send_welcome(&ctx, &user).await?;
-    OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id }).await?;
-    let user = user.into_active_model().set_onboarding_started(&ctx.db).await?;
+    OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id.into_inner() }).await?;
+    let user = user.set_onboarding_started(&ctx.db).await?;
     format::json(UserResponse::from(&user))
 }
 ```
 
-If `src/models/<name>.rs` is nothing but `impl ActiveModelBehavior for ActiveModel {}`
-while the controller is 80 lines, the design is inverted.
+If `src/models/<name>.rs` is nothing but the `#[model]` struct while the
+controller is 80 lines, the design is inverted.
 
 ### P3 — Validation and invariants live on the model
 
-`Validatable` for field rules. `ActiveModelBehavior::before_save` to enforce them
-(`self.validate()?`) and to fill derived fields (`pid`, `api_key`). Do not
-duplicate a rule inline in a handler that the model already enforces.
+`#[validate(..)]` on the field for rules (`email`, `length(min = 2)`,
+`unique`); every `create` and `update` runs them. `#[column(generate = ..)]` for
+derived fields (`pid`, `api_key`), and `Callbacks` for anything that needs code.
+Do not duplicate a rule inline in a handler that the model already enforces.
 
 The shape of a request is checked at the edge instead: `Valid<Json<T>>` runs the
 params struct's `validator` rules before the handler body, and `ValidWith` adds
@@ -246,10 +244,11 @@ rules that need the database (`recipes/endpoint.md`, "Validating input").
 
 ### P5 — Respect the framework's contracts
 
-- A multi-statement invariant needs a transaction: `db.begin()` … `txn.commit()`.
+- A multi-statement invariant needs a transaction: `db.transaction(async |tx| { .. }).await`.
   A check-then-insert without one is a race, not a validation.
-- Never serialize an entity straight to the client. `format::json(user)` on a
-  `users::Model` leaks the password hash and API key. Render a DTO from
+- Never serialize a model straight to the client. `#[model]` does not derive
+  `Serialize`, and adding it so `format::json(user)` compiles leaks the
+  password hash and API key. Render a DTO from
   `src/dtos/` or `src/views/`.
 - Use `loco_rs::prelude::*`. If you are importing `axum::` types directly in a
   controller, you are probably re-deriving something the prelude gives you.
@@ -266,15 +265,16 @@ The generator writes the file *and* the wiring. Hand-written wiring is where
 
 If you produce any of these, the code is not idiomatic Loco:
 
-1. An entity serialized directly to a response (leaks credentials).
+1. A model serialized directly to a response (leaks credentials).
 2. `tokio::spawn` for background work.
 3. A new dependency for something in the P1 table.
 4. Business logic or raw queries in a handler while the model file is empty.
 5. `std::env::var` in application code.
 6. A hand-rolled retry/backoff loop.
 7. Check-then-insert with no transaction.
-8. Inline `if` validation duplicating a `Validatable` rule.
-9. Edits inside `src/models/_entities/`.
+8. Inline `if` validation duplicating a `#[validate]` rule.
+9. A field assigned on a record (`user.name = ..`) and expected to persist →
+   `user.change().name(..).update(db)`.
 10. `.unwrap()` / `.expect()` in a handler or worker.
 11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
     `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.
@@ -282,7 +282,7 @@ If you produce any of these, the code is not idiomatic Loco:
     validated in `after_context`).
 13. `ctx.shared_store.get::<T>().ok_or(..)` in a handler → `Service<T>`.
 14. A hand-rolled uniqueness or existence query in a handler
-    (`Entity::find().filter(..).count()` before an insert) → `Rules::unique` /
+    (`Post::filter(..).count(db)` before an insert) → `Rules::unique` /
     `Rules::exists` in a `ValidateWith` impl, extracted with `ValidWith`.
 15. A counter kept with `ctx.cache.get` then `insert` (loses updates when two
     requests overlap) → `ctx.cache.increment` / `increment_with_expiry`. The

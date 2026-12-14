@@ -1,32 +1,20 @@
 ---
 source: tests/requests/posts.rs
+assertion_line: 81
 expression: body
 ---
 {
+  "id": "[id]",
+  "slug": "typed-queries",
+  "title": "Typed Queries",
+  "status": "published",
+  "published_at": "[ts]",
+  "comments_count": 2,
+  "reading_minutes": null,
   "author": {
     "id": "[id]",
     "name": "Ada"
   },
-  "body": "one two three",
-  "comments": [
-    {
-      "approved": true,
-      "author": {
-        "id": "[id]",
-        "name": "Bob"
-      },
-      "body": "approved one",
-      "created_at": "[ts]",
-      "id": "[id]"
-    }
-  ],
-  "comments_count": 2,
-  "created_at": "[ts]",
-  "id": "[id]",
-  "published_at": "[ts]",
-  "reading_minutes": null,
-  "slug": "typed-queries",
-  "status": "published",
   "tags": [
     {
       "id": "[id]",
@@ -34,6 +22,19 @@ expression: body
       "slug": "rust"
     }
   ],
-  "title": "Typed Queries",
-  "updated_at": "[ts]"
+  "created_at": "[ts]",
+  "updated_at": "[ts]",
+  "body": "one two three",
+  "comments": [
+    {
+      "id": "[id]",
+      "body": "approved one",
+      "approved": true,
+      "author": {
+        "id": "[id]",
+        "name": "Bob"
+      },
+      "created_at": "[ts]"
+    }
+  ]
 }

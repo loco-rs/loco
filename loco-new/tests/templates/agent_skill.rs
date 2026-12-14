@@ -23,7 +23,7 @@ const SKILL_FILES: [&str; 17] = [
     "workflow.md",
     "errors.md",
     "api-index.md",
-    "sea-orm-index.md",
+    "orm-index.md",
     "starter-app.md",
     "recipes/auth.md",
     "recipes/background-job.md",

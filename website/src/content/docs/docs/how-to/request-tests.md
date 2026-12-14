@@ -91,7 +91,10 @@ With the `auth_session` feature, `sign_in` (Devise's `sign_in user`) gives the t
 use loco_rs::testing::prelude::*;
 
 request::<App, _, _>(|mut request, ctx| async move {
-    let user = users::Model::find_by_email(&ctx.db, "user1@example.com").await.unwrap();
+    let user = User::find_by_email("user1@example.com", &ctx.db)
+        .await
+        .unwrap()
+        .expect("seeded user");
     sign_in(&mut request, &ctx, user.pid.to_string()).await.unwrap();
     request.get("/dashboard").await.assert_status_ok();
 
@@ -119,7 +122,7 @@ async fn test_something() {
 }
 ```
 
-`boot_test<H: Hooks>()` is **single-generic** — it takes only your `Hooks` implementation (typically `App`), not a second `Migrator` type parameter. Signatures live in `src/testing/request.rs`:
+`boot_test<H: Hooks>()` takes only your `Hooks` implementation (typically `App`); migrations come from its `Hooks::migrations`. Signatures live in `src/testing/request.rs`:
 
 | Function | Use when |
 |---|---|

@@ -70,7 +70,7 @@ async fn service_missing_names_type() {
 #[cfg(feature = "with-db")]
 #[tokio::test]
 async fn db_extractor() {
-    async fn action(Db(db): Db) -> Result<Response> {
+    async fn action(State(db): State<loco_rs::orm::Db>) -> Result<Response> {
         db.ping().await?;
         format::text("pong")
     }

@@ -10,7 +10,7 @@
     "recipes/endpoint.md",
     "recipes/cache.md",
     "api-index.md",
-    "sea-orm-index.md"
+    "orm-index.md"
   ],
   "produce": [
     "src/controllers/stats.rs"

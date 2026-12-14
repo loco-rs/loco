@@ -539,6 +539,160 @@ impl Column {
     }
 }
 
+impl Column {
+    /// The loco-orm migration builder call for this column as `(method, args)`:
+    /// `("string", "")`, `("decimal", "10, 2")`, `("enum_text", "[\"a\", \"b\"]")`.
+    ///
+    /// A `create_table` closure writes `t.<method>("<name>", <args>)`; an
+    /// `add_column` closure writes `c.<method>(<args>)`.
+    #[must_use]
+    pub fn orm_call(&self) -> (String, String) {
+        let call = |m: &str, a: &str| (m.to_string(), a.to_string());
+        match &self.kind {
+            ColumnKind::Reference { .. } => call("big_integer", ""),
+            ColumnKind::Array(inner) => call(
+                "array",
+                &format!("|e| {{ e.{}(); }}", orm_scalar_method(inner)),
+            ),
+            ColumnKind::Scalar(scalar) => match scalar {
+                ScalarType::DecimalLen { precision, scale } => {
+                    call("decimal", &format!("{precision}, {scale}"))
+                }
+                ScalarType::Money => call("decimal", "19, 4"),
+                ScalarType::Enum { values } => {
+                    let list = values
+                        .iter()
+                        .map(|v| format!("\"{}\"", heck::ToSnakeCase::to_snake_case(v.as_str())))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    call("enum_text", &format!("[{list}]"))
+                }
+                ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => call("binary", ""),
+                other => call(orm_scalar_method(other), ""),
+            },
+        }
+    }
+
+    /// The modifiers chained after the type call: `.null()` and/or `.unique()`.
+    #[must_use]
+    pub fn orm_modifiers(&self) -> String {
+        let mut out = String::new();
+        if self.nullable {
+            out.push_str(".null()");
+        }
+        if self.unique {
+            out.push_str(".unique()");
+        }
+        out
+    }
+
+    /// The field type in a `#[model]` struct: `String`, `Option<i64>`, `Vec<String>`.
+    #[must_use]
+    pub fn orm_rust_type(&self) -> String {
+        let base = match &self.kind {
+            ColumnKind::Reference { .. } => "i64".to_string(),
+            ColumnKind::Array(inner) => format!("Vec<{}>", orm_scalar_rust(inner, &self.name)),
+            ColumnKind::Scalar(scalar) => orm_scalar_rust(scalar, &self.name),
+        };
+        if self.nullable {
+            format!("Option<{base}>")
+        } else {
+            base
+        }
+    }
+
+    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `unique`.
+    #[must_use]
+    pub fn orm_validate(&self) -> Option<String> {
+        let mut rules = Vec::new();
+        let is_text = matches!(
+            &self.kind,
+            ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
+        );
+        if is_text && !self.nullable {
+            rules.push("presence");
+        }
+        if self.unique {
+            rules.push("unique");
+        }
+        if rules.is_empty() {
+            None
+        } else {
+            Some(format!("#[validate({})]", rules.join(", ")))
+        }
+    }
+
+    /// For an `enum:a,b,c` column: the Rust enum name and its variants.
+    #[must_use]
+    pub fn orm_enum(&self) -> Option<(String, Vec<String>)> {
+        match &self.kind {
+            ColumnKind::Scalar(ScalarType::Enum { values }) => Some((
+                self.name.to_singular().to_upper_camel_case(),
+                values
+                    .iter()
+                    .map(|v| heck::ToUpperCamelCase::to_upper_camel_case(v.as_str()))
+                    .collect(),
+            )),
+            _ => None,
+        }
+    }
+}
+
+/// The `ColumnBuilder` method for a plain scalar (`t.<method>("name")`).
+const fn orm_scalar_method(scalar: &ScalarType) -> &'static str {
+    match scalar {
+        ScalarType::String => "string",
+        ScalarType::Uuid => "uuid",
+        ScalarType::SmallInt | ScalarType::SmallUnsigned => "small_integer",
+        ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
+            "big_integer"
+        }
+        ScalarType::Float => "float",
+        ScalarType::Double => "double",
+        ScalarType::Decimal => "decimal_unbounded",
+        ScalarType::Bool => "boolean",
+        ScalarType::Date => "date",
+        ScalarType::Time => "time",
+        ScalarType::DateTime => "datetime",
+        ScalarType::DateTimeTz => "timestamp",
+        ScalarType::Json | ScalarType::Jsonb => "json",
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => "binary",
+        // `text` is the safe fallback for the parametrized kinds, which `orm_call`
+        // handles before it gets here.
+        ScalarType::Text
+        | ScalarType::DecimalLen { .. }
+        | ScalarType::Money
+        | ScalarType::Enum { .. } => "text",
+    }
+}
+
+/// The Rust field type of a scalar column.
+fn orm_scalar_rust(scalar: &ScalarType, column_name: &str) -> String {
+    match scalar {
+        ScalarType::String | ScalarType::Text => "String".to_string(),
+        ScalarType::Uuid => "Uuid".to_string(),
+        ScalarType::SmallInt | ScalarType::SmallUnsigned => "i16".to_string(),
+        ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
+            "i64".to_string()
+        }
+        ScalarType::Float => "f32".to_string(),
+        ScalarType::Double => "f64".to_string(),
+        ScalarType::Decimal | ScalarType::DecimalLen { .. } | ScalarType::Money => {
+            "Decimal".to_string()
+        }
+        ScalarType::Bool => "bool".to_string(),
+        ScalarType::Date => "Date".to_string(),
+        ScalarType::Time => "Time".to_string(),
+        ScalarType::DateTime => "chrono::NaiveDateTime".to_string(),
+        ScalarType::DateTimeTz => "Timestamp".to_string(),
+        ScalarType::Json | ScalarType::Jsonb => "orm::Json<serde_json::Value>".to_string(),
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => {
+            "Vec<u8>".to_string()
+        }
+        ScalarType::Enum { .. } => column_name.to_singular().to_upper_camel_case(),
+    }
+}
+
 /// `ArrayColType` variant name (matches `schema.rs`'s `ArrayColType`
 /// exactly). Only ever called with the six scalar types `array_inner_from_name`
 /// accepts; the fallback arm exists solely so this stays a total function

@@ -2,7 +2,7 @@
 source: loco-gen/tests/templates/scaffold.rs
 expression: "fs::read_to_string(dtos_path.join(\"posts.rs\")).expect(\"dto file missing\")"
 ---
-use sea_orm::prelude::{DateTimeWithTimeZone, Decimal};
+use loco_rs::prelude::{Decimal, Timestamp};
 use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
@@ -14,23 +14,22 @@ pub enum PostStatus {
     Archived,
 }
 
-impl From<String> for PostStatus {
-    fn from(value: String) -> Self {
-        match value.as_str() {
-            "published" => Self::Published,
-            "archived" => Self::Archived,
-            _ => Self::Draft,
+impl From<crate::models::posts::PostStatus> for PostStatus {
+    fn from(value: crate::models::posts::PostStatus) -> Self {
+        match value {
+            crate::models::posts::PostStatus::Draft => Self::Draft,
+            crate::models::posts::PostStatus::Published => Self::Published,
+            crate::models::posts::PostStatus::Archived => Self::Archived,
         }
     }
 }
 
-impl PostStatus {
-    #[must_use]
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Draft => "draft",
-            Self::Published => "published",
-            Self::Archived => "archived",
+impl From<PostStatus> for crate::models::posts::PostStatus {
+    fn from(value: PostStatus) -> Self {
+        match value {
+            PostStatus::Draft => Self::Draft,
+            PostStatus::Published => Self::Published,
+            PostStatus::Archived => Self::Archived,
         }
     }
 }
@@ -46,17 +45,17 @@ pub struct PostDto {
     #[ts(type = "string")]
     pub price: Decimal,
     #[ts(type = "string | null")]
-    pub published_at: Option<DateTimeWithTimeZone>,
+    pub published_at: Option<Timestamp>,
     #[ts(type = "string")]
-    pub created_at: DateTimeWithTimeZone,
+    pub created_at: Timestamp,
     #[ts(type = "string")]
-    pub updated_at: DateTimeWithTimeZone,
+    pub updated_at: Timestamp,
 }
 
-impl From<crate::models::_entities::posts::Model> for PostDto {
-    fn from(m: crate::models::_entities::posts::Model) -> Self {
+impl From<crate::models::posts::Post> for PostDto {
+    fn from(m: crate::models::posts::Post) -> Self {
         Self {
-            id: m.id,
+            id: m.id.into_inner(),
             title: m.title,
             content: m.content,
             status: PostStatus::from(m.status),
@@ -68,32 +67,29 @@ impl From<crate::models::_entities::posts::Model> for PostDto {
     }
 }
 
-// The `validate` rules run in the handler's `Valid`/`ValidWith` extractor,
-// before the handler body. Add your own next to the generated ones.
-#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]
+// What the model's own rules (`#[validate(..)]` on its fields) cannot say is
+// not here either: presence and uniqueness are checked by the model when the
+// row is written, and a failure comes back as a 422 with the field's messages.
+#[derive(serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct CreatePost {
-    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
-    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub content: String,
     pub status: PostStatus,
     #[ts(type = "string")]
     pub price: Decimal,
     #[ts(type = "string | null")]
-    pub published_at: Option<DateTimeWithTimeZone>,
+    pub published_at: Option<Timestamp>,
 }
 
-#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]
+#[derive(serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct UpdatePost {
-    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
-    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub content: String,
     pub status: PostStatus,
     #[ts(type = "string")]
     pub price: Decimal,
     #[ts(type = "string | null")]
-    pub published_at: Option<DateTimeWithTimeZone>,
+    pub published_at: Option<Timestamp>,
 }

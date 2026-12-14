@@ -1,4 +1,4 @@
-use loco_rs::{model::query, prelude::*};
+use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{models::users, views::user_search::UserSummary};
@@ -39,14 +39,14 @@ async fn search(
         .and_then(serde_json::Value::as_u64)
         .unwrap_or(DEFAULT_PAGE_SIZE);
 
-    let pagination = query::PaginationQuery {
+    let pagination = PaginationQuery {
         page: params.page,
         page_size,
     };
 
-    let results = users::Model::search(&ctx.db, &params.q, &pagination).await?;
+    let results = users::User::search(&ctx.db, &params.q, &pagination).await?;
 
-    format::json(UserSummary::page(&results.page, results.meta))
+    format::json(UserSummary::page(results))
 }
 
 pub fn routes() -> Routes {

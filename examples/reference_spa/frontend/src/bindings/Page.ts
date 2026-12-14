@@ -7,7 +7,7 @@
  * The field names are exactly `PagerMeta`'s (`page`, `page_size`,
  * `total_pages`, `total_items`), so an app has one pagination vocabulary
  * whether a handler answers with this typed envelope or with the framework's
- * own `Pager`. Build it with [`Page::from_query`] rather than by hand — that
+ * own `Pager`. Build it with [`Page::from_orm`] rather than by hand — that
  * is what keeps the two in step.
  */
 export type Page<T> = { items: Array<T>, page: number, page_size: number, total_pages: number, total_items: number, };

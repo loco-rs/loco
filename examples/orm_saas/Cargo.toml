@@ -8,7 +8,7 @@ publish = false
 default-run = "orm_saas-cli"
 
 # The SaaS starter (`loco new`: users, JWT auth, mailer, worker, tasks) on loco-orm
-# through loco-rs's `orm` feature instead of Sea-ORM.
+# through loco-rs's `orm` feature.
 
 [dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "db-postgres", "cache_inmem", "generators"] }

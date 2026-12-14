@@ -7,7 +7,7 @@ use serde_json::json;
 // Links to `controllers::auth` handlers: `loco new` generates this mailer and
 // the auth controller together (both come with a database), so the two go or
 // stay as a pair.
-use crate::{controllers, models::users, settings::AppSettings};
+use crate::{controllers, models::users::User, settings::AppSettings};
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
@@ -22,7 +22,7 @@ impl AuthMailer {
     /// # Errors
     ///
     /// When email sending is failed
-    pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    pub async fn send_welcome(ctx: &AppContext, user: &User) -> Result<()> {
         // Parsed once at boot (`Hooks::after_context`); this is an `Arc` clone.
         let settings = ctx.settings::<AppSettings>()?;
         // Built from the route itself: moving or renaming `auth::verify`
@@ -54,7 +54,7 @@ impl AuthMailer {
     /// # Errors
     ///
     /// When email sending is failed
-    pub async fn forgot_password(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    pub async fn forgot_password(ctx: &AppContext, user: &User) -> Result<()> {
         Self::mail_template(
             ctx,
             &forgot,
@@ -78,7 +78,7 @@ impl AuthMailer {
     /// # Errors
     ///
     /// When email sending is failed
-    pub async fn send_magic_link(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    pub async fn send_magic_link(ctx: &AppContext, user: &User) -> Result<()> {
         let token = user
             .magic_link_token
             .as_deref()

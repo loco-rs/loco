@@ -2,13 +2,11 @@
 //! idempotently on first use (the way the Postgres and `SQLite` queues create
 //! theirs), on Postgres and `SQLite`.
 
-use std::fmt::Write as _;
-
 use async_trait::async_trait;
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait, Value};
+use loco_orm::{raw, Db, Dialect, Executor, Primary};
 
 use super::{Backend, Op, Record, Remember};
-use crate::{Error, Result};
+use crate::Result;
 
 /// Rows deleted per purge.
 const PURGE_BATCH: u32 = 500;
@@ -18,40 +16,47 @@ const DDL_LOCK: i64 = 0x6c6f_636f_5f73_6573;
 
 #[derive(Debug)]
 pub(super) struct Database {
-    db: DatabaseConnection,
-    backend: DbBackend,
+    db: Db,
 }
 
-/// Statements are written with `?`; Postgres wants `$1, $2, ...`.
-fn statement(backend: DbBackend, sql: &str, values: Vec<Value>) -> Statement {
-    let sql = if matches!(backend, DbBackend::Postgres) {
-        let mut n = 0;
-        let mut out = String::with_capacity(sql.len() + 8);
-        for c in sql.chars() {
-            if c == '?' {
-                n += 1;
-                let _ = write!(out, "${n}");
-            } else {
-                out.push(c);
-            }
-        }
-        out
-    } else {
-        sql.to_string()
-    };
-    Statement::from_sql_and_values(backend, sql, values)
+/// One bound value.
+enum Arg {
+    Text(String),
+    OptText(Option<String>),
+    Int(i64),
 }
 
-async fn exec<C: ConnectionTrait>(
-    conn: &C,
-    backend: DbBackend,
-    sql: &str,
-    values: Vec<Value>,
-) -> Result<u64> {
-    Ok(conn
-        .execute_raw(statement(backend, sql, values))
-        .await?
-        .rows_affected())
+impl From<&str> for Arg {
+    fn from(v: &str) -> Self {
+        Self::Text(v.to_string())
+    }
+}
+impl From<String> for Arg {
+    fn from(v: String) -> Self {
+        Self::Text(v)
+    }
+}
+impl From<Option<String>> for Arg {
+    fn from(v: Option<String>) -> Self {
+        Self::OptText(v)
+    }
+}
+impl From<i64> for Arg {
+    fn from(v: i64) -> Self {
+        Self::Int(v)
+    }
+}
+
+/// Runs a statement written with `?` placeholders (numbered for Postgres).
+async fn exec<E: Primary>(conn: &E, sql: &str, values: Vec<Arg>) -> Result<u64> {
+    let stmt = values
+        .into_iter()
+        .fold(raw::execute(sql).portable(), |stmt, arg| match arg {
+            Arg::Text(v) | Arg::OptText(Some(v)) => stmt.bind(v),
+            Arg::OptText(None) => stmt.bind_null::<String>(),
+            Arg::Int(v) => stmt.bind(v),
+        });
+    Ok(stmt.run(conn).await?)
 }
 
 fn json(record: &Record) -> Result<String> {
@@ -59,21 +64,14 @@ fn json(record: &Record) -> Result<String> {
 }
 
 impl Database {
-    pub(super) async fn init(db: DatabaseConnection) -> Result<Self> {
-        let backend = db.get_database_backend();
-        if matches!(backend, DbBackend::MySql) {
-            return Err(Error::Message(
-                "auth.session.store `database` supports Postgres and SQLite".to_string(),
-            ));
-        }
+    pub(super) async fn init(db: Db) -> Result<Self> {
         // One transaction, and on Postgres one at a time: two processes
         // booting together would otherwise race on `CREATE TABLE IF NOT
         // EXISTS` (it is not atomic there) and one would fail.
         let txn = db.begin().await?;
-        if matches!(backend, DbBackend::Postgres) {
+        if txn.dialect() == Dialect::Postgres {
             exec(
                 &txn,
-                backend,
                 &format!("SELECT pg_advisory_xact_lock({DDL_LOCK})"),
                 vec![],
             )
@@ -91,19 +89,17 @@ impl Database {
             "CREATE INDEX IF NOT EXISTS loco_remember_tokens_user_key_idx ON \
              loco_remember_tokens (user_key)",
         ] {
-            exec(&txn, backend, ddl, vec![]).await?;
+            exec(&txn, ddl, vec![]).await?;
         }
         txn.commit().await?;
-        Ok(Self { db, backend })
+        Ok(Self { db })
     }
 
-    async fn run<C: ConnectionTrait>(&self, conn: &C, op: &Op) -> Result<()> {
-        let b = self.backend;
+    async fn run<E: Primary>(&self, conn: &E, op: &Op) -> Result<()> {
         match op {
             Op::Insert { id, record } => {
                 exec(
                     conn,
-                    b,
                     "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) VALUES (?, \
                      ?, ?, ?)",
                     vec![
@@ -120,7 +116,6 @@ impl Database {
                 // request was in flight stays ended.
                 exec(
                     conn,
-                    b,
                     "UPDATE loco_sessions SET user_key = ?, data = ?, expires_at = ? WHERE \
                      id_hash = ?",
                     vec![
@@ -135,7 +130,6 @@ impl Database {
             Op::Delete { id } => {
                 exec(
                     conn,
-                    b,
                     "DELETE FROM loco_sessions WHERE id_hash = ?",
                     vec![id.as_str().into()],
                 )
@@ -144,7 +138,6 @@ impl Database {
             Op::RememberInsert { series, remember } => {
                 exec(
                     conn,
-                    b,
                     "INSERT INTO loco_remember_tokens (series, user_key, generation, rotated_at, \
                      expires_at) VALUES (?, ?, ?, ?, ?)",
                     vec![
@@ -160,7 +153,6 @@ impl Database {
             Op::RememberDelete { series } => {
                 exec(
                     conn,
-                    b,
                     "DELETE FROM loco_remember_tokens WHERE series = ?",
                     vec![series.as_str().into()],
                 )
@@ -174,20 +166,20 @@ impl Database {
 #[async_trait]
 impl Backend for Database {
     async fn load(&self, sid: &str) -> Result<Option<Record>> {
-        let row = self
-            .db
-            .query_one_raw(statement(
-                self.backend,
-                "SELECT user_key, data, expires_at FROM loco_sessions WHERE id_hash = ?",
-                vec![sid.into()],
-            ))
-            .await?;
-        let Some(row) = row else { return Ok(None) };
-        let data: String = row.try_get("", "data")?;
+        let row = raw::query::<(Option<String>, String, i64)>(
+            "SELECT user_key, data, expires_at FROM loco_sessions WHERE id_hash = ?",
+        )
+        .portable()
+        .bind(sid)
+        .first(&self.db)
+        .await?;
+        let Some((user, data, expires_at)) = row else {
+            return Ok(None);
+        };
         Ok(Some(Record {
-            user: row.try_get("", "user_key")?,
+            user,
             data: serde_json::from_str(&data)?,
-            expires_at: row.try_get("", "expires_at")?,
+            expires_at,
         }))
     }
 
@@ -207,7 +199,6 @@ impl Backend for Database {
         // ran, so a revoke cannot slip in between a check and the insert.
         Ok(exec(
             &self.db,
-            self.backend,
             "INSERT INTO loco_sessions (id_hash, user_key, data, expires_at) SELECT ?, ?, ?, ? \
              WHERE EXISTS (SELECT 1 FROM loco_remember_tokens WHERE series = ?)",
             vec![
@@ -225,7 +216,6 @@ impl Backend for Database {
     async fn update(&self, sid: &str, record: &Record) -> Result<bool> {
         Ok(exec(
             &self.db,
-            self.backend,
             "UPDATE loco_sessions SET user_key = ?, data = ?, expires_at = ? WHERE id_hash = ?",
             vec![
                 record.user.clone().into(),
@@ -252,14 +242,12 @@ impl Backend for Database {
         let txn = self.db.begin().await?;
         let sessions = exec(
             &txn,
-            self.backend,
             "DELETE FROM loco_sessions WHERE user_key = ?",
             vec![user.into()],
         )
         .await?;
         let remember = exec(
             &txn,
-            self.backend,
             "DELETE FROM loco_remember_tokens WHERE user_key = ?",
             vec![user.into()],
         )
@@ -269,21 +257,22 @@ impl Backend for Database {
     }
 
     async fn remember_get(&self, series: &str) -> Result<Option<Remember>> {
-        let row = self
-            .db
-            .query_one_raw(statement(
-                self.backend,
-                "SELECT user_key, generation, rotated_at, expires_at FROM loco_remember_tokens \
-                 WHERE series = ?",
-                vec![series.into()],
-            ))
-            .await?;
-        let Some(row) = row else { return Ok(None) };
+        let row = raw::query::<(String, i64, i64, i64)>(
+            "SELECT user_key, generation, rotated_at, expires_at FROM loco_remember_tokens \
+             WHERE series = ?",
+        )
+        .portable()
+        .bind(series)
+        .first(&self.db)
+        .await?;
+        let Some((user, generation, rotated_at, expires_at)) = row else {
+            return Ok(None);
+        };
         Ok(Some(Remember {
-            user: row.try_get("", "user_key")?,
-            generation: row.try_get("", "generation")?,
-            rotated_at: row.try_get("", "rotated_at")?,
-            expires_at: row.try_get("", "expires_at")?,
+            user,
+            generation,
+            rotated_at,
+            expires_at,
         }))
     }
 
@@ -306,7 +295,6 @@ impl Backend for Database {
     ) -> Result<bool> {
         Ok(exec(
             &self.db,
-            self.backend,
             "UPDATE loco_remember_tokens SET generation = ?, rotated_at = ?, expires_at = ? \
              WHERE series = ? AND generation = ?",
             vec![
@@ -339,7 +327,6 @@ impl Backend for Database {
         ] {
             deleted += exec(
                 &self.db,
-                self.backend,
                 &format!(
                     "DELETE FROM {table} WHERE {key} IN (SELECT {key} FROM {table} WHERE \
                      expires_at < ? LIMIT {PURGE_BATCH})"

@@ -403,12 +403,21 @@ mod tests {
             .unwrap()
     }
 
+    /// Renders `err` under `errors.validation_response: bad_request`, the
+    /// opt-in 1.x shape these tests pin.
     async fn assert_response_status_and_body(
         err: Error,
         expected_status: StatusCode,
         expected_json: Value,
     ) {
-        let response = err.into_response();
+        let legacy = crate::config::Errors {
+            validation_response: crate::config::ValidationResponse::Legacy,
+            ..Default::default()
+        };
+        let response = crate::controller::scope::with_errors(std::sync::Arc::new(legacy), async {
+            err.into_response()
+        })
+        .await;
         assert_eq!(response.status(), expected_status);
 
         let body = to_bytes(response.into_body(), 1024 * 1024)

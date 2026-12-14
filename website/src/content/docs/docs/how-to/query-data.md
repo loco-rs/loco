@@ -1,113 +1,131 @@
 ---
-title: Query data with the condition DSL
-description: Filter entities with ConditionBuilder operators, build date ranges, and sort results — without hand-writing Sea-ORM conditions.
+title: Query data with typed conditions
+description: Filter models with typed column conditions, combine them with & and |, build date ranges, and sort results with loco-orm.
 sidebar:
   order: 2
 ---
 
-**Goal:** filter rows from a model using Loco's `ConditionBuilder` fluent DSL instead of hand-assembling a Sea-ORM `Condition`.
+**Goal:** filter rows from a model with loco-orm's typed conditions — `Post::title.eq(..)`, combined with `&` and `|` — instead of writing SQL by hand.
 
-This assumes a working model (see [Add a model](/docs/how-to/add-model)). For the exhaustive operator list, exact signatures, and the `date_range` boundary semantics, see [Query DSL & pagination](/docs/reference/query-pagination).
+This assumes a working model (see [Add a model](/docs/how-to/add-model)). For the exhaustive operator list and exact signatures, see [Query DSL & pagination](/docs/reference/query-pagination).
 
-## 1. Import the DSL
+## 1. Import the prelude
 
-`query` is the model-layer query module, reachable straight from the prelude:
+Every `#[model]` struct gets one typed constant per column (`Post::title`, `Post::created_at`, ...) and the query methods (`filter`, `find_by`, `order_by`, `all`, ...). The prelude brings in everything they need:
 
 ```rust
 use loco_rs::prelude::*;
-use sea_orm::EntityTrait;
 ```
 
-`query::condition()` starts a builder; `.build()` finalizes it into a `sea_orm::Condition` you pass to `.filter(..)`.
+Calling a comparison on a column constant gives a `Cond<Post>`, which you pass to `.filter(..)` or `find_by(..)`. The value must have the column's type, so `Post::views.ge("10")` is a compile error, not a runtime one.
 
-For tenant-owned data, enable the `multi-tenancy` feature, declare `TenantEntity`, and add `.in_tenant(tenant_id)` to selects and bulk mutations. See [Row-level multi-tenancy](/docs/how-to/multi-tenancy).
+For tenant-owned data, enable the `multi-tenancy` feature, declare `TenantModel`, and add `.in_tenant(tenant_id)` to selects and bulk mutations. See [Row-level multi-tenancy](/docs/how-to/multi-tenancy).
 
 ## 2. Build a simple filter
 
 ```rust
-let cond = query::condition()
-    .eq(users::Column::Email, "user1@example.com")
-    .build();
-
-let user = users::Entity::find().filter(cond).one(&db).await?;
+let user = User::find_by(User::email.eq("user1@example.com"), &db).await?;
 ```
 
-This is the same pattern the demo app's `users` model uses for all of its lookups, e.g. `Model::find_by_email` in `examples/demo/src/models/users.rs`:
+`find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` to turn `None` into a not-found error (a 404 in a handler). This is the pattern the starter app's `users` model uses for all of its lookups, e.g. `User::find_by_email` in `src/models/users.rs`:
 
 ```rust
-pub async fn find_by_email(db: &DatabaseConnection, email: &str) -> ModelResult<Self> {
-    let user = users::Entity::find()
-        .filter(
-            model::query::condition()
-                .eq(users::Column::Email, email)
-                .build(),
-        )
-        .one(db)
-        .await?;
-    user.ok_or_else(|| ModelError::EntityNotFound)
+impl User {
+    pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email), db).await
+    }
 }
 ```
 
 ## 3. Chain multiple conditions
 
-Every operator returns `Self`, so conditions chain and AND together by default:
+Conditions combine with Rust's own operators — `&` (AND), `|` (OR), `!` (NOT) — and several `.filter(..)` calls AND together:
 
 ```rust
-let cond = query::condition()
-    .contains(posts::Column::Title, "loco")
-    .gt(posts::Column::Views, 10)
-    .is_not_null(posts::Column::PublishedAt)
-    .build();
-
-let published = posts::Entity::find().filter(cond).all(&db).await?;
-```
-
-Available operators (see the [reference](/docs/reference/query-pagination#operators) for the full table): `eq`/`ne`, `gt`/`gte`/`lt`/`lte`, `between`/`not_between`, `like`/`not_like`, `starts_with`/`ends_with`/`contains`, `is_null`/`is_not_null`, `is_in`/`is_not_in`, and `date_range`. Each also exists as a free function (`query::eq(col, v)`) that starts a new builder — useful when you only need one condition.
-
-## 4. Filter a date range
-
-`date_range` returns a `DateRangeBuilder` instead of `Self`, because a range can have zero, one, or two bounds:
-
-```rust no-syntax-check="`/* ... */` stands in for the values the reader supplies"
-use chrono::NaiveDateTime;
-
-let from: NaiveDateTime = /* ... */;
-let to: NaiveDateTime = /* ... */;
-
-let cond = query::condition()
-    .date_range(posts::Column::CreatedAt)
-    .dates(Some(&from), Some(&to))
-    .build() // DateRangeBuilder -> ConditionBuilder
-    .build(); // ConditionBuilder -> Condition
-```
-
-<div class="infobox">
-Boundary behavior is asymmetric: a single-ended range (only <code>from</code> or only <code>to</code>) is <b>strict</b> (<code>&gt;</code> / <code>&lt;</code>), but a double-ended range (both <code>from</code> and <code>to</code>) is <b>inclusive</b> (<code>BETWEEN</code>). See <a href="/docs/reference/query-pagination#daterangebuilder-date-range-filtering">the reference</a> for the full table.
-</div>
-
-## 5. Sort results
-
-`SortDirection` is a small serde-friendly enum that converts to Sea-ORM's `Order` — it's orthogonal to `ConditionBuilder`, meant to pair with `.order_by()`:
-
-```rust
-use loco_rs::model::query::SortDirection;
-
-let direction = SortDirection::Desc;
-
-let recent = posts::Entity::find()
-    .filter(cond)
-    .order_by(posts::Column::CreatedAt, direction.order())
+let published = Post::filter(Post::title.contains("loco") | Post::title.contains("Loco"))
+    .filter(Post::views.gt(10))
+    .filter(Post::published_at.is_not_null())
     .all(&db)
     .await?;
 ```
 
-Because `SortDirection` derives `Deserialize`/`Serialize` with `"asc"`/`"desc"` renames, it deserializes directly from a query-string parameter (e.g. `?sort=desc` in a controller's `Query<T>` extractor).
+Available operators (see the [reference](/docs/reference/query-pagination#operators) for the full table): `eq`/`ne`, `gt`/`ge`/`lt`/`le`, `between`, `in_list`/`not_in_list`, `is_null`/`is_not_null`, and on text columns `like`/`not_like`, `ilike`/`not_ilike`, `starts_with`/`ends_with`/`contains`. Note the spelling: `ge` and `le`, not `gte`/`lte`.
+
+`contains`, `starts_with` and `ends_with` escape `%` and `_` in the value for you, and are **case-sensitive** on every database. For a case-insensitive search on user input, escape it yourself and use `ilike`:
+
+```rust
+let pattern = format!("%{}%", orm::sanitize_like(term, '!'));
+let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape('!')))
+    .all(&db)
+    .await?;
+```
+
+`filter` also accepts an `Option<Cond<_>>` — `None` adds nothing — so optional query-string filters need no `if` chain:
+
+```rust
+let posts = Post::query()
+    .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+    .filter(params.min_views.map(|v| Post::views.ge(v)))
+    .all(&db)
+    .await?;
+```
+
+To fold a list, use `Cond::all_of(list)` (AND) or `Cond::any_of(list)` (OR).
+
+## 4. Filter a date range
+
+There is no separate range builder: a range is two comparisons, or `between`.
+
+```rust no-syntax-check="`from` and `to` are values the reader supplies"
+// from <= created_at < to (half-open)
+let cond = Post::created_at.ge(from) & Post::created_at.lt(to);
+
+// from <= created_at <= to (BETWEEN, inclusive on both ends)
+let cond = Post::created_at.between(from, to);
+
+let posts = Post::filter(cond).all(&db).await?;
+```
+
+<div class="infobox">
+Pick the bounds explicitly: <code>between</code> is inclusive at both ends, so for "everything on a given day" prefer the half-open <code>ge(start) &amp; lt(next_day)</code> form. For a single optional bound, pass <code>from.map(|f| Post::created_at.ge(f))</code> to <code>.filter(..)</code>.
+</div>
+
+## 5. Sort results
+
+`order_by` takes a column (ascending) or a column with `.asc()` / `.desc()`; repeated calls append:
+
+```rust
+let recent = Post::filter(cond)
+    .order_by(Post::created_at.desc())
+    .order_by(Post::id.desc())
+    .all(&db)
+    .await?;
+```
+
+To let a caller pick the direction from a query-string parameter (e.g. `?sort=desc`), deserialize it into your own enum and map it onto the column:
+
+```rust
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SortDirection {
+    Asc,
+    Desc,
+}
+
+let order = match direction {
+    SortDirection::Asc => Post::created_at.asc(),
+    SortDirection::Desc => Post::created_at.desc(),
+};
+let posts = Post::query().order_by(order).all(&db).await?;
+```
 
 ## Result
 
-You have a `Condition` built from readable, chainable method calls instead of raw Sea-ORM `Condition::all().add(...)` boilerplate, and it composes with `.filter()`, `.order_by()`, and — as the next guide shows — `query::paginate`.
+You have a typed `Cond<Post>` built from readable method calls and operators, checked against the model's column types at compile time, and it composes with `.filter()`, `.order_by()`, and — as the next guide shows — `.paginate()`.
 
 ## Next
 
-- [Paginate results](/docs/how-to/paginate) using the condition you just built.
+- [Paginate results](/docs/how-to/paginate) using the query you just built.
 - [Query DSL & pagination reference](/docs/reference/query-pagination) for every operator's exact SQL output.
