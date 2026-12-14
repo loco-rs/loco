@@ -77,7 +77,7 @@ build_all() {
   cargo_build sqlx-raw "$EVAL/sqlx-raw" "$RUST_TOOLCHAIN" --bin bench --bin bench_pg || return 1
   cargo_build sea-orm "$EVAL/sea-orm" "$RUST_TOOLCHAIN" --bin bench || return 1
   cargo_build laravel "$EVAL/laravel" "$LARAVEL_TOOLCHAIN" --bin bench || return 1
-  (cd "$EVAL/activerecord" && bundle check >/dev/null 2>&1) || log "NOTE: Ruby gems missing; run scripts/orm/bootstrap.sh"
+  (cd "$EVAL/activerecord" && ruby -e "require %q(active_record); require %q(pg); require %q(sqlite3)" >/dev/null 2>&1) || log "NOTE: Ruby gems missing; run scripts/orm/bootstrap.sh"
 }
 
 # ---------------------------------------------------------------- run
@@ -91,13 +91,13 @@ prepare() { # stack backend mode
     loco-orm)   CMD=("$TARGET_ROOT/loco-orm/release/bench") ;;
     laravel)    CMD=("$TARGET_ROOT/laravel/release/bench"); CWD="$EVAL/laravel" ;;
     sqlx-raw*)  if [ "$b" = postgres ]; then CMD=("$TARGET_ROOT/sqlx-raw/release/bench_pg"); else CMD=("$TARGET_ROOT/sqlx-raw/release/bench"); fi
-                [[ $s == *-nocheck ]] && ENVV+=(BENCH_POOL_CHECK=off) ;;
+                if [[ $s == *-nocheck ]]; then ENVV+=(BENCH_POOL_CHECK=off); fi ;;
     sea-orm*)   CMD=("$TARGET_ROOT/sea-orm/release/bench")
-                [[ $s == *-nocheck ]] && ENVV+=(BENCH_POOL_CHECK=off) ;;
-    activerecord)      CMD=(bundle exec ruby bench.rb); CWD="$EVAL/activerecord"; ENVV+=(RUBY_YJIT_ENABLE=0) ;;
+                if [[ $s == *-nocheck ]]; then ENVV+=(BENCH_POOL_CHECK=off); fi ;;
+    activerecord)      CMD=(ruby bench.rb); CWD="$EVAL/activerecord"; ENVV+=(RUBY_YJIT_ENABLE=0) ;;
     activerecord-yjit) [ -x "$RUBY_YJIT_BIN" ] || return 1
-                       CMD=("$RUBY_YJIT_BIN" --yjit -S bundle exec ruby bench.rb); CWD="$EVAL/activerecord"
-                       ENVV+=(PATH="$(dirname "$RUBY_YJIT_BIN"):$PATH" GEM_HOME="${GEM_HOME_YJIT:-$("$RUBY_YJIT_BIN" -e 'puts Gem.default_dir')}") ;;
+                       CMD=("$RUBY_YJIT_BIN" --yjit bench.rb); CWD="$EVAL/activerecord"
+                       ENVV+=(PATH="$(dirname "$RUBY_YJIT_BIN"):$PATH" GEM_HOME="${GEM_HOME_YJIT:-$(ruby -e 'puts Gem.default_dir')}" GEM_PATH="${GEM_HOME_YJIT:-$(ruby -e 'puts Gem.default_dir')}") ;;
     *) return 1 ;;
   esac
 }
@@ -125,12 +125,17 @@ run_one() { # stack backend mode pin pass
 
 busy_check() {
   [ "${BENCH_ALLOW_BUSY:-0}" = 1 ] && return 0
-  local load; load=$(cut -d' ' -f1 /proc/loadavg)
-  local others; others=$(pgrep -x -a 'cargo|rustc|ruby|bench|bench_pg|ld|cc1|lld' | grep -v "$$" || true)
-  if [ -n "$others" ] || awk "BEGIN{exit !($load > 0.5)}"; then
-    log "machine is not idle (load1=$load). Other processes:"; echo "$others" >&2
-    log "stop them (or set BENCH_ALLOW_BUSY=1 for a smoke test) and rerun."; return 1
-  fi
+  # the load average decays slowly after our own previous run, so give it up to 3 min to settle
+  local load others i
+  for i in $(seq 1 36); do
+    load=$(cut -d' ' -f1 /proc/loadavg)
+    others=$(pgrep -x -a 'cargo|rustc|ruby|bench|bench_pg|ld|cc1|lld' | grep -v "$$" || true)
+    [ -n "$others" ] && break
+    awk "BEGIN{exit !($load > 0.5)}" || return 0
+    sleep 5
+  done
+  log "machine is not idle (load1=$load). Other processes:"; echo "$others" >&2
+  log "stop them (or set BENCH_ALLOW_BUSY=1 for a smoke test) and rerun."; return 1
 }
 
 write_meta() {
@@ -147,7 +152,7 @@ write_meta() {
     echo "rustc_$LARAVEL_TOOLCHAIN: $(rustc +$LARAVEL_TOOLCHAIN -V)"
     echo "ruby: $(ruby -v)"
     [ -x "$RUBY_YJIT_BIN" ] && echo "ruby_yjit: $("$RUBY_YJIT_BIN" -v)"
-    echo "activerecord: $(cd "$EVAL/activerecord" && bundle exec ruby -e 'require "active_record"; puts ActiveRecord.version' 2>/dev/null)"
+    echo "activerecord: $(cd "$EVAL/activerecord" && ruby -e 'require "active_record"; puts ActiveRecord.version' 2>/dev/null)"
     echo "passes: $PASSES"; echo "conc_secs: $CONC_SECS"; echo "stacks: $STACKS"
     echo "--- Cargo.lock resolved versions"
     for d in loco-orm sqlx-raw sea-orm laravel; do
