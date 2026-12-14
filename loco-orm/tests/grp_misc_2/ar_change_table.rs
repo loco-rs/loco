@@ -160,6 +160,7 @@ fn remove_reference_if_exists(s: &mut Schema) {
 /// options are an ArgumentError inside `change_table` ("Option if_not_exists will be
 /// ignored"), while `Schema::add_index(..).if_not_exists()` and friends keep them.
 #[tokio::test]
+#[allow(clippy::type_complexity)]
 async fn change_table_refuses_if_exists_options_like_rails() {
     let cases: [(&str, fn(&mut Schema), &str); 5] = [
         ("index", index_if_not_exists, "if_not_exists"),

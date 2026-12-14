@@ -461,6 +461,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// The hook a returned connection passes before it is pooled.
+    #[cfg_attr(not(feature = "postgres"), allow(dead_code))]
     pub(crate) fn set_after_release(&self, hook: AfterRelease<C>) {
         *lock(&self.inner.after_release) = Some(hook);
     }

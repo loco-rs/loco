@@ -2306,7 +2306,7 @@ impl Db {
         self.inner.hooks.set_verifiers(verifiers);
     }
 
-    /// The registered [`AsyncDestroyer`](crate::AsyncDestroyer), if any.
+    /// The registered [`AsyncDestroyer`], if any.
     #[must_use]
     pub fn async_destroyer(&self) -> Option<Arc<dyn AsyncDestroyer>> {
         self.inner.async_destroyer.clone()

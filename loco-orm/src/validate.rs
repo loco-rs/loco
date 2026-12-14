@@ -2,7 +2,7 @@
 //!
 //! A rule is a function from the typed value (`Option<&T>`: the column is NULL or not set
 //! when `None`) to the [`ErrorKind`] it breaks, or `None`. Rails' `errors` is a
-//! [`ValidationErrors`]; a failed write answers `Error::Validation(errors)`.
+//! `ValidationErrors`; a failed write answers `Error::Validation(errors)`.
 
 use crate::error::ErrorKind;
 

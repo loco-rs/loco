@@ -479,7 +479,7 @@ impl PoolHandle {
 
     /// Rails `pool.flush!`: close every idle slot, and stop keeping the minimum until the pool is used again.
     /// Rails `disconnect`: wait (up to the checkout timeout) for every connection to come back, then close them all;
-    /// [`Error::ExclusiveConnectionTimeout`] if some did not.
+    /// `Error::ExclusiveConnectionTimeout` if some did not.
     pub async fn disconnect(&self) -> Result<()> {
         self.ops().disconnect_all(false, false).await
     }

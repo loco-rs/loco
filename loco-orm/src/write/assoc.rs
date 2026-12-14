@@ -3120,7 +3120,7 @@ where
     /// Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
     /// `CollectionProxy` does: with no unsaved record in the target the write runs and the collection is reset (it is no
     /// longer loaded); with unsaved records in the target the write still runs, they are kept, and the deprecation
-    /// Rails reports (`ActiveRecord.deprecator`) comes back as [`Written::deprecation`].
+    /// Rails reports (`ActiveRecord.deprecator`) comes back as `Written::deprecation`.
     ///
     /// # Errors
     /// What the write returns.

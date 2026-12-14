@@ -20,8 +20,9 @@ mod sqlite;
 pub(crate) mod warnings;
 
 /// Whether the URL names an in-memory SQLite database (one connection only).
+/// A plain string check, so it builds without the `sqlite` feature (a postgres-only build calls it too).
 pub(crate) fn is_in_memory(url: &str) -> bool {
-    sqlite::is_in_memory(url)
+    url.contains(":memory:") || url.contains("mode=memory")
 }
 
 /// Whether the file a `sqlite:` URL names exists (in-memory: always).
@@ -131,6 +132,8 @@ impl std::fmt::Debug for ConfigureHook {
 
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
+// Each backend reads only its own settings; a single-backend build leaves the others unread.
+#[cfg_attr(not(all(feature = "sqlite", feature = "postgres")), allow(dead_code))]
 pub struct PoolConfig {
     /// Rails `configure_connection`, run on every new connection.
     pub configure_connection: Option<ConfigureHook>,
@@ -199,6 +202,7 @@ pub enum JournalMode {
     Off,
 }
 
+#[cfg_attr(not(all(feature = "sqlite", feature = "postgres")), allow(dead_code))]
 impl JournalMode {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
@@ -226,6 +230,7 @@ pub enum Synchronous {
     Extra,
 }
 
+#[cfg_attr(not(all(feature = "sqlite", feature = "postgres")), allow(dead_code))]
 impl Synchronous {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
@@ -314,6 +319,7 @@ impl Pool {
 
     /// Replace this pool's warning policy and return the previous one. SQLite has no server
     /// notices, so it keeps nothing and returns the default.
+    #[cfg_attr(not(feature = "postgres"), allow(unused_variables))]
     pub(crate) fn set_warnings(
         &self,
         policy: self::warnings::WarningPolicy,
@@ -614,6 +620,7 @@ impl Pool {
     /// Forget the column types read for `COPY` (schema-cache reset).
     pub(crate) fn clear_copy_types(&self) {
         #[cfg(feature = "postgres")]
+        #[cfg_attr(not(feature = "sqlite"), allow(irrefutable_let_patterns))]
         if let Self::Postgres(_, copy) = self {
             copy.types.clear();
         }
