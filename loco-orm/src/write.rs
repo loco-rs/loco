@@ -6,6 +6,7 @@ mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;
+mod shapes;
 mod unsaved;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
@@ -1097,6 +1098,15 @@ fn create_statement<M: Model>(
     if let Some(Prepared::Ready(checked)) = &prepared {
         return Ok(checked.statement(binds));
     }
+    // A partial insert (defaulted columns left out): the text of this column set, once seen
+    // equal to the renderer's.
+    let shape = (sql.is_none() && binds.iter().all(crate::model::plain_bind))
+        .then(|| shapes::shape::<M>(shapes::Write::Insert, dialect, columns.iter().copied()))
+        .flatten();
+    let lookup = shape.as_ref().map(shapes::Shape::lookup);
+    if let Some(shapes::Lookup::Hit(text)) = &lookup {
+        return Ok(text.statement(binds));
+    }
     let ast = InsertAst {
         table: M::TABLE,
         columns,
@@ -1108,6 +1118,10 @@ fn create_statement<M: Model>(
     let statement = crate::render::insert(&ast, dialect)?;
     if let (Some(sql), Some(Prepared::Unchecked), Some(row)) = (sql, &prepared, ast.rows.first()) {
         sql.check(StaticKind::Insert, dialect, &statement, row);
+    }
+    if let (Some(shape), Some(shapes::Lookup::Miss), Some(row)) = (shape, lookup, ast.rows.first())
+    {
+        shape.check(&statement, row);
     }
     Ok(statement)
 }
@@ -1134,6 +1148,34 @@ fn static_update<M: Keyed>(
             record.key().to_bind(),
         )))
     .then_some(sql)
+}
+
+/// The cached-text shape of an update that writes only some of the columns (P5): each set a
+/// plain bind, in table order, and the row addressed by a plain, non-NULL key alone, as for
+/// [`static_update`].
+fn partial_update<M: Keyed>(
+    record: &M,
+    sets: &[(&'static str, Node)],
+    dialect: Dialect,
+) -> Option<shapes::Shape> {
+    if M::LOCK_VERSION.is_some()
+        || M::ALL_QUERIES
+        || record.__address().is_some()
+        || !sets
+            .iter()
+            .all(|(_, node)| matches!(node, Node::Bind(bind) if crate::model::plain_bind(bind)))
+    {
+        return None;
+    }
+    let key = crate::model::normalize_key_bind::<M>(record.key().to_bind());
+    if matches!(key, Bind::Null(_)) || !crate::model::plain_bind(&key) {
+        return None;
+    }
+    shapes::shape::<M>(
+        shapes::Write::Update,
+        dialect,
+        sets.iter().map(|(name, _)| *name),
+    )
 }
 
 /// The binds of a [`static_update`] statement: the set values in order, then the key.
@@ -2700,7 +2742,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     {
         // Boxed: the flow's state machine is ~18 KB, and an unboxed one makes every caller's
         // future trip clippy's `large_futures` (the saas starter's own `cargo clippy` runs it).
-        Box::pin(self.update_flow(db, false)).await.map(|(record, _)| record)
+        Box::pin(self.update_flow(db, false))
+            .await
+            .map(|(record, _)| record)
     }
 
     /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
@@ -3203,8 +3247,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             sets.push((column, bumped::<M>(column, &current)));
         }
         let dialect = db.dialect();
-        let fast = scope
-            .is_none()
+        let unscoped = scope.is_none();
+        let fast = unscoped
             .then(|| static_update::<M>(&record, &sets))
             .flatten();
         let render = |sets: Vec<(&'static str, Node)>| {
@@ -3229,7 +3273,23 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 sql.check(StaticKind::Update, dialect, &statement, &binds);
                 statement
             }
-            Some((_, Prepared::Refused)) | None => render(sets)?,
+            Some((_, Prepared::Refused)) => render(sets)?,
+            None => match unscoped
+                .then(|| partial_update::<M>(&record, &sets, dialect))
+                .flatten()
+            {
+                Some(shape) => match shape.lookup() {
+                    shapes::Lookup::Hit(text) => text.statement(update_binds::<M>(sets, &record)),
+                    shapes::Lookup::Refused => render(sets)?,
+                    shapes::Lookup::Miss => {
+                        let binds = update_binds::<M>(sets.clone(), &record);
+                        let statement = render(sets)?;
+                        shape.check(&statement, &binds);
+                        statement
+                    }
+                },
+                None => render(sets)?,
+            },
         }
         .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
