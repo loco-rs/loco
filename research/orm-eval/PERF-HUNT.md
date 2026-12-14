@@ -90,4 +90,6 @@ functions per model (D3790); fixed per-model items dominate.
 ## Correctness risk found by the hunt
 
 - `driver/sqlite.rs` calls `set_strict_strings` through one sqlx `lock_handle()` per new connection; lock_handle can deadlock (~1 in 2000 in a bare loop). Possible hang about 1 in 2000 new SQLite connections. Not reproduced inside loco. Assigned to CORE. Fix approved 2026-12-14: a `sqlite3_auto_extension` hook in loco-orm-sqlite-ffi sets DQS off inside `sqlite3_open_v2` for threads named `loco-sqlite-strict-*`. No lock_handle and no extra round trip; tested with 5000 connections under a timeout.
+- Fixed by CORE in 4103e8ee (`loco-orm-sqlite-ffi/src/strict.rs`; driver/sqlite.rs no longer calls lock_handle). Tests: 5000 opens under a timeout; 200 pools x 4 connections. Pending push.
+- S3 (CORE): `__target_verified`/`__verified` default to `__hooks()`. That removed 6 pool overrides plus the forwards in Routed, the guard macro and PreventWrites, and fixed `Cached`/`Skipping` re-running the D220 index check on every upsert.
 - P15 (CORE): bulk insert -16% instructions per batch, wall time a tie; the single-create path shares the code.
