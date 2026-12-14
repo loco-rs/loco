@@ -9,8 +9,10 @@
 #   DBS=sqlite loco-new/e2e-orm.sh        # sqlite only
 #   STARTERS="saas rest" loco-new/e2e-orm.sh
 #
-# Postgres runs need ORM_PG_URL (a server the apps may create databases on);
-# without it they are skipped and reported as SKIP.
+# Postgres runs need ORM_PG_URL, a server URL without a database name, e.g.
+# postgres://postgres@localhost:5432 (or a unix-socket form psql accepts); a fresh
+# database per app is created and passed as DATABASE_URL. Without it they are
+# skipped and reported as SKIP.
 set -u -o pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,6 +49,11 @@ for starter in $STARTERS; do
     dir="$WORK/$name"
     rm -rf "$dir"
     step=new
+    unset DATABASE_URL
+    if [ "$db" = postgres ]; then
+      psql "$ORM_PG_URL/postgres" -qc "DROP DATABASE IF EXISTS $name" -c "CREATE DATABASE $name" >/dev/null 2>&1 || { results+=("FAIL $name (cannot create database)"); fail=1; continue; }
+      export DATABASE_URL="$ORM_PG_URL/$name"
+    fi
     {
       "$LOCO_BIN" new -p "$WORK" -n "$name" --db "$db" $flags -a >/dev/null &&
       cd "$dir" && step=scaffold &&
