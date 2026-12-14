@@ -1,0 +1,8 @@
+E1 on a throw-away copy of rails/ (app A).
+$ bin/rails g model Bookmark user:references post:references note:string
+$ (delete generated test/fixtures/bookmarks.yml; edit app/models/bookmark.rb, post.rb, user.rb; write test/models/bookmark_test.rb)
+$ bin/rails db:migrate
+$ bin/rails test      -> 24 runs, 96 assertions, 0 failures, 0 errors, 0 skips
+Files: new: db/migrate/*_create_bookmarks.rb (10 lines, unedited), app/models/bookmark.rb (6), test/models/bookmark_test.rb (19);
+modified: app/models/post.rb (+1 has_many), app/models/user.rb (+1 has_many); db/schema.rb regenerated (+12).
+Hand-written: 6 + 1 + 1 + 19 = 27 lines.
