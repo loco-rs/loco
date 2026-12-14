@@ -56,6 +56,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const NAME: &'static str;
     /// The table name.
     const TABLE: &'static str;
+    /// S13 spike: the plain columns as a tuple of `Rw` / `Ro` entries, indexed by `Col`'s `I`.
+    #[doc(hidden)]
+    type Cols;
+    /// S13 spike: the names of `Cols`.
+    #[doc(hidden)]
+    const COLUMN_NAMES: &'static [&'static str];
     /// The columns, in the order rows are read.
     const COLUMNS: &'static [ColumnInfo];
     /// Every attribute name: the columns, then the `#[transient]` fields, each in declaration

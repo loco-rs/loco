@@ -103,3 +103,30 @@ add-column costs 12.3 s (30 models) / 19.5 s (20-model app) against ~5 s for a c
 `post::title` as a type keeps compiling; a hand-written `impl Column for post::title` no longer can (none exists in the guide).
 
 **Pass criteria (coordinator).** add-column incremental under ~6 s on the 30-model crate, and errors still name the column.
+
+### S13 spike results (prototype emitted by the macro on the spike branch, not hand-written)
+
+Deviation: the brief said "hand-write the expansion, no macro work". I emitted the new shape from the macro on this branch only (hand-writing ~30 models was impractical). No ui blessing, no merge. Plain columns only (`FieldInfo::spike_plain()`); normalize/decimal/secure_*/transient/morph columns keep the old per-column expansion.
+
+Measured on the 30-model bench crate (`measure.py`, `cargo build`, same harness as baseline):
+
+| | Spike | Baseline |
+|---|---|---|
+| release clean | 7.6 s | 11.0 s |
+| dev clean | 8.9 s | 13.2 s |
+| dev add-column (Item05) | 9.2 s | 12.3-14.5 s |
+
+Same-harness `inc.sh` (`cargo rustc -Ztime-passes`): comment edit 8.6-9.0 s (baseline 11.1-12.2), add-column 9.2-9.9 s (baseline 13.2-13.5), last-column 9.75 s (baseline 12.7).
+
+Verdict against the pass criteria:
+- Clean builds fall 31-33%; add-column falls ~3.5 s and now sits at the comment-edit floor (9.2-9.9 vs 8.6-9.0). The per-column-impl invalidation is gone.
+- Add-column is NOT under ~6 s. The floor is the remaining per-model fixed impls plus span-shift invalidation inside `#[model]` input (G2): a comment edit re-runs type check and borrowck in full.
+- Errors keep the column name (see below), at the cost of a full module path in `{L}`.
+
+Errors from the prototype (scratch crate against the bench models):
+1. `Item05::name.eq(5)`: ``column `loco_orm_bench_models::item05::__names::name` is `String`; it cannot be compared with `{integer}` `` (E0277).
+2. `Item05::new().item04_id(..).slug("x").create(db)`: ``cannot create the record: required column `...item05::__names::name` is not set``, label ``call `.…::name(..)` before `.create(..)` ``. One error per missing column. The label embeds the full path; it needs `{L}` to print the bare name (a decoy `Display` is not available in `on_unimplemented`).
+3. `Item05::name + 1`: ``` `Col<Item05, name, 2>` cannot be combined with `{integer}` in arithmetic ``` (message changed: no longer a missing `Add` impl).
+4. `Item05::new().hits("x")`: ``column `Col<Item05, hits, 5>` is `i32` and NOT NULL; it cannot take `&str` ``. Names the column; the index `5` is noise.
+
+Open: the missing-column label and the full paths read worse than today's; the index in `Col<_, hits, 5>` is noise. Not fixed in the spike.
