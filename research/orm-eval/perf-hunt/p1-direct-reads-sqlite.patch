@@ -1,5 +1,5 @@
 diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
-index f7b1cdc6..7f603a9b 100644
+index b3433bac..8ac038bd 100644
 --- a/loco-orm/src/driver/sqlite.rs
 +++ b/loco-orm/src/driver/sqlite.rs
 @@ -5,6 +5,8 @@ use std::time::Duration;
@@ -25,10 +25,10 @@ index f7b1cdc6..7f603a9b 100644
          options = options.pragma(name.clone(), value.clone());
      }
 +    let db_path = options.get_filename().to_path_buf();
-     let strict = config.strict_strings;
-     let configure = config.configure_connection.clone();
-     let connect: super::slots::Connector<sqlx::SqliteConnection> = {
-@@ -303,7 +306,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
+     if config.strict_strings {
+         // Strict strings are applied inside `sqlite3_open` by a process-wide auto-extension
+         // that acts only on threads named with the marker. sqlx opens each connection on a
+@@ -304,7 +307,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
      if let Some(every) = every {
          pool.start_reaper(every);
      }
@@ -42,7 +42,7 @@ index f7b1cdc6..7f603a9b 100644
  }
  
  type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;
-@@ -316,6 +324,13 @@ type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Da
+@@ -317,6 +325,13 @@ type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Da
  /// decimal, so the text differs only by value: statements with the same limit share one
  /// cached prepared statement.
  fn inline_limit(statement: &mut Statement) -> Option<String> {
@@ -56,7 +56,7 @@ index f7b1cdc6..7f603a9b 100644
      const LIMIT: &str = " LIMIT ?";
      const BOTH: &str = " LIMIT ? OFFSET ?";
      let sql = statement.sql.as_str();
-@@ -348,11 +363,26 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
+@@ -349,11 +364,26 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
      if let Some(offset) = offset {
          let _ = write!(text, " OFFSET {offset}");
      }
@@ -85,7 +85,7 @@ index f7b1cdc6..7f603a9b 100644
      let text = match inline_limit(&mut statement) {
          Some(text) => std::sync::Arc::<str>::from(text),
          None => statement.sql.shared(),
-@@ -426,7 +456,7 @@ where
+@@ -427,7 +457,7 @@ where
          .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
      Ok(rows
          .into_iter()
@@ -94,7 +94,7 @@ index f7b1cdc6..7f603a9b 100644
          .collect())
  }
  
-@@ -454,7 +484,7 @@ pub(super) async fn stream_into<'c, X>(
+@@ -455,7 +485,7 @@ pub(super) async fn stream_into<'c, X>(
          let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
          let item = match next {
              None => return,
@@ -103,7 +103,7 @@ index f7b1cdc6..7f603a9b 100644
              Some(Err(e)) => Err(super::attach(
                  super::translate_for(e, Dialect::Sqlite, read),
                  &sql,
-@@ -481,7 +511,7 @@ where
+@@ -482,7 +512,7 @@ where
          .fetch_optional(executor)
          .await
          .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
@@ -112,7 +112,7 @@ index f7b1cdc6..7f603a9b 100644
  }
  
  pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
-@@ -501,27 +531,21 @@ fn fail(index: usize, error: impl std::fmt::Display) -> Error {
+@@ -502,27 +532,21 @@ fn fail(index: usize, error: impl std::fmt::Display) -> Error {
      Error::decode(index, error.to_string())
  }
  
@@ -148,7 +148,7 @@ index f7b1cdc6..7f603a9b 100644
          "TEXT" => Bind::Text(
              get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
          ),
-@@ -537,11 +561,11 @@ pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
+@@ -538,11 +562,11 @@ pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
      }))
  }
  
@@ -162,7 +162,7 @@ index f7b1cdc6..7f603a9b 100644
      match get_i64(row, index)? {
          None => Ok(None),
          Some(v) => i16::try_from(v)
-@@ -550,7 +574,7 @@ pub(super) fn get_i16(row: &SqliteRow, index: usize) -> Result<Option<i16>> {
+@@ -551,7 +575,7 @@ pub(super) fn get_i16(row: &SqliteRow, index: usize) -> Result<Option<i16>> {
      }
  }
  
@@ -171,7 +171,7 @@ index f7b1cdc6..7f603a9b 100644
      match get_i64(row, index)? {
          None => Ok(None),
          Some(v) => i32::try_from(v)
-@@ -559,30 +583,27 @@ pub(super) fn get_i32(row: &SqliteRow, index: usize) -> Result<Option<i32>> {
+@@ -560,30 +584,27 @@ pub(super) fn get_i32(row: &SqliteRow, index: usize) -> Result<Option<i32>> {
      }
  }
  
@@ -210,7 +210,7 @@ index f7b1cdc6..7f603a9b 100644
  }
  
  /// Fixed-offset parser for `YYYY-MM-DD[ T]HH:MM:SS[.f{1,9}]` with nothing trailing: the shape
-@@ -649,13 +670,14 @@ fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
+@@ -650,13 +671,14 @@ fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
  }
  
  pub(super) fn get_timestamp(
@@ -226,7 +226,7 @@ index f7b1cdc6..7f603a9b 100644
              // Zone-less text is never valid RFC 3339, so trying the fast shape first is safe.
              let naive = if let Some(fast) = parse_naive_fast(value) {
                  fast
-@@ -673,14 +695,14 @@ pub(super) fn get_timestamp(
+@@ -674,14 +696,14 @@ pub(super) fn get_timestamp(
      }
  }
  
@@ -244,7 +244,7 @@ index f7b1cdc6..7f603a9b 100644
      match text(row, index)? {
          None => Ok(None),
          Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
-@@ -696,7 +718,7 @@ const NO_ARRAYS: Error = Error::Unsupported {
+@@ -697,7 +719,7 @@ const NO_ARRAYS: Error = Error::Unsupported {
  };
  
  pub(super) const fn get_array_nullable(
@@ -253,7 +253,7 @@ index f7b1cdc6..7f603a9b 100644
      _index: usize,
      _element: crate::types::Element,
  ) -> Result<Option<Vec<Option<Bind>>>> {
-@@ -706,7 +728,7 @@ pub(super) const fn get_array_nullable(
+@@ -707,7 +729,7 @@ pub(super) const fn get_array_nullable(
  macro_rules! no_arrays {
      ($($name:ident -> $t:ty;)+) => {
          $(
@@ -262,7 +262,7 @@ index f7b1cdc6..7f603a9b 100644
                  Err(NO_ARRAYS)
              }
          )+
-@@ -739,13 +761,13 @@ no_arrays! {
+@@ -740,13 +762,13 @@ no_arrays! {
  }
  
  pub(super) const fn get_array_dims(
@@ -278,7 +278,7 @@ index f7b1cdc6..7f603a9b 100644
      match text(row, index)? {
          None => Ok(None),
          // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
-@@ -758,7 +780,7 @@ pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
+@@ -759,7 +781,7 @@ pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
      }
  }
  
@@ -287,7 +287,7 @@ index f7b1cdc6..7f603a9b 100644
      match text(row, index)? {
          None => Ok(None),
          Some(value) => Uuid::parse_str(&value)
-@@ -798,14 +820,11 @@ fn truncate_16_digits(f: f64) -> Option<String> {
+@@ -799,14 +821,11 @@ fn truncate_16_digits(f: f64) -> Option<String> {
      Some(format!("{sign}{out}e{exp}"))
  }
  
@@ -304,7 +304,7 @@ index f7b1cdc6..7f603a9b 100644
          if real && let Some(f) = get_f64(row, index)? {
              // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
              // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
-@@ -829,14 +848,14 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
+@@ -830,14 +849,14 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
      }
  }
  
@@ -321,7 +321,7 @@ index f7b1cdc6..7f603a9b 100644
      match text(row, index)? {
          None => Ok(None),
          Some(value) => serde_json::from_str(&value)
-@@ -907,3 +926,486 @@ mod fast_timestamp_tests {
+@@ -908,3 +927,486 @@ mod fast_timestamp_tests {
          }
      }
  }
@@ -596,6 +596,9 @@ index f7b1cdc6..7f603a9b 100644
 +            || config.read_only
 +            || config.shared_cache
 +            || config.max_connections == 0
++            // A `configure_connection` hook runs arbitrary SQL on each sqlx connection; a read
++            // connection cannot mirror it, so it is not guessed at.
++            || config.configure_connection.is_some()
 +            || path.as_os_str().is_empty()
 +            || !path.exists()
 +        {
@@ -765,11 +768,8 @@ index f7b1cdc6..7f603a9b 100644
 +        }
 +        // Reads ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
 +        // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
-+        if self.slots.is_closed() {
-+            return None;
-+        }
-+        let stat = self.slots.stat();
-+        if stat.connections == 0 || stat.waiting > 0 || stat.size.is_some_and(|max| stat.busy >= max) {
++        let g = self.slots.gauge();
++        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max) {
 +            return None;
 +        }
 +        let limited = inline_limit_view(statement);
