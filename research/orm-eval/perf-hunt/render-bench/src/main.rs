@@ -25,11 +25,11 @@ static A: Counting = Counting;
 type Scenario = (&'static str, fn(Dialect) -> usize);
 
 fn find(d: Dialect) -> usize {
-    Post::query().filter(Post::id.eq(5)).limit(1).to_sql_with_binds(d).unwrap().0.len()
+    Post::query().filter(Post::id.eq(Id::<Post>::new(5))).limit(1).to_sql_with_binds(d).unwrap().0.len()
 }
 fn where_order_limit(d: Dialect) -> usize {
     Post::query()
-        .filter(Post::user_id.eq(3))
+        .filter(Post::user_id.eq(Id::<User>::new(3)))
         .filter(Post::votes.ge(5))
         .order_by(Post::id)
         .limit(20)
@@ -49,7 +49,7 @@ fn in100(d: Dialect) -> usize {
     Post::query().filter(Post::user_id.in_list(ids)).to_sql_with_binds(d).unwrap().0.len()
 }
 fn build_only(_: Dialect) -> usize {
-    let q = Post::query().filter(Post::user_id.eq(3)).filter(Post::votes.ge(5)).order_by(Post::id).limit(20);
+    let q = Post::query().filter(Post::user_id.eq(Id::<User>::new(3))).filter(Post::votes.ge(5)).order_by(Post::id).limit(20);
     std::hint::black_box(&q);
     1
 }
