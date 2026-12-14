@@ -65,9 +65,9 @@ fn the_generated_user_model_reads_the_app_clock() {
 
     assert!(
         !raw.contains("Local::now()") && !raw.contains("Utc::now()"),
-        "the user model should read `loco_rs::clock::now()`, not the wall clock:\n{raw}"
+        "the user model should read the connection's clock (`db.now()`), not the wall clock:\n{raw}"
     );
-    assert!(raw.contains("loco_rs::clock::now()"));
+    assert!(raw.contains("db.now()"));
 }
 
 /// A snapshot of a whole `users::Model` encodes every column, so adding one

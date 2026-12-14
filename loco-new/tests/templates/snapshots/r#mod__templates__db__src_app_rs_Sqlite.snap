@@ -11,12 +11,11 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
+    db,
     environment::Environment,
     task::Tasks,
     Result,
 };
-use migration::Migrator;
-
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
@@ -41,8 +40,7 @@ impl Hooks for App {
     }
 
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
-        
+        create_app::<Self>(mode, environment, config).await
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
@@ -68,9 +66,13 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove) 
     }
+
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
     async fn truncate(_ctx: &AppContext) -> Result<()> {
         Ok(())
-    } 
+    }
     async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
         Ok(())
     }
