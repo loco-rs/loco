@@ -1,14 +1,13 @@
-//! P1 spike: read rows straight off the connection on the caller's thread.
+//! P1 spike (own-connection variant): a read-only `sqlite3*` the caller steps on its own thread.
 //!
-//! sqlx's SQLite driver runs `sqlite3_step` on a worker thread and sends every row back over a
-//! channel, then `sqlite3_value_dup`s each column. This module borrows the connection through
-//! `lock_handle()` and does prepare / bind / step / copy on the calling thread, into owned
-//! [`Cell`]s. Reads only: it blocks the calling (runtime) thread for the duration of the step
-//! loop. Any failure is reported as [`Fallback`] and the caller reruns the statement through sqlx,
-//! which keeps the error text and semantics of the existing path (reads are idempotent).
+//! sqlx runs `sqlite3_step` on a worker thread and sends every row back over a channel, then
+//! `sqlite3_value_dup`s each column. A [`ReadConn`] is opened beside the sqlx pool, read-only,
+//! and runs prepare / bind / step / copy on the calling thread into owned [`Cell`]s, with a
+//! per-connection prepared-statement cache. Reads only. Any failure is [`Fallback`]: the caller
+//! reruns the statement through sqlx, which keeps its error text and semantics (reads are
+//! idempotent). `lock_handle()` is NOT used: it deadlocks under repeated use (BENCH.md).
 
 use libsqlite3_sys as ffi;
-use sqlx::sqlite::LockedSqliteHandle;
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::Arc;
 
@@ -52,62 +51,208 @@ impl Rows {
 #[derive(Debug, Clone, Copy)]
 pub struct Fallback;
 
-struct Stmt(*mut ffi::sqlite3_stmt);
-impl Drop for Stmt {
-    fn drop(&mut self) {
-        // SAFETY: `self.0` came from a successful `sqlite3_prepare_v2` and is finalized once.
-        unsafe { ffi::sqlite3_finalize(self.0) };
+/// A read-only connection to a database file, with a prepared-statement cache.
+pub struct ReadConn {
+    db: *mut ffi::sqlite3,
+    cache: std::collections::HashMap<Box<str>, Prepared>,
+}
+
+struct Prepared {
+    stmt: *mut ffi::sqlite3_stmt,
+    names: Arc<[Box<str>]>,
+    decl: Arc<[Box<str>]>,
+}
+
+// SAFETY: a `sqlite3*` opened with SQLITE_OPEN_NOMUTEX may move between threads as long as only
+// one thread uses it at a time. `ReadConn` is `!Sync` (raw pointers) and every method takes
+// `&mut self`, so exclusive use is enforced by the borrow checker.
+unsafe impl Send for ReadConn {}
+
+const CACHE_CAP: usize = 128;
+
+impl ReadConn {
+    /// Open `path` read-only. `busy_ms` is the busy timeout; `pragmas` are `(name, value)` pairs
+    /// of plain words applied after the open (a failing one is ignored: it only tunes).
+    ///
+    /// # Errors
+    /// [`Fallback`] when the file cannot be opened read-only.
+    pub fn open(path: &std::path::Path, busy_ms: u32, pragmas: &[(&str, &str)]) -> Result<Self, Fallback> {
+        let c_path = std::ffi::CString::new(path.to_str().ok_or(Fallback)?).map_err(|_| Fallback)?;
+        let mut db: *mut ffi::sqlite3 = std::ptr::null_mut();
+        // SAFETY: `c_path` is NUL-terminated and outlives the call; `db` receives the handle.
+        let rc = unsafe {
+            ffi::sqlite3_open_v2(
+                c_path.as_ptr(),
+                &mut db,
+                ffi::SQLITE_OPEN_READONLY | ffi::SQLITE_OPEN_NOMUTEX,
+                std::ptr::null(),
+            )
+        };
+        if rc != ffi::SQLITE_OK {
+            if !db.is_null() {
+                // SAFETY: a handle from a failed open must still be closed.
+                unsafe { ffi::sqlite3_close(db) };
+            }
+            return Err(Fallback);
+        }
+        let mut conn = Self { db, cache: std::collections::HashMap::new() };
+        // SAFETY: `db` is the open handle just made.
+        unsafe { ffi::sqlite3_busy_timeout(db, c_int::try_from(busy_ms).unwrap_or(c_int::MAX)) };
+        for (name, value) in pragmas {
+            let sql = format!("PRAGMA {name} = {value}");
+            let _ = conn.exec(&sql);
+        }
+        Ok(conn)
+    }
+
+    fn exec(&mut self, sql: &str) -> Result<(), Fallback> {
+        let c = std::ffi::CString::new(sql).map_err(|_| Fallback)?;
+        // SAFETY: `self.db` is open; `c` is NUL-terminated; no callback, no error buffer.
+        let rc = unsafe {
+            ffi::sqlite3_exec(self.db, c.as_ptr(), None, std::ptr::null_mut(), std::ptr::null_mut())
+        };
+        if rc == ffi::SQLITE_OK { Ok(()) } else { Err(Fallback) }
+    }
+
+    /// Turn double-quoted string literals off (Rails `strict: true`), like [`set_strict_strings`].
+    ///
+    /// # Errors
+    /// [`Fallback`] when SQLite refuses the setting.
+    pub fn set_strict_strings(&mut self, strict: bool) -> Result<(), Fallback> {
+        let allow = i32::from(!strict);
+        for op in [ffi::SQLITE_DBCONFIG_DQS_DML, ffi::SQLITE_DBCONFIG_DQS_DDL] {
+            // SAFETY: as in `set_strict_strings`: open handle, exclusive `&mut self`, int flag
+            // and a null out-pointer.
+            let rc = unsafe { ffi::sqlite3_db_config(self.db, op, allow, std::ptr::null_mut::<i32>()) };
+            if rc != ffi::SQLITE_OK {
+                return Err(Fallback);
+            }
+        }
+        Ok(())
+    }
+
+    fn prepared(&mut self, sql: &str) -> Result<&Prepared, Fallback> {
+        if !self.cache.contains_key(sql) {
+            if self.cache.len() >= CACHE_CAP {
+                self.clear_cache();
+            }
+            let p = self.prepare(sql)?;
+            self.cache.insert(sql.into(), p);
+        }
+        self.cache.get(sql).ok_or(Fallback)
+    }
+
+    fn clear_cache(&mut self) {
+        for (_, p) in self.cache.drain() {
+            // SAFETY: each cached statement was prepared on this connection and is finalized once.
+            unsafe { ffi::sqlite3_finalize(p.stmt) };
+        }
+    }
+
+    fn prepare(&mut self, sql: &str) -> Result<Prepared, Fallback> {
+        let len = c_int::try_from(sql.len()).map_err(|_| Fallback)?;
+        let mut raw: *mut ffi::sqlite3_stmt = std::ptr::null_mut();
+        let mut tail: *const c_char = std::ptr::null();
+        // SAFETY: `self.db` is open and used only by this thread; `sql` is valid for `len` bytes.
+        let rc = unsafe {
+            ffi::sqlite3_prepare_v2(self.db, sql.as_ptr().cast::<c_char>(), len, &mut raw, &mut tail)
+        };
+        if rc != ffi::SQLITE_OK || raw.is_null() {
+            if !raw.is_null() {
+                // SAFETY: a non-null statement from prepare is ours to finalize.
+                unsafe { ffi::sqlite3_finalize(raw) };
+            }
+            return Err(Fallback);
+        }
+        let guard = Prepared { stmt: raw, names: Arc::from([]), decl: Arc::from([]) };
+        let fail = |g: Prepared| {
+            // SAFETY: `g.stmt` is the live statement made above.
+            unsafe { ffi::sqlite3_finalize(g.stmt) };
+            Fallback
+        };
+        // Only one statement per call, and only a read.
+        let consumed = (tail as usize).wrapping_sub(sql.as_ptr() as usize);
+        if consumed < sql.len() && !sql[consumed..].trim().is_empty() {
+            return Err(fail(guard));
+        }
+        // SAFETY: `raw` is live.
+        if unsafe { ffi::sqlite3_stmt_readonly(raw) } == 0 {
+            return Err(fail(guard));
+        }
+        // SAFETY: `raw` is live.
+        let ncols = usize::try_from(unsafe { ffi::sqlite3_column_count(raw) }).unwrap_or(0);
+        if ncols == 0 {
+            return Err(fail(guard));
+        }
+        let mut names = Vec::with_capacity(ncols);
+        let mut decl = Vec::with_capacity(ncols);
+        for i in 0..ncols {
+            let ci = i as c_int;
+            // SAFETY: `ci < ncols`; the strings are NUL-terminated, valid until the next
+            // prepare/step/finalize, and copied immediately.
+            let (n, d) = unsafe {
+                (c_str(ffi::sqlite3_column_name(raw, ci)), c_str(ffi::sqlite3_column_decltype(raw, ci)))
+            };
+            let Some(n) = n else { return Err(fail(guard)) };
+            names.push(n);
+            decl.push(d.unwrap_or_default().to_ascii_lowercase().into_boxed_str());
+        }
+        Ok(Prepared { stmt: raw, names: names.into(), decl: decl.into() })
+    }
+
+    /// Run a read statement.
+    ///
+    /// # Errors
+    /// [`Fallback`] on any SQLite error, a non-UTF-8 text value, a statement that is not a single
+    /// read, or a parameter-count mismatch.
+    pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
+        let p = self.prepared(sql)?;
+        let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
+        let out = run(stmt, params, names.len());
+        // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
+        unsafe {
+            ffi::sqlite3_reset(stmt);
+            ffi::sqlite3_clear_bindings(stmt);
+        }
+        match out {
+            Ok(cells) => Ok(Rows { names, decl, cells }),
+            Err(e) => {
+                // A statement that failed is not kept.
+                if let Some(p) = self.cache.remove(sql) {
+                    // SAFETY: cached on this connection, finalized once.
+                    unsafe { ffi::sqlite3_finalize(p.stmt) };
+                }
+                Err(e)
+            }
+        }
     }
 }
 
-/// Run a read statement on the locked connection.
-///
-/// # Errors
-/// [`Fallback`] on any SQLite error, a non-UTF-8 text value, or a statement with no tail we
-/// understand (more than one statement).
-pub fn query(
-    handle: &mut LockedSqliteHandle<'_>,
-    sql: &str,
-    params: &[Param<'_>],
-) -> Result<Rows, Fallback> {
-    let db = handle.as_raw_handle().as_ptr();
-    let len = c_int::try_from(sql.len()).map_err(|_| Fallback)?;
-    let mut raw: *mut ffi::sqlite3_stmt = std::ptr::null_mut();
-    let mut tail: *const c_char = std::ptr::null();
-    // SAFETY: `db` is the open connection locked by `handle` (exclusive borrow, no other
-    // thread uses it). `sql` is valid for `len` bytes; sqlite copies what it needs.
-    let rc = unsafe {
-        ffi::sqlite3_prepare_v2(db, sql.as_ptr().cast::<c_char>(), len, &mut raw, &mut tail)
-    };
-    if rc != ffi::SQLITE_OK || raw.is_null() {
-        if !raw.is_null() {
-            // SAFETY: a non-null statement from prepare is ours to finalize.
-            unsafe { ffi::sqlite3_finalize(raw) };
-        }
-        return Err(Fallback);
+impl Drop for ReadConn {
+    fn drop(&mut self) {
+        self.clear_cache();
+        // SAFETY: all statements are finalized above, so close cannot fail with BUSY.
+        unsafe { ffi::sqlite3_close(self.db) };
     }
-    let stmt = Stmt(raw);
-    // Only one statement per call.
-    let consumed = (tail as usize).wrapping_sub(sql.as_ptr() as usize);
-    if consumed < sql.len() && !sql[consumed..].trim().is_empty() {
-        return Err(Fallback);
-    }
-    // SAFETY: `stmt.0` is a live prepared statement.
-    let expected = unsafe { ffi::sqlite3_bind_parameter_count(stmt.0) };
+}
+
+fn run(stmt: *mut ffi::sqlite3_stmt, params: &[Param<'_>], ncols: usize) -> Result<Vec<Cell>, Fallback> {
+    // SAFETY: `stmt` is a live prepared statement owned by the calling `ReadConn`.
+    let expected = unsafe { ffi::sqlite3_bind_parameter_count(stmt) };
     if usize::try_from(expected).ok() != Some(params.len()) {
         return Err(Fallback);
     }
     for (i, p) in params.iter().enumerate() {
         let idx = c_int::try_from(i + 1).map_err(|_| Fallback)?;
-        // SAFETY: `stmt.0` is live; `idx` is within the parameter count checked above; text and
+        // SAFETY: `stmt` is live; `idx` is within the parameter count checked above; text and
         // blob are bound SQLITE_TRANSIENT so sqlite copies them before the call returns.
         let rc = unsafe {
             match *p {
-                Param::Null => ffi::sqlite3_bind_null(stmt.0, idx),
-                Param::Int(v) => ffi::sqlite3_bind_int64(stmt.0, idx, v),
-                Param::Real(v) => ffi::sqlite3_bind_double(stmt.0, idx, v),
+                Param::Null => ffi::sqlite3_bind_null(stmt, idx),
+                Param::Int(v) => ffi::sqlite3_bind_int64(stmt, idx, v),
+                Param::Real(v) => ffi::sqlite3_bind_double(stmt, idx, v),
                 Param::Text(s) => ffi::sqlite3_bind_text64(
-                    stmt.0,
+                    stmt,
                     idx,
                     s.as_ptr().cast::<c_char>(),
                     s.len() as u64,
@@ -116,10 +261,10 @@ pub fn query(
                 ),
                 Param::Blob(b) => {
                     if b.is_empty() {
-                        ffi::sqlite3_bind_zeroblob(stmt.0, idx, 0)
+                        ffi::sqlite3_bind_zeroblob(stmt, idx, 0)
                     } else {
                         ffi::sqlite3_bind_blob64(
-                            stmt.0,
+                            stmt,
                             idx,
                             b.as_ptr().cast::<c_void>(),
                             b.len() as u64,
@@ -133,76 +278,56 @@ pub fn query(
             return Err(Fallback);
         }
     }
-    // SAFETY: `stmt.0` is live.
-    let ncols = usize::try_from(unsafe { ffi::sqlite3_column_count(stmt.0) }).map_err(|_| Fallback)?;
-    if ncols == 0 {
-        return Err(Fallback);
-    }
-    let mut names = Vec::with_capacity(ncols);
-    let mut decl = Vec::with_capacity(ncols);
-    for i in 0..ncols {
-        let ci = c_int::try_from(i).map_err(|_| Fallback)?;
-        // SAFETY: `ci < ncols`; the returned strings are NUL-terminated and live until the next
-        // prepare/step/finalize, so they are copied immediately.
-        unsafe {
-            names.push(c_str(ffi::sqlite3_column_name(stmt.0, ci)).ok_or(Fallback)?);
-            decl.push(
-                c_str(ffi::sqlite3_column_decltype(stmt.0, ci))
-                    .unwrap_or_default()
-                    .to_ascii_lowercase()
-                    .into_boxed_str(),
-            );
-        }
-    }
     let mut cells: Vec<Cell> = Vec::new();
     loop {
-        // SAFETY: `stmt.0` is live.
-        match unsafe { ffi::sqlite3_step(stmt.0) } {
+        // SAFETY: `stmt` is live.
+        match unsafe { ffi::sqlite3_step(stmt) } {
             ffi::SQLITE_ROW => {
                 cells.reserve(ncols);
                 for i in 0..ncols {
-                    let ci = c_int::try_from(i).map_err(|_| Fallback)?;
                     // SAFETY: after SQLITE_ROW every column index < ncols is readable; the text
-                    // and blob pointers are valid until the next step, and are copied here. The
-                    // type is read before any conversion, as the SQLite docs require, and text
-                    // bytes are read before `sqlite3_column_bytes` per the same rule.
-                    let cell = unsafe {
-                        match ffi::sqlite3_column_type(stmt.0, ci) {
-                            ffi::SQLITE_INTEGER => Cell::Int(ffi::sqlite3_column_int64(stmt.0, ci)),
-                            ffi::SQLITE_FLOAT => Cell::Real(ffi::sqlite3_column_double(stmt.0, ci)),
-                            ffi::SQLITE_TEXT => {
-                                let p = ffi::sqlite3_column_text(stmt.0, ci);
-                                let n = usize::try_from(ffi::sqlite3_column_bytes(stmt.0, ci))
-                                    .map_err(|_| Fallback)?;
-                                if p.is_null() {
-                                    return Err(Fallback);
-                                }
-                                let b = std::slice::from_raw_parts(p, n);
-                                Cell::Text(
-                                    std::str::from_utf8(b).map_err(|_| Fallback)?.into(),
-                                )
-                            }
-                            ffi::SQLITE_BLOB => {
-                                let p = ffi::sqlite3_column_blob(stmt.0, ci);
-                                let n = usize::try_from(ffi::sqlite3_column_bytes(stmt.0, ci))
-                                    .map_err(|_| Fallback)?;
-                                if p.is_null() || n == 0 {
-                                    Cell::Blob(Box::default())
-                                } else {
-                                    Cell::Blob(std::slice::from_raw_parts(p.cast::<u8>(), n).into())
-                                }
-                            }
-                            _ => Cell::Null,
-                        }
-                    };
+                    // and blob pointers are valid until the next step and are copied here. The
+                    // type is read first, and text bytes before `sqlite3_column_bytes`, as the
+                    // SQLite docs require.
+                    let cell = unsafe { read_cell(stmt, i as c_int)? };
                     cells.push(cell);
                 }
             }
-            ffi::SQLITE_DONE => break,
+            ffi::SQLITE_DONE => return Ok(cells),
             _ => return Err(Fallback),
         }
     }
-    Ok(Rows { names: names.into(), decl: decl.into(), cells })
+}
+
+/// # Safety
+/// `stmt` is live and positioned on a row; `ci` is a valid column index.
+unsafe fn read_cell(stmt: *mut ffi::sqlite3_stmt, ci: c_int) -> Result<Cell, Fallback> {
+    // SAFETY: caller contract.
+    unsafe {
+        Ok(match ffi::sqlite3_column_type(stmt, ci) {
+            ffi::SQLITE_INTEGER => Cell::Int(ffi::sqlite3_column_int64(stmt, ci)),
+            ffi::SQLITE_FLOAT => Cell::Real(ffi::sqlite3_column_double(stmt, ci)),
+            ffi::SQLITE_TEXT => {
+                let p = ffi::sqlite3_column_text(stmt, ci);
+                let n = usize::try_from(ffi::sqlite3_column_bytes(stmt, ci)).map_err(|_| Fallback)?;
+                if p.is_null() {
+                    return Err(Fallback);
+                }
+                let b = std::slice::from_raw_parts(p, n);
+                Cell::Text(std::str::from_utf8(b).map_err(|_| Fallback)?.into())
+            }
+            ffi::SQLITE_BLOB => {
+                let p = ffi::sqlite3_column_blob(stmt, ci);
+                let n = usize::try_from(ffi::sqlite3_column_bytes(stmt, ci)).map_err(|_| Fallback)?;
+                if p.is_null() || n == 0 {
+                    Cell::Blob(Box::default())
+                } else {
+                    Cell::Blob(std::slice::from_raw_parts(p.cast::<u8>(), n).into())
+                }
+            }
+            _ => Cell::Null,
+        })
+    }
 }
 
 /// # Safety
