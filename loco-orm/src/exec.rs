@@ -2992,14 +2992,19 @@ impl Executor for Db {
                 // A handle with a default isolation level runs a write in a transaction at
                 // that level, as Rails wraps `create!` (and so `with_transaction_isolation_level`
                 // reaches implicit transactions).
-                let tx = self.begin_planned(&TxOptions::new(), false).await?;
-                return match tx.core.fetch(statement).await {
-                    Ok(rows) => tx.commit().await.map(|()| rows),
-                    Err(error) => {
-                        tx.rollback().await.ok();
-                        Err(error)
+                // Boxed: the transaction's futures are ~7 KB, and every write's own future
+                // would carry them otherwise.
+                return Box::pin(async move {
+                    let tx = self.begin_planned(&TxOptions::new(), false).await?;
+                    match tx.core.fetch(statement).await {
+                        Ok(rows) => tx.commit().await.map(|()| rows),
+                        Err(error) => {
+                            tx.rollback().await.ok();
+                            Err(error)
+                        }
                     }
-                };
+                })
+                .await;
             }
             self.inner.hooks.report(&statement.reports)?;
             self.inner
@@ -3008,10 +3013,7 @@ impl Executor for Db {
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             if traced.is_some() {
                 // A listener is attached: acquire first, so the event carries `lock_wait`.
-                return match self
-                    .inner
-                    .pool
-                    .fetch_waited(statement)
+                return match Box::pin(self.inner.pool.fetch_waited(statement))
                     .await
                     .map_err(|e| e.in_pool(pool))
                 {

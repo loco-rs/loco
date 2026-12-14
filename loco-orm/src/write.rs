@@ -328,8 +328,7 @@ where
 {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)
-                .await
+            Box::pin(pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)).await
         }
         None => insert_in::<M, E>(given, db).await,
     }
@@ -738,6 +737,31 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
     Ok(())
 }
 
+/// Whether [`validation_phase`] would do nothing for this draft: no callbacks, defaults or rules,
+/// and no encrypted column written outside a writable context. A plain model's write skips the
+/// phase's future then, so that future (boxed when it runs) does not size every write's own.
+fn validation_idle<M: Model>(draft: &Draft<'_, M>) -> bool {
+    if M::HOOKED || M::DEFAULTS || M::VALIDATED || M::QUERY_RULES {
+        return false;
+    }
+    let mut errors = crate::error::ValidationErrors::new();
+    protected_encryption_rule::<M>(draft, &mut errors);
+    errors.is_empty()
+}
+
+/// [`validation_phase`], boxed and only when it has work ([`validation_idle`]).
+async fn validate_write<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
+    if validation_idle::<M>(draft) {
+        return Ok(());
+    }
+    Box::pin(validation_phase::<M, E>(draft, db)).await
+}
+
+/// Whether a write has after-the-statement callbacks to run ([`settle_with`]'s own early return).
+fn settles<M: Model, E: Executor>(db: &E) -> bool {
+    M::HOOKED || db.__hooks().is_some_and(|h| h.dynamic.any())
+}
+
 /// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
 async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Result<()> {
     let chain = if M::HOOKED { M::__chain() } else { None };
@@ -1023,16 +1047,15 @@ where
         // reads them (`self.born_at = created_at`).
         prestamp::<M>(&mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
-        M::__before_write_in(
+        Box::pin(M::__before_write_in(
             &mut Draft::creating(&mut given),
             Op::Create,
             &AsPrimary::over(db),
-        )
+        ))
         .await?;
     }
     if !skip {
-        validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
-            .await?;
+        validate_write::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
     if pending.skipped().is_some() {
@@ -1072,13 +1095,22 @@ where
             record
         };
     if M::COUNTS {
-        record.__count_parents(None, 1, true, db).await?;
+        Box::pin(record.__count_parents(None, 1, true, db)).await?;
     }
-    settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
+    if settles::<M, E>(db) {
+        Box::pin(settle_with::<M, E, K>(
+            &record,
+            Op::Create,
+            db,
+            pending,
+            kids,
+        ))
+        .await?;
+    }
     // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
     // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
     if M::TOUCHES {
-        record.__touch_parents(None, M::COUNTS, db).await?;
+        Box::pin(record.__touch_parents(None, M::COUNTS, db)).await?;
     }
     Ok(record)
 }
@@ -2740,11 +2772,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        // Boxed: the flow's state machine is ~18 KB, and an unboxed one makes every caller's
-        // future trip clippy's `large_futures` (the saas starter's own `cargo clippy` runs it).
-        Box::pin(self.update_flow(db, false))
-            .await
-            .map(|(record, _)| record)
+        // Not boxed: `update_flow` boxes its transaction and hook arms, so a plain update's state
+        // machine is ~4.5 KB, under clippy's `large_futures` (the saas starter's own `cargo clippy`
+        // runs it).
+        self.update_flow(db, false).await.map(|(record, _)| record)
     }
 
     /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
@@ -2804,7 +2835,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let (record, changes) = Box::pin(self.update_flow(db, true)).await?;
+        let (record, changes) = self.update_flow(db, true).await?;
         Ok(Saved::new(record, changes))
     }
 
@@ -2816,24 +2847,30 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     {
         Ok(match pool_of::<M, E>(db) {
             Some(pool) => {
-                pool.transaction(async |tx| self.update_in(tx, track).await)
-                    .await?
+                // Boxed: the transaction's future is ~10 KB, and a plain update (no pool
+                // transaction, no hooks) should not carry it.
+                Box::pin(pool.transaction(async |tx| self.update_in(tx, track).await)).await?
             }
             // A hooked update inside an open transaction runs in a savepoint, so a
             // `before_write_in` that wrote a row and then aborted takes that row back
             // (Rails' `save` is its own savepoint under a non-joinable transaction, D395).
-            None if M::HOOKED => match db.__savepoint().await? {
-                Some(savepoint) => {
-                    let outcome = self.update_in(&savepoint, track).await;
-                    if outcome.is_ok() {
-                        savepoint.commit().await?;
-                    } else {
-                        savepoint.rollback().await.ok();
+            None if M::HOOKED => {
+                Box::pin(async move {
+                    match db.__savepoint().await? {
+                        Some(savepoint) => {
+                            let outcome = self.update_in(&savepoint, track).await;
+                            if outcome.is_ok() {
+                                savepoint.commit().await?;
+                            } else {
+                                savepoint.rollback().await.ok();
+                            }
+                            outcome
+                        }
+                        None => self.update_in(db, track).await,
                     }
-                    outcome?
-                }
-                None => self.update_in(db, track).await?,
-            },
+                })
+                .await?
+            }
             None => self.update_in(db, track).await?,
         })
     }
@@ -3157,17 +3194,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
-            M::__before_write_in(
+            Box::pin(M::__before_write_in(
                 &mut Draft::updating(&record, &mut sets),
                 Op::Update,
                 &AsPrimary::over(db),
-            )
+            ))
             .await?;
         }
         if !skip_validation {
             // Rails validates the whole record on every save: the stored values and what this write
             // sets, `on: :update` rules over untouched columns included (D1850).
-            validation_phase::<M, E>(
+            validate_write::<M, E>(
                 &mut Draft::updating(&record, &mut sets)
                     .in_contexts(contexts)
                     .in_full(),
@@ -3212,7 +3249,16 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if sets.is_empty() {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
-            settle_with::<M, E, K>(&record, Op::Update, db, pending, kids).await?;
+            if settles::<M, E>(db) {
+                Box::pin(settle_with::<M, E, K>(
+                    &record,
+                    Op::Update,
+                    db,
+                    pending,
+                    kids,
+                ))
+                .await?;
+            }
             return Ok((record, Vec::new()));
         }
         if !no_touch && M::RECORD_TIMESTAMPS {
@@ -3311,17 +3357,24 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             stored
         };
         if M::COUNTS {
-            stored
-                .__count_parents(Some(&record), 0, !no_touch, db)
-                .await?;
+            Box::pin(stored.__count_parents(Some(&record), 0, !no_touch, db)).await?;
         }
         for hop in &cascades {
-            assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
+            Box::pin(assoc::cascade_key::<M, E>(&record, &stored, hop, db)).await?;
         }
-        settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
+        if settles::<M, E>(db) {
+            Box::pin(settle_with::<M, E, K>(
+                &stored,
+                Op::Update,
+                db,
+                pending,
+                kids,
+            ))
+            .await?;
+        }
         // After the model's own `after_update` callbacks: Rails' `belongs_to .. touch` is declared before them.
         if M::TOUCHES && !no_touch {
-            stored.__touch_parents(Some(&record), false, db).await?;
+            Box::pin(stored.__touch_parents(Some(&record), false, db)).await?;
         }
         // `current` is the record as it was read: nothing wrote to it since, so it is the "was" side.
         if !track {
