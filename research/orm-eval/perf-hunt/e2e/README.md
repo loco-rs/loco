@@ -17,5 +17,5 @@ one puma process under the GVL (no forked workers), which is its default for thi
 reads before creates so the table does not grow under the reads. Results: `fair_oha_c8.txt`.
 Rails: `puma -w 4 -t 5:5` (4 forked workers, 5 threads each), `RAILS_ENV=production`, SQLite, fresh copy of the seeded DB.
 C2: `blog-cli start`, release build, same seed, fresh copy. index = random page 1–9 of 20; show = random id 10–999; create = unique title per request
-(`-Z` body file). About 1% (Rails) and 5% (C2) of creates return 422 (a tag-name race on the shared `fresh` tag; counted in req/s). Binary is the
+(`-Z` body file). About 1% (Rails) and 5% (C2) of creates return 422: `oha -Z` draws body lines at random with replacement, so some titles (and slugs) repeat (APPS.md A5c). Counted in req/s; success-only numbers are in A5c. Binary is the
 one built before the A4 change. The client still shares the 4 cores with the server.
