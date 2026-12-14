@@ -402,6 +402,10 @@ for l in sys.stdin:
     echo $? >"$2/$n.rc"
   }
   export -f pg_one
+  # D3800: the binaries run outside cargo, so .cargo/config.toml [env] does not reach them. Without its
+  # RUST_MIN_STACK, grp_aw_correlate and grp_in_m overflowed the stack on PG (verify 148: 438 tests unreported).
+  local stack; stack="$(sed -n 's/^RUST_MIN_STACK *= *"\([0-9]*\)".*/\1/p' "$L/.cargo/config.toml")"
+  [ -n "${RUST_MIN_STACK:-}" ] || [ -z "$stack" ] || export RUST_MIN_STACK="$stack"
   xargs -a "$tmp/bins.txt" -P "$jobs" -I{} bash -c 'pg_one "$@"' _ {} "$tmp" "$iso" "$L/loco-orm"
   local rc=0 b n r
   : >"$out"

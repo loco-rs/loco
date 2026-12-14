@@ -19,6 +19,7 @@ async fn flags(db: &Db, f: impl std::future::Future<Output = ()>) -> Vec<bool> {
     let log = seen.clone();
     db.on_statement(move |e| log.lock().unwrap().push(e.allow_retry()));
     f.await;
+    #[allow(clippy::let_and_return)] // the guard must drop before `seen`
     let out = seen.lock().unwrap().clone();
     out
 }

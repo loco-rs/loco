@@ -6,7 +6,6 @@
 #[path = "../w4_support/scratch.rs"]
 mod scratch;
 
-#[allow(dead_code)]
 #[path = "../w4_support/common.rs"]
 mod common;
 

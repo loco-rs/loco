@@ -3392,7 +3392,7 @@ impl<R: Relation> Reflected for R {
 /// whose class is only known per row.
 ///
 /// # Errors
-/// [`Error::Configuration`](crate::Error::Configuration) with Rails' sentence for a polymorphic relation.
+/// [`Error::Configuration`] with Rails' sentence for a polymorphic relation.
 // The relation is a zero-sized witness that names the type: it is passed, never read.
 #[allow(clippy::needless_pass_by_value)]
 pub fn klass_of<R: Reflected>(relation: R) -> Result<&'static str> {
@@ -6822,7 +6822,7 @@ impl<M: Model> Preloader<M, ()> {
 }
 
 impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
-    /// Load a relation: a relation constant or an [`Include`](Include)
+    /// Load a relation: a relation constant or an [`Include`]
     /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
     #[must_use]
     pub fn with<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {

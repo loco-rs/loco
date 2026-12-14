@@ -949,7 +949,7 @@ pub fn loaded_batches_by<M: Keyed>(
 }
 
 /// A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is
-/// taken, so no statement can be sent. Built by [`Loaded::in_batches`]; `None` there when the
+/// taken, so no statement can be sent. Built by `Loaded::in_batches`; `None` there when the
 /// relation is not loaded (it then walks the database with [`Query::in_batches`]).
 #[must_use]
 pub struct LoadedBatches<'a, M: Keyed> {

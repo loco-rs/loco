@@ -71,6 +71,7 @@ pub struct Owner {
 }
 
 #[sti_enum(base = Animal, kind = Kind, column = kind)]
+#[allow(dead_code)] // the test matches on the variant, not its payload
 pub enum AnyAnimal {
     #[base]
     Animal(Animal),

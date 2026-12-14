@@ -8,6 +8,9 @@
 //! capture works with or without an installed subscriber. With the default
 //! ([`WarningAction::Ignore`]) nothing is wrapped and nothing is captured.
 
+// SQLite has no server notices: a SQLite-only build keeps the policy type but never applies it.
+#![cfg_attr(not(feature = "postgres"), allow(dead_code))]
+
 use std::fmt;
 
 pub use crate::error::Warning;

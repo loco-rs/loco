@@ -560,7 +560,7 @@ async fn rel_cancel() {
             drop(body);
             // the single connection is back and nothing half-written survives
             assert_eq!(
-                Author::filter(Author::owner.eq(&format!("{d}c")))
+                Author::filter(Author::owner.eq(format!("{d}c")))
                     .count(&db)
                     .await
                     .unwrap(),

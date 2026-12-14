@@ -16,14 +16,9 @@ use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
 
-/// An in-memory SQLite database lives in one connection, so the pool is capped at one.
-pub(super) fn is_in_memory(url: &str) -> bool {
-    url.contains(":memory:") || url.contains("mode=memory")
-}
-
 /// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
 pub(super) fn file_exists(url: &str) -> bool {
-    if is_in_memory(url) {
+    if super::is_in_memory(url) {
         return true;
     }
     SqliteConnectOptions::from_str(url)
@@ -143,7 +138,7 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
 }
 
 pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
-    let in_memory = is_in_memory(&config.url);
+    let in_memory = super::is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
