@@ -673,11 +673,58 @@ pub(super) fn get_array_nullable(
     })
 }
 
+
+/// Binary-format fast path (P-APPS-1): the column's type OID and, when the value is not NULL,
+/// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
+/// keeps sqlx's type-compatibility checks and error messages for everything unusual.
+fn binary_cell(row: &PgRow, index: usize) -> Option<(u32, Option<&[u8]>)> {
+    use sqlx::ValueRef as _;
+    let raw = row.try_get_raw(index).ok()?;
+    if raw.format() != sqlx::postgres::PgValueFormat::Binary {
+        return None;
+    }
+    let oid = raw.type_info().oid()?.0;
+    if raw.is_null() {
+        return Some((oid, None));
+    }
+    raw.as_bytes().ok().map(|bytes| (oid, Some(bytes)))
+}
+
+const OID_INT8: u32 = 20;
+const OID_INT2: u32 = 21;
+const OID_INT4: u32 = 23;
+const OID_TEXT: u32 = 25;
+const OID_VARCHAR: u32 = 1043;
+const OID_TIMESTAMP: u32 = 1114;
+const OID_TIMESTAMPTZ: u32 = 1184;
+/// Microseconds from the Unix epoch to PostgreSQL's 2000-01-01.
+const PG_EPOCH_MICROS: i64 = 946_684_800_000_000;
+
+/// A binary `timestamp` / `timestamptz` as an instant; `None` for `infinity` or anything out of range.
+fn timestamp_micros(bytes: &[u8]) -> Option<chrono::DateTime<chrono::Utc>> {
+    let micros = i64::from_be_bytes(bytes.try_into().ok()?);
+    chrono::DateTime::from_timestamp_micros(micros.checked_add(PG_EPOCH_MICROS)?)
+}
+
 /// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; as process-zone wall time under
 /// `:local`; `t.timestamps`
 /// is a `timestamp` unless `datetime_type` says otherwise, D1861).
 pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
     use sqlx::{TypeInfo, ValueRef};
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_TIMESTAMPTZ, Some(bytes))) => {
+            if let Some(t) = timestamp_micros(bytes) {
+                return Ok(Some(t));
+            }
+        }
+        Some((OID_TIMESTAMP, Some(bytes))) => {
+            if let Some(t) = timestamp_micros(bytes) {
+                return Ok(Some(if local { super::local_instant(t.naive_utc()) } else { t }));
+            }
+        }
+        _ => {}
+    }
     let plain = row
         .try_get_raw(index)
         .map(|v| v.type_info().name() == "TIMESTAMP")
@@ -731,7 +778,6 @@ exact! {
     get_bool -> bool;
     get_i16 -> i16;
     get_f64 -> f64;
-    get_string -> String;
     get_bytes -> Vec<u8>;
     get_naive_datetime -> NaiveDateTime;
     get_date -> Date;
@@ -760,6 +806,22 @@ exact! {
     get_array_opt_timestamp -> Vec<Option<Timestamp>>;
     get_array_opt_decimal -> Vec<Option<Decimal>>;
     get_array_opt_json -> Vec<Option<serde_json::Value>>;
+}
+
+/// `text` / `varchar`, read straight from the binary cell; any other type goes through sqlx's
+/// compatibility rules.
+pub(super) fn get_string(row: &PgRow, index: usize) -> Result<Option<String>> {
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_TEXT | OID_VARCHAR, Some(bytes))) => {
+            if let Ok(text) = std::str::from_utf8(bytes) {
+                return Ok(Some(text.to_owned()));
+            }
+        }
+        _ => {}
+    }
+    row.try_get::<Option<String>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
@@ -871,6 +933,25 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
 
 /// `bigint`, or a narrower integer widened.
 pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_INT8, Some(b))) => {
+            if let Ok(a) = b.try_into() {
+                return Ok(Some(i64::from_be_bytes(a)));
+            }
+        }
+        Some((OID_INT4, Some(b))) => {
+            if let Ok(a) = b.try_into() {
+                return Ok(Some(i64::from(i32::from_be_bytes(a))));
+            }
+        }
+        Some((OID_INT2, Some(b))) => {
+            if let Ok(a) = b.try_into() {
+                return Ok(Some(i64::from(i16::from_be_bytes(a))));
+            }
+        }
+        _ => {}
+    }
     match row.try_get::<Option<i64>, _>(index) {
         Ok(value) => Ok(value),
         Err(first) => match get_i32(row, index) {
