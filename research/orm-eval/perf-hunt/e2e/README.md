@@ -10,3 +10,12 @@ comments with authors), `POST /api/posts` (create_with_tags, 2 tags, publish). R
 
 Caveats: client and server share the CPUs; the client is a single python process, so Loco at conc=8 may be client-bound. Rails runs
 one puma process under the GVL (no forked workers), which is its default for this app. Single 8 s runs; ratios under 1.3x are ties.
+
+## Fair-baseline pass (oha, Rails clustered)
+
+`cells_oha.sh <port> <conc> <label> <secs>`: oha 1.17 (a Rust client, far lighter than the python one), 8 s per run, 3 runs per cell,
+reads before creates so the table does not grow under the reads. Results: `fair_oha_c8.txt`.
+Rails: `puma -w 4 -t 5:5` (4 forked workers, 5 threads each), `RAILS_ENV=production`, SQLite, fresh copy of the seeded DB.
+C2: `blog-cli start`, release build, same seed, fresh copy. index = random page 1–9 of 20; show = random id 10–999; create = unique title per request
+(`-Z` body file). About 1% (Rails) and 5% (C2) of creates return 422 (a tag-name race on the shared `fresh` tag; counted in req/s). Binary is the
+one built before the A4 change. The client still shares the 4 cores with the server.
