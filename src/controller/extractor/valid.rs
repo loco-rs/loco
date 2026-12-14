@@ -241,9 +241,8 @@ impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
 ///
 /// Returned as is, it answers with the app's validation response: `422` with
 /// `{"error": "unprocessable_entity", "description": "Validation failed",
-/// "errors": {"title": ["can't be blank"]}}` when
-/// `errors.validation_response` is `unprocessable_entity`, and the 1.x `400`
-/// body otherwise. To handle it yourself, take
+/// "errors": {"title": ["can't be blank"]}}` by default, and the 1.x `400`
+/// body when `errors.validation_response` is `bad_request`. To handle it yourself, take
 /// `Result<Valid<Form<T>>, Invalid>` in the handler.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -861,24 +860,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn field_failure_outside_a_request_answers_with_the_legacy_body() {
+    async fn field_failure_outside_a_request_answers_with_the_default_422() {
         let req = json_request(r#"{"username":"al","email":"alice@example.com"}"#);
         let invalid = Valid::<axum::Json<Signup>>::from_request(req, &())
             .await
             .unwrap_err();
         let response = invalid.into_response();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
             .await
             .unwrap();
         let body: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(
             body,
-            json!({"errors": {"username": [{
-                "code": "length",
-                "message": "is too short",
-                "params": {"min": 3, "value": "al"}
-            }]}})
+            json!({
+                "error": "unprocessable_entity",
+                "description": "Validation failed",
+                "errors": {"username": ["is too short"]},
+            })
         );
     }
 }

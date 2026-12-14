@@ -187,7 +187,7 @@ async fn legacy_mode_keeps_400_body_byte_identical() {
 }
 
 #[tokio::test]
-async fn the_default_config_is_legacy() {
+async fn the_default_config_is_unprocessable_entity() {
     let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
     ctx.db = database().await;
     let server = serve(ctx);
@@ -195,7 +195,7 @@ async fn the_default_config_is_legacy() {
         .post("/signup")
         .json(&json!({ "title": "", "email": "a@example.com" }))
         .await;
-    assert_eq!(res.status_code(), StatusCode::BAD_REQUEST);
+    assert_eq!(res.status_code(), StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]

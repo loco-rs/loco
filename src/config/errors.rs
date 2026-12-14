@@ -52,14 +52,16 @@ impl Default for Errors {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum ValidationResponse {
-    /// `400` with `{"errors": {field: [{code, message, params}]}}`. The
-    /// default in 1.x, and what apps created before this setting get.
-    #[default]
+    /// `400` with `{"errors": {field: [{code, message, params}]}}`: the 1.x
+    /// shape, opt-in with `validation_response: bad_request` (`legacy` is
+    /// accepted too).
+    #[serde(rename = "bad_request", alias = "legacy")]
     Legacy,
     /// `422` with
     /// `{"error": "unprocessable_entity", "description": "Validation failed",
-    /// "errors": {field: ["message", ...]}}`. What `loco new` writes, and the
-    /// default in 2.0.
+    /// "errors": {field: ["message", ...]}}`, as Rails answers a failed
+    /// validation. The default.
+    #[default]
     UnprocessableEntity,
 }
 
@@ -68,12 +70,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn missing_block_and_missing_key_are_legacy() {
+    fn missing_block_and_missing_key_are_unprocessable_entity() {
         let errors: Errors = serde_yaml::from_str("{}").unwrap();
-        assert_eq!(errors.validation_response, ValidationResponse::Legacy);
+        assert_eq!(
+            errors.validation_response,
+            ValidationResponse::UnprocessableEntity
+        );
         assert_eq!(
             Errors::default().validation_response,
-            ValidationResponse::Legacy
+            ValidationResponse::UnprocessableEntity
         );
     }
 
@@ -94,6 +99,8 @@ mod tests {
             errors.validation_response,
             ValidationResponse::UnprocessableEntity
         );
+        let errors: Errors = serde_yaml::from_str("validation_response: bad_request").unwrap();
+        assert_eq!(errors.validation_response, ValidationResponse::Legacy);
         let errors: Errors = serde_yaml::from_str("validation_response: legacy").unwrap();
         assert_eq!(errors.validation_response, ValidationResponse::Legacy);
     }

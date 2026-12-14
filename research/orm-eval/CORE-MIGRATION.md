@@ -125,11 +125,22 @@ gated on `feature = "with-db"`.
 9. **Scripts**: `cargo loco db entities` no longer exists; drop it from CI.
    `db seed --dump-tables` → implement `Hooks::dump`.
 
+## Validation status: 422 by default
+
+Validation errors now answer `422 Unprocessable Entity` by default (the Rails
+way), with the body
+`{"error":"unprocessable_entity","description":"Validation failed","errors":{..}}`.
+Apps that need the old `400 Bad Request` legacy body opt in with:
+
+```yaml
+errors:
+  validation_response: bad_request   # `legacy` is accepted as an alias
+```
+
+**Upgrade step**: request tests asserting `400` on invalid input either change
+to `422` or set `validation_response: bad_request` in `config/test.yaml`.
+
 ## Open points for the coordinator
 
-* Validation errors keep the configured response: `400` with the legacy body
-  by default, `422` with `errors.validation_response: unprocessable_entity`.
-  Flipping the default to `422` would change every existing app's responses,
-  so it was left as a config choice; say if the default should flip.
 * `tests/golden/*` (generator fixtures) still reference SeaORM; they belong to
   the generators/starters unit and were not touched.

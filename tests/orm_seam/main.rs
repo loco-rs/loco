@@ -545,12 +545,12 @@ async fn every_orm_error_maps_to_a_status() {
         assert!(body["error"].is_string(), "{label}");
     }
 
-    // Validation: 400 by default (`errors.validation_response: legacy`, like every other
-    // validation failure), 422 when the app asks for it.
+    // Validation: 422 by default, like every other validation failure; 400 with
+    // `errors.validation_response: bad_request`.
     let mut errors = loco_orm::error::ValidationErrors::new();
     errors.add_base("title", "is too short (minimum is 2 characters)");
     let (status, _) = status_of(E::Validation(errors)).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]

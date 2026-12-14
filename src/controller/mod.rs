@@ -221,7 +221,7 @@ impl<T: Serialize> IntoResponse for Json<T> {
 ///
 /// The shape follows `errors.validation_response` of the app serving the
 /// request (see [`crate::config::ValidationResponse`]); outside a request it
-/// is the legacy one.
+/// is the default `422` one.
 fn validation_error_response(
     errors: &crate::validation::ModelValidationErrors,
 ) -> (StatusCode, ErrorDetail) {
@@ -553,7 +553,7 @@ mod tests {
         let (top_level_status, top_level_json) =
             response_json(Error::Validation(ModelValidationErrors { errors })).await;
 
-        assert_eq!(model_status, StatusCode::BAD_REQUEST);
+        assert_eq!(model_status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(model_status, top_level_status);
         assert_eq!(model_json, top_level_json);
     }
@@ -676,8 +676,12 @@ mod tests {
                 Error::Validation(crate::validation::ModelValidationErrors {
                     errors: std::collections::BTreeMap::new(),
                 }),
-                StatusCode::BAD_REQUEST,
-                serde_json::json!({"errors": {}}),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                serde_json::json!({
+                    "error": "unprocessable_entity",
+                    "description": "Validation failed",
+                    "errors": {},
+                }),
             ),
             (
                 Error::Message("boom".to_string()),
@@ -797,7 +801,11 @@ mod tests {
                 Error::Validation(crate::validation::ModelValidationErrors {
                     errors: std::collections::BTreeMap::new(),
                 }),
-                ErrorInfo::from_status(StatusCode::BAD_REQUEST),
+                ErrorInfo {
+                    status: StatusCode::UNPROCESSABLE_ENTITY,
+                    code: "unprocessable_entity".to_string(),
+                    description: Some("Validation failed".to_string()),
+                },
             ),
             (
                 OrderError::Shipped(1).into(),
