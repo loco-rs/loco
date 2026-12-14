@@ -111,7 +111,7 @@ impl Style {
     const COMPACT: Self = Self {
         first_sentence: true,
         where_clauses: false,
-        group_methods_over: Some(60),
+        group_methods_over: Some(20),
     };
 }
 
