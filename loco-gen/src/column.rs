@@ -369,12 +369,18 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         }
     }
 
-    Ok(Column {
+    let mut column = Column {
         name: name.to_string(),
         kind,
         nullable,
         unique,
-    })
+    };
+    // A counter (`comments_count:int`) starts at zero and is never NULL: the
+    // model layer increments it in place, which NULL would break.
+    if column.is_counter() {
+        column.nullable = false;
+    }
+    Ok(column)
 }
 
 /// Maps a bare scalar DSL base name to its `ScalarType`.
@@ -622,10 +628,31 @@ impl Column {
         if self.nullable {
             out.push_str(".null()");
         }
+        if self.is_counter() {
+            out.push_str(".default(0)");
+        }
         if self.unique {
             out.push_str(".unique()");
         }
         out
+    }
+
+    /// An integer column named `*_count`: a counter (`counter_cache` target),
+    /// which defaults to 0 and is `NOT NULL`.
+    #[must_use]
+    pub fn is_counter(&self) -> bool {
+        self.name.ends_with("_count")
+            && matches!(
+                &self.kind,
+                ColumnKind::Scalar(
+                    ScalarType::SmallInt
+                        | ScalarType::Int
+                        | ScalarType::BigInt
+                        | ScalarType::SmallUnsigned
+                        | ScalarType::Unsigned
+                        | ScalarType::BigUnsigned
+                )
+            )
     }
 
     /// The field type in a `#[model]` struct: `String`, `Option<i64>`, `Vec<String>`.

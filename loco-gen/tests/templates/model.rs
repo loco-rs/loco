@@ -451,3 +451,53 @@ fn to_table_points_a_reference_at_an_existing_model() {
         "{mig}"
     );
 }
+
+/// `comments_count:int` is a counter: `NOT NULL DEFAULT 0` in the migration
+/// and `#[column(default)]` on the model (so a create need not set it). The
+/// type stays `i64`: the column DSL's `int` is 64-bit.
+#[test]
+fn counter_columns_default_to_zero_and_timestamps_use_the_attribute() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/models/mod.rs", "")
+        .add_empty("tests/models/mod.rs")
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![
+                ("title".to_string(), "string!".to_string()),
+                ("comments_count".to_string(), "int".to_string()),
+            ],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let post = fs::read_to_string(tree_fs.root.join("src/models/posts.rs")).unwrap();
+    assert!(
+        post.contains("#[model(crate = loco_rs::orm, timestamps)]"),
+        "{post}"
+    );
+    assert!(
+        !post.contains("created_at"),
+        "timestamps come from the attribute:\n{post}"
+    );
+    assert!(
+        post.contains("#[column(default)]\n    pub comments_count: i64,"),
+        "{post}"
+    );
+    let mig = guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
+        .expect("migration file");
+    let mig = fs::read_to_string(mig).unwrap();
+    assert!(
+        mig.contains(r#"t.big_integer("comments_count").default(0);"#),
+        "{mig}"
+    );
+}

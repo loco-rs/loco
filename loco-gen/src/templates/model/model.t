@@ -30,7 +30,7 @@ pub enum {{e.enum_name}} {
 }
 {%- endfor %}
 
-#[model(crate = loco_rs::orm)]
+#[model(crate = loco_rs::orm{% if with_tz %}, timestamps{% endif %})]
 #[derive(serde::Deserialize)]
 {%- for r in references %}
 #[belongs_to({{r.relation}}: {{r.model}}{% if r.custom_fk %}, foreign_key = {{r.fk}}{% endif %})]
@@ -44,10 +44,9 @@ pub struct {{model}} {
     {%- if c.validate %}
     {{c.validate}}
     {%- endif %}
+    {%- if c.default %}
+    #[column(default)]
+    {%- endif %}
     pub {{c.name}}: {{c.rust_type}},
     {%- endfor %}
-    {%- if with_tz %}
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-    {%- endif %}
 }
