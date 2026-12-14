@@ -1,7 +1,6 @@
 //! INSERT (multi-row, `DEFAULT VALUES`, `ON CONFLICT`), `INSERT .. SELECT`, UPDATE and DELETE
 //! (with RETURNING) for loco-orm's own writer (arch-sql-writer §2.5, steps S2 and S5).
 //! Arel-shaped text with the S2-S6 quirks kept (Q1, Q2, Q9); pinned by the snapshot tests.
-#![allow(dead_code)] // routed from mod.rs
 
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{condition, expr, list_w, table_ref};
