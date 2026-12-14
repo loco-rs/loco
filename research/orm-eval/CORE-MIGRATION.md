@@ -140,7 +140,25 @@ errors:
 **Upgrade step**: request tests asserting `400` on invalid input either change
 to `422` or set `validation_response: bad_request` in `config/test.yaml`.
 
+## Examples ported
+
+`examples/demo` and `examples/reference_spa` are on the new API: no
+`migration/` crate, no `_entities/`, `cli::main::<App>()`, migrations under
+`src/migrations/` registered with `loco_rs::orm::migrations!`, models with
+`#[model]`. Both build clippy-clean and pass their own tests (demo 30 on SQLite;
+reference_spa 35 + 6 lib on SQLite and Postgres via `DATABASE_URL`).
+reference_spa's `Post.price` is `t.decimal("price", 16, 4)`, the precision the
+old SeaORM column used. Its tests boot the SPA middleware with
+`must_exist: true`, so they need a built frontend (`frontend/dist/index.html`)
+exactly as before the port.
+
 ## Open points for the coordinator
 
 * `tests/golden/*` (generator fixtures) still reference SeaORM; they belong to
   the generators/starters unit and were not touched.
+* `evals/tasks/*/wiring/src/app.rs` still use `create_app::<Self, Migrator>`
+  and the task manifests point at `sea-orm-index.md`; they are eval fixtures
+  for the agent skills and were not touched.
+* CI workflows (`loco-gen-ci`, `loco-gen-deploy`, `loco-new`,
+  `loco-rs-ci-sanity`), the READMEs, `DEVELOPMENT.md` and `AGENTS.md` still
+  install or mention `sea-orm-cli` / Sea-ORM; docs and CI were out of scope.

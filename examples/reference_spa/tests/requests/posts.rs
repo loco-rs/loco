@@ -1,5 +1,4 @@
-use loco_rs::{testing::prelude::*, TestServer};
-use reference_spa::app::App;
+use loco_rs::TestServer;
 use serial_test::serial;
 
 use super::prepare_data;
@@ -37,7 +36,7 @@ async fn seed_posts(request: &TestServer, token: &str, count: usize) {
 #[tokio::test]
 #[serial]
 async fn list_answers_with_the_page_envelope() {
-    request::<App, _, _>(|request, ctx| async move {
+    crate::support::request(|request, ctx| async move {
         let user = prepare_data::init_user_login(&request, &ctx).await;
         seed_posts(&request, &user.token, 3).await;
 
@@ -70,7 +69,7 @@ async fn list_answers_with_the_page_envelope() {
 #[tokio::test]
 #[serial]
 async fn list_paginates() {
-    request::<App, _, _>(|request, ctx| async move {
+    crate::support::request(|request, ctx| async move {
         let user = prepare_data::init_user_login(&request, &ctx).await;
         seed_posts(&request, &user.token, 3).await;
 
@@ -101,7 +100,7 @@ async fn list_paginates() {
 #[tokio::test]
 #[serial]
 async fn list_filters_and_paginates_together() {
-    request::<App, _, _>(|request, ctx| async move {
+    crate::support::request(|request, ctx| async move {
         let user = prepare_data::init_user_login(&request, &ctx).await;
         seed_posts(&request, &user.token, 3).await;
 
@@ -144,7 +143,7 @@ async fn list_filters_and_paginates_together() {
 #[tokio::test]
 #[serial]
 async fn list_rejects_an_anonymous_caller() {
-    request::<App, _, _>(|request, _ctx| async move {
+    crate::support::request(|request, _ctx| async move {
         let response = request.get("/api/posts").await;
         assert_eq!(response.status_code(), 401);
     })

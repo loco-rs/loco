@@ -1,8 +1,5 @@
-use loco_rs::{bgworker::BackgroundWorker, testing::prelude::*};
-use orm_saas::{
-    app::App,
-    workers::downloader::{DownloadWorker, DownloadWorkerArgs},
-};
+use loco_rs::bgworker::BackgroundWorker;
+use orm_saas::workers::downloader::{DownloadWorker, DownloadWorkerArgs};
 use serial_test::serial;
 
 #[tokio::test]

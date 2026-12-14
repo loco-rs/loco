@@ -1,4 +1,6 @@
-use sea_orm::prelude::{DateTimeWithTimeZone, Decimal};
+use loco_rs::orm::{Decimal, Timestamp};
+
+use crate::models::posts::Post;
 use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
@@ -44,15 +46,15 @@ pub struct PostDto {
     #[ts(type = "string")]
     pub price: Decimal,
     #[ts(type = "string | null")]
-    pub published_at: Option<DateTimeWithTimeZone>,
+    pub published_at: Option<Timestamp>,
     #[ts(type = "string")]
-    pub created_at: DateTimeWithTimeZone,
+    pub created_at: Timestamp,
 }
 
-impl From<crate::models::_entities::posts::Model> for PostDto {
-    fn from(m: crate::models::_entities::posts::Model) -> Self {
+impl From<Post> for PostDto {
+    fn from(m: Post) -> Self {
         Self {
-            id: m.id,
+            id: m.id.into_inner(),
             title: m.title,
             content: m.content,
             status: PostStatus::from(m.status),

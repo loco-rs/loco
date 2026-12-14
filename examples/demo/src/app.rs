@@ -5,17 +5,16 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
-    db::{self, truncate_table},
+    db,
     environment::Environment,
     task::Tasks,
     Result,
 };
-use migration::Migrator;
 use std::path::Path;
 
-#[allow(unused_imports)]
+use crate::settings::AppSettings;
 use crate::{
-    controllers, initializers, models::_entities::users, tasks, workers::downloader::DownloadWorker,
+    controllers, initializers, models::users::User, tasks, workers::downloader::DownloadWorker,
 };
 
 pub struct App;
@@ -40,13 +39,20 @@ impl Hooks for App {
         environment: &Environment,
         config: Config,
     ) -> Result<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
+        create_app::<Self>(mode, environment, config).await
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
         Ok(vec![Box::new(
             initializers::view_engine::ViewEngineInitializer,
         )])
+    }
+
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        ctx.settings::<AppSettings>()?;
+        Ok(ctx)
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
@@ -63,13 +69,15 @@ impl Hooks for App {
         // tasks-inject (do not remove)
         tasks.register(tasks::user_create::UserCreate);
     }
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
     async fn truncate(ctx: &AppContext) -> Result<()> {
-        truncate_table(&ctx.db, users::Entity).await?;
+        db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string())
-            .await?;
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
 }
