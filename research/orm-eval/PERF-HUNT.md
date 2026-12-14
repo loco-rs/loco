@@ -143,3 +143,9 @@ functions per model (D3790); fixed per-model items dominate.
 - Fixed by CORE in 4103e8ee (`loco-orm-sqlite-ffi/src/strict.rs`; driver/sqlite.rs no longer calls lock_handle). Tests: 5000 opens under a timeout; 200 pools x 4 connections. Pending push.
 - S3 (CORE): `__target_verified`/`__verified` default to `__hooks()`. That removed 6 pool overrides plus the forwards in Routed, the guard macro and PreventWrites, and fixed `Cached`/`Skipping` re-running the D220 index check on every upsert.
 - P15 (CORE): bulk insert -16% instructions per batch, wall time a tie; the single-create path shares the code.
+
+## PG read-path profile (APPS A9, cb0f003b)
+
+Per op: b2 0.538M Ir, b5 6.16M Ir (unchanged since A1). Top self cost in loco-orm: `binary_cell` 16% of both; then `get_timestamp`, `__found`, `get_string`/`get_i64`, `decode_required`. In b5, malloc/free is ~19%.
+Candidates: (1) resolve format/oid once per result set in `binary_cell`; (2) direct day/micro arithmetic in `get_timestamp`; (3) move rows instead of cloning in `Include::load_with`; (4) `warn_unknown_oids` once per result set; (5) cache the per-model SELECT column-list text; (6) reserve capacity in `fetch_models`; (7) remove the middle layer of the 3-call decode chain (`__found` -> `decode_required` -> `SqlType::decode`; GEN+CORE, parked).
+Status: 1, 2, 4 go (keep if >=2% Ir on b2 or b5), then 5 and 6; 3 needs a read-through first.
