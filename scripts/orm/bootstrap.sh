@@ -30,6 +30,12 @@ gem list pg | grep -q '^pg ' || gem install pg --no-document >/dev/null 2>&1
 # P2 (process review): what a container restart drops and units kept re-installing by hand.
 # ActiveRecord side of the corpus apps / kpi12_apps (research/orm-eval/activerecord/Gemfile).
 gem list -i activerecord -v 8.1.4.1 >/dev/null 2>&1 || gem install activerecord -v 8.1.4.1 --no-document >/dev/null 2>&1
+# D3799: corpus_diff.py runs ruby with BUNDLE_GEMFILE=<that Gemfile> -rbundler/setup, so the lockfile's exact
+# versions must be installed, not just activerecord itself (verify 148: 108 kpi12_apps fails as "ar: None").
+AR_GEMFILE="$L/research/orm-eval/activerecord/Gemfile"
+BUNDLE_GEMFILE="$AR_GEMFILE" bundle check >/dev/null 2>&1 || BUNDLE_GEMFILE="$AR_GEMFILE" bundle install --quiet >/dev/null 2>&1
+# KPI 5 (mutants.sh) needs cargo-mutants (verify 148: V5 mutants failed as "cargo-mutants is not installed").
+command -v cargo-mutants >/dev/null 2>&1 || cargo install cargo-mutants --locked >/dev/null 2>&1
 gem list -i sqlite3 >/dev/null 2>&1 || gem install sqlite3 --no-document >/dev/null 2>&1
 # corpus_diff.py --pg needs psycopg (D646).
 python3 -c 'import psycopg' 2>/dev/null || pip install -q --break-system-packages "psycopg[binary]" >/dev/null 2>&1 \
@@ -37,6 +43,8 @@ python3 -c 'import psycopg' 2>/dev/null || pip install -q --break-system-package
 # Report, so a missing piece is visible at start instead of as "ar: None" an hour into a verify.
 for chk in "pg_isready -q -d postgres://orm:orm@localhost/orm_test" \
            "ruby -e 'require \"active_record\"; require \"pg\"; require \"sqlite3\"'" \
+           "env BUNDLE_GEMFILE=$AR_GEMFILE ruby -rbundler/setup -e 'require \"active_record\"'" \
+           "cargo mutants --version" \
            "python3 -c 'import psycopg'"; do
   sh -c "$chk" >/dev/null 2>&1 && echo "bootstrap ok:   $chk" || echo "bootstrap FAIL: $chk"
 done
