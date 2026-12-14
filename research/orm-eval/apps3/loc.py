@@ -118,10 +118,27 @@ def locoorm(p):
     return loco_common(p, [])
 
 
+C2_GENERATED = [
+    r"^src/models/users\.rs$",                         # starter user model
+    r"^src/controllers/auth\.rs$", r"^src/views/auth\.rs$",
+    r"^src/dtos/common\.rs$",
+    r"^src/(mailers|workers|tasks|data|initializers|fixtures)/",
+    r"^src/migrations/m20220101_000001_users\.rs$",
+    r"^tests/models/users\.rs$",
+    r"^tests/requests/(auth|prepare_data)\.rs$",
+    r"^tests/(tasks|workers)/",
+]
+
+
+def locoorm2(p):
+    return loco_common(p, C2_GENERATED)
+
+
 STACKS = {
     "rails": ("rails", rails),
     "loco-seaorm": ("loco-seaorm/blog", seaorm),
     "loco-orm": ("loco-orm", locoorm),
+    "loco-orm-gen": ("loco-orm-gen", locoorm2),
 }
 LAYERS = ["models", "migrations", "controllers", "tests", "wiring", "generated"]
 

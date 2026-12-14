@@ -1,4 +1,4 @@
-# One app, three stacks: Rails vs Loco (SeaORM) vs Loco (loco-orm)
+# One app, four builds: Rails vs Loco (SeaORM) vs Loco (loco-orm), by hand and with `loco new` + generators
 
 The same blog app (users, posts, comments, tags many-to-many, validations, slug callback,
 `published`/`recent` scopes, counter cache, eager loading, pagination, a transaction, a
@@ -8,7 +8,8 @@ column-rename migration, JSON API for posts) built three times against `SPEC.md`
 |---|---|---|
 | **A** | Rails 8.1.4.1, Ruby 3.3.6, ActiveRecord, SQLite, the Rails way | `rails/` |
 | **B** | Loco as released (loco-rs 1.4.0, SeaORM 2.0.4), `loco new` + `cargo loco generate` + sea-orm-cli | `loco-seaorm/blog/` |
-| **C** | Loco from this branch with `loco-orm` (`orm` feature), SQLite | `loco-orm/` |
+| **C** | Loco from this branch with `loco-orm` (`orm` feature), SQLite, hand-assembled (phase 1, before generators existed) | `loco-orm/` |
+| **C2** | Same branch after core + generators merged: `loco new` (built from this checkout, `LOCO_DEV_MODE_PATH`) + `cargo loco generate`, then edited | `loco-orm-gen/` |
 
 All three pass the same 22 named SPEC tests (11 model + 11 request). Raw output is in
 `rails/TEST_OUTPUT.txt`, `loco-seaorm/TEST_OUTPUT.txt`, `loco-orm/TEST_OUTPUT.txt`. B's other
@@ -19,8 +20,16 @@ commands are in `loco-seaorm/commands.log`. Machine-readable numbers: `compare.j
 | A | `bin/rails test`: 22 runs, 89 assertions, 0 failures |
 | B | `cargo test`: 51 passed, 0 failed (22 SPEC tests + 29 tests the starter generated); fmt and `clippy -D warnings` clean |
 | C | `cargo test`: 22 passed (11 models + 11 requests), 0 failed; fmt and `clippy -D warnings` clean |
+| C2 | `cargo test`: 52 passed, 0 failed (the same 22 SPEC tests + 30 the starter generated); fmt and `clippy -D warnings` clean. Output: `loco-orm-gen/TEST_OUTPUT.txt`; generator commands: `loco-orm-gen/commands.log` |
 
 ## Headline, stated plainly
+
+**Update, phase 2 (C2, generators on this branch).** Rebuilt with `loco new` + generators, C2 has 1287 hand-written lines
+(A 407, B 1571, C 1099) and 1667 starter/generated lines (B 1947). The domain layers (models + migrations + controllers/DTOs
++ tests, excluding wiring) are 1024 against B's 1315: 22% less than B, and 6% more than hand-assembled C because the starter's
+`support.rs` and the generated controller/test layout add some lines. The generators are a real gain in wiring: the `mod`
+lines, routes and migration registration were written by `generate`, not by me. Still not Rails-short. Cold build+test, 4 cores, one build at a time:
+A 1.2 s (no compile), B 104 s, C 117 s, C2 157 s (see section 9). Generator friction is listed in section 6b.
 
 - **C vs B (what this branch changes): clearly shorter and simpler.** Models 160 vs 402 lines,
   migrations 69 vs 116, total hand-written 1099 vs 1571, and C has no generated layer at all
@@ -43,17 +52,18 @@ Buckets: **models**, **migrations**, **controllers** (controllers + DTO/view typ
 for the domain: B's `_entities/`, the starter's auth/user/mailer/worker/task/fixtures/test stubs;
 Rails' `config/`, `schema.rb`, etc.). "Hand-written" = everything except generated.
 C has nothing in "generated" only because it has no generator; its wiring was written by hand.
+C2 follows B's rule: starter files I did not edit (user model, auth controller/views/mailer/tasks/workers/fixtures, the users migration, the starter's users/auth/task/worker tests) are "generated"; files a generator wrote and I rewrote are counted by final content, as hand-written. C2's wiring (263) is mostly the starter's own config/Cargo/app.rs, so compare "domain excl. wiring": A 407, B 1315, C 967, C2 1024.
 
-| Layer | A Rails | B Loco+SeaORM | C Loco+loco-orm |
-|---|---:|---:|---:|
-| models | 56 | 402 | 160 |
-| migrations | 51 | 116 | 69 |
-| controllers (+DTOs, routes) | 61 | 237 | 219 |
-| tests | 239 | 560 | 519 |
-| wiring (app/lib/main/Cargo/config) | 0 | 256 | 132 |
-| **hand-written total** | **407** | **1571** | **1099** |
-| generated / starter | 143 | 1947 | 0 |
-| **grand total** | 550 | 3518 | 1099 |
+| Layer | A Rails | B Loco+SeaORM | C Loco+loco-orm (hand) | C2 (`loco new`+generators) |
+|---|---:|---:|---:|---:|
+| models | 56 | 402 | 160 | 148 |
+| migrations | 51 | 116 | 69 | 64 |
+| controllers (+DTOs, routes) | 61 | 237 | 219 | 222 |
+| tests | 239 | 560 | 519 | 590 |
+| wiring (app/lib/main/Cargo/config) | 0 | 256 | 132 | 263 |
+| **hand-written total** | **407** | **1571** | **1099** | **1287** |
+| generated / starter | 143 | 1947 | 0 | 1667 |
+| **grand total** | 550 | 3518 | 1099 | 2954 |
 
 Selected files: Post model: A `post.rb` 36, B `models/posts.rs` 233, C `models/posts.rs` 123.
 Posts DTOs: B 103, C 112. B `_entities/*` 220 lines for 5 entities (starter `users.rs` alone is 251
@@ -286,7 +296,7 @@ Body lines: A 4, C 8 (rustfmt one call per line), B 17, plus B's hand-written `P
 
 Stated plainly. None of these was fixed in the library (out of scope for this unit).
 
-1. **No `loco new` and no `cargo loco generate` for loco-orm on this branch.** I grepped `loco-gen/src` and
+1. **(Obsolete after phase 2: C2 uses `loco new` and generators; see section 6b.) No `loco new` and no `cargo loco generate` for loco-orm on this branch.** I grepped `loco-gen/src` and
    `loco-new/src` for `loco_orm|loco-orm`: nothing. C is hand-assembled (modelled on `examples/orm_blog`):
    `Cargo.toml`, `main.rs`, `lib.rs`, `app.rs`, configs, `mod` files, migration registration. B and A
    have working generators. In E1, C needed 7 hand-edited files against B's 2 and A's 5.
@@ -312,12 +322,30 @@ Stated plainly. None of these was fixed in the library (out of scope for this un
 Also not a C win: A's join table was folded into the `CreateTags` migration and `create_with_tags` has no explicit
 transaction in A (Rails runs `save` and the HABTM inserts in one transaction implicitly).
 
+## 6b. Generators on this branch: what worked and what did not (C2)
+
+Commands are in `loco-orm-gen/commands.log`. Worked: `loco new` offline from the checkout; `generate model` writes model, migration,
+test and wiring and injects `has_many` into the related models; `generate migration RenameBodyToContentOnPosts` produced the
+correct `rename_column` with no edit. Friction, each reproducible:
+
+1. `generate model posts author:references` creates a bogus `authors` table and `use super::authors::Author` (compile error E0432).
+   Workaround: `user:references:author_id`.
+2. `generate controller posts index show create update delete` emits `index` twice (E0428, the file does not compile) plus skeleton
+   routes shaped `api/posts/show`, and tests that call them. The result is not a REST controller; I rewrote it.
+3. `generate model` `comments_count:int` gave `i64` with no default; the migration needs `integer(..).default(0)`, the model `#[column(default)]` + `i32`.
+4. Join-table migration has `timestamps` and no unique `(post_id, tag_id)` index; the `counter_cache`, `dependent = delete`,
+   `has_and_belongs_to_many`, `#[column(generate)]` and `callbacks` attributes cannot be passed to the generator: hand edits.
+5. Generated models spell `created_at`/`updated_at` out; the old hand-written `timestamps` attribute is shorter. (kept the hand version)
+6. There is no generator for DTOs; `pub mod posts;` in `dtos/mod.rs` was one hand-written `mod` line.
+7. First `cargo loco generate` was a cold dev build, 2m10s.
+8. Starter `User` needs `password` and `name` of 2+ chars, so test helpers set a password (`user()` in `tests/support.rs`).
+
 ## 7. Deviations from the SPEC (each app)
 
 - **B:** join table named `post_tags` (generator default), SPEC says `posts_tags`; 422 for validation needs
   `src/models/validation.rs`.
 - **A:** join table created inside the `CreateTags` migration (so 5 migrations, not 6); uses `:unprocessable_content`.
-- **C:** 404/422 body shapes as in section 6 item 8.
+- **C, C2:** 404/422 body shapes as in section 6 item 8.
 
 ## 8. Reproduce
 
@@ -325,6 +353,24 @@ transaction in A (Rails runs `save` and the HABTM inserts in one transaction imp
 cd apps3/rails        && bin/rails test
 cd apps3/loco-seaorm/blog && cargo test        # B generator commands need: export PATH=<dir with loco, sea-orm-cli>:$PATH
 cd apps3/loco-orm     && cargo test
+cd apps3/loco-orm-gen && cargo test            # C2; regenerate: see loco-orm-gen/commands.log
 cd apps3 && python3 loc.py --files             # line counts
 ```
 Never run two cargo builds at once; C's `Cargo.toml` points at this branch's `loco-rs` by path.
+
+## 9. Cold build + test time (phase 2)
+
+4 cores, one build at a time, `rm -rf target` first, dev profile, `cargo test --no-run` then `cargo test` (script: timing in the
+session, numbers below measured once each; noise is probably 5-10%). A has no compile step; it was run warm (bundle installed),
+`bin/rails test`, median of 2 clean runs.
+
+| | Build (cold) | Test run | Total | Tests |
+|---|---:|---:|---:|---:|
+| A Rails | n/a | 1.2 s | 1.2 s | 22 |
+| B Loco+SeaORM | 89.3 s | 14.4 s | 103.7 s | 51 |
+| C Loco+loco-orm (hand) | 114.9 s | 1.8 s | 116.7 s | 22 |
+| C2 `loco new`+generators | 138.4 s | 18.8 s | 157.2 s | 52 |
+
+C2's build is slower than C's because the starter pulls in auth, mailer, argon2 and more features; C's hand-assembled `Cargo.toml`
+enabled fewer. C2's test run is dominated by the starter's auth tests (password hashing); hand-assembled C ran its 22 SPEC tests in 1.8 s.
+Also measured: the `loco` CLI itself, release build, cold: 67 s (`cd loco-new && cargo build --release`).

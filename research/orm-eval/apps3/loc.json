@@ -32,6 +32,17 @@
       "hand_written_total": 1099,
       "grand_total": 1099,
       "domain_total_excl_wiring": 967
+    },
+    "loco-orm-gen": {
+      "models": 148,
+      "migrations": 64,
+      "controllers": 222,
+      "tests": 590,
+      "wiring": 263,
+      "generated": 1667,
+      "hand_written_total": 1287,
+      "grand_total": 2954,
+      "domain_total_excl_wiring": 1024
     }
   },
   "files": {
@@ -590,6 +601,240 @@
         ]
       ],
       "generated": []
+    },
+    "loco-orm-gen": {
+      "models": [
+        [
+          "src/models/comments.rs",
+          12
+        ],
+        [
+          "src/models/mod.rs",
+          4
+        ],
+        [
+          "src/models/posts.rs",
+          123
+        ],
+        [
+          "src/models/tags.rs",
+          9
+        ]
+      ],
+      "migrations": [
+        [
+          "src/migrations/m20261214_115920_posts.rs",
+          16
+        ],
+        [
+          "src/migrations/m20261214_115941_comments.rs",
+          13
+        ],
+        [
+          "src/migrations/m20261214_120002_tags.rs",
+          11
+        ],
+        [
+          "src/migrations/m20261214_120026_create_join_table_posts_and_tags.rs",
+          9
+        ],
+        [
+          "src/migrations/m20261214_120034_rename_body_to_content_on_posts.rs",
+          7
+        ],
+        [
+          "src/migrations/mod.rs",
+          8
+        ]
+      ],
+      "controllers": [
+        [
+          "src/controllers/comments.rs",
+          37
+        ],
+        [
+          "src/controllers/mod.rs",
+          3
+        ],
+        [
+          "src/controllers/posts.rs",
+          67
+        ],
+        [
+          "src/dtos/mod.rs",
+          2
+        ],
+        [
+          "src/dtos/posts.rs",
+          112
+        ],
+        [
+          "src/views/mod.rs",
+          1
+        ]
+      ],
+      "tests": [
+        [
+          "tests/mod.rs",
+          5
+        ],
+        [
+          "tests/models/mod.rs",
+          2
+        ],
+        [
+          "tests/models/posts.rs",
+          223
+        ],
+        [
+          "tests/requests/mod.rs",
+          3
+        ],
+        [
+          "tests/requests/posts.rs",
+          221
+        ],
+        [
+          "tests/support.rs",
+          136
+        ]
+      ],
+      "wiring": [
+        [
+          ".cargo/config.toml",
+          6
+        ],
+        [
+          ".rustfmt.toml",
+          2
+        ],
+        [
+          "Cargo.toml",
+          34
+        ],
+        [
+          "config/development.yaml",
+          38
+        ],
+        [
+          "config/production.yaml",
+          41
+        ],
+        [
+          "config/test.yaml",
+          38
+        ],
+        [
+          "examples/playground.rs",
+          9
+        ],
+        [
+          "src/app.rs",
+          72
+        ],
+        [
+          "src/bin/main.rs",
+          6
+        ],
+        [
+          "src/lib.rs",
+          12
+        ],
+        [
+          "src/settings.rs",
+          5
+        ]
+      ],
+      "generated": [
+        [
+          "src/controllers/auth.rs",
+          182
+        ],
+        [
+          "src/data/mod.rs",
+          0
+        ],
+        [
+          "src/dtos/common.rs",
+          36
+        ],
+        [
+          "src/fixtures/users.yaml",
+          17
+        ],
+        [
+          "src/initializers/mod.rs",
+          0
+        ],
+        [
+          "src/mailers/auth.rs",
+          72
+        ],
+        [
+          "src/mailers/mod.rs",
+          1
+        ],
+        [
+          "src/migrations/m20220101_000001_users.rs",
+          22
+        ],
+        [
+          "src/models/users.rs",
+          194
+        ],
+        [
+          "src/tasks/mod.rs",
+          2
+        ],
+        [
+          "src/tasks/user_create.rs",
+          83
+        ],
+        [
+          "src/tasks/user_delete.rs",
+          66
+        ],
+        [
+          "src/views/auth.rs",
+          36
+        ],
+        [
+          "src/workers/downloader.rs",
+          18
+        ],
+        [
+          "src/workers/mod.rs",
+          1
+        ],
+        [
+          "tests/models/users.rs",
+          324
+        ],
+        [
+          "tests/requests/auth.rs",
+          459
+        ],
+        [
+          "tests/requests/prepare_data.rs",
+          48
+        ],
+        [
+          "tests/tasks/mod.rs",
+          2
+        ],
+        [
+          "tests/tasks/user_create.rs",
+          72
+        ],
+        [
+          "tests/tasks/user_delete.rs",
+          32
+        ],
+        [
+          "tests/workers/mod.rs",
+          0
+        ]
+      ]
     }
   }
 }
