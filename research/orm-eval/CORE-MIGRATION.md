@@ -156,9 +156,41 @@ exactly as before the port.
 
 * `tests/golden/*` (generator fixtures) still reference SeaORM; they belong to
   the generators/starters unit and were not touched.
-* `evals/tasks/*/wiring/src/app.rs` still use `create_app::<Self, Migrator>`
-  and the task manifests point at `sea-orm-index.md`; they are eval fixtures
-  for the agent skills and were not touched.
-* CI workflows (`loco-gen-ci`, `loco-gen-deploy`, `loco-new`,
-  `loco-rs-ci-sanity`), the READMEs, `DEVELOPMENT.md` and `AGENTS.md` still
-  install or mention `sea-orm-cli` / Sea-ORM; docs and CI were out of scope.
+* The eval tasks, CI workflows, READMEs, `DEVELOPMENT.md`, `AGENTS.md`, the
+  `skills/loco` docs and the website docs are ported (see below).
+
+## Remaining SeaORM mentions
+
+`grep -rIl -i 'sea.orm\|sea_orm\|seaorm\|sea-query\|sea_query'
+--exclude-dir=target --exclude-dir=research .` (ignoring `.git/`) lists only
+the following. Each is either intentional or in a path another unit owns.
+
+Intentional:
+
+* `CHANGELOG.md`: release history.
+* `website/src/content/docs/docs/extras/upgrades.md`: the "Migrating from
+  SeaORM to loco-orm" section.
+* `website/src/content/docs/docs/resources/around-the-web.md`: the title of an
+  external article.
+* `website/src/content/blog/*`: published posts, left as written.
+* `evals/RESULTS.md`: a log of past eval runs, left as recorded.
+* `Cargo.toml`: the comment on the `orm` feature alias, which explains its
+  former name.
+* `loco-orm-bench/*` and its entries in `Cargo.lock`: a benchmark that
+  compares loco-orm against SeaORM and Diesel.
+* `loco-orm-corpus/maturity/taxonomy.toml`: the "migrate from Sea-ORM"
+  capability row.
+* `loco-new/tests/templates/db.rs`: asserts that a generated app has no
+  `sea-orm` dependency.
+
+Owned by other units, so left untouched here:
+
+* `loco-orm/*`, `loco-orm/SPEC.md` and `scripts/orm/*`: SQL-renderer comments
+  and parity notes that cite sea-query, plus scanner test data.
+* `tests/golden/*`: generator golden apps that still have `_entities` and a
+  `migration/` crate. They need regenerating with the new generators.
+* Generator comments in `loco-gen/GENERATORS-ORM.md`, `loco-gen/src/column.rs`,
+  `loco-gen/tests/templates/{deployment,model,scaffold}.rs`,
+  `loco-new/tests/templates/features.rs:82` and
+  `loco-new/tests/wizard/new.rs:776`. In `scaffold.rs:712`, `"sea_orm"` is in a
+  banned-word list.
