@@ -29,8 +29,7 @@ async fn can_get_{{ name | plural | snake_case }}() {
 {% endif %}    })
     .await;
 }
-
-{% for action in actions -%}
+{% for action in actions %}
 #[tokio::test]
 #[serial]
 async fn can_call_{{action.name}}() {
@@ -40,5 +39,4 @@ async fn can_call_{{action.name}}() {
     })
     .await;
 }
-
 {% endfor -%}
