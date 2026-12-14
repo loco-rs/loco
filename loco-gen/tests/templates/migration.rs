@@ -301,3 +301,39 @@ fn an_inferrable_migration_is_never_a_todo(
         "`{name}` is an inferrable name but fell through to the empty template:\n{generated}"
     );
 }
+
+/// A join table is a pair of keys with a unique index over both (Rails'
+/// `create_join_table`): no timestamps, even for an app that uses them.
+#[test]
+fn join_tables_are_unique_pairs_without_timestamps() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Migration {
+            name: "CreateJoinTablePostsAndTags".to_string(),
+            with_tz: true,
+            fields: vec![],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let file = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_create_join_table_posts_and_tags.rs",
+        3,
+    )
+    .expect("migration file");
+    let src = fs::read_to_string(file).unwrap();
+    assert!(
+        src.contains(r#"t.index(["post_id", "tag_id"]).unique();"#),
+        "{src}"
+    );
+    assert!(!src.contains("timestamps"), "{src}");
+}

@@ -22,9 +22,7 @@ impl Change for Migration {
             {%- for r in references %}
             t.references("{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %};
             {%- endfor %}
-            {%- if with_tz %}
-            t.timestamps();
-            {%- endif %}
+            t.index(["{{table_a | singular | snake_case}}_id", "{{table_b | singular | snake_case}}_id"]).unique();
         });
     }
 }
