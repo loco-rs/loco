@@ -1,0 +1,19 @@
+{
+  "name": "loco-docs-design-prototypes",
+  "private": true,
+  "type": "module",
+  "description": "Static prototypes of three docs/homepage design directions. Not part of the live site.",
+  "scripts": {
+    "build": "node build.mjs",
+    "shots": "node screenshot.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "4.1.0",
+    "rehype-stringify": "10.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "remark-rehype": "11.1.2",
+    "shiki": "3.13.0",
+    "unified": "11.0.5"
+  }
+}

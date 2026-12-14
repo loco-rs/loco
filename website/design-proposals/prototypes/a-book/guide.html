@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your First App — Loco docs (A · Book)</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('proto-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="docs page-guide">
+<header class="top">
+  <div class="top-in">
+    <button class="icon-btn menu-btn" type="button" data-toggle-menu aria-label="Open navigation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="index.html"><img class="mark" src="../shared/loco-mark.svg" alt="" width="26" height="26"><span>Loco</span></a>
+    <nav class="top-nav"><a href="guide.html" aria-current="page">Guides</a><a href="reference.html">Reference</a><a href="#">Blog</a><a href="#">Screencasts</a></nav>
+    <span class="grow"></span>
+    <button class="search" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search the guides</span><kbd>/</kbd></button>
+    <a class="icon-btn" href="#" aria-label="GitHub"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.5-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg></a>
+    <button class="icon-btn" type="button" data-toggle-theme aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar"><section class="sb-sec"><span class="sb-label"><span class="sb-num">I</span>Tutorials</span><ul><li><a href="#" aria-current="page">Your First App</a></li><li><a href="#">The Tour</a></li><li><a href="#">Build a Small Authenticated App</a></li></ul></section><section class="sb-sec"><span class="sb-label"><span class="sb-num">II</span>How-to guides</span><div class="sb-groups"><details class="sb-group"><summary>Data &amp; models</summary><ul><li><a href="#">Add a database to an existing app</a></li><li><a href="#">Add a model</a></li><li><a href="#">Query data with the condition DSL</a></li><li><a href="#">Paginate query results</a></li><li><a href="#">Seed data</a></li><li><a href="#">Load static data</a></li><li><a href="#">Connect a second database</a></li><li><a href="#">Add row-level multi-tenancy</a></li></ul></details><details class="sb-group"><summary>Web layer</summary><ul><li><a href="#">Add a controller</a></li><li><a href="#">Validate requests</a></li><li><a href="#">Respond with different formats</a></li><li><a href="#">Render server-side views</a></li><li><a href="#">Handle errors</a></li><li><a href="#">Add middleware</a></li><li><a href="#">Serve static &amp; SPA assets</a></li><li><a href="#">Build a typed React SPA</a></li><li><a href="#">Add websockets / realtime</a></li></ul></details><details class="sb-group"><summary>Background work</summary><ul><li><a href="#">Add a background worker</a></li><li><a href="#">Choose a queue backend</a></li><li><a href="#">Schedule recurring jobs</a></li><li><a href="#">Write a one-off task</a></li><li><a href="#">Send an email</a></li></ul></details><details class="sb-group"><summary>Auth &amp; security</summary><ul><li><a href="#">Protect a Route with JWT</a></li><li><a href="#">Protect a Route with an API Key</a></li><li><a href="#">Configure Where Loco Looks for the JWT</a></li><li><a href="#">Hash and Verify Passwords</a></li></ul></details><details class="sb-group"><summary>Testing</summary><ul><li><a href="#">Write request (controller) tests</a></li><li><a href="#">Write DB model tests</a></li><li><a href="#">Snapshot tests with fixtures and redactions</a></li></ul></details><details class="sb-group"><summary>Ops &amp; configuration</summary><ul><li><a href="#">Configure file storage</a></li><li><a href="#">Use the cache</a></li><li><a href="#">Run SQLite in production</a></li><li><a href="#">Configure logging</a></li><li><a href="#">Connect to Postgres and Redis over TLS</a></li><li><a href="#">Deploy to production</a></li></ul></details><details class="sb-group"><summary>Generators &amp; tooling</summary><ul><li><a href="#">Generate code with cargo loco generate</a></li><li><a href="#">Override a built-in generator template</a></li><li><a href="#">Diagnose your app with cargo loco doctor</a></li></ul></details></div></section><section class="sb-sec is-collapsed"><span class="sb-label"><span class="sb-num">III</span>Reference</span><ul><li><a href="#">Configuration</a></li><li><a href="#">CLI reference</a></li><li><a href="#">Generators &amp; field types</a></li><li><a href="#">Feature flags</a></li><li><a href="#">Middleware catalog</a></li><li><a href="#">AppContext &amp; prelude</a></li><li><a href="#">Hooks trait</a></li><li><a href="#">Error model</a></li><li><a href="#">Schema &amp; ColType DSL</a></li><li><a href="#">Query DSL &amp; pagination</a></li></ul></section><section class="sb-sec is-collapsed"><span class="sb-label"><span class="sb-num">IV</span>Explanation</span><ul><li><a href="#">Why "batteries included"?</a></li><li><a href="#">Architecture: the request lifecycle</a></li><li><a href="#">AppContext and dependency injection</a></li><li><a href="#">The configuration model</a></li><li><a href="#">The background-processing model</a></li><li><a href="#">Views and assets</a></li><li><a href="#">Coming from Axum</a></li></ul></section><section class="sb-sec is-collapsed"><span class="sb-label"><span class="sb-num">V</span>Extras</span><ul><li><a href="#">Upgrades</a></li></ul></section><section class="sb-sec is-collapsed"><span class="sb-label"><span class="sb-num">VI</span>Resources</span><ul><li><a href="#">Around the Web</a></li><li><a href="#">FAQ</a></li></ul></section></aside>
+  <main class="main">
+    <article class="prose">
+      <header class="chapter">
+        <p class="kicker">Tutorials · Chapter 1</p>
+        <h1>Your First App</h1>
+        <p class="lede">Install Loco, generate a new app, scaffold a CRUD resource, and hit your first endpoint — a guaranteed-success first run.</p>
+        <p class="meta">10 min read · Loco 1.4.0</p>
+      </header>
+      <p>This is the fastest path from "nothing installed" to "a working API you built yourself." You'll install the tooling, generate a new Loco app, start it, talk to it with <code>curl</code>, then add a database-backed resource with a single generator command. Every step below is meant to work exactly as written — if something doesn't match what you see, that's worth reporting.</p>
+<p>You need a working Rust toolchain (stable, via <a href="https://rustup.rs">rustup</a>) and about 10 minutes. No prior Loco knowledge is assumed.</p>
+<h2 id="1-install-the-tooling">1. Install the tooling</h2>
+<p>Loco ships as two things: the <code>loco</code> app generator (a small standalone CLI), and <code>loco-rs</code>, the framework your generated app depends on. You also need <code>sea-orm-cli</code> because your app will use a database.</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">cargo</span><span style="color:var(--shiki-token-string)"> install</span><span style="color:var(--shiki-token-string)"> loco</span></span>
+<span class="line"><span style="color:var(--shiki-token-function)">cargo</span><span style="color:var(--shiki-token-string)"> install</span><span style="color:var(--shiki-token-string)"> sea-orm-cli</span></span></code></pre></figure>
+<h2 id="2-generate-a-new-app">2. Generate a new app</h2>
+<p>Run <code>loco new</code> with the app name and the database, background-worker, and asset flags spelled out explicitly. With all four supplied there is nothing left to ask, so the wizard skips every prompt — a fully deterministic, scriptable way to create an app:</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">loco</span><span style="color:var(--shiki-token-string)"> new</span><span style="color:var(--shiki-token-string)"> --name</span><span style="color:var(--shiki-token-string)"> hello_loco</span><span style="color:var(--shiki-token-string)"> --db</span><span style="color:var(--shiki-token-string)"> sqlite</span><span style="color:var(--shiki-token-string)"> --bg</span><span style="color:var(--shiki-token-string)"> async</span><span style="color:var(--shiki-token-string)"> --assets</span><span style="color:var(--shiki-token-string)"> none</span></span></code></pre></figure>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">🚂</span><span style="color:var(--shiki-token-string)"> Loco</span><span style="color:var(--shiki-token-string)"> app</span><span style="color:var(--shiki-token-string)"> generated</span><span style="color:var(--shiki-token-string)"> successfully</span><span style="color:var(--shiki-token-string)"> in:</span></span>
+<span class="line"><span style="color:var(--shiki-token-function)">hello_loco/</span></span></code></pre></figure>
+<div class="aside">
+If the directory you run this in is itself inside a git repository, <code>loco new</code> asks you to confirm before continuing. Answer <code>y</code>, or pass <code>-a</code>/<code>--allow-in-git-repo</code> to skip the prompt entirely.
+</div>
+<p>You now have a <code>hello_loco/</code> folder with a runnable app inside it. Here's the part of the layout you'll touch in this lesson:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What's there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/app.rs</code></td>
+<td>Wires routes, workers, and tasks together — the one file that ties everything to <code>Hooks</code>.</td>
+</tr>
+<tr>
+<td><code>src/controllers/</code></td>
+<td>Request handlers, one file per resource.</td>
+</tr>
+<tr>
+<td><code>src/models/</code></td>
+<td>Your database entities (<code>_entities/</code>, generated) and your own model logic.</td>
+</tr>
+<tr>
+<td><code>migration/src/</code></td>
+<td>One file per schema change, applied in order.</td>
+</tr>
+<tr>
+<td><code>config/development.yaml</code></td>
+<td>Settings for the <code>development</code> environment — port, database URI, logging, etc.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>--db sqlite</code> picked SQLite (a local file, zero setup) as the database, <code>--bg async</code> runs background jobs in-process, and <code>--assets none</code> skips generating server- or client-rendered view scaffolding — you're building a pure JSON API.</p>
+<h2 id="3-start-the-server">3. Start the server</h2>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">cd</span><span style="color:var(--shiki-token-string)"> hello_loco</span></span>
+<span class="line"><span style="color:var(--shiki-token-function)">cargo</span><span style="color:var(--shiki-token-string)"> loco</span><span style="color:var(--shiki-token-string)"> start</span></span></code></pre></figure>
+<p>You'll see Loco's boot banner and, at the bottom, <code>listening on port 5150</code>. <code>cargo loco</code> is not a real cargo subcommand — it's a Cargo alias (<code>loco = "run --"</code>) baked into every generated app's <code>.cargo/config.toml</code>, so <code>cargo loco start</code> really runs your app's own binary with <code>start</code> as an argument.</p>
+<p>Leave this running and, in another terminal, hit the built-in liveness check — no code written yet, and it already answers:</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">$</span><span style="color:var(--shiki-token-string)"> curl</span><span style="color:var(--shiki-token-string)"> localhost:5150/_ping</span></span>
+<span class="line"><span style="color:var(--shiki-foreground)">{</span><span style="color:var(--shiki-token-function)">"ok"</span><span style="color:var(--shiki-token-function)">:true}</span></span></code></pre></figure>
+<p><code>/_ping</code> is one of three built-in monitoring endpoints (<code>/_ping</code>, <code>/_health</code>, <code>/_readiness</code>) mounted unconditionally by <code>AppRoutes::with_default_routes()</code> in <code>src/app.rs</code>.</p>
+<div class="aside">
+Because you picked a database (<code>--db sqlite</code>), this app was also generated with a complete, ready-to-use authentication suite mounted at <code>/api/auth/*</code> (register, login, current user, and more) — any Loco app with a database gets one, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
+</div>
+<p>Stop the server with <code>Ctrl+C</code> before continuing — you'll restart it after generating code.</p>
+<h2 id="4-generate-a-crud-resource">4. Generate a CRUD resource</h2>
+<p>This is where Loco earns its keep. A <strong>scaffold</strong> generates a database migration, a Sea-ORM model/entity, typed request/response DTOs, and a full CRUD controller — in one command:</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">cargo</span><span style="color:var(--shiki-token-string)"> loco</span><span style="color:var(--shiki-token-string)"> generate</span><span style="color:var(--shiki-token-string)"> scaffold</span><span style="color:var(--shiki-token-string)"> posts</span><span style="color:var(--shiki-token-string)"> title:string</span><span style="color:var(--shiki-token-string)"> content:text</span><span style="color:var(--shiki-token-string)"> --no-auth</span></span></code></pre></figure>
+<p>The scaffold is <strong>adaptive</strong> — no kind flag to pick. In a headless app (like this one) it produces a JSON API controller; if your app has a React frontend (<code>frontend/</code>), it also emits typed hooks and pages for the resource. The output ends with a few confirmation lines:</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-keyword)">*</span><span style="color:var(--shiki-foreground)"> Migration </span><span style="color:var(--shiki-token-keyword)">for</span><span style="color:var(--shiki-token-string-expression)"> `</span><span style="color:var(--shiki-token-function)">posts</span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)"> added!</span><span style="color:var(--shiki-token-string)"> You</span><span style="color:var(--shiki-token-string)"> can</span><span style="color:var(--shiki-token-string)"> now</span><span style="color:var(--shiki-token-string)"> apply</span><span style="color:var(--shiki-token-string)"> it</span><span style="color:var(--shiki-token-string)"> with</span><span style="color:var(--shiki-token-string-expression)"> `</span><span style="color:var(--shiki-token-function)">$</span><span style="color:var(--shiki-token-string)"> cargo</span><span style="color:var(--shiki-token-string)"> loco</span><span style="color:var(--shiki-token-string)"> db</span><span style="color:var(--shiki-token-string)"> migrate</span><span style="color:var(--shiki-token-punctuation)"> &#x26;&#x26;</span><span style="color:var(--shiki-token-function)"> cargo</span><span style="color:var(--shiki-token-string)"> loco</span><span style="color:var(--shiki-token-string)"> db</span><span style="color:var(--shiki-token-string)"> entities</span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)">.</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">*</span><span style="color:var(--shiki-foreground)"> A test </span><span style="color:var(--shiki-token-keyword)">for</span><span style="color:var(--shiki-foreground)"> model </span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)">Posts</span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)"> was</span><span style="color:var(--shiki-token-string)"> added.</span><span style="color:var(--shiki-token-string)"> Run</span><span style="color:var(--shiki-token-string)"> with</span><span style="color:var(--shiki-token-string-expression)"> `</span><span style="color:var(--shiki-token-function)">cargo</span><span style="color:var(--shiki-token-string)"> test</span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)">.</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">*</span><span style="color:var(--shiki-foreground)"> Controller </span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)">Post</span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)"> was</span><span style="color:var(--shiki-token-string)"> added</span><span style="color:var(--shiki-token-string)"> successfully.</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">*</span><span style="color:var(--shiki-foreground)"> DTO </span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)">PostDto</span><span style="color:var(--shiki-token-string-expression)">`</span><span style="color:var(--shiki-token-function)"> was</span><span style="color:var(--shiki-token-string)"> added</span><span style="color:var(--shiki-token-string)"> successfully.</span></span></code></pre></figure>
+<div class="aside">
+<strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: every handler takes an <code>auth::JWT</code> extractor, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller with public routes. To see the authenticated flavor — register, log in, send the bearer token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
+</div>
+<p>Unlike a plain <code>migration</code> generator, <code>scaffold</code> (like <code>model</code>) already <strong>applied</strong> the migration and regenerated the Sea-ORM entities for you — there's nothing left to run manually. You should now have:</p>
+<figure class="code" data-lang="text"><figcaption><span class="code-label">Text</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span>src/</span></span>
+<span class="line"><span>  controllers/posts.rs      &#x3C;- CRUD handlers + routes</span></span>
+<span class="line"><span>  dtos/posts.rs             &#x3C;- request/response types</span></span>
+<span class="line"><span>  models/_entities/posts.rs &#x3C;- generated Sea-ORM entity</span></span>
+<span class="line"><span>  models/posts.rs           &#x3C;- your extension point</span></span>
+<span class="line"><span>migration/</span></span>
+<span class="line"><span>  src/mYYYYMMDD_HHMMSS_posts.rs</span></span></code></pre></figure>
+<p><code>title:string</code> and <code>content:text</code> are both nullable columns here (no <code>!</code>/<code>^</code> suffix) — that's intentional to keep this first pass simple. The field-type suffixes (required, unique) and the full type list are covered in <a href="#">Generators &#x26; field types</a>.</p>
+<h2 id="5-run-it-and-hit-your-new-endpoint">5. Run it and hit your new endpoint</h2>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">cargo</span><span style="color:var(--shiki-token-string)"> loco</span><span style="color:var(--shiki-token-string)"> start</span></span></code></pre></figure>
+<p>In another terminal, create a post:</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">$</span><span style="color:var(--shiki-token-string)"> curl</span><span style="color:var(--shiki-token-string)"> -X</span><span style="color:var(--shiki-token-string)"> POST</span><span style="color:var(--shiki-token-string)"> -H</span><span style="color:var(--shiki-token-string-expression)"> "Content-Type: application/json"</span><span style="color:var(--shiki-token-string)"> -d</span><span style="color:var(--shiki-token-string-expression)"> '{</span></span>
+<span class="line"><span style="color:var(--shiki-token-string-expression)">  "title": "My first Loco post",</span></span>
+<span class="line"><span style="color:var(--shiki-token-string-expression)">  "content": "It works."</span></span>
+<span class="line"><span style="color:var(--shiki-token-string-expression)">}'</span><span style="color:var(--shiki-token-string)"> localhost:5150/api/posts</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:var(--shiki-foreground)">{</span><span style="color:var(--shiki-token-function)">"id"</span><span style="color:var(--shiki-token-function)">:1,</span><span style="color:var(--shiki-token-function)">"title"</span><span style="color:var(--shiki-token-function)">:</span><span style="color:var(--shiki-token-function)">"My first Loco post"</span><span style="color:var(--shiki-token-function)">,</span><span style="color:var(--shiki-token-function)">"content"</span><span style="color:var(--shiki-token-function)">:</span><span style="color:var(--shiki-token-function)">"It works."</span><span style="color:var(--shiki-token-function)">,</span><span style="color:var(--shiki-token-function)">"created_at"</span><span style="color:var(--shiki-token-function)">:</span><span style="color:var(--shiki-token-function)">"..."</span><span style="color:var(--shiki-token-function)">,</span><span style="color:var(--shiki-token-function)">"updated_at"</span><span style="color:var(--shiki-token-function)">:</span><span style="color:var(--shiki-token-function)">"..."</span><span style="color:var(--shiki-token-function)">}</span></span></code></pre></figure>
+<p>And list it back:</p>
+<figure class="code" data-lang="sh"><figcaption><span class="code-label">Terminal</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-function)">$</span><span style="color:var(--shiki-token-string)"> curl</span><span style="color:var(--shiki-token-string)"> localhost:5150/api/posts</span></span>
+<span class="line"><span style="color:var(--shiki-foreground)">{</span><span style="color:var(--shiki-token-function)">"items"</span><span style="color:var(--shiki-token-function)">:</span><span style="color:var(--shiki-token-string)">[{</span><span style="color:var(--shiki-foreground)">"</span><span style="color:var(--shiki-token-function)">id</span><span style="color:var(--shiki-token-function)">":1,"</span><span style="color:var(--shiki-token-function)">title</span><span style="color:var(--shiki-token-function)">":"</span><span style="color:var(--shiki-token-function)">My</span><span style="color:var(--shiki-token-string)"> first</span><span style="color:var(--shiki-token-string)"> Loco</span><span style="color:var(--shiki-token-string)"> post</span><span style="color:var(--shiki-token-string-expression)">","</span><span style="color:var(--shiki-token-string)">content</span><span style="color:var(--shiki-token-string-expression)">":"</span><span style="color:var(--shiki-token-string)">It</span><span style="color:var(--shiki-token-string)"> works.</span><span style="color:var(--shiki-token-string-expression)">","</span><span style="color:var(--shiki-token-string)">created_at</span><span style="color:var(--shiki-token-string-expression)">":"</span><span style="color:var(--shiki-token-string)">...</span><span style="color:var(--shiki-token-string-expression)">","</span><span style="color:var(--shiki-token-string)">updated_at</span><span style="color:var(--shiki-token-string-expression)">":"</span><span style="color:var(--shiki-token-string)">...</span><span style="color:var(--shiki-token-string-expression)">"}],"</span><span style="color:var(--shiki-token-string)">page</span><span style="color:var(--shiki-token-string-expression)">":1,"</span><span style="color:var(--shiki-token-string)">page_size</span><span style="color:var(--shiki-token-string-expression)">":25,"</span><span style="color:var(--shiki-token-string)">total_pages</span><span style="color:var(--shiki-token-string-expression)">":1,"</span><span style="color:var(--shiki-token-string)">total_items</span><span style="color:var(--shiki-token-string-expression)">":1}</span></span></code></pre></figure>
+<p>The list endpoint is paginated, so it answers with a page envelope rather than a bare array. <code>page</code> and <code>page_size</code> are query parameters — <code>curl 'localhost:5150/api/posts?page=2&#x26;page_size=10'</code> — and the metadata field names are the same ones the framework's own <a href="#">pagination helpers</a> use.</p>
+<p>That's a full round trip: a generated migration created the <code>posts</code> table, a generated Sea-ORM entity modeled it, and a generated controller exposed it over HTTP — with zero hand-written Rust.</p>
+<h2 id="what-you-built">What you built</h2>
+<p>In a few minutes, without writing a line of Rust yourself, you:</p>
+<ul>
+<li>Installed the Loco CLI and <code>sea-orm-cli</code>.</li>
+<li>Generated a new app with an explicit, reproducible <code>loco new</code> command.</li>
+<li>Started it and hit two built-in endpoints (<code>/api</code>, <code>/_ping</code>).</li>
+<li>Generated a complete CRUD API for a <code>posts</code> resource and exercised it with <code>curl</code>.</li>
+</ul>
+<h2 id="next">Next</h2>
+<ul>
+<li><a href="#">The Tour</a> — a faster walkthrough that also covers models with relations, hand-editing a controller, background workers, and tasks.</li>
+<li><a href="#">Add a model</a> — the how-to version of what you just did, with the field-type mini-language spelled out.</li>
+<li><a href="#">Build a small authenticated app</a> — start from the SaaS starter path instead, with registration, login, and JWT-protected routes baked in.</li>
+<li><a href="#">CLI reference</a> and <a href="#">Generators &#x26; field types</a> — the exhaustive dictionaries behind everything you just ran.</li>
+</ul>
+      <nav class="pager"><span></span><a class="next" href="#"><span>Next →</span><b>The Tour</b></a></nav>
+      <footer class="page-foot"><a href="#">Edit this page</a><span>Last updated December 2026</span></footer>
+    </article>
+  </main>
+  <aside class="margin"><nav class="toc" aria-label="On this page"><p class="toc-title">In this chapter</p><ul><li class="d2"><a href="#1-install-the-tooling" class="is-active">1. Install the tooling</a></li><li class="d2"><a href="#2-generate-a-new-app">2. Generate a new app</a></li><li class="d2"><a href="#3-start-the-server">3. Start the server</a></li><li class="d2"><a href="#4-generate-a-crud-resource">4. Generate a CRUD resource</a></li><li class="d2"><a href="#5-run-it-and-hit-your-new-endpoint">5. Run it and hit your new endpoint</a></li><li class="d2"><a href="#what-you-built">What you built</a></li><li class="d2"><a href="#next">Next</a></li></ul></nav></aside>
+</div>
+<script>
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-toggle-theme]');
+  if(t){var r=document.documentElement;var cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var n=cur==='dark'?'light':'dark';r.dataset.theme=n;try{localStorage.setItem('proto-theme',n)}catch(_){}}
+  var m=e.target.closest('[data-toggle-menu]');
+  if(m){document.body.classList.toggle('menu-open')}
+  var c=e.target.closest('.code-copy');
+  if(c){var pre=c.closest('figure').querySelector('pre');try{navigator.clipboard.writeText(pre.innerText)}catch(_){}c.textContent='Copied';setTimeout(function(){c.textContent='Copy'},1200)}
+});
+</script>
+</body>
+</html>

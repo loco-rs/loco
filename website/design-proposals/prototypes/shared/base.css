@@ -1,0 +1,90 @@
+/* Shared skeleton for all three prototypes: fonts, reset, the docs grid,
+   the mobile drawer, and the Shiki CSS-variable hookup. Each direction's
+   style.css sets the tokens and the look. */
+
+@font-face { font-family: 'Inter V'; src: url(fonts/inter-latin-opsz-normal.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Source Serif V'; src: url(fonts/source-serif-4-latin-opsz-normal.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Source Serif V'; src: url(fonts/source-serif-4-latin-opsz-italic.woff2) format('woff2'); font-weight: 200 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono V'; src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url(fonts/caveat-latin.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) { margin: 0; }
+.grow { flex: 1; }
+
+/* header */
+.top { position: sticky; top: 0; z-index: 20; background: var(--header-bg, var(--bg)); border-bottom: 1px solid var(--header-line, var(--line)); }
+.top-in { height: var(--header-h); display: flex; align-items: center; gap: 18px; padding: 0 var(--gutter); max-width: var(--header-max, none); margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 750; letter-spacing: -0.02em; font-size: 18px; color: var(--heading); font-family: var(--font-ui); }
+.brand .mark { width: 26px; height: 26px; }
+.top-nav { display: flex; gap: 22px; font-family: var(--font-ui); font-size: 14.5px; }
+.top-nav a { text-decoration: none; color: var(--muted); }
+.top-nav a[aria-current], .top-nav a:hover { color: var(--heading); }
+.icon-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-family: var(--font-ui); font-size: 13px; }
+.icon-btn:hover { color: var(--heading); }
+.search { display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 14px; color: var(--faint); }
+.search kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--faint); }
+.menu-btn { display: none; }
+
+/* docs grid */
+.layout { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--toc-w); max-width: var(--layout-max, none); margin: 0 auto; }
+.sidebar, .margin { position: sticky; top: var(--header-h); align-self: start; max-height: calc(100vh - var(--header-h)); overflow: auto; }
+.sidebar ul, .toc ul { list-style: none; margin: 0; padding: 0; }
+.sidebar a, .toc a { text-decoration: none; display: block; }
+.sb-sec.is-collapsed ul { display: none; }
+.sb-group summary { cursor: pointer; list-style: none; }
+.sb-group summary::-webkit-details-marker { display: none; }
+.main { min-width: 0; padding: var(--main-pad-top) var(--gutter) 96px; }
+.prose { max-width: var(--measure); margin: 0 auto; }
+.prose .table-wrap { overflow-x: auto; }
+.prose table { border-collapse: collapse; width: 100%; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 72px; }
+.pager a { text-decoration: none; display: flex; flex-direction: column; gap: 4px; }
+.pager .next { text-align: right; grid-column: 2; }
+.page-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+/* code (Shiki css-variables theme) */
+.code { margin: 0; position: relative; }
+.code pre { margin: 0; overflow-x: auto; background: var(--code-bg) !important; color: var(--code-fg) !important; }
+.code pre code { font-family: var(--font-mono); display: block; min-width: max-content; }
+.code figcaption { display: flex; align-items: center; justify-content: space-between; }
+:root {
+  --shiki-foreground: var(--code-fg);
+  --shiki-background: var(--code-bg);
+  --shiki-token-keyword: var(--tok-keyword);
+  --shiki-token-string: var(--tok-string);
+  --shiki-token-string-expression: var(--tok-string);
+  --shiki-token-function: var(--tok-function);
+  --shiki-token-constant: var(--tok-number);
+  --shiki-token-parameter: var(--code-fg);
+  --shiki-token-comment: var(--tok-comment);
+  --shiki-token-punctuation: var(--tok-punct, var(--code-fg));
+  --shiki-token-link: var(--tok-string);
+}
+
+/* footer */
+.site-foot { border-top: 1px solid var(--line); }
+.foot-in { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 28px var(--gutter); font-family: var(--font-ui); font-size: 14px; color: var(--muted); max-width: var(--header-max, none); margin: 0 auto; }
+.foot-in nav { display: flex; gap: 20px; }
+.foot-in a { text-decoration: none; }
+
+/* responsive */
+@media (max-width: 1240px) {
+  .layout { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+  .margin { display: none; }
+}
+@media (max-width: 860px) {
+  .layout { display: block; }
+  .menu-btn { display: inline-flex; }
+  .top-nav, .search span, .search kbd, .hide-sm { display: none; }
+  .sidebar { display: none; position: fixed; inset: var(--header-h) 0 0 0; max-height: none; z-index: 30; background: var(--bg); padding: 16px var(--gutter) 48px; }
+  body.menu-open .sidebar { display: block; }
+  .main { padding: var(--main-pad-top-sm, 32px) var(--gutter) 64px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next { grid-column: 1; }
+}

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loco docs redesign</title>
+<style>
+:root {
+  --bg: #FBF6EC; --card: #FFFDF8; --ink: #1B1812; --ink-2: #585247; --ink-3: #888071; --line: #E7DDCB;
+  --red: #D82A12; --accent: #FC3820; --hl: rgba(252, 56, 32, .16); --code: #F1E7D5;
+  --a: #7A4E1D; --b: #315F8E; --c: #D82A12;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #16130D; --card: #1D1912; --ink: #F1E9DC; --ink-2: #BFB4A2; --ink-3: #8C8270; --line: #2E271C; --red: #FF7355; --accent: #FF5A3D; --hl: rgba(255, 90, 61, .22); --code: #251F16; --a: #E0B07A; --b: #82AAFF; --c: #FF7355; }
+}
+:root[data-theme="dark"] { --bg: #16130D; --card: #1D1912; --ink: #F1E9DC; --ink-2: #BFB4A2; --ink-3: #8C8270; --line: #2E271C; --red: #FF7355; --accent: #FF5A3D; --hl: rgba(255, 90, 61, .22); --code: #251F16; --a: #E0B07A; --b: #82AAFF; --c: #FF7355; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink-2); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Inter, sans-serif; }
+img { max-width: 100%; display: block; }
+a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+code { font: .88em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code); color: var(--ink); padding: .1em .35em; border-radius: 4px; }
+h1, h2, h3, h4 { color: var(--ink); letter-spacing: -0.025em; line-height: 1.12; margin: 0; }
+h1 { font-size: clamp(38px, 6vw, 64px); font-weight: 820; letter-spacing: -0.04em; }
+h2 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 800; margin-bottom: 14px; }
+h3 { font-size: 22px; font-weight: 750; margin: 40px 0 10px; }
+h4 { font-size: 15px; font-weight: 700; letter-spacing: 0; margin: 22px 0 6px; }
+p { margin: 0 0 1em; }
+ul, ol { margin: 0 0 1em; padding-left: 1.2em; }
+li { margin: .3em 0; }
+strong { color: var(--ink); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.read { max-width: 44em; }
+.kicker { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 700; color: var(--red); margin-bottom: 14px; letter-spacing: .02em; }
+.kicker::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; gap: 22px; align-items: center; height: 56px; overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.top b { color: var(--ink); font-weight: 800; letter-spacing: -0.02em; margin-right: auto; }
+.top a { text-decoration: none; color: var(--ink-2); }
+.top a:hover { color: var(--ink); }
+.theme { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 3px 10px; font: inherit; cursor: pointer; }
+section { padding: 88px 0 0; }
+.hero { padding: 80px 0 24px; }
+.hero .lede { font-size: 21px; line-height: 1.5; max-width: 34em; margin-top: 20px; }
+.tldr { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tldr div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; font-size: 15px; line-height: 1.55; }
+.tldr b { display: block; color: var(--ink); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.shot { margin: 0; }
+.shot img { border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.shot figcaption { font-size: 13px; color: var(--ink-3); margin-top: 8px; line-height: 1.45; }
+.shot a { display: block; }
+.pair { display: grid; grid-template-columns: 1fr 200px; gap: 16px; align-items: start; }
+.pair .m img { aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
+.refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 28px 24px; margin-top: 28px; }
+.refs .pair { grid-template-columns: 1fr 76px; gap: 8px; }
+.refs .pair img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+.refs .pair .m img { aspect-ratio: 390 / 844; }
+.refs h4 { margin: 10px 0 2px; }
+.refs p { font-size: 14px; line-height: 1.5; margin: 0; }
+.tbl { overflow-x: auto; margin: 24px 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 700; }
+tr:last-child td { border-bottom: 0; }
+td.wrapc { white-space: normal; min-width: 220px; }
+tr.us td { background: var(--hl); }
+tr.us td:first-child { font-weight: 700; color: var(--ink); }
+.note { font-size: 13.5px; color: var(--ink-3); }
+.crit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; margin-top: 24px; }
+.crit div { border-top: 2px solid var(--ink); padding-top: 10px; font-size: 15px; line-height: 1.55; }
+.crit b { display: block; color: var(--ink); margin-bottom: 2px; }
+.sxs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 30px; }
+.dir { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.dir .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+.dir h3 { margin: 0; font-size: 24px; }
+.dir p { font-size: 14.5px; line-height: 1.55; margin: 0; }
+.dir .shot img { border-radius: 8px; }
+.dir.A .tag { color: var(--a); } .dir.B .tag { color: var(--b); } .dir.C .tag { color: var(--c); }
+.rec-badge { display: inline-block; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; letter-spacing: .04em; text-transform: uppercase; vertical-align: 3px; margin-left: 6px; }
+.detail { border-top: 2px solid var(--ink); margin-top: 96px; padding-top: 32px; }
+.detail .thesis { font-size: 20px; line-height: 1.55; color: var(--ink); max-width: 38em; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; }
+.links a { font-size: 14px; text-decoration: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 13px; color: var(--ink); }
+.links a:hover { border-color: var(--accent); }
+.spec { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; margin-top: 12px; }
+.spec dl { margin: 0; }
+.spec dt { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 700; margin-top: 18px; }
+.spec dd { margin: 4px 0 0; font-size: 15px; line-height: 1.55; }
+.sw { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sw span { display: inline-flex; align-items: center; gap: 6px; font: 12px ui-monospace, Menlo, monospace; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px 2px 3px; background: var(--bg); }
+.sw i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(128,128,128,.35); }
+.gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 28px; }
+.gallery.mob { grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.gallery.mob img { aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
+.verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; margin-top: 18px; font-size: 15px; }
+.verdict b { color: var(--ink); }
+.callout { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 14px; padding: 24px 28px; margin-top: 28px; }
+.callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+ol.steps li { margin: .5em 0; }
+footer { margin-top: 120px; border-top: 1px solid var(--line); padding: 28px 0 48px; font-size: 14px; color: var(--ink-3); }
+@media (max-width: 900px) {
+  .tldr, .sxs, .crit, .spec, .verdict { grid-template-columns: 1fr; }
+  .gallery { grid-template-columns: 1fr; }
+  .gallery.mob { grid-template-columns: repeat(3, 1fr); }
+  .pair { grid-template-columns: 1fr 110px; }
+  section { padding-top: 64px; }
+  .detail { margin-top: 64px; }
+}
+@media (max-width: 520px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 16px; }
+  .pair { grid-template-columns: 1fr; }
+  .pair .m { display: none; }
+  .refs { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <b>Loco docs redesign</b>
+  <a href="#today">Today</a><a href="#references">References</a><a href="#directions">Directions</a><a href="#a">A</a><a href="#b">B</a><a href="#c">C</a><a href="#numbers">Numbers</a><a href="#recommendation">Recommendation</a>
+  <button class="theme" type="button" id="theme">Theme</button>
+</div></header>
+
+<main class="wrap">
+<section class="hero">
+  <p class="kicker">Design proposal · docs + homepage</p>
+  <h1>Three ways to make the Loco docs airy and easy to read.</h1>
+  <p class="lede">Each direction is a working prototype built from real Loco docs content: one long tutorial, one API reference page and the homepage. Each one is shown at desktop and mobile size, in light and dark. Pick one and it gets built into the Starlight site. Nothing on the live site has changed yet.</p>
+  <div class="tldr">
+    <div><b>The problem</b>The docs and the homepage look like two products. Lines run to ~91 characters, there are three competing surfaces, headings are heavy and the code windows are dark and heavy.</div>
+    <div><b>The fix, in every direction</b>A 72–74 character measure, one paper surface, quieter navigation, lighter code and more vertical rhythm. The homepage and the docs share one header and one footer.</div>
+    <div><b>Recommendation</b><strong>C · Brand</strong>, plus B's parameter lists for reference pages and its “Copy as Markdown” page action. It is the least change to the homepage, which already speaks this language, and the biggest gain in the docs. <a href="#recommendation">Why →</a></div>
+  </div>
+</section>
+
+<!-- ============================ TODAY ============================ -->
+<section id="today">
+  <p class="kicker">Where we start</p>
+  <h2>The current docs and homepage</h2>
+  <div class="read"><p>The homepage already has a voice: warm paper, a heavy display sans (60px / 820), a hand-written “and AI agents”, a postcard illustration and a red dot. The docs run on Starlight's defaults with a red accent added, so going from the homepage into the docs feels like going to another site.</p></div>
+  <div class="gallery">
+    <figure class="shot"><div class="pair"><a href="img/ref/loco-home-desktop.jpg"><img src="img/ref/loco-home-desktop.jpg" alt="Current loco.rs homepage, desktop" loading="lazy"></a><a class="m" href="img/ref/loco-home-mobile.jpg"><img src="img/ref/loco-home-mobile.jpg" alt="Current loco.rs homepage, mobile" loading="lazy"></a></div><figcaption>loco.rs: the homepage today.</figcaption></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/loco-docs-desktop.jpg"><img src="img/ref/loco-docs-desktop.jpg" alt="Current loco.rs docs, desktop" loading="lazy"></a><a class="m" href="img/ref/loco-docs-mobile.jpg"><img src="img/ref/loco-docs-mobile.jpg" alt="Current loco.rs docs, mobile" loading="lazy"></a></div><figcaption>loco.rs/docs/tutorials/your-first-app: the docs today.</figcaption></figure>
+  </div>
+  <div class="crit">
+    <div><b>Lines are too long</b>The column is 720px of 16px system sans, about 91 characters per line. Comfortable reading is 60–75.</div>
+    <div><b>Three competing surfaces</b>The header, sidebar and content each have their own tint and border, so the eye has no single page to rest on.</div>
+    <div><b>Headings shout</b>The h2 is 35px / 600, almost as big as the h1 (42px). Sections don't step down, so the page has no rhythm.</div>
+    <div><b>Heavy code windows</b>Near-black windows with traffic-light dots and a shadow. Every snippet breaks the page in two, and there are 11 in the first tutorial.</div>
+    <div><b>Loud navigation</b>The active sidebar item is a filled red block. The TOC is 360px wide, wider than half the text column. The sidebar is dense, with tight line spacing.</div>
+    <div><b>Red inline code</b>Inline <code>code</code> renders as red pills, so prose with many identifiers reads like a list of warnings.</div>
+  </div>
+</section>
+
+<!-- ============================ REFERENCES ============================ -->
+<section id="references">
+  <p class="kicker">Step 1</p>
+  <h2>Reference sites, measured</h2>
+  <div class="read"><p>I chose these for one of two reasons. Some are where Loco's audience already reads: Rails, the Rust Book, and Laravel's PHP and new Rust docs. The others are the docs people point to as the bar: Stripe, Tailwind, Next.js, Svelte, and Starlight's default theme, since that is our base. Every number below was measured in Chromium at 1440×900, or iPhone 13 size for mobile, from the computed styles of the first body paragraph. Characters per line (cpl) is the column width divided by the average glyph width of an English sample in that font.</p></div>
+
+  <div class="refs">
+    <figure class="shot"><div class="pair"><a href="img/ref/rails-guides-desktop.jpg"><img src="img/ref/rails-guides-desktop.jpg" alt="Rails Guides" loading="lazy"></a><a class="m" href="img/ref/rails-guides-mobile.jpg"><img src="img/ref/rails-guides-mobile.jpg" alt="Rails Guides mobile" loading="lazy"></a></div><h4>Rails Guides</h4><p>Our spiritual parent. It reads as numbered chapters with a red h2 and a “Chapters” TOC. The lines are long (103 cpl) and the line height is tight (1.4).</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/rails-api-desktop.jpg"><img src="img/ref/rails-api-desktop.jpg" alt="Rails API" loading="lazy"></a><a class="m" href="img/ref/rails-api-mobile.jpg"><img src="img/ref/rails-api-mobile.jpg" alt="Rails API mobile" loading="lazy"></a></div><h4>Rails API</h4><p>Dense and functional: 132 cpl at a 1.25 line height. It is a reminder that reference pages need a different structure from guides, not just smaller type.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/laravel-rust-desktop.jpg"><img src="img/ref/laravel-rust-desktop.jpg" alt="Laravel for Rust docs" loading="lazy"></a><a class="m" href="img/ref/laravel-rust-mobile.jpg"><img src="img/ref/laravel-rust-mobile.jpg" alt="Laravel for Rust mobile" loading="lazy"></a></div><h4>Laravel for Rust</h4><p>The nearest competitor. It uses a mono uppercase eyebrow, light weights (500), white code with no box, and a matched 264px sidebar and TOC. Its body grey is low contrast (6.0:1).</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/laravel-php-desktop.jpg"><img src="img/ref/laravel-php-desktop.jpg" alt="Laravel docs" loading="lazy"></a><a class="m" href="img/ref/laravel-php-mobile.jpg"><img src="img/ref/laravel-php-mobile.jpg" alt="Laravel docs mobile" loading="lazy"></a></div><h4>Laravel (PHP)</h4><p>The same system as their Rust docs, so the brand carries from one product to the other unchanged. That is the unity Loco lacks between its homepage and docs.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/stripe-desktop.jpg"><img src="img/ref/stripe-desktop.jpg" alt="Stripe docs" loading="lazy"></a><a class="m" href="img/ref/stripe-mobile.jpg"><img src="img/ref/stripe-mobile.jpg" alt="Stripe docs mobile" loading="lazy"></a></div><h4>Stripe</h4><p>The bar for reference pages. Parameters are a list (name, type, “required”, description), not a table. Code sits in its own pane.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/tailwind-desktop.jpg"><img src="img/ref/tailwind-desktop.jpg" alt="Tailwind docs" loading="lazy"></a><a class="m" href="img/ref/tailwind-mobile.jpg"><img src="img/ref/tailwind-mobile.jpg" alt="Tailwind docs mobile" loading="lazy"></a></div><h4>Tailwind</h4><p>Inter 16/1.75 with high contrast and very quiet chrome. The column is wide (125 cpl), so it relies on short paragraphs.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/nextjs-desktop.jpg"><img src="img/ref/nextjs-desktop.jpg" alt="Next.js docs" loading="lazy"></a><a class="m" href="img/ref/nextjs-mobile.jpg"><img src="img/ref/nextjs-mobile.jpg" alt="Next.js docs mobile" loading="lazy"></a></div><h4>Next.js</h4><p>Geist 16/1.75 with light 450-weight headings. Its “Copy page” action and hairline layout are the product-docs baseline.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/rust-book-desktop.jpg"><img src="img/ref/rust-book-desktop.jpg" alt="The Rust Book" loading="lazy"></a><a class="m" href="img/ref/rust-book-mobile.jpg"><img src="img/ref/rust-book-mobile.jpg" alt="The Rust Book mobile" loading="lazy"></a></div><h4>The Rust Book</h4><p>The book format every Rust developer knows: numbered chapters and a plain sidebar. The type is small (16/1.45) for long reading.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/svelte-desktop.jpg"><img src="img/ref/svelte-desktop.jpg" alt="Svelte docs" loading="lazy"></a><a class="m" href="img/ref/svelte-mobile.jpg"><img src="img/ref/svelte-mobile.jpg" alt="Svelte docs mobile" loading="lazy"></a></div><h4>Svelte</h4><p>Proof that a serif body (EB Garamond, 22px) works in technical docs and gives them a voice. Code stays light.</p></figure>
+    <figure class="shot"><div class="pair"><a href="img/ref/starlight-desktop.jpg"><img src="img/ref/starlight-desktop.jpg" alt="Starlight default" loading="lazy"></a><a class="m" href="img/ref/starlight-mobile.jpg"><img src="img/ref/starlight-mobile.jpg" alt="Starlight default mobile" loading="lazy"></a></div><h4>Starlight default</h4><p>Our base. Loco's docs have exactly its metrics today (720px, 91 cpl, 284/360 rails), so everything wrong with the measure comes from the defaults.</p></figure>
+  </div>
+
+  <h3>Measured numbers, desktop</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Site</th><th>Body font</th><th>Size / LH</th><th>Column</th><th>CPL</th><th>Contrast</th><th>H1</th><th>H2</th><th>Code</th><th>Sidebar / TOC</th><th>Mobile</th></tr></thead>
+    <tbody>
+      <tr class="us"><td>loco.rs docs (today)</td><td>system sans</td><td>16 / 1.75</td><td>720</td><td>91</td><td>17.2</td><td>42 / 600</td><td>35 / 600</td><td>14 · dark window</td><td>284 / 360</td><td>16px · 45 cpl · 16 gutter</td></tr>
+      <tr class="us"><td>loco.rs home (today)</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>60 / 820</td><td>38 / 800</td><td>11.5 · light card</td><td>—</td><td>h1 44</td></tr>
+      <tr><td>Laravel for Rust</td><td>Timeless Sans</td><td>16 / 1.75</td><td>736</td><td>97</td><td>6.0</td><td>40 / 500</td><td>24 / 500</td><td>13 · white, no box</td><td>264 / 264</td><td>16px · 45 cpl · 24</td></tr>
+      <tr><td>Laravel (PHP)</td><td>Timeless Sans</td><td>16 / 1.75</td><td>736</td><td>97</td><td>6.0</td><td>40 / 500</td><td>24 / 500</td><td>13 · white</td><td>264 / 264</td><td>16px · 45 cpl · 24</td></tr>
+      <tr><td>Rails Guides</td><td>Inter</td><td>16 / 1.4</td><td>814</td><td>103</td><td>15.9</td><td>—</td><td>36 / 700</td><td>16 · #292929</td><td>— / chapters</td><td>16px · 45 cpl · 16</td></tr>
+      <tr><td>Rails API</td><td>Helvetica Neue</td><td>15 / 1.25</td><td>980</td><td>132</td><td>11.2</td><td>31.5 / 400</td><td>18 / 400</td><td>15 · #EEE</td><td>tree</td><td>15px · 38 cpl</td></tr>
+      <tr><td>Stripe</td><td>system sans</td><td>16 / 1.63</td><td>486*</td><td>62*</td><td>10.0</td><td>32 / 700</td><td>21 / 700</td><td>13 · navy pane</td><td>—</td><td>16px · 43 cpl · 28</td></tr>
+      <tr><td>Tailwind</td><td>Inter</td><td>16 / 1.75</td><td>976</td><td>125</td><td>19.9</td><td>30 / 500</td><td>18 / 600</td><td>14 · tinted</td><td>240 / —</td><td>16px · 46 cpl · 16</td></tr>
+      <tr><td>Next.js</td><td>Geist</td><td>16 / 1.75</td><td>716</td><td>95</td><td>20.1</td><td>40 / 450</td><td>24 / 450</td><td>13 · white</td><td>300 / 268</td><td>16px · 45 cpl · 24</td></tr>
+      <tr><td>The Rust Book</td><td>Open Sans</td><td>16 / 1.45</td><td>750</td><td>96</td><td>21.0</td><td>24 / 200</td><td>24 / 700</td><td>14 · white</td><td>300 / —</td><td>16px · 45 cpl · 20</td></tr>
+      <tr><td>Svelte</td><td>EB Garamond</td><td>22 / 1.5</td><td>760</td><td>88</td><td>15.1</td><td>—</td><td>—</td><td>14 · near-white</td><td>280 / —</td><td>22px · 42 cpl · 16</td></tr>
+      <tr><td>Starlight default</td><td>system sans</td><td>16 / 1.75</td><td>720</td><td>91</td><td>11.7</td><td>42 / 600</td><td>35 / 600</td><td>14 · #F6F7F9</td><td>284 / 360</td><td>16px · 45 cpl · 16</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">* Stripe's width comes from its two-column quickstart layout (prose beside code), not a single column. “—” means the page had no element of that kind to measure: Rails Guides and Svelte have no visible h1 inside the article, and the homepage has no body paragraph. Laravel for Rust and Laravel PHP share one design system, so their numbers match.</p>
+
+  <h3>What the references agree on</h3>
+  <ul class="read">
+    <li><strong>Almost everyone is too wide.</strong> Only Stripe, thanks to its split layout, stays under 75 cpl. Body size and line height are a solved problem at 16/1.75; line length is the lever nobody pulls, and it's the biggest win available to us.</li>
+    <li><strong>Mobile is identical everywhere:</strong> 16px, about 45 cpl, and 16–24px gutters. We should match it, not invent something.</li>
+    <li><strong>Headings go lighter, not heavier.</strong> Laravel, Next.js and Tailwind keep h2 at 18–24px with a 450–600 weight. Loco's 35px h2 is the outlier.</li>
+    <li><strong>Code goes light.</strong> Most sites now use white or tinted code on light pages. Only Rails Guides and Loco keep near-black windows.</li>
+    <li><strong>Unity comes from the shell, not the content.</strong> Laravel's homepage and docs share one header, one font and one eyebrow style, while the content itself stays quiet.</li>
+  </ul>
+</section>
+
+<!-- ============================ DIRECTIONS ============================ -->
+<section id="directions">
+  <p class="kicker">Step 2</p>
+  <h2>Three directions, side by side</h2>
+  <div class="read"><p>These are three different lines of thinking, not three colour swaps. All three keep the Loco red, the paper tones and the illustration. They differ in <em>what the docs are</em>: a book to read, a product to use, or the homepage continued.</p></div>
+  <div class="sxs">
+    <div class="dir A">
+      <span class="tag">A · Book</span>
+      <h3>Read it like a book.</h3>
+      <p>A serif reading column, numbered chapters and a quiet margin. The docs become a well-set book; the homepage becomes its title page.</p>
+      <figure class="shot"><a href="img/a-book/guide-desktop-light.jpg"><img src="img/a-book/guide-desktop-light.jpg" alt="A · guide" loading="lazy"></a></figure>
+      <figure class="shot"><a href="img/a-book/index-desktop-light.jpg"><img src="img/a-book/index-desktop-light.jpg" alt="A · homepage" loading="lazy"></a></figure>
+      <a href="#a">Details →</a>
+    </div>
+    <div class="dir B">
+      <span class="tag">B · Product</span>
+      <h3>Docs as a product surface.</h3>
+      <p>All sans, hairline three-column grid, mono eyebrows and Stripe-style parameter lists. The homepage gains a version pill, paths into the docs and a card grid.</p>
+      <figure class="shot"><a href="img/b-product/guide-desktop-light.jpg"><img src="img/b-product/guide-desktop-light.jpg" alt="B · guide" loading="lazy"></a></figure>
+      <figure class="shot"><a href="img/b-product/index-desktop-light.jpg"><img src="img/b-product/index-desktop-light.jpg" alt="B · homepage" loading="lazy"></a></figure>
+      <a href="#b">Details →</a>
+    </div>
+    <div class="dir C">
+      <span class="tag">C · Brand <span class="rec-badge">Recommended</span></span>
+      <h3>The homepage, continued.</h3>
+      <p>The homepage's heavy display sans, red dots, postcard and hand-written notes carried into the docs. The reading column is calmed down and the code windows are softened.</p>
+      <figure class="shot"><a href="img/c-brand/guide-desktop-light.jpg"><img src="img/c-brand/guide-desktop-light.jpg" alt="C · guide" loading="lazy"></a></figure>
+      <figure class="shot"><a href="img/c-brand/index-desktop-light.jpg"><img src="img/c-brand/index-desktop-light.jpg" alt="C · homepage" loading="lazy"></a></figure>
+      <a href="#c">Details →</a>
+    </div>
+  </div>
+
+  <!-- ---------------- A ---------------- -->
+  <div class="detail" id="a">
+    <p class="kicker">Direction A</p>
+    <h2>A · Book</h2>
+    <p class="thesis">Long Loco guides are read top to bottom, like a book, so set them like one. A serif reading column at book size, numbered chapters, and navigation that sits in the margins as plain type. The homepage becomes the title page and table of contents.</p>
+    <p><strong>References:</strong> Svelte (serif body that still works for code), Rails Guides and the Rust Book (numbered chapters), and the Starlight default as a counter-example for the measure.</p>
+    <div class="links"><a href="prototypes/a-book/guide.html">Prototype: guide</a><a href="prototypes/a-book/reference.html">Prototype: reference</a><a href="prototypes/a-book/index.html">Prototype: homepage</a><a href="prototypes/a-book/style.css">style.css</a></div>
+    <div class="spec">
+      <dl>
+        <dt>Type</dt><dd>Body Source Serif 4, 19px / 1.65 (18px on mobile). UI is Inter. Code is JetBrains Mono at 14.5 / 1.7.</dd>
+        <dt>Scale</dt><dd>h1 50 / 600 serif · lede 22 italic · h2 30 / 600 serif, 2.3em above · h3 17.5 / 650 Inter. Homepage h1 80 serif with an italic red “one-person”.</dd>
+        <dt>Widths</dt><dd>Measure 34em = 646px ≈ <strong>72 cpl</strong>. Sidebar 264, TOC 232, header 60, gutter 32. TOC is hidden below 1240px; sidebar becomes a drawer below 860px.</dd>
+        <dt>Spacing</dt><dd>72px above the chapter header, 52px below it, paragraphs 1.15em apart. Generous and book-like.</dd>
+      </dl>
+      <dl>
+        <dt>Colour, light</dt><dd><div class="sw"><span><i style="background:#FBF6EC"></i>bg #FBF6EC</span><span><i style="background:#2B2620"></i>text #2B2620</span><span><i style="background:#6B6355"></i>muted #6B6355</span><span><i style="background:#E7DDCB"></i>line #E7DDCB</span><span><i style="background:#D82A12"></i>red #D82A12</span><span><i style="background:#F3EBDC"></i>code #F3EBDC</span></div></dd>
+        <dt>Colour, dark</dt><dd><div class="sw"><span><i style="background:#16130D"></i>bg #16130D</span><span><i style="background:#DCD2C1"></i>text #DCD2C1</span><span><i style="background:#F1E9DC"></i>head #F1E9DC</span><span><i style="background:#FF7355"></i>red #FF7355</span><span><i style="background:#1F1A12"></i>code #1F1A12</span></div></dd>
+        <dt>Code</dt><dd>Light paper blocks (#F3EBDC) with no window frame. The file name or language sits above the block as a small uppercase caption. Warm, low-saturation tokens.</dd>
+        <dt>Sidebar · TOC · search</dt><dd>Sections are numbered I–VI in roman numerals; only the current section is open. The active page gets a short red rule. The TOC is “In this chapter”, with the active item in red. Search is an underlined field: “Search the guides /”.</dd>
+      </dl>
+    </div>
+    <h4>Homepage changes it implies</h4>
+    <p class="read">The biggest change of the three. The hero becomes a centred serif title page with a “Start reading →” button and the illustration as a captioned “Plate I”. Below it come a “Contents” list (I–IV: Tutorials, How-to, Reference, Explanation), the six principles and the code sample. The heavy display sans and the Caveat note go away.</p>
+    <div class="gallery">
+      <figure class="shot"><a href="img/a-book/guide-desktop-light.jpg"><img src="img/a-book/guide-desktop-light.jpg" alt="A guide light" loading="lazy"></a><figcaption>Guide · light</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/guide-desktop-dark.jpg"><img src="img/a-book/guide-desktop-dark.jpg" alt="A guide dark" loading="lazy"></a><figcaption>Guide · dark</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/code-desktop-light.jpg"><img src="img/a-book/code-desktop-light.jpg" alt="A code close-up light" loading="lazy"></a><figcaption>Code, note and table, light</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/code-desktop-dark.jpg"><img src="img/a-book/code-desktop-dark.jpg" alt="A code close-up dark" loading="lazy"></a><figcaption>Code, note and table, dark</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/reference-desktop-light.jpg"><img src="img/a-book/reference-desktop-light.jpg" alt="A reference light" loading="lazy"></a><figcaption>Reference · light</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/index-desktop-dark.jpg"><img src="img/a-book/index-desktop-dark.jpg" alt="A home dark" loading="lazy"></a><figcaption>Homepage · dark</figcaption></figure>
+    </div>
+    <div class="gallery mob">
+      <figure class="shot"><a href="img/a-book/index-mobile-light.jpg"><img src="img/a-book/index-mobile-light.jpg" alt="A home mobile light" loading="lazy"></a><figcaption>Home</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/index-mobile-dark.jpg"><img src="img/a-book/index-mobile-dark.jpg" alt="A home mobile dark" loading="lazy"></a><figcaption>Home · dark</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/guide-mobile-light.jpg"><img src="img/a-book/guide-mobile-light.jpg" alt="A guide mobile light" loading="lazy"></a><figcaption>Guide</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/guide-mobile-dark.jpg"><img src="img/a-book/guide-mobile-dark.jpg" alt="A guide mobile dark" loading="lazy"></a><figcaption>Guide · dark</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/reference-mobile-light.jpg"><img src="img/a-book/reference-mobile-light.jpg" alt="A reference mobile light" loading="lazy"></a><figcaption>Reference</figcaption></figure>
+      <figure class="shot"><a href="img/a-book/reference-mobile-dark.jpg"><img src="img/a-book/reference-mobile-dark.jpg" alt="A reference mobile dark" loading="lazy"></a><figcaption>Reference · dark</figcaption></figure>
+    </div>
+    <div class="verdict"><div><b>Strengths.</b> The most pleasant for long reading. It is also the most distinctive: no other framework's docs look like this.</div><div><b>Costs.</b> Reference pages and code-heavy how-tos feel slower in a serif. It throws away the homepage's existing voice, the docs grow to about 1.3× their length at 19px, and there is one more web font to ship.</div></div>
+  </div>
+
+  <!-- ---------------- B ---------------- -->
+  <div class="detail" id="b">
+    <p class="kicker">Direction B</p>
+    <h2>B · Product</h2>
+    <p class="thesis">Treat the docs as part of the product, like Stripe and Next.js do. Everything is sans, laid out on a hairline grid, with mono eyebrows and clear affordances. Reference tables become parameter lists, and every page has “Copy as Markdown” for people working with AI agents. The homepage gets the same header and grid language.</p>
+    <p><strong>References:</strong> Stripe (parameter lists), Next.js (page actions, hairline layout), Laravel for Rust (mono uppercase eyebrows, quiet weights), Tailwind (Inter at 16/1.75).</p>
+    <div class="links"><a href="prototypes/b-product/guide.html">Prototype: guide</a><a href="prototypes/b-product/reference.html">Prototype: reference</a><a href="prototypes/b-product/index.html">Prototype: homepage</a><a href="prototypes/b-product/style.css">style.css</a></div>
+    <div class="spec">
+      <dl>
+        <dt>Type</dt><dd>Inter throughout, 16px / 1.75. Eyebrows and metadata in JetBrains Mono at 12px uppercase. Code 13.5 / 1.7.</dd>
+        <dt>Scale</dt><dd>h1 40 / 650 · lede 18.5 · h2 24 / 620 with a hairline above it and 40px of padding · h3 18 / 620. Homepage h1 62 / 680.</dd>
+        <dt>Widths</dt><dd>Measure 36em = 576px ≈ <strong>74 cpl</strong>. Sidebar 280 with a right hairline, TOC 248 with a left hairline, header 60, gutter 28.</dd>
+        <dt>Spacing</dt><dd>Tighter than A: 40px above the page head, 56px + 40px before each h2. Sections are separated by rules rather than whitespace.</dd>
+      </dl>
+      <dl>
+        <dt>Colour, light</dt><dd><div class="sw"><span><i style="background:#FFFDF8"></i>bg #FFFDF8</span><span><i style="background:#FAF6EE"></i>panel #FAF6EE</span><span><i style="background:#4A443A"></i>text #4A443A</span><span><i style="background:#ECE4D5"></i>line #ECE4D5</span><span><i style="background:#D82A12"></i>red #D82A12</span><span><i style="background:#315F8E"></i>fn #315F8E</span></div></dd>
+        <dt>Colour, dark</dt><dd><div class="sw"><span><i style="background:#13100B"></i>bg #13100B</span><span><i style="background:#C9BFAE"></i>text #C9BFAE</span><span><i style="background:#2A241A"></i>line #2A241A</span><span><i style="background:#FF7355"></i>red #FF7355</span><span><i style="background:#1A1610"></i>code #1A1610</span></div></dd>
+        <dt>Code</dt><dd>A white card with a border and radius 10. A 38px tinted caption bar shows the file name or “Terminal” plus Copy.</dd>
+        <dt>Sidebar · TOC · search</dt><dd>A “Filter” box at the top of the sidebar. Groups are bold labels over a hairline rail, and the active page has a red left border. The TOC is “On this page” with a red marker on the rail. Search is a “Search docs…” box with ⌘K. A version pill and GitHub ★ count sit in the header.</dd>
+      </dl>
+    </div>
+    <h4>Homepage changes it implies</h4>
+    <p class="read">A two-column hero with a mono eyebrow, a trust row and the illustration in a framed panel. After it come four “paths” into the docs (Tutorials, How-to, Reference, Explanation) in a hairline grid, the six principles as 01–06 cells, and the controller sample beside its pitch. The Caveat note and postcard go away.</p>
+    <div class="gallery">
+      <figure class="shot"><a href="img/b-product/reference-desktop-light.jpg"><img src="img/b-product/reference-desktop-light.jpg" alt="B reference light" loading="lazy"></a><figcaption>Reference · light, with the parameter list further down the page</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/reference-desktop-dark.jpg"><img src="img/b-product/reference-desktop-dark.jpg" alt="B reference dark" loading="lazy"></a><figcaption>Reference · dark</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/code-desktop-light.jpg"><img src="img/b-product/code-desktop-light.jpg" alt="B code light" loading="lazy"></a><figcaption>Code, note and table, light</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/code-desktop-dark.jpg"><img src="img/b-product/code-desktop-dark.jpg" alt="B code dark" loading="lazy"></a><figcaption>Code, note and table, dark</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/guide-desktop-dark.jpg"><img src="img/b-product/guide-desktop-dark.jpg" alt="B guide dark" loading="lazy"></a><figcaption>Guide · dark</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/index-desktop-dark.jpg"><img src="img/b-product/index-desktop-dark.jpg" alt="B home dark" loading="lazy"></a><figcaption>Homepage · dark</figcaption></figure>
+    </div>
+    <div class="gallery mob">
+      <figure class="shot"><a href="img/b-product/index-mobile-light.jpg"><img src="img/b-product/index-mobile-light.jpg" alt="B home mobile light" loading="lazy"></a><figcaption>Home</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/index-mobile-dark.jpg"><img src="img/b-product/index-mobile-dark.jpg" alt="B home mobile dark" loading="lazy"></a><figcaption>Home · dark</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/guide-mobile-light.jpg"><img src="img/b-product/guide-mobile-light.jpg" alt="B guide mobile light" loading="lazy"></a><figcaption>Guide</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/guide-mobile-dark.jpg"><img src="img/b-product/guide-mobile-dark.jpg" alt="B guide mobile dark" loading="lazy"></a><figcaption>Guide · dark</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/reference-mobile-light.jpg"><img src="img/b-product/reference-mobile-light.jpg" alt="B reference mobile light" loading="lazy"></a><figcaption>Reference</figcaption></figure>
+      <figure class="shot"><a href="img/b-product/reference-mobile-dark.jpg"><img src="img/b-product/reference-mobile-dark.jpg" alt="B reference mobile dark" loading="lazy"></a><figcaption>Reference · dark</figcaption></figure>
+    </div>
+    <div class="verdict"><div><b>Strengths.</b> The best reference pages of the three, and the parameter list is a real usability gain. It is familiar to anyone coming from Stripe or Vercel and has the clearest affordances: filter, copy, version, edit.</div><div><b>Costs.</b> It looks like many other docs sites, and the Loco personality is reduced to an accent colour. The hairlines add chrome back, which works against “airy”. The homepage loses its warmth.</div></div>
+  </div>
+
+  <!-- ---------------- C ---------------- -->
+  <div class="detail" id="c">
+    <p class="kicker">Direction C · recommended</p>
+    <h2>C · Brand</h2>
+    <p class="thesis">The homepage already has the voice: paper, a heavy display sans, red dots, a postcard and a hand-written note. Carry that voice into the docs, so moving from the homepage to a tutorial feels like turning a page rather than changing sites. Keep the reading column itself calm, with sans body type at a comfortable measure and softer code windows.</p>
+    <p><strong>References:</strong> the current loco.rs homepage (the source of the voice), Laravel (one shell shared by marketing and docs), Tailwind (Inter body, quiet chrome), and Rails Guides (chapter feel, made lighter).</p>
+    <div class="links"><a href="prototypes/c-brand/guide.html">Prototype: guide</a><a href="prototypes/c-brand/reference.html">Prototype: reference</a><a href="prototypes/c-brand/index.html">Prototype: homepage</a><a href="prototypes/c-brand/style.css">style.css</a></div>
+    <div class="spec">
+      <dl>
+        <dt>Type</dt><dd>Inter 17px / 1.7 for the body. Display headings are Inter at 760–850 with tight tracking. Caveat is used only for “Heads up” notes and the homepage scribble. Code is JetBrains Mono 14 / 1.7.</dd>
+        <dt>Scale</dt><dd>h1 52 / 800 (−0.038em) · lede 20 · h2 30 / 760 · h3 20 / 720. Homepage h1 68 / 850 (46 on mobile) with a highlighted “one-person”.</dd>
+        <dt>Widths</dt><dd>Measure 35em = 595px ≈ <strong>72 cpl</strong>. Sidebar 256, TOC 232, header 64, gutter 32 (18 on mobile).</dd>
+        <dt>Spacing</dt><dd>64px above the chapter header, 48px below it, 2.2em before each h2, paragraphs 1.2em apart. The chapter meta row sits on a 1.5px ink rule, the same rule as the homepage strip.</dd>
+      </dl>
+      <dl>
+        <dt>Colour, light</dt><dd><div class="sw"><span><i style="background:#FBF6EC"></i>bg #FBF6EC</span><span><i style="background:#FFFDF8"></i>card #FFFDF8</span><span><i style="background:#3A342B"></i>text #3A342B</span><span><i style="background:#1B1812"></i>ink #1B1812</span><span><i style="background:#FC3820"></i>accent #FC3820</span><span><i style="background:#F1E7D5"></i>inline #F1E7D5</span></div></dd>
+        <dt>Colour, dark</dt><dd><div class="sw"><span><i style="background:#16130D"></i>bg #16130D</span><span><i style="background:#1C1811"></i>card #1C1811</span><span><i style="background:#D3C9B8"></i>text #D3C9B8</span><span><i style="background:#FF5A3D"></i>accent #FF5A3D</span><span><i style="background:#100E0A"></i>code #100E0A</span></div></dd>
+        <dt>Code</dt><dd>Warm-dark windows (#191611) like today's, but softened: no traffic-light dots, a small shadow, radius 12 and a quiet file-name bar. Inline code is ink on paper (#F1E7D5) instead of red pills. On mobile, code blocks run to the screen edges.</dd>
+        <dt>Sidebar · TOC · search</dt><dd>Uppercase tracked group labels, and only the current group is open. The active page is shown by a red dot and bold weight, with no filled block. The TOC is “On this page” with the active item in ink. Search is a pill with ⌘K. A ★ count and a “Get started” pill sit in the shared header.</dd>
+      </dl>
+    </div>
+    <h4>Homepage changes it implies</h4>
+    <p class="read">The smallest change of the three, because this is the homepage's own language. The homepage switches to the shared docs header and footer: Docs / Blog / Screencasts, search, ★, theme toggle and “Get started”. The hero keeps the “and AI agents” scribble, the highlighted “one-person”, the install pill, the trust row and the postcard. The strip and the six principles become paper cards with red dots. A new “Read the docs like a book, or jump to a page” row of three entry cards replaces the generic CTA, so the homepage leads straight into the docs.</p>
+    <div class="gallery">
+      <figure class="shot"><a href="img/c-brand/code-desktop-light.jpg"><img src="img/c-brand/code-desktop-light.jpg" alt="C code light" loading="lazy"></a><figcaption>Code, “Heads up” note and table, light</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/code-desktop-dark.jpg"><img src="img/c-brand/code-desktop-dark.jpg" alt="C code dark" loading="lazy"></a><figcaption>Code, note and table, dark</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/guide-desktop-dark.jpg"><img src="img/c-brand/guide-desktop-dark.jpg" alt="C guide dark" loading="lazy"></a><figcaption>Guide · dark</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/reference-desktop-light.jpg"><img src="img/c-brand/reference-desktop-light.jpg" alt="C reference light" loading="lazy"></a><figcaption>Reference · light</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/index-desktop-dark.jpg"><img src="img/c-brand/index-desktop-dark.jpg" alt="C home dark" loading="lazy"></a><figcaption>Homepage · dark</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/reference-desktop-dark.jpg"><img src="img/c-brand/reference-desktop-dark.jpg" alt="C reference dark" loading="lazy"></a><figcaption>Reference · dark</figcaption></figure>
+    </div>
+    <div class="gallery mob">
+      <figure class="shot"><a href="img/c-brand/index-mobile-light.jpg"><img src="img/c-brand/index-mobile-light.jpg" alt="C home mobile light" loading="lazy"></a><figcaption>Home</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/index-mobile-dark.jpg"><img src="img/c-brand/index-mobile-dark.jpg" alt="C home mobile dark" loading="lazy"></a><figcaption>Home · dark</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/guide-mobile-light.jpg"><img src="img/c-brand/guide-mobile-light.jpg" alt="C guide mobile light" loading="lazy"></a><figcaption>Guide</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/guide-mobile-dark.jpg"><img src="img/c-brand/guide-mobile-dark.jpg" alt="C guide mobile dark" loading="lazy"></a><figcaption>Guide · dark</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/reference-mobile-light.jpg"><img src="img/c-brand/reference-mobile-light.jpg" alt="C reference mobile light" loading="lazy"></a><figcaption>Reference</figcaption></figure>
+      <figure class="shot"><a href="img/c-brand/reference-mobile-dark.jpg"><img src="img/c-brand/reference-mobile-dark.jpg" alt="C reference mobile dark" loading="lazy"></a><figcaption>Reference · dark</figcaption></figure>
+    </div>
+    <div class="verdict"><div><b>Strengths.</b> The only direction where the homepage and docs are one design by construction. Reading is airy, at 72 cpl and 17/1.7. Code stays recognisably Loco without dominating the page. It costs the least on the homepage, with no new fonts beyond self-hosting Inter.</div><div><b>Costs.</b> Heavy headings need discipline: h2 at 760 works only because it is 30px, not 35. The warm-dark code is still a strong contrast on a light page, but it is softened, and it is what the brand is. Reference tables stay tables unless B's parameter list is borrowed.</div></div>
+  </div>
+</section>
+
+<!-- ============================ NUMBERS ============================ -->
+<section id="numbers">
+  <p class="kicker">Measured</p>
+  <h2>The prototypes against today</h2>
+  <div class="read"><p>These were measured the same way as the reference sites, on the “Your First App” guide at 1440×900, with mobile at 390×844.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Version</th><th>Body</th><th>Size / LH</th><th>Column</th><th>CPL</th><th>Contrast</th><th>H1</th><th>H2</th><th>Code</th><th>Sidebar / TOC</th><th>Mobile</th></tr></thead>
+    <tbody>
+      <tr class="us"><td>Today</td><td>system sans</td><td>16 / 1.75</td><td>720</td><td>91</td><td>17.2</td><td>42 / 600</td><td>35 / 600</td><td>14 · dark window</td><td>284 / 360</td><td>16px · 45 cpl</td></tr>
+      <tr><td>A · Book</td><td>Source Serif 4</td><td>19 / 1.65</td><td>646</td><td>72</td><td>13.9</td><td>50 / 600</td><td>30 / 600</td><td>14.5 · paper</td><td>264 / 232</td><td>18px · 41 cpl</td></tr>
+      <tr><td>B · Product</td><td>Inter</td><td>16 / 1.75</td><td>576</td><td>74</td><td>9.5</td><td>40 / 650</td><td>24 / 620</td><td>13.5 · white card</td><td>280 / 248</td><td>16px · 45 cpl</td></tr>
+      <tr><td>C · Brand</td><td>Inter</td><td>17 / 1.70</td><td>595</td><td>72</td><td>11.4</td><td>52 / 800</td><td>30 / 760</td><td>14 · soft warm-dark</td><td>256 / 232</td><td>17px · 43 cpl</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Contrast is body text against the page background, light theme. Every direction clears WCAG AAA (7:1) for body text. Today's 17.2 is pure ink on paper; the prototypes deliberately soften body text a step below heading ink, which is a large part of what makes a page feel less dense.</p>
+</section>
+
+<!-- ============================ RECOMMENDATION ============================ -->
+<section id="recommendation">
+  <p class="kicker">Step 3</p>
+  <h2>Recommendation: C · Brand, with two parts of B</h2>
+  <div class="callout read">
+    <p><strong>Build C.</strong> The brief asks for two things: docs that are airy and easy to read, and docs that feel like one design with the homepage. C is the only direction that gets the second by construction rather than by retrofitting.</p>
+    <ul>
+      <li><strong>Reading:</strong> C fixes everything that measurably makes today's docs dense. The measure drops from 91 to 72 cpl, h2 from 35 to 30px, and the TOC from 360 to 232px. The filled red active state, the red inline-code pills and the traffic-light code windows all go.</li>
+      <li><strong>Unity:</strong> C uses the homepage's own type, dots, paper and hand-written notes, so the homepage barely changes. It adopts the shared header and footer and gains a “read the docs” row.</li>
+      <li><strong>Cost:</strong> it is the smallest homepage diff and needs no new serif font. It maps cleanly onto Starlight overrides: a token sheet, plus Header, Sidebar, PageTitle, TableOfContents and Expressive Code theme overrides.</li>
+    </ul>
+    <p><strong>Borrow from B:</strong> (1) the parameter-list rendering for reference tables (Field / Option / Method tables → name · type · description), and (2) the “Copy as Markdown / View .md” page actions. Loco is selling itself to AI agents, and these actions are cheap and useful.</p>
+    <p><strong>Why not A?</strong> A is the most beautiful reading experience, and its measure discipline is exactly what C adopts. But a serif body slows down code-heavy how-tos and reference pages, which are most of the docs. It also means redesigning a homepage that already works.</p>
+  </div>
+  <h3>If C is chosen, the build plan</h3>
+  <ol class="steps read">
+    <li>Replace <code>src/styles/tokens.css</code> and the Starlight custom CSS with C's tokens: colours, measure, sidebar and TOC widths, heading scale.</li>
+    <li>Override <code>Header</code> so the homepage and docs share one component (Docs / Blog / Screencasts, search pill, ★, theme, Get started).</li>
+    <li>Restyle the sidebar (uppercase labels, red-dot active state, one open group) and the TOC (232px, ink active state).</li>
+    <li>Change the Expressive Code theme: remove the window dots, set radius 12, add the file-name bar and a soft shadow. Change the inline-code style.</li>
+    <li>Add the chapter <code>PageTitle</code> (kicker dot, 52px title, lede, meta row with “Copy as Markdown”) and a Caveat “Heads up” aside.</li>
+    <li>Add a remark plugin that turns Field/Option/Method reference tables into B's parameter lists.</li>
+    <li>Homepage: swap in the shared header and footer, convert the principles to cards, and add the three-card docs row.</li>
+  </ol>
+</section>
+
+<section>
+  <p class="kicker">Reproduce</p>
+  <h2>How these were made</h2>
+  <div class="read">
+    <p>The prototypes live in <code>prototypes/</code>. <code>build.mjs</code> renders the real Markdown from <code>src/content/docs/docs</code> (the “Your First App” tutorial and the AppContext reference) with unified + Shiki into static pages for each direction, using a shared <code>base.css</code> layout and one <code>style.css</code> per direction. <code>screenshot.mjs</code> and <code>detail.mjs</code> take the screenshots and measurements with Playwright. Fonts (Inter, Source Serif 4, JetBrains Mono, Caveat) are self-hosted from Fontsource, with their licences included.</p>
+    <p><code>cd prototypes &amp;&amp; npm install &amp;&amp; node build.mjs &amp;&amp; node screenshot.mjs &amp;&amp; node detail.mjs</code>. Append <code>?theme=dark</code> or <code>?theme=light</code> to any prototype URL to force a theme.</p>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">Loco docs redesign proposal · prototypes and screenshots in <code>website/design-proposals/</code> · the live site is unchanged.</div></footer>
+
+<script>
+(function () {
+  var b = document.getElementById('theme'), r = document.documentElement;
+  b.addEventListener('click', function () {
+    var dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+})();
+</script>
+</body>
+</html>

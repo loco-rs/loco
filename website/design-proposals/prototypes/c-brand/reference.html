@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AppContext & prelude — Loco docs (C · Brand)</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('proto-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="docs page-reference">
+<header class="top">
+  <div class="top-in">
+    <button class="icon-btn menu-btn" type="button" data-toggle-menu aria-label="Open navigation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="index.html"><img class="mark" src="../shared/loco-mark.svg" alt="" width="26" height="26"><span>Loco</span></a>
+    <nav class="top-nav"><a href="guide.html" aria-current="page">Docs</a><a href="#">Blog</a><a href="#">Screencasts</a></nav>
+    <span class="grow"></span>
+    <button class="search" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>⌘K</kbd></button>
+    <a class="gh" href="#"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.5-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg><b>9.8k</b></a>
+    <button class="icon-btn" type="button" data-toggle-theme aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <a class="btn btn-sm" href="guide.html">Get started</a>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar"><section class="sb-sec"><span class="sb-label">Tutorials</span><ul><li><a href="#">Your First App</a></li><li><a href="#">The Tour</a></li><li><a href="#">Build a Small Authenticated App</a></li></ul></section><section class="sb-sec"><span class="sb-label">How-to guides</span><div class="sb-groups"><details class="sb-group"><summary>Data &amp; models</summary><ul><li><a href="#">Add a database to an existing app</a></li><li><a href="#">Add a model</a></li><li><a href="#">Query data with the condition DSL</a></li><li><a href="#">Paginate query results</a></li><li><a href="#">Seed data</a></li><li><a href="#">Load static data</a></li><li><a href="#">Connect a second database</a></li><li><a href="#">Add row-level multi-tenancy</a></li></ul></details><details class="sb-group"><summary>Web layer</summary><ul><li><a href="#">Add a controller</a></li><li><a href="#">Validate requests</a></li><li><a href="#">Respond with different formats</a></li><li><a href="#">Render server-side views</a></li><li><a href="#">Handle errors</a></li><li><a href="#">Add middleware</a></li><li><a href="#">Serve static &amp; SPA assets</a></li><li><a href="#">Build a typed React SPA</a></li><li><a href="#">Add websockets / realtime</a></li></ul></details><details class="sb-group"><summary>Background work</summary><ul><li><a href="#">Add a background worker</a></li><li><a href="#">Choose a queue backend</a></li><li><a href="#">Schedule recurring jobs</a></li><li><a href="#">Write a one-off task</a></li><li><a href="#">Send an email</a></li></ul></details><details class="sb-group"><summary>Auth &amp; security</summary><ul><li><a href="#">Protect a Route with JWT</a></li><li><a href="#">Protect a Route with an API Key</a></li><li><a href="#">Configure Where Loco Looks for the JWT</a></li><li><a href="#">Hash and Verify Passwords</a></li></ul></details><details class="sb-group"><summary>Testing</summary><ul><li><a href="#">Write request (controller) tests</a></li><li><a href="#">Write DB model tests</a></li><li><a href="#">Snapshot tests with fixtures and redactions</a></li></ul></details><details class="sb-group"><summary>Ops &amp; configuration</summary><ul><li><a href="#">Configure file storage</a></li><li><a href="#">Use the cache</a></li><li><a href="#">Run SQLite in production</a></li><li><a href="#">Configure logging</a></li><li><a href="#">Connect to Postgres and Redis over TLS</a></li><li><a href="#">Deploy to production</a></li></ul></details><details class="sb-group"><summary>Generators &amp; tooling</summary><ul><li><a href="#">Generate code with cargo loco generate</a></li><li><a href="#">Override a built-in generator template</a></li><li><a href="#">Diagnose your app with cargo loco doctor</a></li></ul></details></div></section><section class="sb-sec"><span class="sb-label">Reference</span><ul><li><a href="#">Configuration</a></li><li><a href="#">CLI reference</a></li><li><a href="#">Generators &amp; field types</a></li><li><a href="#">Feature flags</a></li><li><a href="#">Middleware catalog</a></li><li><a href="#" aria-current="page">AppContext &amp; prelude</a></li><li><a href="#">Hooks trait</a></li><li><a href="#">Error model</a></li><li><a href="#">Schema &amp; ColType DSL</a></li><li><a href="#">Query DSL &amp; pagination</a></li></ul></section><section class="sb-sec is-collapsed"><span class="sb-label">Explanation</span><ul><li><a href="#">Why "batteries included"?</a></li><li><a href="#">Architecture: the request lifecycle</a></li><li><a href="#">AppContext and dependency injection</a></li><li><a href="#">The configuration model</a></li><li><a href="#">The background-processing model</a></li><li><a href="#">Views and assets</a></li><li><a href="#">Coming from Axum</a></li></ul></section><section class="sb-sec is-collapsed"><span class="sb-label">Extras</span><ul><li><a href="#">Upgrades</a></li></ul></section><section class="sb-sec is-collapsed"><span class="sb-label">Resources</span><ul><li><a href="#">Around the Web</a></li><li><a href="#">FAQ</a></li></ul></section></aside>
+  <main class="main">
+    <article class="prose">
+      <header class="chapter">
+        <p class="kicker"><span class="dot"></span>Reference</p>
+        <h1>AppContext &amp; prelude</h1>
+        <p class="lede">The AppContext struct field-by-field, and everything use loco_rs::prelude::* brings into scope.</p>
+        <p class="meta"><span>6 min</span><span>Loco 1.4.0</span><a href="#">Copy as Markdown</a></p>
+      </header>
+      <p><code>AppContext</code> is the cloneable, <code>axum</code>-<code>State</code>-compatible struct that carries every shared resource of a Loco app (DB connection, cache, queue, mailer, storage, config, and an open-ended DI slot). <code>loco_rs::prelude</code> is the single-import surface app code pulls in instead of naming individual <code>loco_rs</code> and <code>axum</code> paths. Both are declared in <code>src/app.rs</code> and <code>src/prelude.rs</code>.</p>
+<h2 id="appcontext"><code>AppContext</code></h2>
+<p>Defined at <code>src/app.rs:253-273</code>:</p>
+<figure class="code" data-lang="rust"><figcaption><span class="code-label">Rust</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-foreground)">#[derive(</span><span style="color:var(--shiki-token-function)">Clone</span><span style="color:var(--shiki-foreground)">, </span><span style="color:var(--shiki-token-function)">FromRef</span><span style="color:var(--shiki-foreground)">)]</span></span>
+<span class="line"><span style="color:var(--shiki-foreground)">#[non_exhaustive]</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">pub</span><span style="color:var(--shiki-token-keyword)"> struct</span><span style="color:var(--shiki-token-function)"> AppContext</span><span style="color:var(--shiki-foreground)"> {</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> environment</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Environment</span><span style="color:var(--shiki-foreground)">,</span></span>
+<span class="line"><span style="color:var(--shiki-foreground)">    #[cfg(feature </span><span style="color:var(--shiki-token-keyword)">=</span><span style="color:var(--shiki-token-string-expression)"> "with-db"</span><span style="color:var(--shiki-foreground)">)]</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> db</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> DatabaseConnection</span><span style="color:var(--shiki-foreground)">,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> queue_provider</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Option</span><span style="color:var(--shiki-foreground)">&#x3C;</span><span style="color:var(--shiki-token-function)">Arc</span><span style="color:var(--shiki-foreground)">&#x3C;bgworker</span><span style="color:var(--shiki-token-keyword)">::</span><span style="color:var(--shiki-token-function)">Queue</span><span style="color:var(--shiki-foreground)">>>,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> config</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Config</span><span style="color:var(--shiki-foreground)">,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> mailer</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Option</span><span style="color:var(--shiki-foreground)">&#x3C;</span><span style="color:var(--shiki-token-function)">EmailSender</span><span style="color:var(--shiki-foreground)">>,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> storage</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Arc</span><span style="color:var(--shiki-foreground)">&#x3C;</span><span style="color:var(--shiki-token-function)">Storage</span><span style="color:var(--shiki-foreground)">>,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> cache</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Arc</span><span style="color:var(--shiki-foreground)">&#x3C;cache</span><span style="color:var(--shiki-token-keyword)">::</span><span style="color:var(--shiki-token-function)">Cache</span><span style="color:var(--shiki-foreground)">>,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> shared_store</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Arc</span><span style="color:var(--shiki-foreground)">&#x3C;</span><span style="color:var(--shiki-token-function)">SharedStore</span><span style="color:var(--shiki-foreground)">>,</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">    pub</span><span style="color:var(--shiki-foreground)"> clock</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> Clock</span><span style="color:var(--shiki-foreground)">,</span></span>
+<span class="line"><span style="color:var(--shiki-foreground)">}</span></span></code></pre></figure>
+<h3 id="derives">Derives</h3>
+<p><code>#[derive(Clone, FromRef)]</code> (<code>src/app.rs:253</code>). <code>FromRef</code> (from <code>axum</code>) auto-generates <code>impl FromRef&#x3C;AppContext> for &#x3C;FieldType></code> for each field, so a handler can extract a single field directly — e.g. <code>State&#x3C;DatabaseConnection></code> or <code>State&#x3C;Arc&#x3C;cache::Cache>></code> — instead of always taking the whole <code>State&#x3C;AppContext></code>.</p>
+<h3 id="fields">Fields</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Feature gate</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>environment</code></td>
+<td><code>Environment</code></td>
+<td>none</td>
+<td>Which profile the app booted under (<code>Production</code> / <code>Development</code> / <code>Test</code> / <code>Any(String)</code>); drives config-file selection.</td>
+</tr>
+<tr>
+<td><code>db</code></td>
+<td><code>DatabaseConnection</code> (Sea-ORM 2.0)</td>
+<td><code>#[cfg(feature = "with-db")]</code></td>
+<td>The pooled Sea-ORM database connection used by every entity query and by <code>db::converge</code> migrations. Absent entirely from the struct when <code>with-db</code> is off.</td>
+</tr>
+<tr>
+<td><code>queue_provider</code></td>
+<td><code>Option&#x3C;Arc&#x3C;bgworker::Queue>></code></td>
+<td>none</td>
+<td>The background-job queue (Redis / Postgres / SQLite / in-process), if the app was booted with one wired up. <code>None</code> for queue-less apps.</td>
+</tr>
+<tr>
+<td><code>config</code></td>
+<td><code>Config</code></td>
+<td>none</td>
+<td>The fully loaded, deserialized <code>config/&#x3C;environment>.yaml</code> (+ <code>.local.yaml</code> overlay).</td>
+</tr>
+<tr>
+<td><code>mailer</code></td>
+<td><code>Option&#x3C;EmailSender></code></td>
+<td>none</td>
+<td>The configured email-sending backend (SMTP or stub), if the app enabled one.</td>
+</tr>
+<tr>
+<td><code>storage</code></td>
+<td><code>Arc&#x3C;Storage></code></td>
+<td>none</td>
+<td>The file/object storage abstraction (local disk or a cloud backend selected by the <code>storage_*</code> feature flags).</td>
+</tr>
+<tr>
+<td><code>cache</code></td>
+<td><code>Arc&#x3C;cache::Cache></code></td>
+<td>none</td>
+<td>The cache handle (in-memory, Redis, or null backend per <code>cache_*</code> flags / <code>CacheConfig</code>).</td>
+</tr>
+<tr>
+<td><code>shared_store</code></td>
+<td><code>Arc&#x3C;SharedStore></code></td>
+<td>none</td>
+<td>A <code>TypeId</code>-keyed, concurrent DI container (backed by <code>DashMap</code>) for stashing arbitrary app-defined services — see below.</td>
+</tr>
+<tr>
+<td><code>clock</code></td>
+<td><code>Clock</code></td>
+<td>none</td>
+<td>The app's source of the current time (<code>ctx.clock.now()</code>, or <code>loco_rs::clock::now()</code> where no ctx is in reach). The system clock in production; tests move it with <code>freeze</code> / <code>travel</code> / <code>travel_to</code> / <code>travel_back</code> (<code>testing-core</code> feature). Clones share one state, and every request runs inside it, so JWT, session, sealed-cookie and cache expiry all follow it.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>db</code> is the only field that is compiled out (not just <code>None</code>-able) when its feature (<code>with-db</code>) is disabled — every other field is unconditionally present, with <code>Option</code>/empty-default standing in for "not configured."</p>
+<h3 id="constructing-one-builder-into_builder">Constructing one: <code>builder</code> / <code>into_builder</code></h3>
+<p><code>AppContext</code> is <code>#[non_exhaustive]</code> (<code>src/app.rs:255</code>), so app code cannot write a struct literal for it and cannot use functional-update syntax (<code>AppContext { storage, ..ctx }</code>). Adding a field in a later release is therefore not a breaking change. Two constructors take its place (<code>src/app.rs:284-413</code>):</p>
+<ul>
+<li><code>AppContext::builder(environment, db, config)</code> — or <code>builder(environment, config)</code> without <code>with-db</code> — returns an <code>AppContextBuilder</code>. The required components are arguments; <code>queue_provider</code>, <code>mailer</code>, <code>storage</code>, <code>cache</code>, <code>shared_store</code> and <code>clock</code> are setter methods, and <code>build()</code> fills any of them left unset with a no-op default (null storage driver, null cache, empty shared store, system clock).</li>
+<li><code>ctx.into_builder()</code> turns an existing context back into a builder carrying <strong>every</strong> component over. This is what <a href="#"><code>Hooks::after_context</code></a> should use: starting fresh from <code>AppContext::builder</code> compiles, but silently drops whatever boot already put on the context (the mailer, the queue provider, the cache, the shared store), whereas round-tripping replaces one component and keeps the rest.</li>
+</ul>
+<figure class="code" data-lang="rust"><figcaption><span class="code-label">Rust</span><button class="code-copy" type="button">Copy</button></figcaption><pre class="shiki css-variables" style="background-color:var(--shiki-background);color:var(--shiki-foreground)" tabindex="0"><code><span class="line"><span style="color:var(--shiki-token-keyword)">async</span><span style="color:var(--shiki-token-keyword)"> fn</span><span style="color:var(--shiki-token-function)"> after_context</span><span style="color:var(--shiki-foreground)">(ctx</span><span style="color:var(--shiki-token-keyword)">:</span><span style="color:var(--shiki-token-function)"> AppContext</span><span style="color:var(--shiki-foreground)">) </span><span style="color:var(--shiki-token-keyword)">-></span><span style="color:var(--shiki-token-function)"> Result</span><span style="color:var(--shiki-foreground)">&#x3C;</span><span style="color:var(--shiki-token-function)">AppContext</span><span style="color:var(--shiki-foreground)">> {</span></span>
+<span class="line"><span style="color:var(--shiki-token-function)">    Ok</span><span style="color:var(--shiki-foreground)">(ctx</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">        .</span><span style="color:var(--shiki-token-function)">into_builder</span><span style="color:var(--shiki-foreground)">()</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">        .</span><span style="color:var(--shiki-token-function)">storage</span><span style="color:var(--shiki-foreground)">(Storage</span><span style="color:var(--shiki-token-keyword)">::</span><span style="color:var(--shiki-token-function)">single</span><span style="color:var(--shiki-foreground)">(storage</span><span style="color:var(--shiki-token-keyword)">::</span><span style="color:var(--shiki-foreground)">drivers</span><span style="color:var(--shiki-token-keyword)">::</span><span style="color:var(--shiki-foreground)">local</span><span style="color:var(--shiki-token-keyword)">::</span><span style="color:var(--shiki-token-function)">new</span><span style="color:var(--shiki-foreground)">())</span><span style="color:var(--shiki-token-keyword)">.</span><span style="color:var(--shiki-token-function)">into</span><span style="color:var(--shiki-foreground)">())</span></span>
+<span class="line"><span style="color:var(--shiki-token-keyword)">        .</span><span style="color:var(--shiki-token-function)">build</span><span style="color:var(--shiki-foreground)">())</span></span>
+<span class="line"><span style="color:var(--shiki-foreground)">}</span></span></code></pre></figure>
+<h3 id="sharedstore-the-generic-di-slot"><code>SharedStore</code> — the generic DI slot</h3>
+<p><code>shared_store: Arc&#x3C;SharedStore></code> (<code>src/app.rs:33-245, 272</code>) is a small heterogeneous store for services that don't have a dedicated <code>AppContext</code> field. Its API:</p>
+<ul>
+<li><code>insert&#x3C;T: 'static + Send + Sync>(&#x26;self, val: T)</code> (<code>:62</code>)</li>
+<li><code>remove&#x3C;T>(&#x26;self) -> Option&#x3C;T></code> (<code>:103</code>)</li>
+<li><code>get_ref&#x3C;T>(&#x26;self) -> Option&#x3C;RefGuard&#x3C;'_, T>></code> (<code>:151</code>) — borrowed access via a <code>Deref&#x3C;Target = T></code> guard</li>
+<li><code>get&#x3C;T: Clone + 'static + Send + Sync>(&#x26;self) -> Option&#x3C;T></code> (<code>:195</code>) — cloning access</li>
+<li><code>contains&#x3C;T>(&#x26;self) -> bool</code> (<code>:221</code>)</li>
+</ul>
+<p>To read a stashed value from inside a handler, use the extractor of the same name: <code>controller::extractor::shared_store::SharedStore&#x3C;T>(pub T)</code>, which implements <code>FromRequestParts&#x3C;AppContext></code> and returns <code>Error::InternalServerError</code> if <code>T</code> was never inserted (<code>src/controller/extractor/shared_store.rs:6-29</code>).</p>
+<p><strong>Naming note:</strong> <code>app::SharedStore</code> (the container held on <code>AppContext</code>) and the extractor <code>controller::extractor::shared_store::SharedStore&#x3C;T></code> (the axum extractor) are two distinct types that share a name. Both are reachable through the prelude — see below — so disambiguate by context: the field type is the store, the tuple-struct-with-generic is the extractor.</p>
+<h2 id="loco_rsprelude"><code>loco_rs::prelude</code></h2>
+<p><code>use loco_rs::prelude::*;</code> (<code>src/prelude.rs</code>) is the standard single import for app code (controllers, models, workers, tasks). It re-exports, unconditionally unless noted:</p>
+<p><strong>Async / axum plumbing</strong></p>
+<ul>
+<li><code>async_trait::async_trait</code></li>
+<li><code>axum::debug_handler</code></li>
+<li><code>axum::extract::{Form, Multipart, Path, Query, State}</code></li>
+<li><code>axum::response::{IntoResponse, Response}</code></li>
+<li><code>axum::routing::{delete, get, head, options, patch, post, put, trace}</code></li>
+<li><code>axum_extra::extract::cookie</code></li>
+</ul>
+<p><strong>Third-party helpers</strong></p>
+<ul>
+<li><code>chrono::NaiveDateTime as DateTime</code></li>
+<li><code>include_dir::{include_dir, Dir}</code></li>
+<li><code>serde_json::json as data</code> — sugar so controller/view code can write <code>data!({"item": ..})</code> instead of <code>json!</code></li>
+<li><code>validator::Validate</code></li>
+</ul>
+<p><strong>Core Loco types</strong></p>
+<ul>
+<li><code>app::{AppContext, Initializer}</code></li>
+<li><code>bgworker::{BackgroundWorker, Queue}</code></li>
+<li><code>errors::Error</code> and <code>Result</code> (the crate's <code>Result&#x3C;T, Error></code> alias)</li>
+<li><code>mailer</code> (the module itself) and <code>mailer::Mailer</code></li>
+<li><code>task::{self, Task, TaskInfo}</code></li>
+<li><code>validation::{self, Validatable, ValidatorTrait}</code></li>
+</ul>
+<p><strong>Controller layer</strong></p>
+<ul>
+<li><code>controller::{bad_request, not_found, unauthorized}</code> — error-response constructor fns</li>
+<li><code>controller::format</code> — the response-builder module (<code>format::json</code>, <code>format::render()</code>, ...)</li>
+<li><code>controller::middleware::format::{Format, RespondTo}</code> — content-negotiation extractor/enum</li>
+<li><code>controller::middleware::remote_ip::RemoteIP</code> — computed-client-IP extractor</li>
+<li><code>controller::middleware::MiddlewareStackExt</code> — the <code>insert_before</code> / <code>insert_after</code> / <code>replace</code> / <code>delete</code> helpers for editing the default middleware stack inside <code>Hooks::middlewares</code> (see the <a href="#">middleware catalog</a>)</li>
+<li><code>controller::extractor::shared_store::SharedStore</code> — the DI extractor (see above)</li>
+<li><code>controller::extractor::valid::{Valid, Invalid}</code> and, with a database, <code>{ValidWith, ValidateWith, Rules}</code> — validating extractors</li>
+<li><code>controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}</code> — the deprecated 1.x validating extractors</li>
+<li><code>controller::views::{engines::TeraView, ViewEngine, ViewRenderer}</code></li>
+<li><code>controller::{Json, Routes}</code></li>
+</ul>
+<p><strong>Feature-gated</strong></p>
+<ul>
+<li><code>#[cfg(feature = "auth")] controller::extractor::auth</code> (the whole <code>auth</code> extractor module: <code>JWT</code>, <code>JWTWithUser</code>, <code>ApiToken</code>, <code>UserClaims</code>, token-extraction helpers)</li>
+<li><code>#[cfg(feature = "with-db")]</code>:
+<ul>
+<li>Sea-ORM traits and types: <code>ActiveModelBehavior, ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, IntoActiveModel, ModelTrait, QueryFilter, Set, TransactionTrait</code></li>
+<li>Sea-ORM scalar re-exports: <code>sea_orm::prelude::{Date, DateTimeUtc, DateTimeWithTimeZone, Decimal, Uuid}</code></li>
+<li><code>model::{query, Authenticable, ModelError, ModelResult}</code> — plus a nested <code>pub mod model { pub use crate::model::query; }</code>, so <code>query</code> is reachable both as <code>loco_rs::prelude::query</code> and as <code>loco_rs::prelude::model::query</code></li>
+</ul>
+</li>
+<li><code>#[cfg(feature = "multi-tenancy")] model::{TenantEntity, TenantQueryExt, TenantActiveModelExt}</code> — opt-in tenant scoping helpers; this feature also enables <code>with-db</code></li>
+<li><code>#[cfg(feature = "testing")] crate::testing::prelude::*</code> — pulled in only for apps/tests built with the <code>testing</code> feature</li>
+</ul>
+<p>Source: <code>src/prelude.rs</code> (verified against <code>HEAD</code> at authoring time).</p>
+      <nav class="pager"><a class="prev" href="#"><span>← Previous</span><b>Hooks trait</b></a><a class="next" href="#"><span>Next →</span><b>Configuration</b></a></nav>
+    </article>
+  </main>
+  <aside class="margin"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li class="d2"><a href="#appcontext" class="is-active">AppContext</a></li><li class="d3"><a href="#derives">Derives</a></li><li class="d3"><a href="#fields">Fields</a></li><li class="d3"><a href="#constructing-one-builder-into_builder">Constructing one: builder / into_builder</a></li><li class="d3"><a href="#sharedstore-the-generic-di-slot">SharedStore — the generic DI slot</a></li><li class="d2"><a href="#loco_rsprelude">loco_rs::prelude</a></li></ul></nav></aside>
+</div>
+<footer class="site-foot"><div class="foot-in"><span>© Loco — the one-person framework for Rust</span><nav><a href="#">Docs</a><a href="#">GitHub</a><a href="#">Discord</a><a href="#">Blog</a></nav></div></footer>
+<script>
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-toggle-theme]');
+  if(t){var r=document.documentElement;var cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var n=cur==='dark'?'light':'dark';r.dataset.theme=n;try{localStorage.setItem('proto-theme',n)}catch(_){}}
+  var m=e.target.closest('[data-toggle-menu]');
+  if(m){document.body.classList.toggle('menu-open')}
+  var c=e.target.closest('.code-copy');
+  if(c){var pre=c.closest('figure').querySelector('pre');try{navigator.clipboard.writeText(pre.innerText)}catch(_){}c.textContent='Copied';setTimeout(function(){c.textContent='Copy'},1200)}
+});
+</script>
+</body>
+</html>

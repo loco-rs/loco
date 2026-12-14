@@ -1,0 +1,44 @@
+{
+  "a-book": {
+    "font": "\"Source Serif V\"",
+    "size": "19px",
+    "lh": "1.65",
+    "width": 646,
+    "cpl": 72,
+    "contrast": "13.9",
+    "h1": "50px/600",
+    "h2": "30px/600",
+    "code": "14.5px",
+    "sidebar": 264,
+    "toc": 232,
+    "mobile": "18px, ~41 cpl"
+  },
+  "b-product": {
+    "font": "\"Inter V\"",
+    "size": "16px",
+    "lh": "1.75",
+    "width": 576,
+    "cpl": 74,
+    "contrast": "9.5",
+    "h1": "40px/650",
+    "h2": "24px/620",
+    "code": "13.5px",
+    "sidebar": 280,
+    "toc": 248,
+    "mobile": "16px, ~45 cpl"
+  },
+  "c-brand": {
+    "font": "\"Inter V\"",
+    "size": "17px",
+    "lh": "1.70",
+    "width": 595,
+    "cpl": 72,
+    "contrast": "11.4",
+    "h1": "52px/800",
+    "h2": "30px/760",
+    "code": "14px",
+    "sidebar": 256,
+    "toc": 232,
+    "mobile": "17px, ~43 cpl"
+  }
+}
