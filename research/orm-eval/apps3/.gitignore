@@ -7,3 +7,4 @@ log/
 tmp/
 node_modules/
 config/master.key
+master.key
