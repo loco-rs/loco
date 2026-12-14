@@ -74,13 +74,6 @@ loco-rs = { workspace = true, features = ["testing-core"] }
 serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 
-{%- if settings.db %}
-
-[lints.clippy]
-# `loco_rs::Error` carries the ORM's error inline, which makes every `Result<_, Error>` large.
-# Drop this once loco-rs boxes it.
-result_large_err = "allow"
-{%- endif %}
 
 # Dependencies build without debug info. Your own crates keep it, so
 # breakpoints and backtraces in app code work as before; this roughly halves

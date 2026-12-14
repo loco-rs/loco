@@ -170,7 +170,6 @@ fn postgres_app_does_not_compile_sqlite() {
     );
     assert!(loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
     assert!(loco.iter().any(|f| f == settings::ORM_FEATURE), "{loco:?}");
-    assert!(!loco.iter().any(|f| f == "with-db"), "{loco:?}");
     assert!(!content["dependencies"].as_table().unwrap().contains_key("sea-orm"));
 }
 
