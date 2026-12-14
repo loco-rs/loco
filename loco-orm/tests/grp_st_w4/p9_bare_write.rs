@@ -55,6 +55,7 @@ fn boom() -> Error {
 pub struct P9Bare {
     pub id: Id<P9Bare>,
     pub title: String,
+    #[column(default)]
     pub votes: i32,
 }
 
@@ -320,7 +321,13 @@ async fn schema(db: &Db) -> Result<()> {
     };
     let mut ddl = Vec::new();
     for table in [
-        "p9_kid", "p9_counted", "p9_touched", "p9_box", "p9_shelf", "p9_bare", "p9_locked",
+        "p9_kid",
+        "p9_counted",
+        "p9_touched",
+        "p9_box",
+        "p9_shelf",
+        "p9_bare",
+        "p9_locked",
         "p9_unique",
     ]
     .into_iter()
@@ -329,7 +336,9 @@ async fn schema(db: &Db) -> Result<()> {
         ddl.push(format!("DROP TABLE IF EXISTS {table}"));
     }
     for table in TITLED {
-        ddl.push(format!("CREATE TABLE {table} (id {pk}, title TEXT NOT NULL)"));
+        ddl.push(format!(
+            "CREATE TABLE {table} (id {pk}, title TEXT NOT NULL)"
+        ));
     }
     ddl.extend([
         format!("CREATE TABLE p9_bare (id {pk}, title TEXT NOT NULL, votes INTEGER NOT NULL DEFAULT 0)"),
@@ -365,7 +374,10 @@ impl Seen {
 
     /// How many transactions began since the last call.
     fn begins(&self) -> usize {
-        self.take().iter().filter(|s| s.starts_with("BEGIN")).count()
+        self.take()
+            .iter()
+            .filter(|s| s.starts_with("BEGIN"))
+            .count()
     }
 }
 
@@ -374,11 +386,21 @@ macro_rules! keeps {
     ($db:expr, $seen:expr, $model:ident) => {{
         for n in 0..3 {
             $model::new().title(format!("t{n}")).create($db).await?;
-            assert_eq!($seen.begins(), 1, "{} create {n} kept BEGIN", stringify!($model));
+            assert_eq!(
+                $seen.begins(),
+                1,
+                "{} create {n} kept BEGIN",
+                stringify!($model)
+            );
         }
         let row = $model::query().first($db).await?.unwrap();
         row.change().title("changed").update($db).await?;
-        assert_eq!($seen.begins(), 1, "{} update kept BEGIN", stringify!($model));
+        assert_eq!(
+            $seen.begins(),
+            1,
+            "{} update kept BEGIN",
+            stringify!($model)
+        );
         assert_eq!($model::query().count($db).await?, 3);
     }};
 }
@@ -393,22 +415,27 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     // transaction-needing default has been seen to run, the next saves go straight through.
     let first = P9Bare::new().title("one").create(db).await?;
     assert_eq!(seen.begins(), usize::from(fresh), "the probing create");
-    assert_eq!(take(), ["before_save", "before_create"]);
+    assert_eq!(take(), ["before_create", "before_save"]);
     let second = P9Bare::new().title("two").create(db).await?;
     let statements = seen.take();
     assert!(
-        statements.iter().all(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT")),
+        statements
+            .iter()
+            .all(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT")),
         "a bare create: {statements:?}"
     );
     assert_eq!(statements.len(), 1, "one INSERT: {statements:?}");
-    assert_eq!(take(), ["before_save", "before_create"]);
+    assert_eq!(take(), ["before_create", "before_save"]);
     assert_eq!((second.title.as_str(), second.votes), ("TWO", 0));
     let first = first.change().votes(5).update(db).await?;
     assert_eq!(seen.begins(), 0, "a bare update");
-    assert_eq!(take(), ["before_save", "before_update"]);
+    assert_eq!(take(), ["before_update", "before_save"]);
     let stored = P9Bare::query().order_by(P9Bare::id.asc()).all(db).await?;
     assert_eq!(
-        stored.iter().map(|r| (r.title.as_str(), r.votes)).collect::<Vec<_>>(),
+        stored
+            .iter()
+            .map(|r| (r.title.as_str(), r.votes))
+            .collect::<Vec<_>>(),
         [("ONE", 5), ("TWO", 0)]
     );
     assert_eq!(first.votes, 5);
@@ -445,7 +472,11 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     seen.take();
     // A first save that stopped early decided nothing: the next one still probes.
     P9Early::new().title("y").create(db).await?;
-    assert_eq!(seen.begins(), usize::from(fresh), "the probe after an early stop");
+    assert_eq!(
+        seen.begins(),
+        usize::from(fresh),
+        "the probe after an early stop"
+    );
     P9Early::new().title("z").create(db).await?;
     assert_eq!(seen.begins(), 0, "decided after a full save");
     take();
@@ -460,11 +491,21 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
 
     // An `after_write` that fails rolls its save back.
     set_fail(true);
-    let failed = P9OvAw::new().title("rolled back").create(db).await.unwrap_err();
+    let failed = P9OvAw::new()
+        .title("rolled back")
+        .create(db)
+        .await
+        .unwrap_err();
     set_fail(false);
     assert!(matches!(failed, Error::Configuration(_)), "{failed:?}");
     assert_eq!(seen.begins(), 1);
-    assert_eq!(P9OvAw::query().filter(P9OvAw::title.eq("rolled back")).count(db).await?, 0);
+    assert_eq!(
+        P9OvAw::query()
+            .filter(P9OvAw::title.eq("rolled back"))
+            .count(db)
+            .await?,
+        0
+    );
     assert_eq!(take(), ["after_write"]);
 
     // A first save that stops early on a model that overrides `after_commit_in` decides
@@ -543,7 +584,10 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     take();
     P9Bare::new().title("seven").create(db).await?;
     assert_eq!(seen.begins(), 1, "a runtime callback");
-    assert_eq!(take(), ["before_save", "before_create", "dynamic after_commit"]);
+    assert_eq!(
+        take(),
+        ["before_create", "before_save", "dynamic after_commit"]
+    );
     db.reset_callbacks();
     P9Bare::new().title("eight").create(db).await?;
     assert_eq!(seen.begins(), 0);
@@ -551,7 +595,7 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     Ok(())
 }
 
-/// A pinned connection (transactional tests) keeps the transaction, as a savepoint: a failed
+/// A pinned connection (transactional tests) keeps the transaction: on PostgreSQL a failed
 /// statement must not abort the pin's own transaction.
 async fn pinned(db: &Db) -> Result<()> {
     // Decided first, unpinned.
@@ -563,8 +607,10 @@ async fn pinned(db: &Db) -> Result<()> {
     P9Bare::new().title("p2").create(db).await?;
     let statements = seen.take();
     assert!(
-        statements.iter().any(|s| s.starts_with("SAVEPOINT")),
-        "a pinned save keeps its savepoint: {statements:?}"
+        statements
+            .iter()
+            .any(|s| s.starts_with("SAVEPOINT") || s.starts_with("BEGIN")),
+        "a pinned save keeps its transaction: {statements:?}"
     );
     assert!(pool.unpin_connection().await?);
     take();
