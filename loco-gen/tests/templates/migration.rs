@@ -337,3 +337,45 @@ fn join_tables_are_unique_pairs_without_timestamps() {
     );
     assert!(!src.contains("timestamps"), "{src}");
 }
+
+/// Migrations generated back to back (inside one second) must get distinct,
+/// increasing versions: loco-orm refuses two migrations with the same one.
+#[test]
+fn migrations_generated_in_the_same_second_get_distinct_versions() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .create()
+        .unwrap();
+    let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    for name in ["CreateMovies", "CreateActors", "CreateStudios"] {
+        generate(
+            &rrgen,
+            Component::Migration {
+                name: name.to_string(),
+                with_tz: true,
+                fields: vec![("title".to_string(), "string".to_string())],
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree_fs.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+    }
+    let mut versions: Vec<String> = fs::read_dir(tree_fs.root.join("src/migrations"))
+        .unwrap()
+        .filter_map(|e| {
+            let n = e.unwrap().file_name().to_string_lossy().into_owned();
+            (n.starts_with('m') && n != "mod.rs").then(|| n[1..16].to_string())
+        })
+        .collect();
+    versions.sort();
+    let mut dedup = versions.clone();
+    dedup.dedup();
+    assert_eq!(versions.len(), 3);
+    assert_eq!(
+        versions, dedup,
+        "duplicate migration versions: {versions:?}"
+    );
+}

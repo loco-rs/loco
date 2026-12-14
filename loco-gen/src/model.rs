@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use crate::RRgen;
-use chrono::Utc;
 use cruet::Inflector;
 use heck::ToUpperCamelCase;
 use serde_json::{json, Value};
@@ -118,7 +117,7 @@ pub fn generate(
     appinfo: &AppInfo,
 ) -> Result<GenerateResults> {
     let pkg_name: &str = &appinfo.app_name;
-    let ts = Utc::now();
+    let ts = crate::migration::next_timestamp(&appinfo.working_dir);
 
     let (mut columns, references) = get_columns_and_references(fields)?;
     // Enums are namespaced by their model (`PostStatus`), so two models can
