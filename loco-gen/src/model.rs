@@ -106,7 +106,10 @@ pub fn generate(
             continue;
         };
         let full = format!("{prefix}{base}");
-        let rust = col["rust_type"].as_str().unwrap_or_default().replace(&base, &full);
+        let rust = col["rust_type"]
+            .as_str()
+            .unwrap_or_default()
+            .replace(&base, &full);
         col["enum_name"] = json!(full);
         col["rust_type"] = json!(rust);
     }

@@ -220,10 +220,8 @@ fn generating_a_model_fails_when_the_migrator_has_no_anchor() {
 
     // The same migrator, with the `inject-above` comment removed — exactly what
     // a hand-written or hand-edited `src/migrations/mod.rs` looks like.
-    let migrator_without_anchor = MIGRATION_SRC_LIB.replace(
-        "    // inject-above (do not remove this comment)\n",
-        "",
-    );
+    let migrator_without_anchor =
+        MIGRATION_SRC_LIB.replace("    // inject-above (do not remove this comment)\n", "");
     assert!(
         !migrator_without_anchor.contains("inject-above"),
         "fixture must have no anchor"
@@ -367,8 +365,9 @@ fn references_and_enums_generate_associations() {
         "associations[users_file]",
         fs::read_to_string(tree_fs.root.join("src/models/users.rs")).unwrap()
     );
-    let migration_file = guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
-        .expect("migration file");
+    let migration_file =
+        guess_file_by_time(&tree_fs.root.join("src/migrations"), "m{TIME}_posts.rs", 3)
+            .expect("migration file");
     assert_snapshot!(
         "associations[migration_file]",
         fs::read_to_string(migration_file).unwrap()
