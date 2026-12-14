@@ -1,4 +1,4 @@
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 pub mod db;
 pub mod prelude;
 pub mod redaction;

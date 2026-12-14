@@ -9,49 +9,31 @@ pub use axum_extra::extract::cookie;
 pub use chrono::NaiveDateTime as DateTime;
 #[cfg(feature = "mailer")]
 pub use include_dir::{include_dir, Dir};
-// some types required for controller generators
+// The loco-orm names: `model`, `Db`, `Id`, `Timestamp`, `Uuid`, `Decimal`, `Cond`,
+// `Expr`, ... The prelude's own explicit `Error`, `Result`, `Json` and `Query` (axum)
+// below shadow the ORM's names of the same spelling (an explicit import beats a glob).
+//
+// The ORM's query type is the one clash that matters in app code: a handler takes
+// axum's `Query<Params>` while a model method returns the ORM's query. So the ORM
+// query is exported a second time as `ModelQuery` (`fn published() ->
+// ModelQuery<Post>`), and the other shadowed names stay reachable as `orm::Error`,
+// `orm::Result`, `orm::Json` and `orm::Query`.
 #[cfg(feature = "with-db")]
-pub use sea_orm::prelude::{Date, DateTimeUtc, DateTimeWithTimeZone, Decimal, Uuid};
-#[cfg(feature = "with-db")]
-pub use sea_orm::{
-    ActiveModelBehavior, ActiveModelTrait, ActiveValue, ColumnTrait, Condition, ConnectionTrait,
-    DatabaseConnection, DbErr, EntityTrait, IntoActiveModel, ModelTrait, Order, PaginatorTrait,
-    QueryFilter, QueryOrder, QuerySelect, Set, TransactionTrait,
-};
-// The loco-orm names: `model`, `Db`, `Id`, `Timestamp`, `Uuid`, `Decimal`, `Cond`, ... The
-// prelude's own explicit `Error`, `Result`, `Json` and `Query` (axum) below shadow the
-// ORM's names of the same spelling (an explicit import beats a glob); the ORM ones stay
-// reachable as `orm::Error`, `orm::Result`, `orm::Json` and `orm::Query`.
-#[cfg(loco_orm_db)]
 pub use crate::orm;
-#[cfg(loco_orm_db)]
+#[cfg(feature = "with-db")]
 pub use loco_orm::prelude::*;
+/// The ORM's query builder (`loco_orm::Query`) under a name that does not clash
+/// with axum's `Query` extractor: `fn published() -> ModelQuery<Post>`.
+#[cfg(feature = "with-db")]
+pub use loco_orm::Query as ModelQuery;
 // `select` is also the HTML selector helper of `testing-html` (`loco_rs::testing::select`):
-// under loco-orm the query builder's `select` is the one the prelude means.
-#[cfg(loco_orm_db)]
+// with a database the query builder's `select` is the one the prelude means.
+#[cfg(feature = "with-db")]
 pub use loco_orm::sql::select;
 // The SQL functions (`count`, `sum`, `coalesce`, ...) and `excluded`: `sql::count()`, or
 // `use loco_rs::prelude::sql::*` where a select list is built.
-#[cfg(loco_orm_db)]
-pub use loco_orm::sql;
-// `Expr` is a type, so importing it is inert. `ExprTrait` is deliberately NOT
-// here, and the tests at the bottom of this file exist to keep it out.
-//
-// It is `impl<T> ExprTrait for T where T: Into<Expr>`, and primitives are
-// `Into<Expr>`, so exporting it reaches every value in every file that globs
-// this prelude. Two distinct failures, both verified by re-adding it:
-//
-//   - `n.max(1)` / `n.min(1)` stop compiling: E0034 against `Ord`.
-//   - `n.eq(&3)` compiles and is *wrong*. `ExprTrait::eq` takes `self` while
-//     `PartialEq::eq` takes `&self`, so the by-value candidate wins without
-//     ambiguity and you get an `Expr`, not a `bool`.
-//
-// It was exported briefly to fix `Expr::col(..).like(..)`, and the eval caught
-// `params.page.max(1)` failing one run later. Loco already answers that case
-// its own way: `query::condition().contains(col, s)` and its `like` /
-// `starts_with` / `ends_with` siblings need no trait in scope.
 #[cfg(feature = "with-db")]
-pub use sea_orm::sea_query::Expr;
+pub use loco_orm::sql;
 // sugar for controller views to use `data!({"item": ..})` instead of `json!`
 pub use serde_json::json as data;
 
@@ -78,11 +60,9 @@ pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithM
 #[cfg(feature = "auth_session")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
 #[cfg(feature = "with-db")]
-pub use crate::model::{query, Authenticable, ModelError, ModelResult};
-#[cfg(loco_orm_db)]
 pub use crate::model::{Authenticable, ModelError, ModelResult};
 #[cfg(feature = "multi-tenancy")]
-pub use crate::model::{TenantActiveModelExt, TenantEntity, TenantQueryExt};
+pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
     bgworker::{BackgroundWorker, Queue},
@@ -111,31 +91,24 @@ pub use crate::{mailer, mailer::Mailer};
 // `loco_rs::notifications`.
 #[cfg(feature = "notifications")]
 pub use crate::notifications::{self, Notifier};
-// `query::paginate` is in this prelude and returns a `PageResponse` whose
-// `meta` is literally a `PagerMeta` — but the pair you render it with was not,
-// so the only reachable way to answer a paginated endpoint was to hand-roll an
-// envelope carrying the same four fields.
+// `Query(p): Query<PaginationQuery>` in, `ModelQuery::paginate(p.page, p.page_size, &db)`
+// for a `Page<T>`, and `Pager::from(page)` out.
 //
 // Gated to match the module it re-exports: `views::pagination` is `with-db`,
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
-#[cfg(loco_any_db)]
-pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
-pub use validator::Validate;
 #[cfg(feature = "with-db")]
-pub mod model {
-    pub use crate::model::query;
-}
+pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
 #[cfg(feature = "testing-core")]
 pub use crate::testing::prelude::*;
+pub use validator::Validate;
 
 pub use crate::controller::extractor::valid::{Invalid, Valid};
 #[cfg(feature = "with-db")]
 pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
 // Typed access to what the app registered: `Service(svc): Service<Arc<Svc>>`,
-// `Settings(s): Settings<AppSettings>`, `Db(db): Db`.
-#[cfg(feature = "with-db")]
-pub use crate::controller::extractor::app::Db;
+// `Settings(s): Settings<AppSettings>`. The database handle is the ORM's `Db`
+// (from the glob above): `State(db): State<Db>` in a handler.
 pub use crate::controller::extractor::app::{Service, Settings};
 
 // Errors that know their status (`impl HttpError for MyError`, then `?`) and
@@ -209,7 +182,13 @@ mod tests {
 /// }
 ///
 /// fn main() {}
+///
+/// /// The ORM query is reachable as `ModelQuery` next to axum's `Query`.
+/// fn named(name: &str) -> ModelQuery<X> {
+///     let _ = name;
+///     X::query()
+/// }
 /// ```
-#[cfg(loco_orm_db)]
+#[cfg(feature = "with-db")]
 #[doc(hidden)]
 pub mod orm_prelude_guard {}

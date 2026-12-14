@@ -109,7 +109,6 @@ impl<T> Pager<T> {
 
 /// A loco-orm page as the response envelope: `Pager::from(page)`, or `page.into()`.
 /// The `items` map to `results`; `total_items` and `page_size` carry over.
-#[cfg(loco_orm_db)]
 impl<T> From<loco_orm::Page<T>> for Pager<Vec<T>> {
     fn from(page: loco_orm::Page<T>) -> Self {
         Self {

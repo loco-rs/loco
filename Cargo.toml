@@ -4,8 +4,7 @@ exclude = ["starters", "examples", "tests/golden"]
 
 [workspace.package]
 edition = "2024"
-# MSRV floor raised for Sea-ORM 2.0 + sqlx 0.9: sea-orm 2.0.0 declares rustc
-# 1.94 as its own MSRV, so we match it.
+# MSRV floor: rustc 1.94 (sqlx 0.9 and loco-orm).
 # Edition 2024 needs rustc >= 1.85, satisfied by the 1.94 floor above.
 rust-version = "1.94"
 license = "Apache-2.0"
@@ -79,33 +78,33 @@ cli = ["dep:clap"]
 testing = ["testing-core", "testing-html"]
 # Request, mailer and DB test helpers, without the HTML selector assertions.
 # Generated apps use this: `scraper`'s dependency tree turns on extra features
-# of `derive_more` and `stable_deref_trait`, crates that sea-orm and url also
+# of `derive_more` and `stable_deref_trait`, crates that sqlx and url also
 # use, so with it `cargo test` recompiles ~60 crates `cargo build` already built.
 testing-core = ["dep:axum-test", "dep:tree-fs"]
 # `assert_css_*` HTML selector assertions (pulls in `scraper`).
 testing-html = ["testing-core", "dep:scraper"]
+# The database: loco-orm (Loco's ActiveRecord on sqlx) in `AppContext::db`, the
+# `db` CLI commands, migrations, seeds, the database cache and session stores.
 with-db = [
-    "dep:toml",
-    "dep:sea-orm",
-    "dep:sea-orm-migration",
+    "dep:loco-orm",
     "dep:sqlx",
+    "loco-orm?/yaml",
+    "loco-orm?/encryption",
+    "loco-orm?/fixtures",
+    "loco-orm?/msgpack",
     "loco-gen?/with-db",
 ]
-# SQLite SeaORM/sqlx drivers and the SQLite queue worker. Off by default when
-# consumers use `default-features = false` (e.g. Postgres-only apps that skip
-# libsqlite3-sys compile cost).
+# SQLite drivers (loco-orm and sqlx) and the SQLite queue worker. Off by default
+# when consumers use `default-features = false` (e.g. Postgres-only apps that
+# skip the SQLite compile cost).
 db-sqlite = [
-    "sea-orm?/sqlx-sqlite",
-    "sea-orm-migration?/sqlx-sqlite",
     "sqlx?/sqlite",
     "loco-orm?/sqlite",
 ]
-# Postgres SeaORM/sqlx drivers and the Postgres queue worker. Leave it out with
-# `default-features = false` for SQLite-only apps, which then skip
+# Postgres drivers (loco-orm and sqlx) and the Postgres queue worker. Leave it
+# out with `default-features = false` for SQLite-only apps, which then skip
 # `sqlx-postgres` and its crypto/unicode dependencies.
 db-postgres = [
-    "sea-orm?/sqlx-postgres",
-    "sea-orm-migration?/sqlx-postgres",
     "sqlx?/postgres",
     "loco-orm?/postgres",
 ]
@@ -118,12 +117,10 @@ generators = ["dep:loco-gen"]
 # rest of tower-http.
 compression = ["tower-http/compression-gzip"]
 compression-full = ["compression", "tower-http/compression-full"]
-# Loco on `loco-orm` instead of Sea-ORM (early W6 seam, D140). With `with-db` off
-# this puts `loco_orm::Db` in `AppContext`; `build.rs` emits the `loco_orm_db` cfg.
-# With `with-db` also on (`--all-features`) loco-rs stays the Sea-ORM build plus the
-# `loco_rs::orm` re-export.
-orm = ["dep:loco-orm", "dep:sqlx", "loco-orm?/yaml", "loco-orm?/encryption", "loco-orm?/fixtures", "loco-orm?/msgpack"]
-# Explicit tenant scoping for Sea-ORM models and queries.
+# Former name of `with-db` from the time loco-orm sat beside Sea-ORM. Kept as an
+# alias so existing `features = ["orm", ...]` manifests keep building.
+orm = ["with-db"]
+# Explicit tenant scoping for loco-orm models and queries.
 multi-tenancy = ["with-db"]
 # Storage features
 all_storage = ["storage_aws_s3", "storage_azure", "storage_gcp"]
@@ -180,10 +177,6 @@ backtrace_printer = { version = "1.3.0" }
 # cli
 clap = { version = "4.4.7", features = ["derive"], optional = true }
 colored = { workspace = true }
-sea-orm = { version = "2.0", features = [
-    "runtime-tokio-rustls",
-    "macros",
-], optional = true }
 
 tokio = { version = "1.45", default-features = false, features = ["fs", "signal", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
@@ -195,8 +188,6 @@ serde_json = { workspace = true }
 # continuation. Kept under the `serde_yaml` name so source paths are unchanged.
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 serde_variant = "0.1.2"
-# Reads `[package.metadata.db.entity]` for `cargo loco db entities`.
-toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"], optional = true }
 
 async-trait = { workspace = true }
 
@@ -280,9 +271,9 @@ english-to-cron = { version = "0.1.2" }
 
 # worker: pg + sqlite backed queue workers.
 # `tls-rustls-ring-webpki` gives the standalone pg/sqlite worker pool a TLS
-# backend on its own (matching sea-orm's `runtime-tokio-rustls`), so a
+# backend on its own (matching loco-orm's sqlx TLS backend), so a
 # worker-only build — a pg queue without `with-db` — can still reach a
-# TLS-only managed Postgres. In `with-db` builds this unifies with sea-orm's
+# TLS-only managed Postgres. In `with-db` builds this unifies with loco-orm's
 # ring-based rustls. Managed Postgres TLS is then opt-in purely via the
 # connection URL (`sslmode=require`, `sslrootcert=...`); see the how-to docs.
 sqlx = { version = "0.9", default-features = false, features = [
@@ -299,7 +290,7 @@ redis = { version = "1", features = ["aio", "tokio-comp", "script"], optional = 
 # pulls rustls with no provider of its own, so we bring rustls with the
 # pure-Rust `ring` provider (no C toolchain — matching Loco's zero-friction
 # onboarding) to guarantee a provider is compiled in even for redis-only builds.
-# Unifies with sea-orm/sqlx, which also select ring.
+# Unifies with sqlx, which also selects ring.
 rustls = { version = "0.23", default-features = false, features = [
     "ring",
 ], optional = true }
@@ -334,19 +325,6 @@ tower-http = { version = "0.6.8", features = [
 ] }
 heck = "0.5.0"
 duct = { version = "1.0.0" }
-
-[dependencies.sea-orm-migration]
-optional = true
-version = "2.0"
-# Its default `cli` feature builds sea-orm-cli; Loco runs migrations itself.
-default-features = false
-features = [
-    # Enable at least one `ASYNC_RUNTIME` and `DATABASE_DRIVER` feature if you want to run migration via CLI.
-    # View the list of supported features at https://www.sea-ql.org/SeaORM/docs/install-and-config/database-and-async-runtime.
-    # e.g.
-    "runtime-tokio-rustls", # `ASYNC_RUNTIME` feature
-    # `DATABASE_DRIVER` features come from `db-postgres` / `db-sqlite`.
-]
 
 [package.metadata.docs.rs]
 features = ["testing", "multi-tenancy", "auth_oauth", "auth_session_encrypted"]
