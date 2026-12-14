@@ -2338,6 +2338,15 @@ pub trait Record: Keyed {
         Changes::for_record(self.clone()).into()
     }
 
+    /// [`change`](Self::change) for a record you own and no longer need: starts the
+    /// changeset without cloning it (the record becomes the baseline).
+    fn into_change(self) -> Self::Changes<OneRow>
+    where
+        Self: Writable,
+    {
+        Changes::for_record(self).into()
+    }
+
     /// Delete this row. Takes the record by value: Rails freezes a destroyed record, so writing
     /// to it or destroying it again raises there and does not compile here (D1830; read `id`
     /// first if you need it, or clone).

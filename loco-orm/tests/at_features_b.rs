@@ -135,6 +135,14 @@ async fn guide_store_key_changes() {
         let john = john(&db).await;
         // `@john.color = "red"`: the column and the key change; the sibling key does not.
         let change = john.clone().change().settings(doc(Some("red")));
+        // `into_change` takes the record by value: the same changeset, no clone.
+        assert_eq!(
+            john.clone()
+                .into_change()
+                .settings(doc(Some("red")))
+                .changed(),
+            change.changed()
+        );
         assert!(change.will_save_change_to(Member::settings));
         assert!(change.will_save_change_to_key(Member::COLOR));
         assert!(!change.will_save_change_to_key(Member::HOMEPAGE));
