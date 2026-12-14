@@ -170,7 +170,10 @@ fn postgres_app_does_not_compile_sqlite() {
     );
     assert!(loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
     assert!(loco.iter().any(|f| f == settings::ORM_FEATURE), "{loco:?}");
-    assert!(!content["dependencies"].as_table().unwrap().contains_key("sea-orm"));
+    assert!(!content["dependencies"]
+        .as_table()
+        .unwrap()
+        .contains_key("sea-orm"));
 }
 
 /// A SQLite app must not compile Postgres, through the
@@ -190,7 +193,10 @@ fn sqlite_app_does_not_compile_postgres() {
     assert!(loco.iter().any(|f| f == "db-sqlite"), "{loco:?}");
 
     assert!(loco.iter().any(|f| f == settings::ORM_FEATURE), "{loco:?}");
-    assert!(!content["dependencies"].as_table().unwrap().contains_key("sea-orm"));
+    assert!(!content["dependencies"]
+        .as_table()
+        .unwrap()
+        .contains_key("sea-orm"));
 }
 
 /// A SQLite app with a Postgres queue still needs the Postgres driver.

@@ -780,7 +780,8 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 /// ```
 #[cfg(feature = "with-db")]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    main_with::<H>(Cli::parse()).await
+    // Boxed so the app's `main` future stays small (clippy `large_futures` in the starters).
+    Box::pin(main_with::<H>(Cli::parse())).await
 }
 
 #[cfg(feature = "with-db")]

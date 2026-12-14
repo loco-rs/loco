@@ -241,14 +241,13 @@ fn collect_required_env_vars(line: &str, names: &mut std::collections::BTreeSet<
         let after = &rest[start + "get_env(".len()..];
         let Some(end) = after.find(')') else { break };
         let args = &after[..end];
-        if !args.contains("default") {
-            if let Some(name) = args
+        if !args.contains("default")
+            && let Some(name) = args
                 .split("name=\"")
                 .nth(1)
                 .and_then(|tail| tail.split('"').next())
-            {
-                names.insert(name.to_string());
-            }
+        {
+            names.insert(name.to_string());
         }
         rest = &after[end..];
     }
