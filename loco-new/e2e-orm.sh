@@ -32,8 +32,9 @@ starter_flags() {
   esac
 }
 
+# The installer embeds the templates, so rebuild it first (own target dir).
+(cd "$ROOT/loco-new" && CARGO_TARGET_DIR="$ROOT/loco-new/target" cargo build -q) || exit 1
 LOCO_BIN="$ROOT/loco-new/target/debug/loco"
-(cd "$ROOT/loco-new" && cargo build -q) || exit 1
 
 GEN=(cargo run -q --manifest-path "$ROOT/loco-gen/Cargo.toml" --features with-db --example generate --)
 

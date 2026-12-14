@@ -163,7 +163,11 @@ fn postgres_app_does_not_compile_sqlite() {
         false,
     );
     let loco = strings_at(&content, &["dependencies", "loco-rs", "features"]);
-    assert!(!loco.iter().any(|f| f == "db-sqlite"), "{loco:?}");
+    assert_eq!(
+        loco.iter().any(|f| f == "db-sqlite"),
+        settings::POSTGRES_NEEDS_SQLITE_DRIVER,
+        "{loco:?}"
+    );
     assert!(loco.iter().any(|f| f == "db-postgres"), "{loco:?}");
     assert!(loco.iter().any(|f| f == settings::ORM_FEATURE), "{loco:?}");
     assert!(!loco.iter().any(|f| f == "with-db"), "{loco:?}");
