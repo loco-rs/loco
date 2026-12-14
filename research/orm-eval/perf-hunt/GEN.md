@@ -64,3 +64,42 @@ The extra cost grows with the number of models, not with the size of the change.
 | dev incremental, comment line in one model file | 4.0 s |
 
 Same pattern as the 30-model crate (G5): any edit that adds an impl block costs most of a clean build; edits that do not cost about 4 s. Release app-only was not isolated (one run with dependencies: 179 s).
+
+## S13 spike: zero impl blocks per column (branch `claude/orm-unit-gen-s13spike`, not for merge)
+
+**Question.** G5 showed that any new impl block in the crate invalidates type check and borrowck of every body, so
+add-column costs 12.3 s (30 models) / 19.5 s (20-model app) against ~5 s for a comment edit. Can a column add zero impl blocks?
+
+**Design (one page).**
+
+1. *A column is a value of one generic type defined once in loco-orm.* `pub type title = Col<Post, __names::title, 1>;`
+   plus `pub const title: title = Col::new();` in the model module. `Col<M, L, const I: usize>` is a ZST with
+   `Clone/Copy/Debug` written once. `L` is the existing impl-free decoy enum, `I` the column's position. A type alias
+   and a const add no impl block. The struct, its derives, `impl Column`, the operand/ordered traits and the inherent
+   `eq/ne/..` impl all go away (13 impls per numeric column today: derive x3, Column, operand, ordered, inherent, Add/Sub/Mul/Div/Rem,
+   settable, willable, Assignable, is_set).
+2. *Column data comes from one tuple in the existing `impl Model`.* `type Cols = (Rw<Ty0, Null0>, Rw<Ty1, Null1>, ..);`
+   and `const COLUMN_NAMES: &[&str]`. `Nth<I>` for tuples (arity 1..=32) is implemented once in loco-orm and gives
+   `impl<M: Model, L, const I: usize> Column for Col<M, L, I>`: `Type`, `Null`, `NAME = M::COLUMN_NAMES[I]`. Adding a
+   column edits that existing impl; it adds none.
+3. *Operations are generic inherent methods written once.* `Col::eq/ne/gt/ge/lt/le` and `Add/Sub/Mul/Div/Rem` are defined in
+   loco-orm, bounded by the existing `Operand`/`Comparand`/`ArithRhs`. The per-column diagnostic traits become two
+   shared traits `ColOperand<L, T, C, O>` / `ColOrdered<L, T, C, W, O>` whose `on_unimplemented` text uses the
+   type-parameter placeholders: "column `{L}` is `{T}`; it cannot be compared with `{Self}`".
+4. *Permissions (`__settable`, `__willable`, `Assignable`)* become a `Perm` marker in the spec entry
+   (`Rw` / `Ro`) and one `impl Settable for Col<..> where spec.Perm: CanSet` in loco-orm.
+5. *Required-column typestate keeps its per-required-column type slot* (a generic parameter on the `NewX` struct, so no impl),
+   but the bound becomes `S_i: IsSet<__names::col>`, one trait in loco-orm: `impl<L> IsSet<L> for Set`. Its message reads
+   "cannot create: required column `{L}` is not set".
+6. *The normalize hook* (`#[column(normalize = ..)]`) becomes a const table `NORMALIZE: [Option<fn(Bind) -> Bind>; N]`
+   on the model impl, applied by the generic `eq/ne` (`M::NORMALIZE[I]` is const, so the branch folds away).
+7. *Rare columns keep today's expansion* (decimal `post`, SecureToken/SecurePassword/ResetsPassword, transients, morph):
+   they pay their impls only when used. The plain column, which is nearly all columns, pays none.
+
+**Errors name the column** through `{L}` (the decoy enum prints as `post::title`), never through the index.
+
+**Public API changes.** `post::title` stops being a unit struct and is a type alias of `Col<..>` (the value
+`post::title` and `Post::title` are unchanged). `Model` gains `type Cols` and `const COLUMN_NAMES`. User code naming
+`post::title` as a type keeps compiling; a hand-written `impl Column for post::title` no longer can (none exists in the guide).
+
+**Pass criteria (coordinator).** add-column incremental under ~6 s on the 30-model crate, and errors still name the column.
