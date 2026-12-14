@@ -75,3 +75,9 @@ functions per model (D3790); fixed per-model items dominate.
 
 - PG: each create/update is one Bind+Execute of a cached named statement; server executes in ~0.02 ms. With `synchronous_commit=off`, b3 149 -> 64 us, b4 127 -> 57 us: ~75 us per write is the server's WAL fdatasync. Nothing client-side to cut.
 - SQLite: raw sqlx b3/b4 134K/88K instr/op; loco-orm 65K/57K. The rest is the SQLite engine, so a single write has no 10x left on the ORM side.
+
+## Eager loading (APPS A3, 2026-12-14)
+
+- `load.rs` key sets moved from SipHash to FxHashSet: has_many-through on PG 2.99G -> 2.24G instructions (-25%); wall -5..-15% (within spread). Rest is row decode and allocation. Tests: SQLite 2710 pass, PG 2708 pass (d1838_joinable_callbacks 2 failed in the full run, 4/4 alone: flake suspected, unconfirmed); 54 kpi12_apps env failures.
+- SQLite eager loads ~3x slower than PG (nested 17 ms vs 4.5 ms): `driver/sqlite.rs` per-row path, handed to BENCH with P1.
+
