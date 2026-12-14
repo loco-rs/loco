@@ -34,19 +34,7 @@ tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 regex = { version = "1.11" }
 {%- if settings.db %}
-migration = { path = "migration" }
-sea-orm = { version = "2.0", features = [
-{%- if settings.db.kind == "sqlite" %}
-  "sqlx-sqlite",
-{%- else %}
-  "sqlx-postgres",
-{%- endif %}
-  "runtime-tokio-rustls",
-  "macros",
-] }
-chrono = { version = "0.4" }
-validator = { version = "0.20" }
-uuid = { version = "1.6", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
 # ts-rs derives the TypeScript bindings for the `dtos` (the typed JSON API
 # contract). Present for every db app; the SPA frontend consumes the exports,
 # and a headless app can still emit them for external consumers.
@@ -85,6 +73,14 @@ required-features = []
 loco-rs = { workspace = true, features = ["testing-core"] }
 serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
+
+{%- if settings.db %}
+
+[lints.clippy]
+# `loco_rs::Error` carries the ORM's error inline, which makes every `Result<_, Error>` large.
+# Drop this once loco-rs boxes it.
+result_large_err = "allow"
+{%- endif %}
 
 # Dependencies build without debug info. Your own crates keep it, so
 # breakpoints and backtraces in app code work as before; this roughly halves

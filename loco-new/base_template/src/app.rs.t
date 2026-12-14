@@ -12,17 +12,13 @@ use loco_rs::{
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
-    {%- if settings.auth %}
-    db::{self, truncate_table},
+    {%- if settings.db %}
+    db,
     {%- endif %}
     environment::Environment,
     task::Tasks,
     Result,
 };
-{%- if settings.db %}
-use migration::Migrator;
-{%- endif %}
-
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks
@@ -30,7 +26,7 @@ use crate::{
     , initializers
     {%- endif %} 
     {%- if settings.auth %}
-    , models::_entities::users
+    , models::users::User
     {%- endif %}
     {%- if settings.background %}
     , workers::downloader::DownloadWorker
@@ -56,11 +52,7 @@ impl Hooks for App {
     }
 
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-        {%- if settings.db %}
-        create_app::<Self, Migrator>(mode, environment, config).await
-        {% else %}
         create_app::<Self>(mode, environment, config).await
-        {%- endif %}
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
@@ -112,25 +104,25 @@ impl Hooks for App {
 
     {%- if settings.db %}
 
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
+
     {%- if settings.auth %}
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        db::truncate::<User>(&ctx.db).await?;
     {%- else %}
     async fn truncate(_ctx: &AppContext) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.auth %}
-        truncate_table(&ctx.db, users::Entity).await?;
-        {%- endif %}
+    {%- endif %}
         Ok(())
     }
 
     {%- if settings.auth %}
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-    {%- else %} 
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
+    {%- else %}
     async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.auth %}
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string()).await?;
-        {%- endif %}
+    {%- endif %}
         Ok(())
     }
     {%- endif %}
