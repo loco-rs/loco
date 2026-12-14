@@ -207,6 +207,14 @@ let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
     .all(db).await?;                                  // also .first(db), .one(db)
 ```
 
+An app that runs on both dialects writes `?` and adds `.portable()`, which
+rewrites the placeholders for PostgreSQL:
+
+```rust no-syntax-check="call fragment; db is any executor"
+orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
+    .portable().bind(status).bind(id).run(db).await?;
+```
+
 `format!` a value into the text and it is an injection hole; `.bind` it.
 Schema statements do not belong here — they go in a migration. `orm-index.md`
 lists the rest under `raw`; read it before guessing a second time.
