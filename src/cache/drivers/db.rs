@@ -9,15 +9,12 @@
 //! past its `expires_at` counts as missing, and every `sweep_every` writes the
 //! driver deletes a batch of expired rows.
 use std::{
-    fmt::Write as _,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::Duration,
 };
 
 use async_trait::async_trait;
-use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, FromQueryResult, Statement, Value,
-};
+use loco_orm::{raw, Db, Dialect};
 
 use super::CacheDriver;
 use crate::cache::{CacheError, CacheResult};
@@ -29,7 +26,7 @@ pub const TABLE: &str = "loco_cache";
 
 /// Creates a new instance of the database cache driver on top of `db`.
 #[must_use]
-pub fn new(config: &DatabaseCacheConfig, db: &DatabaseConnection) -> crate::cache::Cache {
+pub fn new(config: &DatabaseCacheConfig, db: &Db) -> crate::cache::Cache {
     crate::cache::Cache::new(Box::new(Database::new(
         db.clone(),
         config.sweep_every,
@@ -40,7 +37,7 @@ pub fn new(config: &DatabaseCacheConfig, db: &DatabaseConnection) -> crate::cach
 /// Represents the database cache driver.
 #[derive(Debug)]
 pub struct Database {
-    db: DatabaseConnection,
+    db: Db,
     ready: AtomicBool,
     writes: AtomicU64,
     sweep_every: u64,
@@ -49,9 +46,32 @@ pub struct Database {
     clock: Clock,
 }
 
-#[derive(FromQueryResult)]
-struct Row {
-    value: Vec<u8>,
+/// One bound value of a cache statement.
+enum Arg {
+    Text(String),
+    Bytes(Vec<u8>),
+    Int(i64),
+    OptInt(Option<i64>),
+}
+
+impl Arg {
+    fn exec(self, stmt: raw::RawExecute) -> raw::RawExecute {
+        match self {
+            Self::Text(v) => stmt.bind(v),
+            Self::Bytes(v) => stmt.bind(v),
+            Self::Int(v) | Self::OptInt(Some(v)) => stmt.bind(v),
+            Self::OptInt(None) => stmt.bind_null::<i64>(),
+        }
+    }
+
+    fn query<T: raw::FromRow>(self, stmt: raw::RawQuery<T>) -> raw::RawQuery<T> {
+        match self {
+            Self::Text(v) => stmt.bind(v),
+            Self::Bytes(v) => stmt.bind(v),
+            Self::Int(v) | Self::OptInt(Some(v)) => stmt.bind(v),
+            Self::OptInt(None) => stmt.bind_null::<i64>(),
+        }
+    }
 }
 
 impl Database {
@@ -59,7 +79,7 @@ impl Database {
     /// sweeps of expired rows (`0` never sweeps); each sweep deletes at most
     /// `sweep_batch` rows.
     #[must_use]
-    pub fn new(db: DatabaseConnection, sweep_every: u64, sweep_batch: u64) -> Self {
+    pub fn new(db: Db, sweep_every: u64, sweep_batch: u64) -> Self {
         Self {
             db,
             ready: AtomicBool::new(false),
@@ -85,38 +105,27 @@ impl Database {
         self.clock.now().timestamp_millis()
     }
 
-    fn backend(&self) -> DatabaseBackend {
-        self.db.get_database_backend()
+    fn is_postgres(&self) -> bool {
+        self.db.dialect() == Dialect::Postgres
     }
 
-    /// SQL with `?` placeholders, rewritten to `$n` for Postgres.
-    fn stmt(&self, sql: &str, values: Vec<Value>) -> Statement {
-        let backend = self.backend();
-        let sql = if backend == DatabaseBackend::Postgres {
-            let mut n = 0;
-            let mut out = String::with_capacity(sql.len() + 8);
-            for c in sql.chars() {
-                if c == '?' {
-                    n += 1;
-                    let _ = write!(out, "${n}");
-                } else {
-                    out.push(c);
-                }
-            }
-            out
-        } else {
-            sql.to_string()
-        };
-        Statement::from_sql_and_values(backend, sql, values)
-    }
-
-    async fn exec(&self, sql: &str, values: Vec<Value>) -> CacheResult<u64> {
+    /// Runs SQL written with `?` placeholders (numbered for Postgres).
+    async fn exec(&self, sql: &str, args: Vec<Arg>) -> CacheResult<u64> {
         self.ensure_table().await?;
-        Ok(self
-            .db
-            .execute_raw(self.stmt(sql, values))
-            .await?
-            .rows_affected())
+        let stmt = args
+            .into_iter()
+            .fold(raw::execute(sql).portable(), |stmt, arg| arg.exec(stmt));
+        Ok(stmt.run(&self.db).await?)
+    }
+
+    /// Fetches the `value` column of the first row, if any.
+    async fn fetch_value(&self, sql: &str, args: Vec<Arg>) -> loco_orm::Result<Option<Vec<u8>>> {
+        let stmt = args
+            .into_iter()
+            .fold(raw::query::<(Vec<u8>,)>(sql).portable(), |stmt, arg| {
+                arg.query(stmt)
+            });
+        Ok(stmt.first(&self.db).await?.map(|(value,)| value))
     }
 
     /// Creates the table if it is not there. Runs once per driver and again
@@ -130,28 +139,18 @@ impl Database {
         if self.ready.load(Ordering::Acquire) {
             return Ok(());
         }
-        let blob = if self.backend() == DatabaseBackend::Postgres {
-            "BYTEA"
-        } else {
-            "BLOB"
-        };
-        self.db
-            .execute_raw(Statement::from_string(
-                self.backend(),
-                format!(
-                    "CREATE TABLE IF NOT EXISTS {TABLE} (\"key\" TEXT PRIMARY KEY NOT NULL, \
-                     value {blob} NOT NULL, expires_at BIGINT, created_at BIGINT NOT NULL)"
-                ),
-            ))
-            .await?;
-        self.db
-            .execute_raw(Statement::from_string(
-                self.backend(),
-                format!(
-                    "CREATE INDEX IF NOT EXISTS idx_{TABLE}_expires_at ON {TABLE} (expires_at)"
-                ),
-            ))
-            .await?;
+        let blob = if self.is_postgres() { "BYTEA" } else { "BLOB" };
+        raw::execute(&format!(
+            "CREATE TABLE IF NOT EXISTS {TABLE} (\"key\" TEXT PRIMARY KEY NOT NULL, \
+             value {blob} NOT NULL, expires_at BIGINT, created_at BIGINT NOT NULL)"
+        ))
+        .run(&self.db)
+        .await?;
+        raw::execute(&format!(
+            "CREATE INDEX IF NOT EXISTS idx_{TABLE}_expires_at ON {TABLE} (expires_at)"
+        ))
+        .run(&self.db)
+        .await?;
         self.ready.store(true, Ordering::Release);
         Ok(())
     }
@@ -164,17 +163,16 @@ impl Database {
                  expires_at = excluded.expires_at, created_at = excluded.created_at"
             ),
             vec![
-                key.into(),
-                value.as_bytes().to_vec().into(),
-                expires_at.into(),
-                self.now_ms().into(),
+                Arg::Text(key.to_string()),
+                Arg::Bytes(value.as_bytes().to_vec()),
+                Arg::OptInt(expires_at),
+                Arg::Int(self.now_ms()),
             ],
         )
         .await?;
         self.sweep_if_due().await;
         Ok(())
     }
-
     /// Sweeps when this write makes it due. The write that triggered it has
     /// already been committed, so a failed sweep is logged, never returned:
     /// reporting an error for a write that took effect would invite a retry
@@ -203,7 +201,7 @@ impl Database {
                 "DELETE FROM {TABLE} WHERE \"key\" IN (SELECT \"key\" FROM {TABLE} \
                  WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?)"
             ),
-            vec![self.now_ms().into(), limit.into()],
+            vec![Arg::Int(self.now_ms()), Arg::Int(limit)],
         )
         .await
     }
@@ -223,19 +221,20 @@ impl CacheDriver for Database {
 
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
         self.ensure_table().await?;
-        let row = Row::find_by_statement(self.stmt(
-            &format!(
-                "SELECT value FROM {TABLE} WHERE \"key\" = ? \
-                 AND (expires_at IS NULL OR expires_at > ?)"
-            ),
-            vec![key.into(), self.now_ms().into()],
-        ))
-        .one(&self.db)
-        .await?;
-        row.map(|row| {
-            String::from_utf8(row.value).map_err(|e| CacheError::Deserialization(e.to_string()))
-        })
-        .transpose()
+        let value = self
+            .fetch_value(
+                &format!(
+                    "SELECT value FROM {TABLE} WHERE \"key\" = ? \
+                     AND (expires_at IS NULL OR expires_at > ?)"
+                ),
+                vec![Arg::Text(key.to_string()), Arg::Int(self.now_ms())],
+            )
+            .await?;
+        value
+            .map(|value| {
+                String::from_utf8(value).map_err(|e| CacheError::Deserialization(e.to_string()))
+            })
+            .transpose()
     }
 
     async fn insert(&self, key: &str, value: &str) -> CacheResult<()> {
@@ -256,7 +255,7 @@ impl CacheDriver for Database {
     async fn remove(&self, key: &str) -> CacheResult<()> {
         self.exec(
             &format!("DELETE FROM {TABLE} WHERE \"key\" = ?"),
-            vec![key.into()],
+            vec![Arg::Text(key.to_string())],
         )
         .await?;
         Ok(())
@@ -294,15 +293,16 @@ impl CacheDriver for Database {
         let expired = format!(
             "({TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= excluded.created_at)"
         );
-        let mut values: Vec<Value> = vec![
-            key.into(),
-            delta.to_string().into_bytes().into(),
-            expires_at.into(),
-            now.into(),
-            delta.into(),
+        let mut values = vec![
+            Arg::Text(key.to_string()),
+            Arg::Bytes(delta.to_string().into_bytes()),
+            Arg::OptInt(expires_at),
+            Arg::Int(now),
+            Arg::Int(delta),
         ];
-        let (sum, is_integer) = if self.backend() == DatabaseBackend::Postgres {
-            // `{0,1}` and not `?`: `stmt` turns every `?` into a placeholder.
+        let (sum, is_integer) = if self.is_postgres() {
+            // `{0,1}` and not `?`: a portable statement turns every `?`
+            // into a placeholder.
             (
                 format!(
                     "convert_to((convert_from({TABLE}.value, 'UTF8')::bigint + ?)::text, 'UTF8')"
@@ -313,7 +313,7 @@ impl CacheDriver for Database {
             // `SQLite` casts any text to an integer (`'abc'` is 0) and turns
             // an overflowing sum into a float, so both are checked: the text
             // must survive the round trip, and the sum must stay an integer.
-            values.push(delta.into());
+            values.push(Arg::Int(delta));
             let int = format!("CAST(CAST({TABLE}.value AS TEXT) AS INTEGER)");
             (
                 format!("CAST(CAST({int} + ? AS TEXT) AS BLOB)"),
@@ -323,9 +323,10 @@ impl CacheDriver for Database {
                 ),
             )
         };
-        let row = Row::find_by_statement(self.stmt(
-            &format!(
-                "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+        let row = self
+            .fetch_value(
+                &format!(
+                    "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
                  VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
                  value = CASE WHEN {expired} THEN excluded.value ELSE {sum} END, \
                  expires_at = CASE WHEN {expired} THEN excluded.expires_at \
@@ -333,26 +334,30 @@ impl CacheDriver for Database {
                  created_at = CASE WHEN {expired} THEN excluded.created_at \
                  ELSE {TABLE}.created_at END \
                  WHERE {expired} OR {is_integer} RETURNING value"
-            ),
-            values,
-        ))
-        .one(&self.db)
-        .await
-        .map_err(|err| {
-            // Postgres: `bigint out of range` (22003), a value past 19 digits
-            // (22P02), or a value that is not UTF-8 text (22021).
-            let message = err.to_string();
-            if matches!(sqlstate(&err).as_deref(), Some("22021" | "22003" | "22P02"))
-                || message.contains("out of range")
-                || message.contains("invalid input syntax")
-            {
-                CacheError::NotAnInteger(key.to_string())
-            } else {
-                CacheError::Database(err)
-            }
-        })?;
+                ),
+                values,
+            )
+            .await
+            .map_err(|err| {
+                // Postgres: `bigint out of range` (22003), a value past 19 digits
+                // (22P02), or a value that is not UTF-8 text (22021).
+                let message = err.to_string();
+                let code = match &err {
+                    loco_orm::Error::Database(e) => e.code.as_deref(),
+                    _ => None,
+                };
+                if matches!(err, loco_orm::Error::ValueOutOfRange { .. })
+                    || matches!(code, Some("22021" | "22003" | "22P02"))
+                    || message.contains("out of range")
+                    || message.contains("invalid input syntax")
+                {
+                    CacheError::NotAnInteger(key.to_string())
+                } else {
+                    CacheError::Database(err)
+                }
+            })?;
         let value = row
-            .and_then(|row| String::from_utf8(row.value).ok())
+            .and_then(|value| String::from_utf8(value).ok())
             .and_then(|text| text.parse::<i64>().ok())
             .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
         self.sweep_if_due().await;
@@ -378,11 +383,11 @@ impl CacheDriver for Database {
                      WHERE {TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= ?"
                 ),
                 vec![
-                    key.into(),
-                    token.as_bytes().to_vec().into(),
-                    Some(now.saturating_add(millis(ttl))).into(),
-                    now.into(),
-                    now.into(),
+                    Arg::Text(key.to_string()),
+                    Arg::Bytes(token.as_bytes().to_vec()),
+                    Arg::Int(now.saturating_add(millis(ttl))),
+                    Arg::Int(now),
+                    Arg::Int(now),
                 ],
             )
             .await?
@@ -402,10 +407,10 @@ impl CacheDriver for Database {
                      WHERE \"key\" = ? AND value = ? AND expires_at > ?"
                 ),
                 vec![
-                    now.saturating_add(millis(ttl)).into(),
-                    key.into(),
-                    token.as_bytes().to_vec().into(),
-                    now.into(),
+                    Arg::Int(now.saturating_add(millis(ttl))),
+                    Arg::Text(key.to_string()),
+                    Arg::Bytes(token.as_bytes().to_vec()),
+                    Arg::Int(now),
                 ],
             )
             .await?
@@ -420,9 +425,9 @@ impl CacheDriver for Database {
             .exec(
                 &format!("DELETE FROM {TABLE} WHERE \"key\" = ? AND value = ? AND expires_at > ?"),
                 vec![
-                    key.into(),
-                    token.as_bytes().to_vec().into(),
-                    self.now_ms().into(),
+                    Arg::Text(key.to_string()),
+                    Arg::Bytes(token.as_bytes().to_vec()),
+                    Arg::Int(self.now_ms()),
                 ],
             )
             .await?
@@ -432,25 +437,6 @@ impl CacheDriver for Database {
     fn clock(&self) -> Option<&Clock> {
         Some(&self.clock)
     }
-}
-
-/// The `SQLSTATE` of a driver error, when the database reported one.
-#[cfg(any(feature = "db-sqlite", feature = "db-postgres"))]
-fn sqlstate(err: &sea_orm::DbErr) -> Option<String> {
-    use sea_orm::{DbErr, RuntimeErr};
-    match err {
-        DbErr::Exec(RuntimeErr::SqlxError(e)) | DbErr::Query(RuntimeErr::SqlxError(e)) => e
-            .as_database_error()
-            .and_then(sqlx::error::DatabaseError::code)
-            .map(std::borrow::Cow::into_owned),
-        _ => None,
-    }
-}
-
-/// Without a sqlx driver there is no `SQLSTATE` to read.
-#[cfg(not(any(feature = "db-sqlite", feature = "db-postgres")))]
-const fn sqlstate(_err: &sea_orm::DbErr) -> Option<String> {
-    None
 }
 
 /// A TTL as whole milliseconds.
@@ -463,23 +449,22 @@ mod tests {
     use super::*;
     use crate::tests_cfg::{config::get_sqlite_test_config, postgres::setup_postgres_container};
 
+    async fn connect(config: &crate::config::Database) -> Db {
+        crate::db::connect(config, &Clock::system()).await.unwrap()
+    }
+
     async fn sqlite() -> (Database, tree_fs::Tree) {
         let (config, tree) = get_sqlite_test_config("cache");
-        let db = crate::db::connect(&config).await.unwrap();
+        let db = connect(&config).await;
         (Database::new(db, 100, 1000), tree)
     }
 
     async fn count(cache: &Database) -> i64 {
-        let row = cache
-            .db
-            .query_one_raw(Statement::from_string(
-                cache.backend(),
-                format!("SELECT COUNT(*) AS n FROM {TABLE}"),
-            ))
+        raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {TABLE}"))
+            .one(&cache.db)
             .await
             .unwrap()
-            .unwrap();
-        row.try_get::<i64>("", "n").unwrap()
+            .0
     }
 
     /// The same behaviors the in-memory and Redis drivers are tested for.
@@ -529,7 +514,7 @@ mod tests {
         assert_eq!(count(cache).await, 0);
     }
 
-    async fn sweeps_expired_rows(db: DatabaseConnection) {
+    async fn sweeps_expired_rows(db: Db) {
         // Sweep after every write, at most two rows at a time.
         let cache = Database::new(db, 1, 2);
         cache.clear().await.unwrap();
@@ -588,9 +573,8 @@ mod tests {
     async fn sqlite_creates_the_table_on_first_use_and_again_after_a_reset() {
         let (cache, _tree) = sqlite().await;
         cache.insert("a", "1").await.unwrap();
-        cache
-            .db
-            .execute_unprepared(&format!("DROP TABLE {TABLE}"))
+        raw::execute(&format!("DROP TABLE {TABLE}"))
+            .run(&cache.db)
             .await
             .unwrap();
         // A fresh driver (a restart) finds no table and makes one.
@@ -603,10 +587,10 @@ mod tests {
     #[tokio::test]
     async fn sqlite_cache_survives_a_restart() {
         let (config, _tree) = get_sqlite_test_config("restart");
-        let first = Database::new(crate::db::connect(&config).await.unwrap(), 100, 1000);
+        let first = Database::new(connect(&config).await, 100, 1000);
         first.insert("k", "v").await.unwrap();
         drop(first);
-        let second = Database::new(crate::db::connect(&config).await.unwrap(), 100, 1000);
+        let second = Database::new(connect(&config).await, 100, 1000);
         assert_eq!(second.get("k").await.unwrap().as_deref(), Some("v"));
     }
 
@@ -615,7 +599,7 @@ mod tests {
         let (url, _container) = setup_postgres_container().await;
         let mut config = crate::tests_cfg::config::get_database_config();
         config.uri = url;
-        let db = crate::db::connect(&config).await.unwrap();
+        let db = connect(&config).await;
         let clock = Clock::system();
         clock.freeze();
         let cache = Database::new(db.clone(), 100, 1000).with_clock(clock.clone());
@@ -629,9 +613,13 @@ mod tests {
         use crate::clock::Clock;
         use crate::tests_cfg::config::get_sqlite_test_config;
 
+        async fn connect(config: &crate::config::Database) -> loco_orm::Db {
+            crate::db::connect(config, &Clock::system()).await.unwrap()
+        }
+
         async fn setup() -> (Cache, tree_fs::Tree) {
             let (config, tree) = get_sqlite_test_config("contract");
-            let db = crate::db::connect(&config).await.unwrap();
+            let db = connect(&config).await;
             (Cache::new(Box::new(Database::new(db, 100, 1000))), tree)
         }
 
@@ -639,7 +627,7 @@ mod tests {
 
         async fn with_clock() -> (Cache, Clock, tree_fs::Tree) {
             let (config, tree) = get_sqlite_test_config("contract_clock");
-            let db = crate::db::connect(&config).await.unwrap();
+            let db = connect(&config).await;
             let clock = Clock::system();
             let driver = Database::new(db, 100, 1000).with_clock(clock.clone());
             (Cache::new(Box::new(driver)), clock, tree)
@@ -664,11 +652,14 @@ mod tests {
         use crate::clock::Clock;
         use crate::tests_cfg::postgres::{setup_postgres_database, TestPostgres};
 
-        async fn connect() -> (sea_orm::DatabaseConnection, TestPostgres) {
+        async fn connect() -> (loco_orm::Db, TestPostgres) {
             let (url, guard) = setup_postgres_database().await;
             let mut config = crate::tests_cfg::config::get_database_config();
             config.uri = url;
-            (crate::db::connect(&config).await.unwrap(), guard)
+            (
+                crate::db::connect(&config, &Clock::system()).await.unwrap(),
+                guard,
+            )
         }
 
         async fn setup() -> (Cache, TestPostgres) {

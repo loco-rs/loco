@@ -231,18 +231,11 @@ async fn the_extractor_sees_the_flash() {
 }
 
 async fn scalar(ctx: &AppContext, sql: &str) -> i64 {
-    use sea_orm::{ConnectionTrait, Statement};
-
-    let row = ctx
-        .db
-        .query_one_raw(Statement::from_string(
-            ctx.db.get_database_backend(),
-            sql.to_string(),
-        ))
+    loco_rs::orm::raw::query::<(i64,)>(sql)
+        .one(&ctx.db)
         .await
         .unwrap()
-        .unwrap();
-    row.try_get_by_index(0).unwrap()
+        .0
 }
 
 #[tokio::test]

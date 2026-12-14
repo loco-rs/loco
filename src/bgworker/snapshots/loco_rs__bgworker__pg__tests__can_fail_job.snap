@@ -1,5 +1,6 @@
 ---
 source: src/bgworker/pg.rs
+assertion_line: 1349
 expression: after_fail_job
 ---
 Job {
@@ -8,8 +9,8 @@ Job {
     data: Object {
         "email": String("user13@example.com"),
         "error": String("some error"),
-        "invoice_id": String("INV-2024-01"),
         "user_id": Number(135),
+        "invoice_id": String("INV-2024-01"),
     },
     status: Failed,
     run_at: <REDACTED>,

@@ -1,21 +1,22 @@
 ---
 source: tests/requests/posts.rs
+assertion_line: 32
 expression: body
 ---
 {
   "items": [
     {
+      "id": "[id]",
+      "slug": "second",
+      "title": "Second",
+      "status": "published",
+      "published_at": "[ts]",
+      "comments_count": 0,
+      "reading_minutes": null,
       "author": {
         "id": "[id]",
         "name": "Grace"
       },
-      "comments_count": 0,
-      "created_at": "[ts]",
-      "id": "[id]",
-      "published_at": "[ts]",
-      "reading_minutes": null,
-      "slug": "second",
-      "status": "published",
       "tags": [
         {
           "id": "[id]",
@@ -28,21 +29,21 @@ expression: body
           "slug": "orm"
         }
       ],
-      "title": "Second",
+      "created_at": "[ts]",
       "updated_at": "[ts]"
     },
     {
+      "id": "[id]",
+      "slug": "first",
+      "title": "First",
+      "status": "published",
+      "published_at": "[ts]",
+      "comments_count": 0,
+      "reading_minutes": null,
       "author": {
         "id": "[id]",
         "name": "Ada"
       },
-      "comments_count": 0,
-      "created_at": "[ts]",
-      "id": "[id]",
-      "published_at": "[ts]",
-      "reading_minutes": null,
-      "slug": "first",
-      "status": "published",
       "tags": [
         {
           "id": "[id]",
@@ -50,12 +51,12 @@ expression: body
           "slug": "rust"
         }
       ],
-      "title": "First",
+      "created_at": "[ts]",
       "updated_at": "[ts]"
     }
   ],
   "page": 1,
   "page_size": 25,
-  "total_items": 2,
-  "total_pages": 1
+  "total_pages": 1,
+  "total_items": 2
 }

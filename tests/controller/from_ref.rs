@@ -10,9 +10,9 @@ use std::sync::Arc;
 use crate::infra_cfg;
 
 #[cfg(feature = "with-db")]
-use sea_orm::DatabaseConnection;
+use loco_rs::orm::Db;
 
-/// Tests that DatabaseConnection can be extracted from AppContext via FromRef
+/// Tests that the database handle (`Db`) can be extracted from AppContext via FromRef
 #[cfg(feature = "with-db")]
 #[tokio::test]
 async fn can_extract_db_connection_from_app_context() {
@@ -20,8 +20,8 @@ async fn can_extract_db_connection_from_app_context() {
 
     #[allow(clippy::items_after_statements)]
     async fn action(State(ctx): State<AppContext>) -> Result<Response> {
-        // Use FromRef to extract DatabaseConnection from AppContext
-        let _db: DatabaseConnection = DatabaseConnection::from_ref(&ctx);
+        // Use FromRef to extract Db from AppContext
+        let _db: Db = Db::from_ref(&ctx);
         format::json(serde_json::json!({"extracted": "db"}))
     }
 

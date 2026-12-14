@@ -294,7 +294,7 @@ async fn a_failed_write_rolls_the_whole_batch_back() {
 #[tokio::test]
 async fn concurrent_first_use_on_postgres_does_not_race_on_ddl() {
     let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
-    let db = sea_orm::Database::connect(&url).await.unwrap();
+    let db = loco_orm::Db::connect(&url).await.unwrap();
     let results =
         futures_util::future::join_all((0..8).map(|_| db::Database::init(db.clone()))).await;
     for result in results {
@@ -303,11 +303,8 @@ async fn concurrent_first_use_on_postgres_does_not_race_on_ddl() {
 }
 
 #[cfg(feature = "with-db")]
-async fn sqlite() -> sea_orm::DatabaseConnection {
-    // One connection: every pooled connection to `:memory:` is its own database.
-    let mut opt = sea_orm::ConnectOptions::new("sqlite::memory:");
-    opt.max_connections(1).test_before_acquire(false);
-    sea_orm::Database::connect(opt).await.unwrap()
+async fn sqlite() -> loco_orm::Db {
+    loco_orm::Db::connect("sqlite::memory:").await.unwrap()
 }
 
 #[cfg(feature = "with-db")]
@@ -373,7 +370,7 @@ async fn database_store_purges_expired_rows() {
 #[tokio::test]
 async fn database_store_on_postgres() {
     let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
-    let db = sea_orm::Database::connect(&url).await.unwrap();
+    let db = loco_orm::Db::connect(&url).await.unwrap();
     let backend = db::Database::init(db).await.unwrap();
     let store = store(Arc::new(backend), SessionStoreKind::Database);
     exercise(store.clone()).await;
@@ -674,7 +671,7 @@ on_every_store!(
 #[tokio::test]
 async fn user_keys_longer_than_255_characters_fit_on_postgres() {
     let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
-    let db = sea_orm::Database::connect(&url).await.unwrap();
+    let db = loco_orm::Db::connect(&url).await.unwrap();
     let store = store(
         Arc::new(db::Database::init(db).await.unwrap()),
         SessionStoreKind::Database,
