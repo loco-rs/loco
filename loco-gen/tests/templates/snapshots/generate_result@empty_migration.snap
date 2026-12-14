@@ -2,4 +2,4 @@
 source: loco-gen/tests/templates/migration.rs
 expression: collect_messages(&gen_result)
 ---
-* Empty migration `fix_users_table` created: no schema change could be inferred from the name `FixUsersTable`, so `change` is unimplemented and `db migrate` will panic on it until you write it in `src/migrations/m20261214_090545_fix_users_table.rs`. Names Loco understands: CreateMovies, AddNameToUsers, RemoveNameFromUsers, AddUserRefToPosts, RenameTitleToNameOnMovies, CreateJoinTableUsersAndGroups.
+* Empty migration `fix_users_table` created: no schema change could be inferred from the name `FixUsersTable`, so `change` is unimplemented and `db migrate` will panic on it until you write it in `src/migrations/m[TIME]_fix_users_table.rs`. Names Loco understands: CreateMovies, AddNameToUsers, RemoveNameFromUsers, AddUserRefToPosts, RenameTitleToNameOnMovies, CreateJoinTableUsersAndGroups.

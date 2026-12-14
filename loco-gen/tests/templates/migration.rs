@@ -100,7 +100,11 @@ fn can_generate(
     )
     .expect("Generation failed");
 
-    assert_snapshot!("generate_result", collect_messages(&gen_result));
+    with_settings!({
+        filters => vec![(r"\d{8}_\d{6}", "[TIME]")]
+    }, {
+        assert_snapshot!("generate_result", collect_messages(&gen_result));
+    });
 
     let migration_path = tree_fs.root.join("src").join("migrations");
     let migration_file = guess_file_by_time(
