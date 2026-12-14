@@ -1,0 +1,11 @@
+[package]
+name = "load-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+loco-orm = { path = "../../../../loco-orm", features = ["sqlite", "postgres"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

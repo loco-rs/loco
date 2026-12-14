@@ -673,11 +673,61 @@ pub(super) fn get_array_nullable(
     })
 }
 
+/// Binary-format fast path (P-APPS-1): the column's type OID and, when the value is not NULL,
+/// its bytes. `None` means "take the general path" (text format, or an unreadable column), which
+/// keeps sqlx's type-compatibility checks and error messages for everything unusual.
+fn binary_cell(row: &PgRow, index: usize) -> Option<(u32, Option<&[u8]>)> {
+    use sqlx::ValueRef as _;
+    let raw = row.try_get_raw(index).ok()?;
+    if raw.format() != sqlx::postgres::PgValueFormat::Binary {
+        return None;
+    }
+    let oid = raw.type_info().oid()?.0;
+    if raw.is_null() {
+        return Some((oid, None));
+    }
+    raw.as_bytes().ok().map(|bytes| (oid, Some(bytes)))
+}
+
+const OID_INT8: u32 = 20;
+const OID_INT2: u32 = 21;
+const OID_INT4: u32 = 23;
+const OID_TEXT: u32 = 25;
+const OID_VARCHAR: u32 = 1043;
+const OID_TIMESTAMP: u32 = 1114;
+const OID_TIMESTAMPTZ: u32 = 1184;
+/// Microseconds from the Unix epoch to PostgreSQL's 2000-01-01.
+const PG_EPOCH_MICROS: i64 = 946_684_800_000_000;
+
+/// A binary `timestamp` / `timestamptz` as an instant; `None` for `infinity` or anything out of range.
+fn timestamp_micros(bytes: &[u8]) -> Option<chrono::DateTime<chrono::Utc>> {
+    let micros = i64::from_be_bytes(bytes.try_into().ok()?);
+    chrono::DateTime::from_timestamp_micros(micros.checked_add(PG_EPOCH_MICROS)?)
+}
+
 /// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; as process-zone wall time under
 /// `:local`; `t.timestamps`
 /// is a `timestamp` unless `datetime_type` says otherwise, D1861).
 pub(super) fn get_timestamp(row: &PgRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
     use sqlx::{TypeInfo, ValueRef};
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_TIMESTAMPTZ, Some(bytes))) => {
+            if let Some(t) = timestamp_micros(bytes) {
+                return Ok(Some(t));
+            }
+        }
+        Some((OID_TIMESTAMP, Some(bytes))) => {
+            if let Some(t) = timestamp_micros(bytes) {
+                return Ok(Some(if local {
+                    super::local_instant(t.naive_utc())
+                } else {
+                    t
+                }));
+            }
+        }
+        _ => {}
+    }
     let plain = row
         .try_get_raw(index)
         .map(|v| v.type_info().name() == "TIMESTAMP")
@@ -731,7 +781,6 @@ exact! {
     get_bool -> bool;
     get_i16 -> i16;
     get_f64 -> f64;
-    get_string -> String;
     get_bytes -> Vec<u8>;
     get_naive_datetime -> NaiveDateTime;
     get_date -> Date;
@@ -760,6 +809,22 @@ exact! {
     get_array_opt_timestamp -> Vec<Option<Timestamp>>;
     get_array_opt_decimal -> Vec<Option<Decimal>>;
     get_array_opt_json -> Vec<Option<serde_json::Value>>;
+}
+
+/// `text` / `varchar`, read straight from the binary cell; any other type goes through sqlx's
+/// compatibility rules.
+pub(super) fn get_string(row: &PgRow, index: usize) -> Result<Option<String>> {
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_TEXT | OID_VARCHAR, Some(bytes))) => {
+            if let Ok(text) = std::str::from_utf8(bytes) {
+                return Ok(Some(text.to_owned()));
+            }
+        }
+        _ => {}
+    }
+    row.try_get::<Option<String>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
@@ -871,6 +936,25 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
 
 /// `bigint`, or a narrower integer widened.
 pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
+    match binary_cell(row, index) {
+        Some((_, None)) => return Ok(None),
+        Some((OID_INT8, Some(b))) => {
+            if let Ok(a) = b.try_into() {
+                return Ok(Some(i64::from_be_bytes(a)));
+            }
+        }
+        Some((OID_INT4, Some(b))) => {
+            if let Ok(a) = b.try_into() {
+                return Ok(Some(i64::from(i32::from_be_bytes(a))));
+            }
+        }
+        Some((OID_INT2, Some(b))) => {
+            if let Ok(a) = b.try_into() {
+                return Ok(Some(i64::from(i16::from_be_bytes(a))));
+            }
+        }
+        _ => {}
+    }
     match row.try_get::<Option<i64>, _>(index) {
         Ok(value) => Ok(value),
         Err(first) => match get_i32(row, index) {
@@ -896,4 +980,168 @@ fn local_zone_name() -> Option<String> {
     let text = link.to_string_lossy().into_owned();
     let name = text.split("zoneinfo/").nth(1)?;
     chrono_tz::Tz::from_str(name).ok().map(|_| name.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    //! The binary fast paths must agree with sqlx's own decode on every edge case. Needs `ORM_PG_URL`; skipped
+    //! without it.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    use super::*;
+    use sqlx::Connection as _;
+
+    async fn conn() -> Option<sqlx::PgConnection> {
+        let url = std::env::var("ORM_PG_URL").ok()?;
+        Some(sqlx::PgConnection::connect(&url).await.unwrap())
+    }
+
+    async fn one(c: &mut sqlx::PgConnection, sql: &str) -> PgRow {
+        sqlx::query(sqlx::AssertSqlSafe(sql.to_owned()))
+            .fetch_one(c)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn integers_widen_into_i64_like_sqlx() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select 7::int2 a, -70000::int4 b, 9223372036854775807::int8 c, null::int4 d, \
+             (-32768)::int2 e, (-9223372036854775807 - 1)::int8 f",
+        )
+        .await;
+        assert_eq!(get_i64(&row, 0).unwrap(), Some(7));
+        assert_eq!(get_i64(&row, 1).unwrap(), Some(-70000));
+        assert_eq!(get_i64(&row, 2).unwrap(), Some(i64::MAX));
+        assert_eq!(get_i64(&row, 3).unwrap(), None);
+        assert_eq!(get_i64(&row, 4).unwrap(), Some(-32768));
+        assert_eq!(get_i64(&row, 5).unwrap(), Some(i64::MIN));
+        // A type that is not an integer is still an error, not a silent zero.
+        let row = one(&mut c, "select 'x'::text t, 1.5::float8 f").await;
+        assert!(get_i64(&row, 0).is_err());
+        assert!(get_i64(&row, 1).is_err());
+    }
+
+    #[tokio::test]
+    async fn timestamps_match_sqlx_for_both_types() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select '2024-02-29 13:14:15.123456'::timestamp a, '2024-02-29 13:14:15.123456+05'::timestamptz b, \
+             null::timestamp c, null::timestamptz d, '1969-12-31 23:59:59.999999'::timestamp e, \
+             '4713-01-01 00:00:00 BC'::timestamp f",
+        )
+        .await;
+        for (i, plain) in [(0, true), (1, false), (4, true)] {
+            let want = if plain {
+                row.try_get::<chrono::NaiveDateTime, _>(i)
+                    .unwrap()
+                    .and_utc()
+            } else {
+                row.try_get::<chrono::DateTime<chrono::Utc>, _>(i).unwrap()
+            };
+            assert_eq!(
+                get_timestamp(&row, i, false).unwrap(),
+                Some(want),
+                "col {i}"
+            );
+        }
+        assert_eq!(get_timestamp(&row, 2, false).unwrap(), None);
+        assert_eq!(get_timestamp(&row, 3, false).unwrap(), None);
+        // Before chrono's range, the fast path declines and the sqlx result (value or error) is what comes back.
+        let general = row
+            .try_get::<Option<chrono::NaiveDateTime>, _>(5)
+            .map(|v| v.map(|n| n.and_utc()));
+        assert_eq!(get_timestamp(&row, 5, false).ok(), general.ok());
+    }
+
+    #[tokio::test]
+    async fn infinite_timestamps_take_the_general_path() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select 'infinity'::timestamp a, '-infinity'::timestamptz b, 'infinity'::timestamptz c",
+        )
+        .await;
+        for i in 0..3 {
+            let plain = row
+                .try_get_raw(i)
+                .map(|v| {
+                    use sqlx::{TypeInfo as _, ValueRef as _};
+                    v.type_info().name() == "TIMESTAMP"
+                })
+                .unwrap();
+            let sqlx_result = if plain {
+                row.try_get::<Option<chrono::NaiveDateTime>, _>(i)
+                    .map(|v| v.map(|n| n.and_utc()))
+            } else {
+                row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(i)
+            };
+            let ours = get_timestamp(&row, i, false);
+            assert_eq!(ours.is_ok(), sqlx_result.is_ok(), "col {i}");
+            if let (Ok(a), Ok(b)) = (ours, sqlx_result) {
+                assert_eq!(a, b);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn text_matches_sqlx_including_non_utf8_client_encoding() {
+        let Some(mut c) = conn().await else { return };
+        let row = one(
+            &mut c,
+            "select 'héllo ✓'::text a, 'v'::varchar b, null::text c, ''::text d, 'x'::char(3) e, 5::int4 f",
+        )
+        .await;
+        assert_eq!(get_string(&row, 0).unwrap().as_deref(), Some("héllo ✓"));
+        assert_eq!(get_string(&row, 1).unwrap().as_deref(), Some("v"));
+        assert_eq!(get_string(&row, 2).unwrap(), None);
+        assert_eq!(get_string(&row, 3).unwrap().as_deref(), Some(""));
+        assert_eq!(
+            get_string(&row, 4).ok(),
+            row.try_get::<Option<String>, _>(4).ok()
+        );
+        assert!(get_string(&row, 5).is_err());
+        // The connection above is UTF8 (sqlx's startup packet). If a session changes its client encoding, bytes that
+        // are not UTF-8 must come back as sqlx decodes them (an error), never as lossy text.
+        sqlx::query("set client_encoding = 'LATIN1'")
+            .execute(&mut c)
+            .await
+            .unwrap();
+        let row = one(
+            &mut c,
+            "select convert_from('\\xe9'::bytea, 'LATIN1')::text a, 'abc'::text b",
+        )
+        .await;
+        assert_eq!(
+            get_string(&row, 0).ok(),
+            row.try_get::<Option<String>, _>(0).ok()
+        );
+        assert_eq!(get_string(&row, 1).unwrap().as_deref(), Some("abc"));
+    }
+
+    #[tokio::test]
+    async fn text_format_rows_still_decode() {
+        let Some(mut c) = conn().await else { return };
+        // `raw_sql` uses the simple protocol: every cell arrives as text, so `binary_cell` must decline.
+        let rows =
+            sqlx::raw_sql("select 12::int4 a, 'hi'::text b, '2024-01-02 03:04:05'::timestamptz c")
+                .fetch_all(&mut c)
+                .await
+                .unwrap();
+        let row = &rows[0];
+        assert!(binary_cell(row, 0).is_none());
+        // sqlx alone refuses an int4 as i64; the general path retries as i32 and widens.
+        assert_eq!(get_i64(row, 0).unwrap(), Some(12));
+        assert_eq!(
+            get_string(row, 1).ok(),
+            row.try_get::<Option<String>, _>(1).ok()
+        );
+        assert_eq!(
+            get_timestamp(row, 2, false).ok(),
+            row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>(2)
+                .ok()
+        );
+    }
 }

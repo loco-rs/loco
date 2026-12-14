@@ -1,0 +1,153 @@
+$ cargo loco generate model tag name:string^
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s
+     Running `target/debug/blog-cli generate model tag 'name:string^'`
+Error: Generators(Message("SeaORM CLI was not found (`sea-orm-cli`), and generating a model needs it to write entities. Nothing was generated. To fix, run `cargo install sea-orm-cli`"))
+$ cargo install sea-orm-cli --version "^2.0" --locked   # (not needed by Rails or loco-orm)
+$ cargo loco generate model post author:references title:string! slug:string^ content:text! published_at:tstz comments_count:int!
+added: migration/src/m20261214_083102_posts.rs
+injected: migration/src/lib.rs
+injected: migration/src/lib.rs
+added: tests/models/posts.rs
+injected: tests/models/mod.rs
+2026-12-14T08:31:46.069935Z  WARN app: loco_rs::boot: migrate: environment=development
+2026-12-14T08:31:46.073411Z  INFO app: sea_orm_migration::migrator::exec: Applying all pending migrations environment=development
+2026-12-14T08:31:46.073508Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_083102_posts' environment=development
+2026-12-14T08:31:46.203949Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_083102_posts' has been applied environment=development
+2026-12-14T08:31:46.637606Z  WARN app: loco_rs::boot: entities: environment=development
+Connecting to SQLite ...
+Discovering schema ...
+... discovered.
+Generating posts.rs
+    > Column `created_at`: DateTimeWithTimeZone, not_null
+    > Column `updated_at`: DateTimeWithTimeZone, not_null
+    > Column `id`: i64, auto_increment, not_null
+    > Column `title`: String, not_null
+    > Column `slug`: String, not_null, unique
+    > Column `content`: String, not_null
+    > Column `published_at`: Option<DateTimeWithTimeZone>
+    > Column `comments_count`: i64, not_null
+    > Column `author_id`: i64, not_null
+Generating tags.rs
+    > Column `created_at`: DateTimeWithTimeZone, not_null
+    > Column `updated_at`: DateTimeWithTimeZone, not_null
+    > Column `id`: i64, auto_increment, not_null
+    > Column `name`: String, not_null, unique
+Generating users.rs
+    > Column `created_at`: DateTimeWithTimeZone, not_null
+    > Column `updated_at`: DateTimeWithTimeZone, not_null
+    > Column `id`: i64, auto_increment, not_null
+    > Column `pid`: Uuid, not_null
+    > Column `email`: String, not_null, unique
+    > Column `password`: String, not_null
+    > Column `api_key`: String, not_null, unique
+    > Column `name`: String, not_null
+    > Column `reset_token`: Option<String>
+    > Column `reset_sent_at`: Option<DateTimeWithTimeZone>
+    > Column `email_verification_token`: Option<String>
+    > Column `email_verification_sent_at`: Option<DateTimeWithTimeZone>
+    > Column `email_verified_at`: Option<DateTimeWithTimeZone>
+    > Column `magic_link_token`: Option<String>
+    > Column `magic_link_expiration`: Option<DateTimeWithTimeZone>
+Writing src/models/_entities/posts.rs
+Writing src/models/_entities/tags.rs
+Writing src/models/_entities/users.rs
+Writing src/models/_entities/mod.rs
+Writing src/models/_entities/prelude.rs
+... Done.
+2026-12-14T08:31:46.955765Z  WARN app: loco_rs::boot:  environment=development
+* Migration for `post` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
+* A test for model `Posts` was added. Run with `cargo test`.
+
+# hand edit: posts migration: ('author','') -> ('author','users'); column content -> body (SPEC step 2)
+$ cargo loco generate model comment post:references author:references body:text!
+added: migration/src/m20261214_083255_comments.rs
+injected: migration/src/lib.rs
+injected: migration/src/lib.rs
+added: tests/models/comments.rs
+injected: tests/models/mod.rs
+2026-12-14T08:33:34.972787Z  WARN app: loco_rs::boot: migrate: environment=development
+2026-12-14T08:33:34.974771Z  INFO app: sea_orm_migration::migrator::exec: Applying all pending migrations environment=development
+2026-12-14T08:33:34.974829Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_083255_comments' environment=development
+2026-12-14T08:33:35.079241Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_083255_comments' has been applied environment=development
+2026-12-14T08:33:35.391388Z  WARN app: loco_rs::boot: entities: environment=development
+Connecting to SQLite ...
+Discovering schema ...
+... discovered.
+... Done.
+2026-12-14T08:33:35.711892Z  WARN app: loco_rs::boot:  environment=development
+* Migration for `comment` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
+* A test for model `Comments` was added. Run with `cargo test`.
+
+$ cargo loco generate migration CreateJoinTablePostsAndTags
+added: migration/src/m20261214_083418_create_join_table_posts_and_tags.rs
+injected: migration/src/lib.rs
+injected: migration/src/lib.rs
+* Migration for `CreateJoinTablePostsAndTags` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
+
+$ cargo loco generate migration FixPostsTable
+added: migration/src/m20261214_083427_fix_posts_table.rs
+injected: migration/src/lib.rs
+injected: migration/src/lib.rs
+* Empty migration `fix_posts_table` created — no schema change could be inferred from the name `FixPostsTable`, so its `up()` is unimplemented and `$ cargo loco db migrate` will panic until you write it. Names Loco does understand: CreateMovies, AddNameToUsers, RemoveNameFromUsers, AddUserRefToPosts, RenameTitleToNameOnMovies, CreateJoinTableUsersAndGroups.
+
+# FixPostsTable generated an empty todo!() migration (name not understood); removed file + its 2 lines in migration/src/lib.rs, regenerating with a name the generator understands
+$ cargo loco generate migration RenameBodyToContentOnPosts
+added: migration/src/m20261214_083433_rename_body_to_content_on_posts.rs
+injected: migration/src/lib.rs
+injected: migration/src/lib.rs
+* Migration `rename_body_to_content_on_posts` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
+
+# rm blog_development.sqlite (stale from generator runs)
+$ cargo loco db migrate
+2026-12-14T08:34:41.016504Z  WARN app: loco_rs::boot: migrate: environment=development
+2026-12-14T08:34:41.020120Z  INFO app: sea_orm_migration::migrator::exec: Applying all pending migrations environment=development
+2026-12-14T08:34:41.020193Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20220101_000001_users' environment=development
+2026-12-14T08:34:41.070930Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20220101_000001_users' has been applied environment=development
+2026-12-14T08:34:41.071636Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_082927_tags' environment=development
+2026-12-14T08:34:41.072455Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_082927_tags' has been applied environment=development
+2026-12-14T08:34:41.072915Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_083102_posts' environment=development
+2026-12-14T08:34:41.074165Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_083102_posts' has been applied environment=development
+2026-12-14T08:34:41.074752Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_083255_comments' environment=development
+2026-12-14T08:34:41.075426Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_083255_comments' has been applied environment=development
+2026-12-14T08:34:41.075785Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_083418_create_join_table_posts_and_tags' environment=development
+2026-12-14T08:34:41.123955Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_083418_create_join_table_posts_and_tags' has been applied environment=development
+2026-12-14T08:34:41.125247Z  INFO app: sea_orm_migration::migrator::exec: Applying migration 'm20261214_083433_rename_body_to_content_on_posts' environment=development
+2026-12-14T08:34:41.127059Z  INFO app: sea_orm_migration::migrator::exec: Migration 'm20261214_083433_rename_body_to_content_on_posts' has been applied environment=development
+$ cargo loco db entities
+2026-12-14T08:34:41.443469Z  WARN app: loco_rs::boot: entities: environment=development
+Connecting to SQLite ...
+Discovering schema ...
+... discovered.
+Generating comments.rs
+Generating post_tags.rs
+Generating posts.rs
+Generating tags.rs
+Generating users.rs
+Writing src/models/_entities/comments.rs
+Writing src/models/_entities/post_tags.rs
+Writing src/models/_entities/posts.rs
+Writing src/models/_entities/tags.rs
+Writing src/models/_entities/users.rs
+Writing src/models/_entities/mod.rs
+Writing src/models/_entities/prelude.rs
+... Done.
+2026-12-14T08:34:41.798417Z  WARN app: loco_rs::boot:  environment=development
+# hand edit: refs tuple is (to_table, column): posts: &[("users","author_id")]; comments: &[("posts",""),("users","author_id")] (the generated author:references pointed at a non-existent 'authors' table; first attempt with ("author","users") created a column named users — fixed)
+$ cargo loco db migrate
+$ cargo loco db entities
+Connecting to SQLite ...
+Discovering schema ...
+... discovered.
+Generating comments.rs
+Generating post_tags.rs
+Generating posts.rs
+Generating tags.rs
+Generating users.rs
+Writing src/models/_entities/comments.rs
+Writing src/models/_entities/post_tags.rs
+Writing src/models/_entities/posts.rs
+Writing src/models/_entities/tags.rs
+Writing src/models/_entities/users.rs
+Writing src/models/_entities/mod.rs
+Writing src/models/_entities/prelude.rs
+... Done.

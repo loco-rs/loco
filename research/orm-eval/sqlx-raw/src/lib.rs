@@ -19,6 +19,7 @@ pub async fn open_fresh(path: &str) -> anyhow::Result<SqlitePool> {
     // BENCH_POOL_CHECK=off: test_before_acquire(false) (diagnostic variant only)
     let check = std::env::var("BENCH_POOL_CHECK").map(|v| v != "off").unwrap_or(true);
     Ok(SqlitePoolOptions::new()
+        .max_connections(32)
         .test_before_acquire(check)
         .connect_with(opts)
         .await?)

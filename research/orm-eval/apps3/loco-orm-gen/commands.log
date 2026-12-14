@@ -1,0 +1,13 @@
+$ loco new -p . -n blog --db sqlite --bg async --assets none -a     # loco built from this checkout; LOCO_DEV_MODE_PATH=/home/user/loco
+$ cargo loco generate model posts author:references title:string! slug:string^ content:text! published_at:tstz comments_count:int!
+$ cargo loco generate model comments post:references author:references body:text!
+$ cargo loco generate model tags name:string^
+# author:references generated a FK to a nonexistent `authors` table and `use super::authors::Author`; redone with an explicit column name:
+$ cargo loco generate model posts user:references:author_id title:string! slug:string^ content:text! published_at:tstz comments_count:int!
+$ cargo loco generate model comments post:references user:references:author_id body:text!
+$ cargo loco generate model tags name:string^
+$ cargo loco generate migration CreateJoinTablePostsAndTags
+$ cargo loco generate migration RenameBodyToContentOnPosts
+$ cargo loco generate controller posts index show create update delete
+$ cargo loco generate controller comments create
+# generate controller comments create  (posts controller hand-fixed first: duplicate index)
