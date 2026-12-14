@@ -1072,8 +1072,7 @@ where
     }
     let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
     let kept = kept_decimals(&columns, &binds, db.dialect());
-    let statement = create_statement::<M>(columns, binds, db.dialect())?
-        .labelled(M::NAME, crate::ast::StatementKind::Create);
+    let statement = create_statement::<M>(columns, binds, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
     let record = if kept.is_empty() {
@@ -1115,8 +1114,18 @@ where
     Ok(record)
 }
 
-/// The `INSERT` of a create: the model's compile-time text when the row sets every column the text
-/// names and each value is a plain bind (D3798), else the rendered statement.
+/// `statement` named `kind` on `M`. A statement from a cached text already carries that label, so
+/// the interned-label lookup (a global lock and a hash) is skipped for it.
+fn labelled<M: Model>(statement: Statement, kind: crate::ast::StatementKind) -> Statement {
+    match statement.label {
+        Some(label) if label.model == M::NAME && label.kind == kind && label.retryable => statement,
+        _ => statement.labelled(M::NAME, kind),
+    }
+}
+
+/// The `INSERT` of a create, labelled: the model's compile-time text when the row sets every
+/// column the text names and each value is a plain bind (D3798), else the rendered statement.
+/// The label goes on before a text is cached, so a cached text carries it.
 fn create_statement<M: Model>(
     columns: Vec<&'static str>,
     binds: Vec<Bind>,
@@ -1128,7 +1137,10 @@ fn create_statement<M: Model>(
     });
     let prepared = sql.map(|sql| sql.prepared(StaticKind::Insert, dialect));
     if let Some(Prepared::Ready(checked)) = &prepared {
-        return Ok(checked.statement(binds));
+        return Ok(labelled::<M>(
+            checked.statement(binds),
+            crate::ast::StatementKind::Create,
+        ));
     }
     // A partial insert (defaulted columns left out): the text of this column set, once seen
     // equal to the renderer's.
@@ -1137,7 +1149,10 @@ fn create_statement<M: Model>(
         .flatten();
     let lookup = shape.as_ref().map(shapes::Shape::lookup);
     if let Some(shapes::Lookup::Hit(text)) = &lookup {
-        return Ok(text.statement(binds));
+        return Ok(labelled::<M>(
+            text.statement(binds),
+            crate::ast::StatementKind::Create,
+        ));
     }
     let ast = InsertAst {
         table: M::TABLE,
@@ -1147,7 +1162,8 @@ fn create_statement<M: Model>(
         returning: column_names::<M>(),
         returning_exprs: Vec::new(),
     };
-    let statement = crate::render::insert(&ast, dialect)?;
+    let statement =
+        crate::render::insert(&ast, dialect)?.labelled(M::NAME, crate::ast::StatementKind::Create);
     if let (Some(sql), Some(Prepared::Unchecked), Some(row)) = (sql, &prepared, ast.rows.first()) {
         sql.check(StaticKind::Insert, dialect, &statement, row);
     }
@@ -3229,15 +3245,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 callbacks::Skipped::Write => Ok((record, Vec::new())),
             };
         }
-        let current = record.__binds();
+        // The whole row is cloned only when the saved changes are wanted (the "was" side of the
+        // diff); otherwise each assigned column reads its one stored bind (P7).
+        let current = track.then(|| record.__binds());
+        let held = |at: usize| match &current {
+            Some(row) => row.get(at).cloned(),
+            None => record.__bind_at(at),
+        };
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
             .filter(|(name, node)| match node {
                 Node::Bind(bind) => {
                     let at = M::COLUMNS.iter().position(|c| c.name == *name);
-                    match at.and_then(|i| current.get(i)) {
+                    match at.and_then(held) {
                         Some(existing) => {
-                            !same_value::<M>(name, existing, bind)
+                            !same_value::<M>(name, &existing, bind)
                                 || forced.iter().any(|(forced, _)| forced == name)
                         }
                         None => true,
@@ -3270,8 +3292,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     let held = M::COLUMNS
                         .iter()
                         .position(|c| c.name == updated_at)
-                        .and_then(|i| current.get(i));
-                    if held.is_some_and(|held| same_value::<M>(updated_at, held, &stamp)) {
+                        .and_then(held);
+                    if held.is_some_and(|held| same_value::<M>(updated_at, &held, &stamp)) {
                         continue;
                     }
                     sets.push((updated_at, Node::Bind(stamp)));
@@ -3297,6 +3319,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let fast = unscoped
             .then(|| static_update::<M>(&record, &sets))
             .flatten();
+        // Labelled as rendered, so a text cached from it carries the label (see `labelled`).
         let render = |sets: Vec<(&'static str, Node)>| {
             let ast = UpdateAst {
                 table: M::TABLE,
@@ -3308,36 +3331,41 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 returning: column_names::<M>(),
             };
             crate::render::update(&ast, dialect)
+                .map(|s| s.labelled(M::NAME, crate::ast::StatementKind::Update))
         };
-        let statement = match fast.map(|sql| (sql, sql.prepared(StaticKind::Update, dialect))) {
-            Some((_, Prepared::Ready(checked))) => {
-                checked.statement(update_binds::<M>(sets, &record))
-            }
-            Some((sql, Prepared::Unchecked)) => {
-                let binds = update_binds::<M>(sets.clone(), &record);
-                let statement = render(sets)?;
-                sql.check(StaticKind::Update, dialect, &statement, &binds);
-                statement
-            }
-            Some((_, Prepared::Refused)) => render(sets)?,
-            None => match unscoped
-                .then(|| partial_update::<M>(&record, &sets, dialect))
-                .flatten()
-            {
-                Some(shape) => match shape.lookup() {
-                    shapes::Lookup::Hit(text) => text.statement(update_binds::<M>(sets, &record)),
-                    shapes::Lookup::Refused => render(sets)?,
-                    shapes::Lookup::Miss => {
-                        let binds = update_binds::<M>(sets.clone(), &record);
-                        let statement = render(sets)?;
-                        shape.check(&statement, &binds);
-                        statement
-                    }
+        let statement = labelled::<M>(
+            match fast.map(|sql| (sql, sql.prepared(StaticKind::Update, dialect))) {
+                Some((_, Prepared::Ready(checked))) => {
+                    checked.statement(update_binds::<M>(sets, &record))
+                }
+                Some((sql, Prepared::Unchecked)) => {
+                    let binds = update_binds::<M>(sets.clone(), &record);
+                    let statement = render(sets)?;
+                    sql.check(StaticKind::Update, dialect, &statement, &binds);
+                    statement
+                }
+                Some((_, Prepared::Refused)) => render(sets)?,
+                None => match unscoped
+                    .then(|| partial_update::<M>(&record, &sets, dialect))
+                    .flatten()
+                {
+                    Some(shape) => match shape.lookup() {
+                        shapes::Lookup::Hit(text) => {
+                            text.statement(update_binds::<M>(sets, &record))
+                        }
+                        shapes::Lookup::Refused => render(sets)?,
+                        shapes::Lookup::Miss => {
+                            let binds = update_binds::<M>(sets.clone(), &record);
+                            let statement = render(sets)?;
+                            shape.check(&statement, &binds);
+                            statement
+                        }
+                    },
+                    None => render(sets)?,
                 },
-                None => render(sets)?,
             },
-        }
-        .labelled(M::NAME, crate::ast::StatementKind::Update);
+            crate::ast::StatementKind::Update,
+        );
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
@@ -3381,6 +3409,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok((stored, Vec::new()));
         }
         let after = stored.__binds();
+        let current = current.unwrap_or_default();
         let mut changes = dirty::diff_binds::<M>(&current, &after);
         // `attribute_will_change!`: the forced column is a saved change with the same value on both
         // sides (Rails keeps `[v, v]` in `saved_changes`).
