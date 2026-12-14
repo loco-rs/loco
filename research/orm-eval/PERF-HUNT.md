@@ -109,6 +109,22 @@ functions per model (D3790); fixed per-model items dominate.
 - About 37 ns saved per read single-threaded. End-to-end gain is unmeasured; it matters under contention.
 - 174d52df. SQLite 2711 and PG 2710 pass, plus the 54 kpi12_apps env failures. One PG hstore failure was a leftover scratch database.
 
+## End to end: app C2 vs Rails (APPS A5, 2026-12-14)
+
+- Same SQLite seed: 50 users, 1000 posts, 5 comments and 3 tags per post. Loco release build vs Rails 8.1.4.1 on one puma process with 10 threads. 4 cores shared with the client; one 8 s run per cell. Raw output is in `perf-hunt/e2e/`.
+
+| Request | Conc | Loco req/s, p50 | Rails req/s, p50 | Ratio |
+|---|---|---|---|---|
+| index (20 posts, author and tags) | 1 | 611, 1.49 ms | 153, 6.20 ms | 4.0x |
+| show (author, tags, comments with authors) | 1 | 824, 1.18 ms | 313, 2.81 ms | 2.6x |
+| create (2 tags) | 1 | 562, 1.69 ms | 232, 4.11 ms | 2.4x |
+| index | 8 | 1663, 4.7 ms | 127, 55 ms | 13x |
+| show | 8 | 2627, 3.0 ms | 169, 45.7 ms | 15.5x |
+| create | 8 | 672 (p99 181 ms) | 120 | 5.6x |
+
+- Rails ran as one process (its GVL-bound default for this app); a clustered-puma run is still needed before publishing.
+- Loco profile: SQLite `sqlite3_step` is up to 61% of instructions, and axum, the handlers and the ORM together 31%. Both sides run the same 5 statements, and no ORM frame stands out.
+
 ## Correctness risk found by the hunt
 
 - `driver/sqlite.rs` calls `set_strict_strings` through one sqlx `lock_handle()` per new connection; lock_handle can deadlock (~1 in 2000 in a bare loop). Possible hang about 1 in 2000 new SQLite connections. Not reproduced inside loco. Assigned to CORE. Fix approved 2026-12-14: a `sqlite3_auto_extension` hook in loco-orm-sqlite-ffi sets DQS off inside `sqlite3_open_v2` for threads named `loco-sqlite-strict-*`. No lock_handle and no extra round trip; tested with 5000 connections under a timeout.
