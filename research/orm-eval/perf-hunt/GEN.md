@@ -35,3 +35,20 @@ Same 30 models split into `src/m00.rs..m29.rs`, dev incremental, line-adding edi
 | same-length type edit in m05 | 5.3 s |
 
 Per-file does not help an add-column edit (12.3 s, against 14.5 s in one file). Any edit that does not add a column takes about 5.5 s in either layout. So the first G2 explanation (line shifts across files) was only part of it: the cost is specific to adding a column, about 7 s more than a type edit, and under `-Zincremental-ignore-spans` it fell to 5-6 s in the single-file layout. One model's whole check is about 0.4 s clean, so 7 s means the new column's items invalidate neighbours' checks (relations reference each other), probably through spans on the changed model's tokens. Not yet isolated.
+
+### G5 / S13: why adding a column costs ~7 s incrementally (cause isolated)
+
+`-Ztime-passes` on the add-column incremental rebuild (30 models, warm deps): `coherence_checking` 3.2 s, `type_check_crate` 4.2 s, `MIR_borrow_checking` 3.9 s all rerun in full. rustc invalidates every body that selects a trait whenever that trait's impl list changes. Each new column adds about 8 trait impls: `Clone`, `Copy`, `Debug`, `TrivialClone` (derives on the unit struct), `Column`, `Assignable`, `__settable`, `__willable`, plus 5 `core::ops` impls for a numeric column.
+
+Proof (dev incremental, warm, one appended item in `lib.rs`):
+
+| Models | + `#[derive(Clone, Copy, Debug)] struct Dummy;` | + plain `struct Dummy;` | Difference |
+|---|---|---|---|
+| 30 | 10.3 s | 4.4 s | 5.9 s |
+| 10 | 3.7 s | 1.8 s | 1.9 s |
+
+The extra cost grows with the number of models, not with the size of the change.
+
+| # | Area | Finding | Where | Src | Expected | Owner | Status |
+|---|---|---|---|---|---|---|---|
+| G5 | compile | Per-column unit structs add std-trait impls on every new column. Fix: a per-model `Col<const I: usize>` with one blanket impl set, and each column a `pub type` plus const. | `gen_module.rs`, `model.rs` | M | add-column incremental ~2x (12 s to ~6 s at 30 models) | GEN | Held for a coordinator decision: diagnostics would print `post::Col<3>` instead of `post::title`; ui snapshots change. |
