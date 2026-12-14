@@ -966,7 +966,8 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// (D220); `verified` records it.
     #[doc(hidden)]
     fn __target_verified(&self, key: &str) -> bool {
-        self.__hooks().is_some_and(|hooks| hooks.target_verified(key))
+        self.__hooks()
+            .is_some_and(|hooks| hooks.target_verified(key))
     }
     #[doc(hidden)]
     fn __verified(&self, key: String) {

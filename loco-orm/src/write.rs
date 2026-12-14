@@ -2209,8 +2209,10 @@ pub(crate) fn stored_row_into<M: Model>(
     if taken < values.len() || filled < missing {
         // Names that are not columns go first, as their (absent) position sorts first: the
         // row's own in the order given, then the managed timestamps the table lacks.
-        let mut front: Vec<(&'static str, Bind)> =
-            values.into_iter().filter(|(name, _)| *name != TAKEN).collect();
+        let mut front: Vec<(&'static str, Bind)> = values
+            .into_iter()
+            .filter(|(name, _)| *name != TAKEN)
+            .collect();
         for managed in stamps.iter().chain(updated).copied() {
             if !M::COLUMNS.iter().any(|c| c.name == managed)
                 && !front.iter().any(|(name, _)| *name == managed)
