@@ -11,6 +11,7 @@ injections:
 ---
 use loco_rs::prelude::*;
 use serial_test::serial;
+
 use {{pkg_name}}::models::{{plural_snake}}::{{model}};
 
 /// The `{{model}}` model matches the table its migration created.

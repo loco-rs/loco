@@ -4,6 +4,7 @@ expression: "fs::read_to_string(tests_path.join(\"movies.rs\")).expect(\"Failed 
 ---
 use loco_rs::prelude::*;
 use serial_test::serial;
+
 use tester::models::movies::Movie;
 
 /// The `Movie` model matches the table its migration created.

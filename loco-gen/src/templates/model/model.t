@@ -12,13 +12,13 @@ injections:
 - into: "src/models/{{t.module}}.rs"
   before: "^pub struct {{t.model}} \\{"
   skip_if: "has_many\\({{plural_snake}}:"
-  content: "#[has_many({{plural_snake}}: super::{{plural_snake}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
+  content: "#[has_many({{plural_snake}}: crate::models::{{plural_snake}}::{{model}}{% if t.custom_fk %}, foreign_key = {{t.fk}}{% endif %})]"
 {% endfor -%}
 ---
-use loco_rs::prelude::*;
-{%- for r in references %}{% if r.module != plural_snake %}
+{%- for r in references | sort(attribute="module") %}{% if r.module != plural_snake %}
 use super::{{r.module}}::{{r.model}};
 {%- endif %}{% endfor %}
+use loco_rs::prelude::*;
 {%- for e in enums %}
 
 #[db_enum(text, crate = loco_rs::orm)]

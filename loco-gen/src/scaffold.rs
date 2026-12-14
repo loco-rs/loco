@@ -332,12 +332,6 @@ fn build_api_context(
     }) {
         prelude_imports.insert("orm");
     }
-    if columns
-        .iter()
-        .any(|c| matches!(c.kind, ColumnKind::Reference { .. }))
-    {
-        prelude_imports.insert("Id");
-    }
 
     let prelude_use = if prelude_imports.is_empty() {
         Value::Null
