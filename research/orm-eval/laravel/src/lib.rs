@@ -40,3 +40,26 @@ pub fn configure_quiet(db_path: &str, extra_url: &str) -> ApplicationBuilder {
         ]))
         .with_migrations(laravel::db::migrations!("database/migrations"))
 }
+
+/// Backend-aware variant for bench2: `BENCH_BACKEND=postgres` takes `BENCH_PG_URL`, anything else the SQLite file.
+/// `DB_MAX_CONNECTIONS` is Laravel's own pool-size variable; bench2 sets it to 32 for every stack.
+pub fn configure_backend(db_path: &str, sqlite_extra_url: &str) -> ApplicationBuilder {
+    if std::env::var("BENCH_BACKEND").as_deref() == Ok("postgres") {
+        let url = std::env::var("BENCH_PG_URL").expect("BENCH_PG_URL");
+        Application::configure()
+            .replace_env(Env::from_iter([
+                ("DB_CONNECTION", "postgres".to_owned()),
+                ("DATABASE_URL", url),
+                ("DB_MAX_CONNECTIONS", "32".to_owned()),
+            ]))
+            .with_migrations(laravel::db::migrations!("database/migrations"))
+    } else {
+        Application::configure()
+            .replace_env(Env::from_iter([
+                ("DB_CONNECTION", "sqlite".to_owned()),
+                ("DATABASE_URL", format!("sqlite://{db_path}?mode=rwc{sqlite_extra_url}")),
+                ("DB_MAX_CONNECTIONS", "32".to_owned()),
+            ]))
+            .with_migrations(laravel::db::migrations!("database/migrations"))
+    }
+}

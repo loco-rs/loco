@@ -3,7 +3,9 @@ use serde_json::json;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use sqlx_raw_bench::models::{Post, User};
 use sqlx_raw_bench::{open_fresh, scenario};
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 const RUNS: usize = 5;
 
@@ -47,10 +49,42 @@ async fn users_with_posts(db: &SqlitePool) -> anyhow::Result<Vec<(User, Vec<Post
     Ok(out)
 }
 
+async fn drive(db: &SqlitePool, tasks: usize, dur: Duration) -> (u64, f64) {
+    let stop = Arc::new(AtomicBool::new(false));
+    let total = Arc::new(AtomicU64::new(0));
+    let start = Instant::now();
+    let mut set = tokio::task::JoinSet::new();
+    for t in 0..tasks {
+        let (db, stop, total) = (db.clone(), stop.clone(), total.clone());
+        set.spawn(async move {
+            let mut i = t * 37;
+            let mut n = 0u64;
+            while !stop.load(Ordering::Relaxed) {
+                let p: Post = sqlx::query_as("SELECT * FROM posts WHERE id = ?")
+                    .bind((i % 1000) as i64 + 1)
+                    .fetch_one(&db)
+                    .await
+                    .unwrap();
+                std::hint::black_box(p);
+                i += 1;
+                n += 1;
+            }
+            total.fetch_add(n, Ordering::Relaxed);
+        });
+    }
+    tokio::time::sleep(dur).await;
+    stop.store(true, Ordering::Relaxed);
+    while set.join_next().await.is_some() {}
+    (total.load(Ordering::Relaxed), start.elapsed().as_secs_f64())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    std::fs::create_dir_all("data")?;
-    let db = open_fresh("data/bench.db").await?;
+    let path = std::env::var("BENCH_SQLITE").unwrap_or_else(|_| "data/bench.db".into());
+    if let Some(d) = std::path::Path::new(&path).parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let db = open_fresh(&path).await?;
     sqlx::migrate!("./migrations").run(&db).await?;
     let t0: DateTime<Utc> = "2026-01-01T00:00:00Z".parse()?;
     for u in 0..100 {
@@ -74,6 +108,31 @@ async fn main() -> anyhow::Result<()> {
             )
             .await?;
         }
+    }
+
+    if std::env::var("BENCH_MODE").as_deref() == Ok("concurrent") {
+        let secs: u64 = std::env::var("BENCH_CONC_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+        let counts: Vec<usize> = std::env::var("BENCH_CONC")
+            .unwrap_or_else(|_| "1,8,32".into())
+            .split(',')
+            .map(|s| s.trim().parse().unwrap())
+            .collect();
+        let mut out = serde_json::Map::new();
+        for n in counts {
+            let _ = drive(&db, n, Duration::from_secs(1)).await;
+            let (ops, wall) = drive(&db, n, Duration::from_secs(secs)).await;
+            eprintln!("  tasks={n}: {ops} ops in {wall:.2}s = {:.0} ops/s", ops as f64 / wall);
+            out.insert(n.to_string(), json!(ops as f64 / wall));
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({
+                "orm": "sqlx 0.9.1 (raw SQL)", "backend": "sqlite",
+                "scenario": "b1 find by pk, N concurrent tasks, one pool of 32 connections, fixed duration",
+                "unit": "ops/s", "concurrent_b1_ops_per_s": out,
+            }))?
+        );
+        return Ok(());
     }
 
     let b1 = time(10_000, |i| {
@@ -156,6 +215,7 @@ async fn main() -> anyhow::Result<()> {
 
     let out = json!({
         "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow)",
+        "backend": "sqlite",
         "unit": "us/op (median of 5 runs)",
         "b1_find_by_pk": b1,
         "b2_list_100": b2,
