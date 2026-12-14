@@ -208,7 +208,7 @@ impl ReadConn {
     pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
         let p = self.prepared(sql)?;
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
-        let out = run(stmt, params, names.len());
+        let out = run(stmt, params, &names);
         // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
         unsafe {
             ffi::sqlite3_reset(stmt);
@@ -236,7 +236,8 @@ impl Drop for ReadConn {
     }
 }
 
-fn run(stmt: *mut ffi::sqlite3_stmt, params: &[Param<'_>], ncols: usize) -> Result<Vec<Cell>, Fallback> {
+fn run(stmt: *mut ffi::sqlite3_stmt, params: &[Param<'_>], names: &[Box<str>]) -> Result<Vec<Cell>, Fallback> {
+    let ncols = names.len();
     // SAFETY: `stmt` is a live prepared statement owned by the calling `ReadConn`.
     let expected = unsafe { ffi::sqlite3_bind_parameter_count(stmt) };
     if usize::try_from(expected).ok() != Some(params.len()) {
@@ -279,9 +280,19 @@ fn run(stmt: *mut ffi::sqlite3_stmt, params: &[Param<'_>], ncols: usize) -> Resu
         }
     }
     let mut cells: Vec<Cell> = Vec::new();
+    let mut first = true;
     loop {
         // SAFETY: `stmt` is live.
-        match unsafe { ffi::sqlite3_step(stmt) } {
+        let rc = unsafe { ffi::sqlite3_step(stmt) };
+        if first {
+            first = false;
+            // `sqlite3_prepare_v2` statements re-prepare themselves after a schema change on the
+            // first step, which can change a `SELECT *`: the cached shape must still hold.
+            if (rc == ffi::SQLITE_ROW || rc == ffi::SQLITE_DONE) && !shape_holds(stmt, names) {
+                return Err(Fallback);
+            }
+        }
+        match rc {
             ffi::SQLITE_ROW => {
                 cells.reserve(ncols);
                 for i in 0..ncols {
@@ -296,6 +307,32 @@ fn run(stmt: *mut ffi::sqlite3_stmt, params: &[Param<'_>], ncols: usize) -> Resu
             ffi::SQLITE_DONE => return Ok(cells),
             _ => return Err(Fallback),
         }
+    }
+}
+
+fn shape_holds(stmt: *mut ffi::sqlite3_stmt, names: &[Box<str>]) -> bool {
+    // SAFETY: `stmt` is live.
+    if usize::try_from(unsafe { ffi::sqlite3_column_count(stmt) }).ok() != Some(names.len()) {
+        return false;
+    }
+    names.iter().enumerate().all(|(i, n)| {
+        // SAFETY: `i < names.len()` equals the column count; the name is NUL-terminated and
+        // compared at once.
+        let p = unsafe { ffi::sqlite3_column_name(stmt, i as c_int) };
+        !p.is_null() && unsafe { std::ffi::CStr::from_ptr(p) }.to_bytes() == n.as_bytes()
+    })
+}
+
+/// SQLite's own text for a REAL (`%!.15g`, what `sqlite3_column_text` gives), for a cell read
+/// as text.
+#[must_use]
+pub fn real_text(v: f64) -> String {
+    let mut buf = [0 as c_char; 64];
+    // SAFETY: the buffer is 64 bytes and `sqlite3_snprintf` writes at most that many, NUL
+    // terminated; the format and the double match.
+    unsafe {
+        ffi::sqlite3_snprintf(64, buf.as_mut_ptr(), c"%!.15g".as_ptr(), v);
+        std::ffi::CStr::from_ptr(buf.as_ptr()).to_string_lossy().into_owned()
     }
 }
 

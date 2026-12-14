@@ -88,3 +88,24 @@ async fn cache_cap_does_not_leak_or_break() {
         assert!(matches!(r.query(&sql, &[]).unwrap().cells[0], Cell::Int(n) if n == i));
     }
 }
+
+#[tokio::test]
+async fn schema_change_reprepares_or_falls_back() {
+    let (mut c, path) = setup("schema").await;
+    sqlx::query("INSERT INTO t(v) VALUES('a')").execute(&mut c).await.unwrap();
+    let mut r = ReadConn::open(&path, 50, &[]).unwrap();
+    assert_eq!(r.query("SELECT * FROM t", &[]).unwrap().names.len(), 4);
+    sqlx::query("ALTER TABLE t ADD COLUMN extra INTEGER DEFAULT 5").execute(&mut c).await.unwrap();
+    // the cached shape is stale: fall back once, then the fresh statement is cached
+    let first = r.query("SELECT * FROM t", &[]);
+    let rows = first.or_else(|_| r.query("SELECT * FROM t", &[])).unwrap();
+    assert_eq!(rows.names.len(), 5);
+    assert!(matches!(rows.cells[4], Cell::Int(5)));
+}
+
+#[test]
+fn real_text_is_sqlites() {
+    assert_eq!(loco_orm_sqlite_ffi::direct::real_text(1.0), "1.0");
+    assert_eq!(loco_orm_sqlite_ffi::direct::real_text(0.1 + 0.2), "0.3");
+    assert_eq!(loco_orm_sqlite_ffi::direct::real_text(1.5e300), "1.5e+300");
+}
