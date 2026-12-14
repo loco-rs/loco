@@ -1,5 +1,7 @@
-use {{settings.module_name}}::app::App;
+{%- if not settings.db %}
 use loco_rs::testing::prelude::*;
+use {{settings.module_name}}::app::App;
+{%- endif %}
 use serial_test::serial;
 
 /// The server-side rendered root page.
@@ -12,7 +14,11 @@ use serial_test::serial;
 #[tokio::test]
 #[serial]
 async fn can_get_home_page() {
+{%- if settings.db %}
+    crate::support::request(|request, _ctx| async move {
+{%- else %}
     request::<App, _, _>(|request, _ctx| async move {
+{%- endif %}
         let res = request.get("/").await;
 
         assert_eq!(res.status_code(), 200);
@@ -32,7 +38,11 @@ async fn can_get_home_page() {
 #[tokio::test]
 #[serial]
 async fn unknown_page_renders_the_html_404() {
+{%- if settings.db %}
+    crate::support::request(|request, _ctx| async move {
+{%- else %}
     request::<App, _, _>(|request, _ctx| async move {
+{%- endif %}
         let res = request
             .get("/no/such/page")
             .add_header(axum::http::header::ACCEPT, "text/html")

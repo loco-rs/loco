@@ -52,7 +52,6 @@ Para ver más características de Loco, consulta nuestro [sitio de documentació
 <!-- <snip id="quick-installation-command" inject_from="yaml" template="sh"> -->
 ```sh
 cargo install loco
-cargo install sea-orm-cli # Solo si necesitas base de datos
 ```
 <!-- </snip> -->
 

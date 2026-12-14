@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Something went wrong</title>
+</head>
+<body>
+  <!-- Rendered by the `error_pages` middleware when a browser gets a 500.
+       Context: status, code, description (absent for server errors),
+       request_id. Kept free of `extends` and custom functions so it cannot
+       fail to render. -->
+  <h1>We're sorry, but something went wrong.</h1>
+  <p><small>{{ status }} {{ code }}{% if request_id %} &middot; request {{ request_id }}{% endif %}</small></p>
+</body>
+</html>

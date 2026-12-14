@@ -26,7 +26,7 @@ pub struct ExplainPayload<'a> {
 /// Names whose statements are never collected.
 pub const IGNORED_NAMES: [&str; 2] = ["SCHEMA", "EXPLAIN"];
 
-/// The statements collected since [`ExplainRegistry::start`], each with its binds.
+/// The statements collected since `ExplainRegistry::start`, each with its binds.
 #[derive(Debug, Default)]
 pub struct ExplainRegistry {
     state: Mutex<State>,

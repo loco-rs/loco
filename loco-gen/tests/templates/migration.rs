@@ -84,7 +84,7 @@ fn can_generate(
 
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .create()
         .unwrap();
 
@@ -100,9 +100,13 @@ fn can_generate(
     )
     .expect("Generation failed");
 
-    assert_snapshot!("generate_result", collect_messages(&gen_result));
+    with_settings!({
+        filters => vec![(r"\d{8}_\d{6}", "[TIME]")]
+    }, {
+        assert_snapshot!("generate_result", collect_messages(&gen_result));
+    });
 
-    let migration_path = tree_fs.root.join("migration").join("src");
+    let migration_path = tree_fs.root.join("src").join("migrations");
     let migration_file = guess_file_by_time(
         &migration_path,
         &format!("m{{TIME}}_{suffix_generate_file}"),
@@ -119,8 +123,8 @@ fn can_generate(
         filters => vec![(r"\d{8}_\d{6}", "[TIME]")]
     }, {
         assert_snapshot!(
-            "inject[migration_lib]",
-            fs::read_to_string(migration_path.join("lib.rs")).expect("Failed to read lib.rs")
+            "inject[migrations_mod]",
+            fs::read_to_string(migration_path.join("mod.rs")).expect("Failed to read mod.rs")
         );
     });
 }
@@ -193,7 +197,7 @@ fn fail_when_migration_lib_not_exists(#[case] component: Component) {
 
     assert_eq!(
         err.to_string(),
-        "cannot inject into `migration/src/lib.rs`: file does not exist"
+        "cannot inject into `src/migrations/mod.rs`: file does not exist"
     );
 }
 
@@ -208,7 +212,7 @@ fn fail_when_migration_lib_not_exists(#[case] component: Component) {
 fn an_uninferrable_migration_does_not_claim_to_be_runnable() {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .create()
         .unwrap();
 
@@ -259,7 +263,7 @@ fn an_inferrable_migration_is_never_a_todo(
 ) {
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .create()
         .unwrap();
 
@@ -279,12 +283,12 @@ fn an_inferrable_migration_is_never_a_todo(
     )
     .expect("Generation failed");
 
-    let migration_src = tree_fs.root.join("migration").join("src");
+    let migration_src = tree_fs.root.join("src").join("migrations");
     let generated = fs::read_dir(&migration_src)
-        .expect("migration/src should be readable")
+        .expect("src/migrations should be readable")
         .filter_map(|entry| {
             let path = entry.expect("a readable entry").path();
-            (path.file_name()? != "lib.rs").then(|| fs::read_to_string(&path).unwrap_or_default())
+            (path.file_name()? != "mod.rs").then(|| fs::read_to_string(&path).unwrap_or_default())
         })
         .collect::<String>();
 
@@ -295,5 +299,83 @@ fn an_inferrable_migration_is_never_a_todo(
     assert!(
         !generated.contains("todo!"),
         "`{name}` is an inferrable name but fell through to the empty template:\n{generated}"
+    );
+}
+
+/// A join table is a pair of keys with a unique index over both (Rails'
+/// `create_join_table`): no timestamps, even for an app that uses them.
+#[test]
+fn join_tables_are_unique_pairs_without_timestamps() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Migration {
+            name: "CreateJoinTablePostsAndTags".to_string(),
+            with_tz: true,
+            fields: vec![],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let file = guess_file_by_time(
+        &tree_fs.root.join("src/migrations"),
+        "m{TIME}_create_join_table_posts_and_tags.rs",
+        3,
+    )
+    .expect("migration file");
+    let src = fs::read_to_string(file).unwrap();
+    assert!(
+        src.contains(r#"t.index(["post_id", "tag_id"]).unique();"#),
+        "{src}"
+    );
+    assert!(!src.contains("timestamps"), "{src}");
+}
+
+/// Migrations generated back to back (inside one second) must get distinct,
+/// increasing versions: loco-orm refuses two migrations with the same one.
+#[test]
+fn migrations_generated_in_the_same_second_get_distinct_versions() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .create()
+        .unwrap();
+    let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    for name in ["CreateMovies", "CreateActors", "CreateStudios"] {
+        generate(
+            &rrgen,
+            Component::Migration {
+                name: name.to_string(),
+                with_tz: true,
+                fields: vec![("title".to_string(), "string".to_string())],
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree_fs.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+    }
+    let mut versions: Vec<String> = fs::read_dir(tree_fs.root.join("src/migrations"))
+        .unwrap()
+        .filter_map(|e| {
+            let n = e.unwrap().file_name().to_string_lossy().into_owned();
+            (n.starts_with('m') && n != "mod.rs").then(|| n[1..16].to_string())
+        })
+        .collect();
+    versions.sort();
+    let mut dedup = versions.clone();
+    dedup.dedup();
+    assert_eq!(versions.len(), 3);
+    assert_eq!(
+        versions, dedup,
+        "duplicate migration versions: {versions:?}"
     );
 }

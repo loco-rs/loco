@@ -127,6 +127,8 @@ impl Flag {
 ///   `NOT NULL`, `references?` is nullable -- the opposite bare-is-nullable
 ///   convention on purpose, matching the retired field-type parser this
 ///   replaced)
+///   Append `{to_table=users}` (`author:references{to_table=users}`) when the
+///   target table is not named like the relation; the key stays `author_id`.
 /// * `enum:a,b,c` (+ `!`/`^`)          => `ScalarType::Enum`
 /// * `decimal_len:P:S` (+ `!`/`^`)     => `ScalarType::DecimalLen`
 /// * `var_binary:N` (+ `!`/`^`)        => `ScalarType::VarBinary`
@@ -164,6 +166,36 @@ fn peel_flags(spec: &str) -> (&str, bool, bool) {
     }
 }
 
+/// Splits a trailing `{to_table=users}` (or `{to_table:users}`) option block
+/// off a `references` spec.
+///
+/// # Errors
+/// An unterminated block, an unknown option, or an empty table name.
+fn split_reference_options(spec: &str) -> Result<(&str, Option<String>)> {
+    let Some((head, opts)) = spec.split_once('{') else {
+        return Ok((spec, None));
+    };
+    let Some(opts) = opts.strip_suffix('}') else {
+        return Err(Error::Message(format!(
+            "unterminated option block in `{spec}` (expected `references{{to_table=users}}`)"
+        )));
+    };
+    let Some(table) = opts
+        .strip_prefix("to_table=")
+        .or_else(|| opts.strip_prefix("to_table:"))
+    else {
+        return Err(Error::Message(format!(
+            "unknown reference option `{opts}`; the only one is `to_table=<table>`"
+        )));
+    };
+    if table.is_empty() {
+        return Err(Error::Message(
+            "`to_table` needs a table name, e.g. `author:references{to_table=users}`".to_string(),
+        ));
+    }
+    Ok((head, Some(table.to_string())))
+}
+
 /// Parses one `name:spec` pair from a generator invocation into a [`Column`].
 ///
 /// # Errors
@@ -178,6 +210,16 @@ fn peel_flags(spec: &str) -> (&str, bool, bool) {
 // scatter the grammar across helpers without making any single branch clearer.
 #[allow(clippy::too_many_lines)]
 pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
+    // `author:references{to_table=users}` names the table (and so the model)
+    // the key points at, when it is not called like the relation -- Rails'
+    // `foreign_key: {to_table: :users}`. Peel the options off first so the
+    // rest of the grammar sees a plain `references[?][:fk]`.
+    let (spec, to_table) = split_reference_options(spec)?;
+    if to_table.is_some() && !spec.starts_with("references") {
+        return Err(Error::Message(format!(
+            "`{{to_table=..}}` only applies to `references` columns, got `{name}:{spec}`"
+        )));
+    }
     if spec == "references"
         || spec == "references?"
         || spec.starts_with("references:")
@@ -194,7 +236,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         return Ok(Column {
             name: name.to_string(),
             kind: ColumnKind::Reference {
-                target: name.to_string(),
+                target: to_table.unwrap_or_else(|| name.to_string()),
                 fk_field,
             },
             nullable,
@@ -327,12 +369,18 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         }
     }
 
-    Ok(Column {
+    let mut column = Column {
         name: name.to_string(),
         kind,
         nullable,
         unique,
-    })
+    };
+    // A counter (`comments_count:int`) starts at zero and is never NULL: the
+    // model layer increments it in place, which NULL would break.
+    if column.is_counter() {
+        column.nullable = false;
+    }
+    Ok(column)
 }
 
 /// Maps a bare scalar DSL base name to its `ScalarType`.
@@ -536,6 +584,181 @@ impl Column {
             ColumnKind::Array(_) => FormKind::Textarea,
             ColumnKind::Scalar(scalar) => scalar_form_input(scalar),
         }
+    }
+}
+
+impl Column {
+    /// The loco-orm migration builder call for this column as `(method, args)`:
+    /// `("string", "")`, `("decimal", "10, 2")`, `("enum_text", "[\"a\", \"b\"]")`.
+    ///
+    /// A `create_table` closure writes `t.<method>("<name>", <args>)`; an
+    /// `add_column` closure writes `c.<method>(<args>)`.
+    #[must_use]
+    pub fn orm_call(&self) -> (String, String) {
+        let call = |m: &str, a: &str| (m.to_string(), a.to_string());
+        match &self.kind {
+            ColumnKind::Reference { .. } => call("big_integer", ""),
+            ColumnKind::Array(inner) => call(
+                "array",
+                &format!("|e| {{ e.{}(); }}", orm_scalar_method(inner)),
+            ),
+            ColumnKind::Scalar(scalar) => match scalar {
+                ScalarType::DecimalLen { precision, scale } => {
+                    call("decimal", &format!("{precision}, {scale}"))
+                }
+                ScalarType::Money => call("decimal", "19, 4"),
+                ScalarType::Enum { values } => {
+                    let list = values
+                        .iter()
+                        .map(|v| format!("\"{}\"", heck::ToSnakeCase::to_snake_case(v.as_str())))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    call("enum_text", &format!("[{list}]"))
+                }
+                ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => call("binary", ""),
+                other => call(orm_scalar_method(other), ""),
+            },
+        }
+    }
+
+    /// The modifiers chained after the type call: `.null()` and/or `.unique()`.
+    #[must_use]
+    pub fn orm_modifiers(&self) -> String {
+        let mut out = String::new();
+        if self.nullable {
+            out.push_str(".null()");
+        }
+        if self.is_counter() {
+            out.push_str(".default(0)");
+        }
+        if self.unique {
+            out.push_str(".unique()");
+        }
+        out
+    }
+
+    /// An integer column named `*_count`: a counter (`counter_cache` target),
+    /// which defaults to 0 and is `NOT NULL`.
+    #[must_use]
+    pub fn is_counter(&self) -> bool {
+        self.name.ends_with("_count")
+            && matches!(
+                &self.kind,
+                ColumnKind::Scalar(
+                    ScalarType::SmallInt
+                        | ScalarType::Int
+                        | ScalarType::BigInt
+                        | ScalarType::SmallUnsigned
+                        | ScalarType::Unsigned
+                        | ScalarType::BigUnsigned
+                )
+            )
+    }
+
+    /// The field type in a `#[model]` struct: `String`, `Option<i64>`, `Vec<String>`.
+    #[must_use]
+    pub fn orm_rust_type(&self) -> String {
+        let base = match &self.kind {
+            ColumnKind::Reference { .. } => "i64".to_string(),
+            ColumnKind::Array(inner) => format!("Vec<{}>", orm_scalar_rust(inner, &self.name)),
+            ColumnKind::Scalar(scalar) => orm_scalar_rust(scalar, &self.name),
+        };
+        if self.nullable {
+            format!("Option<{base}>")
+        } else {
+            base
+        }
+    }
+
+    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `unique`.
+    #[must_use]
+    pub fn orm_validate(&self) -> Option<String> {
+        let mut rules = Vec::new();
+        let is_text = matches!(
+            &self.kind,
+            ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
+        );
+        if is_text && !self.nullable {
+            rules.push("presence");
+        }
+        if self.unique {
+            rules.push("unique");
+        }
+        if rules.is_empty() {
+            None
+        } else {
+            Some(format!("#[validate({})]", rules.join(", ")))
+        }
+    }
+
+    /// For an `enum:a,b,c` column: the Rust enum name and its variants.
+    #[must_use]
+    pub fn orm_enum(&self) -> Option<(String, Vec<String>)> {
+        match &self.kind {
+            ColumnKind::Scalar(ScalarType::Enum { values }) => Some((
+                self.name.to_singular().to_upper_camel_case(),
+                values
+                    .iter()
+                    .map(|v| heck::ToUpperCamelCase::to_upper_camel_case(v.as_str()))
+                    .collect(),
+            )),
+            _ => None,
+        }
+    }
+}
+
+/// The `ColumnBuilder` method for a plain scalar (`t.<method>("name")`).
+const fn orm_scalar_method(scalar: &ScalarType) -> &'static str {
+    match scalar {
+        ScalarType::String => "string",
+        ScalarType::Uuid => "uuid",
+        ScalarType::SmallInt | ScalarType::SmallUnsigned => "small_integer",
+        ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
+            "big_integer"
+        }
+        ScalarType::Float => "float",
+        ScalarType::Double => "double",
+        ScalarType::Decimal => "decimal_unbounded",
+        ScalarType::Bool => "boolean",
+        ScalarType::Date => "date",
+        ScalarType::Time => "time",
+        ScalarType::DateTime => "datetime",
+        ScalarType::DateTimeTz => "timestamp",
+        ScalarType::Json | ScalarType::Jsonb => "json",
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => "binary",
+        // `text` is the safe fallback for the parametrized kinds, which `orm_call`
+        // handles before it gets here.
+        ScalarType::Text
+        | ScalarType::DecimalLen { .. }
+        | ScalarType::Money
+        | ScalarType::Enum { .. } => "text",
+    }
+}
+
+/// The Rust field type of a scalar column.
+fn orm_scalar_rust(scalar: &ScalarType, column_name: &str) -> String {
+    match scalar {
+        ScalarType::String | ScalarType::Text => "String".to_string(),
+        ScalarType::Uuid => "Uuid".to_string(),
+        ScalarType::SmallInt | ScalarType::SmallUnsigned => "i16".to_string(),
+        ScalarType::Int | ScalarType::BigInt | ScalarType::Unsigned | ScalarType::BigUnsigned => {
+            "i64".to_string()
+        }
+        ScalarType::Float => "f32".to_string(),
+        ScalarType::Double => "f64".to_string(),
+        ScalarType::Decimal | ScalarType::DecimalLen { .. } | ScalarType::Money => {
+            "Decimal".to_string()
+        }
+        ScalarType::Bool => "bool".to_string(),
+        ScalarType::Date => "Date".to_string(),
+        ScalarType::Time => "Time".to_string(),
+        ScalarType::DateTime => "chrono::NaiveDateTime".to_string(),
+        ScalarType::DateTimeTz => "Timestamp".to_string(),
+        ScalarType::Json | ScalarType::Jsonb => "orm::Json<serde_json::Value>".to_string(),
+        ScalarType::Blob | ScalarType::VarBinary { .. } | ScalarType::BinaryLen { .. } => {
+            "Vec<u8>".to_string()
+        }
+        ScalarType::Enum { .. } => column_name.to_singular().to_upper_camel_case(),
     }
 }
 

@@ -181,7 +181,7 @@ impl State {
     }
 }
 
-/// An executor with a query cache over it. See the [module](self) for the rules.
+/// An executor with a query cache over it. See the module docs for the rules.
 ///
 /// ```no_run
 /// # use loco_orm::prelude::*;

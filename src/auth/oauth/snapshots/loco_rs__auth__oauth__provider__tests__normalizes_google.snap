@@ -1,6 +1,6 @@
 ---
 source: src/auth/oauth/provider.rs
-expression: "normalize(&p, profile, None, tokens(), now()).unwrap()"
+expression: "sorted_raw(normalize(&p, profile, None, tokens(), now()).unwrap())"
 ---
 Identity {
     provider: "google",

@@ -173,8 +173,9 @@ async fn a_listing_never_leaks_another_users_links() {
                 "name": "other", "email": OTHER, "password": "1234"
             }))
             .await;
-        let other_user = shortly::models::users::Model::find_by_email(&ctx.db, OTHER)
+        let other_user = shortly::models::users::User::find_by_email(OTHER, &ctx.db)
             .await
+            .expect("user lookup")
             .expect("second user registered");
         request
             .post("/api/auth/verify")

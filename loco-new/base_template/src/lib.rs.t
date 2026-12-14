@@ -9,6 +9,7 @@ pub mod dtos;
 pub mod mailers;
 {%- endif %}
 {%- if settings.db %}
+pub mod migrations;
 pub mod models;
 {%- endif %}
 pub mod settings;

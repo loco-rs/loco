@@ -92,7 +92,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext> {
 }
 
 async fn quote(
-    Db(db): Db,                                     // = State<DatabaseConnection>
+    State(ctx): State<AppContext>,
     Service(pricing): Service<Arc<Pricing>>,
 ) -> Result<Response> { /* ... */ }
 ```
@@ -188,7 +188,7 @@ Set them, give `get_env` a `default=`, or add them to .env (non-production only)
 | Where | How |
 |---|---|
 | handler | `Settings(s): Settings<AppSettings>`; framework config via `State(ctx)` → `ctx.config` |
-| model method | take `&AppContext` rather than `&DatabaseConnection` when you need config |
+| model method | take `&AppContext` rather than `&Db` when you need config |
 | worker | `self.ctx.settings::<AppSettings>()?` / `self.ctx.config` |
 | task | the `AppContext` argument to `run` |
 | mailer | the `&ctx` it is called with |
@@ -216,12 +216,12 @@ actually running — including `config/test.yaml`.
 ```yaml
 errors:
   # unprocessable_entity: 422 with { error, description, errors: { field: [messages] } }
-  # legacy (the default when the block is absent): 400 with the 1.x body
+  # unprocessable_entity is the default; bad_request (alias legacy): 400 with the 1.x body
   validation_response: unprocessable_entity
 ```
 
 This picks the status and body of every failed validation: `Valid` /
-`ValidWith` rejections and `ModelError::Validation` alike. `loco new` writes
+`ValidWith` rejections and a model's failed `#[validate(..)]` rules alike. `loco new` writes
 `unprocessable_entity` into all three environments; an app upgraded from 1.x
 has no block and keeps its `400` until it adds one. Set it the same in
 `test.yaml` as in production, or request tests assert a status production

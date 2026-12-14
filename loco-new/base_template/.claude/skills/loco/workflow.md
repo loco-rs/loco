@@ -127,12 +127,15 @@ Every model gets an `id` primary key automatically. Do not declare one.
 
 ```sh
 cargo loco db migrate      # apply it
-cargo loco db entities     # regenerate src/models/_entities/ from the new schema
 ```
 
-Both, in that order, every time. `_entities/` is derived from the live database
-schema — until you migrate and regenerate, your model does not have the fields
-you just declared, and the compile errors will not say so.
+Nothing is regenerated from the database: the `#[model]` struct in
+`src/models/<name>.rs` *is* the model. `generate model` writes the struct and
+the migration together. `generate migration` writes only the migration (the
+name picks the template: `AddXToPosts`, `RemoveXFromPosts`, `CreateJoin..`), so
+add the matching field to the struct yourself — a migration that adds a column
+the struct does not declare is invisible to Rust, and a field with no column
+fails at the first query.
 
 ---
 
@@ -143,7 +146,7 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 
 | After | The file to edit | What goes in it |
 |---|---|---|
-| `generate model posts` | `src/models/posts.rs` | finders on `impl Model`, state transitions on `impl ActiveModel`, `Validatable`, `before_save` |
+| `generate model posts` | `src/models/posts.rs` | finders, creation and state transitions on `impl Post`; `#[validate(..)]` on fields; `Callbacks` if needed |
 | `generate controller` | `src/controllers/<name>.rs` | handler bodies; add routes to the existing `routes()` |
 | `generate worker` | `src/workers/<name>.rs` | fill `WorkerArgs`, write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
@@ -194,6 +197,6 @@ to be clean under it, and a warning there is frequently a real defect (an
 unawaited future, an ignored `Result`).
 
 Then check your own output against the ranked smell list at the end of
-`doctrine.md`. The top three account for most of what goes wrong: an entity
+`doctrine.md`. The top three account for most of what goes wrong: a model
 serialized straight to a response, `tokio::spawn` instead of a worker, and a new
 dependency for something in the P1 table.

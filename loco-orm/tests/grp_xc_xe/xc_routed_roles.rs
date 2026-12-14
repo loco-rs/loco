@@ -38,7 +38,7 @@ async fn run(url: &str, ddl: &[&str]) {
         .transaction(async |tx| {
             let n = Thing::query().count(tx).await?;
             Thing::new().name("x").create(tx).await?;
-            Ok(i64::try_from(n).unwrap())
+            Ok(n)
         })
         .await;
     assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");

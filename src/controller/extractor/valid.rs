@@ -16,8 +16,8 @@
 //! // Only for rules that need the database.
 //! impl ValidateWith for CreatePost {
 //!     async fn validate_with(&self, r: &mut Rules<'_>) -> Result<()> {
-//!         r.unique("slug", posts::Column::Slug, self.slug.as_str()).await?;
-//!         r.exists("category_id", categories::Column::Id, self.category_id).await?;
+//!         r.unique("slug", Post::slug.eq(self.slug.clone())).await?;
+//!         r.exists("category_id", Category::id.eq(self.category_id)).await?;
 //!         Ok(())
 //!     }
 //! }
@@ -241,9 +241,8 @@ impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
 ///
 /// Returned as is, it answers with the app's validation response: `422` with
 /// `{"error": "unprocessable_entity", "description": "Validation failed",
-/// "errors": {"title": ["can't be blank"]}}` when
-/// `errors.validation_response` is `unprocessable_entity`, and the 1.x `400`
-/// body otherwise. To handle it yourself, take
+/// "errors": {"title": ["can't be blank"]}}` by default, and the 1.x `400`
+/// body when `errors.validation_response` is `bad_request`. To handle it yourself, take
 /// `Result<Valid<Form<T>>, Invalid>` in the handler.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -413,8 +412,8 @@ where
 /// ```rust,ignore
 /// impl ValidateWith for CreatePost {
 ///     async fn validate_with(&self, r: &mut Rules<'_>) -> Result<()> {
-///         r.unique("slug", posts::Column::Slug, self.slug.as_str()).await?;
-///         r.exists("category_id", categories::Column::Id, self.category_id).await?;
+///         r.unique("slug", Post::slug.eq(self.slug.clone())).await?;
+///         r.exists("category_id", Category::id.eq(self.category_id)).await?;
 ///         Ok(())
 ///     }
 /// }
@@ -447,13 +446,13 @@ pub trait ValidateWith: Send + Sync {
 ///
 /// ```rust,ignore
 /// let mut rules = Rules::new(&ctx.db);
-/// rules.unique_except("slug", posts::Column::Slug, params.slug.as_str(), posts::Column::Id, id).await?;
+/// rules.unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(id)).await?;
 /// rules.finish()?;
 /// ```
 #[cfg(feature = "with-db")]
 #[derive(Debug)]
 pub struct Rules<'a> {
-    db: &'a sea_orm::DatabaseConnection,
+    db: &'a loco_orm::Db,
     errors: ModelValidationErrors,
 }
 
@@ -461,7 +460,7 @@ pub struct Rules<'a> {
 impl<'a> Rules<'a> {
     /// An empty set of failures, checking against `db`.
     #[must_use]
-    pub const fn new(db: &'a sea_orm::DatabaseConnection) -> Self {
+    pub const fn new(db: &'a loco_orm::Db) -> Self {
         Self {
             db,
             errors: ModelValidationErrors {
@@ -473,93 +472,66 @@ impl<'a> Rules<'a> {
     /// The connection, for a check the built-in rules do not cover. Record
     /// its failure with [`add`](Self::add).
     #[must_use]
-    pub const fn db(&self) -> &'a sea_orm::DatabaseConnection {
+    pub const fn db(&self) -> &'a loco_orm::Db {
         self.db
     }
 
-    /// Fails `field` with "has already been taken" when a row already has
-    /// `value` in `column` (Rails: `validates :slug, uniqueness: true`).
+    /// Fails `field` with "has already been taken" when a row of `M` matches
+    /// `condition` (Rails: `validates :slug, uniqueness: true`), as in
+    /// `r.unique("slug", Post::slug.eq(self.slug.clone()))`.
     ///
-    /// A `NULL` value (an `Option` that is `None`) is skipped: unique indexes
-    /// do not count `NULL`s as equal either, and an optional field left empty
-    /// has nothing to collide with.
+    /// The check ignores default scopes, as Rails' does. For an optional field,
+    /// call it only when the value is present: unique indexes do not count
+    /// `NULL`s as equal either.
     ///
     /// This check is a courtesy to the user, not the guarantee: two requests
     /// can both pass it. Keep the unique index; the request that loses that
-    /// race gets `ModelError::EntityAlreadyExists` (`409`) from the insert.
+    /// race gets a `409` from the insert.
     ///
     /// # Errors
     ///
     /// When the query fails.
-    pub async fn unique<C>(
+    pub async fn unique<M: loco_orm::Model>(
         &mut self,
         field: &str,
-        column: C,
-        value: impl Into<sea_orm::sea_query::Value> + Send,
-    ) -> crate::Result<()>
-    where
-        C: sea_orm::ColumnTrait + Send,
-    {
-        let value = value.into();
-        if is_null(&value) {
-            return Ok(());
-        }
-        let condition = sea_orm::Condition::all().add(column.eq(value));
-        if self.any::<C>(condition).await? {
+        condition: loco_orm::Cond<M>,
+    ) -> crate::Result<()> {
+        if self.any(condition).await? {
             self.add(field, taken());
         }
         Ok(())
     }
 
-    /// [`unique`](Self::unique) for an update: the row whose `pk_column` is
-    /// `pk` is not counted, so a record does not collide with itself. A `NULL`
-    /// value is skipped, as in `unique`.
+    /// [`unique`](Self::unique) for an update: the row matching `this` (usually
+    /// `Post::id.eq(id)`) is not counted, so a record does not collide with
+    /// itself.
     ///
     /// # Errors
     ///
     /// When the query fails.
-    pub async fn unique_except<C>(
+    pub async fn unique_except<M: loco_orm::Model>(
         &mut self,
         field: &str,
-        column: C,
-        value: impl Into<sea_orm::sea_query::Value> + Send,
-        pk_column: C,
-        pk: impl Into<sea_orm::sea_query::Value> + Send,
-    ) -> crate::Result<()>
-    where
-        C: sea_orm::ColumnTrait + Send,
-    {
-        let value = value.into();
-        if is_null(&value) {
-            return Ok(());
-        }
-        let condition = sea_orm::Condition::all()
-            .add(column.eq(value))
-            .add(pk_column.ne(pk));
-        if self.any::<C>(condition).await? {
-            self.add(field, taken());
-        }
-        Ok(())
+        condition: loco_orm::Cond<M>,
+        this: loco_orm::Cond<M>,
+    ) -> crate::Result<()> {
+        self.unique(field, loco_orm::Cond::all_of([condition, !this]))
+            .await
     }
 
-    /// Fails `field` with "does not exist" when no row has `value` in
-    /// `column`: the check for a foreign key, as in
-    /// `r.exists("category_id", categories::Column::Id, self.category_id)`.
+    /// Fails `field` with "does not exist" when no row of `M` matches
+    /// `condition`: the check for a foreign key, as in
+    /// `r.exists("category_id", Category::id.eq(self.category_id))`.
     ///
     /// # Errors
     ///
     /// When the query fails.
-    pub async fn exists<C>(
+    pub async fn exists<M: loco_orm::Model>(
         &mut self,
         field: &str,
-        column: C,
-        value: impl Into<sea_orm::sea_query::Value> + Send,
-    ) -> crate::Result<()>
-    where
-        C: sea_orm::ColumnTrait + Send,
-    {
-        let condition = sea_orm::Condition::all().add(column.eq(value));
-        if !self.any::<C>(condition).await? {
+        condition: loco_orm::Cond<M>,
+    ) -> crate::Result<()> {
+        if !self.any(condition).await? {
             self.add(
                 field,
                 crate::validation::ValidationError {
@@ -601,31 +573,10 @@ impl<'a> Rules<'a> {
         }
     }
 
-    /// Whether any row of the table `C` belongs to matches `condition`:
-    /// `SELECT 1 FROM <table> WHERE <condition> LIMIT 1`.
-    async fn any<C>(&self, condition: sea_orm::Condition) -> Result<bool, sea_orm::DbErr>
-    where
-        C: sea_orm::ColumnTrait,
-    {
-        use sea_orm::{
-            sea_query::{Expr, Query},
-            ConnectionTrait, EntityName,
-        };
-
-        let mut select = Query::select();
-        select
-            .expr(Expr::val(1))
-            .from(C::EntityName::default().table_ref())
-            .cond_where(condition)
-            .limit(1);
-        Ok(self.db.query_one(&select).await?.is_some())
+    /// Whether any row of `M` matches `condition`, default scopes aside.
+    async fn any<M: loco_orm::Model>(&self, condition: loco_orm::Cond<M>) -> crate::Result<bool> {
+        Ok(M::unscoped().filter(condition).exists(self.db).await?)
     }
-}
-
-/// Whether `value` is a SQL `NULL` of any type.
-#[cfg(feature = "with-db")]
-fn is_null(value: &sea_orm::sea_query::Value) -> bool {
-    *value == value.as_null()
 }
 
 #[cfg(feature = "with-db")]
@@ -909,24 +860,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn field_failure_outside_a_request_answers_with_the_legacy_body() {
+    async fn field_failure_outside_a_request_answers_with_the_default_422() {
         let req = json_request(r#"{"username":"al","email":"alice@example.com"}"#);
         let invalid = Valid::<axum::Json<Signup>>::from_request(req, &())
             .await
             .unwrap_err();
         let response = invalid.into_response();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
             .await
             .unwrap();
         let body: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(
             body,
-            json!({"errors": {"username": [{
-                "code": "length",
-                "message": "is too short",
-                "params": {"min": 3, "value": "al"}
-            }]}})
+            json!({
+                "error": "unprocessable_entity",
+                "description": "Validation failed",
+                "errors": {"username": ["is too short"]},
+            })
         );
     }
 }

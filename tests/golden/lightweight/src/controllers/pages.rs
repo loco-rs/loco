@@ -21,7 +21,7 @@ pub async fn about(State(_ctx): State<AppContext>) -> Result<Response> {
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/pages/")
-        .add("/", get(index))
-        .add("home", get(home))
-        .add("about", get(about))
+        .get("/", index)
+        .get("home", home)
+        .get("about", about)
 }

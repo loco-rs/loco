@@ -1,3 +1,2 @@
-mod users;
-
 mod posts;
+mod users;

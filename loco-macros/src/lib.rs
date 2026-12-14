@@ -21,7 +21,7 @@ use syn::{
 ///     Shipped(i32),
 ///     #[error(transparent)]
 ///     #[http(status = 500)]
-///     Db(#[from] sea_orm::DbErr),
+///     Db(#[from] loco_rs::orm::Error),
 /// }
 /// ```
 ///

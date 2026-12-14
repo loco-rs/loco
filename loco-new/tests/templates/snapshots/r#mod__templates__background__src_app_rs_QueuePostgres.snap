@@ -1,6 +1,5 @@
 ---
 source: tests/templates/background.rs
-assertion_line: 143
 expression: "std::fs::read_to_string(generator.path(\"src/app.rs\")).expect(\"could not open file\")"
 ---
 use async_trait::async_trait;
@@ -16,7 +15,6 @@ use loco_rs::{
     task::Tasks,
     Result,
 };
-
 #[allow(unused_imports)]
 use crate::{
     controllers ,tasks

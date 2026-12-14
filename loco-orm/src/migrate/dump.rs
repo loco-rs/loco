@@ -1386,7 +1386,13 @@ async fn dump_on<E: Executor>(exec: &E, options: &DumpOptions) -> Result<SchemaD
             .into_iter()
             .filter(|t| !options.ignored(&t.name))
             .collect(),
-        views: schema.view_definitions().await?,
+        // Views are data sources too: `only` / `ignore` filter them like tables (Rails `ignore_tables`).
+        views: schema
+            .view_definitions()
+            .await?
+            .into_iter()
+            .filter(|v| !options.ignored(&v.name))
+            .collect(),
     };
     // Names are dumped without the prefix and suffix; tables sort by their dumped name.
     for table in &mut dump.tables {

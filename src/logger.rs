@@ -71,7 +71,7 @@ impl std::fmt::Display for LogLevel {
 // Function to initialize the logger based on the provided configuration
 const MODULE_WHITELIST: &[&str] = &[
     "loco_rs",
-    "sea_orm_migration",
+    "loco_orm",
     "tower_http",
     "sqlx::query",
     "playground",
@@ -263,15 +263,18 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "with-db")]
+    use std::env;
     use std::{
-        env,
         io::Write,
         sync::{Arc, Mutex},
     };
 
+    #[cfg(feature = "with-db")]
     use serial_test::serial;
 
     use super::*;
+    #[cfg(feature = "with-db")]
     use crate::tests_cfg::db::AppHook;
 
     // A `MakeWriter` that captures everything written to it in an in-memory
@@ -366,6 +369,7 @@ mod tests {
         assert!(output.contains("hello world"), "output: {output}");
     }
 
+    #[cfg(feature = "with-db")]
     fn restore_rust_log(original: std::result::Result<String, env::VarError>) {
         match original {
             Ok(v) => {
@@ -381,6 +385,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "with-db")]
     #[test]
     #[serial(rust_log_env)]
     fn test_init_env_filter_default_whitelist_uses_configured_level() {
@@ -406,6 +411,7 @@ mod tests {
         restore_rust_log(original);
     }
 
+    #[cfg(feature = "with-db")]
     #[test]
     #[serial(rust_log_env)]
     fn test_init_env_filter_override_filter_replaces_whitelist_when_no_rust_log() {
@@ -425,6 +431,7 @@ mod tests {
         restore_rust_log(original);
     }
 
+    #[cfg(feature = "with-db")]
     #[test]
     #[serial(rust_log_env)]
     fn test_init_env_filter_rust_log_takes_precedence_over_override_and_whitelist() {

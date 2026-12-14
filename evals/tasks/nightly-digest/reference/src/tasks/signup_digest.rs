@@ -1,4 +1,4 @@
-use chrono::{offset::Local, Duration};
+use chrono::Duration;
 use loco_rs::prelude::*;
 
 use crate::models::users;
@@ -30,8 +30,8 @@ impl Task for SignupDigest {
             .and_then(|raw| raw.parse().ok())
             .unwrap_or(24);
 
-        let since = Local::now() - Duration::hours(hours);
-        let count = users::Model::count_registered_since(&ctx.db, since.into()).await?;
+        let since = ctx.clock.now() - Duration::hours(hours);
+        let count = users::User::count_registered_since(&ctx.db, since).await?;
 
         tracing::info!(hours, count, "signup digest");
         Ok(())

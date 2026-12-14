@@ -1,4 +1,4 @@
-use sea_orm::prelude::DateTimeWithTimeZone;
+use loco_rs::prelude::Timestamp;
 use ts_rs::TS;
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
@@ -8,15 +8,15 @@ pub struct PostDto {
     pub title: String,
     pub content: Option<String>,
     #[ts(type = "string")]
-    pub created_at: DateTimeWithTimeZone,
+    pub created_at: Timestamp,
     #[ts(type = "string")]
-    pub updated_at: DateTimeWithTimeZone,
+    pub updated_at: Timestamp,
 }
 
-impl From<crate::models::_entities::posts::Model> for PostDto {
-    fn from(m: crate::models::_entities::posts::Model) -> Self {
+impl From<crate::models::posts::Post> for PostDto {
+    fn from(m: crate::models::posts::Post) -> Self {
         Self {
-            id: m.id,
+            id: m.id.into_inner(),
             title: m.title,
             content: m.content,
             created_at: m.created_at,
@@ -25,6 +25,9 @@ impl From<crate::models::_entities::posts::Model> for PostDto {
     }
 }
 
+// What the model's own rules (`#[validate(..)]` on its fields) cannot say is
+// not here either: presence and uniqueness are checked by the model when the
+// row is written, and a failure comes back as a 422 with the field's messages.
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 pub struct CreatePost {
     pub title: String,

@@ -47,7 +47,7 @@ pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
 ///
 /// # Errors
 /// When a migration fails.
-#[cfg(loco_orm_db)]
+#[cfg(feature = "with-db")]
 pub async fn migrate<H: Hooks>(ctx: &AppContext) -> Result<()> {
     db::migrate::<H>(&ctx.db).await
 }
@@ -135,13 +135,13 @@ impl TestSupport for PostgresTest {
 
     fn init_db<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
-            #[cfg(loco_orm_db)]
+            #[cfg(feature = "with-db")]
             {
                 loco_orm::Db::create_database(&self.connection_string, None)
                     .await
                     .expect("create DB schema");
             }
-            #[cfg(not(loco_orm_db))]
+            #[cfg(not(feature = "with-db"))]
             {
                 let pool = Pool::<Postgres>::connect(&self.root_connection_string)
                     .await
@@ -176,7 +176,9 @@ impl TestSupport for PostgresTest {
                 let pool = Pool::<Postgres>::connect(&connection_string)
                     .await
                     .expect("db connection should success");
-                let query = format!("drop database if exists {table_name};");
+                // `WITH (FORCE)`: the booted app's pool may still hold
+                // connections while the wrapper is dropped.
+                let query = format!("drop database if exists \"{table_name}\" with (force);");
                 sqlx::query(AssertSqlSafe(query))
                     .execute(&pool)
                     .await
@@ -200,7 +202,7 @@ impl SqliteTest {
     /// # Errors
     /// Returns an error if could not prepare the connection string
     pub fn new(conn_str: &str) -> Result<Self> {
-        let db_name = db::extract_db_name(conn_str)?;
+        db::extract_db_name(conn_str)?;
 
         let tree = TreeBuilder::default()
             .add_empty_file("test.sqlite")
@@ -211,10 +213,13 @@ impl SqliteTest {
                 ))
             })?;
 
+        // Swap the whole path (not just the file name, which may also appear in
+        // a directory of an absolute path) and keep the query (`?mode=rwc`).
+        let query = conn_str.find('?').map_or("", |at| &conn_str[at..]);
         Ok(Self {
-            connection_string: conn_str.replace(
-                db_name,
-                &tree.root.join("test.sqlite").display().to_string(),
+            connection_string: format!(
+                "sqlite://{}{query}",
+                tree.root.join("test.sqlite").display()
             ),
             db_folder: tree.root.clone(),
             _tree: tree,

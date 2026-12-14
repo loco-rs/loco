@@ -41,7 +41,7 @@ pub enum CacheError {
 
     #[cfg(feature = "with-db")]
     #[error(transparent)]
-    Database(#[from] sea_orm::DbErr),
+    Database(#[from] loco_orm::Error),
 
     #[cfg(feature = "cache_redis")]
     #[error(transparent)]
@@ -111,7 +111,7 @@ pub async fn create_cache_provider(config: &config::Config) -> crate::Result<Arc
 #[cfg(feature = "with-db")]
 pub async fn create_cache_provider_with_db(
     config: &config::Config,
-    db: &sea_orm::DatabaseConnection,
+    db: &loco_orm::Db,
 ) -> crate::Result<Arc<Cache>> {
     match &config.cache {
         config::CacheConfig::Database(cfg) => Ok(Arc::new(drivers::db::new(cfg, db))),
@@ -129,7 +129,7 @@ pub async fn create_cache_provider_with_db(
 /// This function will return an error if fails to build
 pub(crate) async fn create_cache_provider_with_clock(
     config: &config::Config,
-    #[cfg(feature = "with-db")] db: &sea_orm::DatabaseConnection,
+    #[cfg(feature = "with-db")] db: &loco_orm::Db,
     clock: &crate::clock::Clock,
 ) -> crate::Result<Arc<Cache>> {
     #[cfg(feature = "with-db")]
@@ -978,6 +978,7 @@ fn negate(key: &str, delta: i64) -> CacheResult<i64> {
 mod tests {
 
     use crate::tests_cfg;
+    #[cfg(feature = "cache_inmem")]
     use serde::{Deserialize, Serialize};
 
     #[test]
@@ -1001,6 +1002,7 @@ mod tests {
         assert!(super::needs_real_cache(&tests_cfg::config::test_config()).is_empty());
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_get_or_insert() {
         let app_ctx = tests_cfg::app::get_app_context().await;
@@ -1021,12 +1023,14 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[derive(Debug, Serialize, Deserialize, PartialEq)]
     struct TestUser {
         name: String,
         age: u32,
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_serialize_deserialize() {
         let app_ctx = tests_cfg::app::get_app_context().await;
@@ -1047,6 +1051,7 @@ mod tests {
         assert_eq!(retrieved.unwrap(), user);
     }
 
+    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_get_or_insert_generic() {
         let app_ctx = tests_cfg::app::get_app_context().await;

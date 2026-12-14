@@ -61,6 +61,18 @@ mailer:
     # Override the SMTP hello name (default is the machine's hostname)
     # hello_name:
 
+# Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
+cache:
+  kind: InMem
+  # Maximum number of entries (least recently used are evicted). Default 33554432.
+  # max_capacity: 10000
+
+# Error responses. A failed validation answers `422` with
+# `{ error, description, errors: { field: [messages] } }`. Remove this block
+# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+errors:
+  validation_response: unprocessable_entity
+
 # Initializers Configuration
 # initializers:
 #  oauth2:
@@ -95,7 +107,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: 2KEBa0Fc4MvCZehGsuh1
+    secret: GlQGSD4GSLMNTNttdb9C
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.
@@ -108,3 +120,9 @@ auth:
     # `from:` is one of Bearer, Cookie, Query. Cookie and Query also take a
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
+
+# The app's own settings, read as `AppSettings` (src/settings.rs): validated at
+# boot in `Hooks::after_context`, then `Settings(s): Settings<AppSettings>` in a
+# handler or `ctx.settings::<AppSettings>()?` anywhere else.
+settings:
+  support_email: <%= get_env(name="SUPPORT_EMAIL", default="support@example.com") %>

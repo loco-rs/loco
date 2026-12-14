@@ -1,7 +1,7 @@
 # orm_saas
 
 The Loco SaaS starter (`loco new`: users, JWT auth, mailer, background worker, tasks) on
-**loco-orm** instead of Sea-ORM, through loco-rs's `orm` feature. It exists to find API
+**loco-orm**, through loco-rs's `orm` feature. It exists to find API
 friction: see `research/orm-eval/coord/w6-friction.md` (rows `B*`).
 
 ```sh

@@ -14,13 +14,13 @@ Goal: scaffold application code (models, migrations, controllers, workers, maile
 ## 2. Run a generator
 
 ```sh
-# an empty model (entity + migration + test)
+# an empty model (model file + migration + test)
 cargo loco generate model posts
 
 # a model with typed fields
 cargo loco generate model posts title:string! content:text
 
-# a full CRUD resource: entity + migration + controller + routes + tests
+# a full CRUD resource: model + migration + DTOs + controller + routes + tests
 cargo loco generate scaffold posts title:string! user:references
 
 # controller only, no model/migration (an `index` action is always generated,
@@ -36,15 +36,15 @@ cargo loco generate data countries
 cargo loco generate deployment docker
 ```
 
-Every generator writes files relative to your project root and prints what it created (or, for `model`/`migration`/`scaffold`, injects a `mod` line into the relevant `mod.rs`).
+Every generator writes files relative to your project root and prints what it created (and injects the wiring: `mod` lines, the migration's entry in `src/migrations/mod.rs`, route registration in `src/app.rs`).
 
 ## 3. Pick the right kind
 
 | Kind | Needs `with-db` | What you get |
 |---|---|---|
-| `model` | yes | Sea-ORM entity + model file + migration + a starter test in `tests/models/` |
-| `migration` | yes | Standalone migration file (add/remove columns, join tables, or an empty stub — inferred from the name) |
-| `scaffold` | yes | Full CRUD: entity, migration, DTOs, controller, routes, a model test — plus typed React hooks/pages when the app has a `frontend/` |
+| `model` | yes | `#[model]` struct in `src/models/` + migration in `src/migrations/` + a starter test in `tests/models/` |
+| `migration` | yes | Standalone migration file in `src/migrations/` (add/remove columns, join tables, or an empty stub — inferred from the name) |
+| `scaffold` | yes | Full CRUD: model, migration, DTOs, controller, routes, a model test — plus typed React hooks/pages when the app has a `frontend/` |
 | `controller` | no | Controller + routes + tests, no model |
 | `task` | no | One-off/CLI task stub, registered automatically |
 | `scheduler` | no | `config/scheduler.yaml` starter |
@@ -75,11 +75,13 @@ cargo loco generate model movies long_title:string director:references award:ref
 
 ## 5. Apply generated migrations
 
-Generating a `migration` (standalone or via `scaffold`/`model`) only writes the file — it doesn't touch the database. Apply it and regenerate entities:
+Generating a `migration` (standalone or via `scaffold`/`model`) only writes the file — it doesn't touch the database. Apply it:
 
 ```sh
-cargo loco db migrate && cargo loco db entities
+cargo loco db migrate
 ```
+
+Nothing is regenerated afterwards: the `#[model]` struct is the model. When a standalone migration adds or removes columns, edit the struct's fields in `src/models/<name>.rs` to match.
 
 ## Verify it
 

@@ -50,18 +50,18 @@ pub struct PostDto {
     #[ts(type = "string")]
     pub price: Decimal,
     #[ts(type = "string | null")]
-    pub published_at: Option<DateTimeWithTimeZone>,
+    pub published_at: Option<Timestamp>,
 }
 ```
 
 `#[ts(type = "...")]` is how you pin the wire shape of a type `ts-rs` can't infer on its own — `i64` is a JavaScript `number`, and a `Decimal` crosses the wire as a `string` so it doesn't lose precision.
 
-Keep DTOs separate from your Sea-ORM entities and convert at the edge:
+Keep DTOs separate from your models and convert at the edge:
 
 ```rust
-impl From<crate::models::_entities::posts::Model> for PostDto {
-    fn from(m: crate::models::_entities::posts::Model) -> Self {
-        Self { id: m.id, title: m.title, status: PostStatus::from(m.status), .. }
+impl From<crate::models::posts::Post> for PostDto {
+    fn from(m: crate::models::posts::Post) -> Self {
+        Self { id: m.id.into_inner(), title: m.title, status: PostStatus::from(m.status), .. }
     }
 }
 ```

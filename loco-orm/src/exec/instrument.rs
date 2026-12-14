@@ -76,7 +76,7 @@ pub struct CachedColumn {
     pub primary_key: bool,
 }
 
-/// Which transaction event a [`DynamicCallbacks`] entry runs after.
+/// Which transaction event a `DynamicCallbacks` entry runs after.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallbackPhase {
     /// `set_callback(:commit, :after, ..)`.

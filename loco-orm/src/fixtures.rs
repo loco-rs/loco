@@ -3181,32 +3181,6 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
     (hops[0].to_table, hops[0].to_col, hops[1].from_col)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn base64_round_trips_and_binary_tags_parse() {
-        for bytes in [&b""[..], b"f", b"fo", b"foo", b"foob", b"\xff\x00\x10"] {
-            assert_eq!(base64_decode(&base64_encode(bytes)).unwrap(), bytes);
-        }
-        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
-        for text in ["!binary \"Zm9v\"", "!binary |\n  Zm9v\n"] {
-            let Yaml::Tagged(t) = serde_yaml::from_str::<Yaml>(text).unwrap() else {
-                panic!("{text} is not tagged");
-            };
-            assert!(is_binary_tag(&t.tag), "{}", t.tag);
-        }
-    }
-
-    #[test]
-    fn identify_is_zlibs_crc32_modulo_max_id() {
-        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
-    }
-}
-
 /// Rails' `disable_referential_integrity` for the length of a load (D1878), so a fixture file may
 /// come before the rows it references: SQLite defers every foreign key to the commit
 /// (`PRAGMA defer_foreign_keys`, which a transaction resets by itself); PostgreSQL turns the
@@ -3244,4 +3218,30 @@ async fn superuser<E: Primary>(db: &E) -> Result<bool> {
         .all(db)
         .await?;
     Ok(rows.first().is_some_and(|r| r.0 == "on"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_round_trips_and_binary_tags_parse() {
+        for bytes in [&b""[..], b"f", b"fo", b"foo", b"foob", b"\xff\x00\x10"] {
+            assert_eq!(base64_decode(&base64_encode(bytes)).unwrap(), bytes);
+        }
+        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
+        for text in ["!binary \"Zm9v\"", "!binary |\n  Zm9v\n"] {
+            let Yaml::Tagged(t) = serde_yaml::from_str::<Yaml>(text).unwrap() else {
+                panic!("{text} is not tagged");
+            };
+            assert!(is_binary_tag(&t.tag), "{}", t.tag);
+        }
+    }
+
+    #[test]
+    fn identify_is_zlibs_crc32_modulo_max_id() {
+        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
+    }
 }

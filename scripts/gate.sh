@@ -159,7 +159,7 @@ stage_tests() {
 }
 
 stage_loco-gen() {
-  need_postgres && need_tool sea-orm-cli sea-orm-cli &&
+  need_postgres &&
   cargo install --path loco-new --quiet &&
   (cd loco-gen && LOCO_DEV_MODE_PATH="$ROOT" DATABASE_URL="$PG_URL" cargo test --all-features)
 }
@@ -174,7 +174,7 @@ stage_loco-new() {
 # `loco new` every supported starter combination, then clippy + test + boot
 # each generated app against this checkout (LOCO_DEV_MODE_PATH).
 stage_starters() {
-  need_redis && need_postgres && need_tool sea-orm-cli sea-orm-cli &&
+  need_redis && need_postgres &&
   (cd loco-new && LOCO_DEV_MODE_PATH="$ROOT" CARGO_TARGET_DIR="$SHARED_TARGET" \
     cargo test --all-features -- --test-threads 1 \
     test_starter_combinations test_embedded_assets_serverside_builds)

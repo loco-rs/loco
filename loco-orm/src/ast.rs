@@ -119,7 +119,7 @@ pub enum Func {
     MultirangeRead,
 }
 
-/// How [`Func::RoundMode`] settles the digits it drops.
+/// How `Func::RoundMode` settles the digits it drops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoundMode {
     /// Ties go toward zero (2.5 -> 2, -2.5 -> -2).
@@ -134,7 +134,7 @@ pub enum RoundMode {
     Ceiling,
 }
 
-/// The unit [`Func::DateTrunc`] cuts a timestamp to.
+/// The unit `Func::DateTrunc` cuts a timestamp to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TruncUnit {
     /// Truncate to the hour.
@@ -943,7 +943,7 @@ pub struct DisabledJoins {
     pub memory_order: bool,
 }
 
-/// A clause of a query that [`Query::unscope`] can remove (D109).
+/// A clause of a query that `Query::unscope` can remove (D109).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clause {
     /// Every condition.

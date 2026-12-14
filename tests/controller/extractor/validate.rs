@@ -27,7 +27,9 @@ async fn simple_validation(JsonValidate(_params): JsonValidate<Data>) -> Result<
 
 #[tokio::test]
 async fn can_validation_with_response() {
-    let ctx = tests_cfg::app::get_app_context().await;
+    let mut ctx = tests_cfg::app::get_app_context().await;
+    // Pins the opt-in 1.x body; the default is 422.
+    ctx.config.errors.validation_response = loco_rs::config::ValidationResponse::Legacy;
 
     let port = get_available_port().await;
     let handle =

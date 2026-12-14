@@ -41,7 +41,10 @@ The `Task` trait has two parts: `task()` describes the task (its name and a help
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{mailers::auth::AuthMailer, models::_entities::users, models::users::RegisterParams};
+use crate::{
+    mailers::auth::AuthMailer,
+    models::users::{RegisterParams, User},
+};
 
 pub struct UserCreate;
 #[async_trait]
@@ -65,7 +68,7 @@ impl Task for UserCreate {
             password: password.to_string(),
             name: name.to_string(),
         };
-        let user = users::Model::create_with_password(&app_context.db, &register_params).await?;
+        let user = User::create_with_password(&register_params, &app_context.db).await?;
 
         AuthMailer::send_welcome(app_context, &user).await?;
 
@@ -75,7 +78,7 @@ impl Task for UserCreate {
 }
 ```
 
-(Adapted from `examples/demo/src/tasks/user_create.rs`.)
+(Adapted from the SaaS starter's `src/tasks/user_create.rs`.)
 
 `vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation — call `.to_string()` when you need one).
 

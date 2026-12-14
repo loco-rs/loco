@@ -48,20 +48,13 @@ use lambda_http::{run, Error};
 use loco_rs::app::Hooks;
 use loco_rs::boot::{create_app, StartMode};
 use loco_rs::environment::{resolve_from_env, Environment};
-{%- if db %}
-use migration::Migrator;
-{%- endif %}
 use {{pkg_name}}::app::App;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
     let environment: Environment = resolve_from_env().into();
     let config = App::load_config(&environment).await?;
-    {%- if db %}
-    let boot = create_app::<App, Migrator>(StartMode::ServerOnly, &environment, config).await?;
-    {%- else %}
     let boot = create_app::<App>(StartMode::ServerOnly, &environment, config).await?;
-    {%- endif %}
     let router = boot
         .router
         .expect("ServerOnly boot always builds a router");

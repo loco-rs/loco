@@ -7,7 +7,7 @@ use crate::models::users;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct UserStats {
-    pub total: u64,
+    pub total: i64,
 }
 
 /// Total registered users, cached for a minute.
@@ -21,7 +21,7 @@ async fn users_total(State(ctx): State<AppContext>) -> Result<Response> {
     let total = ctx
         .cache
         .get_or_insert_with_expiry("stats:users:total", Duration::from_secs(60), async {
-            users::Model::count_all(&ctx.db).await.map_err(Into::into)
+            users::User::count_all(&ctx.db).await.map_err(Into::into)
         })
         .await?;
 

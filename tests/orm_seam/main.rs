@@ -2,10 +2,8 @@
 //! through `create_app`, then driven through HTTP handlers.
 //!
 //! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set (a database of its
-//! own is created for each test and dropped after it). Built only for
-//! `--no-default-features --features orm,..`; under `--all-features` the Sea-ORM path
-//! is the one compiled and this file is empty.
-#![cfg(all(feature = "orm", not(feature = "with-db")))]
+//! own is created for each test and dropped after it).
+#![cfg(feature = "with-db")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::Path as FsPath;
@@ -428,13 +426,65 @@ async fn status_of(err: impl Into<loco_rs::Error>) -> (StatusCode, serde_json::V
     (status, serde_json::from_slice(&body).unwrap_or_default())
 }
 
+/// `loco_rs::testing::boot_test_with_create_db_from`: a database of its own per boot,
+/// migrated by the boot, served by the router, and gone once the value is dropped.
+#[tokio::test]
+async fn shared_test_boot_makes_and_drops_a_database_of_its_own() {
+    use loco_rs::testing::prelude::boot_test_with_create_db_from;
+
+    on_each_dialect(|test_db| async move {
+        let config = test_db.config();
+        let boot = boot_test_with_create_db_from::<SeamApp>(config)
+            .await
+            .expect("boot");
+        let uri = boot.app_context.config.database.uri.clone();
+        assert_ne!(uri, test_db.uri, "the boot made a database of its own");
+
+        let rows = db::status::<SeamApp>(&boot.app_context.db).await.unwrap();
+        assert!(rows.iter().all(|r| r.state == MigrationState::Applied));
+
+        let server = TestServer::new(boot.router.clone().expect("a router")).expect("server");
+        let created = server
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "own", "title": "Own"}))
+            .await;
+        assert_eq!(created.status_code(), StatusCode::CREATED);
+        assert_eq!(Note::query().count(&boot.app_context.db).await.unwrap(), 1);
+
+        // The original database was never touched.
+        let original = Db::connect(&test_db.uri).await.expect("connect");
+        assert!(db::status::<SeamApp>(&original)
+            .await
+            .unwrap()
+            .iter()
+            .all(|r| r.state != MigrationState::Applied));
+        original.close().await;
+
+        // Dropped with connections still open in the pool.
+        drop(server);
+        drop(boot);
+        if uri.starts_with("postgres") {
+            assert!(
+                Db::connect(&uri).await.is_err(),
+                "the test database is gone"
+            );
+        }
+
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn every_orm_error_maps_to_a_status() {
     use loco_orm::Error as E;
 
     let table: Vec<(E, StatusCode, &str)> = vec![
         (
-            E::NotFound { model: "Note" },
+            E::NotFound {
+                model: "Note",
+                lookup: None,
+            },
             StatusCode::NOT_FOUND,
             "not_found",
         ),
@@ -447,6 +497,7 @@ async fn every_orm_error_maps_to_a_status() {
             E::Stale {
                 model: "Note",
                 key: "1".into(),
+                action: "update",
             },
             StatusCode::CONFLICT,
             "stale",
@@ -465,7 +516,10 @@ async fn every_orm_error_maps_to_a_status() {
             "internal_server_error",
         ),
         (
-            E::PoolTimeout { .. },
+            E::PoolTimeout {
+                timeout: std::time::Duration::from_secs(1),
+                waited: std::time::Duration::from_secs(1),
+            },
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_server_error",
         ),
@@ -491,19 +545,22 @@ async fn every_orm_error_maps_to_a_status() {
         assert!(body["error"].is_string(), "{label}");
     }
 
-    // Validation: 400 by default (`errors.validation_response: legacy`, like every other
-    // validation failure), 422 when the app asks for it.
+    // Validation: 422 by default, like every other validation failure; 400 with
+    // `errors.validation_response: bad_request`.
     let mut errors = loco_orm::error::ValidationErrors::new();
     errors.add_base("title", "is too short (minimum is 2 characters)");
     let (status, _) = status_of(E::Validation(errors)).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
 #[tokio::test]
 async fn model_error_files_orm_errors_under_its_own_variants() {
     use loco_orm::Error as E;
     assert!(matches!(
-        ModelError::from(E::NotFound { model: "Note" }),
+        ModelError::from(E::NotFound {
+            model: "Note",
+            lookup: None,
+        }),
         ModelError::EntityNotFound
     ));
     assert!(matches!(
@@ -524,7 +581,7 @@ async fn model_error_files_orm_errors_under_its_own_variants() {
     }
     assert!(matches!(
         ModelError::from(E::Deadlock),
-        ModelError::Orm(E::Deadlock)
+        ModelError::Orm(e) if matches!(*e, E::Deadlock)
     ));
 }
 
@@ -857,6 +914,7 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
 mod b7v_prelude {
     use loco_orm::prelude::*;
     use loco_rs::app::Hooks;
+    #[allow(unused_imports)]
     use loco_rs::prelude::*;
 
     /// Loco's `Hooks` (the app trait) and the ORM's `Callbacks` (the row lifecycle) both

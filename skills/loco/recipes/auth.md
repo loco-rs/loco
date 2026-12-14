@@ -23,7 +23,7 @@ use loco_rs::prelude::*;
 
 #[debug_handler]
 async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let user = User::find_by_pid(&auth.claims.pid, &ctx.db).await?;
     format::json(UserResponse::from(&user))
 }
 ```
@@ -54,7 +54,7 @@ So bind it and ignore it:
 ```rust
 #[debug_handler]
 async fn whoami(
-    auth: auth::ApiToken<users::Model>,
+    auth: auth::ApiToken<User>,
     State(_ctx): State<AppContext>,
 ) -> Result<Response> {
     format::json(MachineIdentity::from(&auth.user))
@@ -65,7 +65,7 @@ async fn whoami(
 
 ```rust
 async fn current(
-    auth: auth::JWTWithUser<users::Model>,
+    auth: auth::JWTWithUser<User>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
     format::json(UserResponse::from(&auth.user))
@@ -79,12 +79,12 @@ find a user:
 
 ```rust
 #[async_trait]
-impl Authenticable for Model {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        // ...
+impl Authenticable for User {
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::api_key.eq(api_key), db).await.required()?)
     }
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
-        Self::find_by_pid(db, claims_key).await
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
+        Self::find_by_pid(claims_key, db).await
     }
 }
 ```
@@ -109,7 +109,7 @@ let valid  = hash::verify_password(&params.password, &user.password);
 
 `hash::random_string(len)` covers token generation.
 
-Hashing belongs on the model (`Model::create_with_password`), not in a handler.
+Hashing belongs on the model (`User::create_with_password`), not in a handler.
 
 ## Configuration
 

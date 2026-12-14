@@ -8,12 +8,10 @@ use std::{
 };
 
 use axum::Router;
-#[cfg(feature = "with-db")]
-use sea_orm_migration::MigratorTrait;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 use crate::db;
 use crate::{
     app::{AppContext, Hooks, Initializer},
@@ -294,16 +292,12 @@ pub enum RunDbCommand {
     /// Run one or more down migrations.
     Down(u32),
     /// Roll back the last `n` migrations and apply them again.
-    #[cfg(loco_orm_db)]
     Redo(u32),
     /// Drop all tables, then reapply all migrations.
     Reset,
     /// Check the status of all migrations.
     Status,
-    /// Generate entity.
-    #[cfg(feature = "with-db")]
-    Entities,
-    /// Truncate tables, by executing the implementation in [`Hooks::seed`]
+    /// Truncate tables, by executing the implementation in [`Hooks::truncate`]
     /// (without dropping).
     Truncate,
     /// Seed database.
@@ -311,15 +305,17 @@ pub enum RunDbCommand {
         reset: bool,
         from: PathBuf,
         dump: bool,
-        dump_tables: Option<Vec<String>>,
     },
-    /// Dump database schema
-    #[cfg(feature = "with-db")]
+    /// Dump the database schema as loco-orm migration source (`schema_dump.rs`).
     Schema,
 }
 
-#[cfg(loco_orm_db)]
+/// The file `cargo loco db schema` writes.
+#[cfg(feature = "with-db")]
+pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
+
 /// Handles database commands.
+#[cfg(feature = "with-db")]
 ///
 /// # Errors
 ///
@@ -351,19 +347,10 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
             tracing::warn!("truncate:");
             H::truncate(app_context).await?;
         }
-        RunDbCommand::Seed {
-            reset,
-            from,
-            dump,
-            dump_tables,
-        } => {
+        RunDbCommand::Seed { reset, from, dump } => {
             tracing::warn!(reset = reset, from = %from.display(), "seed:");
 
-            if dump_tables.is_some() {
-                return Err(Error::string(
-                    "`db seed --dump-tables` is not available under loco-orm; override `Hooks::dump`",
-                ));
-            } else if dump {
+            if dump {
                 H::dump(app_context, &from).await?;
             } else {
                 if reset {
@@ -372,73 +359,10 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
                 H::seed(app_context, &from).await?;
             }
         }
-    }
-    Ok(())
-}
-
-#[cfg(feature = "with-db")]
-/// Handles database commands.
-///
-/// # Errors
-///
-/// Return an error when the given command fails. mostly return
-/// [`sea_orm::DbErr`]
-#[allow(clippy::cognitive_complexity)]
-pub async fn run_db<H: Hooks, M: MigratorTrait>(
-    app_context: &AppContext,
-    cmd: RunDbCommand,
-) -> Result<()> {
-    match cmd {
-        RunDbCommand::Migrate => {
-            tracing::warn!("migrate:");
-            db::migrate::<M>(&app_context.db).await?;
-        }
-        RunDbCommand::Down(steps) => {
-            tracing::warn!("down:");
-            db::down::<M>(&app_context.db, steps).await?;
-        }
-        RunDbCommand::Reset => {
-            tracing::warn!("reset:");
-            db::reset::<M>(&app_context.db).await?;
-        }
-        RunDbCommand::Status => {
-            tracing::warn!("status:");
-            db::status::<M>(&app_context.db).await?;
-        }
-        RunDbCommand::Entities => {
-            tracing::warn!("entities:");
-
-            tracing::warn!("{}", db::entities::<M>(app_context).await?);
-        }
-        RunDbCommand::Truncate => {
-            tracing::warn!("truncate:");
-            H::truncate(app_context).await?;
-        }
-        RunDbCommand::Seed {
-            reset,
-            from,
-            dump,
-            dump_tables,
-        } => {
-            tracing::warn!(reset = reset, from = %from.display(), "seed:");
-
-            if let Some(tables) = dump_tables {
-                // Explicit table list: schema-introspection dump of just those tables.
-                db::dump_tables(&app_context.db, from.as_path(), Some(tables)).await?;
-            } else if dump {
-                // Plain `--dump`: route through Hooks::dump so apps can override
-                // it with typed, streaming db::dump per entity.
-                db::run_app_dump::<H>(app_context, &from).await?;
-            } else {
-                if reset {
-                    db::reset::<M>(&app_context.db).await?;
-                }
-                db::run_app_seed::<H>(app_context, &from).await?;
-            }
-        }
         RunDbCommand::Schema => {
-            db::dump_schema(app_context, "schema_dump.json").await?;
-            println!("Database schema dumped to 'schema_dump.json'");
+            let schema = db::dump_schema(&app_context.db).await?;
+            std::fs::write(SCHEMA_DUMP_FILE, schema)?;
+            println!("Database schema dumped to '{SCHEMA_DUMP_FILE}'");
         }
     }
     Ok(())
@@ -467,8 +391,6 @@ pub async fn create_context<H: Hooks>(
     // app's clock.
     let clock = crate::clock::Clock::system();
     #[cfg(feature = "with-db")]
-    let db = db::connect(&config.database).await?;
-    #[cfg(loco_orm_db)]
     let db = db::connect(&config.database, &clock).await?;
 
     #[cfg(feature = "mailer")]
@@ -497,7 +419,7 @@ pub async fn create_context<H: Hooks>(
     let storage = storage::create_storage_provider(&config)?;
     let ctx = AppContext {
         environment: environment.clone(),
-        #[cfg(loco_any_db)]
+        #[cfg(feature = "with-db")]
         db,
         queue_provider,
         storage: storage.into(),
@@ -527,29 +449,9 @@ pub async fn create_context<H: Hooks>(
     Ok(ctx)
 }
 
-#[cfg(feature = "with-db")]
-/// Creates an application based on the specified mode and environment.
-///
-/// # Errors
-///
-/// When could not create the application
-pub async fn create_app<H: Hooks, M: MigratorTrait>(
-    mode: StartMode,
-    environment: &Environment,
-    config: Config,
-) -> Result<BootResult> {
-    let app_context = create_context::<H>(environment, config).await?;
-    db::converge::<H, M>(&app_context, &app_context.config.database).await?;
-
-    if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
-        bgworker::converge(queue, config).await?;
-    }
-
-    run_app::<H>(&mode, app_context).await
-}
-
-#[cfg(loco_orm_db)]
-/// Creates an application based on the specified mode and environment.
+/// Creates an application based on the specified mode and environment: builds
+/// the context, converges the database (with `with-db`) and the queue, then runs
+/// the app. The default [`Hooks::boot`].
 ///
 /// # Errors
 ///
@@ -560,22 +462,8 @@ pub async fn create_app<H: Hooks>(
     config: Config,
 ) -> Result<BootResult> {
     let app_context = create_context::<H>(environment, config).await?;
+    #[cfg(feature = "with-db")]
     db::converge::<H>(&app_context, &app_context.config.database).await?;
-
-    if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
-        bgworker::converge(queue, config).await?;
-    }
-
-    run_app::<H>(&mode, app_context).await
-}
-
-#[cfg(not(loco_any_db))]
-pub async fn create_app<H: Hooks>(
-    mode: StartMode,
-    environment: &Environment,
-    config: Config,
-) -> Result<BootResult> {
-    let app_context = create_context::<H>(environment, config).await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         bgworker::converge(queue, config).await?;
@@ -810,7 +698,7 @@ mod tests {
             "shutdown_flag_hooks_test"
         }
 
-        #[cfg(loco_orm_db)]
+        #[cfg(feature = "with-db")]
         fn migrations() -> loco_orm::migrate::Migrations {
             loco_orm::migrate::Migrations::new()
         }
@@ -831,10 +719,12 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
+        #[cfg(feature = "with-db")]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
+        #[cfg(feature = "with-db")]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }
@@ -880,17 +770,17 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(loco_orm_db)]
+        #[cfg(feature = "with-db")]
         fn migrations() -> loco_orm::migrate::Migrations {
             loco_orm::migrate::Migrations::new()
         }
 
-        #[cfg(loco_any_db)]
+        #[cfg(feature = "with-db")]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(loco_any_db)]
+        #[cfg(feature = "with-db")]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }

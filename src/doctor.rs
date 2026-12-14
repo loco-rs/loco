@@ -29,16 +29,11 @@ use crate::{
     depcheck, Error, Result,
 };
 
-const SEAORM_INSTALLED: &str = "SeaORM CLI is installed";
-const SEAORM_NOT_INSTALLED: &str = "SeaORM CLI was not found";
-const SEAORM_NOT_FIX: &str = r"To fix, run:
-      $ cargo install sea-orm-cli";
 const QUEUE_CONN_OK: &str = "queue connection: success";
 const QUEUE_CONN_FAILED: &str = "queue connection: failed";
 const QUEUE_NOT_CONFIGURED: &str = "queue not configured?";
 
 // versions health
-const MIN_SEAORMCLI_VER: &str = "2.0.0-rc";
 static MIN_DEP_VERSIONS: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
 static RE_CRATE_VERSION: OnceLock<Regex> = OnceLock::new();
 
@@ -51,7 +46,6 @@ fn get_min_dep_versions() -> &'static HashMap<&'static str, &'static str> {
         let mut min_vers = HashMap::new();
 
         min_vers.insert("tokio", "1.33.0");
-        min_vers.insert("sea-orm", "2.0.0-rc");
         min_vers.insert("validator", "0.20.0");
         min_vers.insert("axum", "0.8.1");
 
@@ -104,7 +98,6 @@ pub fn check_cratesio_version(crate_name: &str, current_version: &str) -> Result
 pub enum Resource {
     /// Settings that are safe in development and dangerous in production.
     ProductionSafety,
-    SeaOrmCLI,
     Database,
     Queue,
     Deps,
@@ -210,12 +203,12 @@ pub async fn run_all<H: crate::app::Hooks>(
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
-        #[cfg(loco_any_db)]
+        #[cfg(feature = "with-db")]
         [(
             Resource::Database,
             check_db(&app_context.config.database).await,
         )],
-        #[cfg(not(loco_any_db))]
+        #[cfg(not(feature = "with-db"))]
         [],
     );
 
@@ -245,7 +238,6 @@ pub async fn run_all<H: crate::app::Hooks>(
         );
     } else {
         checks.insert(Resource::Deps, check_deps()?);
-        checks.insert(Resource::SeaOrmCLI, check_seaorm_cli()?);
         checks.insert(
             Resource::PublishedLocoVersion,
             check_published_loco_version()?,
@@ -300,8 +292,8 @@ pub(crate) fn record_routes_file(file: &str) {
 
 /// Flags configuration that is fine in development and harmful in production.
 ///
-/// The checks skipped in production — the dependency audit, the `sea-orm-cli`
-/// probe, the crates.io version lookup — are all about the machine you develop
+/// The checks skipped in production — the dependency audit and the
+/// crates.io version lookup — are all about the machine you develop
 /// on, and they have nothing to say about a server. Dropping them without
 /// putting anything in their place left `doctor` doing *less* work in the one
 /// environment where being wrong is expensive. These are the settings that make
@@ -328,7 +320,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         );
     }
 
-    #[cfg(loco_any_db)]
+    #[cfg(feature = "with-db")]
     {
         if config.database.dangerously_truncate {
             problems
@@ -495,39 +487,6 @@ pub fn check_deps() -> Result<Check> {
 pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
-    match crate::db::connect(config).await {
-        Ok(conn) => match conn.ping().await {
-            Ok(()) => match crate::db::verify_access(&conn).await {
-                Ok(()) => Check {
-                    status: CheckStatus::Ok,
-                    message: db_connection_success.to_string(),
-                    description: None,
-                },
-                Err(err) => Check {
-                    status: CheckStatus::NotOk,
-                    message: db_connection_failed.to_string(),
-                    description: Some(err.to_string()),
-                },
-            },
-            Err(err) => Check {
-                status: CheckStatus::NotOk,
-                message: db_connection_failed.to_string(),
-                description: Some(err.to_string()),
-            },
-        },
-        Err(err) => Check {
-            status: CheckStatus::NotOk,
-            message: db_connection_failed.to_string(),
-            description: Some(err.to_string()),
-        },
-    }
-}
-
-/// Checks the database connection.
-#[cfg(loco_orm_db)]
-pub async fn check_db(config: &crate::config::Database) -> Check {
-    let db_connection_failed = "DB connection: fails";
-    let db_connection_success = "DB connection: success";
     let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
         Ok(db) => db.ping().await.map_err(crate::Error::from),
         Err(err) => Err(err),
@@ -566,57 +525,6 @@ pub async fn check_queue(config: &Config) -> Check {
             message: QUEUE_NOT_CONFIGURED.to_string(),
             description: None,
         },
-    }
-}
-
-/// Checks the presence and version of `SeaORM` CLI.
-/// # Panics
-/// On illegal regex
-/// # Errors
-/// Fails when cannot check version
-pub fn check_seaorm_cli() -> Result<Check> {
-    match Command::new("sea-orm-cli").arg("--version").output() {
-        Ok(out) => {
-            let input = String::from_utf8_lossy(&out.stdout);
-            // Extract the version from the input string
-            let re = Regex::new(r"(\d+\.\d+\.\d+)").unwrap();
-
-            let version_str = re
-                .captures(&input)
-                .and_then(|caps| caps.get(0))
-                .map(|m| m.as_str())
-                .ok_or("SeaORM CLI version not found")
-                .map_err(Box::from)?;
-
-            // Parse the extracted version using semver
-            let version = Version::parse(version_str).map_err(Box::from)?;
-
-            // Parse the minimum version for comparison
-            let min_version = Version::parse(MIN_SEAORMCLI_VER).map_err(Box::from)?;
-
-            // Compare the extracted version with the minimum version
-            if version >= min_version {
-                Ok(Check {
-                    status: CheckStatus::Ok,
-                    message: SEAORM_INSTALLED.to_string(),
-                    description: None,
-                })
-            } else {
-                Ok(Check {
-                    status: CheckStatus::NotOk,
-                    message: format!(
-                        "SeaORM CLI minimal version is `{min_version}` (you have `{version}`). \
-                         Run `cargo install sea-orm-cli` to update."
-                    ),
-                    description: Some(SEAORM_NOT_FIX.to_string()),
-                })
-            }
-        }
-        Err(_) => Ok(Check {
-            status: CheckStatus::NotOk,
-            message: SEAORM_NOT_INSTALLED.to_string(),
-            description: Some(SEAORM_NOT_FIX.to_string()),
-        }),
     }
 }
 
@@ -705,6 +613,7 @@ auth:
         }
     }
 
+    #[cfg(feature = "with-db")]
     #[test]
     fn destructive_database_flags_are_reported() {
         let mut cfg = config("");
@@ -729,6 +638,7 @@ auth:
 
     /// Every problem is reported at once, so a deploy is not a sequence of
     /// one-at-a-time discoveries.
+    #[cfg(feature = "with-db")]
     #[test]
     fn all_problems_are_reported_together() {
         let mut cfg = config("");

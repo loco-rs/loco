@@ -30,7 +30,7 @@ impl BackgroundWorker<PurgeUnverifiedWorkerArgs> for PurgeUnverifiedWorker {
         // hand-rolled sleep-and-count loop would block a worker slot and lose
         // its state on restart.
         let removed =
-            users::Model::purge_unverified_older_than(&self.ctx.db, args.older_than_days).await?;
+            users::User::purge_unverified_older_than(&self.ctx.db, args.older_than_days).await?;
 
         tracing::info!(removed, days = args.older_than_days, "purged unverified users");
         Ok(())

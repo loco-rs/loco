@@ -1,68 +1,18 @@
-//! This module provides utility functions for handling validation errors for
-//! structs. It useful if you want to validate model before insert to Database.
+//! Validation errors, in the shape Loco renders them.
 //!
-//! # Example:
-//!
-//! In the following example you can see how you can validate a user model
-//! ```rust,ignore
-//! use loco_rs::prelude::*;
-//! pub use myapp::_entities::users::ActiveModel;
-//!
-//! // Validation structure
-//! #[derive(Debug, Validate, Deserialize)]
-//! pub struct Validator {
-//!     #[validate(length(min = 2, message = "Name must be at least 2 characters long."))]
-//!     pub name: String,
-//! }
-//!
-//! impl Validatable for ActiveModel {
-//!   fn validator(&self) -> Box<dyn Validate> {
-//!     Box::new(Validator {
-//!         name: self.name.as_ref().to_owned(),
-//!     })
-//!   }
-//! }
-//!
-//! /// Override `before_save` function and run validation to make sure that we insert valid data.
-//! #[async_trait::async_trait]
-//! impl ActiveModelBehavior for ActiveModel {
-//!     async fn before_save<C>(self, _db: &C, insert: bool) -> Result<Self, DbErr>
-//!     where
-//!         C: ConnectionTrait,
-//!     {
-//!         {
-//!             self.validate()?;
-//!             Ok(self)
-//!         }
-//!     }
-//! }
-//! ```
+//! [`ModelValidationErrors`] is what a failed validation looks like in a `422`
+//! response: a map of field name to the rules that failed. It is built from a
+//! [`validator::ValidationErrors`] (request parameters validated with
+//! `#[derive(Validate)]`, see the `JsonValidate` extractors) and, with the
+//! `with-db` feature, from a loco-orm model's own validation errors, so
+//! `model.save(&db).await?` in a handler answers `422` with the same body.
 
-#[cfg(feature = "with-db")]
-use sea_orm::DbErr;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use validator::ValidationErrors;
 
-// this is a line-serialization type. it is used as an intermediate format
-// to hold validation error data when we transform from
-// validation::ValidationErrors to DbErr and encode all information in json.
-#[derive(Debug, Deserialize, Serialize)]
-#[allow(clippy::module_name_repetitions)]
-pub struct ModelValidationMessage {
-    pub code: String,
-    pub message: Option<String>,
-}
-
-/// `DbErr` conversion hack
-///
-/// Convert `ModelValidationErrors` (pretty) into a `DbErr` (ugly) for database
-/// handling.
-///
-/// Because `DbErr` is used in model hooks and we implement the hooks
-/// in the trait, we MUST use `DbErr`, so we need to "hide" a _representation_
-/// of the error in `DbErr::Custom`, so that it can be unpacked later down the
-/// stream, in the central error response handler.
+/// One failed rule on one field: its code, an optional message and the rule's
+/// parameters. Rendered in the `422` body of a failed validation.
 #[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
 pub struct ValidationError {
     pub code: String,
@@ -102,7 +52,7 @@ impl From<ValidationErrors> for ModelValidationErrors {
 /// loco-orm's validation failures as the response body's shape: per field, one entry per
 /// failure with a `code` (Rails' error type, `blank`, `taken`, `too_short`, ...) and its
 /// `message`.
-#[cfg(loco_orm_db)]
+#[cfg(feature = "with-db")]
 impl From<&loco_orm::error::ValidationErrors> for ModelValidationErrors {
     fn from(value: &loco_orm::error::ValidationErrors) -> Self {
         let mut map: BTreeMap<String, Vec<ValidationError>> = BTreeMap::new();
@@ -119,7 +69,7 @@ impl From<&loco_orm::error::ValidationErrors> for ModelValidationErrors {
     }
 }
 
-#[cfg(loco_orm_db)]
+#[cfg(feature = "with-db")]
 impl From<loco_orm::error::ValidationErrors> for ModelValidationErrors {
     fn from(value: loco_orm::error::ValidationErrors) -> Self {
         Self::from(&value)
@@ -162,39 +112,6 @@ impl ModelValidationErrors {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.errors.is_empty()
-    }
-}
-
-#[cfg(feature = "with-db")]
-impl From<ModelValidationErrors> for DbErr {
-    fn from(errors: ModelValidationErrors) -> Self {
-        into_db_error(&errors)
-    }
-}
-
-#[cfg(feature = "with-db")]
-#[must_use]
-pub fn into_db_error(errors: &ModelValidationErrors) -> sea_orm::DbErr {
-    let compact: BTreeMap<String, Vec<ModelValidationMessage>> = errors
-        .errors
-        .iter()
-        .map(|(field, list)| {
-            let flat: Vec<ModelValidationMessage> = list
-                .iter()
-                .map(|e| ModelValidationMessage {
-                    code: e.code.clone(),
-                    message: e.message.clone(),
-                })
-                .collect();
-            (field.clone(), flat)
-        })
-        .collect();
-
-    match serde_json::to_string(&compact) {
-        Ok(s) => sea_orm::DbErr::Custom(s),
-        Err(err) => sea_orm::DbErr::Custom(format!(
-            "[before_save] could not parse validation errors. err: {err}"
-        )),
     }
 }
 
@@ -268,7 +185,6 @@ pub trait Validatable {
 #[cfg(test)]
 mod tests {
 
-    use insta::assert_debug_snapshot;
     use rstest::rstest;
     use serde::Deserialize;
     use validator::Validate;
@@ -289,22 +205,6 @@ mod tests {
     pub struct TestValidator {
         #[validate(length(min = 4, message = "Invalid min characters long."))]
         pub name: String,
-    }
-
-    #[cfg(feature = "with-db")]
-    #[rstest]
-    #[case("foo")]
-    #[case("foo-bar")]
-    fn can_validate_into_db_error(#[case] name: &str) {
-        let data = TestValidator {
-            name: name.to_string(),
-        };
-
-        assert_debug_snapshot!(
-            format!("struct-[{name}]"),
-            validator::Validate::validate(&data)
-                .map_err(|e| into_db_error(&ModelValidationErrors::from(e)))
-        );
     }
 
     // Custom validator example without the `validator` crate
@@ -364,6 +264,18 @@ mod tests {
             ])
         );
         assert!(!errors.is_empty());
+    }
+
+    #[test]
+    fn derived_validator_errors_convert_to_model_validation_errors() {
+        let data = TestValidator {
+            name: "ab".to_string(),
+        };
+        let errors = ModelValidationErrors::from(Validate::validate(&data).unwrap_err());
+        assert_eq!(
+            errors.messages().get("name"),
+            Some(&vec!["Invalid min characters long.".to_string()])
+        );
     }
 
     #[rstest]

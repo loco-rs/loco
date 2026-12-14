@@ -25,7 +25,7 @@ pub async fn with_errors<F: Future>(errors: Arc<Errors>, future: F) -> F::Output
 
 /// How the request being served answers a failed validation. Outside a
 /// request (a unit test calling `into_response()` directly) it is the
-/// default, [`ValidationResponse::Legacy`].
+/// default, [`ValidationResponse::UnprocessableEntity`].
 pub fn validation_response() -> ValidationResponse {
     ERRORS
         .try_with(|errors| errors.validation_response)

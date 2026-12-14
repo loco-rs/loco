@@ -10,57 +10,33 @@
 //! use async_trait::async_trait;
 //! use loco_rs::{
 //!    app::{AppContext, Hooks},
-//!    boot::{create_app, BootResult, StartMode},
-//!    config::Config,
 //!    controller::AppRoutes,
 //!    prelude::*,
 //!    task::Tasks,
-//!    environment::Environment,
 //!    Result,
 //! };
-//! use sea_orm::DatabaseConnection;
-//! use std::path::Path;
 //!
-//! /// this code block should be taken from the sea_orm migration model.
 //! pub struct App;
-//! pub use sea_orm_migration::prelude::*;
-//! pub struct Migrator;
-//! #[async_trait::async_trait]
-//! impl MigratorTrait for Migrator {
-//!     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-//!         vec![]
-//!     }
-//! }
 //!
 //! #[async_trait]
 //! impl Hooks for App {
-//!
-//!    fn app_name() -> &'static str {
-//!        env!("CARGO_CRATE_NAME")
-//!    }
+//!     fn app_name() -> &'static str {
+//!         env!("CARGO_CRATE_NAME")
+//!     }
 //!
 //!     fn routes(ctx: &AppContext) -> AppRoutes {
 //!         AppRoutes::with_default_routes()
 //!             // .add_route(controllers::notes::routes())
 //!     }
 //!
-//!     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>{
-//!          create_app::<Self, Migrator>(mode, environment, config).await
-//!     }
-//!
 //!     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
 //!         Ok(())
 //!     }
 //!
-//!
 //!     fn register_tasks(tasks: &mut Tasks) {}
 //!
-//!     async fn truncate(_ctx: &AppContext) -> Result<()> {
-//!         Ok(())
-//!     }
-//!
-//!     async fn seed(_ctx: &AppContext, base: &Path) -> Result<()> {
-//!         Ok(())
+//!     fn migrations() -> loco_rs::orm::migrate::Migrations {
+//!         loco_rs::orm::migrate::Migrations::new()
 //!     }
 //! }
 //! ```
@@ -77,7 +53,7 @@ pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 use serde::Serialize;
 
-#[cfg(loco_any_db)]
+#[cfg(feature = "with-db")]
 use crate::model::ModelError;
 use crate::{config::ValidationResponse, errors::Error, Result};
 
@@ -144,8 +120,10 @@ pub struct ErrorDetail {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Boxed so `ErrorDetail` (and so `loco_rs::Error`) stays small; the JSON
+    /// shape is unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub errors: Option<serde_json::Value>,
+    pub errors: Option<Box<serde_json::Value>>,
 }
 
 impl ErrorDetail {
@@ -243,7 +221,7 @@ impl<T: Serialize> IntoResponse for Json<T> {
 ///
 /// The shape follows `errors.validation_response` of the app serving the
 /// request (see [`crate::config::ValidationResponse`]); outside a request it
-/// is the legacy one.
+/// is the default `422` one.
 fn validation_error_response(
     errors: &crate::validation::ModelValidationErrors,
 ) -> (StatusCode, ErrorDetail) {
@@ -253,7 +231,9 @@ fn validation_error_response(
             ErrorDetail {
                 error: None,
                 description: None,
-                errors: Some(serde_json::to_value(&errors.errors).unwrap_or_default()),
+                errors: Some(Box::new(
+                    serde_json::to_value(&errors.errors).unwrap_or_default(),
+                )),
             },
         ),
         ValidationResponse::UnprocessableEntity => (
@@ -261,7 +241,9 @@ fn validation_error_response(
             ErrorDetail {
                 error: Some("unprocessable_entity".to_string()),
                 description: Some("Validation failed".to_string()),
-                errors: Some(serde_json::to_value(errors.messages()).unwrap_or_default()),
+                errors: Some(Box::new(
+                    serde_json::to_value(errors.messages()).unwrap_or_default(),
+                )),
             },
         ),
     }
@@ -271,7 +253,7 @@ fn validation_error_response(
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
 /// like every other validation failure), and anything else a generic `500`.
-#[cfg(loco_orm_db)]
+#[cfg(feature = "with-db")]
 fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
     use loco_orm::Error as E;
     match err {
@@ -329,7 +311,7 @@ impl IntoResponse for Error {
                 );
             }
             // An app's `HttpError` usually wraps the real failure (`#[from]
-            // DbErr`); its `Display` is only the outer message, so the
+            // loco_orm::Error`); its `Display` is only the outer message, so the
             // chain of sources goes in a field of its own.
             Self::Http(inner) => {
                 let err: &dyn std::error::Error = inner.as_ref();
@@ -399,22 +381,17 @@ impl IntoResponse for Error {
 
             Self::Validation(ref errors) => validation_error_response(errors),
 
-            #[cfg(loco_any_db)]
+            #[cfg(feature = "with-db")]
             Self::Model(ModelError::EntityNotFound) => (
                 StatusCode::NOT_FOUND,
                 ErrorDetail::new("not_found", "Resource was not found"),
             ),
-            #[cfg(loco_any_db)]
+            #[cfg(feature = "with-db")]
             Self::Model(ModelError::EntityAlreadyExists) => (
                 StatusCode::CONFLICT,
                 ErrorDetail::new("conflict", "Resource already exists"),
             ),
-            #[cfg(feature = "multi-tenancy")]
-            Self::Model(ModelError::TenantMismatch) => (
-                StatusCode::BAD_REQUEST,
-                ErrorDetail::new("tenant_mismatch", "Model belongs to a different tenant"),
-            ),
-            #[cfg(loco_any_db)]
+            #[cfg(feature = "with-db")]
             Self::Model(ModelError::Validation(ref errors)) => validation_error_response(errors),
 
             // --- Internal / infrastructure errors: deliberately no `_` arm.
@@ -459,14 +436,8 @@ impl IntoResponse for Error {
             ),
 
             #[cfg(feature = "with-db")]
-            Self::DB(_) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorDetail::new("internal_server_error", "Internal Server Error"),
-            ),
-
-            #[cfg(loco_orm_db)]
             Self::Orm(ref err) => orm_error_response(err),
-            #[cfg(loco_orm_db)]
+            #[cfg(feature = "with-db")]
             Self::Model(ModelError::Orm(ref err)) => orm_error_response(err),
 
             // Other `ModelError` variants are internal/infrastructure errors
@@ -474,16 +445,11 @@ impl IntoResponse for Error {
             // is enabled, `Jwt`) and are collapsed to 500 like their
             // top-level counterparts.
             #[cfg(feature = "with-db")]
-            Self::Model(ModelError::DbErr(_) | ModelError::Any(_) | ModelError::Message(_)) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorDetail::new("internal_server_error", "Internal Server Error"),
-            ),
-            #[cfg(loco_orm_db)]
             Self::Model(ModelError::Any(_) | ModelError::Message(_)) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
-            #[cfg(all(loco_any_db, feature = "auth"))]
+            #[cfg(all(feature = "with-db", feature = "auth"))]
             Self::Model(ModelError::Jwt(_)) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
@@ -533,7 +499,7 @@ mod tests {
         (status, json)
     }
 
-    #[cfg(loco_any_db)]
+    #[cfg(feature = "with-db")]
     #[tokio::test]
     async fn model_entity_not_found_maps_to_404() {
         let (status, json) = response_json(Error::Model(ModelError::EntityNotFound)).await;
@@ -563,21 +529,6 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "multi-tenancy")]
-    #[tokio::test]
-    async fn model_tenant_mismatch_maps_to_400() {
-        let (status, json) = response_json(Error::Model(ModelError::TenantMismatch)).await;
-
-        assert_eq!(status, StatusCode::BAD_REQUEST);
-        assert_eq!(
-            json,
-            serde_json::json!({
-                "error": "tenant_mismatch",
-                "description": "Model belongs to a different tenant"
-            })
-        );
-    }
-
     #[cfg(feature = "with-db")]
     #[tokio::test]
     async fn model_validation_maps_same_as_top_level_validation() {
@@ -602,7 +553,7 @@ mod tests {
         let (top_level_status, top_level_json) =
             response_json(Error::Validation(ModelValidationErrors { errors })).await;
 
-        assert_eq!(model_status, StatusCode::BAD_REQUEST);
+        assert_eq!(model_status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(model_status, top_level_status);
         assert_eq!(model_json, top_level_json);
     }
@@ -725,8 +676,12 @@ mod tests {
                 Error::Validation(crate::validation::ModelValidationErrors {
                     errors: std::collections::BTreeMap::new(),
                 }),
-                StatusCode::BAD_REQUEST,
-                serde_json::json!({"errors": {}}),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                serde_json::json!({
+                    "error": "unprocessable_entity",
+                    "description": "Validation failed",
+                    "errors": {},
+                }),
             ),
             (
                 Error::Message("boom".to_string()),
@@ -770,11 +725,6 @@ mod tests {
                 Error::Model(ModelError::EntityAlreadyExists),
                 StatusCode::CONFLICT,
                 serde_json::json!({"error": "conflict", "description": "Resource already exists"}),
-            ),
-            (
-                Error::DB(sea_orm::DbErr::Custom("db".to_string())),
-                StatusCode::INTERNAL_SERVER_ERROR,
-                internal.clone(),
             ),
         ]);
 
@@ -851,7 +801,11 @@ mod tests {
                 Error::Validation(crate::validation::ModelValidationErrors {
                     errors: std::collections::BTreeMap::new(),
                 }),
-                ErrorInfo::from_status(StatusCode::BAD_REQUEST),
+                ErrorInfo {
+                    status: StatusCode::UNPROCESSABLE_ENTITY,
+                    code: "unprocessable_entity".to_string(),
+                    description: Some("Validation failed".to_string()),
+                },
             ),
             (
                 OrderError::Shipped(1).into(),

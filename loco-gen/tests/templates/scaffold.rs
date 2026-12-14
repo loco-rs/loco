@@ -47,7 +47,8 @@ fn can_generate() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
@@ -69,7 +70,7 @@ fn can_generate() {
     assert_snapshot!("generate_results", collect_messages(&gen_result));
 
     // MIGRATION
-    let migration_path = tree_fs.root.join("migration/src");
+    let migration_path = tree_fs.root.join("src/migrations");
     let migration_file = guess_file_by_time(&migration_path, "m{TIME}_posts.rs", 3)
         .expect("Failed to find the generated migration file");
 
@@ -83,7 +84,7 @@ fn can_generate() {
     }, {
         assert_snapshot!(
             "inject[migration_lib]",
-            fs::read_to_string(migration_path.join("lib.rs")).expect("Failed to read lib.rs")
+            fs::read_to_string(migration_path.join("mod.rs")).expect("Failed to read mod.rs")
         );
     });
 
@@ -184,7 +185,8 @@ fn can_generate_backend_only_without_frontend() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
         .unwrap();
@@ -224,7 +226,8 @@ fn scaffolding_a_second_resource_does_not_collide_on_import_names() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
@@ -294,7 +297,10 @@ fn a_custom_foreign_key_column_name_reaches_the_dto() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/models/categories.rs", "pub struct Category {\n}\n")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
         .unwrap();
@@ -357,7 +363,8 @@ fn no_auth_generates_public_handlers() {
             .add_empty("src/controllers/mod.rs")
             .add_empty("src/dtos/mod.rs")
             .add_empty("tests/models/mod.rs")
-            .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+            .add_empty("src/models/mod.rs")
+            .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
             .add("src/app.rs", APP_ROUTS)
             .create()
             .unwrap();
@@ -442,7 +449,8 @@ fn boolean_columns_render_as_text_rather_than_as_an_empty_cell() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
@@ -501,7 +509,8 @@ fn a_scaffolded_resource_is_linked_from_the_home_page() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
@@ -555,7 +564,8 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
@@ -610,7 +620,10 @@ fn a_scaffold_without_a_frontend_writes_no_typescript_bindings() {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/models/categories.rs", "pub struct Category {\n}\n")
+        .add("src/models/users.rs", "pub struct User {\n}\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
         .unwrap();
@@ -660,7 +673,9 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
         .add_empty("src/controllers/mod.rs")
         .add_empty("src/dtos/mod.rs")
         .add_empty("tests/models/mod.rs")
-        .add("migration/src/lib.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add("src/models/categories.rs", "pub struct Category {\n}\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/app.rs", APP_ROUTS)
         .create()
         .unwrap();
@@ -685,104 +700,96 @@ fn scaffold_backend(fields: &[(&str, &str)]) -> (String, String) {
 }
 
 /// `scaffold posts title:string! slug:string^ category:references`: the
-/// column DSL becomes validation. A required string must not be blank, a
-/// unique column gets `Rules::unique` (`unique_except` on update, with the
-/// path id), and a reference gets `Rules::exists`.
+/// column DSL's validation lives on the model (`#[validate(..)]`), not in
+/// the DTO. The scaffold only moves values across and lets the model refuse.
 #[test]
-fn scaffold_generates_validation_from_the_column_dsl() {
+fn scaffold_leaves_validation_to_the_model() {
     let (dto, controller) = scaffold_backend(&[
         ("title", "string!"),
         ("slug", "string^"),
         ("category", "references"),
     ]);
 
-    // Both `Create` and `Update` derive `Validate`, with the blank rule on
-    // the two required strings.
-    assert_eq!(
-        dto.matches("#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]")
-            .count(),
-        2,
-        "{dto}"
-    );
-    assert_eq!(
-        dto.matches("#[validate(custom(function = \"loco_rs::validation::not_blank\"))]")
-            .count(),
-        4,
-        "{dto}"
-    );
-
-    // Create: database rules behind `ValidWith`.
-    assert!(dto.contains("impl ValidateWith for CreatePost {"), "{dto}");
+    for legacy in [
+        "validator::",
+        "ValidateWith",
+        "Rules",
+        "sea_orm",
+        "_entities",
+    ] {
+        assert!(!dto.contains(legacy), "`{legacy}` in the DTO:\n{dto}");
+        assert!(
+            !controller.contains(legacy),
+            "`{legacy}` in the controller:\n{controller}"
+        );
+    }
+    assert!(dto.contains("pub struct CreatePost"), "{dto}");
+    assert!(dto.contains("pub struct UpdatePost"), "{dto}");
+    assert!(dto.contains("pub category_id: i64"), "{dto}");
     assert!(
-        dto.contains("rules.unique(\"slug\", Column::Slug, self.slug.as_str()).await?;"),
-        "{dto}"
-    );
-    assert!(
-        dto.contains(
-            ".exists(\"category_id\", crate::models::_entities::categories::Column::Id, \
-             self.category_id)"
-        ),
-        "{dto}"
-    );
-    assert!(
-        controller.contains("ValidWith(Json(params)): ValidWith<Json<CreatePost>>,"),
-        "{controller}"
-    );
-
-    // Update: the row must not collide with itself, which needs the path id.
-    assert!(
-        dto.contains("pub async fn validate_for(&self, db: &DatabaseConnection, id: i64)"),
-        "{dto}"
-    );
-    assert!(
-        dto.contains(".unique_except(\"slug\", Column::Slug, self.slug.as_str(), Column::Id, id)"),
-        "{dto}"
-    );
-    assert!(!dto.contains("impl ValidateWith for UpdatePost"), "{dto}");
-    assert!(
-        controller.contains("Valid(Json(params)): Valid<Json<UpdatePost>>,"),
+        controller.contains("Id::new(params.category_id)"),
         "{controller}"
     );
     assert!(
-        controller.contains("params.validate_for(&ctx.db, id).await?;"),
+        controller.contains("Json(params): Json<CreatePost>"),
         "{controller}"
     );
 }
 
-/// With a reference and no unique column there is nothing that needs the
-/// path id, so `Update` takes the same `ValidWith` route as `Create`. A
-/// nullable reference is only checked when it is set.
+/// A nullable reference maps through `Option` on both sides.
 #[test]
-fn scaffold_reference_only_uses_valid_with_for_update() {
+fn scaffold_nullable_reference_maps_through_option() {
     let (dto, controller) = scaffold_backend(&[("title", "string"), ("category", "references?")]);
 
-    assert!(
-        !dto.contains("#[validate("),
-        "a nullable string may be blank: {dto}"
-    );
-    assert!(dto.contains("impl ValidateWith for CreatePost {"), "{dto}");
-    assert!(dto.contains("impl ValidateWith for UpdatePost {"), "{dto}");
-    assert!(!dto.contains("validate_for"), "{dto}");
-    assert!(
-        dto.contains("if let Some(value) = self.category_id {"),
-        "{dto}"
-    );
-    assert!(
-        controller.contains("ValidWith(Json(params)): ValidWith<Json<UpdatePost>>,"),
-        "{controller}"
-    );
+    assert!(dto.contains("pub category_id: Option<i64>"), "{dto}");
+    assert!(controller.contains(".map(Id::new)"), "{controller}");
 }
 
-/// No rule can be inferred: plain `Valid`, and no database imports.
+/// No `Validate`/`Valid` machinery for plain columns either.
 #[test]
-fn scaffold_without_db_rules_uses_valid() {
+fn scaffold_plain_columns_use_the_model_directly() {
     let (dto, controller) = scaffold_backend(&[("views", "int")]);
 
-    assert!(!dto.contains("ValidateWith"), "{dto}");
-    assert!(!dto.contains("Rules"), "{dto}");
-    assert!(
-        controller.contains("Valid(Json(params)): Valid<Json<CreatePost>>,"),
-        "{controller}"
-    );
-    assert!(!controller.contains("ValidWith"), "{controller}");
+    assert!(dto.contains("pub views: Option<i64>"), "{dto}");
+    assert!(controller.contains("Post::new()"), "{controller}");
+    assert!(controller.contains(".views(params.views)"), "{controller}");
+    assert!(!controller.contains("Valid"), "{controller}");
+}
+
+/// The scaffold wires the DTO module itself: `src/dtos/mod.rs` is created when
+/// the app has none, `pub mod dtos;` is added to `lib.rs`, and the new DTO is
+/// registered -- no hand-written `mod` line.
+#[test]
+fn scaffold_wires_the_dtos_module_when_the_app_has_none() {
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .add_empty("src/models/mod.rs")
+        .add("src/lib.rs", "pub mod app;\npub mod models;\n")
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add("src/app.rs", APP_ROUTS)
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Scaffold {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string!".to_string())],
+            frontend: false,
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let dtos = fs::read_to_string(tree_fs.root.join("src/dtos/mod.rs")).unwrap();
+    assert!(dtos.contains("pub mod posts;"), "{dtos}");
+    let lib = fs::read_to_string(tree_fs.root.join("src/lib.rs")).unwrap();
+    assert_eq!(lib.matches("pub mod dtos;").count(), 1, "{lib}");
 }

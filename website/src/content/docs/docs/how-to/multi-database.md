@@ -71,22 +71,22 @@ async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
 
 ## Look connections up by name
 
-`MultiDbInitializer` layers a `loco_rs::db::MultiDb` (a thin `HashMap<String, DatabaseConnection>` wrapper) as an axum `Extension`:
+`MultiDbInitializer` layers a `loco_rs::db::MultiDb` (a thin `HashMap<String, Db>` wrapper; `Db` is loco-orm's connection pool, the same type as `ctx.db`) as an axum `Extension`:
 
 ```rust
-use sea_orm::EntityTrait;
-use axum::{response::IntoResponse, Extension};
-use loco_rs::db::MultiDb;
+use axum::Extension;
+use loco_rs::{db::MultiDb, prelude::*};
 
-pub async fn list(
-    State(ctx): State<AppContext>,
-    Extension(multi_db): Extension<MultiDb>,
-) -> Result<impl IntoResponse> {
+use crate::{dtos::reports::ReportDto, models::reports::Report};
+
+pub async fn list(Extension(multi_db): Extension<MultiDb>) -> Result<Response> {
     let third_db = multi_db.get("third_db")?;
-    let res = Entity::find().all(third_db).await;
-    format::json(res)
+    let reports = Report::query().all(third_db).await?;
+    format::json(reports.into_iter().map(ReportDto::from).collect::<Vec<_>>())
 }
 ```
+
+Every loco-orm query and write takes the connection as its last argument, so the same model runs against whichever `&Db` you hand it.
 
 `multi_db.get(name)` returns an error if that key isn't configured — no silent `None`/panic.
 
@@ -100,7 +100,7 @@ pub async fn list(
 
 - Config: former `initializers.extra_db: { ... }` becomes `initializers.multi_db: { <name>: { ... } }` — pick a name for your connection and nest the same keys under it.
 - Registration: swap `Box::new(loco_rs::initializers::extra_db::ExtraDbInitializer)` for `Box::new(loco_rs::initializers::multi_db::MultiDbInitializer)`.
-- Handlers: change `Extension(db): Extension<DatabaseConnection>` to `Extension(multi_db): Extension<MultiDb>`, then look up the connection with `let db = multi_db.get("<name>")?;`.
+- Handlers: change `Extension(db): Extension<Db>` to `Extension(multi_db): Extension<MultiDb>`, then look up the connection with `let db = multi_db.get("<name>")?;`.
 
 ## Next
 
