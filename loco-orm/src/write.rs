@@ -3417,7 +3417,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             Box::pin(M::__before_write_in(
                 &mut Draft::updating(&record, &mut sets),
                 Op::Update,
-                &AsPrimary::over(db),
+                &AsPrimary::over(&Erased::new(db)),
             ))
             .await?;
         }
@@ -3476,10 +3476,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
             if settles::<M, E>(db) {
-                Box::pin(settle_with::<M, E, K>(
+                Box::pin(settle_with::<M, _, K>(
                     &record,
                     Op::Update,
-                    db,
+                    &Erased::new(db),
                     pending,
                     kids,
                 ))
@@ -3612,16 +3612,22 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             stored
         };
         if M::COUNTS {
-            Box::pin(stored.__count_parents(Some(&record), 0, !no_touch, db)).await?;
+            Box::pin(stored.__count_parents(Some(&record), 0, !no_touch, &Erased::new(db))).await?;
         }
         for hop in &cascades {
-            Box::pin(assoc::cascade_key::<M, E>(&record, &stored, hop, db)).await?;
+            Box::pin(assoc::cascade_key::<M, _>(
+                &record,
+                &stored,
+                hop,
+                &Erased::new(db),
+            ))
+            .await?;
         }
         if settles::<M, E>(db) {
-            Box::pin(settle_with::<M, E, K>(
+            Box::pin(settle_with::<M, _, K>(
                 &stored,
                 Op::Update,
-                db,
+                &Erased::new(db),
                 pending,
                 kids,
             ))
@@ -3629,7 +3635,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         // After the model's own `after_update` callbacks: Rails' `belongs_to .. touch` is declared before them.
         if M::TOUCHES && !no_touch {
-            Box::pin(stored.__touch_parents(Some(&record), false, db)).await?;
+            Box::pin(stored.__touch_parents(Some(&record), false, &Erased::new(db))).await?;
         }
         // `current` is the record as it was read: nothing wrote to it since, so it is the "was" side.
         if !track {
