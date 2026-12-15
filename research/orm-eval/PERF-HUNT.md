@@ -235,3 +235,10 @@ Line-reduction passes wait until these land.
 - Lines: −101 net. Generated SQL is unchanged.
 - Dead-code scan, dropped: every never-executed function of 30+ lines has a caller or is public API.
 - Follow-up: `Include::map_loads` replaces five rebuild literals, −47 lines. APPS total: −148 source lines.
+
+## Q1: mutation score, shard 0/50 (15 Dec)
+
+- Script: D3803 mutants.sh, ORM_PG_URL set, run on the tree from before the A15/S14 merges.
+- Result: 18/36 caught (50%), 12 unviable.
+- All 18 misses are in `render/mod.rs` and its `inline_binds`, `distinct_column`, `strip_direction` and `dollar_number` functions, which the selected test binaries do not pin. Routed to APPS for targeted unit tests.
+- The shard 0/100 trial scored 12/13, so the score depends on which shard runs.
