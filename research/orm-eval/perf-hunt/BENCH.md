@@ -291,3 +291,21 @@ Both stacks land in either a ~2.0-2.7 ms mode or a ~4.2-5.7 ms mode, and the slo
 **SQLite c1/c5/c7 pinned, syscall comparison** (`strace -f -c`, whole extra run, pinned): pwrite64 27.7k loco vs 27.6k raw, fsync 45 vs 47, fcntl (SQLite lock ops, one set per statement/transaction) 206k vs 205k. Same write volume, same commits, same statement count. The pinned gap on c1/c5/c7 is per-row CPU in the ORM layer, not extra statements or transactions.
 
 Clippy (`--lib --bins -D warnings`): clean for loco-orm bench, sqlx-raw and sea-orm (one unused `mut` in `bench_pg.rs` fixed). `--all-targets` fails in older probe examples (`probes/m5.rs`, `p1t`) that predate this work.
+
+## Callgrind: SQLite c1 (nested includes) and c5 (insert 1k), loco vs raw sqlx (measured)
+
+Method: `valgrind --tool=callgrind` on the release `bench` / `bench_extra` binaries, `BENCH_MODE=extra BENCH_OPS_ONLY=<op> BENCH_OPS_RUNS=<R>`, R=1 and R=3.
+Ir/op = (Ir(R=3) - Ir(R=1)) / (2 runs x iterations per run), which cancels setup and seeding. c1 = 400 iterations, c5 = 20 batches of 1000 rows.
+c5's loop also builds the rows and does the untimed `delete_all`, on both sides. Callgrind counts instructions, not time.
+
+| op | loco Ir/op | raw sqlx Ir/op | ratio |
+|---|---|---|---|
+| c1 (3-level nested include, 20 users / 600 comments) | 10.57 M | 12.55 M | 0.84x |
+| c5 (insert 1000 rows, per batch) | 32.15 M | 21.58 M | 1.49x |
+
+c1: loco executes fewer instructions than raw, so the pinned wall-clock gap on c1 is not instruction count.
+Top loco self costs (Ir/op): libc malloc family ~3.0 M (_int_malloc 1.18 M, _int_free 0.68 M, malloc 0.49 M, consolidate 0.40 M, free 0.23 M), sqlite3VdbeExec 0.89 M, pthread mutex lock/unlock 0.76 M.
+loco-orm functions only: driver/sqlite.rs timestamp decode `parse_naive_fast` + closure 0.36 M, `get_i64` 0.13 M, `text_ref`/`text`/`get_timestamp` 0.16 M; load.rs `Include::load_with` 0.15 M; macro output (`Comment::__found`, `Post::__from_row`) 0.08 M; `types::decode` 0.06 M.
+
+c5: loco-orm functions (Ir/batch): write.rs `stored_row_into::<Post>` 1.02 M; driver/sqlite.rs `prepare` 0.38 M; render/dml.rs `insert_owned` 0.32 M; render/sql.rs `push_bind` 0.28 M and `bind_owned` 0.23 M; write.rs `InsertMany::statements` 0.25 M; `drop_glue<Bind>` 0.15 M; types.rs `truncate_micros` 0.12 M; write.rs `take_marks` retain 0.05 M; `ValidationErrors` drop 0.05 M.
+Non-loco-orm: chrono `StrftimeItems::next` 2.24 M + `DelayedFormat::fmt` 2.04 M (= 4.3 M, 13% of the batch) from the timestamp bind in driver/sqlite.rs (`Bind::Timestamp` -> `format(TIMESTAMP_FORMAT).to_string()`), sqlite3VdbeExec 2.91 M, malloc family ~3.8 M.
