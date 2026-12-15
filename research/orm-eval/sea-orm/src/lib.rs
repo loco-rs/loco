@@ -40,7 +40,7 @@ pub async fn connect_backend() -> Result<DatabaseConnection, DbErr> {
         }
         opt = ConnectOptions::new(format!("sqlite://{path}?mode=rwc"));
     }
-    opt.sqlx_logging(false).max_connections(32);
+    opt.sqlx_logging(false).max_connections(std::env::var("BENCH_POOL_SIZE").ok().and_then(|s| s.parse().ok()).unwrap_or(32));
     if std::env::var("BENCH_POOL_CHECK").is_ok_and(|v| v == "off") {
         opt.test_before_acquire(false);
     }
