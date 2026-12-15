@@ -34,7 +34,7 @@ use crate::bgworker::JobStatus;
 use crate::{
     app::{AppContext, Hooks},
     boot::{
-        create_app, create_context, list_middlewares, run_scheduler, run_task, start, RunDbCommand,
+        create_context, list_middlewares, run_scheduler, run_task, start, RunDbCommand,
         ServeParams, StartMode,
     },
     doctor,
@@ -817,31 +817,6 @@ pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
     let _guard = task_span.enter();
 
     match cli.command {
-        Commands::Start {
-            worker,
-            server_and_worker,
-            all,
-            scheduler,
-            binding,
-            port,
-            no_banner,
-        } => {
-            let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
-
-            let boot_result = Box::pin(create_app::<H, M>(
-                start_mode,
-                &environment,
-                app_context.config,
-            ))
-            .await?;
-            let serve_params = ServeParams {
-                port: port.unwrap_or(boot_result.app_context.config.server.port),
-                binding: binding
-                    .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
-            };
-            start::<H>(boot_result, serve_params, no_banner).await?;
-        }
-        #[cfg(feature = "with-db")]
         Commands::Db { command } => {
             if matches!(command, DbCommands::Create) {
                 db::create(&app_context.config.database.uri).await?;
@@ -866,6 +841,24 @@ async fn dispatch_common<H: Hooks>(
     app_context: AppContext,
 ) -> crate::Result<()> {
     match command {
+        Commands::Start {
+            worker,
+            server_and_worker,
+            all,
+            scheduler,
+            binding,
+            port,
+            no_banner,
+        } => {
+            let mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
+            let boot_result = H::boot(mode, environment, app_context.config).await?;
+            let serve_params = ServeParams {
+                port: port.unwrap_or(boot_result.app_context.config.server.port),
+                binding: binding
+                    .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
+            };
+            Box::pin(start::<H>(boot_result, serve_params, no_banner)).await?;
+        }
         Commands::Routes {} => show_list_endpoints::<H>(&app_context),
         Commands::Middleware { show_config } => {
             let middlewares = list_middlewares::<H>(&app_context);
@@ -961,16 +954,6 @@ async fn dispatch_common<H: Hooks>(
                 ))
             })?;
         }
-        // `Start` and (with `with-db`) `Db` are handled by the caller before
-        // delegating here. Map them to an explicit error instead of a
-        // wildcard arm so the match stays exhaustive against future
-        // `Commands` variants.
-        Commands::Start { .. } => {
-            return Err(Error::string(
-                "internal error: `Start` command must be handled by the caller, not \
-                 `dispatch_common`",
-            ));
-        }
         #[cfg(feature = "with-db")]
         Commands::Db { .. } => {
             return Err(Error::string(
@@ -997,29 +980,7 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
 
-    match cli.command {
-        Commands::Start {
-            worker,
-            server_and_worker,
-            all,
-            scheduler,
-            binding,
-            port,
-            no_banner,
-        } => {
-            let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
-
-            let boot_result = create_app::<H>(start_mode, &environment, app_context.config).await?;
-            let serve_params = ServeParams {
-                port: port.unwrap_or(boot_result.app_context.config.server.port),
-                binding: binding
-                    .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
-            };
-            start::<H>(boot_result, serve_params, no_banner).await?;
-        }
-        command => dispatch_common::<H>(command, &environment, app_context).await?,
-    }
-    Ok(())
+    dispatch_common::<H>(cli.command, &environment, app_context).await
 }
 
 fn create_root_span(environment: &Environment) -> tracing::Span {
@@ -1207,6 +1168,56 @@ mod tests {
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
         Playground::command().debug_assert();
+    }
+
+    #[tokio::test]
+    async fn start_passes_the_selected_mode_to_the_boot_hook() {
+        use crate::{bgworker::Queue, boot::BootResult, config::Config, controller::AppRoutes};
+
+        struct App;
+
+        #[async_trait::async_trait]
+        impl Hooks for App {
+            fn app_name() -> &'static str {
+                "boot-test"
+            }
+
+            async fn boot(
+                mode: StartMode,
+                _environment: &Environment,
+                _config: Config,
+            ) -> crate::Result<BootResult> {
+                assert_eq!(mode, StartMode::ServerAndWorker);
+                Err(Error::string("stopped by boot hook"))
+            }
+
+            fn routes(_: &AppContext) -> AppRoutes {
+                unreachable!()
+            }
+
+            async fn connect_workers(_: &AppContext, _: &Queue) -> crate::Result<()> {
+                unreachable!()
+            }
+
+            fn register_tasks(_: &mut task::Tasks) {}
+
+            #[cfg(feature = "with-db")]
+            async fn truncate(_: &AppContext) -> crate::Result<()> {
+                unreachable!()
+            }
+
+            #[cfg(feature = "with-db")]
+            async fn seed(_: &AppContext, _: &std::path::Path) -> crate::Result<()> {
+                unreachable!()
+            }
+        }
+
+        let cli = Cli::try_parse_from(["loco", "start", "--server-and-worker"]).unwrap();
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let err = dispatch_common::<App>(cli.command, &Environment::Test, ctx)
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "stopped by boot hook");
     }
 
     #[test]
