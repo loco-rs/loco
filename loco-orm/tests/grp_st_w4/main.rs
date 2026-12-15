@@ -10,6 +10,7 @@ mod common;
 #[path = "../w4_support/migrations/mod.rs"]
 mod migrations;
 
+mod p9_bare_write;
 mod st_array_mutate;
 mod st_database_tasks;
 mod st_database_url;

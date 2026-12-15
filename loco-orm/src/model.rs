@@ -1154,6 +1154,7 @@ pub trait Callbacks: Record {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeWriteIn);
         async { Ok(()) }
     }
 
@@ -1167,6 +1168,7 @@ pub trait Callbacks: Record {
     /// or other rows before the delete. An `Err` stops the delete and, with it, the transaction
     /// the call holds. Runs after `before_delete` and before the `before_destroy` chain (D252).
     fn before_delete_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeDeleteIn);
         async { Ok(()) }
     }
 
@@ -1179,6 +1181,7 @@ pub trait Callbacks: Record {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterWrite);
         async { Ok(()) }
     }
 
@@ -1191,6 +1194,7 @@ pub trait Callbacks: Record {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterWriteIn);
         async { Ok(()) }
     }
 
@@ -1213,6 +1217,7 @@ pub trait Callbacks: Record {
         _op: Op,
         _tx: &crate::exec::Transaction<'_>,
     ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeCommitIn);
         async { Ok(()) }
     }
 
@@ -1230,6 +1235,7 @@ pub trait Callbacks: Record {
         _op: Op,
         _db: &crate::exec::Db,
     ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterCommitIn);
         async { Ok(()) }
     }
 

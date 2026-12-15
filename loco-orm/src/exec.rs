@@ -2853,6 +2853,12 @@ impl Db {
         self.inner.hooks.prepared()
     }
 
+    /// Whether the pool is pinned (`pin_connection`): its connection's transaction is the outer
+    /// one of every write, which then takes a savepoint.
+    pub(crate) fn pinned(&self) -> bool {
+        self.inner.pool.ops().pinned()
+    }
+
     /// Rails `connection.clear_cache!`: forget every prepared statement, in the registry and
     /// in the driver's cache of each idle connection.
     pub async fn clear_statement_cache(&self) {

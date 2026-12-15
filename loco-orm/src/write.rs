@@ -6,6 +6,7 @@ mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;
+pub(crate) mod probe;
 mod shapes;
 mod unsaved;
 pub use assoc::{
@@ -331,8 +332,16 @@ where
     E: Executor + Suits<M::Write>,
 {
     match pool_of::<M, E>(db) {
+        // Nothing after the statement can fail it or wait for a commit: one statement, no
+        // transaction (P9).
+        Some(pool) if probe::bare::<M, E>(db, Op::Create).is_some() => {
+            insert_in::<M, _>(given, pool).await
+        }
         Some(pool) => {
-            Box::pin(pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)).await
+            let row =
+                Box::pin(pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)).await?;
+            probe::probed::<M>(Op::Create);
+            Ok(row)
         }
         None => insert_in::<M, E>(given, db).await,
     }
@@ -2911,10 +2920,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         E: Executor + Suits<M::Write>,
     {
         Ok(match pool_of::<M, E>(db) {
+            // Nothing after the statement can fail it or wait for a commit (P9).
+            Some(pool) if probe::bare::<M, E>(db, Op::Update).is_some() => {
+                Box::pin(self.update_in(pool, track)).await?
+            }
             Some(pool) => {
                 // Boxed: the transaction's future is ~10 KB, and a plain update (no pool
                 // transaction, no hooks) should not carry it.
-                Box::pin(pool.transaction(async |tx| self.update_in(tx, track).await)).await?
+                let done =
+                    Box::pin(pool.transaction(async |tx| self.update_in(tx, track).await)).await?;
+                probe::probed::<M>(Op::Update);
+                done
             }
             // A hooked update inside an open transaction runs in a savepoint, so a
             // `before_write_in` that wrote a row and then aborted takes that row back
