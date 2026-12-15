@@ -378,3 +378,7 @@ Loco sits at the held floor on c4/c6/c7/c9 and between the floor and pooled raw 
 ## Q3 — mutants shard 1/50 rerun on 9edf2187c (15 Dec)
 
 21/24 caught (87.5%), 25 unviable. CORE's tests killed the earlier 5. Three survivors remain, all in write.rs and routed to CORE: kept_decimals → vec![] (:259:5), `!=` → `==` in kept_decimals (:259:16), and the deleted bigint arm in bumped (:138:9). Shards 0–1 combined: 58/61 (95%).
+
+## M6 — PG c1 gap to the held floor (BENCH, 15 Dec)
+
+loco 1092 vs held raw 874. Same 3 statements per op, same round trips, and loco uses 16% fewer client instructions (3.97M vs 4.72M). The gap is client idle time between statements (mean 95 µs vs 50 µs), together with allocator churn (649 brk calls vs 14). Malloc tuning recovers only 5–10%. Interleaved medians: loco 1200 ≈ pooled raw 1216 vs held 892, which points to pool acquire/release per statement. Next: test loco c1 on one held connection and count acquires per op.
