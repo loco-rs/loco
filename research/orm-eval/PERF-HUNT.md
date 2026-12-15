@@ -407,3 +407,11 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - Release, touch one model in C2: 102.6 s, all of it in the app crate (lib 69 s + bin 31 s). Codegen and LLVM dominate; macro expansion takes 0.23 s. In the lib's pre-optimisation IR (2.71M lines), loco-orm accounts for about 58%. It comes from generic async fns in write.rs and load.rs instantiated per model, plus their drop glue (280k lines). Routed to CORE (write.rs) and APPS (load.rs) as design-first work: non-generic cores behind thin per-model shims.
 - Dev incremental: #[model] expansion is deterministic and edits stay local. Yet a field rename or an earlier text-offset shift re-runs typeck, borrowck and coherence on every model, while a type-only edit doesn't. Spans are suspected; the bisect continues (BENCH, then GEN).
 - M10 dev-incremental culprit (BENCH): (1) A source-offset shift invalidates the whole file in rustc. This isn't specific to loco, and one model per file contains it. (2) Specific to loco: #[model] emits one marker struct per column with Clone/Copy/Debug impls. Renaming one changes the trait_impls_of sets for common std traits, which forces typeck and borrowck on every body (6–7.5 s vs 2 s, even split one model per file). Reproduced in a synthetic crate. Fix routed to GEN: one shared generic column ZST, with impls living in loco-orm.
+
+## M11 — b4 after RETURNING-free update (565a7131c)
+
+- SQLite b4 Ir per update: 68.3k -> 35.8k (-47.6%). Raw tuned: 51.8k -> 50.4k. Loco/raw Ir: +32% -> -29%.
+- SQLite pinned b4 µs/op: loco 14.7 (was 18.7), raw 23.6, SeaORM 87.5. Unpinned: loco 51.5, raw 97.6.
+- PG pinned b4: loco 114.8 (was 121.0). No regression; PG absolutes not comparable to M3 (cluster slower after restart).
+- Range columns keep the read-back path.
+- Details: BENCH.md M11, perf-hunt/m11-data/.
