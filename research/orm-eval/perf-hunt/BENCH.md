@@ -103,3 +103,35 @@ The `gauge()` gate costs nothing visible (same as the `stat()` numbers above, wi
 ## P13 / P14 (read-only judgment, not measured)
 - **P13** (`driver/sqlite.rs:318-358`, `inline_limit`): one `String` plus one `Arc<str>` per LIMIT query on the sqlx path. Two allocations is ~0.1-0.3 µs by size; the cheapest op that carries a LIMIT in the bench (b2) takes 75-200 µs, so the share is under 0.5%. The direct path avoids the `Arc<str>` (`inline_limit_view` returns a borrowed view). Status: **not changed**; below the noise floor of every bench op (run-to-run spread on b2 is 5-10 µs), so it cannot be shown by a timing run and I did not try callgrind.
 - **P14** (`driver/sqlite.rs:420-430`): `fetch_all` yields a `Vec<SqliteRow>` that is mapped into a second `Vec<Row>`. `into_iter().map().collect()` on a `Vec` is in-place when the sizes allow it; here `Row` is larger than `SqliteRow` so it reallocates once per query. That is one allocation and a 100-row memcpy. Status: **covered by P1** (the direct path builds the `Vec<Row>` once); still present on writes, in-transaction reads and `Conn` reads, where it is not worth a patch. Not measured separately.
+
+## b3/b4 with and without hooks on zen-cerf (P9), measured
+
+Tree: zen-cerf `7a0e04f3a` (includes P9 `0308f52aa`), P1 NOT applied. Release build, `-j2`.
+Bench: `research/orm-eval/loco-orm` gained `HookedPost` (before_create/before_update only, P9 may skip BEGIN/COMMIT)
+and `TxPost` (same plus a no-op `after_write`, which keeps the transaction: the no-skip control), both on the `posts`
+table; keys `b3_insert_hooked`, `b4_update_hooked`, `b3_insert_hooked_tx`, `b4_update_hooked_tx`.
+Method: `perf-hunt/b34-run.sh`, 3 passes, each value is the median of 5 runs (µs/op), table shows the median of the 3 passes
+(raw per-pass values in the run dir). One process at a time. Pinned = `taskset -c 0`. Raw sqlx and old SeaORM (2.0.4)
+use the existing binaries; they have no hook layer (raw sqlx has none; SeaORM's `ActiveModelBehavior` hooks are no-ops
+and open no transaction), so they appear only in the plain rows. PG is a local PostgreSQL 16 on the same VM; PG numbers are
+noisy (per-pass spread up to ±25%), SQLite spread is ≤10%.
+
+| µs/op | SQLite pinned b3 | b4 | SQLite unpinned b3 | b4 | PG pinned b3 | b4 | PG unpinned b3 | b4 |
+|---|---|---|---|---|---|---|---|---|
+| loco-orm plain | 48 | 24 | 95 | 69 | 191 | 155 | 319 | 263 |
+| loco-orm hooked (P9 skip) | 48 | 28 | 98 | 75 | 184 | 192 | 256 | 230 |
+| loco-orm hooked + after_write (tx kept) | 67 | 42 | 165 | 144 | 392 | 320 | 446 | 418 |
+| raw sqlx | 52 | 32 | 144 | 107 | 706 | 535 | 641 | 519 |
+| SeaORM 2.0.4 | 302 | 97 | 486 | 205 | 844 | 721 | 691 | 674 |
+
+Findings:
+- P9 shows. A hooked model that qualifies for the skip costs the same as a plain one (SQLite b3 48 vs 48; b4 28 vs 24).
+  Keeping the transaction costs 1.4x (pinned SQLite b3) to 2.1x (unpinned SQLite b4 144 vs 75) and about 1.7-2.0x on PG
+  (b3 392 vs 184, b4 320 vs 192, pinned).
+- Against raw sqlx loco-orm is at or below it on every row, hooked (skip) included. The tx-kept rows are above raw sqlx
+  on SQLite unpinned b4 (144 vs 107) and below it on PG. Raw sqlx on PG here (706/535) is much slower than loco's:
+  the open b3 PG mismatch from before still stands (raw sqlx uses `pool` per statement, same as the other PG rows;
+  not investigated this run).
+- PG hooked b4 (192) is above plain b4 (155) in the pinned rows although both skip a transaction; within PG noise
+  (per-pass 192/192/235 vs 166/151/155), flagged as unexplained, not claimed as a regression.
+- Patches: `p1-direct-reads-{mod,sqlite,tests}.patch` still apply cleanly (`git apply --check`) to `7a0e04f3a`. Not compiled there.

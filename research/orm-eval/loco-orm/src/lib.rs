@@ -24,6 +24,55 @@ pub struct Post {
     pub updated_at: Timestamp,
 }
 
+/// Hooked variant for b3/b4 "with hooks": before_create/before_update only (P9 may skip BEGIN/COMMIT).
+#[model(table = "posts", callbacks)]
+pub struct HookedPost {
+    pub id: Id<HookedPost>,
+    pub user_id: Id<User>,
+    pub title: String,
+    pub body: Option<String>,
+    #[column(default)]
+    pub votes: i64,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+impl Callbacks for HookedPost {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        std::hint::black_box(new.get(HookedPost::title));
+        Ok(())
+    }
+    fn before_update(_c: &mut Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// Same hooks plus a no-op `after_write`: keeps the transaction (control, no P9 skip).
+#[model(table = "posts", callbacks)]
+pub struct TxPost {
+    pub id: Id<TxPost>,
+    pub user_id: Id<User>,
+    pub title: String,
+    pub body: Option<String>,
+    #[column(default)]
+    pub votes: i64,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+impl Callbacks for TxPost {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        std::hint::black_box(new.get(TxPost::title));
+        Ok(())
+    }
+    fn before_update(_c: &mut Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
+    async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
+        Ok(())
+    }
+}
+
 pub const SQLITE_DDL: [&str; 4] = [
     "DROP TABLE IF EXISTS posts",
     "DROP TABLE IF EXISTS users",

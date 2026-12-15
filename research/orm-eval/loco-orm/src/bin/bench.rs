@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use loco_orm_eval_bench::{Post, User, POSTGRES_DDL, POSTGRES_INDEX, SQLITE_DDL, SQLITE_INDEX};
+use loco_orm_eval_bench::{HookedPost, TxPost, Post, User, POSTGRES_DDL, POSTGRES_INDEX, SQLITE_DDL, SQLITE_INDEX};
 use loco_orm::prelude::*;
 use loco_orm::{ConnectOptions, JournalMode, Synchronous};
 use serde_json::{json, Value};
@@ -171,6 +171,39 @@ async fn serial(backend: &str) -> Value {
         eprintln!("  b5 samples {samples:.1?}");
         median(samples)
     };
+    // b3/b4 with hooks: HookedPost (before_* only; P9 may skip BEGIN/COMMIT) and TxPost (+ no-op after_write: transaction kept).
+    macro_rules! hooked {
+        ($ty:ident, $tag:expr) => {{
+            let mut b3s = Vec::new();
+            for _ in 0..RUNS {
+                let start = Instant::now();
+                for i in 0..5_000 {
+                    let p = $ty::new().user_id(sink.id).title(format!("new{i}")).create(db).await.unwrap();
+                    std::hint::black_box(p);
+                }
+                b3s.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
+            }
+            {
+                let raw = db.raw_connection();
+                raw.execute(&format!("DELETE FROM posts WHERE user_id = {}", sink.id.get())).await.unwrap();
+            }
+            let mut hp = $ty::find(Id::<$ty>::new(1), db).await.unwrap();
+            let mut b4s = Vec::new();
+            let mut votes = 1_000_000i64;
+            for _ in 0..RUNS {
+                let start = Instant::now();
+                for _ in 0..5_000 {
+                    votes += 1;
+                    hp = hp.clone().change().votes(votes).update(db).await.unwrap();
+                }
+                b4s.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
+            }
+            eprintln!("  {} b3 {b3s:.1?} b4 {b4s:.1?}", $tag);
+            (median(b3s), median(b4s))
+        }};
+    }
+    let (b3_hooked, b4_hooked) = hooked!(HookedPost, "hooked");
+    let (b3_hooked_tx, b4_hooked_tx) = hooked!(TxPost, "hooked+after_write");
     json!({
         "orm": "loco-orm (this repo, typed API: find / query().order_by().limit().all() / new().create() / change().update() / with(User::posts))",
         "backend": backend,
@@ -180,6 +213,10 @@ async fn serial(backend: &str) -> Value {
         "b3_insert": b3,
         "b4_update_one_column": b4,
         "b5_eager_100_users_posts": b5,
+        "b3_insert_hooked": b3_hooked,
+        "b4_update_hooked": b4_hooked,
+        "b3_insert_hooked_tx": b3_hooked_tx,
+        "b4_update_hooked_tx": b4_hooked_tx,
         "notes": "b4: post loaded once, each op = one UPDATE of `votes` via change().votes(..).update(); b5 = with(User::posts), 2 statements"
     })
 }
