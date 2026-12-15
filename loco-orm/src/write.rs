@@ -4802,6 +4802,36 @@ mod tests {
     }
 
     #[test]
+    fn bumped_matches_the_lock_column_width() {
+        let col = || Node::column(Ledger::TABLE, "lock_version");
+        assert_eq!(
+            bumped::<Ledger>("lock_version", &Bind::I64(4)),
+            col().binary(BinOp::Add, Node::Bind(Bind::I64(1)))
+        );
+        assert_eq!(
+            bumped::<Ledger>("lock_version", &Bind::Null(LogicalType::BigInt)),
+            Node::Func(Func::Coalesce, vec![col(), Node::Bind(Bind::I64(0))])
+                .binary(BinOp::Add, Node::Bind(Bind::I64(1)))
+        );
+        assert_eq!(
+            bumped::<Ledger>("lock_version", &Bind::Null(LogicalType::Integer)),
+            Node::Func(Func::Coalesce, vec![col(), Node::Bind(Bind::I32(0))])
+                .binary(BinOp::Add, Node::Bind(Bind::I32(1)))
+        );
+    }
+
+    #[test]
+    fn kept_decimals_keeps_given_decimals_on_sqlite_only() {
+        let price: crate::types::Decimal = "1.10".parse().unwrap_or_default();
+        let columns = ["note", "price"];
+        let binds = [Bind::Text("n".into()), Bind::Decimal(price)];
+        let kept = kept_decimals(&columns, &binds, Dialect::Sqlite);
+        assert_eq!(kept, vec![("price", Bind::Decimal(price))]);
+        assert!(matches!(&kept[0].1, Bind::Decimal(d) if d.to_string() == "1.10"));
+        assert!(kept_decimals(&columns, &binds, Dialect::Postgres).is_empty());
+    }
+
+    #[test]
     fn stamp_of_keeps_the_column_type() {
         let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap_or_default();
         assert_eq!(
