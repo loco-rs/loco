@@ -192,3 +192,88 @@ Neither knob moves the result. The unpinned raw b2 (~1500) and b5 (~19000) are t
 driver here (every row batch crosses the worker thread, and unpinned each hop pays a cross-core wake-up), not an artefact of the
 raw harness; the earlier "do not publish" caveat is withdrawn. The page must show pinned and unpinned together and say why they differ;
 loco-orm's unpinned b2/b5 (686/7025) is lower; I did not measure why (the hop-count explanation is a hypothesis, not a result), only that raw is not mis-written.
+
+## Broader ops (c1-c11): loco-orm vs Rails ActiveRecord vs raw sqlx vs SeaORM
+
+Measured on zen-cerf `7a0e04f3a` (loco-orm built from that worktree, release), Intel Xeon 2.30GHz 4 vCPU VM,
+PostgreSQL 16.15, Rails AR 8.1.4.1 on Ruby 3.3.6 **without YJIT** (no YJIT Ruby exists here: recorded gap, plain AR only),
+sqlx 0.9.1, SeaORM 2.0.4. Values: microseconds per op, median of 3 passes of the per-pass median of 5 runs
+(RUNS=5). One process at a time. "pinned" = `taskset -c 0`. PG raw sqlx uses a pool with `test_before_acquire(false)`.
+Harness: `BENCH_MODE=extra` in `loco-orm/src/bin/bench.rs` and `activerecord/bench.rb`; `sqlx-raw/src/bin/bench_extra.rs`;
+`sea-orm/src/bin/bench_extra.rs`. Raw data and `agg.py`: `/home/user/orm-bench-work/cx/` (not committed).
+
+Schema/seed (identical SQL on every stack): the 100 users x 10 posts set, plus comments (3 per post for post id <= 1000),
+20 tags, 2 taggings per post (id <= 1000), images (50 User, 50 Post, polymorphic), indexes on every FK and (imageable_type, imageable_id).
+
+Ops: c1 users(limit 20) with posts with comments (asserts 600 comments); c2 posts(limit 100) with tags through taggings (200);
+c3 polymorphic images(limit 100) with imageable; c4 users JOIN posts where votes>=5, distinct, limit 50; c5 insert_all 1000 posts
+(per batch, only the insert is timed); c6 update_all votes=7 where user_id=5 (10 rows); c7 delete_all 100 rows (per batch, insert untimed);
+c8 count votes>=5; c9 exists user_id=5; c10 pluck title limit 100; c11 find_by indexed email.
+
+Caveats: c5/c7 are per batch, not per row. Raw sqlx and SeaORM have no polymorphic relation, so c3 is hand-written
+(images, then users and posts by id list). SeaORM c5 uses `exec_without_returning`; its c9 is a select-id-limit-1. Rails c5 is
+`insert_all` (one multi-row statement). SQLite unpinned numbers are dominated by cross-core wake-up between the async task and the
+sqlx worker thread (Rails is synchronous, which is why it wins c10 unpinned). Single-box, so PG c7/c8 differences of a few tenths of a ms
+are within run-to-run noise; I did not repeat them beyond the 3 passes. Why loco is faster than raw sqlx on some ops (e.g. c9) is not
+investigated here: no mechanism claimed.
+
+
+#### sqlite pinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 2,224.7 | 13,880.4 | 1,778.7 | 2,930.2 | 6.2x |
+| c2_has_many_through_includes | 866.9 | 7,657.1 | 806.6 | 807.1 | 8.8x |
+| c3_polymorphic_includes | 383.0 | 2,995.6 | 427.9 | 411.1 | 7.8x |
+| c4_scope_join | 200.0 | 678.1 | 217.0 | 235.1 | 3.4x |
+| c5_insert_all_1k | 2,713.4 | 44,429.8 | 2,001.3 | 3,896.4 | 16.4x |
+| c6_update_all | 11.7 | 111.2 | 22.6 | 33.8 | 9.5x |
+| c7_delete_all_100 | 201.7 | 433.9 | 131.5 | 456.9 | 2.2x |
+| c8_count | 47.0 | 134.3 | 47.3 | 57.9 | 2.9x |
+| c9_exists | 8.9 | 116.5 | 18.9 | 32.2 | 13.0x |
+| c10_pluck_100 | 78.2 | 174.2 | 79.7 | 99.4 | 2.2x |
+| c11_find_by_indexed | 7.6 | 59.4 | 19.0 | 32.1 | 7.9x |
+
+#### sqlite unpinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 4,587.4 | 13,710.7 | 11,428.0 | 4,558.5 | 3.0x |
+| c2_has_many_through_includes | 1,965.4 | 8,268.8 | 2,434.0 | 1,757.7 | 4.2x |
+| c3_polymorphic_includes | 1,425.2 | 3,226.4 | 2,210.3 | 1,216.4 | 2.3x |
+| c4_scope_join | 396.0 | 798.4 | 633.0 | 472.9 | 2.0x |
+| c5_insert_all_1k | 3,777.3 | 47,618.4 | 2,378.3 | 4,201.0 | 12.6x |
+| c6_update_all | 54.1 | 142.3 | 104.3 | 110.6 | 2.6x |
+| c7_delete_all_100 | 268.1 | 457.9 | 299.9 | 571.0 | 1.7x |
+| c8_count | 80.6 | 138.0 | 136.2 | 156.0 | 1.7x |
+| c9_exists | 42.0 | 139.3 | 92.3 | 114.8 | 3.3x |
+| c10_pluck_100 | 264.6 | 171.4 | 419.9 | 275.6 | 0.6x |
+| c11_find_by_indexed | 49.0 | 66.5 | 96.8 | 126.3 | 1.4x |
+
+#### pg pinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 1,942.1 | 17,846.9 | 2,025.9 | 3,353.7 | 9.2x |
+| c2_has_many_through_includes | 991.7 | 10,612.8 | 1,420.4 | 1,901.8 | 10.7x |
+| c3_polymorphic_includes | 545.7 | 5,586.9 | 1,247.5 | 1,565.8 | 10.2x |
+| c4_scope_join | 330.3 | 1,660.7 | 618.1 | 803.7 | 5.0x |
+| c5_insert_all_1k | 12,420.4 | 75,194.6 | 10,963.8 | 16,620.0 | 6.1x |
+| c6_update_all | 182.6 | 1,046.5 | 562.1 | 761.7 | 5.7x |
+| c7_delete_all_100 | 2,445.6 | 3,479.1 | 4,729.8 | 2,701.8 | 1.4x |
+| c8_count | 924.5 | 926.9 | 959.7 | 1,393.5 | 1.0x |
+| c9_exists | 67.6 | 438.2 | 141.8 | 305.4 | 6.5x |
+| c10_pluck_100 | 162.1 | 498.2 | 259.9 | 474.6 | 3.1x |
+| c11_find_by_indexed | 77.6 | 211.1 | 137.6 | 318.0 | 2.7x |
+
+#### pg unpinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 2,172.7 | 18,675.8 | 2,178.1 | 3,740.1 | 8.6x |
+| c2_has_many_through_includes | 1,529.5 | 10,773.6 | 1,508.7 | 2,004.8 | 7.0x |
+| c3_polymorphic_includes | 1,261.0 | 5,537.1 | 1,284.2 | 1,810.9 | 4.4x |
+| c4_scope_join | 586.4 | 1,640.4 | 737.7 | 859.4 | 2.8x |
+| c5_insert_all_1k | 11,845.9 | 70,154.5 | 14,291.8 | 17,621.1 | 5.9x |
+| c6_update_all | 364.8 | 1,027.1 | 349.0 | 699.0 | 2.8x |
+| c7_delete_all_100 | 5,140.5 | 3,484.4 | 2,759.3 | 2,807.9 | 0.7x |
+| c8_count | 1,205.2 | 1,166.2 | 978.2 | 1,650.6 | 1.0x |
+| c9_exists | 107.9 | 473.3 | 114.3 | 376.7 | 4.4x |
+| c10_pluck_100 | 201.2 | 403.5 | 199.8 | 462.3 | 2.0x |
+| c11_find_by_indexed | 103.9 | 209.3 | 130.0 | 284.6 | 2.0x |
