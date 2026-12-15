@@ -388,3 +388,22 @@ loco 1092 vs held raw 874. Same 3 statements per op, same round trips, and loco 
 ## M7 — SQLite c5/c7 profile (BENCH, 15 Dec)
 
 Only three ops are above 0.8x of raw tuned on SQLite pinned: c5 at 1.00, c7 at 0.98 and b4 at 0.83. The c5 instruction count is loco 253.6M vs raw 228.9M (+10.8%). About 70% is the SQLite engine itself, the same for both stacks. Loco's extra cost is stored_row_into (7.5M) and timestamp formatting (format_naive plus from_utf8_lossy, 8.7M, against raw's 10.1M for chrono). c7's time is mostly the c5 insert path in its setup. Verdict: c5 and c7 are SQLite-bound ties. A small format_naive trim (~1.6%) is allowed if it adds no code. Next: b4.
+- Q3 follow-up: CORE f31bba07 adds two write.rs lib tests (bumped lock width, kept_decimals SQLite only). CORE applied each of the 3 survivors by hand and confirmed a test fails. Merged; a shard rerun will confirm.
+
+## M8 — SQLite b4 update (BENCH, 15 Dec)
+
+- format_naive now collects chars instead of calling from_utf8_lossy (BENCH 9a7181620). Same size, about −4M Ir on c5. Suite and conformance are green, including reversed unordered selects.
+- b4: loco runs 68.3k Ir per update vs raw 51.8k (+32%), yet takes 0.83x raw's wall time because of raw sqlx's per-statement thread handoff. The extra cost comes from `RETURNING <all columns>` on update. SQLite opens an ephemeral btree and page cache per call to serve it, and memset/malloc churn follows. Rails' `_update_row` sends no RETURNING and uses the affected-row count. Routed to CORE: drop RETURNING when every SET is a bind; return only the expression columns (lock, counters) otherwise.
+
+## M9 — compile time and binary size (BENCH, 15 Dec) — MISS
+
+Corpus pair (same 22 SPEC tests): B = loco-rs 1.4 + SeaORM 2.0.4, C2 = branch loco + loco-orm. Rust 1.98, -j2, cold, one run per cell.
+dev clean 108.7 vs 141.1 s (1.30x); dev touch 2.07 vs 2.56 s; release clean 328 vs 411 s (1.25x); release touch 50.2 vs 102.6 s (2.04x); release stripped binary 26.0 vs 30.7 MB (1.18x).
+loco-orm is behind on every row. These are whole-app numbers, and the loco-rs versions and features differ. Next: compile_time.py (ORM only) and a per-crate and per-function breakdown of C2's release rebuild.
+
+## M10 — compile-time breakdown (BENCH, 15 Dec)
+
+- ORM only (30 models): release clean 8.53 s vs SeaORM 9.09 s (tie). Dev, editing one model: 11.15 s vs 1.82 s (6.1x), and the edit costs as much as a clean build.
+- Release, touch one model in C2: 102.6 s, all of it in the app crate (lib 69 s + bin 31 s). Codegen and LLVM dominate; macro expansion takes 0.23 s. In the lib's pre-optimisation IR (2.71M lines), loco-orm accounts for about 58%. It comes from generic async fns in write.rs and load.rs instantiated per model, plus their drop glue (280k lines). Routed to CORE (write.rs) and APPS (load.rs) as design-first work: non-generic cores behind thin per-model shims.
+- Dev incremental: #[model] expansion is deterministic and edits stay local. Yet a field rename or an earlier text-offset shift re-runs typeck, borrowck and coherence on every model, while a type-only edit doesn't. Spans are suspected; the bisect continues (BENCH, then GEN).
+- M10 dev-incremental culprit (BENCH): (1) A source-offset shift invalidates the whole file in rustc. This isn't specific to loco, and one model per file contains it. (2) Specific to loco: #[model] emits one marker struct per column with Clone/Copy/Debug impls. Renaming one changes the trait_impls_of sets for common std traits, which forces typeck and borrowck on every body (6–7.5 s vs 2 s, even split one model per file). Reproduced in a synthetic crate. Fix routed to GEN: one shared generic column ZST, with impls living in loco-orm.

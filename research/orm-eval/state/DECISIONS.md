@@ -3067,3 +3067,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3803 | COORD | mutants.sh runs lib plus 10 integration binaries, builds incrementally with debug off, 1 job, shard 0/50: lib-only caught 3/15 viable (verify 151); the trial caught 12/13 at ~1.5 min per mutant | decisions/D3803.md |
 | D3804 | Owner (15 Dec) | SQLite reads step statements directly via loco-orm-sqlite-ffi on loco-orm's own connection; writes, transactions, migrations, pooling and Postgres stay on sqlx. Supersedes D145 for SQLite reads only | decisions/D3804.md |
 | D3805 | COORD | banned.sh allows `thread_local!` in render/mod.rs (read-label cache) and write/probe.rs (P9 default-callback cache): both are per-thread copies of shared, deterministic results, not ambient state | decisions/D3805.md |
+| D3806 | Owner (15 Dec) | Postgres stays on sqlx: its client overhead is the accepted floor; no custom Postgres driver | decisions/D3806.md |
+| D3807 | Owner (15 Dec) | The results page is not made public for now; it stays a private draft for the owner | decisions/D3807.md |
+| D3808 | Owner (15 Dec) | APPS may install the Ruby `pg` gem so the Rails app runs on Postgres in the three-way comparison | decisions/D3808.md |
