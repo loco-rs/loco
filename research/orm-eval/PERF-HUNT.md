@@ -389,3 +389,8 @@ loco 1092 vs held raw 874. Same 3 statements per op, same round trips, and loco 
 
 Only three ops are above 0.8x of raw tuned on SQLite pinned: c5 at 1.00, c7 at 0.98 and b4 at 0.83. The c5 instruction count is loco 253.6M vs raw 228.9M (+10.8%). About 70% is the SQLite engine itself, the same for both stacks. Loco's extra cost is stored_row_into (7.5M) and timestamp formatting (format_naive plus from_utf8_lossy, 8.7M, against raw's 10.1M for chrono). c7's time is mostly the c5 insert path in its setup. Verdict: c5 and c7 are SQLite-bound ties. A small format_naive trim (~1.6%) is allowed if it adds no code. Next: b4.
 - Q3 follow-up: CORE f31bba07 adds two write.rs lib tests (bumped lock width, kept_decimals SQLite only). CORE applied each of the 3 survivors by hand and confirmed a test fails. Merged; a shard rerun will confirm.
+
+## M8 — SQLite b4 update (BENCH, 15 Dec)
+
+- format_naive now collects chars instead of calling from_utf8_lossy (BENCH 9a7181620). Same size, about −4M Ir on c5. Suite and conformance are green, including reversed unordered selects.
+- b4: loco runs 68.3k Ir per update vs raw 51.8k (+32%), yet takes 0.83x raw's wall time because of raw sqlx's per-statement thread handoff. The extra cost comes from `RETURNING <all columns>` on update. SQLite opens an ephemeral btree and page cache per call to serve it, and memset/malloc churn follows. Rails' `_update_row` sends no RETURNING and uses the affected-row count. Routed to CORE: drop RETURNING when every SET is a bind; return only the expression columns (lock, counters) otherwise.
