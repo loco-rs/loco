@@ -1,11 +1,13 @@
-"""Same data as seed.py, as SQL on stdout for `psql`. usage: seed_pg.py [sea]   (sea: join table is post_tags)"""
+"""Same data as seed.py, as SQL on stdout for `psql`. usage: seed_pg.py [sea|rails]   (sea: join table is post_tags; rails: users has no pid/password/api_key)"""
 import sys, uuid, random
 random.seed(1)
 join = 'post_tags' if len(sys.argv) > 1 and sys.argv[1] == 'sea' else 'posts_tags'
+rails = len(sys.argv) > 1 and sys.argv[1] == 'rails'
 T = "2026-01-01 00:00:00"
 o = ["begin;"]
 for i in range(1, 51):
-    o.append(f"insert into users(id,pid,email,password,api_key,name,created_at,updated_at) values({i},'{uuid.uuid4()}','u{i}@x.io','x','k{i}','User {i}','{T}','{T}');")
+    if rails: o.append(f"insert into users(id,email,name,created_at,updated_at) values({i},'u{i}@x.io','User {i}','{T}','{T}');")
+    else: o.append(f"insert into users(id,pid,email,password,api_key,name,created_at,updated_at) values({i},'{uuid.uuid4()}','u{i}@x.io','x','k{i}','User {i}','{T}','{T}');")
 for i in range(1, 21): o.append(f"insert into tags(id,name,created_at,updated_at) values({i},'tag{i}','{T}','{T}');")
 cid = 1
 for p in range(1, 1001):

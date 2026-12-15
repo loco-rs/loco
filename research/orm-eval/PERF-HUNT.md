@@ -407,3 +407,31 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - Release, touch one model in C2: 102.6 s, all of it in the app crate (lib 69 s + bin 31 s). Codegen and LLVM dominate; macro expansion takes 0.23 s. In the lib's pre-optimisation IR (2.71M lines), loco-orm accounts for about 58%. It comes from generic async fns in write.rs and load.rs instantiated per model, plus their drop glue (280k lines). Routed to CORE (write.rs) and APPS (load.rs) as design-first work: non-generic cores behind thin per-model shims.
 - Dev incremental: #[model] expansion is deterministic and edits stay local. Yet a field rename or an earlier text-offset shift re-runs typeck, borrowck and coherence on every model, while a type-only edit doesn't. Spans are suspected; the bisect continues (BENCH, then GEN).
 - M10 dev-incremental culprit (BENCH): (1) A source-offset shift invalidates the whole file in rustc. This isn't specific to loco, and one model per file contains it. (2) Specific to loco: #[model] emits one marker struct per column with Clone/Copy/Debug impls. Renaming one changes the trait_impls_of sets for common std traits, which forces typeck and borrowck on every body (6–7.5 s vs 2 s, even split one model per file). Reproduced in a synthetic crate. Fix routed to GEN: one shared generic column ZST, with impls living in loco-orm.
+
+## M11 — b4 after RETURNING-free update (565a7131c)
+
+- SQLite b4 Ir per update: 68.3k -> 35.8k (-47.6%). Raw tuned: 51.8k -> 50.4k. Loco/raw Ir: +32% -> -29%.
+- SQLite pinned b4 µs/op: loco 14.7 (was 18.7), raw 23.6, SeaORM 87.5. Unpinned: loco 51.5, raw 97.6.
+- PG pinned b4: loco 114.8 (was 121.0). No regression; PG absolutes not comparable to M3 (cluster slower after restart).
+- Range columns keep the read-back path.
+- Details: BENCH.md M11, perf-hunt/m11-data/.
+
+## M12 — dev incremental, one file per model (30 models, clean baseline)
+
+- Comment edit 5.3 s; add-column 12.6 s. The earlier ~9-11 s came from a single-file harness, where span shifts re-check everything.
+- Add-column cost is the trait-impl set changing (12 impls per plain column, 17 numeric). Trimming the count doesn't help; only zero new impls would.
+- Generic `Col<..>` (S13) gives 3.6 / 7.5 s but rustc prints `Col<..>`/`__names` in its note/help lines. Not taken: diagnostics win. Add-column stays at 12.6 s.
+- Like-for-like (BENCH M12, one file per model, -j2): dev comment loco 4.05 s vs SeaORM 1.41; add-column 9.81 vs 1.59; rename 8.73 vs 1.47. Release edits: loco 7.3-7.8 s vs SeaORM 8.4-8.6 s (loco faster). Dev column-edit gap ~6x remains: MISS.
+
+## E3 — three-way app on PG16 (APPS A23, tree 3d089230d, oha 8 conns, 3x8 s)
+
+| req/s (p99 ms) | Rails 8 | old Loco + SeaORM | new Loco |
+|---|---|---|---|
+| index | 465 (42.6) | 1575 (9.2) | 1906 (7.2) |
+| show | 823 (25.0) | 2467 (6.3) | 3582 (4.4) |
+| create | 467 (33.7) | 1703 (9.6) | 2283 (6.9) |
+
+- New vs SeaORM: +21% / +45% / +34%. New vs Rails: 4.1x / 4.4x / 4.9x.
+- Noise 17-28% on some Rails/new cells. Create includes 422s from repeated titles (bench artifact) on all stacks; new Loco 0.1% 409.
+- Raw: e2e/three_way/{rails,sea,c2}_pg_v2.txt.
+- E3 rerun on ee2a3b637 (A24): index 1891, show 3401, create 1981 req/s. The create drop vs 3d089230d is not in the ORM: A/B b3 Ir +0.15% (SQLite), PG b3 median 118.1 old vs 107.9 new (within 15-25% spread). Treated as VM noise.

@@ -26,5 +26,6 @@ Raw per-run files in `three_way/` (`<stack>_<db>.txt`, one line per run, `cells_
 Stacks: Rails 8.1.4.1 clustered (`puma -w 4 -t 5:5`, SQLite); `loco-seaorm/blog` (released loco-rs 1.4 + SeaORM 2.0); `loco-orm-gen` (C2, this branch, zen-cerf 2b6a5312 + A17-A20).
 Seeds: `seed.py <db> [loco|sea]` (SQLite; `sea` = 16-byte uuid blobs and the `post_tags` join table), `seed_pg.py [sea] | psql` (PG). Same rows in every stack.
 Both Loco apps had `db-postgres` (and SeaORM `sqlx-postgres`) added to Cargo.toml so one binary serves either URL; the SQLite cells ran on the earlier SQLite-only builds.
-Rails on PG: not run (pg gem not installable here). Postgres 16, local, shared with the client and server on the same 4 cores.
+Postgres 16, local, shared with the client and server on the same 4 cores.
+**PG v2 pass (all three stacks in one session, zen-cerf 3d089230d C2 rebuilt, Rails with the `pg` 1.7.1 gem via a scratch Gemfile)**: raw files `three_way/{rails,sea,c2}_pg_v2.txt`; `seed_pg.py rails` seeds Rails (its users table has no pid/password/api_key). The first Rails attempt seeded nothing (404/422 everywhere) and was rerun with the fixed seed, all three stacks again. `rails_pg.txt` is superseded by `rails_pg_v2.txt`.
 oha counts any HTTP response as a success, so read the status mix in each line: SeaORM + SQLite create is mostly `500 database is locked`.

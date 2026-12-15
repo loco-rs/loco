@@ -12,16 +12,19 @@ impl<'a> Generator<'a> {
         let module = &self.module;
         let mut items = Vec::new();
         let mut decoys = Vec::new();
+        let null_of = |nullable: bool| {
+            if nullable {
+                quote!(#p::Nullable)
+            } else {
+                quote!(#p::NotNull)
+            }
+        };
 
         for field in self.transients {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = format!("~{}", field.ident.unraw());
-            let null = if field.nullable {
-                quote!(#p::Nullable)
-            } else {
-                quote!(#p::NotNull)
-            };
+            let null = null_of(field.nullable);
             decoys.push(quote! { pub enum #ident {} });
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
@@ -41,11 +44,7 @@ impl<'a> Generator<'a> {
             decoys.push(quote! { pub enum #ident {} });
             match &field.kind {
                 FieldKind::Plain => {
-                    let null = if field.nullable {
-                        quote!(#p::Nullable)
-                    } else {
-                        quote!(#p::NotNull)
-                    };
+                    let null = null_of(field.nullable);
                     // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
                     let post_read = field.decimal_pq.map(|(precision, scale)| {
                         quote! {
