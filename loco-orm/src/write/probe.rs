@@ -113,7 +113,7 @@ fn decide(id: TypeId, update: bool, skip: bool) -> bool {
 
 /// The pool a hooked create or update (`op`) of `M` on `db` may write on without a
 /// transaction, or `None` when it keeps one.
-pub(super) fn bare<'a, M: Model, E: Executor>(db: &'a E, op: Op) -> Option<&'a Db> {
+pub(super) fn bare<M: Model, E: Executor>(db: &E, op: Op) -> Option<&Db> {
     if !M::HOOKED
         || M::QUERY_RULES
         || M::COUNTS
