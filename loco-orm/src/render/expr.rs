@@ -6,7 +6,6 @@
 //! `legacy::expr` would have built, [`needs_parens`] says whether sea-query wraps it.
 //! `Exists`, `Scalar` and `InQuery` (S3) write their subquery through `select::select_into`
 //! (compound, `WITH` and lock included, S4).
-#![allow(dead_code)] // routed through dml.rs
 
 use super::dialect::SqlDialect;
 use super::select::select_into;

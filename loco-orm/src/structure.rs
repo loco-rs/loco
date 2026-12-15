@@ -11,6 +11,7 @@ use std::process::Command;
 
 use crate::error::{Error, Result};
 use crate::exec::{Db, Dialect};
+use crate::migrate::reflect::Reflect;
 use crate::raw;
 
 /// A table left out of a structure dump.
@@ -174,11 +175,13 @@ impl Db {
     /// # Errors
     /// The database's.
     pub async fn charset(&self) -> Result<String> {
-        let sql = match self.dialect() {
-            Dialect::Postgres => "SHOW server_encoding",
-            Dialect::Sqlite => "PRAGMA encoding",
-        };
-        Ok(raw::query::<(String,)>(sql).one(self).await?.0)
+        match self.dialect() {
+            Dialect::Postgres => self.schema().encoding().await,
+            Dialect::Sqlite => Ok(raw::query::<(String,)>("PRAGMA encoding")
+                .one(self)
+                .await?
+                .0),
+        }
     }
 
     /// The database's collation (`db:collation`): PostgreSQL's `datcollate`; SQLite has no
@@ -189,14 +192,7 @@ impl Db {
     pub async fn collation(&self) -> Result<Option<String>> {
         match self.dialect() {
             Dialect::Sqlite => Ok(None),
-            Dialect::Postgres => Ok(Some(
-                raw::query::<(String,)>(
-                    "SELECT datcollate FROM pg_database WHERE datname = current_database()",
-                )
-                .one(self)
-                .await?
-                .0,
-            )),
+            Dialect::Postgres => self.schema().collation().await.map(Some),
         }
     }
 }

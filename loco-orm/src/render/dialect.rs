@@ -2,7 +2,6 @@
 //!
 //! S1 ships what the core buffer needs: the placeholder style, the array switch and the
 //! dialect tag. Later steps add the remaining constants of §2.2 beside them.
-#![allow(dead_code)] // routed from S2 on
 
 use crate::error::Dialect;
 
@@ -10,8 +9,6 @@ use crate::error::Dialect;
 /// [`Dialect`] arm (SPEC §1.3 rule 8).
 pub(crate) trait SqlDialect: Copy + Default + 'static {
     const DIALECT: Dialect;
-    /// Array binds (`CAST(.. AS t[])`, `= ANY`, `@>`, `&&`) exist.
-    const ARRAYS: bool;
     /// The most bind variables the driver accepts in one statement (SQLite 32766, PostgreSQL
     /// 65535). A statement that would bind more is written again with its `IN` lists as
     /// literals. This is the driver's limit, not Rails' `bind_params_length` (999 on SQLite).
@@ -28,7 +25,6 @@ pub(crate) struct Postgres;
 
 impl SqlDialect for Sqlite {
     const DIALECT: Dialect = Dialect::Sqlite;
-    const ARRAYS: bool = false;
     const BIND_LIMIT: usize = 32_766;
     fn placeholder(sql: &mut String, _n: usize) {
         sql.push('?');
@@ -37,7 +33,6 @@ impl SqlDialect for Sqlite {
 
 impl SqlDialect for Postgres {
     const DIALECT: Dialect = Dialect::Postgres;
-    const ARRAYS: bool = true;
     const BIND_LIMIT: usize = 65_535;
     fn placeholder(sql: &mut String, n: usize) {
         sql.push('$');
@@ -98,6 +93,5 @@ mod tests {
     fn dialect_tags() {
         assert_eq!(Sqlite::DIALECT, Dialect::Sqlite);
         assert_eq!(Postgres::DIALECT, Dialect::Postgres);
-        const { assert!(!Sqlite::ARRAYS && Postgres::ARRAYS) };
     }
 }

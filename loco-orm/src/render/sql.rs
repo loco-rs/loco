@@ -306,9 +306,12 @@ impl<D: SqlDialect> Sink for Inline<D> {
     }
 }
 
-/// Collects binds only: the cache-hit path. Writes no text.
+/// Collects binds only: the cache-hit path. Writes no text. Test-only: nothing in the
+/// shipped renderer takes this path.
+#[cfg(test)]
 pub(crate) struct BindsOnly(pub Vec<Bind>);
 
+#[cfg(test)]
 impl Sink for BindsOnly {
     const WRITES_SQL: bool = false;
     fn push(&mut self, _: &str) {}
@@ -339,6 +342,7 @@ pub(crate) trait SinkExt: Sink {
     }
     /// `schema.t` is `"schema"."t"`, one quoted identifier per dot-separated part
     /// (what `ddl::quote_table` does).
+    #[cfg(test)]
     fn table(&mut self, name: &str) {
         if !Self::WRITES_SQL {
             return;
@@ -355,6 +359,7 @@ pub(crate) trait SinkExt: Sink {
         self.ident(name);
     }
     /// `"t"."c"`, or `"s"."t"."c"` for a schema-qualified table.
+    #[cfg(test)]
     fn column(&mut self, table: &str, column: &str) {
         self.table(table);
         self.push_char('.');
@@ -376,6 +381,7 @@ pub(crate) trait SinkExt: Sink {
         }
     }
     /// `'it''s'` (DDL only).
+    #[cfg(test)]
     fn text_literal(&mut self, s: &str) {
         if !Self::WRITES_SQL {
             return;
@@ -389,6 +395,7 @@ pub(crate) trait SinkExt: Sink {
         }
         self.push_char('\'');
     }
+    #[cfg(test)]
     fn list<T>(
         &mut self,
         items: &[T],
@@ -403,6 +410,7 @@ pub(crate) trait SinkExt: Sink {
         }
         Ok(())
     }
+    #[cfg(test)]
     fn parens(&mut self, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
         self.push_char('(');
         f(self)?;
