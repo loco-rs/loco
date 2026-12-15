@@ -1863,35 +1863,27 @@ pub trait Kids<M: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __before<E: Executor>(
         &mut self,
-        current: Option<&M>,
-        values: &mut Vec<(&'static str, Bind)>,
-        skip: bool,
-        db: &E,
-    ) -> impl Future<Output = Result<()>> + Send;
+        _current: Option<&M>,
+        _values: &mut Vec<(&'static str, Bind)>,
+        _skip: bool,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __after<E: Executor>(
         &mut self,
-        record: &M,
-        fresh: bool,
-        skip: bool,
-        db: &E,
-    ) -> impl Future<Output = Result<()>> + Send;
+        _record: &M,
+        _fresh: bool,
+        _skip: bool,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
 }
 
 impl<M: Keyed + Writable> Kids<M> for () {
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
-    async fn __before<E: Executor>(
-        &mut self,
-        _: Option<&M>,
-        _: &mut Vec<(&'static str, Bind)>,
-        _: bool,
-        _: &E,
-    ) -> Result<()> {
-        Ok(())
-    }
-    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: bool, _: &E) -> Result<()> {
-        Ok(())
-    }
 }
 
 impl<M, H, T> Kids<M> for (H, T)
@@ -2149,19 +2141,23 @@ pub trait Kid<M: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __before<E: Executor>(
         &mut self,
-        current: Option<&M>,
-        values: &mut Vec<(&'static str, Bind)>,
-        skip: bool,
-        db: &E,
-    ) -> impl Future<Output = Result<()>> + Send;
+        _current: Option<&M>,
+        _values: &mut Vec<(&'static str, Bind)>,
+        _skip: bool,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __after<E: Executor>(
         &mut self,
-        record: &M,
-        fresh: bool,
-        skip: bool,
-        db: &E,
-    ) -> impl Future<Output = Result<()>> + Send;
+        _record: &M,
+        _fresh: bool,
+        _skip: bool,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
 }
 
 fn check_validity<R, T, G>(child: &G, errors: &mut ValidationErrors, index: Option<usize>)
@@ -2387,16 +2383,6 @@ where
             errors,
             (indexed && R::KIND == "has_many").then_some(index),
         );
-    }
-
-    async fn __before<E: Executor>(
-        &mut self,
-        _: Option<&M>,
-        _: &mut Vec<(&'static str, Bind)>,
-        _: bool,
-        _: &E,
-    ) -> Result<()> {
-        Ok(())
     }
 
     async fn __after<E: Executor>(
@@ -2722,10 +2708,6 @@ where
             Err(other) => Err(other),
         }
     }
-
-    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: bool, _: &E) -> Result<()> {
-        Ok(())
-    }
 }
 
 /// A polymorphic parent: saved before the child, its kind and key written to the field's columns.
@@ -2792,10 +2774,6 @@ where
             ));
             values.extend(crate::expr::morph_id_columns::<F>(key));
         }
-        Ok(())
-    }
-
-    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: bool, _: &E) -> Result<()> {
         Ok(())
     }
 }
@@ -2898,16 +2876,6 @@ where
         let Some(child) = &self.child else { return };
         let index = next_index::<R>(seen);
         check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
-    }
-
-    async fn __before<E: Executor>(
-        &mut self,
-        _: Option<&M>,
-        _: &mut Vec<(&'static str, Bind)>,
-        _: bool,
-        _: &E,
-    ) -> Result<()> {
-        Ok(())
     }
 
     async fn __after<E: Executor>(
@@ -3060,16 +3028,6 @@ where
         }
     }
 
-    async fn __before<E: Executor>(
-        &mut self,
-        _: Option<&M>,
-        _: &mut Vec<(&'static str, Bind)>,
-        _: bool,
-        _: &E,
-    ) -> Result<()> {
-        Ok(())
-    }
-
     async fn __after<E: Executor>(
         &mut self,
         record: &M,
@@ -3163,16 +3121,6 @@ where
     }
 
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
-
-    async fn __before<E: Executor>(
-        &mut self,
-        _: Option<&M>,
-        _: &mut Vec<(&'static str, Bind)>,
-        _: bool,
-        _: &E,
-    ) -> Result<()> {
-        Ok(())
-    }
 
     async fn __after<E: Executor>(&mut self, record: &M, _: bool, _: bool, db: &E) -> Result<()> {
         let Some(ids) = self.ids.take() else {
