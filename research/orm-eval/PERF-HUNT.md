@@ -400,3 +400,9 @@ Only three ops are above 0.8x of raw tuned on SQLite pinned: c5 at 1.00, c7 at 0
 Corpus pair (same 22 SPEC tests): B = loco-rs 1.4 + SeaORM 2.0.4, C2 = branch loco + loco-orm. Rust 1.98, -j2, cold, one run per cell.
 dev clean 108.7 vs 141.1 s (1.30x); dev touch 2.07 vs 2.56 s; release clean 328 vs 411 s (1.25x); release touch 50.2 vs 102.6 s (2.04x); release stripped binary 26.0 vs 30.7 MB (1.18x).
 loco-orm is behind on every row. These are whole-app numbers, and the loco-rs versions and features differ. Next: compile_time.py (ORM only) and a per-crate and per-function breakdown of C2's release rebuild.
+
+## M10 — compile-time breakdown (BENCH, 15 Dec)
+
+- ORM only (30 models): release clean 8.53 s vs SeaORM 9.09 s (tie). Dev, editing one model: 11.15 s vs 1.82 s (6.1x), and the edit costs as much as a clean build.
+- Release, touch one model in C2: 102.6 s, all of it in the app crate (lib 69 s + bin 31 s). Codegen and LLVM dominate; macro expansion takes 0.23 s. In the lib's pre-optimisation IR (2.71M lines), loco-orm accounts for about 58%. It comes from generic async fns in write.rs and load.rs instantiated per model, plus their drop glue (280k lines). Routed to CORE (write.rs) and APPS (load.rs) as design-first work: non-generic cores behind thin per-model shims.
+- Dev incremental: #[model] expansion is deterministic and edits stay local. Yet a field rename or an earlier text-offset shift re-runs typeck, borrowck and coherence on every model, while a type-only edit doesn't. Spans are suspected; the bisect continues (BENCH, then GEN).
