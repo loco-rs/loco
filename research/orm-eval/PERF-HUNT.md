@@ -394,3 +394,9 @@ Only three ops are above 0.8x of raw tuned on SQLite pinned: c5 at 1.00, c7 at 0
 
 - format_naive now collects chars instead of calling from_utf8_lossy (BENCH 9a7181620). Same size, about −4M Ir on c5. Suite and conformance are green, including reversed unordered selects.
 - b4: loco runs 68.3k Ir per update vs raw 51.8k (+32%), yet takes 0.83x raw's wall time because of raw sqlx's per-statement thread handoff. The extra cost comes from `RETURNING <all columns>` on update. SQLite opens an ephemeral btree and page cache per call to serve it, and memset/malloc churn follows. Rails' `_update_row` sends no RETURNING and uses the affected-row count. Routed to CORE: drop RETURNING when every SET is a bind; return only the expression columns (lock, counters) otherwise.
+
+## M9 — compile time and binary size (BENCH, 15 Dec) — MISS
+
+Corpus pair (same 22 SPEC tests): B = loco-rs 1.4 + SeaORM 2.0.4, C2 = branch loco + loco-orm. Rust 1.98, -j2, cold, one run per cell.
+dev clean 108.7 vs 141.1 s (1.30x); dev touch 2.07 vs 2.56 s; release clean 328 vs 411 s (1.25x); release touch 50.2 vs 102.6 s (2.04x); release stripped binary 26.0 vs 30.7 MB (1.18x).
+loco-orm is behind on every row. These are whole-app numbers, and the loco-rs versions and features differ. Next: compile_time.py (ORM only) and a per-crate and per-function breakdown of C2's release rebuild.
