@@ -183,3 +183,22 @@ Full b1-b5 matrix after P9 (BENCH 4157ccde1, zen-cerf 7a0e04f3a, P1 not applied)
 
 SQLite unpinned (raw not tuned, do not publish the raw b2/b5): loco 42 / 686 / 95 / 69 / 7025.
 The only row where loco loses: SQLite pinned b5, 1.6x slower than raw (the sqlx worker-thread cost; P1 cuts it to ~980).
+
+## Broader ops c1-c11 (BENCH 07e7d647c, zen-cerf 7a0e04f3a). µs/op, pinned SQLite, loco / Rails 8.1 (no YJIT) / raw sqlx / SeaORM 2.0.4
+
+| Op | loco | Rails | raw sqlx | SeaORM |
+|---|---|---|---|---|
+| c1 nested includes | 2225 | 13880 | 1779 | 2930 |
+| c2 through includes | 867 | 7657 | 807 | 807 |
+| c3 polymorphic includes | 383 | 2996 | 428 | 411 |
+| c4 scope join | 200 | 678 | 217 | 235 |
+| c5 insert 1k rows (per batch) | 2713 | 44430 | 2001 | 3896 |
+| c6 update_all | 11.7 | 111 | 22.6 | 33.8 |
+| c7 delete 100 rows (per batch) | 202 | 434 | 132 | 457 |
+| c8 count | 47 | 134 | 47 | 58 |
+| c9 exists | 8.9 | 117 | 18.9 | 32 |
+| c10 pluck 100 | 78 | 174 | 80 | 99 |
+| c11 find_by indexed | 7.6 | 59 | 19 | 32 |
+
+PG pinned, Rails/loco: c1 9.2x, c2 10.7x, c3 10.2x, c4 5.0x, c5 6.1x, c6 5.7x, c9 6.5x; c8 a tie (~925 µs on all four).
+Misses: unpinned SQLite c10 (loco 265, Rails 171: cross-core hop); unpinned PG c7 (loco 5140, raw 2759, Rails 3484; cause unknown, assigned); raw sqlx beats loco on pinned SQLite c1/c5/c7.
