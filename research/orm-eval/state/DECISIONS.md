@@ -3064,3 +3064,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3800 | COORD | verify.sh pg_unit_parallel exports `.cargo/config.toml`'s RUST_MIN_STACK: binaries run outside cargo, and grp_aw_correlate + grp_in_m (438 tests) overflowed the stack on PG in verify 148 | decisions/D3800.md |
 | D3801 | COORD | mutants.sh gives each mutant copy its own target dir: bootstrap's config.toml target-dir made parallel mutants share one build tree (verify 150: 0 caught of 52) | decisions/D3801.md |
 | D3802 | COORD | banned.sh allows `thread_local!` in write/shapes.rs only: the P5 partial-write text memo is checked against the renderer per shape and changes no behaviour; per thread so hits take no lock | decisions/D3802.md |
+| D3803 | COORD | mutants.sh runs lib plus 10 integration binaries, builds incrementally with debug off, 1 job, shard 0/50: lib-only caught 3/15 viable (verify 151); the trial caught 12/13 at ~1.5 min per mutant | decisions/D3803.md |

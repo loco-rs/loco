@@ -160,3 +160,85 @@ Merged into zen-cerf: CORE 8501f395 (P15, S2, S3, gauge, strict-strings hang fix
 BENCH P1 (direct SQLite reads: b2 2.4x pinned / 7.5x unpinned, b5 4x / 6.5x) NOT applied. It reverses D145, an owner decision ("one driver, sqlx ... No second SQLite driver; SQLite speed is not a product goal"). Patches apply cleanly; held for the owner.
 P9 (CORE ae41250c), kept: a hooked save whose callbacks are all the defaults skips BEGIN/COMMIT after one probed transactional save (cached per TypeId and op, per thread). PG wall: create 254 -> 133 us (-48%), update 264 -> 124 us (-53%). SQLite: create -48%, update -51%. Ir per op: PG -62/-61%, SQLite -45/-48%. Never skips with counter cache, touch, dependents, lock_version, query rules, a pinned connection, an open outer tx, or runtime-registered callbacks; an early stop caches nothing. All 31 BEGIN-placement tests unchanged. To merge after the current merged-tree test run.
 Merged tree 0308f52aa (with P9): loco-orm + ffi 2,782 passed, 0 failed (SQLite + PG, kpi12_apps included); clippy -D warnings clean. The 3 earlier be_fault_telemetry PG failures were a full disk (36 GB target/debug); cleared.
+b3/b4 after P9 (BENCH 1e56e47e6, zen-cerf 7a0e04f3a), in µs/op, b3/b4:
+
+| Variant | SQLite pinned | SQLite unpinned | PG pinned | PG unpinned |
+|---|---|---|---|---|
+| loco plain | 48/24 | 95/69 | 191/155 | 319/263 |
+| loco hooked (P9 skip) | 48/28 | 98/75 | 184/192 | 256/230 |
+| loco hooked+tx | 67/42 | 165/144 | 392/320 | 446/418 |
+| raw sqlx | 52/32 | 144/107 | 706/535 | 641/519 |
+| SeaORM 2.0.4 | 302/97 | 486/205 | 844/721 | 691/674 |
+
+With P9, a hooked model costs the same as a plain one. PG raw sqlx being 2-3x slower than loco is unexplained; it must be resolved before any public claim. PG spread is up to ±25%.
+Rails conformance on merged tree 0308f52aa+ (P9 in): 8,865 passed, 0 failed.
+PG raw-sqlx gap explained (BENCH efcdf2093). (1) sqlx's default `test_before_acquire=true` pings on every acquire; loco defaults to off. With the ping off, raw pinned b3 drops 620 -> 561. (2) A sqlx `Pool` acquire/release on every statement costs 2-3x on PG. On a held raw connection: b1 68-72, b3 176-297, b4 150-201 µs; loco b1 63, b3 174, b4 166. So loco matches the raw floor, and its lead over pooled raw sqlx is pool overhead, not less work. The page shows two raw rows: pooled with the ping off, and held connection (floor).
+Full b1-b5 matrix after P9 (BENCH 4157ccde1, zen-cerf 7a0e04f3a, P1 not applied). Median µs/op, as loco / raw sqlx / SeaORM:
+
+| Setup | b1 | b2 | b3 | b4 | b5 |
+|---|---|---|---|---|---|
+| SQLite pinned | 8 / 18 / 32 | 177 / 214 / 313 | 48 / 52 / 302 | 24 / 32 / 97 | 4011 / 2451 / 4755 |
+| PG pinned (raw: ping off) | 65 / 135 / 278 | 180 / 328 / 540 | 191 / 561 / 844 | 155 / 501 / 721 | 2066 / 2291 / 3063 |
+| PG unpinned (raw: ping off) | 83 / 119 / 238 | 262 / 331 / 438 | 319 / 420 / 691 | 263 / 355 / 674 | 2136 / 2302 / 3290 |
+
+SQLite unpinned (raw not tuned, do not publish the raw b2/b5): loco 42 / 686 / 95 / 69 / 7025.
+The only row where loco loses: SQLite pinned b5, 1.6x slower than raw (the sqlx worker-thread cost; P1 cuts it to ~980).
+
+## Broader ops c1-c11 (BENCH 07e7d647c, zen-cerf 7a0e04f3a). µs/op, pinned SQLite, loco / Rails 8.1 (no YJIT) / raw sqlx / SeaORM 2.0.4
+
+| Op | loco | Rails | raw sqlx | SeaORM |
+|---|---|---|---|---|
+| c1 nested includes | 2225 | 13880 | 1779 | 2930 |
+| c2 through includes | 867 | 7657 | 807 | 807 |
+| c3 polymorphic includes | 383 | 2996 | 428 | 411 |
+| c4 scope join | 200 | 678 | 217 | 235 |
+| c5 insert 1k rows (per batch) | 2713 | 44430 | 2001 | 3896 |
+| c6 update_all | 11.7 | 111 | 22.6 | 33.8 |
+| c7 delete 100 rows (per batch) | 202 | 434 | 132 | 457 |
+| c8 count | 47 | 134 | 47 | 58 |
+| c9 exists | 8.9 | 117 | 18.9 | 32 |
+| c10 pluck 100 | 78 | 174 | 80 | 99 |
+| c11 find_by indexed | 7.6 | 59 | 19 | 32 |
+
+PG pinned, Rails/loco: c1 9.2x, c2 10.7x, c3 10.2x, c4 5.0x, c5 6.1x, c6 5.7x, c9 6.5x; c8 a tie (~925 µs on all four).
+Misses: unpinned SQLite c10 (loco 265, Rails 171: cross-core hop); unpinned PG c7 (loco 5140, raw 2759, Rails 3484; cause unknown, assigned); raw sqlx beats loco on pinned SQLite c1/c5/c7.
+c7 PG: noise, not loco. Both stacks send identical SQL (550 DELETEs, no tx, no SELECT). Postgres timing is bimodal (~2.0-2.7 ms or ~4.2-5.7 ms per 100 rows) in both stacks, pinned or not. Dropped from the loco-vs-raw claims. Pinned SQLite c1/c5/c7: statement, transaction and syscall counts match raw, so the gap is per-row CPU in the ORM layer. Next: callgrind of c1 and c5, loco vs raw.
+
+## A14: callgrind on SQLite c1/c5, loco vs raw (BENCH, 15 Dec)
+
+Instructions executed per op (Ir/op), loco / raw:
+
+- **c1** (3-level nested include): loco 10.57M, raw 12.55M, so loco is 0.84x. Loco executes fewer instructions, so the c1 wall-clock gap is not instruction count. Most of the cost is malloc/free (~3.0M) and sqlite3VdbeExec (0.89M).
+- **c5** (insert 1000 rows, per batch): loco 32.15M, raw 21.58M, so loco is 1.49x.
+  - chrono strftime in the SQLite timestamp bind: 4.3M (13%).
+  - stored_row_into: 1.02M.
+  - render insert_owned + push_bind + bind_owned: 0.82M.
+  - malloc/free: ~3.8M.
+
+Routed fixes:
+- BENCH: hand-written timestamp formatter; parse_naive_fast.
+- CORE: stored_row_into, InsertMany::statements, Bind drop, truncate_micros.
+- APPS: render binds, Include load_with.
+
+Line-reduction passes wait until these land.
+
+## A15: SQLite timestamp formatter (BENCH, 15 Dec, merged)
+
+- Change: `format_naive` replaces chrono's strftime in the SQLite timestamp binds. It falls back to chrono outside years 0..=9999 and for leap-second nanos.
+- Test: a byte-for-byte test against chrono (`format_naive_matches_chrono`).
+- c5: 32.15M → 26.40M Ir per batch (−17.9%). Gap to raw sqlx is now 1.22x (was 1.49x).
+- c1: 10.57M → 10.34M Ir/op (−2.2%, noise-level).
+
+## S14: APPS join-literal collapse (15 Dec, merged)
+
+- Change: 15 hand-written `JoinAst` literals now go through `plain_join`.
+- Lines: −101 net. Generated SQL is unchanged.
+- Dead-code scan, dropped: every never-executed function of 30+ lines has a caller or is public API.
+- Follow-up: `Include::map_loads` replaces five rebuild literals, −47 lines. APPS total: −148 source lines.
+
+## Q1: mutation score, shard 0/50 (15 Dec)
+
+- Script: D3803 mutants.sh, ORM_PG_URL set, run on the tree from before the A15/S14 merges.
+- Result: 18/36 caught (50%), 12 unviable.
+- All 18 misses are in `render/mod.rs` and its `inline_binds`, `distinct_column`, `strip_direction` and `dollar_number` functions, which the selected test binaries do not pin. Routed to APPS for targeted unit tests.
+- The shard 0/100 trial scored 12/13, so the score depends on which shard runs.

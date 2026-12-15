@@ -9,7 +9,7 @@ use crate::load::Relation;
 use crate::model::{Column, Model};
 use crate::scope::{Opt, Scope, Within};
 
-use super::{compose::Correlated, Query};
+use super::{compose::Correlated, plain_join, Query};
 
 /// A correlated subquery over the table of alias `A`, read under the alias's name, that may
 /// also read the enclosing query's table `O` (D928). This is the form for a subquery over the
@@ -90,15 +90,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
-            left: false,
-            full: false,
-            right: false,
-            assoc: None,
-            table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
-            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            ..plain_join(
+                <A::Model as Model>::TABLE,
+                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            )
         });
         self.rescope()
     }
@@ -112,15 +108,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
             left: true,
-            full: false,
-            right: false,
-            assoc: None,
-            table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
-            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            ..plain_join(
+                <A::Model as Model>::TABLE,
+                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            )
         });
         self.rescope()
     }
@@ -135,15 +128,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
-            left: false,
-            full: false,
             right: true,
-            assoc: None,
-            table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
-            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            ..plain_join(
+                <A::Model as Model>::TABLE,
+                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            )
         });
         self.rescope()
     }
@@ -157,15 +147,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<A>, I>,
     {
         self.ast.joins.push(JoinAst {
-            source: None,
-            left: false,
-            lateral: false,
             full: true,
-            right: false,
-            assoc: None,
-            table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
-            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            ..plain_join(
+                <A::Model as Model>::TABLE,
+                crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+            )
         });
         self.rescope()
     }
@@ -315,15 +302,9 @@ fn alias_join<R: Relation>(
         return;
     }
     ast.joins.push(JoinAst {
-        lateral: false,
-        source: None,
         left,
-        full: false,
-        right: false,
-        assoc: None,
-        table: hop.to_table,
         alias: Some(to),
-        on,
+        ..plain_join(hop.to_table, on)
     });
     ast.joins.extend(scope_joins);
 }

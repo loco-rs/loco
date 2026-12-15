@@ -6,6 +6,7 @@ use crate::ast::{
     BinOp, ConflictAction, ConflictAst, InsertAst, JoinAst, OrderAst, UpdateAst, UpdateFromAst,
     UPDATE_ALIAS,
 };
+use crate::query::plain_join;
 use crate::render::dialect::{Postgres, SqlDialect, Sqlite};
 use crate::types::Bind;
 
@@ -70,15 +71,9 @@ fn select_inline_writes_the_literals() {
 fn update_from_ast(left: bool) -> UpdateFromAst {
     let mut select = SelectAst::new("posts", vec![]);
     select.joins.push(JoinAst {
-        source: None,
         left,
-        lateral: false,
-        full: false,
-        right: false,
-        assoc: None,
-        table: "users",
         alias: Some("u"),
-        on: eq(col("u", "id"), col("posts", "user_id")),
+        ..plain_join("users", eq(col("u", "id"), col("posts", "user_id")))
     });
     select.filter = Some(eq(col("posts", "id"), int(1)));
     UpdateFromAst {
@@ -252,17 +247,8 @@ fn insert_owned_general_path_keeps_conflict_and_expression_returning() {
 fn source(join: bool, filter: bool) -> SelectAst {
     let mut s = SelectAst::new("a", vec![col("a", "x"), col("a", "y")]);
     if join {
-        s.joins.push(JoinAst {
-            source: None,
-            left: false,
-            lateral: false,
-            full: false,
-            right: false,
-            assoc: None,
-            table: "b",
-            alias: None,
-            on: eq(col("a", "id"), col("b", "a_id")),
-        });
+        s.joins
+            .push(plain_join("b", eq(col("a", "id"), col("b", "a_id"))));
     }
     if filter {
         s.filter = Some(eq(col("a", "x"), int(1)));

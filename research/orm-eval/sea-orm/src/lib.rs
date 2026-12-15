@@ -1,4 +1,5 @@
 pub mod dense;
+pub mod extra;
 pub mod migration;
 pub mod models;
 pub mod scenario;

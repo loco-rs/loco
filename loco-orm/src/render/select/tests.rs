@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::ast::{BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp};
+use crate::query::plain_join;
 use crate::render::expr::tests::{node, nodes, Rng, COLUMNS, TABLES};
 use crate::render::snap::Snap;
 use crate::types::Bind;
@@ -118,15 +119,9 @@ fn where_chain_parentheses_are_pinned() {
 fn full_join_is_pinned() {
     let mut ast = posts();
     ast.joins.push(JoinAst {
-        source: None,
-        left: false,
-        lateral: false,
         full: true,
-        right: false,
-        assoc: None,
-        table: "users",
         alias: Some("u"),
-        on: eq(col("u", "id"), col("posts", "user_id")),
+        ..plain_join("users", eq(col("u", "id"), col("posts", "user_id")))
     });
     golden(
         &ast,
@@ -137,16 +132,9 @@ fn full_join_is_pinned() {
 #[test]
 fn join_on_chain_parentheses_are_pinned() {
     let mut ast = posts();
-    ast.joins.push(JoinAst {
-        lateral: false,
-        source: None,
-        left: false,
-        full: false,
-        right: false,
-        assoc: None,
-        table: "comments",
-        alias: None,
-        on: bin(
+    ast.joins.push(plain_join(
+        "comments",
+        bin(
             eq(col("comments", "post_id"), col("posts", "id")),
             BinOp::And,
             bin(
@@ -155,17 +143,11 @@ fn join_on_chain_parentheses_are_pinned() {
                 eq(col("comments", "n"), int(2)),
             ),
         ),
-    });
+    ));
     ast.joins.push(JoinAst {
-        lateral: false,
-        source: None,
         left: true,
-        full: false,
-        right: false,
-        assoc: None,
-        table: "s.users",
         alias: Some("u"),
-        on: eq(col("u", "id"), col("posts", "user_id")),
+        ..plain_join("s.users", eq(col("u", "id"), col("posts", "user_id")))
     });
     golden(
         &ast,
@@ -444,15 +426,8 @@ fn row_locks_are_pinned() {
     );
     let mut joined = locked(posts(), LockWait::Nowait);
     joined.joins.push(JoinAst {
-        lateral: false,
-        source: None,
         left: true,
-        full: false,
-        right: false,
-        assoc: None,
-        table: "users",
-        alias: None,
-        on: eq(col("users", "id"), col("posts", "user_id")),
+        ..plain_join("users", eq(col("users", "id"), col("posts", "user_id")))
     });
     golden_both(
         &joined,
@@ -648,16 +623,15 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
         ast.tableless = true;
     }
     for _ in 0..rng.below(3) {
+        // The draws run in this order; the seeded snapshots pin it.
+        let left = rng.chance(50);
+        let table = rng.pick(&TABLES);
+        let alias = rng.chance(40).then(|| rng.pick(&COLUMNS));
+        let on = expr_node(rng, depth);
         ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
-            left: rng.chance(50),
-            full: false,
-            right: false,
-            assoc: None,
-            table: rng.pick(&TABLES),
-            alias: rng.chance(40).then(|| rng.pick(&COLUMNS)),
-            on: expr_node(rng, depth),
+            left,
+            alias,
+            ..plain_join(table, on)
         });
     }
     ast.filter = rng.chance(70).then(|| expr_node(rng, depth));
