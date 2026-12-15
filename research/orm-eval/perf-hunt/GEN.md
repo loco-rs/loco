@@ -75,3 +75,10 @@ Status: dropped, code reverted. `kpi12_apps` `ar: None` failures reproduce on th
 
 ## Incremental floor (comment edit, 30-model bench crate, baseline) — measured
 `cargo rustc -Ztime-passes`, dev incremental, one comment edited in models/src/lib.rs: 9.2 s total. type_check_crate 3.3 s, MIR_borrow_checking 2.7 s, coherence_checking 2.4 s, macro expand 0.9 s, resolve 0.2 s, metadata 0.6 s; codegen about 0 s. So the floor is front-end re-check of every body and impl (about 8.4 s), not codegen. A comment edit shifts spans, which invalidates everything the macro expansion touches (G2). Next: count impl blocks and fns per model (levers: fewer impls for coherence; fewer bodies for typeck/borrowck).
+
+### Floor, one model per file (baseline, 30 models split into m00..m29, `pub use` at root; edits in m05.rs)
+| Edit | Single file (lib.rs) | One model per file |
+|---|---|---|
+| comment | 9.2-9.5 s | **3.6 s** (typeck 0.28, borrowck 0.14, coherence 0.22, expand 0.83) |
+| add column | 9.2-9.9 s | **7.5 s** (typeck 3.6, coherence 2.7, borrowck 0.83, expand 0.78) |
+The single-file layout inflated the comment floor (span shifts re-check every later model). The add-column cost is not a span effect: it is the G5 effect (new ADTs/impls change the trait-impl set), so only fewer per-column items cut it. Real apps keep one file per model, so the comment floor is ~3.6 s, not 9 s. SeaORM 1.8 s: its layout is not recorded in this repo (research/orm-eval/sea-orm has users.rs/posts.rs), so same-layout is unconfirmed here.
