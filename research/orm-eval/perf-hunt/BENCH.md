@@ -355,3 +355,21 @@ PG c7 is bimodal (2-5 ms) on every stack (see the c7 section above), so do not r
 |---|---|---|---|
 | c1 | 10.34 M | 5.83 M | 12.55 M |
 | c5 (per 1000-row batch) | 26.40 M | 25.69 M | 21.58 M |
+
+## c7 harness check (SQLite pinned, delete_all of 100 rows)
+
+CORE measured loco 56–58 µs vs raw 57–59 µs with matched pragmas, against M2's 141 vs 90. The setups were compared:
+
+- loco connects with WAL, synchronous=NORMAL, mmap_size=128 MiB, journal_size_limit=64 MiB, cache_size=2000 (driver Rails-8 defaults).
+- raw sqlx (`open_fresh`) sets only WAL + synchronous=NORMAL unless `BENCH_RAW_TUNED=1`, which adds the other three plus foreign_keys and row_buffer_size. M2 ran raw **untuned**, so the pragmas did differ.
+- The timed region and the untimed re-insert are identical in shape in both binaries (100 × [untimed insert 100 rows, timed delete]).
+
+Interleaved rerun on a quiet machine (`c7-check.sh`: 3 rounds × 9 runs, taskset -c 0; median per round / pooled median, µs per 100-row delete):
+
+| variant | round medians | pooled median | min |
+|---|---|---|---|
+| loco | 168.5 / 100.3 / 118.6 | 115 | 74 |
+| raw default | 153.2 / 111.8 / 113.6 | 117 | 83 |
+| raw tuned | 129.8 / 125.9 / 165.6 | 130 | 99 |
+
+Within a round the samples are bimodal (about 75–100 vs 115–170 µs) and the modes overlap across all three variants; the round medians move 1.5× between rounds. This is consistent with a WAL checkpoint landing inside some timed windows. Result: no ORM-side difference at c7. The M2 141 vs 90 was noise plus the pragma gap, and should not be read as loco being slower. This run's absolute level (about 115 µs) is above CORE's 57 µs, so this VM was in a noisier state than theirs; a clean absolute number needs a checkpoint-controlled harness (not done).
