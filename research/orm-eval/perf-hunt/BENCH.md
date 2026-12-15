@@ -318,3 +318,40 @@ Same method (R=3 minus R=1). `format_naive` replaces chrono `format(TIMESTAMP_FO
 |---|---|---|---|
 | c1 | 10.57 M Ir/op | 10.34 M | -2.2% |
 | c5 | 32.15 M Ir/batch | 26.40 M | -17.9% (raw sqlx: 21.58 M) |
+
+## Full matrix on zen-cerf 2b6a53122 (P1 direct reads D3804, CORE d6c74af3, APPS A17, format_naive), measured
+
+Script `perf-hunt/m2-run.sh`, raw per-pass JSON in `perf-hunt/m2-data/` (90 files). Each cell: median of 3 passes of the per-pass median of 5 runs, us/op.
+One process at a time; pinned = `taskset -c 0`. Rails AR 8.1.4.1 without YJIT (recorded gap). Raw sqlx PG with the pool ping off (`sqoff`) and on (`sqon`) for b1-b5, off for c-ops.
+Note: a first attempt had Postgres down (VM restart) and a second had three copies of the script running at once; both were discarded and the matrix re-run once, alone.
+
+### b1-b5 (us/op)
+| | loco | raw sqlx | SeaORM |
+|---|---|---|---|
+| SQLite pinned b1/b2/b3/b4/b5 | 7 / 58 / 39 / 28 / 768 | 15 / 162 / 47 / 27 / 2,220 | 27 / 326 / 218 / 82 / 4,289 |
+| SQLite unpinned | 45 / 57 / 90 / 61 / 739 | 93 / 1,343 / 137 / 97 / 16,251 | 118 / 655 / 351 / 170 / 7,256 |
+| PG pinned | 51 / 157 / 178 / 171 / 1,847 | off 94 / 283 / 244 / 187 / 1,743; on 167 / 324 / 345 / 316 / 1,901 | 213 / 448 / 406 / 376 / 2,906 |
+| PG unpinned | 73 / 169 / 197 / 160 / 1,466 | off 101 / 244 / 230 / 198 / 1,811; on 159 / 315 / 310 / 279 / 1,791 | 202 / 332 / 420 / 381 / 3,097 |
+
+### c1-c11 (us/op): loco | Rails AR | raw sqlx | SeaORM
+| op | SQLite pinned | SQLite unpinned | PG pinned | PG unpinned |
+|---|---|---|---|---|
+| c1 nested includes | 703 / 11,547 / 1,964 / 2,250 | 482 / 11,602 / 9,583 / 4,091 | 1,501 / 15,474 / 1,529 / 2,652 | 1,623 / 14,077 / 1,415 / 2,688 |
+| c2 has_many through | 267 / 6,615 / 468 / 624 | 258 / 6,374 / 2,268 / 1,614 | 740 / 9,668 / 1,056 / 1,497 | 854 / 7,866 / 981 / 1,469 |
+| c3 polymorphic | 127 / 2,513 / 319 / 330 | 126 / 2,405 / 1,816 / 1,150 | 568 / 4,204 / 896 / 1,189 | 681 / 3,296 / 786 / 1,162 |
+| c4 scope join | 104 / 555 / 144 / 168 | 106 / 417 / 521 / 411 | 347 / 1,153 / 451 / 506 | 329 / 1,291 / 440 / 537 |
+| c5 insert 1k | 1,906 / 38,018 / 1,774 / 2,682 | 2,243 / 35,311 / 1,876 / 3,461 | 10,937 / 54,957 / 8,064 / 14,889 | 7,199 / 51,384 / 8,951 / 12,378 |
+| c6 update_all | 10 / 116 / 18 / 19 | 43 / 92 / 91 / 95 | 154 / 541 / 259 / 397 | 142 / 506 / 209 / 339 |
+| c7 delete_all 100 | 141 / 406 / 90 / 251 | 165 / 409 / 185 / 354 | 1,984 / 2,697 / 1,971 / 1,948 | 3,134 / 2,274 / 1,965 / 1,825 |
+| c8 count | 23 / 99 / 34 / 43 | 24 / 91 / 108 / 139 | 795 / 1,169 / 685 / 1,025 | 790 / 1,136 / 643 / 1,119 |
+| c9 exists | 3 / 99 / 14 / 22 | 2 / 92 / 82 / 104 | 69 / 314 / 92 / 189 | 78 / 246 / 104 / 214 |
+| c10 pluck 100 | 25 / 138 / 56 / 77 | 18 / 130 / 375 / 254 | 116 / 335 / 181 / 306 | 141 / 261 / 176 / 294 |
+| c11 find_by indexed | 6 / 46 / 16 / 22 | 4 / 47 / 96 / 122 | 64 / 156 / 94 / 199 | 86 / 140 / 109 / 194 |
+
+PG c7 is bimodal (2-5 ms) on every stack (see the c7 section above), so do not read PG c7 differences as ORM cost. PG ratios under ~1.2x are inside run-to-run noise.
+
+### Callgrind on this head (Ir per op, R=3 minus R=1)
+| op | loco before P1 etc (earlier tree) | loco now | raw sqlx |
+|---|---|---|---|
+| c1 | 10.34 M | 5.83 M | 12.55 M |
+| c5 (per 1000-row batch) | 26.40 M | 25.69 M | 21.58 M |

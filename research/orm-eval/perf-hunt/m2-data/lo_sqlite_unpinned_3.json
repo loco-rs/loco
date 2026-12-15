@@ -1,0 +1,16 @@
+{
+  "orm": "loco-orm (typed API)",
+  "backend": "sqlite",
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)",
+  "c1_nested_includes_3level": 467.135595,
+  "c2_has_many_through_includes": 254.57124,
+  "c3_polymorphic_includes": 124.17465,
+  "c4_scope_join": 106.38056599999999,
+  "c5_insert_all_1k": 2133.2837,
+  "c6_update_all": 50.33233,
+  "c7_delete_all_100": 263.81668,
+  "c8_count": 38.7732005,
+  "c9_exists": 3.4060486000000005,
+  "c10_pluck_100": 19.220702999999997,
+  "c11_find_by_indexed": 4.1155564
+}
