@@ -23,8 +23,6 @@ compile_error!("loco-orm needs at least one of the features `sqlite` and `postgr
 extern crate self as loco_orm;
 
 mod ast;
-#[doc(hidden)]
-pub mod col;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
@@ -308,7 +306,6 @@ pub mod sql {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::col::{Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, Settable, Willable, Yes};
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
     pub use crate::error::ValidationErrors;

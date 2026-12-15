@@ -72,3 +72,21 @@ Not fixable inside the design: rustc itself prints `Self` in its own help/note l
 Regressions: required-column label loses model and type; value-type errors name the column only inside `Col<..>`; "other types implement `Column`" suggestions replaced by unrelated `Projection` impls; `NoDefault: Default` and E0271 errors on some cases.
 Measured benefit (spike, 30 models): release clean 11.0 -> 7.6 s, dev clean 13.2 -> 8.9 s, dev add-column 12.3-14.5 -> 9.2 s.
 Status: dropped, code reverted. `kpi12_apps` `ar: None` failures reproduce on the baseline (oracle not available here), not caused by S13.
+
+## Incremental floor (comment edit, 30-model bench crate, baseline) — measured
+`cargo rustc -Ztime-passes`, dev incremental, one comment edited in models/src/lib.rs: 9.2 s total. type_check_crate 3.3 s, MIR_borrow_checking 2.7 s, coherence_checking 2.4 s, macro expand 0.9 s, resolve 0.2 s, metadata 0.6 s; codegen about 0 s. So the floor is front-end re-check of every body and impl (about 8.4 s), not codegen. A comment edit shifts spans, which invalidates everything the macro expansion touches (G2). Next: count impl blocks and fns per model (levers: fewer impls for coherence; fewer bodies for typeck/borrowck).
+
+### Floor, one model per file (baseline, 30 models split into m00..m29, `pub use` at root; edits in m05.rs)
+| Edit | Single file (lib.rs) | One model per file |
+|---|---|---|
+| comment | 9.2-9.5 s | **3.6 s** (typeck 0.28, borrowck 0.14, coherence 0.22, expand 0.83) |
+| add column | 9.2-9.9 s | **7.5 s** (typeck 3.6, coherence 2.7, borrowck 0.83, expand 0.78) |
+The single-file layout inflated the comment floor (span shifts re-check every later model). The add-column cost is not a span effect: it is the G5 effect (new ADTs/impls change the trait-impl set), so only fewer per-column items cut it. Real apps keep one file per model, so the comment floor is ~3.6 s, not 9 s. SeaORM 1.8 s: its layout is not recorded in this repo (research/orm-eval/sea-orm has users.rs/posts.rs), so same-layout is unconfirmed here.
+
+### Correction: the "one model per file" rows above were measured with S13 code in the tree
+A `git checkout -- <paths>` restored the staged S13 files, not HEAD, so the table labelled baseline was S13. The S13 sources were also committed by mistake in 106731717 and removed in b68950807. True baseline, same split (30 files, edits in m05.rs):
+| Edit | Baseline, one file | Baseline, one model per file | S13, one model per file |
+|---|---|---|---|
+| comment | 9.5-12.2 s | **5.3 s** (expand 1.2, coherence 0.36, typeck 0.41, borrowck 0.21) | 3.6 s |
+| add column | 13.2-13.5 s | **12.6 s** (typeck 4.1, borrowck 3.7, coherence 3.1, expand 1.1) | 7.5 s |
+The add-column path (G5) is the large cost in real layout; S13 removed about 40% of it.

@@ -14,20 +14,6 @@ impl<'a> Generator<'a> {
         let new_shape = &self.new_shape;
         let within = &self.sti_within;
 
-        let spike_fields: Vec<_> = self.fields.iter().filter(|f| f.spike_plain()).collect();
-        let spike_names: Vec<_> = spike_fields.iter().map(|f| f.column.clone()).collect();
-        let spike_entries: Vec<Tokens> = spike_fields
-            .iter()
-            .map(|f| {
-                let ty = &f.ty;
-                let null = if f.nullable { quote!(#p::Nullable) } else { quote!(#p::NotNull) };
-                if self.writable && !f.key && !f.lock_version && !f.readonly {
-                    quote!(#p::Rw<#ty, #null>)
-                } else {
-                    quote!(#p::Ro<#ty, #null>)
-                }
-            })
-            .collect();
         let mut infos = Vec::new();
         let mut decodes = Vec::new();
         let mut named = Vec::new();
@@ -1259,8 +1245,6 @@ impl<'a> Generator<'a> {
             }
 
             impl #p::Model for #model {
-                type Cols = (#(#spike_entries,)*);
-                const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
