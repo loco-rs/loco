@@ -54,7 +54,7 @@ async fn setup_with(backend: &str, extra: bool) -> Db {
         }
         (format!("sqlite://{path}?mode=rwc"), &SQLITE_DDL, SQLITE_INDEX)
     };
-    let mut options = ConnectOptions::new(url).max_connections(POOL);
+    let mut options = ConnectOptions::new(url).max_connections(std::env::var("BENCH_POOL_SIZE").ok().and_then(|s| s.parse().ok()).unwrap_or(POOL));
     if backend != "postgres" {
         options = options.journal_mode(JournalMode::Wal).synchronous(Synchronous::Normal);
     }
