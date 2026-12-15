@@ -422,3 +422,15 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - Add-column cost is the trait-impl set changing (12 impls per plain column, 17 numeric). Trimming the count doesn't help; only zero new impls would.
 - Generic `Col<..>` (S13) gives 3.6 / 7.5 s but rustc prints `Col<..>`/`__names` in its note/help lines. Not taken: diagnostics win. Add-column stays at 12.6 s.
 - Like-for-like (BENCH M12, one file per model, -j2): dev comment loco 4.05 s vs SeaORM 1.41; add-column 9.81 vs 1.59; rename 8.73 vs 1.47. Release edits: loco 7.3-7.8 s vs SeaORM 8.4-8.6 s (loco faster). Dev column-edit gap ~6x remains: MISS.
+
+## E3 — three-way app on PG16 (APPS A23, tree 3d089230d, oha 8 conns, 3x8 s)
+
+| req/s (p99 ms) | Rails 8 | old Loco + SeaORM | new Loco |
+|---|---|---|---|
+| index | 465 (42.6) | 1575 (9.2) | 1906 (7.2) |
+| show | 823 (25.0) | 2467 (6.3) | 3582 (4.4) |
+| create | 467 (33.7) | 1703 (9.6) | 2283 (6.9) |
+
+- New vs SeaORM: +21% / +45% / +34%. New vs Rails: 4.1x / 4.4x / 4.9x.
+- Noise 17-28% on some Rails/new cells. Create includes 422s from repeated titles (bench artifact) on all stacks; new Loco 0.1% 409.
+- Raw: e2e/three_way/{rails,sea,c2}_pg_v2.txt.
