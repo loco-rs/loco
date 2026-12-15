@@ -434,3 +434,4 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - New vs SeaORM: +21% / +45% / +34%. New vs Rails: 4.1x / 4.4x / 4.9x.
 - Noise 17-28% on some Rails/new cells. Create includes 422s from repeated titles (bench artifact) on all stacks; new Loco 0.1% 409.
 - Raw: e2e/three_way/{rails,sea,c2}_pg_v2.txt.
+- E3 rerun on ee2a3b637 (A24): index 1891, show 3401, create 1981 req/s. The create drop vs 3d089230d is not in the ORM: A/B b3 Ir +0.15% (SQLite), PG b3 median 118.1 old vs 107.9 new (within 15-25% spread). Treated as VM noise.
