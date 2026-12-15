@@ -1799,7 +1799,7 @@ pub(crate) enum StaticKind {
     Find = 0,
     /// `INSERT INTO t (<every column but the key>) VALUES (..) RETURNING <columns>` (`create`).
     Insert = 1,
-    /// `UPDATE t SET <every column but the key> WHERE t.key = ? RETURNING <columns>` (`update`).
+    /// `UPDATE t SET <every column but the key> WHERE t.key = ?` (`update`; no `RETURNING`).
     Update = 2,
 }
 

@@ -48,7 +48,7 @@ fn find(table: &str, key: &str, columns: &[SqlColumn<'_>], postgres: bool) -> St
     )
 }
 
-/// ` RETURNING "a", "b"`: every column, as `create` and `update` read the row back.
+/// ` RETURNING "a", "b"`: every column, as `create` reads the row back.
 fn returning(columns: &[SqlColumn<'_>]) -> String {
     let list: Vec<String> = columns.iter().map(|c| ident(c.name)).collect();
     format!(" RETURNING {}", list.join(", "))
@@ -69,14 +69,8 @@ fn insert(table: &str, written: &[&str], columns: &[SqlColumn<'_>], postgres: bo
     format!("INSERT INTO {t}{body}{}", returning(columns))
 }
 
-/// `UPDATE "t" SET "a" = ?, .. WHERE "t"."key" = ? RETURNING ..`.
-fn update(
-    table: &str,
-    key: &str,
-    written: &[&str],
-    columns: &[SqlColumn<'_>],
-    postgres: bool,
-) -> String {
+/// `UPDATE "t" SET "a" = ?, .. WHERE "t"."key" = ?`: no `RETURNING`, as Rails' `_update_row`.
+fn update(table: &str, key: &str, written: &[&str], postgres: bool) -> String {
     let t = ident(table);
     let sets: Vec<String> = written
         .iter()
@@ -84,11 +78,10 @@ fn update(
         .map(|(at, c)| format!("{} = {}", ident(c), placeholder(postgres, at + 1)))
         .collect();
     format!(
-        "UPDATE {t} SET {} WHERE {t}.{} = {}{}",
+        "UPDATE {t} SET {} WHERE {t}.{} = {}",
         sets.join(", "),
         ident(key),
         placeholder(postgres, written.len() + 1),
-        returning(columns),
     )
 }
 
@@ -116,8 +109,7 @@ pub(crate) fn static_sql_fn(
         .collect();
     let [find_lite, find_pg] = [false, true].map(|pg| find(table, key, columns, pg));
     let [insert_lite, insert_pg] = [false, true].map(|pg| insert(table, &inserted, columns, pg));
-    let [update_lite, update_pg] =
-        [false, true].map(|pg| update(table, key, &updated, columns, pg));
+    let [update_lite, update_pg] = [false, true].map(|pg| update(table, key, &updated, pg));
     Some(quote! {
         fn __static_sql() -> ::core::option::Option<&'static #krate::model::StaticSql> {
             static SQL: #krate::model::StaticSql = #krate::model::StaticSql::new(
