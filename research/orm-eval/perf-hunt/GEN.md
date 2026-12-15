@@ -72,3 +72,6 @@ Not fixable inside the design: rustc itself prints `Self` in its own help/note l
 Regressions: required-column label loses model and type; value-type errors name the column only inside `Col<..>`; "other types implement `Column`" suggestions replaced by unrelated `Projection` impls; `NoDefault: Default` and E0271 errors on some cases.
 Measured benefit (spike, 30 models): release clean 11.0 -> 7.6 s, dev clean 13.2 -> 8.9 s, dev add-column 12.3-14.5 -> 9.2 s.
 Status: dropped, code reverted. `kpi12_apps` `ar: None` failures reproduce on the baseline (oracle not available here), not caused by S13.
+
+## Incremental floor (comment edit, 30-model bench crate, baseline) — measured
+`cargo rustc -Ztime-passes`, dev incremental, one comment edited in models/src/lib.rs: 9.2 s total. type_check_crate 3.3 s, MIR_borrow_checking 2.7 s, coherence_checking 2.4 s, macro expand 0.9 s, resolve 0.2 s, metadata 0.6 s; codegen about 0 s. So the floor is front-end re-check of every body and impl (about 8.4 s), not codegen. A comment edit shifts spans, which invalidates everything the macro expansion touches (G2). Next: count impl blocks and fns per model (levers: fewer impls for coherence; fewer bodies for typeck/borrowck).
