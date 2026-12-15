@@ -4764,3 +4764,94 @@ where
         }),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::prelude::*;
+
+    #[model]
+    pub struct Ledger {
+        pub id: Id<Ledger>,
+        pub note: String,
+        pub visits: i32,
+        #[lock_version]
+        pub lock_version: i32,
+        pub created_at: Timestamp,
+        pub updated_at: Timestamp,
+    }
+
+    fn ledger(visits: i32, lock_version: i32) -> Ledger {
+        let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap_or_default();
+        Ledger {
+            id: Id::new(7),
+            note: "n".to_owned(),
+            visits,
+            lock_version,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    fn changed_names(saved: &Saved<Ledger>) -> Vec<&'static str> {
+        saved
+            .saved_changes()
+            .iter()
+            .map(|c| c.column().name())
+            .collect()
+    }
+
+    #[test]
+    fn stamp_of_keeps_the_column_type() {
+        let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap_or_default();
+        assert_eq!(
+            stamp_of(LogicalType::NaiveDateTime, now),
+            Bind::NaiveDateTime(now.naive_utc())
+        );
+        assert_eq!(
+            stamp_of(LogicalType::Date, now),
+            Bind::Date(now.date_naive())
+        );
+        assert_eq!(stamp_of(LogicalType::Timestamp, now), now.to_bind());
+    }
+
+    #[test]
+    fn lock_expected_binds_the_lock_column_width() {
+        assert_eq!(
+            lock_expected::<Ledger>("lock_version", Bind::Null(LogicalType::Integer), Some(5)),
+            Bind::I32(5)
+        );
+        assert_eq!(
+            lock_expected::<Ledger>("id", Bind::Null(LogicalType::Integer), Some(5)),
+            Bind::I64(5)
+        );
+    }
+
+    #[test]
+    fn scope_condition_of_a_joined_scope_matches_the_single_key() {
+        let mut scope = Ledger::query().into_ast();
+        scope
+            .raw_joins
+            .push("JOIN other ON other.id = ledgers.id".to_owned());
+        let Some(Node::InQuery { expr, .. }) = scope_condition::<Ledger>(scope) else {
+            panic!("a joined scope becomes `key IN (SELECT ..)`");
+        };
+        assert_eq!(*expr, Node::column(Ledger::TABLE, "id"));
+    }
+
+    #[test]
+    fn saved_of_insert_reports_given_columns_only() {
+        let saved = saved_of_insert::<Ledger>(&["note", "visits"], ledger(0, 0));
+        let names = changed_names(&saved);
+        // A given column holding 0 is a change; a lock column starting at 0 is not.
+        assert!(names.contains(&"visits"), "{names:?}");
+        assert!(names.contains(&"note"), "{names:?}");
+        assert!(!names.contains(&"lock_version"), "{names:?}");
+        // The key and the managed timestamps are changes; an ungiven column is not.
+        assert!(names.contains(&"id"), "{names:?}");
+        assert!(names.contains(&"created_at"), "{names:?}");
+        let saved = saved_of_insert::<Ledger>(&["note"], ledger(3, 2));
+        let names = changed_names(&saved);
+        assert!(!names.contains(&"visits"), "{names:?}");
+    }
+}
