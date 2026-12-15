@@ -2,6 +2,7 @@
 
 use crate::*;
 
+#[derive(Default)]
 pub(crate) struct ModelArgs {
     pub(crate) table: Option<String>,
     /// `#[model(view)]`: read-only; keyed only by an explicit `#[key]`.
@@ -288,40 +289,7 @@ pub(crate) fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, 
 }
 
 pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
-    let mut out = ModelArgs {
-        table: None,
-        view: false,
-        keyless: false,
-        composite: Vec::new(),
-        constraints: Vec::new(),
-        callbacks: false,
-        inspect: false,
-        wire: false,
-        enumerate_columns: false,
-        select_star: false,
-        aliases: Vec::new(),
-        table_prefix: None,
-        table_suffix: None,
-        singular: false,
-        krate: None,
-        scopes: Vec::new(),
-        default_load: Vec::new(),
-        default_eager: Vec::new(),
-        strict_by_default: false,
-        n_plus_one: false,
-        params: false,
-        join_hooks: false,
-        implicit: Vec::new(),
-        implicit_only: false,
-        no_record_timestamps: false,
-        database: None,
-        timestamps: false,
-        validators: Vec::new(),
-        sti: None,
-        filter: None,
-        filter_debug: false,
-        extras: Extras::default(),
-    };
+    let mut out = ModelArgs::default();
     if args.is_empty() {
         return Ok(out);
     }

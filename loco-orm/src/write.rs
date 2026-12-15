@@ -82,7 +82,7 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{AsPrimary, Deferred, Executor, MultiStatement, Suits};
+use crate::exec::{AsPrimary, Deferred, Erased, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{
     key_filter, Column, Draft, Keyed, Model, Morph, Op, Prepared, StaticKind, Writable,
@@ -2046,7 +2046,7 @@ async fn settle_deleted<M: Model, E: Executor>(
         return Ok(());
     }
     if !deferred {
-        defer_settled::<M, E>(record, Op::Delete, db)?;
+        defer_settled::<M, _>(record, Op::Delete, db)?;
     }
     // Committed on its own: `after_commit_in` has nothing to wait for (D395).
     if !db.__in_transaction()
@@ -4097,23 +4097,43 @@ fn forcing<E: Executor>(db: &E) -> bool {
 
 // Each step of a delete is boxed: a `dependent` cascade runs `delete_mode` -> `delete_in` -> `delete_body` once per
 // level of the model graph, and in a debug build the inline futures of five levels outgrow a 2 MB test stack (D2004).
+//
+// The steps run on an `Erased` executor: one copy per model, whatever executor the delete was handed.
 async fn delete_mode<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
     force: bool,
     assoc: Option<bool>,
 ) -> Result<()> {
-    match pool_of::<M, E>(db) {
+    Box::pin(delete_erased::<M>(record, Erased::new(db), force, assoc)).await
+}
+
+async fn delete_erased<M: Keyed>(
+    record: &M,
+    db: Erased<'_>,
+    force: bool,
+    assoc: Option<bool>,
+) -> Result<()> {
+    let db = &db;
+    match pool_of::<M, Erased<'_>>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| Box::pin(delete_in::<M, _>(record, tx, force, assoc)).await)
-                .await
+            pool.transaction(async |tx| {
+                Box::pin(delete_in::<M>(record, &Erased::new(tx), force, assoc)).await
+            })
+            .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
         // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = Box::pin(delete_in::<M, _>(record, &savepoint, force, assoc)).await;
+                let outcome = Box::pin(delete_in::<M>(
+                    record,
+                    &Erased::new(&savepoint),
+                    force,
+                    assoc,
+                ))
+                .await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -4122,26 +4142,20 @@ async fn delete_mode<M: Keyed, E: Executor>(
                 }
                 outcome
             }
-            None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
+            None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
         },
-        None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
+        None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(
+async fn delete_in<M: Keyed>(
     record: &M,
-    db: &E,
+    db: &Erased<'_>,
     force: bool,
     assoc: Option<bool>,
 ) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return Box::pin(delete_body::<M, E>(
-            record,
-            db,
-            force,
-            assoc.unwrap_or(false),
-        ))
-        .await;
+        return Box::pin(delete_body::<M>(record, db, force, assoc.unwrap_or(false))).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -4163,7 +4177,7 @@ async fn delete_in<M: Keyed, E: Executor>(
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = Box::pin(delete_body::<M, E>(record, db, force, by_association)).await;
+    let done = Box::pin(delete_body::<M>(record, db, force, by_association)).await;
     if really {
         lock().pop();
     }
@@ -4180,9 +4194,9 @@ fn skipped_destroy<M: Model>(record: &M, pending: callbacks::Staged<M>) -> Resul
     Err(Error::aborted::<M>(Op::Delete))
 }
 
-async fn delete_body<M: Keyed, E: Executor>(
+async fn delete_body<M: Keyed>(
     record: &M,
-    db: &E,
+    db: &Erased<'_>,
     force: bool,
     by_association: bool,
 ) -> Result<()> {
@@ -4258,13 +4272,13 @@ async fn delete_body<M: Keyed, E: Executor>(
     }
 
     if M::HOOKED && M::DEPENDENTS {
-        defer_settled::<M, E>(record, Op::Delete, db)?;
+        defer_settled::<M, _>(record, Op::Delete, db)?;
         deferred = true;
     }
     if checked {
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
         ast.and_filter(record_filter(record));
-        if !crate::query::exists_rows::<E>(ast, false, db).await? {
+        if !crate::query::exists_rows::<Erased<'_>>(ast, false, db).await? {
             if let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut()) {
                 chain.unwind_destroy(staged);
             }
@@ -4349,7 +4363,7 @@ async fn delete_body<M: Keyed, E: Executor>(
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle_deleted::<M, E>(record, db, pending, deferred).await?;
+            settle_deleted::<M, _>(record, db, pending, deferred).await?;
             // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
             // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
             if M::TOUCHES {
@@ -5042,5 +5056,243 @@ mod tests {
         let saved = saved_of_insert::<Ledger>(&["note"], ledger(3, 2));
         let names = changed_names(&saved);
         assert!(!names.contains(&"visits"), "{names:?}");
+    }
+
+    /// A scheme no test here encrypts with: the rules below read only which columns are encrypted.
+    pub struct NoKeys;
+    impl crate::encryption::Scheme for NoKeys {
+        fn encryptor() -> &'static crate::encryption::Encryptor {
+            panic!("nothing here encrypts")
+        }
+    }
+
+    #[model(table = "write_vaults")]
+    pub struct Vault {
+        pub id: Id<Vault>,
+        pub secret: Option<crate::encryption::Encrypted<NoKeys>>,
+        pub note: String,
+    }
+
+    #[model(table = "write_badges")]
+    pub struct Badge {
+        pub id: Id<Badge>,
+        #[validate(presence, strict)]
+        pub code: Option<String>,
+    }
+
+    fn protected_errors(column: &'static str, protected: bool) -> crate::error::ValidationErrors {
+        let vault = Vault {
+            id: Id::new(1),
+            secret: None,
+            note: String::new(),
+        };
+        let mut sets = vec![(column, Node::Bind(Bind::Text("s".into())))];
+        let mut errors = crate::error::ValidationErrors::new();
+        let mut check =
+            || protected_encryption_rule::<Vault>(&Draft::updating(&vault, &mut sets), &mut errors);
+        if protected {
+            crate::encryption_context::protecting_encrypted_data_sync(check);
+        } else {
+            check();
+        }
+        errors
+    }
+
+    #[test]
+    fn protected_mode_refuses_only_an_encrypted_column() {
+        assert!(!protected_errors("secret", true).is_empty());
+        assert!(protected_errors("note", true).is_empty());
+        assert!(protected_errors("secret", false).is_empty());
+    }
+
+    #[test]
+    fn a_plain_write_has_no_validation_to_run() {
+        let mut note = vec![("note", Bind::Text("n".into()))];
+        assert!(validation_idle::<Vault>(&Draft::creating(&mut note)));
+        let mut secret = vec![("secret", Bind::Text("s".into()))];
+        assert!(crate::encryption_context::protecting_encrypted_data_sync(
+            || { !validation_idle::<Vault>(&Draft::creating(&mut secret)) }
+        ));
+    }
+
+    #[test]
+    fn a_strict_rule_fails_validation() {
+        assert!(validate_new_rules::<Badge>(&[]).is_err());
+        assert!(validate_new::<Badge>(&[]).is_err());
+        let code = [("code", Bind::Text("c".into()))];
+        assert!(validate_new_rules::<Badge>(&code).is_ok());
+        assert!(validate_new::<Badge>(&code).is_ok());
+    }
+
+    #[tokio::test]
+    async fn bulk_inserts_share_a_transaction_only_when_several() -> Result<()> {
+        let db = Db::connect("sqlite::memory:").await?;
+        assert!(!settles::<Ledger, _>(&db));
+        crate::raw::execute(
+            "CREATE TABLE write_vaults (id INTEGER PRIMARY KEY, secret TEXT, note TEXT NOT NULL)",
+        )
+        .run(&db)
+        .await?;
+        // Statements carry their transaction's id while a transaction hook is set.
+        db.on_transaction(|_| {});
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = std::sync::Arc::clone(&seen);
+        db.on_statement(move |event| {
+            if event.sql().starts_with("INSERT") {
+                log.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(event.transaction().is_some());
+            }
+        });
+        // A runtime callback is settled after the write.
+        db.set_callback::<Ledger>(crate::CallbackPhase::AfterCommit, "t", None, |_, _| {});
+        assert!(settles::<Ledger, _>(&db));
+        let ast = |id: i64| InsertAst {
+            table: "write_vaults",
+            columns: vec!["id", "note"],
+            rows: vec![vec![Bind::I64(id), Bind::Text("n".into())]],
+            conflict: None,
+            returning: vec!["id"],
+            returning_exprs: Vec::new(),
+        };
+        let label = (Vault::NAME, crate::ast::StatementKind::Create);
+        let id = |row: &crate::driver::Row| row.get_i64(0);
+        assert_eq!(fetch_asts(vec![ast(1)], &db, label, id).await?, [Some(1)]);
+        assert_eq!(
+            fetch_asts(vec![ast(2), ast(3)], &db, label, id).await?,
+            [Some(2), Some(3)]
+        );
+        let insert = (Vault::NAME, crate::ast::StatementKind::Create);
+        assert_eq!(run_asts(vec![ast(4)], &db, insert).await?, 1);
+        assert_eq!(run_asts(vec![ast(5), ast(6)], &db, insert).await?, 2);
+        let seen = seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        assert_eq!(seen, [false, true, true, false, true, true]);
+        Ok(())
+    }
+
+    fn eq(table: &'static str, column: &'static str, bind: Bind) -> Node {
+        Node::column(table, column).binary(BinOp::Eq, Node::Bind(bind))
+    }
+
+    fn and(left: Node, right: Node) -> Node {
+        left.binary(BinOp::And, right)
+    }
+
+    #[test]
+    fn equalities_take_only_this_tables_pins() {
+        let filter = and(
+            and(
+                eq(Ledger::TABLE, "visits", Bind::I32(3)),
+                eq("elsewhere", "lock_version", Bind::I32(9)),
+            ),
+            and(
+                Node::IsNull(Box::new(Node::column(Ledger::TABLE, "note"))),
+                Node::IsNull(Box::new(Node::column("elsewhere", "lock_version"))),
+            ),
+        );
+        assert_eq!(
+            equalities::<Ledger>(filter),
+            [
+                ("visits", Bind::I32(3)),
+                ("note", Bind::Null(LogicalType::Text)),
+            ]
+        );
+    }
+
+    #[test]
+    fn in_lists_take_only_this_tables_positive_lists() {
+        let list = |table: &'static str, column: &'static str, negated: bool| Node::In {
+            expr: Box::new(Node::column(table, column)),
+            list: vec![
+                Node::Bind(Bind::I32(1)),
+                Node::column(Ledger::TABLE, "visits"),
+                Node::Bind(Bind::I32(2)),
+            ],
+            negated,
+        };
+        let filter = and(
+            and(
+                list(Ledger::TABLE, "visits", false),
+                list("elsewhere", "note", false),
+            ),
+            and(
+                list(Ledger::TABLE, "note", true),
+                Node::In {
+                    expr: Box::new(Node::column(Ledger::TABLE, "note")),
+                    list: vec![Node::Bind(Bind::Text("a".into()))],
+                    negated: false,
+                },
+            ),
+        );
+        assert_eq!(
+            in_lists::<Ledger>(filter),
+            [
+                ("visits", vec![Bind::I32(1), Bind::I32(2)]),
+                ("note", vec![Bind::Text("a".into())]),
+            ]
+        );
+        assert!(in_lists::<Ledger>(list(Ledger::TABLE, "nope", false)).is_empty());
+    }
+
+    fn mine(q: crate::query::Query<Memo>) -> crate::query::Query<Memo> {
+        q.filter(Memo::owner.eq("me"))
+    }
+
+    #[model(table = "write_memos", default_scope = mine)]
+    pub struct Memo {
+        pub id: Id<Memo>,
+        pub owner: String,
+    }
+
+    #[test]
+    fn a_scoped_create_starts_from_the_scope() {
+        let mut given = Vec::new();
+        scope_defaults::<Memo>(&mut given);
+        assert_eq!(given, [("owner", Bind::Text("me".into()))]);
+        let mut given = vec![("owner", Bind::Text("you".into()))];
+        scope_defaults::<Memo>(&mut given);
+        assert_eq!(given, [("owner", Bind::Text("you".into()))]);
+        let mut given = Vec::new();
+        scope_defaults::<Ledger>(&mut given);
+        assert!(given.is_empty());
+    }
+
+    #[model(table = "write_spans")]
+    pub struct Span {
+        pub id: Id<Span>,
+        pub span: crate::pg_value::PgRange<i32>,
+        pub spans: Vec<crate::pg_value::PgRange<i32>>,
+        pub host: crate::pg_value::Inet,
+    }
+
+    #[test]
+    fn a_range_update_reads_its_row_back() {
+        use crate::pg_value::{Inet, PgRange};
+        let record = Span {
+            id: Id::new(1),
+            span: PgRange::from(1..5),
+            spans: vec![PgRange::from(1..5)],
+            host: Inet {
+                addr: std::net::Ipv4Addr::LOCALHOST.into(),
+                prefix: 32,
+            },
+        };
+        let set = |column: &'static str, bind: Bind| [(column, Node::Bind(bind))];
+        // The server stores `[1,5]` as `[1,6)`: the record cannot know that, so the update
+        // reads the row back, for a range and for an array of ranges.
+        let range = set("span", PgRange::from(1..=5).to_bind());
+        assert!(updated_in_memory::<Span>(&record, &range, None).is_none());
+        let ranges = set("spans", vec![PgRange::from(1..=5)].to_bind());
+        assert!(updated_in_memory::<Span>(&record, &ranges, None).is_none());
+        // Another PostgreSQL value is stored as sent: worked out in memory.
+        let host = Inet {
+            addr: std::net::Ipv4Addr::new(10, 0, 0, 1).into(),
+            prefix: 32,
+        };
+        let row = updated_in_memory::<Span>(&record, &set("host", host.to_bind()), None);
+        assert_eq!(row.map(|r| r.host), Some(host));
     }
 }

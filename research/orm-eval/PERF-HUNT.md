@@ -434,3 +434,17 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - New vs SeaORM: +21% / +45% / +34%. New vs Rails: 4.1x / 4.4x / 4.9x.
 - Noise 17-28% on some Rails/new cells. Create includes 422s from repeated titles (bench artifact) on all stacks; new Loco 0.1% 409.
 - Raw: e2e/three_way/{rails,sea,c2}_pg_v2.txt.
+- E3 rerun on ee2a3b637 (A24): index 1891, show 3401, create 1981 req/s. The create drop vs 3d089230d is not in the ORM: A/B b3 Ir +0.15% (SQLite), PG b3 median 118.1 old vs 107.9 new (within 15-25% spread). Treated as VM noise.
+
+## M13 — clean dev build profile (GEN, c4a4e8d86, measure only)
+- Dev clean wall 59.0 s. loco-orm crate 29.4 s, critical-path tail. loco-orm-macros 6.2 s, off the tail. Dependencies ~30 s.
+- loco-orm passes, all features (±3 s): total 30.7–33.9 s; coherence_checking 8.1–9.2 s; borrowck 7.4–8.5; codegen IR 5.3–5.8; LLVM 5.5–5.9; metadata 3.6–4.2; mono 2.6; expand 0.4.
+- Feature bisect: sqlite-only 25.8 s, pg-only 27.0, both 29.6, default 30.7. Coherence, typeck and borrowck are core-crate costs; the drivers add ~3–5 s of codegen.
+- Expanded size: 139.8k lines, 4,638 impl blocks, ~60% from derives (Clone 490, Debug 459, PartialEq 297, Eq 229, Copy 186). Source impls are concentrated in load.rs 141, expr.rs 121, pg_value.rs 102, types.rs 78.
+- Lead: trim derived impls on internal types and fold the per-type impls. The load.rs and exec de-genericisation already in flight touch the biggest files. Coherence isn't attributed per impl yet.
+- M13 bisect (scratch copy): coherence stays at 7.6–9.3 s after cutting whole trait families, all 544 derives, or every impl in any one file. In rustc 1.98 the pass includes crate-wide WF checking, so the cost is flat across ~4.6k items. No >1 s source cut exists in the macro/model area. Closed. Clean dev wall only drops as the item count shrinks (the CORE/APPS de-genericisation).
+- M13 derives in user models: ~45 derived impls per model (mostly Copy/Clone/Debug on marker structs). Stripping them leaves the bench-models coherence pass at 2.3→2.4 s, no gain. Dropped.
+
+## M14 — de-genericisation, first steps (15 Dec)
+- APPS load.rs stage 1 (dd6889bb8): C2 lib IR 1.694M→1.663M lines (−1.8%). Ir on SQLite: c1 −0.12%, c2 −1.30%, c3 −0.02%, b5 −0.67%. Wall within noise.
+- CORE step 1, erased executor in record delete (1dc290eda): delete_body 37.7k×9 → 12.5k×3 lines; c2 total −3.4% including APPS stage 1. SQLite b3/b4 Ir −0.6/−0.2%. PG b3/b4/b5 over 10 passes: −0.8/−0.9/+1.3%, inside the IQR.

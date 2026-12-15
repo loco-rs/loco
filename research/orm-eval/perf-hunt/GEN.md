@@ -95,3 +95,15 @@ The add-column path (G5) is the large cost in real layout; S13 removed about 40%
 Whole `item05` module: 3641 lines, 159 impl blocks, 316 fns. Per plain column: derive Clone/Copy/Debug (plus `unsafe impl TrivialClone`, 4 impls), `Column`, `__<col>_operand`, `__<col>_ordered`, inherent `impl <col>` (eq/ne/gt/..), `__settable`, `__willable`, `Assignable` = 12 impls; numeric columns add `Add/Sub/Mul/Div/Rem` = 17. Every one is a new impl in the crate's trait-impl set (G5).
 G5 cost is per *change of the impl set*, not per impl: removing impls per column does not change add-column time unless the count reaches zero (the 4.5 s vs 10.5 s proof: one new impl costs the same as many). Cheaper cuts that keep ui unchanged: skip `TrivialClone` by writing Clone/Copy by hand (-1 impl/col); merge `__settable`+`__willable` (-1/col); neither moves add-column time. The only route to ~7.5 s (30 models, one file each) is zero impls per column, i.e. S13's generic `Col`, which fails the ui gate because rustc prints `Self` in its own help/note lines.
 Also re-checked `kpi12_apps` on clean HEAD: same `ar: None` failure, so it is the environment (no oracle), not a code issue.
+
+## G4 / NewX shrink ceilings (30-model bench crate, baseline in the same session)
+
+| Experiment | Expanded lines | Release clean | Dev clean | Dev add-column |
+|---|---|---|---|---|
+| Baseline | 113,546 | 10.2 s | 12.0 s | 13.6 s |
+| G4 ceiling: all 15 `&self` XChanges forwarders removed | 110,366 (-2.8%) | 9.8 s | 12.0 s | 13.1 s |
+| NewX: Unset/Set setter impls merged into one impl per column | 111,609 (-1.7%) | 10.3 s | 12.0 s | 13.6 s |
+
+Both are inside the 1.3x tie band on every wall-time metric. Not shipped (G4 would also widen the surface through `Deref`).
+
+LoadedX (read, not built): about 250 of 3,641 expanded lines in Item05, 13 pub fns and about 8 trait impls, mostly thin delegation over `L`. The only real shrink is a generic `Loaded<M, L>`, the same move as S13, which prints `Loaded<..>` in rustc's own labels and breaks the ui gate. Ceiling under about 7% of lines. Not pursued.
