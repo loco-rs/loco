@@ -2194,56 +2194,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         if (self.ast.limit.is_some() || self.ast.offset.is_some())
             && (self.loads.eager_many() || self.ast.joins_collection)
         {
-            // A window over joined rows would cut rows, not parents (Rails' `limited_ids_for`):
-            // read the distinct parents, with the order's columns beside them, under the window,
-            // then read the joined rows of those parents in the same order.
-            let keys: Vec<&str> = M::COLUMNS
-                .iter()
-                .filter(|c| c.primary_key)
-                .map(|c| c.name)
-                .collect();
-            if let [name] = keys[..] {
-                let key = Node::column(M::TABLE, name);
-                // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
-                // which a `json` column cannot be compared in).
-                let (statement, key_at) =
-                    crate::render::limited_ids(&self.ast, key.clone(), db.dialect())?;
-                let logical = M::COLUMNS
-                    .iter()
-                    .find(|c| c.name == name)
-                    .map(|c| c.logical);
-                let mut ids: Vec<crate::types::Bind> = Vec::new();
-                let mut seen = std::collections::HashSet::new();
-                for row in db.__fetch(statement).await? {
-                    if let Some(bind) = logical
-                        .and_then(|l| key_bind_of(&row, key_at, l).transpose())
-                        .transpose()?
-                        && seen.insert(format!("{bind:?}"))
-                    {
-                        ids.push(bind);
-                    }
-                }
-                if ids.is_empty() {
-                    return Ok(false);
-                }
-                self.ast.limit = None;
-                self.ast.offset = None;
-                // One key reads `= ?`, as Rails' array handler writes a single value.
-                let condition = if ids.len() == 1 {
-                    key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
-                } else {
-                    Node::In {
-                        expr: Box::new(key),
-                        list: ids.into_iter().map(Node::Bind).collect(),
-                        negated: false,
-                    }
-                };
-                self.ast.and_filter(condition);
-            } else {
-                self.ast.pending = Some(
-                    "`eager_load` of a `has_many` under limit or offset needs a one-column key",
-                );
-            }
+            return window_ids(&mut self.ast, TargetMeta::of::<M>(), db).await;
         }
         Ok(true)
     }
@@ -2267,16 +2218,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         if !self.window_to_parents(db).await? {
             return Ok(Vec::new());
         }
-        self.ast.eager_lead = lead_len;
-        let mut columns = lead;
-        columns.extend(model_columns::<M>());
-        columns.extend(extra);
-        self.ast.columns = columns;
-        self.ast.kind = crate::ast::StatementKind::EagerLoad;
-        let statement =
-            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
-        let rows = db.__fetch(statement).await?;
-        db.__instantiated(M::NAME, rows.len());
+        let rows = fetch_joined(
+            &mut self.ast,
+            lead,
+            extra,
+            TargetMeta::of::<M>(),
+            M::NAME,
+            db,
+        )
+        .await?;
         let (parents, groups) = group_parents::<M>(&rows, lead_len)?;
         let values = self
             .loads
@@ -3238,6 +3188,77 @@ fn expected_rows(total: u64, offset: Option<u64>, limit: Option<u64>) -> u64 {
         expected = total.saturating_sub(o);
     }
     expected
+}
+
+/// A window over joined rows would cut rows, not parents (Rails' `limited_ids_for`): read the
+/// distinct parents, with the order's columns beside them, under the window, then narrow the
+/// statement to those parents. `false` when the window picks none.
+async fn window_ids<E: Executor>(ast: &mut SelectAst, t: TargetMeta, db: &E) -> Result<bool> {
+    let keys: Vec<&str> = t
+        .columns
+        .iter()
+        .filter(|c| c.primary_key)
+        .map(|c| c.name)
+        .collect();
+    let [name] = keys[..] else {
+        ast.pending =
+            Some("`eager_load` of a `has_many` under limit or offset needs a one-column key");
+        return Ok(true);
+    };
+    let key = Node::column(t.table, name);
+    // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
+    // which a `json` column cannot be compared in).
+    let (statement, key_at) = crate::render::limited_ids(ast, key.clone(), db.dialect())?;
+    let logical = t.columns.iter().find(|c| c.name == name).map(|c| c.logical);
+    let mut ids: Vec<crate::types::Bind> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for row in db.__fetch(statement).await? {
+        if let Some(bind) = logical
+            .and_then(|l| key_bind_of(&row, key_at, l).transpose())
+            .transpose()?
+            && seen.insert(format!("{bind:?}"))
+        {
+            ids.push(bind);
+        }
+    }
+    if ids.is_empty() {
+        return Ok(false);
+    }
+    ast.limit = None;
+    ast.offset = None;
+    // One key reads `= ?`, as Rails' array handler writes a single value.
+    let condition = if ids.len() == 1 {
+        key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
+    } else {
+        Node::In {
+            expr: Box::new(key),
+            list: ids.into_iter().map(Node::Bind).collect(),
+            negated: false,
+        }
+    };
+    ast.and_filter(condition);
+    Ok(true)
+}
+
+/// The joined statement of an `eager_load`: lead columns, the parent's, then `extra`.
+async fn fetch_joined<E: Executor>(
+    ast: &mut SelectAst,
+    lead: Vec<Node>,
+    extra: Vec<Node>,
+    t: TargetMeta,
+    name: &'static str,
+    db: &E,
+) -> Result<Vec<Row>> {
+    ast.eager_lead = lead.len();
+    let mut columns = lead;
+    columns.extend(t.columns_nodes());
+    columns.extend(extra);
+    ast.columns = columns;
+    ast.kind = crate::ast::StatementKind::EagerLoad;
+    let statement = crate::render::select(&crate::exec::strict_checked(ast, db), db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    db.__instantiated(name, rows.len());
+    Ok(rows)
 }
 
 /// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).

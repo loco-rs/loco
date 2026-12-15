@@ -312,26 +312,6 @@ async fn read_layer<E: Executor>(
     Ok((pairs, next))
 }
 
-/// The targets `ast` reads, each with its key (the `key_width` columns after the `width` model
-/// columns).
-async fn read_targets<T: Model, E: Executor>(
-    ast: &SelectAst,
-    width: usize,
-    key_width: usize,
-    db: &E,
-) -> Result<Vec<(T, Bind)>> {
-    let rows = db
-        .__fetch(crate::render::select(ast, db.dialect())?)
-        .await?;
-    let mut targets: Vec<(T, Bind)> = Vec::with_capacity(rows.len());
-    for row in &rows {
-        if let Some(bind) = key_bind_at(row, width, key_width)? {
-            targets.push((T::__found(row, 0)?, bind));
-        }
-    }
-    Ok(targets)
-}
-
 /// The keys `owner` reaches by following each layer's `(from, to)` pairs in turn.
 fn walk_layers(owner: &Bind, layers: &[Vec<(Bind, Bind)>]) -> Vec<Bind> {
     let mut ids = vec![owner.clone()];
@@ -361,46 +341,12 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
     use crate::types::SqlType;
     let mut hops = R::hops();
     crate::load::apply_deleted(&mut hops, deleted);
-    let disabled = crate::load::disabled_joins(&hops, Bind::Bool(true));
-    let Some((last, before)) = disabled.links.split_last() else {
-        return Ok(Vec::new());
-    };
-    let mut layers: Vec<Vec<(Bind, Bind)>> = Vec::new();
-    let mut current: Vec<Bind> = Vec::new();
-    for key in keys {
-        if !has(&current, key) {
-            current.push(key.clone());
-        }
+    let t = crate::query::TargetMeta::of::<R::Target>();
+    let (layers, rows) = read_preload(hops, keys, filter, order, t, db).await?;
+    let mut targets: Vec<(R::Target, Bind)> = Vec::with_capacity(rows.len());
+    for (row, key) in rows {
+        targets.push((<R::Target as Model>::__found(&row, 0)?, key));
     }
-    for link in before {
-        if current.is_empty() {
-            return Ok(Vec::new());
-        }
-        let (pairs, next) = read_layer(link, &current, db).await?;
-        layers.push(pairs);
-        current = next;
-    }
-    if current.is_empty() {
-        return Ok(Vec::new());
-    }
-    let width = <R::Target as Model>::COLUMNS.len();
-    let mut columns = crate::query::model_columns::<R::Target>();
-    columns.extend(last.key_cols.iter().map(|c| Node::column(last.table, c)));
-    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, columns);
-    ast.and_filter(key_filter(&last.key_cols, last.table, &current));
-    if let Some(f) = &last.filter {
-        ast.and_filter(f.clone());
-    }
-    if let Some(f) = filter {
-        ast.and_filter(f.clone());
-    }
-    ast.order = last.order.clone();
-    ast.distinct = last.distinct;
-    ast.order.extend(order.iter().cloned());
-    if ast.is_empty_set() {
-        return Ok(Vec::new());
-    }
-    let targets = read_targets::<R::Target, E>(&ast, width, last.key_cols.len(), db).await?;
     let mut out = Vec::new();
     for owner in keys {
         let ids = walk_layers(owner, &layers);
@@ -412,4 +358,66 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
         }
     }
     Ok(out)
+}
+
+/// The statements of a `disable_joins` preload: the key pairs of each link before the last,
+/// and the last link's target rows with the key each carries.
+async fn read_preload<E: Executor>(
+    hops: Vec<crate::load::Hop>,
+    keys: &[Bind],
+    filter: Option<&Node>,
+    order: &[crate::ast::OrderAst],
+    t: crate::query::TargetMeta,
+    db: &E,
+) -> Result<(Vec<Vec<(Bind, Bind)>>, Vec<(crate::driver::Row, Bind)>)> {
+    let none = || Ok((Vec::new(), Vec::new()));
+    let disabled = crate::load::disabled_joins(&hops, Bind::Bool(true));
+    let Some((last, before)) = disabled.links.split_last() else {
+        return none();
+    };
+    let mut layers: Vec<Vec<(Bind, Bind)>> = Vec::new();
+    let mut current: Vec<Bind> = Vec::new();
+    for key in keys {
+        if !has(&current, key) {
+            current.push(key.clone());
+        }
+    }
+    for link in before {
+        if current.is_empty() {
+            return none();
+        }
+        let (pairs, next) = read_layer(link, &current, db).await?;
+        layers.push(pairs);
+        current = next;
+    }
+    if current.is_empty() {
+        return none();
+    }
+    let width = t.columns.len();
+    let mut columns = t.columns_nodes();
+    columns.extend(last.key_cols.iter().map(|c| Node::column(last.table, c)));
+    let mut ast = SelectAst::new(t.table, columns);
+    ast.and_filter(key_filter(&last.key_cols, last.table, &current));
+    if let Some(f) = &last.filter {
+        ast.and_filter(f.clone());
+    }
+    if let Some(f) = filter {
+        ast.and_filter(f.clone());
+    }
+    ast.order = last.order.clone();
+    ast.distinct = last.distinct;
+    ast.order.extend(order.iter().cloned());
+    if ast.is_empty_set() {
+        return none();
+    }
+    let rows = db
+        .__fetch(crate::render::select(&ast, db.dialect())?)
+        .await?;
+    let mut targets = Vec::with_capacity(rows.len());
+    for row in rows {
+        if let Some(bind) = key_bind_at(&row, width, last.key_cols.len())? {
+            targets.push((row, bind));
+        }
+    }
+    Ok((layers, targets))
 }
