@@ -614,3 +614,18 @@ c5, where the extra ~25 M goes (self cost per run, Ir):
 - SQLite itself (`sqlite3VdbeExec`, `BtreeIndexMoveto`, ...) is identical in both and is about 70% of the instructions: the remaining headroom is small.
 
 Candidate in my file: build the 26-byte timestamp without `from_utf8_lossy` (ASCII, so a `String::with_capacity(26)` plus pushes, or `from_utf8` on the array): saves about 4 M Ir per run, about 1.6% of c5 (about 25 µs of 1616). It would not change the 1.0x tie outside noise. The bigger piece (`stored_row_into`, ~3%) is CORE's file.
+
+## M8 — SQLite b4 (single-column update): loco-only instruction cost
+
+Method: callgrind, pinned (`taskset -c 0`), `bench` serial binaries, raw sqlx with `BENCH_RAW_TUNED=1`; each run stops right after b4 (scratch-only `BENCH_B4_EXIT`, b4 run count from `BENCH_OPS_RUNS`). Cost of one b4 run (5,000 updates) = (R=3 − R=1) / 2. Scripts and per-function deltas: `m8-data/`.
+
+| | instructions per b4 run | per update |
+|---|---|---|
+| loco-orm | 341.5M | 68.3k |
+| raw sqlx (tuned) | 259.2M | 51.8k |
+
+So loco executes **+32% more instructions** per update yet is 0.83x raw in wall time (pinned, M3). Wall time is dominated by what callgrind does not count: raw sqlx hands each statement to its worker thread through a flume channel and a futex, which on one core costs a context switch per statement; loco's direct driver has none.
+
+Loco-only instruction cost (per 5,000 updates): `sqlite3VdbeExec` +13M, `memset` +22M, malloc/free family about +40M, `sqlite3VdbeMemGrow` 4.6M, mutex lock/unlock about +25M. Raw pays 56M more in `walFindFrame`, which loco does not pay.
+
+Cause, from the call counts: `sqlite3BtreeOpen`, `pcache1Create` and `pcache1ResizeHash` rise by exactly 10,000 between R=1 and R=3 for loco (one per update) and not at all for raw. Loco's `update` is `UPDATE … SET votes = ? WHERE id = ? RETURNING <all columns>` (`write.rs`, `returning: column_names::<M>()`), which returns the refreshed record as Rails does; SQLite builds an ephemeral table for `RETURNING`. The raw benchmark writes with no `RETURNING` and returns nothing. This is an API difference (the record comes back), not an inefficiency, so no code change is proposed.
