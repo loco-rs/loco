@@ -203,3 +203,21 @@ The only row where loco loses: SQLite pinned b5, 1.6x slower than raw (the sqlx 
 PG pinned, Rails/loco: c1 9.2x, c2 10.7x, c3 10.2x, c4 5.0x, c5 6.1x, c6 5.7x, c9 6.5x; c8 a tie (~925 µs on all four).
 Misses: unpinned SQLite c10 (loco 265, Rails 171: cross-core hop); unpinned PG c7 (loco 5140, raw 2759, Rails 3484; cause unknown, assigned); raw sqlx beats loco on pinned SQLite c1/c5/c7.
 c7 PG: noise, not loco. Both stacks send identical SQL (550 DELETEs, no tx, no SELECT). Postgres timing is bimodal (~2.0-2.7 ms or ~4.2-5.7 ms per 100 rows) in both stacks, pinned or not. Dropped from the loco-vs-raw claims. Pinned SQLite c1/c5/c7: statement, transaction and syscall counts match raw, so the gap is per-row CPU in the ORM layer. Next: callgrind of c1 and c5, loco vs raw.
+
+## A14: callgrind on SQLite c1/c5, loco vs raw (BENCH, 15 Dec)
+
+Instructions executed per op (Ir/op), loco / raw:
+
+- **c1** (3-level nested include): loco 10.57M, raw 12.55M, so loco is 0.84x. Loco executes fewer instructions, so the c1 wall-clock gap is not instruction count. Most of the cost is malloc/free (~3.0M) and sqlite3VdbeExec (0.89M).
+- **c5** (insert 1000 rows, per batch): loco 32.15M, raw 21.58M, so loco is 1.49x.
+  - chrono strftime in the SQLite timestamp bind: 4.3M (13%).
+  - stored_row_into: 1.02M.
+  - render insert_owned + push_bind + bind_owned: 0.82M.
+  - malloc/free: ~3.8M.
+
+Routed fixes:
+- BENCH: hand-written timestamp formatter; parse_naive_fast.
+- CORE: stored_row_into, InsertMany::statements, Bind drop, truncate_micros.
+- APPS: render binds, Include load_with.
+
+Line-reduction passes wait until these land.
