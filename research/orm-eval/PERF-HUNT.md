@@ -421,4 +421,4 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - Comment edit 5.3 s; add-column 12.6 s. The earlier ~9-11 s came from a single-file harness, where span shifts re-check everything.
 - Add-column cost is the trait-impl set changing (12 impls per plain column, 17 numeric). Trimming the count doesn't help; only zero new impls would.
 - Generic `Col<..>` (S13) gives 3.6 / 7.5 s but rustc prints `Col<..>`/`__names` in its note/help lines. Not taken: diagnostics win. Add-column stays at 12.6 s.
-- SeaORM like-for-like re-measure pending (BENCH).
+- Like-for-like (BENCH M12, one file per model, -j2): dev comment loco 4.05 s vs SeaORM 1.41; add-column 9.81 vs 1.59; rename 8.73 vs 1.47. Release edits: loco 7.3-7.8 s vs SeaORM 8.4-8.6 s (loco faster). Dev column-edit gap ~6x remains: MISS.
