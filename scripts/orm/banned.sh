@@ -4,7 +4,8 @@
 #   banned.sh [DIR ...]   (default: loco-orm/src loco-orm-macros/src)
 #   banned.sh --self-test
 # Everywhere:      task_local! (except encryption_context.rs D1800, locale.rs D1802, zone.rs D1993, unprepared.rs D1998), thread_local! (except
-#                  write/shapes.rs D3802: a memo of checked SQL text), lazy_static!, and a static /
+#                  write/shapes.rs D3802: a memo of checked SQL text; render/mod.rs and write/probe.rs D3805: per-thread
+#                  caches of shared, deterministic results), lazy_static!, and a static /
 #                  OnceLock / LazyLock holding a pool, db or connection.
 # Everywhere (D142 S7: sea-query is gone): `sea_query`, Expr::cust*, Alias::new.
 set -euo pipefail
@@ -19,7 +20,7 @@ scan() {  # scan DIR...: print hits, comments (// ...) excluded
     [ -d "$d" ] || { echo "banned.sh: no such dir: $d" >&2; return 2; }
     grep -rnE --include='*.rs' "$ANY" "$d" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
       | grep -vE '(^|/)(encryption_context|locale|zone|unprepared)\.rs:[0-9]+:.*task_local!' \
-      | grep -vE '(^|/)write/shapes\.rs:[0-9]+:thread_local! \{$' || true
+      | grep -vE '(^|/)(write/shapes|write/probe|render/mod)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' || true
     grep -rnE --include='*.rs' "$SEA_QUERY" "$d" \
       | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true
   done | sort
