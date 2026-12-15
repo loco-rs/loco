@@ -374,3 +374,7 @@ Tables: perf-hunt/BENCH.md; data: perf-hunt/m3-data/. 3 passes × 5 runs, µs/op
 PG pinned, µs/op, loco / raw pooled ping-off / raw held (floor): c1 1092/1085/874, c2 632/819/566, c3 450/577/408, c4 225/347/224, c5 9586/9881/9082, c6 131/189/129, c7 1303/1478/1297, c9 54.1/77.5/54.0, c10 119/134/102, c11 62/81/57. c8 in the full sequence is noise; use M4's isolated 112 vs 151.
 Raw held b-ops pinned: b1 53.5, b2 178, b3 129, b4 118, b5 1340.
 Loco sits at the held floor on c4/c6/c7/c9 and between the floor and pooled raw on the rest. c1 is the largest gap to the floor (1.25x).
+
+## Q3 — mutants shard 1/50 rerun on 9edf2187c (15 Dec)
+
+21/24 caught (87.5%), 25 unviable. CORE's tests killed the earlier 5. Three survivors remain, all in write.rs and routed to CORE: kept_decimals → vec![] (:259:5), `!=` → `==` in kept_decimals (:259:16), and the deleted bigint arm in bumped (:138:9). Shards 0–1 combined: 58/61 (95%).
