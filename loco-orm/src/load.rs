@@ -4039,8 +4039,13 @@ impl<R: Relation, N> Include<R, N> {
         E: EagerSpec,
         E::Rel: Relation<Source = R::Target>,
     {
+        self.map_loads(|n| (JoinedNested(spec.__into_include()), n))
+    }
+
+    /// The same include with its `nested` loads replaced by `f` of the old ones.
+    fn map_loads<L2>(self, f: impl FnOnce(N) -> L2) -> Include<R, L2> {
         Include {
-            nested: (JoinedNested(spec.__into_include()), self.nested),
+            nested: f(self.nested),
             deleted: self.deleted,
             filter: self.filter,
             order: self.order,
@@ -4074,20 +4079,7 @@ impl<R: Relation, N> Include<R, N> {
     /// The target's loads are `loads`, a merged query's whole list (`merge_joined_loading`).
     #[doc(hidden)]
     pub fn with_loads<L2>(self, loads: L2) -> Include<R, L2> {
-        Include {
-            nested: loads,
-            deleted: self.deleted,
-            filter: self.filter,
-            order: self.order,
-            joined: self.joined,
-            alias: self.alias,
-            auto_alias: self.auto_alias,
-            pool: self.pool,
-            middle: self.middle,
-            per_parent: self.per_parent,
-            hops: self.hops,
-            _relation: PhantomData,
-        }
+        self.map_loads(|_| loads)
     }
 
     /// Also load a relation of the target rows.
@@ -4099,20 +4091,7 @@ impl<R: Relation, N> Include<R, N> {
     where
         N: Adopt<R::Target, P::Spec>,
     {
-        Include {
-            nested: (self.nested.adopt(preload.into_load()), self.nested),
-            deleted: self.deleted,
-            filter: self.filter,
-            order: self.order,
-            joined: self.joined,
-            alias: self.alias,
-            auto_alias: self.auto_alias,
-            pool: self.pool,
-            middle: self.middle,
-            per_parent: self.per_parent,
-            hops: self.hops,
-            _relation: PhantomData,
-        }
+        self.map_loads(|n| (n.adopt(preload.into_load()), n))
     }
 
     /// Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`.
@@ -4172,20 +4151,7 @@ impl<R: Relation, N> Include<R, N> {
     where
         A: CountArg<R::Target, I>,
     {
-        Include {
-            nested: (relation.into_count(), self.nested),
-            deleted: self.deleted,
-            filter: self.filter,
-            order: self.order,
-            joined: self.joined,
-            alias: self.alias,
-            auto_alias: self.auto_alias,
-            pool: self.pool,
-            middle: self.middle,
-            per_parent: self.per_parent,
-            hops: self.hops,
-            _relation: PhantomData,
-        }
+        self.map_loads(|n| (relation.into_count(), n))
     }
 
     /// [`with_count`](Self::with_count) under a name of its own (D1348).
@@ -4194,20 +4160,7 @@ impl<R: Relation, N> Include<R, N> {
         B: CountAlias,
         A: CountArg<R::Target, I>,
     {
-        Include {
-            nested: (relation.into_count().named::<B>(), self.nested),
-            deleted: self.deleted,
-            filter: self.filter,
-            order: self.order,
-            joined: self.joined,
-            alias: self.alias,
-            auto_alias: self.auto_alias,
-            pool: self.pool,
-            middle: self.middle,
-            per_parent: self.per_parent,
-            hops: self.hops,
-            _relation: PhantomData,
-        }
+        self.map_loads(|n| (relation.into_count().named::<B>(), n))
     }
 
     /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
