@@ -191,4 +191,4 @@ Caveats, stated rather than smoothed over:
 Neither knob moves the result. The unpinned raw b2 (~1500) and b5 (~19000) are therefore a stable property of sqlx's SQLite
 driver here (every row batch crosses the worker thread, and unpinned each hop pays a cross-core wake-up), not an artefact of the
 raw harness; the earlier "do not publish" caveat is withdrawn. The page must show pinned and unpinned together and say why they differ;
-loco-orm's unpinned b2/b5 (686/7025) is lower because its path hands the worker fewer, larger hops, not because raw is mis-written.
+loco-orm's unpinned b2/b5 (686/7025) is lower; I did not measure why (the hop-count explanation is a hypothesis, not a result), only that raw is not mis-written.
