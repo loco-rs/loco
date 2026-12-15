@@ -423,3 +423,54 @@ Rails [11302.3, 7030.6, 3051.6, 861.9, 44940.6, 296.2, 1891.6, 1030.6, 185.1, 23
 raw [1096.4, 718.9, 621.3, 305.8, 6762.5, 179.4, 1443.9, 422.2, 86.1, 142.8, 94.2]
 SeaORM [1922.1, 974.1, 948.2, 461.3, 11556.2, 335.5, 1696.2, 1018.7, 175.6, 240.4, 169.3]
 ```
+
+## M4: unpinned raw SQLite collapse, and PG c8
+
+Data: `m4-data/`, scripts `m4-run.sh`, `m4-runb.sh`. New env knob `BENCH_POOL_SIZE` (default 32).
+
+### Pool sizes
+loco 32, raw sqlx 32, SeaORM 32. They were already matched.
+
+### Does the collapse go away with pool size? No.
+SQLite unpinned c1, us/op, two rounds per size, raw tuned:
+
+| pool | loco | raw sqlx | SeaORM |
+|---|---|---|---|
+| 1 | 488/464 | 10462/9854 | 3717/3479 |
+| 2 | 483/450 | 9767/10366 | 3347/3421 |
+| 4 | 457/456 | 10429/10321 | 3742/3333 |
+| 8 | 443/465 | 8731/10127 | 3167/3406 |
+| 32 | 465/456 | 10518/10012 | 3172/3196 |
+
+### What it does depend on: core count
+c1, 3 runs, us/op:
+
+| cpus | loco | raw sqlx |
+|---|---|---|
+| `taskset -c 0` | 505/493/498 | 1424/1412/1365 |
+| `taskset -c 0,1` | 493/460/509 | 9142/9662/9864 |
+| `taskset -c 0-3` | 513/495/509 | 10918/9287/10280 |
+
+Context switches for one c1 run (getrusage): loco 3566 voluntary, utime 0.12 s, stime 0.06 s;
+raw 123503 voluntary, utime 1.38 s, stime 1.21 s. Threads: loco 6, raw 8.
+
+Explanation (consistent with all the evidence, not isolated by a code change):
+sqlx-sqlite runs each connection on its own worker thread and hands every statement across
+threads. With one core the handoff is cheap; with two or more, each statement pays a futex
+wakeup and cross-core latency. loco's FFI driver runs statements on the calling thread.
+The pinned column is the fair like-for-like number; the unpinned raw column measures sqlx's
+threading model, not a mistuned baseline.
+
+### PG c8 (count), 5 passes, DB recreated per run, us/op
+Isolated (only c8 run):
+- pinned: loco 112,112,106,111,115 (median 112); raw 213,178,176,216,174 (178)
+- unpinned: loco 127,125,122,123,116 (123); raw 223,219,193,231,229 (223)
+
+Full c1-c11 sequence as in M3 (noisy, 193-899):
+- pinned: loco 193,289,506,538,283 (289); raw 596,795,754,745,697 (745)
+- unpinned: loco 830,770,613,507,899 (770); raw 894,834,815,838,808 (834)
+
+M3's 498 vs 436 sits inside this noise. Fairness caveat: raw PG c-ops ran with the pool
+ping ON (default), which costs about 25-50 us per query. With `BENCH_POOL_CHECK=off`
+(isolated, pinned) raw is 160,151,153,150,149 (median 151) vs loco 112, so raw is still
+about 1.35x slower, but the M2/M3 raw PG c-op rows are not like-for-like on ping.
