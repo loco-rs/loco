@@ -82,7 +82,7 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{AsPrimary, Deferred, Executor, MultiStatement, Suits};
+use crate::exec::{AsPrimary, Deferred, Erased, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{
     key_filter, Column, Draft, Keyed, Model, Morph, Op, Prepared, StaticKind, Writable,
@@ -2046,7 +2046,7 @@ async fn settle_deleted<M: Model, E: Executor>(
         return Ok(());
     }
     if !deferred {
-        defer_settled::<M, E>(record, Op::Delete, db)?;
+        defer_settled::<M, _>(record, Op::Delete, db)?;
     }
     // Committed on its own: `after_commit_in` has nothing to wait for (D395).
     if !db.__in_transaction()
@@ -4097,23 +4097,43 @@ fn forcing<E: Executor>(db: &E) -> bool {
 
 // Each step of a delete is boxed: a `dependent` cascade runs `delete_mode` -> `delete_in` -> `delete_body` once per
 // level of the model graph, and in a debug build the inline futures of five levels outgrow a 2 MB test stack (D2004).
+//
+// The steps run on an `Erased` executor: one copy per model, whatever executor the delete was handed.
 async fn delete_mode<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
     force: bool,
     assoc: Option<bool>,
 ) -> Result<()> {
-    match pool_of::<M, E>(db) {
+    Box::pin(delete_erased::<M>(record, Erased::new(db), force, assoc)).await
+}
+
+async fn delete_erased<M: Keyed>(
+    record: &M,
+    db: Erased<'_>,
+    force: bool,
+    assoc: Option<bool>,
+) -> Result<()> {
+    let db = &db;
+    match pool_of::<M, Erased<'_>>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| Box::pin(delete_in::<M, _>(record, tx, force, assoc)).await)
-                .await
+            pool.transaction(async |tx| {
+                Box::pin(delete_in::<M>(record, &Erased::new(tx), force, assoc)).await
+            })
+            .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
         // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = Box::pin(delete_in::<M, _>(record, &savepoint, force, assoc)).await;
+                let outcome = Box::pin(delete_in::<M>(
+                    record,
+                    &Erased::new(&savepoint),
+                    force,
+                    assoc,
+                ))
+                .await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -4122,26 +4142,20 @@ async fn delete_mode<M: Keyed, E: Executor>(
                 }
                 outcome
             }
-            None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
+            None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
         },
-        None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
+        None => Box::pin(delete_in::<M>(record, db, force, assoc)).await,
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(
+async fn delete_in<M: Keyed>(
     record: &M,
-    db: &E,
+    db: &Erased<'_>,
     force: bool,
     assoc: Option<bool>,
 ) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return Box::pin(delete_body::<M, E>(
-            record,
-            db,
-            force,
-            assoc.unwrap_or(false),
-        ))
-        .await;
+        return Box::pin(delete_body::<M>(record, db, force, assoc.unwrap_or(false))).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -4163,7 +4177,7 @@ async fn delete_in<M: Keyed, E: Executor>(
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = Box::pin(delete_body::<M, E>(record, db, force, by_association)).await;
+    let done = Box::pin(delete_body::<M>(record, db, force, by_association)).await;
     if really {
         lock().pop();
     }
@@ -4180,9 +4194,9 @@ fn skipped_destroy<M: Model>(record: &M, pending: callbacks::Staged<M>) -> Resul
     Err(Error::aborted::<M>(Op::Delete))
 }
 
-async fn delete_body<M: Keyed, E: Executor>(
+async fn delete_body<M: Keyed>(
     record: &M,
-    db: &E,
+    db: &Erased<'_>,
     force: bool,
     by_association: bool,
 ) -> Result<()> {
@@ -4258,13 +4272,13 @@ async fn delete_body<M: Keyed, E: Executor>(
     }
 
     if M::HOOKED && M::DEPENDENTS {
-        defer_settled::<M, E>(record, Op::Delete, db)?;
+        defer_settled::<M, _>(record, Op::Delete, db)?;
         deferred = true;
     }
     if checked {
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
         ast.and_filter(record_filter(record));
-        if !crate::query::exists_rows::<E>(ast, false, db).await? {
+        if !crate::query::exists_rows::<Erased<'_>>(ast, false, db).await? {
             if let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut()) {
                 chain.unwind_destroy(staged);
             }
@@ -4349,7 +4363,7 @@ async fn delete_body<M: Keyed, E: Executor>(
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle_deleted::<M, E>(record, db, pending, deferred).await?;
+            settle_deleted::<M, _>(record, db, pending, deferred).await?;
             // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
             // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
             if M::TOUCHES {
@@ -5245,4 +5259,5 @@ mod tests {
         scope_defaults::<Ledger>(&mut given);
         assert!(given.is_empty());
     }
+
 }
