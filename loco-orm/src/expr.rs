@@ -576,7 +576,7 @@ macro_rules! arith_values {
                 type Null = NotNull;
                 type Ty = $t;
                 fn arith_node(self) -> Fragment {
-                    Fragment(Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self))))
+                    Fragment(Node::Bind(<$t as SqlType>::into_bind(<$t>::from(self))))
                 }
             }
         )+)+
@@ -708,7 +708,7 @@ macro_rules! values {
                 type Out = X::Scope;
                 type Null = NotNull;
                 fn operand_node(self) -> Fragment {
-                    Fragment(Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self))))
+                    Fragment(Node::Bind(<$t as SqlType>::into_bind(<$t>::from(self))))
                 }
             }
             impl<X, T> Present<X, T> for $v {}
@@ -717,12 +717,12 @@ macro_rules! values {
                 type Type = $t;
                 type Null = NotNull;
                 fn case_node(self) -> Node {
-                    Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self)))
+                    Node::Bind(<$t as SqlType>::into_bind(<$t>::from(self)))
                 }
             }
             impl<X> Value<X, $t> for $v {
                 fn into_bind(self) -> Bind {
-                    <$t as SqlType>::to_bind(&<$t>::from(self))
+                    <$t as SqlType>::into_bind(<$t>::from(self))
                 }
             }
         )+)+

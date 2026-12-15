@@ -41,8 +41,19 @@ impl SqlDialect for Postgres {
 }
 
 /// Decimal digits of `n` straight into `out`, through a stack buffer.
-pub(crate) fn push_uint(out: &mut String, n: u64) {
-    with_digits(n, |d| out.push_str(d));
+pub(crate) fn push_uint(out: &mut String, mut n: u64) {
+    let mut buf = [0u8; 20];
+    let mut at = buf.len();
+    loop {
+        at -= 1;
+        buf[at] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    // ASCII digits pushed as chars: no UTF-8 validation per placeholder.
+    out.extend(buf[at..].iter().map(|&b| char::from(b)));
 }
 
 /// Calls `f` with the decimal digits of `n`, held in a stack buffer.

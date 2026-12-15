@@ -18,3 +18,7 @@ path = "src/bulk.rs"
 [[bin]]
 name = "nested"
 path = "src/nested.rs"
+
+[[bin]]
+name = "bulk_pg"
+path = "src/bulk_pg.rs"
