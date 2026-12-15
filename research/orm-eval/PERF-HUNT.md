@@ -173,3 +173,13 @@ b3/b4 after P9 (BENCH 1e56e47e6, zen-cerf 7a0e04f3a), in µs/op, b3/b4:
 With P9, a hooked model costs the same as a plain one. PG raw sqlx being 2-3x slower than loco is unexplained; it must be resolved before any public claim. PG spread is up to ±25%.
 Rails conformance on merged tree 0308f52aa+ (P9 in): 8,865 passed, 0 failed.
 PG raw-sqlx gap explained (BENCH efcdf2093). (1) sqlx's default `test_before_acquire=true` pings on every acquire; loco defaults to off. With the ping off, raw pinned b3 drops 620 -> 561. (2) A sqlx `Pool` acquire/release on every statement costs 2-3x on PG. On a held raw connection: b1 68-72, b3 176-297, b4 150-201 µs; loco b1 63, b3 174, b4 166. So loco matches the raw floor, and its lead over pooled raw sqlx is pool overhead, not less work. The page shows two raw rows: pooled with the ping off, and held connection (floor).
+Full b1-b5 matrix after P9 (BENCH 4157ccde1, zen-cerf 7a0e04f3a, P1 not applied). Median µs/op, as loco / raw sqlx / SeaORM:
+
+| Setup | b1 | b2 | b3 | b4 | b5 |
+|---|---|---|---|---|---|
+| SQLite pinned | 8 / 18 / 32 | 177 / 214 / 313 | 48 / 52 / 302 | 24 / 32 / 97 | 4011 / 2451 / 4755 |
+| PG pinned (raw: ping off) | 65 / 135 / 278 | 180 / 328 / 540 | 191 / 561 / 844 | 155 / 501 / 721 | 2066 / 2291 / 3063 |
+| PG unpinned (raw: ping off) | 83 / 119 / 238 | 262 / 331 / 438 | 319 / 420 / 691 | 263 / 355 / 674 | 2136 / 2302 / 3290 |
+
+SQLite unpinned (raw not tuned, do not publish the raw b2/b5): loco 42 / 686 / 95 / 69 / 7025.
+The only row where loco loses: SQLite pinned b5, 1.6x slower than raw (the sqlx worker-thread cost; P1 cuts it to ~980).
