@@ -257,3 +257,24 @@ Line-reduction passes wait until these land.
 - Latency: p50 index ~1.1 ms (was ~4.8 ms). Create p99 is ~105 ms, which is SQLite's writer lock.
 - The gain is the sum of every change since A5b, not P1 alone.
 - Raw numbers: perf-hunt/e2e/fair_oha_c8_p1.txt.
+
+## E2: three-way app proof (APPS A21, 15 Dec)
+
+Setup:
+- oha, 8 connections, release builds, fresh seeded DB, 3 × 8 s per cell, median.
+- The client shares the 4 cores with the server.
+- Rails is puma -w4 -t5 (clustered).
+
+Results: req/s (p50 / p99 ms).
+
+| Endpoint | Rails | Old Loco + SeaORM | New Loco | New vs Rails | New vs SeaORM |
+|---|---|---|---|---|---|
+| SQLite index | 653 (11.4/30.3) | 784 (10.1/16.6) | 6657 (1.16/2.57) | 10.2x | 8.5x |
+| SQLite show | 1165 (4.3/24.2), noise | 2460 (3.2/5.3) | 7055 (1.12/2.0) | 6.1x | 2.9x |
+| SQLite create | 454 (13.7/79.8) | miss: 85% HTTP 500 "database is locked"; real 201s are 618–655 | 958 (2.5/105) | 2.1x | ~1.5x (vs real 201s) |
+| PG16 index | not run (pg gem not installable) | 1676 | 1847, noise (22% spread) | n/a | 1.1x |
+| PG16 show | not run | 2219 | 3408 | n/a | 1.5x |
+| PG16 create | not run | 1466 | 2187, noise | n/a | 1.5x |
+
+These figures replace E1's "vs Rails" ratios, which came from an older Rails baseline. Raw files:
+perf-hunt/e2e/three_way/.
