@@ -56,3 +56,57 @@ The rest is SQLite itself (WAL append/checksum, VDBE) on the worker thread.
 | 22 | M2 follow-up: PG c5 (insert_many 1000) and SQLite c7 (delete_all 100) | **PG c5.** Scratch harness on local PG 16, pinned to one core, 40 iters × 3 rounds: loco 9.55 / 9.78 / 9.78 ms vs raw sqlx (QueryBuilder push_values, 1-connection pool) 8.35 / 8.92 / 8.07 ms, about 1.16x. Same wire shape as raw: one `INSERT … VALUES ($1..$5),…` (36 KB of SQL), no RETURNING, no BEGIN, no extra round trip, both persistent-prepared, both bind `timestamptz`, so the server does the same work. Client callgrind per batch, (Ir(12) − Ir(2))/10: loco 7.72M vs raw 5.40M, a 2.3M gap. Where it goes: (1) `render::dml::insert_owned` 2.31M incl. Of that, `Postgres::placeholder` is 1.57M for 60k calls, and `with_digits`' checked `str::from_utf8` alone is 0.65M; `SqlBuf::push_bind` / `bind_owned` add about 0.4M self. (2) `expr.rs` `Value::into_bind` (and `Operand::operand_node`) do `to_bind(&<$t>::from(self))`, which clones every `String` a setter was given: 12k `String::clone` + `to_bind`, about 0.6M per batch. `into_bind(<$t>::from(self))` would move it. (3) `driver/postgres.rs::prepare` 2.94M incl. is mostly sqlx `PgArguments::add`, the same work raw does. (4) CORE's own share (`write.rs` statements, `stamp_of`, `same_names`) is about 1.3M self per batch, about 1.3 k Ir per row, and has no single hot spot left. Fixes (1) and (2) sit in render/ and expr.rs, outside CORE; a prototype edit was blocked, so they went to the coordinator as proposed patches and are not committed. **SQLite c7.** It is `delete_all`, not `update_all` (c6 is update_all). Loco sends one `DELETE FROM "posts" WHERE "posts"."user_id" = ?`, the same as raw. With the pragmas matched to sqlx-raw/src/lib.rs (WAL, synchronous NORMAL, mmap, cache), pinned, 400 deletes × 3 rounds: loco 56.2 / 56.7 / 58.4 µs vs raw 57.5 / 58.7 / 57.5 µs, a tie. With sqlx's default pragmas, raw ran 200–290 µs. BENCH's 201.7 vs 131.5 is not in the delete path; suspect harness state (WAL checkpoint landing in the timed window, or a pragma difference). No code change. |
 
 Line counts of CORE files: baseline write.rs 4493, exec.rs 5509, instrument.rs 1703, types.rs 2233, slots.rs 2466, driver/mod.rs 1624 (total 18028). Now write.rs 4682 (P5/P6/P7 fast paths and shape cache, +P15), exec.rs 5464, instrument.rs 1713, types.rs 2233, slots.rs 2615 (+gauge), driver/mod.rs 1624 (total 18331). Net +303: the speed work added more lines than the size items removed.
+
+## (F) Executor de-genericisation: closed at step 4
+
+Goal: fewer copies of the write and transaction bodies per executor type in an app's crate, with no public API change, while b1–b5 and c5/c6/c7 on SQLite and PG stay within 2% per op.
+
+**Method.** IR line counts come from the c2app `--emit=llvm-ir` build, counted with `ll2.py` (total `define` lines). Ir/op comes from callgrind on the pinned bench, run on the bench box. Each step was measured against its direct parent commit.
+
+**Total IR on c2app:** 2,715,751 before step 1 and 2,431,181 after step 4, a change of −284,570 (−10.5%). This total also contains the zen-cerf merges taken between steps, so it overstates (F). The isolated per-step effects are:
+- step 1: `delete_body` went from 37,749 lines × 9 copies to 12,544 × 3;
+- step 4: −14,585 (−0.6%), with `transaction` going from 13,339 lines to 9,382 (×13 copies);
+- steps 2–3: their effect could not be separated from the merges; the cut is on the cold arms only.
+
+| Step | Change | Commit (base) | Ir/op gate | Result |
+|---|---|---|---|---|
+| 1 | Record delete runs through `Erased` | 1dc290ed | SQLite within 2%; PG b3–b5 inside spread | kept |
+| 2a | Insert path fully erased | 4381d55d | b3 +2.6%, c6 +8.2% | **reverted** |
+| 2 | Insert stays generic; hooks, validation, `settle_with` and count/touch parents get `&Erased::new(db)` | 56e2af03 (94b8d940) | b1 −0.82%, b3 +0.70%, b4 −0.27% | kept |
+| 3 | Same split for `update_in_with`: AsPrimary hooks, `settle_with`, `__count_parents`, `cascade_key` and `__touch_parents` are erased | 445f80e6 (56e2af03) | b3 +0.62%, b4 +0.03%, c6 +0.20% | kept |
+| 4 | `transaction`/`transaction_with`/`savepoint_inline` await one boxed, non-generic `end_block`/`end_savepoint` | b98618b6 (a7df22ec) | b3 +0.17%, b4 +0.25%, c5 −0.06%, c6 +0.55%, c7 +0.13% | kept |
+
+Step-4 wall times, before → after (all ranges overlap):
+- SQLite: b3 30.8 → 31.0, b4 13.7 → 13.6, c5 1645 → 1629, c6 10.6 → 10.0, c7 105.0 → 104.1.
+- PG: b3 114 → 118, b4 103 → 106, c5 5949 → 5984, c6 125 → 116, c7 1955 → 1922.
+
+**Lesson from step 2a.** Erasing a hot body adds a vtable call and a boxed future per operation, and the gate catches it. A hot body stays typed, and only the cold arms take `&Erased`.
+
+**Why step 5 was skipped.** The survey covered drop glue on c2app after step 4. Drop glue is 258k lines across 6,186 functions:
+
+| Kind | Lines (functions) |
+|---|---|
+| Async state machines | 136k (×1,549) |
+| Other | 45k |
+| Vec/slice | 31k |
+| loco_orm data types | 21k |
+| Box | 13k |
+| Option/Result | 7k |
+| Iterator adapters | 3k |
+
+loco_orm futures account for 91k of it (×623). The largest families are:
+
+| Family | Lines (copies) |
+|---|---|
+| `load_with` | 5.9k (×8) |
+| `update_in_with` | 5.4k (×6) |
+| `transaction` | 4.2k (×13) |
+| `insert_in_with` | 3.5k (×8) |
+| `all_joined` | 3.5k (×10) |
+| `all` | 3.1k (×10) |
+| `link_scoped_rows` | 2.0k (×8) |
+| `Plan::run` | 1.4k (×7) |
+| `fetch_models` | 1.4k (×9) |
+| `delete_erased`/`delete_body` | about 2k |
+
+What is left in these files is about 15k lines, all on hot paths that the gate requires to stay typed, so the most it could save is an estimated 0.2–0.4% of the crate. load/query (about 17k) is in other files, and the rest is a long tail. Cutting more would cost per-op Ir for a small IR gain, so (F) stops at step 4.
