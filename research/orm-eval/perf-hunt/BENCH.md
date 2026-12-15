@@ -309,3 +309,12 @@ loco-orm functions only: driver/sqlite.rs timestamp decode `parse_naive_fast` + 
 
 c5: loco-orm functions (Ir/batch): write.rs `stored_row_into::<Post>` 1.02 M; driver/sqlite.rs `prepare` 0.38 M; render/dml.rs `insert_owned` 0.32 M; render/sql.rs `push_bind` 0.28 M and `bind_owned` 0.23 M; write.rs `InsertMany::statements` 0.25 M; `drop_glue<Bind>` 0.15 M; types.rs `truncate_micros` 0.12 M; write.rs `take_marks` retain 0.05 M; `ValidationErrors` drop 0.05 M.
 Non-loco-orm: chrono `StrftimeItems::next` 2.24 M + `DelayedFormat::fmt` 2.04 M (= 4.3 M, 13% of the batch) from the timestamp bind in driver/sqlite.rs (`Bind::Timestamp` -> `format(TIMESTAMP_FORMAT).to_string()`), sqlite3VdbeExec 2.91 M, malloc family ~3.8 M.
+
+### After: hand-written timestamp formatter + cheaper digit parse (driver/sqlite.rs)
+
+Same method (R=3 minus R=1). `format_naive` replaces chrono `format(TIMESTAMP_FORMAT)` on the `Bind::Timestamp` / `Bind::NaiveDateTime` path, falling back to chrono outside year 0..=9999 and for leap-second nanos; the unit test `format_naive_matches_chrono` checks byte equality on edge cases.
+
+| op | before | after | change |
+|---|---|---|---|
+| c1 | 10.57 M Ir/op | 10.34 M | -2.2% |
+| c5 | 32.15 M Ir/batch | 26.40 M | -17.9% (raw sqlx: 21.58 M) |
