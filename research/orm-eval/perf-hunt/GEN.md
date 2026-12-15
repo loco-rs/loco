@@ -82,3 +82,11 @@ Status: dropped, code reverted. `kpi12_apps` `ar: None` failures reproduce on th
 | comment | 9.2-9.5 s | **3.6 s** (typeck 0.28, borrowck 0.14, coherence 0.22, expand 0.83) |
 | add column | 9.2-9.9 s | **7.5 s** (typeck 3.6, coherence 2.7, borrowck 0.83, expand 0.78) |
 The single-file layout inflated the comment floor (span shifts re-check every later model). The add-column cost is not a span effect: it is the G5 effect (new ADTs/impls change the trait-impl set), so only fewer per-column items cut it. Real apps keep one file per model, so the comment floor is ~3.6 s, not 9 s. SeaORM 1.8 s: its layout is not recorded in this repo (research/orm-eval/sea-orm has users.rs/posts.rs), so same-layout is unconfirmed here.
+
+### Correction: the "one model per file" rows above were measured with S13 code in the tree
+A `git checkout -- <paths>` restored the staged S13 files, not HEAD, so the table labelled baseline was S13. The S13 sources were also committed by mistake in 106731717 and removed in b68950807. True baseline, same split (30 files, edits in m05.rs):
+| Edit | Baseline, one file | Baseline, one model per file | S13, one model per file |
+|---|---|---|---|
+| comment | 9.5-12.2 s | **5.3 s** (expand 1.2, coherence 0.36, typeck 0.41, borrowck 0.21) | 3.6 s |
+| add column | 13.2-13.5 s | **12.6 s** (typeck 4.1, borrowck 3.7, coherence 3.1, expand 1.1) | 7.5 s |
+The add-column path (G5) is the large cost in real layout; S13 removed about 40% of it.
