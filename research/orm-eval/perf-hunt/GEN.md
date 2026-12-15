@@ -90,3 +90,8 @@ A `git checkout -- <paths>` restored the staged S13 files, not HEAD, so the tabl
 | comment | 9.5-12.2 s | **5.3 s** (expand 1.2, coherence 0.36, typeck 0.41, borrowck 0.21) | 3.6 s |
 | add column | 13.2-13.5 s | **12.6 s** (typeck 4.1, borrowck 3.7, coherence 3.1, expand 1.1) | 7.5 s |
 The add-column path (G5) is the large cost in real layout; S13 removed about 40% of it.
+
+### Impls and fns per column (true baseline, Item05 module, 10 columns; `-Zunpretty=expanded`)
+Whole `item05` module: 3641 lines, 159 impl blocks, 316 fns. Per plain column: derive Clone/Copy/Debug (plus `unsafe impl TrivialClone`, 4 impls), `Column`, `__<col>_operand`, `__<col>_ordered`, inherent `impl <col>` (eq/ne/gt/..), `__settable`, `__willable`, `Assignable` = 12 impls; numeric columns add `Add/Sub/Mul/Div/Rem` = 17. Every one is a new impl in the crate's trait-impl set (G5).
+G5 cost is per *change of the impl set*, not per impl: removing impls per column does not change add-column time unless the count reaches zero (the 4.5 s vs 10.5 s proof: one new impl costs the same as many). Cheaper cuts that keep ui unchanged: skip `TrivialClone` by writing Clone/Copy by hand (-1 impl/col); merge `__settable`+`__willable` (-1/col); neither moves add-column time. The only route to ~7.5 s (30 models, one file each) is zero impls per column, i.e. S13's generic `Col`, which fails the ui gate because rustc prints `Self` in its own help/note lines.
+Also re-checked `kpi12_apps` on clean HEAD: same `ar: None` failure, so it is the environment (no oracle), not a code issue.
