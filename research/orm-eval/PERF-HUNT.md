@@ -234,3 +234,4 @@ Line-reduction passes wait until these land.
 - Change: 15 hand-written `JoinAst` literals now go through `plain_join`.
 - Lines: −101 net. Generated SQL is unchanged.
 - Dead-code scan, dropped: every never-executed function of 30+ lines has a caller or is public API.
+- Follow-up: `Include::map_loads` replaces five rebuild literals, −47 lines. APPS total: −148 source lines.
