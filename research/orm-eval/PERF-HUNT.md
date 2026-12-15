@@ -382,3 +382,4 @@ Loco sits at the held floor on c4/c6/c7/c9 and between the floor and pooled raw 
 ## M6 — PG c1 gap to the held floor (BENCH, 15 Dec)
 
 loco 1092 vs held raw 874. Same 3 statements per op, same round trips, and loco uses 16% fewer client instructions (3.97M vs 4.72M). The gap is client idle time between statements (mean 95 µs vs 50 µs), together with allocator churn (649 brk calls vs 14). Malloc tuning recovers only 5–10%. Interleaved medians: loco 1200 ≈ pooled raw 1216 vs held 892, which points to pool acquire/release per statement. Next: test loco c1 on one held connection and count acquires per op.
+- M6b: pool acquire is ruled out. Loco c1 on one held connection, or inside a transaction, is no faster. Next: a prototype to cut decode-path allocation.
