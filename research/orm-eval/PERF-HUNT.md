@@ -368,3 +368,9 @@ Tables: perf-hunt/BENCH.md; data: perf-hunt/m3-data/. 3 passes × 5 runs, µs/op
 - Pool sizes were already matched at 32 for all three stacks. The raw collapse does not change with pool size (1–32). It scales with core count: raw c1 is about 1.4 ms on one core and 9–11 ms on 2–4 cores, while loco stays about 0.5 ms. Raw does 123k voluntary context switches per c1 run vs loco's 3.6k. This points to sqlx-sqlite's per-connection worker thread, which costs a futex wakeup per statement, while loco's FFI reads run on the caller's thread. Not isolated by patching sqlx. Page wording: pinned = like-for-like; unpinned raw reflects sqlx's threading model.
 - PG c8 isolated, pinned: loco 112 µs vs raw 151 µs (ping off). M3's 498 vs 436 was a sequence effect inside the full c1–c11 run.
 - Correction (BENCH): M2/M3 raw PG c-ops already ran with the ping off; the ping-on figure (178) came from BENCH's own M4 script. No rerun needed. A held-connection floor exists only for b1/b3/b4; one for c-ops is being added.
+
+## M5 — PG held-connection floor for all ops (BENCH, 15 Dec)
+
+PG pinned, µs/op, loco / raw pooled ping-off / raw held (floor): c1 1092/1085/874, c2 632/819/566, c3 450/577/408, c4 225/347/224, c5 9586/9881/9082, c6 131/189/129, c7 1303/1478/1297, c9 54.1/77.5/54.0, c10 119/134/102, c11 62/81/57. c8 in the full sequence is noise; use M4's isolated 112 vs 151.
+Raw held b-ops pinned: b1 53.5, b2 178, b3 129, b4 118, b5 1340.
+Loco sits at the held floor on c4/c6/c7/c9 and between the floor and pooled raw on the rest. c1 is the largest gap to the floor (1.25x).
