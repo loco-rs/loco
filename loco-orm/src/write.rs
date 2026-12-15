@@ -839,7 +839,8 @@ async fn validate_write<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E)
     if validation_idle::<M>(draft) {
         return Ok(());
     }
-    Box::pin(validation_phase::<M, E>(draft, db)).await
+    // Cold: built once per model over the erased executor.
+    Box::pin(validation_phase::<M, _>(draft, &Erased::new(db))).await
 }
 
 /// Whether a write has after-the-statement callbacks to run ([`settle_with`]'s own early return).
@@ -1137,7 +1138,7 @@ where
         Box::pin(M::__before_write_in(
             &mut Draft::creating(&mut given),
             Op::Create,
-            &AsPrimary::over(db),
+            &AsPrimary::over(&Erased::new(db)),
         ))
         .await?;
     }
@@ -1181,13 +1182,13 @@ where
             record
         };
     if M::COUNTS {
-        Box::pin(record.__count_parents(None, 1, true, db)).await?;
+        Box::pin(record.__count_parents(None, 1, true, &Erased::new(db))).await?;
     }
     if settles::<M, E>(db) {
-        Box::pin(settle_with::<M, E, K>(
+        Box::pin(settle_with::<M, _, K>(
             &record,
             Op::Create,
-            db,
+            &Erased::new(db),
             pending,
             kids,
         ))
@@ -1196,7 +1197,7 @@ where
     // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
     // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
     if M::TOUCHES {
-        Box::pin(record.__touch_parents(None, M::COUNTS, db)).await?;
+        Box::pin(record.__touch_parents(None, M::COUNTS, &Erased::new(db))).await?;
     }
     Ok(record)
 }
