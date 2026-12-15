@@ -176,3 +176,19 @@ Caveats, stated rather than smoothed over:
 - Raw SQLite unpinned b2/b5 (1528/18106) look inflated; I did not re-run raw with `BENCH_RAW_TUNED`/`BENCH_RAW_ACQUIRE` this time,
   so do not publish raw SQLite unpinned b2/b5 without that re-run.
 - PG per-pass spread is up to ±25%; ratios under ~1.2x on PG are inside the noise.
+
+## Raw sqlx SQLite knobs (re-run, measured): the unpinned b2/b5 numbers are real
+
+3 passes each, median µs/op, b1 / b2 / b3 / b4 / b5, zen-cerf tree, `perf-hunt/b34-rawsq.sh`:
+
+| raw sqlx variant | pinned | unpinned |
+|---|---|---|
+| default (`fetch_all(&pool)`) | 20 / 208 / 58 / 32 / 2636 | 98 / 1519 / 153 / 115 / 19546 |
+| `BENCH_RAW_ACQUIRE=1` (acquire, then `&mut *c`) | 20 / 230 / 64 / 31 / 2587 | 96 / 1551 / 161 / 112 / 18764 |
+| `BENCH_RAW_TUNED=1` | 24 / 216 / 72 / 32 / 2467 | 100 / 1466 / 190 / 118 / 18539 |
+| both | 23 / 245 / 84 / 36 / 2802 | 98 / 1526 / 196 / 117 / 18415 |
+
+Neither knob moves the result. The unpinned raw b2 (~1500) and b5 (~19000) are therefore a stable property of sqlx's SQLite
+driver here (every row batch crosses the worker thread, and unpinned each hop pays a cross-core wake-up), not an artefact of the
+raw harness; the earlier "do not publish" caveat is withdrawn. The page must show pinned and unpinned together and say why they differ;
+loco-orm's unpinned b2/b5 (686/7025) is lower because its path hands the worker fewer, larger hops, not because raw is mis-written.
