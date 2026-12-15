@@ -672,3 +672,33 @@ Dev incremental miss (30 models in one file), measured with `-Z time-passes`:
 - Renaming a per-column marker type (`pub struct score;` with Clone, Copy, TrivialClone, Debug impls) re-runs them for all models even with one file per model (2.0 s to 6.2-7.5 s). Renaming the `__names` enum, a trait, or changing a field type does not.
 - Reason: the set of local types implementing a std trait is part of the `trait_impls_of` result and includes the type's name, so changing it invalidates typeck of every body using Clone or `==` and borrowck of every body (Copy). A synthetic crate reproduces it (300 structs deriving Clone/Copy, 3000 fns using `.clone()`: renaming one struct re-runs borrowck, 2.6 s; adding a struct with no impls does not).
 - Not tested on the real macro: replacing per-column types with one generic `Col<M, const IDX>` whose impls live in loco-orm.
+
+## M11 — b4 after the RETURNING-free record update (zen-cerf `565a7131c`)
+
+Tree: `claude/zen-cerf-rrf4oa` at `565a7131c` ("update tests for RETURNING-free record update"; `f29f223a4` reads range columns back after an update), merged into this branch. Loco bench rebuilt from that tree (release, `-j2`, Rust 1.98); raw sqlx and SeaORM binaries unchanged from M3 (raw SQLite with `BENCH_RAW_TUNED=1`). The loco bench carries a scratch-only edit (`m11-data/scratch-bench.patch`: the b4 loop honours `BENCH_OPS_RUNS`, and `BENCH_B4_EXIT` stops after b4); it changes nothing when those variables are unset and is not committed. Data and scripts: `m11-data/`.
+
+**Instructions, SQLite b4, callgrind, pinned (`taskset -c 0`).** Same method as M8: cost of one b4 run (5,000 updates) = (R=3 − R=1) / 2.
+
+| | M8 (before) | M11 (after) | change |
+|---|---:|---:|---:|
+| loco-orm, per b4 run | 341.5M | 178.9M | −47.6% |
+| loco-orm, per update | 68.3k | 35.8k | |
+| raw sqlx (tuned), per b4 run | 259.2M | 252.2M | −2.7% (run to run) |
+| raw sqlx, per update | 51.8k | 50.4k | |
+
+Loco went from +32% to −29% against raw in instructions. The raw side did not change in code; its 3% difference is the spread between two callgrind runs. Top loco functions are now `walIndexAppend` 25.3M and `walChecksumBytes` 11.6M (both identical to raw, i.e. the SQLite write itself) then `sqlite3VdbeExec` 9.1M. `sqlite3VdbeExec`, `memset` and the malloc family no longer carry the per-update ephemeral-table cost that M8 attributed to `RETURNING`. Raw still pays `walFindFrame` 56.2M per run, which loco does not.
+
+**Wall time, b3/b4, median of 3 per-pass medians (each of 5 runs), µs/op.** `m11-data/timing/` (36 JSON files). One process at a time. Same b34 script as M7/M9, `BENCH_RAW_TUNED=1`.
+
+| | b3 pinned | b4 pinned | b3 unpinned | b4 unpinned |
+|---|---:|---:|---:|---:|
+| SQLite loco | 34.3 | 14.7 | 87.1 | 51.5 |
+| SQLite raw (tuned) | 58.4 | 23.6 | 136.8 | 97.6 |
+| SQLite SeaORM | 213.6 | 87.5 | 325.1 | 159.6 |
+| PG loco | 131.7 | 114.8 | 151.4 | 128.5 |
+| PG raw | 246.0 | 246.5 | 292.3 | 299.5 |
+| PG SeaORM | 295.2 | 265.5 | 360.1 | 322.5 |
+
+SQLite pinned b4: loco 14.7 vs 18.7 in M3 (−21%), ratio loco/raw 0.62 (M3: 0.83). Per-pass loco values 15.6, 14.7, 14.0. The b3 pinned loco value is unchanged within noise (34.3 vs 30.4 in M3, 3 passes 34.3 / 34.5 / 32.2).
+
+PG pinned b4: loco 114.8 vs 121.0 in M3 (inside the up to 25% PG spread), so I cannot claim an improvement on PG from these runs. The raw PG number is 246.5 against 159.7 in M3, and SeaORM also rose, so the Postgres side of this VM is slower than in M3 (the cluster was restarted for this run, `pg_ctlcluster`, default config, fsync on) and absolutes are not comparable across M3 and M11. Within this run loco/raw is 0.47. A second pinned pass of 3 (`m11-data/pg-extra/`, loco then raw alternating, fresh databases) gave loco 124.4 / 145.9 / 98.2 and raw 202.4 / 233.3 / 174.8, ratio about 0.6 by medians (loco 124.4, raw 202.4). The PG ratio is therefore not stable between sessions, and I draw no PG conclusion from M11 beyond "no regression". I have not isolated why raw PG is slower after the restart.
