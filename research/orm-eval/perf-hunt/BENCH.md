@@ -135,3 +135,23 @@ Findings:
 - PG hooked b4 (192) is above plain b4 (155) in the pinned rows although both skip a transaction; within PG noise
   (per-pass 192/192/235 vs 166/151/155), flagged as unexplained, not claimed as a regression.
 - Patches: `p1-direct-reads-{mod,sqlite,tests}.patch` still apply cleanly (`git apply --check`) to `7a0e04f3a`. Not compiled there.
+
+## PG b3/b4: why raw sqlx is 3x slower than loco-orm (answered, measured)
+
+Checked: statement caching (both use sqlx's default persistent prepared statements; loco passes `statement_cache_capacity`),
+pool size (32 both), RETURNING (both `INSERT ... RETURNING *`), pinning (same `taskset`), warm-up/timing (both median of 5 runs
+of N ops after the 100x10 seed; the loop contains no prepare outside the first op). Two real differences found:
+
+1. `test_before_acquire`: sqlx defaults to true (a ping round trip per acquire); loco-orm defaults to false
+   (`exec.rs:258`). `BENCH_POOL_CHECK=off` already existed in `bench_pg`. Check off vs on (pinned, median of 3, µs/op):
+   b1 135 vs 212, b3 561 vs 620, b4 501 vs 536; unpinned b3 420 vs 683. The previous results used the default (on).
+2. sqlx's `Pool` acquire/release per statement. New diagnostic `BENCH_RAW_CONN=1` (`sqlx-raw/src/bin/bench_pg.rs`) checks
+   one connection out once and runs b1/b3/b4 on `&mut *conn`. Pinned, check off, 3 runs: b1 68-72, b3 176/243/297, b4 150/198/201
+   (unpinned b3 286-433, b4 216-292). loco-orm pinned in the same session: b1 63, b3 174, b4 166.
+
+Conclusion: not a measurement artifact. loco-orm's own slot pool costs about what a held sqlx connection costs, while a
+`fetch_one(&pool)` per op through sqlx's `Pool` costs 2-3x more on PG (per-op acquire plus the return-to-pool hand-off).
+So the fair raw baselines for the page are (a) raw sqlx through the pool with `test_before_acquire(false)` (what an app
+would write with the same setting loco ships) and (b) raw sqlx on a held connection (the floor). Both get reported; the old
+"raw sqlx" PG column (check on) should be replaced. Under (b) loco-orm is within noise of raw (b3 174 vs 176-297), under (a)
+loco is faster by the Pool overhead, not by doing less work. PG spread per run is large (b3 floor 176..297 pinned).

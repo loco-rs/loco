@@ -39,8 +39,8 @@ where
     Ok(per_op[RUNS / 2])
 }
 
-async fn insert_post(
-    db: &PgPool,
+async fn insert_post<'e, E: sqlx::PgExecutor<'e>>(
+    db: E,
     user_id: i64,
     title: &str,
     body: Option<&str>,
@@ -151,6 +151,28 @@ async fn main() -> anyhow::Result<()> {
                 "unit": "ops/s", "concurrent_b1_ops_per_s": out,
             }))?
         );
+        return Ok(());
+    }
+
+    // BENCH_RAW_CONN=1: diagnostic floor. One connection checked out once; b1/b3/b4 run on `&mut *conn`
+    // (no pool acquire/release per statement). Prints a second JSON and exits.
+    if std::env::var_os("BENCH_RAW_CONN").is_some() {
+        let mut c = db.acquire().await?;
+        let mut med = |v: Vec<f64>| { let mut v = v; v.sort_by(|a, b| a.partial_cmp(b).unwrap()); v[v.len() / 2] };
+        let mut s1 = Vec::new();
+        for _ in 0..RUNS { let st = Instant::now(); for i in 0..10_000 {
+            let p: Post = sqlx::query_as("SELECT * FROM posts WHERE id = $1").bind((i % 1000) as i64 + 1).fetch_one(&mut *c).await?; std::hint::black_box(p); }
+            s1.push(st.elapsed().as_secs_f64() * 1e6 / 10_000.0); }
+        let mut s3 = Vec::new();
+        for _ in 0..RUNS { let st = Instant::now(); for i in 0..5_000 {
+            let p = insert_post(&mut *c, 1, &format!("new{i}"), None, 0, None, t0).await?; std::hint::black_box(p); }
+            s3.push(st.elapsed().as_secs_f64() * 1e6 / 5_000.0); }
+        let mut s4 = Vec::new();
+        let mut votes = 0i64;
+        for _ in 0..RUNS { let st = Instant::now(); for _ in 0..5_000 { votes += 1;
+            sqlx::query("UPDATE posts SET votes = $1 WHERE id = $2").bind(votes).bind(1_i64).execute(&mut *c).await?; }
+            s4.push(st.elapsed().as_secs_f64() * 1e6 / 5_000.0); }
+        println!("{}", json!({"mode": "single connection, no pool per op", "b1_find_by_pk": med(s1), "b3_insert": med(s3), "b4_update_one_column": med(s4)}));
         return Ok(());
     }
 
