@@ -5260,4 +5260,39 @@ mod tests {
         assert!(given.is_empty());
     }
 
+    #[model(table = "write_spans")]
+    pub struct Span {
+        pub id: Id<Span>,
+        pub span: crate::pg_value::PgRange<i32>,
+        pub spans: Vec<crate::pg_value::PgRange<i32>>,
+        pub host: crate::pg_value::Inet,
+    }
+
+    #[test]
+    fn a_range_update_reads_its_row_back() {
+        use crate::pg_value::{Inet, PgRange};
+        let record = Span {
+            id: Id::new(1),
+            span: PgRange::from(1..5),
+            spans: vec![PgRange::from(1..5)],
+            host: Inet {
+                addr: std::net::Ipv4Addr::LOCALHOST.into(),
+                prefix: 32,
+            },
+        };
+        let set = |column: &'static str, bind: Bind| [(column, Node::Bind(bind))];
+        // The server stores `[1,5]` as `[1,6)`: the record cannot know that, so the update
+        // reads the row back, for a range and for an array of ranges.
+        let range = set("span", PgRange::from(1..=5).to_bind());
+        assert!(updated_in_memory::<Span>(&record, &range, None).is_none());
+        let ranges = set("spans", vec![PgRange::from(1..=5)].to_bind());
+        assert!(updated_in_memory::<Span>(&record, &ranges, None).is_none());
+        // Another PostgreSQL value is stored as sent: worked out in memory.
+        let host = Inet {
+            addr: std::net::Ipv4Addr::new(10, 0, 0, 1).into(),
+            prefix: 32,
+        };
+        let row = updated_in_memory::<Span>(&record, &set("host", host.to_bind()), None);
+        assert_eq!(row.map(|r| r.host), Some(host));
+    }
 }
