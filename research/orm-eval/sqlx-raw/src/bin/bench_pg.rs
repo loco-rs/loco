@@ -172,7 +172,27 @@ async fn main() -> anyhow::Result<()> {
         for _ in 0..RUNS { let st = Instant::now(); for _ in 0..5_000 { votes += 1;
             sqlx::query("UPDATE posts SET votes = $1 WHERE id = $2").bind(votes).bind(1_i64).execute(&mut *c).await?; }
             s4.push(st.elapsed().as_secs_f64() * 1e6 / 5_000.0); }
-        println!("{}", json!({"mode": "single connection, no pool per op", "b1_find_by_pk": med(s1), "b3_insert": med(s3), "b4_update_one_column": med(s4)}));
+        sqlx::query("DELETE FROM posts WHERE id > 1000").execute(&mut *c).await?;
+        let mut s2 = Vec::new();
+        for _ in 0..RUNS { let st = Instant::now(); for _ in 0..1_000 {
+            let ps: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100").fetch_all(&mut *c).await?;
+            assert_eq!(ps.len(), 100); std::hint::black_box(ps); }
+            s2.push(st.elapsed().as_secs_f64() * 1e6 / 1_000.0); }
+        let mut s5 = Vec::new();
+        for _ in 0..RUNS { let st = Instant::now(); for _ in 0..200 {
+            let users: Vec<User> = sqlx::query_as("SELECT * FROM users ORDER BY id LIMIT 100").fetch_all(&mut *c).await?;
+            let mut qb: QueryBuilder<Postgres> = QueryBuilder::new("SELECT * FROM posts WHERE user_id IN (");
+            let mut sep = qb.separated(", ");
+            for u in &users { sep.push_bind(u.id); }
+            qb.push(")");
+            let mut posts: Vec<Post> = qb.build_query_as().fetch_all(&mut *c).await?;
+            let mut out: Vec<(User, Vec<Post>)> = users.into_iter().map(|u| (u, Vec::new())).collect();
+            let idx: std::collections::HashMap<i64, usize> = out.iter().enumerate().map(|(i, (u, _))| (u.id, i)).collect();
+            for p in posts.drain(..) { out[idx[&p.user_id]].1.push(p); }
+            assert_eq!(out.len(), 100); assert_eq!(out[0].1.len(), 10);
+            std::hint::black_box(out); }
+            s5.push(st.elapsed().as_secs_f64() * 1e6 / 200.0); }
+        println!("{}", json!({"mode": "single connection, no pool per op", "b1_find_by_pk": med(s1), "b2_list_100": med(s2), "b3_insert": med(s3), "b4_update_one_column": med(s4), "b5_eager_100_users_posts": med(s5)}));
         return Ok(());
     }
 

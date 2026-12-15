@@ -1,5 +1,5 @@
 //! c1-c11 (the broader ops) on raw sqlx, SQLite and PostgreSQL, hand-written SQL + FromRow, grouping in Rust.
-//! Env: BENCH_BACKEND=sqlite|postgres, BENCH_SQLITE=<path>, BENCH_PG_URL=<fresh empty db>, BENCH_POOL_CHECK=off.
+//! Env: BENCH_BACKEND=sqlite|postgres, BENCH_SQLITE=<path>, BENCH_PG_URL=<fresh empty db>, BENCH_POOL_CHECK=off, BENCH_RAW_CONN=1 (PG only: run on one held connection).
 //! Same tables, seed and iteration counts as loco-orm/src/bin/bench.rs (BENCH_MODE=extra) and activerecord/bench.rb.
 use chrono::{DateTime, Utc};
 use serde_json::json;
@@ -95,9 +95,21 @@ fn median(mut v: Vec<f64>) -> f64 {
     v[v.len() / 2]
 }
 
+/// Executor argument for one statement: the pool (acquire per statement) or one held connection (`BENCH_RAW_CONN=1`).
+macro_rules! exe_pool {
+    ($d:ident) => {
+        &$d
+    };
+}
+macro_rules! exe_held {
+    ($d:ident) => {
+        &mut *$d
+    };
+}
+
 /// Defines `run` for one backend. `$p(n)` is its placeholder for the n-th bind.
 macro_rules! backend {
-    ($modname:ident, $DB:ty, $Pool:ty, $ph:expr) => {
+    ($modname:ident, $DB:ty, $Pool:ty, $ph:expr, $exe:ident) => {
         mod $modname {
             use super::*;
             use sqlx::QueryBuilder;
@@ -131,7 +143,8 @@ macro_rules! backend {
                 }};
             }
 
-            pub async fn run(db: Pool, seed_posts: bool) -> anyhow::Result<serde_json::Value> {
+            #[allow(unused_mut)]
+            pub async fn run(mut db: Pool, seed_posts: bool) -> anyhow::Result<serde_json::Value> {
                 let _ = seed_posts;
                 let t0: DateTime<Utc> = "2026-01-01T00:00:00Z".parse()?;
                 let ins_user = format!("INSERT INTO users (email, name, created_at) VALUES ({}, {}, {}) RETURNING id", ph(1), ph(2), ph(3));
@@ -144,7 +157,7 @@ macro_rules! backend {
                         .bind(format!("u{u}@x.test"))
                         .bind(format!("User {u}"))
                         .bind(t0)
-                        .fetch_one(&db)
+                        .fetch_one($exe!(db))
                         .await?;
                     for p in 0..10 {
                         sqlx::query(sqlx::AssertSqlSafe(ins_post.clone()))
@@ -155,17 +168,17 @@ macro_rules! backend {
                             .bind(Some(t0))
                             .bind(t0)
                             .bind(t0)
-                            .execute(&db)
+                            .execute($exe!(db))
                             .await?;
                     }
                 }
                 for stmt in INDEXES {
-                    sqlx::query(stmt).execute(&db).await?;
+                    sqlx::query(stmt).execute($exe!(db)).await?;
                 }
                 for stmt in EXTRA_SEED {
-                    sqlx::query(stmt).execute(&db).await?;
+                    sqlx::query(stmt).execute($exe!(db)).await?;
                 }
-                let (sink,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(ins_user.clone())).bind("sink@x.test").bind("Sink").bind(t0).fetch_one(&db).await?;
+                let (sink,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(ins_user.clone())).bind("sink@x.test").bind("Sink").bind(t0).fetch_one($exe!(db)).await?;
 
                 let s_users20 = "SELECT * FROM users ORDER BY id LIMIT 20";
                 let c1 = {
@@ -173,15 +186,15 @@ macro_rules! backend {
                     for _ in 0..runs_for("c1") {
                         let start = Instant::now();
                         for _ in 0..200 {
-                            let users: Vec<User> = sqlx::query_as(s_users20).fetch_all(&db).await?;
+                            let users: Vec<User> = sqlx::query_as(s_users20).fetch_all($exe!(db)).await?;
                             let ids: Vec<i64> = users.iter().map(|u| u.id).collect();
                             let mut qb: QueryBuilder<DB> = QueryBuilder::new("SELECT * FROM posts WHERE user_id IN (");
                             in_list(&mut qb, &ids);
-                            let posts: Vec<Post> = qb.build_query_as().fetch_all(&db).await?;
+                            let posts: Vec<Post> = qb.build_query_as().fetch_all($exe!(db)).await?;
                             let pids: Vec<i64> = posts.iter().map(|p| p.id).collect();
                             let mut qb: QueryBuilder<DB> = QueryBuilder::new("SELECT * FROM comments WHERE post_id IN (");
                             in_list(&mut qb, &pids);
-                            let comments: Vec<Comment> = qb.build_query_as().fetch_all(&db).await?;
+                            let comments: Vec<Comment> = qb.build_query_as().fetch_all($exe!(db)).await?;
                             let mut by_post: HashMap<i64, Vec<Comment>> = HashMap::new();
                             for c in comments {
                                 by_post.entry(c.post_id).or_default().push(c);
@@ -206,13 +219,13 @@ macro_rules! backend {
                     for _ in 0..runs_for("c2") {
                         let start = Instant::now();
                         for _ in 0..200 {
-                            let posts: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100").fetch_all(&db).await?;
+                            let posts: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100").fetch_all($exe!(db)).await?;
                             let ids: Vec<i64> = posts.iter().map(|p| p.id).collect();
                             let mut qb: QueryBuilder<DB> = QueryBuilder::new(
                                 "SELECT taggings.post_id AS owner_id, tags.id, tags.name FROM taggings INNER JOIN tags ON tags.id = taggings.tag_id WHERE taggings.post_id IN (",
                             );
                             in_list(&mut qb, &ids);
-                            let rows = qb.build().fetch_all(&db).await?;
+                            let rows = qb.build().fetch_all($exe!(db)).await?;
                             let mut by_post: HashMap<i64, Vec<Tag>> = HashMap::new();
                             for r in rows {
                                 by_post.entry(r.get(0)).or_default().push(Tag { id: r.get(1), name: r.get(2) });
@@ -231,15 +244,15 @@ macro_rules! backend {
                     for _ in 0..runs_for("c3") {
                         let start = Instant::now();
                         for _ in 0..200 {
-                            let images: Vec<Image> = sqlx::query_as("SELECT * FROM images ORDER BY id LIMIT 100").fetch_all(&db).await?;
+                            let images: Vec<Image> = sqlx::query_as("SELECT * FROM images ORDER BY id LIMIT 100").fetch_all($exe!(db)).await?;
                             let uids: Vec<i64> = images.iter().filter(|i| i.imageable_type == "User").map(|i| i.imageable_id).collect();
                             let pids: Vec<i64> = images.iter().filter(|i| i.imageable_type == "Post").map(|i| i.imageable_id).collect();
                             let mut qb: QueryBuilder<DB> = QueryBuilder::new("SELECT * FROM users WHERE id IN (");
                             in_list(&mut qb, &uids);
-                            let users: Vec<User> = qb.build_query_as().fetch_all(&db).await?;
+                            let users: Vec<User> = qb.build_query_as().fetch_all($exe!(db)).await?;
                             let mut qb: QueryBuilder<DB> = QueryBuilder::new("SELECT * FROM posts WHERE id IN (");
                             in_list(&mut qb, &pids);
-                            let posts: Vec<Post> = qb.build_query_as().fetch_all(&db).await?;
+                            let posts: Vec<Post> = qb.build_query_as().fetch_all($exe!(db)).await?;
                             let u: HashMap<i64, User> = users.into_iter().map(|u| (u.id, u)).collect();
                             let p: HashMap<i64, Post> = posts.into_iter().map(|p| (p.id, p)).collect();
                             assert_eq!(images.len(), 100);
@@ -255,7 +268,7 @@ macro_rules! backend {
                     let users: Vec<User> = sqlx::query_as(
                         "SELECT DISTINCT users.* FROM users INNER JOIN posts ON posts.user_id = users.id WHERE (votes >= 5) ORDER BY users.id LIMIT 50",
                     )
-                    .fetch_all(&db)
+                    .fetch_all($exe!(db))
                     .await?;
                     assert_eq!(users.len(), 50);
                     std::hint::black_box(users);
@@ -273,10 +286,10 @@ macro_rules! backend {
                             qb.push_values(rows.iter(), |mut b, (title,)| {
                                 b.push_bind(sink).push_bind(title.as_str()).push_bind(0i64).push_bind(t0).push_bind(t0);
                             });
-                            let n = qb.build().execute(&db).await?.rows_affected();
+                            let n = qb.build().execute($exe!(db)).await?.rows_affected();
                             total += start.elapsed();
                             assert_eq!(n, 1000);
-                            sqlx::query(sqlx::AssertSqlSafe(del_sink.clone())).bind(sink).execute(&db).await?;
+                            sqlx::query(sqlx::AssertSqlSafe(del_sink.clone())).bind(sink).execute($exe!(db)).await?;
                         }
                         samples.push(total.as_secs_f64() * 1e6 / 10.0);
                     }
@@ -285,7 +298,7 @@ macro_rules! backend {
                 };
                 let upd = format!("UPDATE posts SET votes = {} WHERE user_id = {}", ph(1), ph(2));
                 let c6 = med!("c6", 2_000, i, {
-                    let n = sqlx::query(sqlx::AssertSqlSafe(upd.clone())).bind(7i64).bind(5i64).execute(&db).await?.rows_affected();
+                    let n = sqlx::query(sqlx::AssertSqlSafe(upd.clone())).bind(7i64).bind(5i64).execute($exe!(db)).await?.rows_affected();
                     assert_eq!(n, 10);
                 });
                 let c7 = {
@@ -299,9 +312,9 @@ macro_rules! backend {
                             qb.push_values(rows.iter(), |mut b, (title,)| {
                                 b.push_bind(sink).push_bind(title.as_str()).push_bind(0i64).push_bind(t0).push_bind(t0);
                             });
-                            qb.build().execute(&db).await?;
+                            qb.build().execute($exe!(db)).await?;
                             let start = Instant::now();
-                            let n = sqlx::query(sqlx::AssertSqlSafe(del_sink.clone())).bind(sink).execute(&db).await?.rows_affected();
+                            let n = sqlx::query(sqlx::AssertSqlSafe(del_sink.clone())).bind(sink).execute($exe!(db)).await?.rows_affected();
                             total += start.elapsed();
                             assert_eq!(n, 100);
                         }
@@ -311,22 +324,22 @@ macro_rules! backend {
                     median(samples)
                 };
                 let c8 = med!("c8", 2_000, i, {
-                    let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM posts WHERE (votes >= 5)").fetch_one(&db).await?;
+                    let (n,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM posts WHERE (votes >= 5)").fetch_one($exe!(db)).await?;
                     std::hint::black_box(n);
                 });
                 let ex = format!("SELECT 1 AS one FROM posts WHERE user_id = {} LIMIT 1", ph(1));
                 let c9 = med!("c9", 5_000, i, {
-                    let r: Option<(i32,)> = sqlx::query_as(sqlx::AssertSqlSafe(ex.clone())).bind(5i64).fetch_optional(&db).await?;
+                    let r: Option<(i32,)> = sqlx::query_as(sqlx::AssertSqlSafe(ex.clone())).bind(5i64).fetch_optional($exe!(db)).await?;
                     assert!(r.is_some());
                 });
                 let c10 = med!("c10", 1_000, i, {
-                    let titles: Vec<(String,)> = sqlx::query_as("SELECT title FROM posts ORDER BY id LIMIT 100").fetch_all(&db).await?;
+                    let titles: Vec<(String,)> = sqlx::query_as("SELECT title FROM posts ORDER BY id LIMIT 100").fetch_all($exe!(db)).await?;
                     assert_eq!(titles.len(), 100);
                     std::hint::black_box(titles);
                 });
                 let by_email = format!("SELECT * FROM users WHERE email = {} LIMIT 1", ph(1));
                 let c11 = med!("c11", 5_000, i, {
-                    let u: Option<User> = sqlx::query_as(sqlx::AssertSqlSafe(by_email.clone())).bind(format!("u{}@x.test", i % 100)).fetch_optional(&db).await?;
+                    let u: Option<User> = sqlx::query_as(sqlx::AssertSqlSafe(by_email.clone())).bind(format!("u{}@x.test", i % 100)).fetch_optional($exe!(db)).await?;
                     assert!(u.is_some());
                 });
                 Ok(json!({
@@ -349,8 +362,9 @@ macro_rules! backend {
     };
 }
 
-backend!(sqlite_run, sqlx::Sqlite, sqlx::SqlitePool, |_n: usize| "?".to_string());
-backend!(pg_run, sqlx::Postgres, sqlx::PgPool, |n: usize| format!("${n}"));
+backend!(sqlite_run, sqlx::Sqlite, sqlx::SqlitePool, |_n: usize| "?".to_string(), exe_pool);
+backend!(pg_run, sqlx::Postgres, sqlx::PgPool, |n: usize| format!("${n}"), exe_pool);
+backend!(pg_held_run, sqlx::Postgres, sqlx::pool::PoolConnection<sqlx::Postgres>, |n: usize| format!("${n}"), exe_held);
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -362,7 +376,15 @@ async fn main() -> anyhow::Result<()> {
         for stmt in EXTRA_DROP.iter().chain(PG_DDL.iter()) {
             sqlx::query(*stmt).execute(&db).await?;
         }
-        pg_run::run(db, true).await?
+        if std::env::var_os("BENCH_RAW_CONN").is_some() {
+            // Floor: one connection checked out once, no pool acquire/release per statement.
+            let conn = db.acquire().await?;
+            let mut v = pg_held_run::run(conn, true).await?;
+            v["mode"] = json!("held connection (no pool per op)");
+            v
+        } else {
+            pg_run::run(db, true).await?
+        }
     } else {
         let path = std::env::var("BENCH_SQLITE").unwrap_or_else(|_| "data/bench.db".into());
         if let Some(d) = std::path::Path::new(&path).parent() {
