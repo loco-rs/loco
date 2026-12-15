@@ -2194,7 +2194,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         if (self.ast.limit.is_some() || self.ast.offset.is_some())
             && (self.loads.eager_many() || self.ast.joins_collection)
         {
-            return window_ids(&mut self.ast, TargetMeta::of::<M>(), db).await;
+            return window_ids(
+                &mut self.ast,
+                TargetMeta::of::<M>(),
+                &crate::exec::Erased::new(db),
+            )
+            .await;
         }
         Ok(true)
     }
@@ -2224,7 +2229,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             extra,
             TargetMeta::of::<M>(),
             M::NAME,
-            db,
+            &crate::exec::Erased::new(db),
         )
         .await?;
         let (parents, groups) = group_parents::<M>(&rows, lead_len)?;

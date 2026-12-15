@@ -4937,17 +4937,21 @@ where
         db: &'a E,
     ) -> impl Future<Output = Result<Vec<crate::driver::Row>>> + Send + 'a {
         let hops = self.hops();
-        read_target_chunks(
-            TargetMeta::of::<R::Target>(),
-            hops,
-            self.filter.as_ref(),
-            &self.order,
-            self.deleted,
-            self.per_parent,
-            binds,
-            stamp,
-            db,
-        )
+        let db = crate::exec::Erased::new(db);
+        async move {
+            read_target_chunks(
+                TargetMeta::of::<R::Target>(),
+                hops,
+                self.filter.as_ref(),
+                &self.order,
+                self.deleted,
+                self.per_parent,
+                binds,
+                stamp,
+                &db,
+            )
+            .await
+        }
     }
 
     /// Whether a `Preloader` reads this include hop by hop (EP, D248): a `through` chain of plain
@@ -5109,12 +5113,20 @@ where
                 .map(|parent| R::source_key(parent).map(|key| key.to_bind()))
                 .collect();
             let target = TargetMeta::of::<R::Target>();
-            let (links, next) = read_links(target, &hops, &stamps, &keys, db).await?;
+            let (links, next) =
+                read_links(target, &hops, &stamps, &keys, &crate::exec::Erased::new(db)).await?;
             let rest = hops[1..].to_vec();
             let mut reached: crate::error::fx::FxHashMap<BindKey, Vec<R::Target>> =
                 Default::default();
-            for (key, row) in
-                read_reached(target, &rest, self.filter.as_ref(), &self.order, &next, db).await?
+            for (key, row) in read_reached(
+                target,
+                &rest,
+                self.filter.as_ref(),
+                &self.order,
+                &next,
+                &crate::exec::Erased::new(db),
+            )
+            .await?
             {
                 reached
                     .entry(bkey(&key))
