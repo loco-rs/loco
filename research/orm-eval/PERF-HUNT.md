@@ -352,3 +352,13 @@ PG c7 is bimodal on every stack and is not ORM cost.
 
 - loco-orm + ffi: 2,801 passed / 1 failed; conformance 8,865 / 0.
 - The one failure, `be_fault_telemetry::pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing`, hit a server `StatementTimeout` in its setup (line 76) while the container was under load after a restart. The file passed 3/3 when rerun alone. Logged as a load-sensitive test, not a regression.
+
+## M3 — full matrix on b59ec6886, raw SQLite tuned (BENCH, 15 Dec)
+
+Tables: perf-hunt/BENCH.md; data: perf-hunt/m3-data/. 3 passes × 5 runs, µs/op. Rails without YJIT.
+
+- SQLite pinned, b1–b5 loco/raw tuned/SeaORM: 6.5/17.6/25.7 · 57.6/157/231 · 30.4/51.3/208 · 18.7/22.5/82.5 · 746/1835/3875.
+- PG pinned, b1–b5 loco/raw ping off/SeaORM: 56/78/151 · 147/222/307 · 130/184/282 · 121/160/261 · 1273/1383/2086.
+- SQLite pinned c-ops vs Rails: c1 494 vs 9896 (20x), c2 256 vs 5621 (22x), c5 1616 vs 32140 (20x), c9 2.0 vs 83 (41x), c11 3.8 vs 43.6 (11x).
+- Ties with raw (within noise): SQLite c5 (1616 vs 1609) and c7; PG c1, c5, c7. PG c8 count: loco 498 vs raw 436 (1.14x, under the 1.2x noise bar; watch).
+- Caveat: the VM restarted before the run, so PG absolutes are lower than M2. Compare within M3 only. Raw SQLite unpinned c-ops collapse (32-connection pool on 4 vCPUs suspected, not isolated).
