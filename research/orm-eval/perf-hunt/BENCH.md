@@ -702,3 +702,19 @@ Loco went from +32% to −29% against raw in instructions. The raw side did not 
 SQLite pinned b4: loco 14.7 vs 18.7 in M3 (−21%), ratio loco/raw 0.62 (M3: 0.83). Per-pass loco values 15.6, 14.7, 14.0. The b3 pinned loco value is unchanged within noise (34.3 vs 30.4 in M3, 3 passes 34.3 / 34.5 / 32.2).
 
 PG pinned b4: loco 114.8 vs 121.0 in M3 (inside the up to 25% PG spread), so I cannot claim an improvement on PG from these runs. The raw PG number is 246.5 against 159.7 in M3, and SeaORM also rose, so the Postgres side of this VM is slower than in M3 (the cluster was restarted for this run, `pg_ctlcluster`, default config, fsync on) and absolutes are not comparable across M3 and M11. Within this run loco/raw is 0.47. A second pinned pass of 3 (`m11-data/pg-extra/`, loco then raw alternating, fresh databases) gave loco 124.4 / 145.9 / 98.2 and raw 202.4 / 233.3 / 174.8, ratio about 0.6 by medians (loco 124.4, raw 202.4). The PG ratio is therefore not stable between sessions, and I draw no PG conclusion from M11 beyond "no regression". I have not isolated why raw PG is slower after the restart.
+
+## M12 — correction to M10 (edit rows): one file per model
+
+The M10 harness (the "dev rename one field" row, loco 11.15 s vs SeaORM 1.82 s; also called M9 in some notes) put all 30 models in a single `lib.rs` per stack. A change early in a file shifts the spans of everything after it, so every item in that file is re-checked. The M10 edit rows therefore include that effect and overstate the cost of editing one model in a real project, for loco and SeaORM alike. The M10 numbers stay as they were; read them as the single-file case.
+
+Re-measured with one file per model (`src/itemNN.rs`, same 30 models, same real `#[model]` macro for loco-orm). loco-orm tree is the merge of 565a7131c (no later commits that touch the macros). Edits are made to `item15.rs` only: a comment line added at the top, one added column (`i32`), and one renamed field. Each timed rebuild starts from a fully built unedited state; medians of 3, 2 cores (`-j2`), rustc 1.98, dependencies pre-built.
+
+| edit to one model file | loco-orm dev | SeaORM dev | loco-orm release | SeaORM release |
+|---|---:|---:|---:|---:|
+| comment line added | 4.05 s | 1.41 s | 7.83 s | 8.41 s |
+| column added | 9.81 s | 1.59 s | 7.54 s | 8.57 s |
+| field renamed | 8.73 s | 1.47 s | 7.30 s | 8.41 s |
+
+Clean dev build of the per-file loco crate: 10.7 s (single file: 9.5 s). So splitting into files helps loco's comment edit (11 s → 4 s), but a dev edit of one model still costs 3x (comment) to 6x (column) the SeaORM time, which is the M10 finding on incremental dev builds, now at a smaller size. Release edits are the same for both, with loco-orm slightly faster. SeaORM here is the plain expanded-derive crate in the same layout.
+
+Data and scripts: `m12-data/` (`split.py` makes the per-file crates from the single-file ones, `run-pf.sh` is the measurement, `results-pf.tsv` has all runs).
