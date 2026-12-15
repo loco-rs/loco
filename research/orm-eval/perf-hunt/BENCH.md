@@ -373,3 +373,53 @@ Interleaved rerun on a quiet machine (`c7-check.sh`: 3 rounds × 9 runs, taskset
 | raw tuned | 129.8 / 125.9 / 165.6 | 130 | 99 |
 
 Within a round the samples are bimodal (about 75–100 vs 115–170 µs) and the modes overlap across all three variants; the round medians move 1.5× between rounds. This is consistent with a WAL checkpoint landing inside some timed windows. Result: no ORM-side difference at c7. The M2 141 vs 90 was noise plus the pragma gap, and should not be read as loco being slower. This run's absolute level (about 115 µs) is above CORE's 57 µs, so this VM was in a noisier state than theirs; a clean absolute number needs a checkpoint-controlled harness (not done).
+
+## M3: full matrix on zen-cerf b59ec6886, raw sqlx SQLite tuned (BENCH_RAW_TUNED=1)
+
+Same script as M2 (`m2-run.sh`, now exporting `BENCH_RAW_TUNED=1`; it affects raw sqlx SQLite only). 3 passes, each value is the median of the 3 per-pass medians (each of 5 runs), us/op; c5 per 1000-row batch, c7 per 100-row batch. Rails is without YJIT (recorded gap). Data: `m3-data/` (90 JSON, `table.md`). Loco bench built from `b59ec6886` (includes APPS A22 c5 fixes). Column order b1..b5 and c1..c11.
+
+Caveats: the VM had restarted before this run (fresh boot, Postgres started by hand), and PG absolutes are lower than M2 (loco PG c1 1022 vs 1501, c5 6675 vs 10937). Compare stacks within one table, not across M2 and M3. PG per-pass spread is up to about 25%, so ratios under 1.2x are noise. c7 (SQLite and PG) is a noise-dominated tie (see the c7 check above). Unpinned SQLite raw c-ops collapse (e.g. c1 10.1 ms): raw sqlx uses a 32-connection pool across 4 vCPUs and the Rails/raw read ops contend; this was also seen in M2 and is not an ORM effect.
+
+```
+### sqlite pinned b1-b5 (us/op)
+loco [6.5, 57.6, 30.4, 18.7, 745.8]
+raw [17.6, 156.6, 51.3, 22.5, 1835.1]
+SeaORM [25.7, 230.7, 207.5, 82.5, 3875.3]
+### sqlite pinned c1-c11 (us/op)
+loco [494.3, 255.5, 125.8, 89.9, 1616.4, 9.9, 108.9, 23.3, 2.0, 17.6, 3.8]
+Rails [9896.3, 5620.8, 2356.9, 442.4, 32139.7, 89.0, 387.0, 84.9, 82.9, 125.0, 43.6]
+raw [1342.2, 432.5, 294.3, 148.6, 1609.4, 16.9, 110.8, 34.0, 13.6, 56.5, 14.8]
+SeaORM [2157.7, 596.0, 321.8, 171.9, 2454.8, 19.0, 219.4, 41.0, 21.1, 70.0, 22.7]
+
+### sqlite unpinned b1-b5 (us/op)
+loco [38.3, 53.1, 78.7, 59.2, 718.9]
+raw [98.7, 1344.0, 160.5, 105.0, 17126.7]
+SeaORM [113.2, 618.5, 303.9, 161.7, 5683.7]
+### sqlite unpinned c1-c11 (us/op)
+loco [469.6, 250.1, 125.2, 103.8, 1851.5, 39.6, 157.8, 23.5, 2.1, 17.6, 3.8]
+Rails [9780.8, 5722.0, 2234.9, 442.2, 31493.5, 84.2, 358.0, 84.6, 80.3, 118.7, 44.2]
+raw [10147.7, 2232.9, 1910.1, 513.8, 1764.5, 92.0, 228.1, 120.2, 89.9, 384.5, 88.3]
+SeaORM [3349.7, 1503.9, 1079.5, 376.6, 2675.5, 98.7, 278.7, 120.7, 96.5, 224.6, 102.0]
+
+### pg pinned b1-b5 (us/op)
+loco [56.2, 147.1, 130.2, 121.0, 1272.6]
+raw [78.3, 222.2, 184.2, 159.7, 1383.1]
+raw (ping on) [130.3, 252.7, 262.3, 212.0, 1483.6]
+SeaORM [151.2, 306.5, 281.7, 261.1, 2085.7]
+### pg pinned c1-c11 (us/op)
+loco [1021.8, 630.9, 434.5, 223.8, 6675.2, 136.3, 1262.1, 498.3, 53.4, 104.8, 59.5]
+Rails [11136.4, 6568.5, 2772.4, 833.5, 47741.7, 281.5, 1815.3, 954.5, 194.6, 229.8, 133.1]
+raw [1048.0, 709.4, 569.9, 308.3, 6716.3, 185.9, 1395.8, 435.8, 75.7, 128.4, 79.4]
+SeaORM [1919.7, 1095.1, 888.4, 382.7, 7962.3, 273.7, 3433.6, 859.9, 174.5, 228.5, 154.1]
+
+### pg unpinned b1-b5 (us/op)
+loco [69.7, 159.5, 141.5, 135.2, 1400.0]
+raw [86.3, 213.2, 207.5, 177.9, 1384.8]
+raw (ping on) [159.3, 291.1, 276.0, 253.9, 1440.6]
+SeaORM [165.9, 291.0, 297.8, 276.0, 2169.4]
+### pg unpinned c1-c11 (us/op)
+loco [1105.5, 626.9, 475.8, 256.4, 6374.6, 138.3, 1263.7, 497.6, 66.0, 119.2, 75.1]
+Rails [11302.3, 7030.6, 3051.6, 861.9, 44940.6, 296.2, 1891.6, 1030.6, 185.1, 234.5, 130.9]
+raw [1096.4, 718.9, 621.3, 305.8, 6762.5, 179.4, 1443.9, 422.2, 86.1, 142.8, 94.2]
+SeaORM [1922.1, 974.1, 948.2, 461.3, 11556.2, 335.5, 1696.2, 1018.7, 175.6, 240.4, 169.3]
+```

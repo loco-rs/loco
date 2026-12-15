@@ -1,0 +1,16 @@
+{
+  "backend": "postgres",
+  "c10_pluck_100": 258.35103,
+  "c11_find_by_indexed": 169.307181,
+  "c1_nested_includes_3level": 2107.30874,
+  "c2_has_many_through_includes": 1075.5598349999998,
+  "c3_polymorphic_includes": 824.5639050000001,
+  "c4_scope_join": 461.330266,
+  "c5_insert_all_1k": 11723.8158,
+  "c6_update_all": 335.544234,
+  "c7_delete_all_100": 1754.9372499999997,
+  "c8_count": 1018.709063,
+  "c9_exists": 161.464186,
+  "orm": "sea-orm 2.0.4",
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)"
+}
