@@ -3,8 +3,8 @@
 //! (differential tests against sea-query until D142 S7; see `snap.rs`).
 
 use super::*;
+use crate::ast::plain_join;
 use crate::ast::{BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp};
-use crate::query::plain_join;
 use crate::render::expr::tests::{node, nodes, Rng, COLUMNS, TABLES};
 use crate::render::snap::Snap;
 use crate::types::Bind;

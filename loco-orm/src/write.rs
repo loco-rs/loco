@@ -5152,7 +5152,12 @@ mod tests {
             }
         });
         // A runtime callback is settled after the write.
-        db.set_callback::<Ledger>(crate::CallbackPhase::AfterCommit, "t", None, |_, _| {});
+        db.set_callback::<Ledger>(
+            crate::exec::CallbackPhase::AfterCommit,
+            "t",
+            None,
+            |_, _| {},
+        );
         assert!(settles::<Ledger, _>(&db));
         let ast = |id: i64| InsertAst {
             table: "write_vaults",

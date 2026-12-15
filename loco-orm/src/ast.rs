@@ -1497,3 +1497,19 @@ impl Label {
         })
     }
 }
+
+/// An inner join of `table` on `on`, no alias, no derived source: the base of every [`JoinAst`]
+/// (`JoinAst { left: true, ..plain_join(table, on) }`).
+pub(crate) fn plain_join(table: &'static str, on: Node) -> JoinAst {
+    JoinAst {
+        left: false,
+        full: false,
+        right: false,
+        table,
+        alias: None,
+        source: None,
+        lateral: false,
+        assoc: None,
+        on,
+    }
+}

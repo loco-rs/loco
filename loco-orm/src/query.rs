@@ -870,21 +870,7 @@ pub(crate) fn soft_term<M: Model>() -> Option<Node> {
     M::SOFT_DELETE.map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
 }
 
-/// An inner join of `table` on `on`, no alias, no derived source: the base of every [`JoinAst`]
-/// (`JoinAst { left: true, ..plain_join(table, on) }`).
-pub(crate) fn plain_join(table: &'static str, on: Node) -> JoinAst {
-    JoinAst {
-        left: false,
-        full: false,
-        right: false,
-        table,
-        alias: None,
-        source: None,
-        lateral: false,
-        assoc: None,
-        on,
-    }
-}
+pub(crate) use crate::ast::plain_join;
 
 /// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
 /// explicit-condition join: the condition is the caller's, the filter is the model's).

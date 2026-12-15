@@ -1,12 +1,12 @@
 //! Tests written to kill the mutants cargo-mutants left alive in `render/{mod,dml}.rs` (D959).
 
 use super::*;
+use crate::ast::plain_join;
 use crate::ast::Node;
 use crate::ast::{
     BinOp, ConflictAction, ConflictAst, InsertAst, JoinAst, OrderAst, UpdateAst, UpdateFromAst,
     UPDATE_ALIAS,
 };
-use crate::query::plain_join;
 use crate::render::dialect::{Postgres, SqlDialect, Sqlite};
 use crate::types::Bind;
 
