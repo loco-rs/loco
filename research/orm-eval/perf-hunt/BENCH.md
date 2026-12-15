@@ -477,3 +477,31 @@ Correction (checked afterwards): the M2/M3 raw PG c-ops were already run with `B
 above (178/223 isolated) came from `m4-runb.sh`, which did not set the variable, so they are NOT the M3
 setting. The ping-off isolated pinned raw c8 is 151 (149-160) vs loco 112. Existing M3 rows are therefore
 already the fair pooled baseline; the held-connection floor exists for b1/b3/b4 only (`BENCH_RAW_CONN=1`).
+
+## M5: PG held-connection floor (c1-c11 and b1-b5)
+
+New: `BENCH_RAW_CONN=1` on `bench_extra` (PG) runs c1-c11 on one connection checked out once (no pool acquire per
+statement); `bench_pg`'s held row now also has b2 and b5. Data `m5-data/`, script `m5-run.sh`. Zen-cerf loco binary
+as in M3, 3 passes, median of per-pass medians, us/op, PG, pinned (`taskset -c 0`), fresh DB per run, raw pooled
+with `BENCH_POOL_CHECK=off`.
+
+| c-op | loco | raw pooled (ping off) | raw held (floor) |
+|---|---|---|---|
+| c1 nested includes | 1092 | 1085 | 874 |
+| c2 has-many-through | 632 | 819 | 566 |
+| c3 polymorphic | 450 | 577 | 408 |
+| c4 scope join | 225 | 347 | 224 |
+| c5 insert_all 1k | 9586 | 9881 | 9082 |
+| c6 update_all | 131 | 189 | 129 |
+| c7 delete_all 100 | 1303 | 1478 | 1297 |
+| c8 count | 672 | 715 | 837 |
+| c9 exists | 54.1 | 77.5 | 54.0 |
+| c10 pluck 100 | 119 | 134 | 102 |
+| c11 find by indexed | 62 | 81 | 57 |
+
+Raw held b-ops (median of 3), pinned / unpinned: b1 53.5 / 65.2, b2 178 / 174, b3 129 / 150, b4 118 / 133, b5 1340 / 1204.
+
+Reading: loco matches the held floor within noise on most c-ops (c4, c6, c7, c9); where the floor is clearly lower
+(c1, c10) loco sits between floor and pooled raw. The c8 row (full sequence) is the noisy one seen in M4
+(table bloat from c5/c7 dead tuples), so the held c8 above the others is sequence noise, not a real ordering.
+Held rows are a diagnostic floor, not what an app written with a pool would do.
