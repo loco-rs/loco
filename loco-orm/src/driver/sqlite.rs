@@ -6,6 +6,8 @@ use std::time::Duration;
 use chrono::Timelike as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::Row as _;
+use std::borrow::Cow;
+use std::sync::Arc;
 
 use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
@@ -137,7 +139,7 @@ fn check_pragma_value(name: &str, value: &str) -> Result<()> {
     bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
 }
 
-pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
+pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let in_memory = super::is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
@@ -199,6 +201,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
         }
         options = options.pragma(name.clone(), value.clone());
     }
+    let db_path = options.get_filename().to_path_buf();
     if config.strict_strings {
         // Strict strings are applied inside `sqlite3_open` by a process-wide auto-extension
         // that acts only on threads named with the marker. sqlx opens each connection on a
@@ -304,7 +307,12 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
     if let Some(every) = every {
         pool.start_reaper(every);
     }
-    Ok(pool)
+    // The first checkout above created the file: read connections can open it now.
+    let readers = ReadPool::for_config(config, &db_path);
+    Ok(Handle {
+        slots: pool,
+        readers,
+    })
 }
 
 type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;
@@ -317,6 +325,13 @@ type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Da
 /// decimal, so the text differs only by value: statements with the same limit share one
 /// cached prepared statement.
 fn inline_limit(statement: &mut Statement) -> Option<String> {
+    let (text, keep) = inline_limit_view(statement)?;
+    statement.binds.truncate(keep);
+    Some(text)
+}
+
+/// [`inline_limit`] without changing the statement: the rewritten text and how many binds stay.
+fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
     const LIMIT: &str = " LIMIT ?";
     const BOTH: &str = " LIMIT ? OFFSET ?";
     let sql = statement.sql.as_str();
@@ -349,11 +364,29 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
     if let Some(offset) = offset {
         let _ = write!(text, " OFFSET {offset}");
     }
-    statement.binds.truncate(at);
-    Some(text)
+    Some((text, at))
+}
+
+/// Set once any statement touches connection-local state (TEMP objects, ATTACH/DETACH). A read
+/// connection of its own cannot see that state, so from then on every read stays on sqlx. It is
+/// process-wide and never cleared: the cheap, conservative choice.
+static SESSION_STATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn note_session_state(sql: &str) {
+    if SESSION_STATE.load(std::sync::atomic::Ordering::Relaxed) || super::is_read(sql) {
+        return;
+    }
+    let lower = sql.to_ascii_lowercase();
+    if ["temp", "attach", "detach"]
+        .iter()
+        .any(|k| lower.contains(k))
+    {
+        SESSION_STATE.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 fn prepare(mut statement: Statement) -> Result<Query> {
+    note_session_state(statement.sql.as_str());
     let text = match inline_limit(&mut statement) {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
@@ -427,7 +460,7 @@ where
         .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row::new(RowInner::Sqlite(row)).with_local(local))
+        .map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local))
         .collect())
 }
 
@@ -455,7 +488,7 @@ pub(super) async fn stream_into<'c, X>(
         let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
         let item = match next {
             None => return,
-            Some(Ok(row)) => Ok(Row::new(RowInner::Sqlite(row)).with_local(local)),
+            Some(Ok(row)) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
             Some(Err(e)) => Err(super::attach(
                 super::translate_for(e, Dialect::Sqlite, read),
                 &sql,
@@ -482,7 +515,7 @@ where
         .fetch_optional(executor)
         .await
         .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
-    Ok(row.map(|row| Row::new(RowInner::Sqlite(row)).with_local(local)))
+    Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
@@ -502,27 +535,21 @@ fn fail(index: usize, error: impl std::fmt::Display) -> Error {
     Error::decode(index, error.to_string())
 }
 
-fn text(row: &SqliteRow, index: usize) -> Result<Option<String>> {
-    row.try_get_unchecked::<Option<String>, _>(index)
-        .map_err(|e| fail(index, e))
+fn text(row: &SRow, index: usize) -> Result<Option<String>> {
+    Ok(row.str_at(index)?.map(Cow::into_owned))
 }
 
-pub(super) fn get_i64(row: &SqliteRow, index: usize) -> Result<Option<i64>> {
-    row.try_get_unchecked::<Option<i64>, _>(index)
-        .map_err(|e| fail(index, e))
+pub(super) fn get_i64(row: &SRow, index: usize) -> Result<Option<i64>> {
+    row.i64_at(index)
 }
 
 /// The value of a key column as a [`Bind`], by the storage class it holds (`disable_joins`,
 /// D231: the links of a chain are read without a model for the table).
-pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
-    use sqlx::{TypeInfo, ValueRef};
-    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
-    if raw.is_null() {
+pub(super) fn get_key(row: &SRow, index: usize) -> Result<Option<Bind>> {
+    let Some(name) = row.kind_at(index)? else {
         return Ok(None);
-    }
-    let name = raw.type_info().name().to_ascii_uppercase();
-    drop(raw);
-    Ok(Some(match name.as_str() {
+    };
+    Ok(Some(match &*name {
         "TEXT" => Bind::Text(
             get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
         ),
@@ -538,11 +565,11 @@ pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
     }))
 }
 
-pub(super) fn get_bool(row: &SqliteRow, index: usize) -> Result<Option<bool>> {
+pub(super) fn get_bool(row: &SRow, index: usize) -> Result<Option<bool>> {
     Ok(get_i64(row, index)?.map(|v| v != 0))
 }
 
-pub(super) fn get_i16(row: &SqliteRow, index: usize) -> Result<Option<i16>> {
+pub(super) fn get_i16(row: &SRow, index: usize) -> Result<Option<i16>> {
     match get_i64(row, index)? {
         None => Ok(None),
         Some(v) => i16::try_from(v)
@@ -551,7 +578,7 @@ pub(super) fn get_i16(row: &SqliteRow, index: usize) -> Result<Option<i16>> {
     }
 }
 
-pub(super) fn get_i32(row: &SqliteRow, index: usize) -> Result<Option<i32>> {
+pub(super) fn get_i32(row: &SRow, index: usize) -> Result<Option<i32>> {
     match get_i64(row, index)? {
         None => Ok(None),
         Some(v) => i32::try_from(v)
@@ -560,24 +587,22 @@ pub(super) fn get_i32(row: &SqliteRow, index: usize) -> Result<Option<i32>> {
     }
 }
 
-pub(super) fn get_f64(row: &SqliteRow, index: usize) -> Result<Option<f64>> {
-    row.try_get_unchecked::<Option<f64>, _>(index)
-        .map_err(|e| fail(index, e))
+pub(super) fn get_f64(row: &SRow, index: usize) -> Result<Option<f64>> {
+    row.f64_at(index)
 }
 
 // SQLite stores every REAL as f64; an f32 column narrows back to what was written.
 #[allow(clippy::cast_possible_truncation)]
-pub(super) fn get_f32(row: &SqliteRow, index: usize) -> Result<Option<f32>> {
+pub(super) fn get_f32(row: &SRow, index: usize) -> Result<Option<f32>> {
     Ok(get_f64(row, index)?.map(|v| v as f32))
 }
 
-pub(super) fn get_string(row: &SqliteRow, index: usize) -> Result<Option<String>> {
+pub(super) fn get_string(row: &SRow, index: usize) -> Result<Option<String>> {
     text(row, index)
 }
 
-pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>> {
-    row.try_get_unchecked::<Option<Vec<u8>>, _>(index)
-        .map_err(|e| fail(index, e))
+pub(super) fn get_bytes(row: &SRow, index: usize) -> Result<Option<Vec<u8>>> {
+    row.bytes_at(index)
 }
 
 /// `YYYY-MM-DD HH:MM:SS.ffffff`, byte-identical to chrono's `TIMESTAMP_FORMAT` and without its
@@ -614,9 +639,8 @@ fn format_naive(v: &NaiveDateTime) -> String {
 }
 
 /// The text of a cell, borrowed from the row (no allocation).
-fn text_ref(row: &SqliteRow, index: usize) -> Result<Option<&str>> {
-    row.try_get_unchecked::<Option<&str>, _>(index)
-        .map_err(|e| fail(index, e))
+fn text_ref(row: &SRow, index: usize) -> Result<Option<Cow<'_, str>>> {
+    row.str_at(index)
 }
 
 /// Fixed-offset parser for `YYYY-MM-DD[ T]HH:MM:SS[.f{1,9}]` with nothing trailing: the shape
@@ -685,14 +709,11 @@ fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
         .map_err(|()| fail(index, format!("`{value}` is not a timestamp")))
 }
 
-pub(super) fn get_timestamp(
-    row: &SqliteRow,
-    index: usize,
-    local: bool,
-) -> Result<Option<Timestamp>> {
+pub(super) fn get_timestamp(row: &SRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
     match text_ref(row, index)? {
         None => Ok(None),
         Some(value) => {
+            let value = &*value;
             // Zone-less text is never valid RFC 3339, so trying the fast shape first is safe.
             let naive = if let Some(fast) = parse_naive_fast(value) {
                 fast
@@ -710,14 +731,14 @@ pub(super) fn get_timestamp(
     }
 }
 
-pub(super) fn get_naive_datetime(row: &SqliteRow, index: usize) -> Result<Option<NaiveDateTime>> {
+pub(super) fn get_naive_datetime(row: &SRow, index: usize) -> Result<Option<NaiveDateTime>> {
     match text_ref(row, index)? {
         None => Ok(None),
-        Some(value) => Ok(Some(parse_naive(index, value)?)),
+        Some(value) => Ok(Some(parse_naive(index, &value)?)),
     }
 }
 
-pub(super) fn get_date(row: &SqliteRow, index: usize) -> Result<Option<Date>> {
+pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
     match text(row, index)? {
         None => Ok(None),
         Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
@@ -733,7 +754,7 @@ const NO_ARRAYS: Error = Error::Unsupported {
 };
 
 pub(super) const fn get_array_nullable(
-    _row: &SqliteRow,
+    _row: &SRow,
     _index: usize,
     _element: crate::types::Element,
 ) -> Result<Option<Vec<Option<Bind>>>> {
@@ -743,7 +764,7 @@ pub(super) const fn get_array_nullable(
 macro_rules! no_arrays {
     ($($name:ident -> $t:ty;)+) => {
         $(
-            pub(super) const fn $name(_row: &SqliteRow, _index: usize) -> Result<Option<$t>> {
+            pub(super) const fn $name(_row: &SRow, _index: usize) -> Result<Option<$t>> {
                 Err(NO_ARRAYS)
             }
         )+
@@ -776,13 +797,13 @@ no_arrays! {
 }
 
 pub(super) const fn get_array_dims(
-    _row: &SqliteRow,
+    _row: &SRow,
     _index: usize,
 ) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
     Err(NO_ARRAYS)
 }
 
-pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
+pub(super) fn get_time(row: &SRow, index: usize) -> Result<Option<Time>> {
     match text(row, index)? {
         None => Ok(None),
         // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
@@ -795,7 +816,7 @@ pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
     }
 }
 
-pub(super) fn get_uuid(row: &SqliteRow, index: usize) -> Result<Option<Uuid>> {
+pub(super) fn get_uuid(row: &SRow, index: usize) -> Result<Option<Uuid>> {
     match text(row, index)? {
         None => Ok(None),
         Some(value) => Uuid::parse_str(&value)
@@ -835,14 +856,13 @@ fn truncate_16_digits(f: f64) -> Option<String> {
     Some(format!("{sign}{out}e{exp}"))
 }
 
-pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {
+pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
     // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
     // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
     {
-        use sqlx::{TypeInfo, ValueRef};
-        let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
-        let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
-        drop(raw);
+        let real = row
+            .kind_at(index)?
+            .is_some_and(|k| k.eq_ignore_ascii_case("REAL"));
         if real && let Some(f) = get_f64(row, index)? {
             // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
             // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
@@ -866,14 +886,14 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
     }
 }
 
-pub(super) fn get_raw(_row: &SqliteRow, _index: usize) -> Result<Option<Vec<u8>>> {
+pub(super) fn get_raw(_row: &SRow, _index: usize) -> Result<Option<Vec<u8>>> {
     Err(Error::Unsupported {
         feature: "PostgreSQL value types",
         dialect: Dialect::Sqlite,
     })
 }
 
-pub(super) fn get_json(row: &SqliteRow, index: usize) -> Result<Option<serde_json::Value>> {
+pub(super) fn get_json(row: &SRow, index: usize) -> Result<Option<serde_json::Value>> {
     match text(row, index)? {
         None => Ok(None),
         Some(value) => serde_json::from_str(&value)
@@ -987,5 +1007,514 @@ mod fast_timestamp_tests {
                 "{v:?}"
             );
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Own-connection reads (P1 spike, D-proposal in perf-hunt/BENCH.md).
+//
+// A multi-row read outside a transaction, on a file database in WAL mode, runs on a read-only
+// connection of our own (`loco_orm_sqlite_ffi::direct::ReadConn`) on the calling thread instead
+// of the sqlx worker thread: no channel message per row, no `sqlite3_value_dup` per cell, and
+// a prepared-statement cache of its own. Everything else (transactions, pinned connections,
+// `:memory:`, writes, errors) stays on sqlx.
+// ---------------------------------------------------------------------------------------------
+
+use loco_orm_sqlite_ffi::direct::{Cell, Param, ReadConn, Rows};
+
+/// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
+pub(crate) enum SRow {
+    Sqlx(SqliteRow),
+    Direct(DirectRow),
+}
+
+/// One row of a [`Rows`] result: the result is shared by its rows.
+pub(crate) struct DirectRow {
+    rows: Arc<Rows>,
+    at: usize,
+}
+
+impl DirectRow {
+    fn cell(&self, index: usize) -> Result<&Cell> {
+        let width = self.rows.width();
+        if index >= width {
+            return Err(fail(
+                index,
+                format!("column index {index} out of bounds (len {width})"),
+            ));
+        }
+        Ok(&self.rows.cells[self.at * width + index])
+    }
+}
+
+/// SQLite's integer prefix of a text (`sqlite3Atoi64`): blanks, a sign, digits; 0 when none.
+fn atoi_prefix(text: &[u8]) -> i64 {
+    let mut it = text
+        .iter()
+        .copied()
+        .skip_while(u8::is_ascii_whitespace)
+        .peekable();
+    let negative = match it.peek() {
+        Some(b'-') => {
+            it.next();
+            true
+        }
+        Some(b'+') => {
+            it.next();
+            false
+        }
+        _ => false,
+    };
+    let mut acc: i128 = 0;
+    for c in it.take_while(u8::is_ascii_digit) {
+        acc = (acc * 10 + i128::from(c - b'0')).min(i128::from(i64::MAX) + 1);
+    }
+    let v = if negative { -acc } else { acc };
+    i64::try_from(v).unwrap_or(if negative { i64::MIN } else { i64::MAX })
+}
+
+/// SQLite's real prefix of a text (`sqlite3AtoF`): blanks, then the longest numeric prefix; 0.0 when none.
+fn atof_prefix(text: &[u8]) -> f64 {
+    let t = text.trim_ascii_start();
+    let mut end = 0;
+    let digits = |from: usize| t[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+    if matches!(t.first(), Some(b'+' | b'-')) {
+        end = 1;
+    }
+    let int = digits(end);
+    end += int;
+    let mut frac = 0;
+    if t.get(end) == Some(&b'.') {
+        frac = digits(end + 1);
+        end += 1 + frac;
+    }
+    if int + frac == 0 {
+        return 0.0;
+    }
+    if matches!(t.get(end), Some(b'e' | b'E')) {
+        let mut e = end + 1;
+        if matches!(t.get(e), Some(b'+' | b'-')) {
+            e += 1;
+        }
+        let ed = digits(e);
+        if ed > 0 {
+            end = e + ed;
+        }
+    }
+    std::str::from_utf8(&t[..end])
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.0)
+}
+
+impl SRow {
+    pub(crate) fn len(&self) -> usize {
+        use sqlx::Row as _;
+        match self {
+            Self::Sqlx(row) => row.len(),
+            Self::Direct(row) => row.rows.width(),
+        }
+    }
+
+    pub(crate) fn is_null(&self, index: usize) -> Result<bool> {
+        use sqlx::{Row as _, ValueRef as _};
+        match self {
+            Self::Sqlx(row) => row
+                .try_get_raw(index)
+                .map(|v| v.is_null())
+                .map_err(|e| fail(index, e)),
+            Self::Direct(row) => Ok(matches!(row.cell(index)?, Cell::Null)),
+        }
+    }
+
+    pub(crate) fn column_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _};
+        match self {
+            Self::Sqlx(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+            Self::Direct(row) => row.rows.names.iter().map(|n| n.to_string()).collect(),
+        }
+    }
+
+    pub(crate) fn column_type_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _, TypeInfo as _};
+        match self {
+            Self::Sqlx(row) => row
+                .columns()
+                .iter()
+                .map(|c| c.type_info().name().to_owned())
+                .collect(),
+            // sqlx names a column by its declared type, upper-cased (`INTEGER`, `DATETIME`);
+            // an expression has none and sqlx says `NULL`.
+            Self::Direct(row) => row
+                .rows
+                .decl
+                .iter()
+                .map(|d| {
+                    if d.is_empty() {
+                        "NULL".to_owned()
+                    } else {
+                        d.to_ascii_uppercase()
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// The storage class of a non-NULL cell (`INTEGER`, `REAL`, `TEXT`, `BLOB`); `None` for NULL.
+    fn kind_at(&self, index: usize) -> Result<Option<Cow<'static, str>>> {
+        use sqlx::{Row as _, TypeInfo as _, ValueRef as _};
+        match self {
+            Self::Sqlx(row) => {
+                let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+                if raw.is_null() {
+                    return Ok(None);
+                }
+                Ok(Some(Cow::Owned(
+                    raw.type_info().name().to_ascii_uppercase(),
+                )))
+            }
+            Self::Direct(row) => Ok(match row.cell(index)? {
+                Cell::Null => None,
+                Cell::Int(_) => Some(Cow::Borrowed("INTEGER")),
+                Cell::Real(_) => Some(Cow::Borrowed("REAL")),
+                Cell::Text(_) => Some(Cow::Borrowed("TEXT")),
+                Cell::Blob(_) => Some(Cow::Borrowed("BLOB")),
+            }),
+        }
+    }
+
+    /// `sqlite3_value_int64`: what the cell reads as an integer, whatever it holds.
+    fn i64_at(&self, index: usize) -> Result<Option<i64>> {
+        match self {
+            Self::Sqlx(row) => row
+                .try_get_unchecked::<Option<i64>, _>(index)
+                .map_err(|e| fail(index, e)),
+            #[allow(clippy::cast_possible_truncation)]
+            Self::Direct(row) => Ok(match row.cell(index)? {
+                Cell::Null => None,
+                Cell::Int(v) => Some(*v),
+                Cell::Real(f) => Some(*f as i64),
+                Cell::Text(t) => Some(atoi_prefix(t.as_bytes())),
+                Cell::Blob(b) => Some(atoi_prefix(b)),
+            }),
+        }
+    }
+
+    /// `sqlite3_value_double`.
+    fn f64_at(&self, index: usize) -> Result<Option<f64>> {
+        match self {
+            Self::Sqlx(row) => row
+                .try_get_unchecked::<Option<f64>, _>(index)
+                .map_err(|e| fail(index, e)),
+            #[allow(clippy::cast_precision_loss)]
+            Self::Direct(row) => Ok(match row.cell(index)? {
+                Cell::Null => None,
+                Cell::Int(v) => Some(*v as f64),
+                Cell::Real(f) => Some(*f),
+                Cell::Text(t) => Some(atof_prefix(t.as_bytes())),
+                Cell::Blob(b) => Some(atof_prefix(b)),
+            }),
+        }
+    }
+
+    /// `sqlite3_value_text`: the cell as text (borrowed when it is text).
+    fn str_at(&self, index: usize) -> Result<Option<Cow<'_, str>>> {
+        match self {
+            Self::Sqlx(row) => row
+                .try_get_unchecked::<Option<&str>, _>(index)
+                .map(|o| o.map(Cow::Borrowed))
+                .map_err(|e| fail(index, e)),
+            Self::Direct(row) => Ok(match row.cell(index)? {
+                Cell::Null => None,
+                Cell::Int(v) => Some(Cow::Owned(v.to_string())),
+                Cell::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(*f))),
+                Cell::Text(t) => Some(Cow::Borrowed(&**t)),
+                Cell::Blob(b) => Some(Cow::Borrowed(
+                    std::str::from_utf8(b).map_err(|e| fail(index, e))?,
+                )),
+            }),
+        }
+    }
+
+    /// `sqlite3_value_blob`.
+    fn bytes_at(&self, index: usize) -> Result<Option<Vec<u8>>> {
+        match self {
+            Self::Sqlx(row) => row
+                .try_get_unchecked::<Option<Vec<u8>>, _>(index)
+                .map_err(|e| fail(index, e)),
+            Self::Direct(row) => Ok(match row.cell(index)? {
+                Cell::Null => None,
+                Cell::Blob(b) => Some(b.to_vec()),
+                Cell::Text(t) => Some(t.as_bytes().to_vec()),
+                Cell::Int(v) => Some(v.to_string().into_bytes()),
+                Cell::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(*f).into_bytes()),
+            }),
+        }
+    }
+}
+
+/// The idle read-only connections of one pool, opened on demand up to `cap`.
+pub(crate) struct ReadPool {
+    path: std::path::PathBuf,
+    pragmas: Vec<(String, String)>,
+    strict: bool,
+    busy_ms: u32,
+    cap: usize,
+    idle: std::sync::Mutex<Vec<ReadConn>>,
+    opened: std::sync::atomic::AtomicUsize,
+    broken: std::sync::atomic::AtomicBool,
+}
+
+/// Pragmas a read-only connection takes from the config: they tune reading only.
+const READ_PRAGMAS: &[&str] = &[
+    "cache_size",
+    "mmap_size",
+    "temp_store",
+    "case_sensitive_like",
+    "reverse_unordered_selects",
+    "automatic_index",
+    "trusted_schema",
+    "recursive_triggers",
+    "foreign_keys",
+];
+/// Pragmas that only shape writing or the journal: a read-only connection leaves them out.
+const WRITE_PRAGMAS: &[&str] = &[
+    "journal_mode",
+    "synchronous",
+    "journal_size_limit",
+    "wal_autocheckpoint",
+    "auto_vacuum",
+    "page_size",
+    "secure_delete",
+    "busy_timeout",
+    "locking_mode",
+    "fullfsync",
+    "checkpoint_fullfsync",
+];
+
+impl ReadPool {
+    /// `None` when direct reads do not apply to this configuration (the sqlx path stays whole).
+    fn for_config(config: &PoolConfig, path: &std::path::Path) -> Option<Arc<Self>> {
+        if std::env::var_os("LOCO_ORM_DIRECT_READS").is_some_and(|v| v == "0") {
+            return None;
+        }
+        if super::is_in_memory(&config.url)
+            || config.read_only
+            || config.shared_cache
+            || config.max_connections == 0
+            // A `configure_connection` hook runs arbitrary SQL on each sqlx connection; a read
+            // connection cannot mirror it, so it is not guessed at.
+            || config.configure_connection.is_some()
+            || path.as_os_str().is_empty()
+            || !path.exists()
+        {
+            return None;
+        }
+        // Readers see the writers' commits at once only in WAL mode; in a rollback journal a
+        // writer would lock them out.
+        if config.journal_mode.is_some_and(|m| m != JournalMode::Wal) {
+            return None;
+        }
+        let mut pragmas = vec![
+            ("foreign_keys".to_owned(), "ON".to_owned()),
+            ("mmap_size".to_owned(), "134217728".to_owned()),
+            ("cache_size".to_owned(), "2000".to_owned()),
+        ];
+        for (name, value) in &config.pragmas {
+            let lower = name.to_ascii_lowercase();
+            if READ_PRAGMAS.contains(&lower.as_str()) {
+                pragmas.push((lower, value.clone()));
+            } else if !WRITE_PRAGMAS.contains(&lower.as_str()) {
+                // A setting this module does not know the reach of: keep every read on sqlx.
+                return None;
+            }
+        }
+        Some(Arc::new(Self {
+            path: path.to_owned(),
+            pragmas,
+            strict: config.strict_strings,
+            // WAL readers are rarely refused; when one is, sqlx (with the configured
+            // `lock_timeout`) takes the statement instead of this thread waiting.
+            busy_ms: 10,
+            cap: (config.max_connections as usize).clamp(1, 8),
+            idle: std::sync::Mutex::new(Vec::new()),
+            opened: std::sync::atomic::AtomicUsize::new(0),
+            broken: std::sync::atomic::AtomicBool::new(false),
+        }))
+    }
+
+    fn take(&self) -> Option<ReadConn> {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.broken.load(Relaxed) {
+            return None;
+        }
+        if let Some(conn) = self.idle.lock().ok()?.pop() {
+            return Some(conn);
+        }
+        if self.opened.fetch_add(1, Relaxed) >= self.cap {
+            self.opened.fetch_sub(1, Relaxed);
+            return None;
+        }
+        let pragmas: Vec<(&str, &str)> = self
+            .pragmas
+            .iter()
+            .map(|(n, v)| (n.as_str(), v.as_str()))
+            .collect();
+        let opened = ReadConn::open(&self.path, self.busy_ms, &pragmas).and_then(|mut c| {
+            if self.strict {
+                c.set_strict_strings(true)?;
+            }
+            Ok(c)
+        });
+        match opened {
+            Ok(conn) => Some(conn),
+            Err(_) => {
+                self.opened.fetch_sub(1, Relaxed);
+                self.broken.store(true, Relaxed);
+                None
+            }
+        }
+    }
+
+    fn give_back(&self, conn: ReadConn) {
+        if let Ok(mut idle) = self.idle.lock() {
+            idle.push(conn);
+        }
+    }
+}
+
+/// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
+fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<DirectParam<'a>>> {
+    let mut out = Vec::with_capacity(binds.len());
+    for bind in binds {
+        out.push(match bind {
+            Bind::Null(_) => DirectParam::Null,
+            Bind::Bool(v) => DirectParam::Int(i64::from(*v)),
+            Bind::I16(v) => DirectParam::Int(i64::from(*v)),
+            Bind::I32(v) => DirectParam::Int(i64::from(*v)),
+            Bind::I64(v) => DirectParam::Int(*v),
+            Bind::F32(v) => DirectParam::Real(f64::from(*v)),
+            Bind::F64(v) => DirectParam::Real(*v),
+            Bind::Text(v) => DirectParam::Text(Cow::Borrowed(v.as_str())),
+            Bind::Bytes(v) => DirectParam::Blob(v.as_slice()),
+            Bind::Timestamp(v) => DirectParam::Text(Cow::Owned(
+                v.naive_utc().format(TIMESTAMP_FORMAT).to_string(),
+            )),
+            Bind::NaiveDateTime(v) => {
+                DirectParam::Text(Cow::Owned(v.format(TIMESTAMP_FORMAT).to_string()))
+            }
+            Bind::Date(v) => DirectParam::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
+            Bind::Time(v) => DirectParam::Text(Cow::Owned(if v.nanosecond() / 1000 > 0 {
+                format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
+            } else {
+                format!("2000-01-01 {}", v.format("%H:%M:%S"))
+            })),
+            Bind::Uuid(v) => DirectParam::Text(Cow::Owned(v.hyphenated().to_string())),
+            Bind::Decimal(v) => match (
+                v.fract()
+                    .is_zero()
+                    .then(|| i64::try_from(*v).ok())
+                    .flatten(),
+                decimal_as_real(v),
+            ) {
+                (Some(whole), _) => DirectParam::Int(whole),
+                (None, Some(real)) => DirectParam::Real(real),
+                (None, None) => DirectParam::Text(Cow::Owned(v.to_string())),
+            },
+            Bind::Json(v) => DirectParam::Text(Cow::Owned(v.to_string())),
+            Bind::Enum(_, label) => DirectParam::Text(Cow::Borrowed(label.as_str())),
+            // `Numeric` and the rest: left to the sqlx path, which owns their encoding.
+            _ => return None,
+        });
+    }
+    Some(out)
+}
+
+enum DirectParam<'a> {
+    Null,
+    Int(i64),
+    Real(f64),
+    Text(Cow<'a, str>),
+    Blob(&'a [u8]),
+}
+
+/// A statement that reads state of its connection (not of the database) must stay on the
+/// connection sqlx would have given it.
+fn reads_connection_state(sql: &str) -> bool {
+    let b = sql.as_bytes();
+    ["last_insert_rowid", "changes(", "total_changes"]
+        .iter()
+        .any(|needle| {
+            let n = needle.as_bytes();
+            b.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
+        })
+}
+
+/// The pool: sqlx-style slots for everything, plus read connections for multi-row reads.
+#[derive(Clone)]
+pub(crate) struct Handle {
+    pub(super) slots: super::slots::SlotPool<sqlx::SqliteConnection>,
+    readers: Option<Arc<ReadPool>>,
+}
+
+impl std::ops::Deref for Handle {
+    type Target = super::slots::SlotPool<sqlx::SqliteConnection>;
+    fn deref(&self) -> &Self::Target {
+        &self.slots
+    }
+}
+
+impl Handle {
+    /// Run a read on a read connection of the pool: `None` means "use sqlx" (not eligible, no
+    /// connection free, or any error: sqlx then reruns the statement and reports the error).
+    pub(crate) fn try_direct(&self, statement: &Statement) -> Option<Vec<Row>> {
+        let readers = self.readers.as_ref()?;
+        if SESSION_STATE.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        if !super::is_read(&statement.sql) || reads_connection_state(&statement.sql) {
+            return None;
+        }
+        // Reads ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
+        // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
+        let g = self.slots.gauge();
+        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max)
+        {
+            return None;
+        }
+        let limited = inline_limit_view(statement);
+        let (sql, binds): (&str, &[Bind]) = match &limited {
+            Some((text, keep)) => (text.as_str(), &statement.binds[..*keep]),
+            None => (statement.sql.as_str(), statement.binds.as_slice()),
+        };
+        let owned = direct_params(binds)?;
+        let params: Vec<Param<'_>> = owned
+            .iter()
+            .map(|p| match p {
+                DirectParam::Null => Param::Null,
+                DirectParam::Int(v) => Param::Int(*v),
+                DirectParam::Real(v) => Param::Real(*v),
+                DirectParam::Text(t) => Param::Text(t),
+                DirectParam::Blob(b) => Param::Blob(b),
+            })
+            .collect();
+        let mut conn = readers.take()?;
+        let result = conn.query(sql, &params);
+        readers.give_back(conn);
+        let rows = Arc::new(result.ok()?);
+        let width = rows.width();
+        let count = rows.cells.len().checked_div(width).unwrap_or(0);
+        let local = statement.local;
+        Some(
+            (0..count)
+                .map(|at| {
+                    Row::new(RowInner::Sqlite(SRow::Direct(DirectRow {
+                        rows: Arc::clone(&rows),
+                        at,
+                    })))
+                    .with_local(local)
+                })
+                .collect(),
+        )
     }
 }

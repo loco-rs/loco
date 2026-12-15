@@ -9,3 +9,12 @@ publish = false
 [dependencies]
 loco-orm = { path = "../../../../loco-orm", features = ["sqlite", "postgres"] }
 loco-orm-eval-bench = { path = "../../loco-orm" }
+tokio = { version = "1.54.1", features = ["macros", "rt"] }
+
+[[bin]]
+name = "bulk"
+path = "src/bulk.rs"
+
+[[bin]]
+name = "nested"
+path = "src/nested.rs"

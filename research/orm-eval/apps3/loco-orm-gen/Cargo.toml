@@ -13,7 +13,7 @@ default-run = "blog-cli"
 loco-rs = { version="*", path="/home/user/loco", default-features = false }
 
 [dependencies]
-loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators", "mailer", "macros"] }
+loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "db-postgres", "compression", "generators", "mailer", "macros"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = [
