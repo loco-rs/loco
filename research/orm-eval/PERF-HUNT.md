@@ -221,3 +221,10 @@ Routed fixes:
 - APPS: render binds, Include load_with.
 
 Line-reduction passes wait until these land.
+
+## A15: SQLite timestamp formatter (BENCH, 15 Dec, merged)
+
+- Change: `format_naive` replaces chrono's strftime in the SQLite timestamp binds. It falls back to chrono outside years 0..=9999 and for leap-second nanos.
+- Test: a byte-for-byte test against chrono (`format_naive_matches_chrono`).
+- c5: 32.15M → 26.40M Ir per batch (−17.9%). Gap to raw sqlx is now 1.22x (was 1.49x).
+- c1: 10.57M → 10.34M Ir/op (−2.2%, noise-level).
