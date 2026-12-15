@@ -55,13 +55,36 @@ use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
-    if M::SELECT_STAR {
-        return vec![Node::TableStar(M::TABLE)];
+    TargetMeta::of::<M>().columns_nodes()
+}
+
+/// What the preload statements read of a model, as plain data: one copy of the statement code
+/// serves every model instead of one per `Relation`.
+#[derive(Clone, Copy)]
+pub(crate) struct TargetMeta {
+    pub(crate) table: &'static str,
+    pub(crate) columns: &'static [crate::model::ColumnInfo],
+    pub(crate) select_star: bool,
+}
+
+impl TargetMeta {
+    pub(crate) const fn of<M: Model>() -> Self {
+        Self {
+            table: M::TABLE,
+            columns: M::COLUMNS,
+            select_star: M::SELECT_STAR,
+        }
     }
-    M::COLUMNS
-        .iter()
-        .map(|c| crate::pg_func::read_node(Node::column(M::TABLE, c.name), c.logical))
-        .collect()
+
+    pub(crate) fn columns_nodes(self) -> Vec<Node> {
+        if self.select_star {
+            return vec![Node::TableStar(self.table)];
+        }
+        self.columns
+            .iter()
+            .map(|c| crate::pg_func::read_node(Node::column(self.table, c.name), c.logical))
+            .collect()
+    }
 }
 
 /// Order by the primary key when the query has no order of its own, so that
