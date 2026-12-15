@@ -546,3 +546,22 @@ large `IN` result buffers, larger transient allocations per row in
 instructions per iteration, ~13% of its count).
 
 Raw data: `m6-data/`.
+
+### M6b: does holding one connection close the c1 gap? (coordinator's pool-acquire hypothesis)
+
+Scratch bench (zen worktree, not in the pushed tree) with c1 run three ways on
+the same loco build: `db` (pool), `db.acquire()` held Connection, `db.begin()`
+open Transaction. PG, pinned, fresh DB per run, 5 samples each, µs/op.
+
+| variant | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| loco c1, pool | 1295 1282 1257 1400 1524 | 1263 1293 1262 1243 1492 | 1482 1379 1354 1274 1358 |
+| loco c1, held Connection | 1352 1199 1422 1500 1414 | 1540 1507 1580 1564 1434 | 1453 1385 1266 1398 1384 |
+| loco c1, open Transaction | 1571 1567 1350 1249 1186 | 1260 1379 1639 1601 1087 | 1127 1060 1100 991 1051 |
+| raw sqlx, held (same runs) | 1214 1058 977 1150 1243 | 888 811 813 825 859 | 1017 1152 1115 1345 1480 |
+
+Result: holding a Connection does not help (medians about 1300-1400 vs 1280-1350
+for the pool); a Transaction is within noise. Pool acquire/release is not the
+c1 gap. Pool acquires per op were not counted directly (no counter exposed
+without editing driver/mod.rs); the held-connection run removes them
+entirely, which is the stronger test.
