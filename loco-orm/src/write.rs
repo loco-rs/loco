@@ -5043,4 +5043,206 @@ mod tests {
         let names = changed_names(&saved);
         assert!(!names.contains(&"visits"), "{names:?}");
     }
+
+    /// A scheme no test here encrypts with: the rules below read only which columns are encrypted.
+    pub struct NoKeys;
+    impl crate::encryption::Scheme for NoKeys {
+        fn encryptor() -> &'static crate::encryption::Encryptor {
+            panic!("nothing here encrypts")
+        }
+    }
+
+    #[model(table = "write_vaults")]
+    pub struct Vault {
+        pub id: Id<Vault>,
+        pub secret: Option<crate::encryption::Encrypted<NoKeys>>,
+        pub note: String,
+    }
+
+    #[model(table = "write_badges")]
+    pub struct Badge {
+        pub id: Id<Badge>,
+        #[validate(presence, strict)]
+        pub code: Option<String>,
+    }
+
+    fn protected_errors(column: &'static str, protected: bool) -> crate::error::ValidationErrors {
+        let vault = Vault {
+            id: Id::new(1),
+            secret: None,
+            note: String::new(),
+        };
+        let mut sets = vec![(column, Node::Bind(Bind::Text("s".into())))];
+        let mut errors = crate::error::ValidationErrors::new();
+        let mut check =
+            || protected_encryption_rule::<Vault>(&Draft::updating(&vault, &mut sets), &mut errors);
+        if protected {
+            crate::encryption_context::protecting_encrypted_data_sync(check);
+        } else {
+            check();
+        }
+        errors
+    }
+
+    #[test]
+    fn protected_mode_refuses_only_an_encrypted_column() {
+        assert!(!protected_errors("secret", true).is_empty());
+        assert!(protected_errors("note", true).is_empty());
+        assert!(protected_errors("secret", false).is_empty());
+    }
+
+    #[test]
+    fn a_plain_write_has_no_validation_to_run() {
+        let mut note = vec![("note", Bind::Text("n".into()))];
+        assert!(validation_idle::<Vault>(&Draft::creating(&mut note)));
+        let mut secret = vec![("secret", Bind::Text("s".into()))];
+        assert!(crate::encryption_context::protecting_encrypted_data_sync(
+            || { !validation_idle::<Vault>(&Draft::creating(&mut secret)) }
+        ));
+    }
+
+    #[test]
+    fn a_strict_rule_fails_validation() {
+        assert!(validate_new_rules::<Badge>(&[]).is_err());
+        assert!(validate_new::<Badge>(&[]).is_err());
+        let code = [("code", Bind::Text("c".into()))];
+        assert!(validate_new_rules::<Badge>(&code).is_ok());
+        assert!(validate_new::<Badge>(&code).is_ok());
+    }
+
+    #[tokio::test]
+    async fn bulk_inserts_share_a_transaction_only_when_several() -> Result<()> {
+        let db = Db::connect("sqlite::memory:").await?;
+        assert!(!settles::<Ledger, _>(&db));
+        crate::raw::execute(
+            "CREATE TABLE write_vaults (id INTEGER PRIMARY KEY, secret TEXT, note TEXT NOT NULL)",
+        )
+        .run(&db)
+        .await?;
+        // Statements carry their transaction's id while a transaction hook is set.
+        db.on_transaction(|_| {});
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = std::sync::Arc::clone(&seen);
+        db.on_statement(move |event| {
+            if event.sql().starts_with("INSERT") {
+                log.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(event.transaction().is_some());
+            }
+        });
+        // A runtime callback is settled after the write.
+        db.set_callback::<Ledger>(crate::CallbackPhase::AfterCommit, "t", None, |_, _| {});
+        assert!(settles::<Ledger, _>(&db));
+        let ast = |id: i64| InsertAst {
+            table: "write_vaults",
+            columns: vec!["id", "note"],
+            rows: vec![vec![Bind::I64(id), Bind::Text("n".into())]],
+            conflict: None,
+            returning: vec!["id"],
+            returning_exprs: Vec::new(),
+        };
+        let label = (Vault::NAME, crate::ast::StatementKind::Create);
+        let id = |row: &crate::driver::Row| row.get_i64(0);
+        assert_eq!(fetch_asts(vec![ast(1)], &db, label, id).await?, [Some(1)]);
+        assert_eq!(
+            fetch_asts(vec![ast(2), ast(3)], &db, label, id).await?,
+            [Some(2), Some(3)]
+        );
+        let insert = (Vault::NAME, crate::ast::StatementKind::Create);
+        assert_eq!(run_asts(vec![ast(4)], &db, insert).await?, 1);
+        assert_eq!(run_asts(vec![ast(5), ast(6)], &db, insert).await?, 2);
+        let seen = seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        assert_eq!(seen, [false, true, true, false, true, true]);
+        Ok(())
+    }
+
+    fn eq(table: &'static str, column: &'static str, bind: Bind) -> Node {
+        Node::column(table, column).binary(BinOp::Eq, Node::Bind(bind))
+    }
+
+    fn and(left: Node, right: Node) -> Node {
+        left.binary(BinOp::And, right)
+    }
+
+    #[test]
+    fn equalities_take_only_this_tables_pins() {
+        let filter = and(
+            and(
+                eq(Ledger::TABLE, "visits", Bind::I32(3)),
+                eq("elsewhere", "lock_version", Bind::I32(9)),
+            ),
+            and(
+                Node::IsNull(Box::new(Node::column(Ledger::TABLE, "note"))),
+                Node::IsNull(Box::new(Node::column("elsewhere", "lock_version"))),
+            ),
+        );
+        assert_eq!(
+            equalities::<Ledger>(filter),
+            [
+                ("visits", Bind::I32(3)),
+                ("note", Bind::Null(LogicalType::Text)),
+            ]
+        );
+    }
+
+    #[test]
+    fn in_lists_take_only_this_tables_positive_lists() {
+        let list = |table: &'static str, column: &'static str, negated: bool| Node::In {
+            expr: Box::new(Node::column(table, column)),
+            list: vec![
+                Node::Bind(Bind::I32(1)),
+                Node::column(Ledger::TABLE, "visits"),
+                Node::Bind(Bind::I32(2)),
+            ],
+            negated,
+        };
+        let filter = and(
+            and(
+                list(Ledger::TABLE, "visits", false),
+                list("elsewhere", "note", false),
+            ),
+            and(
+                list(Ledger::TABLE, "note", true),
+                Node::In {
+                    expr: Box::new(Node::column(Ledger::TABLE, "note")),
+                    list: vec![Node::Bind(Bind::Text("a".into()))],
+                    negated: false,
+                },
+            ),
+        );
+        assert_eq!(
+            in_lists::<Ledger>(filter),
+            [
+                ("visits", vec![Bind::I32(1), Bind::I32(2)]),
+                ("note", vec![Bind::Text("a".into())]),
+            ]
+        );
+        assert!(in_lists::<Ledger>(list(Ledger::TABLE, "nope", false)).is_empty());
+    }
+
+    fn mine(q: crate::query::Query<Memo>) -> crate::query::Query<Memo> {
+        q.filter(Memo::owner.eq("me"))
+    }
+
+    #[model(table = "write_memos", default_scope = mine)]
+    pub struct Memo {
+        pub id: Id<Memo>,
+        pub owner: String,
+    }
+
+    #[test]
+    fn a_scoped_create_starts_from_the_scope() {
+        let mut given = Vec::new();
+        scope_defaults::<Memo>(&mut given);
+        assert_eq!(given, [("owner", Bind::Text("me".into()))]);
+        let mut given = vec![("owner", Bind::Text("you".into()))];
+        scope_defaults::<Memo>(&mut given);
+        assert_eq!(given, [("owner", Bind::Text("you".into()))]);
+        let mut given = Vec::new();
+        scope_defaults::<Ledger>(&mut given);
+        assert!(given.is_empty());
+    }
 }
