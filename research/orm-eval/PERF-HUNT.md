@@ -337,3 +337,10 @@ m2-data/ and m2-run.sh.
 - c5: 25.69M Ir per batch (1.19x raw).
 
 PG c7 is bimodal on every stack and is not ORM cost.
+
+## M2a: SQLite c7 (delete_all of 100 rows) is a tie (BENCH and CORE, 15 Dec)
+
+- Raw sqlx in M2 ran without loco's tuned pragmas.
+- Interleaved rerun, pinned, median µs: loco 115, raw default 117, raw tuned 130. All three show the same bimodal checkpoint noise.
+- CORE, with matched pragmas: loco 56–58 µs vs raw 57–59 µs.
+- Results page: report c7 SQLite as a tie, noise-dominated.
