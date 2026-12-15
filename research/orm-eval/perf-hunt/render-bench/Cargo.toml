@@ -14,3 +14,7 @@ tokio = { version = "1.54.1", features = ["macros", "rt"] }
 [[bin]]
 name = "bulk"
 path = "src/bulk.rs"
+
+[[bin]]
+name = "nested"
+path = "src/nested.rs"
