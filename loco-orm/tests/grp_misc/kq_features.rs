@@ -175,7 +175,7 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         update,
         [format!(
-            r#"UPDATE "kq_clothing" SET "description" = {} WHERE {} RETURNING "id", "clothing_type", "color", "size", "description""#,
+            r#"UPDATE "kq_clothing" SET "description" = {} WHERE {}"#,
             ph(1),
             both(2)
         )]
@@ -187,7 +187,7 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         moved,
         [format!(
-            r#"UPDATE "kq_clothing" SET "color" = {} WHERE {} RETURNING "id", "clothing_type", "color", "size", "description""#,
+            r#"UPDATE "kq_clothing" SET "color" = {} WHERE {}"#,
             ph(1),
             both(2)
         )]

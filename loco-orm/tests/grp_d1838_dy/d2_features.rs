@@ -150,8 +150,8 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
 }
 
 const UPDATE_SQL: [&str; 2] = [
-    r#"UPDATE "d2_pirates" SET "catchphrase" = ? WHERE "d2_pirates"."id" = ? RETURNING "id", "catchphrase", "parrot_id", "ship""#,
-    r#"UPDATE "d2_pirates" SET "catchphrase" = $1 WHERE "d2_pirates"."id" = $2 RETURNING "id", "catchphrase", "parrot_id", "ship""#,
+    r#"UPDATE "d2_pirates" SET "catchphrase" = ? WHERE "d2_pirates"."id" = ?"#,
+    r#"UPDATE "d2_pirates" SET "catchphrase" = $1 WHERE "d2_pirates"."id" = $2"#,
 ];
 
 #[tokio::test]

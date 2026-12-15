@@ -298,8 +298,8 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
         &log,
         db,
         "UPDATE",
-        r#"UPDATE "w2_docs" SET "name" = ?, "updated_at" = ?, "lock_version" = "w2_docs"."lock_version" + ? WHERE "w2_docs"."id" = ? AND "w2_docs"."lock_version" = ? RETURNING "id", "name", "hits", "lock_version", "created_at", "updated_at""#,
-        r#"UPDATE "w2_docs" SET "name" = $1, "updated_at" = $2, "lock_version" = "w2_docs"."lock_version" + $3 WHERE "w2_docs"."id" = $4 AND "w2_docs"."lock_version" = $5 RETURNING "id", "name", "hits", "lock_version", "created_at", "updated_at""#,
+        r#"UPDATE "w2_docs" SET "name" = ?, "updated_at" = ?, "lock_version" = "w2_docs"."lock_version" + ? WHERE "w2_docs"."id" = ? AND "w2_docs"."lock_version" = ?"#,
+        r#"UPDATE "w2_docs" SET "name" = $1, "updated_at" = $2, "lock_version" = "w2_docs"."lock_version" + $3 WHERE "w2_docs"."id" = $4 AND "w2_docs"."lock_version" = $5"#,
     );
 
     // A copy read before is stale: update, touch and delete all say so.

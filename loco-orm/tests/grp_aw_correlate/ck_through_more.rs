@@ -116,7 +116,7 @@ async fn run(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     assert_eq!(
         sent.last().unwrap(),
         &format!(
-            r#"UPDATE "ctm_post_tags" SET "tag_shop" = {}, "tag_code" = {} WHERE "ctm_post_tags"."id" = {} RETURNING "id", "blog_id", "post_id", "tag_shop", "tag_code""#,
+            r#"UPDATE "ctm_post_tags" SET "tag_shop" = {}, "tag_code" = {} WHERE "ctm_post_tags"."id" = {}"#,
             ph(1),
             ph(2),
             ph(3)

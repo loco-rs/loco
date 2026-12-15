@@ -353,7 +353,7 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
     let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.change().name("Robin").update(&g).await;
-    // L26 matches the UPDATE text; Loco appends `RETURNING` to every write, so only the error.
+    // L26 matches the UPDATE text; only the error is checked here.
     check_err("L22", &out);
 }
 

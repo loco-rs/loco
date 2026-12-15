@@ -673,7 +673,7 @@ async fn sqlite() -> Result<()> {
     every_check(
         &db,
         &SQLITE_DDL,
-        r#"UPDATE "b7m_profiles" SET "name" = ? WHERE "b7m_profiles"."id" = ? RETURNING "id", "name", "bio", "age""#,
+        r#"UPDATE "b7m_profiles" SET "name" = ? WHERE "b7m_profiles"."id" = ?"#,
     )
     .await
 }
@@ -688,7 +688,7 @@ async fn postgres() -> Result<()> {
     every_check(
         &db,
         &POSTGRES_DDL,
-        r#"UPDATE "b7m_profiles" SET "name" = $1 WHERE "b7m_profiles"."id" = $2 RETURNING "id", "name", "bio", "age""#,
+        r#"UPDATE "b7m_profiles" SET "name" = $1 WHERE "b7m_profiles"."id" = $2"#,
     )
     .await?;
     for statement in DROP {

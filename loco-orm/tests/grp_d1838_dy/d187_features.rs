@@ -117,7 +117,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         update,
         [format!(
-            r#"UPDATE "d187_books" SET "id" = {} WHERE {} RETURNING "author_id", "id", "title", "pages""#,
+            r#"UPDATE "d187_books" SET "id" = {} WHERE {}"#,
             ph(1),
             both(2)
         )]

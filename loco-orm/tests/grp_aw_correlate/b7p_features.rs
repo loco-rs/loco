@@ -422,7 +422,7 @@ async fn set_ids_statements(db: &Db) -> Result<()> {
         [
             r#"SELECT "b7p_books"."id", "b7p_books"."author_id", "b7p_books"."title" FROM "b7p_books" WHERE "b7p_books"."id" IN (?)"#,
             r#"SELECT "b7p_books"."id", "b7p_books"."author_id", "b7p_books"."title" FROM "b7p_books" WHERE "b7p_books"."author_id" = ?"#,
-            r#"UPDATE "b7p_books" SET "author_id" = ? WHERE "b7p_books"."id" = ? RETURNING "id", "author_id", "title""#,
+            r#"UPDATE "b7p_books" SET "author_id" = ? WHERE "b7p_books"."id" = ?"#,
         ]
     );
     // Raw `i64` keys convert too (`K: Into<Key>`); the book already belongs to `ann`.
