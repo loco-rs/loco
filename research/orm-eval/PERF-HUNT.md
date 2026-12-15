@@ -228,3 +228,9 @@ Line-reduction passes wait until these land.
 - Test: a byte-for-byte test against chrono (`format_naive_matches_chrono`).
 - c5: 32.15M → 26.40M Ir per batch (−17.9%). Gap to raw sqlx is now 1.22x (was 1.49x).
 - c1: 10.57M → 10.34M Ir/op (−2.2%, noise-level).
+
+## S14: APPS join-literal collapse (15 Dec, merged)
+
+- Change: 15 hand-written `JoinAst` literals now go through `plain_join`.
+- Lines: −101 net. Generated SQL is unchanged.
+- Dead-code scan, dropped: every never-executed function of 30+ lines has a caller or is public API.
