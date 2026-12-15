@@ -242,3 +242,18 @@ Line-reduction passes wait until these land.
 - Result: 18/36 caught (50%), 12 unviable.
 - All 18 misses are in `render/mod.rs` and its `inline_binds`, `distinct_column`, `strip_direction` and `dollar_number` functions, which the selected test binaries do not pin. Routed to APPS for targeted unit tests.
 - The shard 0/100 trial scored 12/13, so the score depends on which shard runs.
+
+## E1: end-to-end app on SQLite after P1 and all merges (APPS A20, 15 Dec)
+
+- Setup: oha, 8 connections, release build, fresh seeded DB, 3 runs.
+- Results (req/s; vs Rails clustered):
+
+| Endpoint | req/s | Before (A5b) | vs Rails clustered |
+|---|---|---|---|
+| index | 7051–7647 | 1526–1684 | ~13x |
+| show | 7379–8066 | 2422–2716 | ~9x |
+| create | 944–1006 | 722–859 | ~3x |
+
+- Latency: p50 index ~1.1 ms (was ~4.8 ms). Create p99 is ~105 ms, which is SQLite's writer lock.
+- The gain is the sum of every change since A5b, not P1 alone.
+- Raw numbers: perf-hunt/e2e/fair_oha_c8_p1.txt.
