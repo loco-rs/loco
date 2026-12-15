@@ -2,6 +2,8 @@
 # Full matrix on one head: b1-b5 then c1-c11. 3 passes, pinned/unpinned, sqlite/pg. One process at a time.
 T=/home/user/orm-bench-target
 LO=$T/zen/release/bench
+# Raw sqlx SQLite runs with the pragmas loco applies (coordinator, after the c7 check). Unused by PG.
+export BENCH_RAW_TUNED=1
 SQ=$T/sqlx-raw/release/bench; SQP=$T/sqlx-raw/release/bench_pg; SE=$T/sea-orm/release/bench
 SQX=$T/sqlx-raw/release/bench_extra; SEX=$T/sea-orm/release/bench_extra
 AR=/home/user/loco/research/orm-eval/activerecord
