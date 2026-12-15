@@ -470,7 +470,10 @@ Full c1-c11 sequence as in M3 (noisy, 193-899):
 - pinned: loco 193,289,506,538,283 (289); raw 596,795,754,745,697 (745)
 - unpinned: loco 830,770,613,507,899 (770); raw 894,834,815,838,808 (834)
 
-M3's 498 vs 436 sits inside this noise. Fairness caveat: raw PG c-ops ran with the pool
-ping ON (default), which costs about 25-50 us per query. With `BENCH_POOL_CHECK=off`
-(isolated, pinned) raw is 160,151,153,150,149 (median 151) vs loco 112, so raw is still
-about 1.35x slower, but the M2/M3 raw PG c-op rows are not like-for-like on ping.
+M3's 498 vs 436 sits inside this noise.
+
+Correction (checked afterwards): the M2/M3 raw PG c-ops were already run with `BENCH_POOL_CHECK=off`
+(`m2-run.sh`, the `sq_pg` line), and the b-ops carry both `sqon` and `sqoff`. The ping-on raw c8 numbers
+above (178/223 isolated) came from `m4-runb.sh`, which did not set the variable, so they are NOT the M3
+setting. The ping-off isolated pinned raw c8 is 151 (149-160) vs loco 112. Existing M3 rows are therefore
+already the fair pooled baseline; the held-connection floor exists for b1/b3/b4 only (`BENCH_RAW_CONN=1`).
