@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "2026-12-14 verify 150 green on 00722616c after fixes 0dbcb706b (test race) and D3801 (mutants isolation); Rails 9,494/9,494; loco-orm 2,747 SQLite / 2,747 PG; next: merge perf units (APPS P18+A3, CORE P5-P7, GEN P8), verify 151 with valid mutants",
+  "step": "2026-12-15 verify 151 green on the ORM (Rails 9,493/9,494, 1 timing flake rerun 3/3 pass; loco-orm 2,752 SQLite / 2,752 PG); mutants partial 3/15 caught (lib-only selection too weak); next: merge CORE/APPS/BENCH (P1 direct SQLite reads, D row reversing D145 for reads), fix mutants selection",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -698,7 +698,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": "150 (after fixes; see verify/150-green-after-fixes)",
+  "last_green": "151 (see verify/151-green-orm)",
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
