@@ -181,7 +181,12 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
         Ok(())
     }
     fn bind_owned(&mut self, b: Bind) -> Result<()> {
-        let (bind, cast) = normalise_owned(b, D::DIALECT)?;
+        // The common value moves straight into the bind list: no `Result<(Bind, _)>` round trip.
+        if !needs_normalise(&b) {
+            self.push_bind(b, None);
+            return Ok(());
+        }
+        let (bind, cast) = normalise(&b, D::DIALECT)?;
         self.push_bind(bind, cast);
         Ok(())
     }
@@ -197,6 +202,7 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
 }
 
 impl<D: SqlDialect> SqlBuf<D> {
+    #[inline]
     fn push_bind(&mut self, bind: Bind, cast: Option<&'static str>) {
         // Count after the checks: a failed bind writes nothing.
         let n = self.binds.len() + 1;
@@ -488,17 +494,27 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
 
 /// [`normalise`] for an owned bind: only arrays and `Unencodable` need the borrowed path.
 pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
-    match b {
-        Bind::Array(..)
-        | Bind::Null(LogicalType::Array(_))
-        | Bind::Pg(..)
-        | Bind::Enum(..)
-        | Bind::Null(LogicalType::Enum(_))
-        | Bind::Null(LogicalType::Pg(_))
-        | Bind::Unencodable(_)
-        | Bind::Held(_) => normalise(&b, dialect),
-        other => Ok((other, None)),
+    if needs_normalise(&b) {
+        normalise(&b, dialect)
+    } else {
+        Ok((b, None))
     }
+}
+
+/// The binds [`normalise`] rewrites (arrays, Postgres kinds, enums, held and unencodable
+/// values); every other bind is written as it is.
+fn needs_normalise(b: &Bind) -> bool {
+    matches!(
+        b,
+        Bind::Array(..)
+            | Bind::Null(LogicalType::Array(_))
+            | Bind::Pg(..)
+            | Bind::Enum(..)
+            | Bind::Null(LogicalType::Enum(_))
+            | Bind::Null(LogicalType::Pg(_))
+            | Bind::Unencodable(_)
+            | Bind::Held(_)
+    )
 }
 
 fn pg_unsupported(kind: crate::pg_value::PgKind, dialect: Dialect) -> Error {
