@@ -347,3 +347,8 @@ PG c7 is bimodal on every stack and is not ORM cost.
 - Shard 1/50: 19/24 caught (79%), 25 unviable. Over shards 0–1: 56/61 (92%).
 - The 5 misses are all in write.rs: scope_condition :204, lock_expected :165, saved_of_insert :315/:317, and stamp_of
   :128 (NaiveDateTime arm). Routed to CORE.
+
+## V1 — merged head 8899fe4c7 verified (15 Dec)
+
+- loco-orm + ffi: 2,801 passed / 1 failed; conformance 8,865 / 0.
+- The one failure, `be_fault_telemetry::pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing`, hit a server `StatementTimeout` in its setup (line 76) while the container was under load after a restart. The file passed 3/3 when rerun alone. Logged as a load-sensitive test, not a regression.
