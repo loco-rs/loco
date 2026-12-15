@@ -24,8 +24,36 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let mut statement = select::select(ast, dialect)?;
     statement.label = ast
         .model
-        .map(|m| crate::ast::Label::with_retry(m, ast.kind, retry::select(ast)));
+        .map(|m| read_label(m, ast.kind, retry::select(ast)));
     Ok(statement)
+}
+
+/// [`crate::ast::Label::with_retry`] without its global lock on the hot read path: each thread keeps the labels it has
+/// seen (a handful per app: one per model and kind), found by the model name's address, so a read takes no mutex and
+/// hashes nothing. A miss falls back to the interned, shared label.
+fn read_label(
+    model: &'static str,
+    kind: crate::ast::StatementKind,
+    retryable: bool,
+) -> &'static crate::ast::Label {
+    use crate::ast::Label;
+    thread_local! {
+        static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let key = (model.as_ptr() as usize, model.len());
+    let hit = SEEN.try_with(|seen| {
+        let mut seen = seen.borrow_mut();
+        if let Some(l) = seen
+            .iter()
+            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)
+        {
+            return l.2;
+        }
+        let l = Label::with_retry(model, kind, retryable);
+        seen.push((key.0, key.1, l));
+        l
+    });
+    hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))
 }
 
 /// Rails' limited-ids select (`eager_load` under a limit): `DISTINCT`, the key alone on SQLite, or
@@ -215,4 +243,75 @@ fn strip_direction(text: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod label_bench {
+    use super::read_label;
+    use crate::ast::{Label, StatementKind};
+
+    #[test]
+    fn read_label_is_the_interned_label() {
+        let a = read_label("Post", StatementKind::Load, true);
+        assert!(std::ptr::eq(
+            a,
+            Label::with_retry("Post", StatementKind::Load, true)
+        ));
+        assert!(std::ptr::eq(
+            a,
+            read_label("Post", StatementKind::Load, true)
+        ));
+        assert!(!std::ptr::eq(
+            a,
+            read_label("Post", StatementKind::Load, false)
+        ));
+        assert!(!std::ptr::eq(
+            a,
+            read_label("Post", StatementKind::Count, true)
+        ));
+        assert!(!std::ptr::eq(
+            a,
+            read_label("User", StatementKind::Load, true)
+        ));
+    }
+
+    /// `cargo test -p loco-orm --release label_bench::bench -- --ignored --nocapture`
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench() {
+        use std::time::Instant;
+        const N: usize = 2_000_000;
+        let kinds = [
+            StatementKind::Load,
+            StatementKind::EagerLoad,
+            StatementKind::Count,
+        ];
+        for threads in [1usize, 4] {
+            for new in [false, true] {
+                let t = Instant::now();
+                std::thread::scope(|s| {
+                    for _ in 0..threads {
+                        s.spawn(|| {
+                            let mut sink = 0usize;
+                            for i in 0..N {
+                                let k = kinds[i % 3];
+                                let l = if new {
+                                    read_label("Post", k, true)
+                                } else {
+                                    Label::with_retry("Post", k, true)
+                                };
+                                sink += l.retryable as usize;
+                            }
+                            std::hint::black_box(sink);
+                        });
+                    }
+                });
+                let ns = t.elapsed().as_secs_f64() * 1e9 / N as f64;
+                println!(
+                    "threads={threads} {} {ns:.1} ns/call (wall per call-per-thread)",
+                    if new { "read_label" } else { "with_retry" }
+                );
+            }
+        }
+    }
 }

@@ -1,0 +1,8 @@
+== loco-orm C2 conc=1
+index    conc=1      611 req/s  p50=  1.49ms p99=  2.94ms errors=0
+show     conc=1      824 req/s  p50=  1.18ms p99=  2.12ms errors=0
+create   conc=1      562 req/s  p50=  1.69ms p99=  3.60ms errors=0
+== loco-orm C2 conc=8
+index    conc=8     1663 req/s  p50=  4.69ms p99=  8.00ms errors=0
+show     conc=8     2627 req/s  p50=  2.96ms p99=  5.42ms errors=0
+create   conc=8      672 req/s  p50=  3.54ms p99=181.30ms errors=0

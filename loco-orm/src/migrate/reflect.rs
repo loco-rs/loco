@@ -721,9 +721,6 @@ fn sqlite_column(r: &Row, table: String) -> Result<Option<(String, DbColumn)>> {
         r.get_string(4)?.as_deref(),
     );
     c.default_sql = r.get_string(4)?;
-    c.collation = r
-        .get_string(8)?
-        .and_then(|sql| sqlite_collation(&sql, &c.name));
     sqlite_key_and_generated(r, &mut c, hidden)?;
     c.collation = r
         .get_string(8)?

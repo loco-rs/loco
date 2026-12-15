@@ -1,0 +1,11 @@
+{
+  "b1_find_by_pk": 14.5263759,
+  "b2_list_100": 160.047981,
+  "b3_insert": 41.678578599999994,
+  "b4_update_one_column": 21.3557176,
+  "b5_eager_100_users_posts": 1833.350375,
+  "backend": "sqlite",
+  "notes": "b4: post loaded once, each op = one UPDATE of `votes`; b5 = 2 statements (users, posts WHERE user_id IN (...100 binds)) + grouping in Rust",
+  "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow)",
+  "unit": "us/op (median of 5 runs)"
+}
