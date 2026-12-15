@@ -242,3 +242,113 @@ Line-reduction passes wait until these land.
 - Result: 18/36 caught (50%), 12 unviable.
 - All 18 misses are in `render/mod.rs` and its `inline_binds`, `distinct_column`, `strip_direction` and `dollar_number` functions, which the selected test binaries do not pin. Routed to APPS for targeted unit tests.
 - The shard 0/100 trial scored 12/13, so the score depends on which shard runs.
+
+## E1: end-to-end app on SQLite after P1 and all merges (APPS A20, 15 Dec)
+
+- Setup: oha, 8 connections, release build, fresh seeded DB, 3 runs.
+- Results (req/s; vs Rails clustered):
+
+| Endpoint | req/s | Before (A5b) | vs Rails clustered |
+|---|---|---|---|
+| index | 7051–7647 | 1526–1684 | ~13x |
+| show | 7379–8066 | 2422–2716 | ~9x |
+| create | 944–1006 | 722–859 | ~3x |
+
+- Latency: p50 index ~1.1 ms (was ~4.8 ms). Create p99 is ~105 ms, which is SQLite's writer lock.
+- The gain is the sum of every change since A5b, not P1 alone.
+- Raw numbers: perf-hunt/e2e/fair_oha_c8_p1.txt.
+
+## E2: three-way app proof (APPS A21, 15 Dec)
+
+Setup:
+- oha, 8 connections, release builds, fresh seeded DB, 3 × 8 s per cell, median.
+- The client shares the 4 cores with the server.
+- Rails is puma -w4 -t5 (clustered).
+
+Results: req/s (p50 / p99 ms).
+
+| Endpoint | Rails | Old Loco + SeaORM | New Loco | New vs Rails | New vs SeaORM |
+|---|---|---|---|---|---|
+| SQLite index | 653 (11.4/30.3) | 784 (10.1/16.6) | 6657 (1.16/2.57) | 10.2x | 8.5x |
+| SQLite show | 1165 (4.3/24.2), noise | 2460 (3.2/5.3) | 7055 (1.12/2.0) | 6.1x | 2.9x |
+| SQLite create | 454 (13.7/79.8) | miss: 85% HTTP 500 "database is locked"; real 201s are 618–655 | 958 (2.5/105) | 2.1x | ~1.5x (vs real 201s) |
+| PG16 index | not run (pg gem not installable) | 1676 | 1847, noise (22% spread) | n/a | 1.1x |
+| PG16 show | not run | 2219 | 3408 | n/a | 1.5x |
+| PG16 create | not run | 1466 | 2187, noise | n/a | 1.5x |
+
+These figures replace E1's "vs Rails" ratios, which came from an older Rails baseline. Raw files:
+perf-hunt/e2e/three_way/.
+
+## Q2: mutation score after the A19 tests (15 Dec)
+
+- Shard 0/50 on 2b6a53122: 37/37 caught (100%), 12 unviable. It was 50%.
+- This is one shard of 50. A full-population score needs more shards; the next verify run covers it.
+
+## M2: full matrix on 2b6a53122, after P1 (BENCH, 15 Dec)
+
+Method: µs/op, the median of 3 passes of 5 runs each, one process at a time, Rails without YJIT. Data: perf-hunt/BENCH.md,
+m2-data/ and m2-run.sh.
+
+**SQLite pinned, loco / raw / SeaORM:**
+
+| Op | loco | raw | SeaORM |
+|---|---|---|---|
+| b1 | 7 | 15 | 27 |
+| b2 | 58 | 162 | 326 |
+| b3 | 39 | 47 | 218 |
+| b4 | 28 | 27 | 82 |
+| b5 | 768 | 2220 | 4289 |
+
+- b5 went 4011 → 768 (P1) and is now 2.9x faster than raw.
+
+**PG pinned, loco / raw (ping off) / SeaORM:**
+
+| Op | loco | raw | SeaORM |
+|---|---|---|---|
+| b1 | 51 | 94 | 213 |
+| b2 | 157 | 283 | 448 |
+| b3 | 178 | 244 | 406 |
+| b4 | 171 | 187 | 376 |
+| b5 | 1847 | 1743 | 2906 |
+
+**c-ops, SQLite pinned, loco / Rails / raw:**
+
+| Op | loco | Rails | raw | Rails ÷ loco |
+|---|---|---|---|---|
+| c1 | 703 | 11547 | 1964 | 16x |
+| c2 | 267 | 6615 | 468 | 25x |
+| c3 | 127 | 2513 | 319 | 20x |
+| c4 | 104 | 555 | 144 | 5x |
+| c5 | 1906 | 38018 | 1774 | 20x |
+| c6 | 10 | 116 | 18 | 12x |
+| c7 | 141 | 406 | 90 | 3x |
+| c8 | 23 | 99 | 34 | 4x |
+| c9 | 3 | 99 | 14 | 33x |
+| c10 | 25 | 138 | 56 | 6x |
+| c11 | 6 | 46 | 16 | 8x |
+
+**Where raw sqlx still wins:**
+- SQLite pinned: c5 (1906 vs 1774) and c7 (141 vs 90).
+- PG: c5 pinned (10937 vs 8064). c1 PG is a tie.
+- SQLite unpinned: loco is fastest everywhere except c5.
+
+**Callgrind:**
+- c1: 5.83M Ir (0.46x raw).
+- c5: 25.69M Ir per batch (1.19x raw).
+
+PG c7 is bimodal on every stack and is not ORM cost.
+
+## M2a: SQLite c7 (delete_all of 100 rows) is a tie (BENCH and CORE, 15 Dec)
+
+- Raw sqlx in M2 ran without loco's tuned pragmas.
+- Interleaved rerun, pinned, median µs: loco 115, raw default 117, raw tuned 130. All three show the same bimodal checkpoint noise.
+- CORE, with matched pragmas: loco 56–58 µs vs raw 57–59 µs.
+- Results page: report c7 SQLite as a tie, noise-dominated.
+- Shard 1/50: 19/24 caught (79%), 25 unviable. Over shards 0–1: 56/61 (92%).
+- The 5 misses are all in write.rs: scope_condition :204, lock_expected :165, saved_of_insert :315/:317, and stamp_of
+  :128 (NaiveDateTime arm). Routed to CORE.
+
+## V1 — merged head 8899fe4c7 verified (15 Dec)
+
+- loco-orm + ffi: 2,801 passed / 1 failed; conformance 8,865 / 0.
+- The one failure, `be_fault_telemetry::pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing`, hit a server `StatementTimeout` in its setup (line 76) while the container was under load after a restart. The file passed 3/3 when rerun alone. Logged as a load-sensitive test, not a regression.

@@ -1,0 +1,9 @@
+c2_sqlite conc=8 index rep=1 rps=6385 p50=1.22ms p99=2.82ms ok={'200': 51094} success=1.000
+c2_sqlite conc=8 index rep=2 rps=6657 p50=1.16ms p99=2.57ms ok={'200': 53273} success=1.000
+c2_sqlite conc=8 index rep=3 rps=6923 p50=1.15ms p99=2.18ms ok={'200': 55401} success=1.000
+c2_sqlite conc=8 show rep=1 rps=7192 p50=1.10ms p99=2.00ms ok={'200': 57554} success=1.000
+c2_sqlite conc=8 show rep=2 rps=7055 p50=1.14ms p99=1.99ms ok={'200': 56464} success=1.000
+c2_sqlite conc=8 show rep=3 rps=7001 p50=1.12ms p99=2.10ms ok={'200': 56021} success=1.000
+c2_sqlite conc=8 create rep=1 rps=1024 p50=2.26ms p99=105.09ms ok={'201': 7662, '422': 526} success=1.000
+c2_sqlite conc=8 create rep=2 rps=958 p50=2.48ms p99=105.13ms ok={'201': 7153, '422': 507} success=1.000
+c2_sqlite conc=8 create rep=3 rps=948 p50=2.56ms p99=105.17ms ok={'201': 7110, '422': 469} success=1.000

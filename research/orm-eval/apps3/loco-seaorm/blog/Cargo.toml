@@ -13,7 +13,7 @@ default-run = "blog-cli"
 loco-rs = { version = "1.4", default-features = false }
 
 [dependencies]
-loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators", "mailer"] }
+loco-rs = { workspace = true , features = ["auth", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "db-postgres", "compression", "generators", "mailer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = [
@@ -27,6 +27,7 @@ regex = { version = "1.11" }
 migration = { path = "migration" }
 sea-orm = { version = "2.0", features = [
   "sqlx-sqlite",
+  "sqlx-postgres",
   "runtime-tokio-rustls",
   "macros",
 ] }

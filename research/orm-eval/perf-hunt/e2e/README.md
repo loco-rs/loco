@@ -19,3 +19,12 @@ Rails: `puma -w 4 -t 5:5` (4 forked workers, 5 threads each), `RAILS_ENV=product
 C2: `blog-cli start`, release build, same seed, fresh copy. index = random page 1–9 of 20; show = random id 10–999; create = unique title per request
 (`-Z` body file). About 1% (Rails) and 5% (C2) of creates return 422: `oha -Z` draws body lines at random with replacement, so some titles (and slugs) repeat (APPS.md A5c). Counted in req/s; success-only numbers are in A5c. Binary is the
 one built before the A4 change. The client still shares the 4 cores with the server.
+
+## Three-way pass (Rails vs Loco+SeaORM vs new Loco), SQLite and PG
+
+Raw per-run files in `three_way/` (`<stack>_<db>.txt`, one line per run, `cells_oha.sh`, oha, 8 connections, 3 x 8 s per cell, fresh seeded DB per stack).
+Stacks: Rails 8.1.4.1 clustered (`puma -w 4 -t 5:5`, SQLite); `loco-seaorm/blog` (released loco-rs 1.4 + SeaORM 2.0); `loco-orm-gen` (C2, this branch, zen-cerf 2b6a5312 + A17-A20).
+Seeds: `seed.py <db> [loco|sea]` (SQLite; `sea` = 16-byte uuid blobs and the `post_tags` join table), `seed_pg.py [sea] | psql` (PG). Same rows in every stack.
+Both Loco apps had `db-postgres` (and SeaORM `sqlx-postgres`) added to Cargo.toml so one binary serves either URL; the SQLite cells ran on the earlier SQLite-only builds.
+Rails on PG: not run (pg gem not installable here). Postgres 16, local, shared with the client and server on the same 4 cores.
+oha counts any HTTP response as a success, so read the status mix in each line: SeaORM + SQLite create is mostly `500 database is locked`.
