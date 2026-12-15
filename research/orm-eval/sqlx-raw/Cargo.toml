@@ -69,3 +69,7 @@ path = "src/bin/bench.rs"
 [[bin]]
 name = "bench_pg"
 path = "src/bin/bench_pg.rs"
+
+[[bin]]
+name = "bench_extra"
+path = "src/bin/bench_extra.rs"
