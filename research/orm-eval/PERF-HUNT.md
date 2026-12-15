@@ -160,3 +160,14 @@ Merged into zen-cerf: CORE 8501f395 (P15, S2, S3, gauge, strict-strings hang fix
 BENCH P1 (direct SQLite reads: b2 2.4x pinned / 7.5x unpinned, b5 4x / 6.5x) NOT applied. It reverses D145, an owner decision ("one driver, sqlx ... No second SQLite driver; SQLite speed is not a product goal"). Patches apply cleanly; held for the owner.
 P9 (CORE ae41250c), kept: a hooked save whose callbacks are all the defaults skips BEGIN/COMMIT after one probed transactional save (cached per TypeId and op, per thread). PG wall: create 254 -> 133 us (-48%), update 264 -> 124 us (-53%). SQLite: create -48%, update -51%. Ir per op: PG -62/-61%, SQLite -45/-48%. Never skips with counter cache, touch, dependents, lock_version, query rules, a pinned connection, an open outer tx, or runtime-registered callbacks; an early stop caches nothing. All 31 BEGIN-placement tests unchanged. To merge after the current merged-tree test run.
 Merged tree 0308f52aa (with P9): loco-orm + ffi 2,782 passed, 0 failed (SQLite + PG, kpi12_apps included); clippy -D warnings clean. The 3 earlier be_fault_telemetry PG failures were a full disk (36 GB target/debug); cleared.
+b3/b4 after P9 (BENCH 1e56e47e6, zen-cerf 7a0e04f3a), in µs/op, b3/b4:
+
+| Variant | SQLite pinned | SQLite unpinned | PG pinned | PG unpinned |
+|---|---|---|---|---|
+| loco plain | 48/24 | 95/69 | 191/155 | 319/263 |
+| loco hooked (P9 skip) | 48/28 | 98/75 | 184/192 | 256/230 |
+| loco hooked+tx | 67/42 | 165/144 | 392/320 | 446/418 |
+| raw sqlx | 52/32 | 144/107 | 706/535 | 641/519 |
+| SeaORM 2.0.4 | 302/97 | 486/205 | 844/721 | 691/674 |
+
+With P9, a hooked model costs the same as a plain one. PG raw sqlx being 2-3x slower than loco is unexplained; it must be resolved before any public claim. PG spread is up to ±25%.
