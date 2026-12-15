@@ -29,3 +29,41 @@ async fn strict_strings_by_default_is_overridden_per_connection() {
     assert!(on);
     assert!(!off, "an explicit false wins over the default");
 }
+
+/// Strict strings reach every pooled connection, including ones opened in parallel, and
+/// opening never waits on sqlx's `lock_handle` (which can deadlock in 0.9.1; CORE.md). Each
+/// open is bounded by a timeout, so a hang fails instead of stalling the suite. Explicit
+/// options only: the process-wide default stays untouched.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn strict_strings_reach_every_new_connection() {
+    let dir = std::env::temp_dir().join(format!("loco-orm-strict-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let url = format!("sqlite://{}", dir.join("strict.db").display());
+    let bounded = std::time::Duration::from_secs(20);
+    for round in 0..200 {
+        let strict = round % 2 == 0;
+        let db = tokio::time::timeout(
+            bounded,
+            Db::connect_with(
+                ConnectOptions::new(&url)
+                    .max_connections(4)
+                    .strict_strings(strict),
+            ),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("round {round}: connect hung"))
+        .unwrap();
+        // Four at once, so the pool opens more than one connection.
+        let checks = (0..4).map(|_| {
+            tokio::time::timeout(
+                bounded,
+                raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#).one(&db),
+            )
+        });
+        for got in futures::future::join_all(checks).await {
+            let got = got.unwrap_or_else(|_| panic!("round {round}: query hung"));
+            assert_eq!(got.is_err(), strict, "round {round}");
+        }
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}

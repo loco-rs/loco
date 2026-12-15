@@ -331,3 +331,46 @@ async fn disconnect_waits_for_leases_and_times_out() {
     assert_eq!(pool.stat().connections, 0);
     drop(held);
 }
+
+#[tokio::test]
+async fn gauge_tracks_the_pool_with_no_lock() {
+    let (pool, _w) = pool(small());
+    let g = pool.gauge();
+    assert_eq!(
+        (
+            g.closed,
+            g.size,
+            g.connections,
+            g.connected,
+            g.busy,
+            g.waiting
+        ),
+        (false, Some(2), 0, 0, 0, 0)
+    );
+    let a = pool.checkout().await.unwrap();
+    let b = pool.checkout().await.unwrap();
+    let g = pool.gauge();
+    assert_eq!((g.connections, g.connected, g.busy), (2, 2, 2));
+    pool.configure(|s| s.checkout_timeout = Duration::from_secs(5));
+    let p = pool.clone();
+    let waiter = tokio::spawn(async move { p.checkout().await.map(|l| l.id()) });
+    while pool.gauge().waiting < 1 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(pool.stat().waiting, 1);
+    drop(a);
+    waiter.await.unwrap().unwrap();
+    drop(b);
+    let g = pool.gauge();
+    assert_eq!(
+        (g.connections, g.connected, g.busy, g.waiting),
+        (2, 2, 0, 0)
+    );
+    pool.set_max(None);
+    assert_eq!(pool.gauge().size, None);
+    pool.disconnect_all(false, false).await.unwrap();
+    let g = pool.gauge();
+    assert_eq!((g.connections, g.connected, g.busy), (0, 0, 0));
+    pool.discard().await;
+    assert!(pool.gauge().closed);
+}

@@ -1131,12 +1131,6 @@ impl Executor for Routed {
     fn __instantiated(&self, model: &'static str, count: usize) {
         self.db.__instantiated(model, count);
     }
-    fn __target_verified(&self, key: &str) -> bool {
-        self.db.__target_verified(key)
-    }
-    fn __verified(&self, key: String) {
-        self.db.__verified(key);
-    }
     fn __hooks(&self) -> Option<&Arc<super::instrument::Hooks>> {
         self.db.__hooks()
     }

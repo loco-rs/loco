@@ -321,6 +321,8 @@ struct Inner<C: SlotConn> {
     reporter: Mutex<Option<Reporter>>,
     identity: Mutex<Identity>,
     closed: AtomicBool,
+    /// Counts read with no lock (`SlotPool::gauge`), refreshed whenever `state` is changed.
+    gauge: Gauge,
     /// Connections being closed in the background.
     closing: std::sync::atomic::AtomicUsize,
     next_id: AtomicU64,
@@ -344,7 +346,106 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The pool's counts as last stored: read with no lock, for a caller that only needs to know whether the pool is
+/// closed, exhausted or contended (a read that skips the pool checks this first).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+pub(crate) struct PoolGauge {
+    pub closed: bool,
+    /// Rails `@max_connections` (`None` is unlimited).
+    pub size: Option<usize>,
+    /// Slots, connected or not ([`Stat::connections`]).
+    pub connections: usize,
+    /// Slots holding an open connection, leased or idle.
+    pub connected: usize,
+    /// [`Stat::busy`]: leased by a live owner.
+    pub busy: usize,
+    /// [`Stat::waiting`]: checkouts and group actions queued.
+    pub waiting: usize,
+}
+
+/// Stored copies of the counts [`State`] would otherwise be locked and walked for.
+struct Gauge {
+    max: std::sync::atomic::AtomicUsize,
+    connections: std::sync::atomic::AtomicUsize,
+    connected: std::sync::atomic::AtomicUsize,
+    busy: std::sync::atomic::AtomicUsize,
+    waiting: std::sync::atomic::AtomicUsize,
+}
+
+impl Gauge {
+    const UNLIMITED: usize = usize::MAX;
+
+    fn new(max: Option<usize>) -> Self {
+        use std::sync::atomic::AtomicUsize;
+        Self {
+            max: AtomicUsize::new(max.unwrap_or(Self::UNLIMITED)),
+            connections: AtomicUsize::new(0),
+            connected: AtomicUsize::new(0),
+            busy: AtomicUsize::new(0),
+            waiting: AtomicUsize::new(0),
+        }
+    }
+
+    fn set_max(&self, max: Option<usize>) {
+        self.max
+            .store(max.unwrap_or(Self::UNLIMITED), Ordering::Release);
+    }
+
+    /// Recount from `state`; called with the state lock held, so stores never race each other.
+    fn store<C>(&self, state: &State<C>) {
+        let (mut connected, mut busy) = (0, 0);
+        for m in &state.metas {
+            connected += usize::from(m.connected_since.is_some());
+            busy += usize::from(m.in_use && !m.abandoned);
+        }
+        self.connections.store(state.metas.len(), Ordering::Release);
+        self.connected.store(connected, Ordering::Release);
+        self.busy.store(busy, Ordering::Release);
+        self.waiting
+            .store(state.waiters.len() + state.group_waiting, Ordering::Release);
+    }
+}
+
+/// The state lock: a change made through it refreshes [`Gauge`] when the lock is let go.
+struct StateGuard<'a, C> {
+    guard: MutexGuard<'a, State<C>>,
+    gauge: &'a Gauge,
+    changed: bool,
+}
+
+impl<C> std::ops::Deref for StateGuard<'_, C> {
+    type Target = State<C>;
+    fn deref(&self) -> &State<C> {
+        &self.guard
+    }
+}
+
+impl<C> std::ops::DerefMut for StateGuard<'_, C> {
+    fn deref_mut(&mut self) -> &mut State<C> {
+        self.changed = true;
+        &mut self.guard
+    }
+}
+
+impl<C> Drop for StateGuard<'_, C> {
+    fn drop(&mut self) {
+        if self.changed {
+            self.gauge.store(&self.guard);
+        }
+    }
+}
+
 impl<C: SlotConn> Inner<C> {
+    /// Lock the pool state; see [`StateGuard`].
+    fn state(&self) -> StateGuard<'_, C> {
+        StateGuard {
+            guard: lock(&self.state),
+            gauge: &self.gauge,
+            changed: false,
+        }
+    }
+
     fn now(&self) -> f64 {
         if !self.custom_clock.load(Ordering::Acquire) {
             return monotonic_start().elapsed().as_secs_f64();
@@ -408,6 +509,7 @@ impl<C: SlotConn> SlotPool<C> {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0x5DEE_CE66, |d| d.as_nanos() as u64);
+        let settings_max = settings.max;
         Self {
             inner: Arc::new_cyclic(|weak| Inner {
                 maint: Arc::new(Maint {
@@ -441,6 +543,7 @@ impl<C: SlotConn> SlotPool<C> {
                 reporter: Mutex::new(None),
                 identity: Mutex::new(Identity::default()),
                 closed: AtomicBool::new(false),
+                gauge: Gauge::new(settings_max),
                 closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
                 rng: AtomicU64::new(seed),
@@ -455,7 +558,9 @@ impl<C: SlotConn> SlotPool<C> {
     /// Change the settings (tests, `ConnectOptions` applied later).
     #[allow(dead_code)]
     pub(crate) fn configure(&self, change: impl FnOnce(&mut Settings)) {
-        change(&mut lock(&self.inner.settings));
+        let mut settings = lock(&self.inner.settings);
+        change(&mut settings);
+        self.inner.gauge.set_max(settings.max);
     }
 
     pub(crate) fn now(&self) -> f64 {
@@ -468,12 +573,12 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Slots, connected or not (sqlx `size`, for the driver's counters).
     pub(crate) fn size(&self) -> usize {
-        lock(&self.inner.state).metas.len()
+        self.inner.state().metas.len()
     }
 
     /// Slots idle in the pool.
     pub(crate) fn num_idle(&self) -> usize {
-        lock(&self.inner.state).available.len()
+        self.inner.state().available.len()
     }
 
     /// The hook a returned connection passes before it is pooled.
@@ -514,33 +619,33 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `pool.activate`: the pool is wanted, so `prepopulate` may keep its minimum.
     pub(crate) fn activate(&self) {
-        lock(&self.inner.state).activated = true;
+        self.inner.state().activated = true;
     }
 
     pub(crate) fn activated(&self) -> bool {
-        lock(&self.inner.state).activated
+        self.inner.state().activated
     }
 
     pub(crate) fn set_activated(&self, on: bool) {
-        lock(&self.inner.state).activated = on;
+        self.inner.state().activated = on;
     }
 
     /// Every slot, leased or not (Rails `pool.connections`).
     pub(crate) fn slots(&self) -> Vec<SlotInfo> {
-        let state = lock(&self.inner.state);
+        let state = self.inner.state();
         state.metas.iter().map(|m| self.inner.info(m)).collect()
     }
 
     /// Rails `pool.stat`.
     pub(crate) fn stat(&self) -> Stat {
         let settings = self.inner.settings();
-        let state = lock(&self.inner.state);
+        let state = self.inner.state();
         let busy = state
             .metas
             .iter()
             .filter(|m| m.in_use && !m.abandoned)
             .count();
-        Stat {
+        let stat = Stat {
             size: settings.max,
             connections: state.metas.len(),
             busy,
@@ -552,13 +657,50 @@ impl<C: SlotConn> SlotPool<C> {
             idle: state.metas.iter().filter(|m| !m.in_use).count(),
             waiting: state.waiters.len() + state.group_waiting,
             checkout_timeout: settings.checkout_timeout,
+        };
+        // Every test that reads `stat` also checks the lock-free copy kept by `StateGuard`.
+        if cfg!(debug_assertions) {
+            let connected = state
+                .metas
+                .iter()
+                .filter(|m| m.connected_since.is_some())
+                .count();
+            let g = self.gauge();
+            assert_eq!(
+                (g.size, g.connections, g.connected, g.busy, g.waiting),
+                (
+                    stat.size,
+                    stat.connections,
+                    connected,
+                    stat.busy,
+                    stat.waiting
+                ),
+                "SlotPool::gauge drifted from stat"
+            );
+        }
+        stat
+    }
+
+    /// The pool's counts with no lock taken: as of the last change to the pool, so a caller racing a checkout sees
+    /// the counts just before or just after it.
+    #[allow(dead_code)]
+    pub(crate) fn gauge(&self) -> PoolGauge {
+        let g = &self.inner.gauge;
+        let max = g.max.load(Ordering::Acquire);
+        PoolGauge {
+            closed: self.inner.closed.load(Ordering::Acquire),
+            size: (max != Gauge::UNLIMITED).then_some(max),
+            connections: g.connections.load(Ordering::Acquire),
+            connected: g.connected.load(Ordering::Acquire),
+            busy: g.busy.load(Ordering::Acquire),
+            waiting: g.waiting.load(Ordering::Acquire),
         }
     }
 
     /// Slots open: connected ones, leased or idle.
     #[allow(dead_code)]
     pub(crate) fn connected_count(&self) -> usize {
-        let state = lock(&self.inner.state);
+        let state = self.inner.state();
         state
             .metas
             .iter()
@@ -573,7 +715,9 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `@max_connections` (`None` is unlimited).
     pub(crate) fn set_max(&self, max: Option<usize>) {
-        lock(&self.inner.settings).max = max;
+        let mut settings = lock(&self.inner.settings);
+        settings.max = max;
+        self.inner.gauge.set_max(max);
     }
 
     /// Rails `pool.automatic_reconnect = ..`.
@@ -583,11 +727,7 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Set a bookkeeping field of slot `id`.
     pub(crate) fn tweak(&self, id: u64, what: Tweak) {
-        if let Some(m) = lock(&self.inner.state)
-            .metas
-            .iter_mut()
-            .find(|m| m.id == id)
-        {
+        if let Some(m) = self.inner.state().metas.iter_mut().find(|m| m.id == id) {
             match what {
                 Tweak::LastActivity(t) => m.last_activity = Some(t),
                 Tweak::ConnectedSince(t) => m.connected_since = Some(t),
@@ -599,11 +739,7 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Set what a test needs to age a slot (Rails `idle_since` is writable through `instance_variable_set`).
     pub(crate) fn set_idle_since(&self, id: u64, at: f64) {
-        if let Some(m) = lock(&self.inner.state)
-            .metas
-            .iter_mut()
-            .find(|m| m.id == id)
-        {
+        if let Some(m) = self.inner.state().metas.iter_mut().find(|m| m.id == id) {
             m.idle_since = at;
         }
     }
@@ -616,7 +752,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// Rails `lease_connection`: the slot this task holds, checked out (not connected) on first ask, and kept
     /// until [`release_connection`](Self::release_connection) or the connection's `close`.
     pub(crate) async fn lease_connection(&self) -> Result<u64> {
-        if !self.inner.settings().automatic_reconnect && lock(&self.inner.state).metas.is_empty() {
+        if !self.inner.settings().automatic_reconnect && self.inner.state().metas.is_empty() {
             return Err(Error::ConnectionLost {
                 phase: crate::error::Phase::BeforeSend,
             });
@@ -648,7 +784,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// Returns its id and whether this call leased it.
     pub(crate) async fn begin_with_connection(&self) -> Result<(u64, bool)> {
         let owner = Self::owner();
-        if !self.inner.settings().automatic_reconnect && lock(&self.inner.state).metas.is_empty() {
+        if !self.inner.settings().automatic_reconnect && self.inner.state().metas.is_empty() {
             return Err(Error::ConnectionLost {
                 phase: crate::error::Phase::BeforeSend,
             });
@@ -957,7 +1093,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// An idle connected slot if there is one right now, else `None` (sqlx `try_acquire`).
     pub(crate) async fn try_checkout(&self) -> Option<Lease<C>> {
         let (id, raw) = {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             if self.is_closed() {
                 return None;
             }
@@ -1022,7 +1158,7 @@ impl<C: SlotConn> SlotPool<C> {
             return None;
         }
         let now = self.inner.now();
-        let mut state = lock(&self.inner.state);
+        let mut state = self.inner.state();
         if state.exclusive.is_some() {
             return None;
         }
@@ -1102,7 +1238,7 @@ impl<C: SlotConn> SlotPool<C> {
     async fn acquire(&self, timeout: Duration, started: Instant) -> Result<Grant<C>> {
         let (waiter, rx) = {
             let settings = self.inner.settings();
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             if self.is_closed() {
                 return Err(Error::PoolClosed);
             }
@@ -1142,9 +1278,7 @@ impl<C: SlotConn> SlotPool<C> {
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                lock(&self.inner.state)
-                    .waiters
-                    .retain(|(id, _)| *id != waiter);
+                self.inner.state().waiters.retain(|(id, _)| *id != waiter);
                 return Err(Self::timeout_error(timeout, started));
             }
             match tokio::time::timeout(left.min(Duration::from_millis(20)), &mut queued.rx).await {
@@ -1196,7 +1330,8 @@ impl<C: SlotConn> SlotPool<C> {
         let (idle_for, too_old) = {
             let max_age = self.inner.settings().max_age.map(|d| d.as_secs_f64());
             let now = self.inner.now();
-            lock(&self.inner.state)
+            self.inner
+                .state()
                 .metas
                 .iter()
                 .find(|m| m.id == id)
@@ -1227,11 +1362,7 @@ impl<C: SlotConn> SlotPool<C> {
                 Ok(conn) => {
                     raw = Some(conn);
                     let now = self.inner.now();
-                    if let Some(m) = lock(&self.inner.state)
-                        .metas
-                        .iter_mut()
-                        .find(|m| m.id == id)
-                    {
+                    if let Some(m) = self.inner.state().metas.iter_mut().find(|m| m.id == id) {
                         m.connected_since = Some(now);
                         m.allow_preconnect = true;
                     }
@@ -1243,11 +1374,7 @@ impl<C: SlotConn> SlotPool<C> {
             }
         }
         let now = self.inner.now();
-        if let Some(m) = lock(&self.inner.state)
-            .metas
-            .iter_mut()
-            .find(|m| m.id == id)
-        {
+        if let Some(m) = self.inner.state().metas.iter_mut().find(|m| m.id == id) {
             m.last_activity = Some(now);
             m.verified = true;
         }
@@ -1256,7 +1383,7 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `pool.remove`: forget a slot, and give a waiter room for a new one.
     pub(crate) fn remove(&self, id: u64) {
-        let mut state = lock(&self.inner.state);
+        let mut state = self.inner.state();
         state.metas.retain(|m| m.id != id);
         state.available.retain(|a| *a != id);
         self.make_room(&mut state);
@@ -1317,7 +1444,7 @@ impl<C: SlotConn> SlotPool<C> {
         // The clock is read before the pool lock: the lock is held only for the bookkeeping, and a
         // clock that calls back into the pool cannot deadlock on it.
         let now = self.inner.now();
-        let mut state = lock(&self.inner.state);
+        let mut state = self.inner.state();
         if self.is_closed() {
             state.metas.retain(|m| m.id != id);
             if let Some(conn) = conn
@@ -1371,7 +1498,7 @@ impl<C: SlotConn> SlotPool<C> {
         };
         let min = self.inner.settings().min;
         let removed: Vec<Option<C>> = {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             if self.is_closed() {
                 return 0;
             }
@@ -1415,7 +1542,7 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn flush_all(&self) -> usize {
         self.reap();
         let closed = self.flush(Some(-1.0)).await;
-        lock(&self.inner.state).activated = false;
+        self.inner.state().activated = false;
         closed
     }
 
@@ -1443,7 +1570,7 @@ impl<C: SlotConn> SlotPool<C> {
         // One group action at a time.
         loop {
             {
-                let mut state = lock(&self.inner.state);
+                let mut state = self.inner.state();
                 if state.exclusive.is_none() {
                     state.exclusive = Some(Exclusive {
                         collected: Vec::new(),
@@ -1467,7 +1594,7 @@ impl<C: SlotConn> SlotPool<C> {
             // Register interest before looking, so a return between the look and the wait is not lost.
             notified.as_mut().enable();
             {
-                let mut state = lock(&self.inner.state);
+                let mut state = self.inner.state();
                 // Idle slots are collected at once.
                 let idle: Vec<u64> = state
                     .available
@@ -1513,14 +1640,14 @@ impl<C: SlotConn> SlotPool<C> {
             }
             if !counted {
                 counted = true;
-                lock(&self.inner.state).group_waiting += 1;
+                self.inner.state().group_waiting += 1;
             }
             let _ = tokio::time::timeout(left.min(Duration::from_millis(20)), notified).await;
             self.reap();
         }
         // Take the group action's hold off, and decide what happens to what it collected.
         let (collected, stranded, order) = {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             if counted {
                 state.group_waiting -= 1;
             }
@@ -1540,14 +1667,14 @@ impl<C: SlotConn> SlotPool<C> {
         if timed_out && !force {
             // Restore the pool as it was, and report.
             for (id, conn) in collected {
-                let mut state = lock(&self.inner.state);
+                let mut state = self.inner.state();
                 if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                     m.in_use = false;
                     m.raw = conn;
                     Self::park_or_serve(&mut state, id);
                 }
             }
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             self.make_room(&mut state);
             drop(state);
             return Err(Error::ExclusiveConnectionTimeout { timeout });
@@ -1555,7 +1682,7 @@ impl<C: SlotConn> SlotPool<C> {
         let mut closing: Vec<(u64, C)> = Vec::new();
         let mut removed: Vec<u64> = Vec::new();
         {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             for (id, conn) in collected {
                 let keep = state
                     .metas
@@ -1609,11 +1736,7 @@ impl<C: SlotConn> SlotPool<C> {
             {
                 closing.push((id, conn));
             }
-            if let Some(m) = lock(&self.inner.state)
-                .metas
-                .iter_mut()
-                .find(|m| m.id == id)
-            {
+            if let Some(m) = self.inner.state().metas.iter_mut().find(|m| m.id == id) {
                 m.connected_since = None;
                 m.last_activity = None;
             }
@@ -1657,7 +1780,7 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `reap`: a lease its owner abandoned is returned or removed.
     pub(crate) fn reap(&self) {
-        let mut state = lock(&self.inner.state);
+        let mut state = self.inner.state();
         let stale: Vec<u64> = state
             .metas
             .iter()
@@ -1680,7 +1803,7 @@ impl<C: SlotConn> SlotPool<C> {
         let mut made = 0;
         loop {
             let id = {
-                let mut state = lock(&self.inner.state);
+                let mut state = self.inner.state();
                 let settings = self.inner.settings();
                 let size = state.metas.len();
                 if state.metas.len() >= min || !settings.max.is_none_or(|max| size < max) {
@@ -1728,7 +1851,7 @@ impl<C: SlotConn> SlotPool<C> {
         W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch> + Sync,
     {
         let (id, mut conn, seen) = {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             if self.is_closed() {
                 return false;
             }
@@ -1768,7 +1891,7 @@ impl<C: SlotConn> SlotPool<C> {
         let touched = work(&mut conn).await;
         done.push(id);
         let now = self.inner.now();
-        let mut state = lock(&self.inner.state);
+        let mut state = self.inner.state();
         state.maintaining -= 1;
         if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
             match conn {
@@ -1895,7 +2018,7 @@ impl<C: SlotConn> SlotPool<C> {
     /// Rails `recycle!`: every slot counts as having reached `max_age`, then old slots retire.
     pub(crate) async fn recycle(&self) -> usize {
         {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             if self.is_closed() {
                 return 0;
             }
@@ -1913,7 +2036,7 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn close(&self) {
         self.inner.closed.store(true, Ordering::Release);
         let removed: Vec<Option<C>> = {
-            let mut state = lock(&self.inner.state);
+            let mut state = self.inner.state();
             state.available.clear();
             state.waiters.clear();
             let mut out = Vec::new();
@@ -2008,7 +2131,10 @@ impl<C: SlotConn> Lease<C> {
     /// The task that leased it is gone without returning it: `stat` counts the slot as dead
     /// until `reap`.
     pub(crate) fn abandon(mut self) {
-        if let Some(m) = lock(&self.pool.inner.state)
+        if let Some(m) = self
+            .pool
+            .inner
+            .state()
             .metas
             .iter_mut()
             .find(|m| m.id == self.id)
@@ -2017,7 +2143,10 @@ impl<C: SlotConn> Lease<C> {
         }
         if let Some(conn) = self.conn.take() {
             // The raw connection is parked on the slot until the reaper returns it.
-            if let Some(m) = lock(&self.pool.inner.state)
+            if let Some(m) = self
+                .pool
+                .inner
+                .state()
                 .metas
                 .iter_mut()
                 .find(|m| m.id == self.id)
@@ -2479,7 +2608,7 @@ impl<C: SlotConn> Maintainable for Maint<C> {
     }
     fn maintainable(&self) -> bool {
         self.pool().is_some_and(|pool| {
-            let state = lock(&pool.inner.state);
+            let state = pool.inner.state();
             !state.metas.is_empty() || (state.activated && pool.inner.settings().min > 0)
         })
     }

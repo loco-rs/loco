@@ -1,9 +1,14 @@
 //! The only `unsafe` in the loco-orm family (D668). `loco-orm` itself keeps
-//! `#![forbid(unsafe_code)]` and calls [`set_strict_strings`], a safe function.
+//! `#![forbid(unsafe_code)]` and calls the safe functions here: [`install_strict_strings_hook`]
+//! (what loco-orm uses: applied while a connection opens) and [`set_strict_strings`] (on an
+//! open connection, through sqlx's `lock_handle`).
 //!
 //! Rails' SQLite3 `strict: true` option makes SQLite stop reading a double-quoted token that
 //! names no column as a string literal. SQLite exposes that only per connection, through
 //! `sqlite3_db_config(SQLITE_DBCONFIG_DQS_DML / DQS_DDL)`; sqlx has no option for it.
+
+mod strict;
+pub use strict::{install_strict_strings_hook, STRICT_THREAD_PREFIX};
 
 use libsqlite3_sys::{
     sqlite3_db_config, SQLITE_DBCONFIG_DQS_DDL, SQLITE_DBCONFIG_DQS_DML, SQLITE_OK,

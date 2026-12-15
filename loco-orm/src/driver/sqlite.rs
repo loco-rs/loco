@@ -199,7 +199,17 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
         }
         options = options.pragma(name.clone(), value.clone());
     }
-    let strict = config.strict_strings;
+    if config.strict_strings {
+        // Strict strings are applied inside `sqlite3_open` by a process-wide auto-extension
+        // that acts only on threads named with the marker. sqlx opens each connection on a
+        // worker thread named by `thread_name`. No `lock_handle`: sqlx 0.9.1's can deadlock
+        // (CORE.md, strict-strings hang).
+        loco_orm_sqlite_ffi::install_strict_strings_hook().map_err(|code| {
+            Error::Configuration(format!("sqlite3_auto_extension failed: {code}"))
+        })?;
+        options =
+            options.thread_name(|id| format!("{}{id}", loco_orm_sqlite_ffi::STRICT_THREAD_PREFIX));
+    }
     let configure = config.configure_connection.clone();
     let connect: super::slots::Connector<sqlx::SqliteConnection> = {
         let options = options.clone();
@@ -208,18 +218,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
             let configure = configure.clone();
             Box::pin(async move {
                 use sqlx::Connection as _;
-                let mut conn = sqlx::SqliteConnection::connect_with(&options)
+                let conn = sqlx::SqliteConnection::connect_with(&options)
                     .await
                     .map_err(|e| translate(e, Dialect::Sqlite))?;
-                if strict {
-                    let mut handle = conn
-                        .lock_handle()
-                        .await
-                        .map_err(|e| translate(e, Dialect::Sqlite))?;
-                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
-                        Error::Configuration(format!("sqlite3_db_config failed: {code}"))
-                    })?;
-                }
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
