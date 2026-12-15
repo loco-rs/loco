@@ -280,7 +280,7 @@ investigated here: no mechanism claimed.
 
 ## PG c7 (delete_all_100) and SQLite c1/c5/c7: SQL capture (measured)
 
-**PG c7, SQL sent.** `log_statement=all` on a fresh DB, loco (zen-cerf build) vs raw sqlx, over the whole `extra` run: 550 `DELETE FROM posts WHERE user_id = $1` on each side, and no BEGIN/COMMIT, no preceding SELECT and no per-row statements on either. The statement mix is the same for every op except c1-c3 and c11, where loco issues one more query per relation level than raw (identical counts for c5-c10). Loco's delete is one DELETE, pinned or not.
+**PG c7, SQL sent.** `log_statement=all` on a fresh DB, loco (zen-cerf build) vs raw sqlx, over the whole `extra` run: 550 `DELETE FROM posts WHERE user_id = $1` on each side, and no BEGIN/COMMIT, no preceding SELECT and no per-row statements on either. Totals are equal for the update_all, count, exists-with-LIMIT, pluck, insert and delete statements (10000 UPDATE, 10000 COUNT, 5000 pluck, 1550 posts INSERT, 550 DELETE on both). The relation-loading ops (c1-c4) and the `users` lookups differ in shape and in per-statement counts between the stacks, which was not analysed further here. Loco's delete is one DELETE, pinned or not.
 
 **PG c7, timing is bimodal and independent of stack and pinning.** Fresh DB per run, log off, 3 runs each (µs per 100 rows):
 - loco unpinned 2293, 2218, 2456; loco pinned 4178, 5292, 2022
