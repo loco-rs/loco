@@ -2603,20 +2603,31 @@ impl Db {
         Er: From<Error>,
     {
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        match Box::pin(f(&tx)).await {
-            Ok(value) => {
-                tx.finish().await?;
-                Ok(value)
+        let out = Box::pin(f(&tx)).await;
+        self.end_block(tx, out.is_ok(), true).await?;
+        out
+    }
+
+    /// End a transaction block: commit (or roll back after `set_rollback_only`) when it
+    /// succeeded, roll back when it failed. A rollback's own error is dropped: the block's
+    /// error is the one reported. Not generic, and boxed: every block shares one copy.
+    fn end_block<'a>(
+        &'a self,
+        tx: Transaction<'a>,
+        ok: bool,
+        clear_expired: bool,
+    ) -> BoxFuture<'a> {
+        Box::pin(async move {
+            if ok {
+                return tx.finish().await;
             }
-            Err(error) => {
-                let expired = tx.core.cache_expired.load(Ordering::Relaxed);
-                tx.rollback().await.ok();
-                if expired {
-                    self.clear_statement_cache().await;
-                }
-                Err(error)
+            let expired = clear_expired && tx.core.cache_expired.load(Ordering::Relaxed);
+            tx.rollback().await.ok();
+            if expired {
+                self.clear_statement_cache().await;
             }
-        }
+            Ok(())
+        })
     }
 
     /// [`Db::transaction`] with options (SPEC §7.3).
@@ -2662,16 +2673,9 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                match Box::pin(f(&tx)).await {
-                    Ok(value) => {
-                        tx.finish().await?;
-                        Ok(value)
-                    }
-                    Err(error) => {
-                        tx.rollback().await.ok();
-                        Err(error)
-                    }
-                }
+                let out = Box::pin(f(&tx)).await;
+                self.end_block(tx, out.is_ok(), false).await?;
+                out
             }
             .await;
             let policy = match &outcome {
@@ -4496,20 +4500,9 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        match Box::pin(f(&savepoint)).await {
-            Ok(value) => {
-                if savepoint.rollback_only.load(Ordering::Relaxed) {
-                    savepoint.rollback().await?;
-                } else {
-                    savepoint.commit().await?;
-                }
-                Ok(value)
-            }
-            Err(error) => {
-                savepoint.rollback().await.ok();
-                Err(error)
-            }
-        }
+        let out = Box::pin(f(&savepoint)).await;
+        end_savepoint(savepoint, out.is_ok()).await?;
+        out
     }
 
     pub(crate) fn check_nested(&self, options: &TxOptions) -> Result<()> {
@@ -5438,4 +5431,21 @@ pub(crate) fn strict_checked<'a, E: Executor>(
         return std::borrow::Cow::Owned(quiet);
     }
     std::borrow::Cow::Borrowed(ast)
+}
+
+/// End a savepoint block: release it (or roll back to it after `set_rollback_only`) when it
+/// succeeded, roll back to it when it failed, dropping that rollback's own error. Not
+/// generic, and boxed: every block shares one copy.
+fn end_savepoint(savepoint: Savepoint<'_>, ok: bool) -> BoxFuture<'_> {
+    Box::pin(async move {
+        if !ok {
+            savepoint.rollback().await.ok();
+            return Ok(());
+        }
+        if savepoint.rollback_only.load(Ordering::Relaxed) {
+            savepoint.rollback().await
+        } else {
+            savepoint.commit().await
+        }
+    })
 }
