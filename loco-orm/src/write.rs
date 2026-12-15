@@ -147,6 +147,49 @@ fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
     base.binary(BinOp::Add, Node::Bind(one))
 }
 
+/// The value [`bumped`] leaves in a lock column that held `current` (NULL counts as 0); `None`
+/// when it would overflow.
+fn bumped_value(current: &Bind) -> Option<Bind> {
+    match current {
+        Bind::I64(v) => v.checked_add(1).map(Bind::I64),
+        Bind::I32(v) => v.checked_add(1).map(Bind::I32),
+        Bind::Null(LogicalType::BigInt) => Some(Bind::I64(1)),
+        Bind::Null(_) => Some(Bind::I32(1)),
+        _ => None,
+    }
+}
+
+/// The record a `RETURNING`-free update of `sets` leaves, worked out in memory: each bind set
+/// applied, and the lock column at `bump`. `None` when a set is an expression other than the
+/// lock bump, or a set value does not read back from the record as it was written (a column
+/// the record holds in another form): that update reads its row back instead.
+fn updated_in_memory<M: Model>(
+    record: &M,
+    sets: &[(&'static str, Node)],
+    bump: Option<(&'static str, Bind)>,
+) -> Option<M> {
+    let mut binds: Vec<(&'static str, Bind)> = Vec::with_capacity(sets.len());
+    for (name, node) in sets {
+        match node {
+            Node::Bind(bind) => binds.push((name, bind.clone())),
+            _ if bump.as_ref().is_some_and(|(column, _)| column == name) => {}
+            _ => return None,
+        }
+    }
+    binds.extend(bump);
+    let row = record.__with_binds(&binds);
+    binds
+        .iter()
+        .all(|(name, bind)| {
+            M::COLUMNS
+                .iter()
+                .position(|c| c.name == *name)
+                .and_then(|at| row.__bind_at(at))
+                .is_some_and(|held| same_value::<M>(name, &held, bind))
+        })
+        .then_some(row)
+}
+
 /// The value of the `#[lock_version]` column in a record, as a bind.
 fn lock_value<M: Model>(record: &M) -> Option<(&'static str, Bind)> {
     let column = M::LOCK_VERSION?;
@@ -3440,16 +3483,31 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .unwrap_or(usize::MAX)
         });
         // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
+        let mut bump = None;
         if let Some((column, held)) = lock_value(&record) {
             let current = lock_expected::<M>(column, held, expect_lock);
             sets.retain(|(name, _)| *name != column);
             sets.push((column, bumped::<M>(column, &current)));
+            bump = Some(bumped_value(&current).map(|bind| (column, bind)));
         }
+        // Rails' `_update_row` reads nothing back: the record keeps what it assigned and the
+        // affected-row count tells a stale row (D429's reasoning for every column). Only a set
+        // the record cannot work out (a counter's expression) reads the row back.
+        let applied = match bump {
+            Some(None) => None,
+            Some(Some(bump)) => updated_in_memory::<M>(&record, &sets, Some(bump)),
+            None => updated_in_memory::<M>(&record, &sets, None),
+        };
         let dialect = db.dialect();
         let unscoped = scope.is_none();
-        let fast = unscoped
+        let fast = (unscoped && applied.is_some())
             .then(|| static_update::<M>(&record, &sets))
             .flatten();
+        let returning = if applied.is_some() {
+            Vec::new()
+        } else {
+            column_names::<M>()
+        };
         // Labelled as rendered, so a text cached from it carries the label (see `labelled`).
         let render = |sets: Vec<(&'static str, Node)>| {
             let ast = UpdateAst {
@@ -3459,7 +3517,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     Some(scope) => record_filter_expecting(&record, expect_lock).and(scope),
                     None => record_filter_expecting(&record, expect_lock),
                 }),
-                returning: column_names::<M>(),
+                returning: returning.clone(),
             };
             crate::render::update(&ast, dialect)
                 .map(|s| s.labelled(M::NAME, crate::ast::StatementKind::Update))
@@ -3476,7 +3534,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     statement
                 }
                 Some((_, Prepared::Refused)) => render(sets)?,
-                None => match unscoped
+                None => match (unscoped && applied.is_some())
                     .then(|| partial_update::<M>(&record, &sets, dialect))
                     .flatten()
                 {
@@ -3497,10 +3555,18 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             },
             crate::ast::StatementKind::Update,
         );
-        let rows = db.__fetch(statement).await?;
-        let stored = match rows.first() {
-            None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
-            _ => decode_returned::<M>(&rows)?,
+        let stored = if let Some(applied) = applied {
+            match db.__execute(statement).await? {
+                0 if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
+                0 => return Err(Error::not_found(M::NAME)),
+                _ => applied,
+            }
+        } else {
+            let rows = db.__fetch(statement).await?;
+            match rows.first() {
+                None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
+                _ => decode_returned::<M>(&rows)?,
+            }
         };
         // A generated column is not refreshed by an update (Rails reads it again only on
         // `reload`): the record keeps the value it was loaded with.
@@ -4818,6 +4884,53 @@ mod tests {
             Node::Func(Func::Coalesce, vec![col(), Node::Bind(Bind::I32(0))])
                 .binary(BinOp::Add, Node::Bind(Bind::I32(1)))
         );
+    }
+
+    #[test]
+    fn bumped_value_is_what_bumped_leaves() {
+        assert_eq!(bumped_value(&Bind::I32(4)), Some(Bind::I32(5)));
+        assert_eq!(bumped_value(&Bind::I64(4)), Some(Bind::I64(5)));
+        assert_eq!(
+            bumped_value(&Bind::Null(LogicalType::BigInt)),
+            Some(Bind::I64(1))
+        );
+        assert_eq!(
+            bumped_value(&Bind::Null(LogicalType::Integer)),
+            Some(Bind::I32(1))
+        );
+        assert_eq!(bumped_value(&Bind::I32(i32::MAX)), None);
+        assert_eq!(bumped_value(&Bind::I64(i64::MAX)), None);
+        assert_eq!(bumped_value(&Bind::Text("1".into())), None);
+    }
+
+    #[test]
+    fn updated_in_memory_applies_binds_and_the_bump() {
+        let bump = Node::column(Ledger::TABLE, "lock_version")
+            .binary(BinOp::Add, Node::Bind(Bind::I32(1)));
+        let sets = vec![("visits", Node::Bind(Bind::I32(9))), ("lock_version", bump)];
+        let Some(row) =
+            updated_in_memory::<Ledger>(&ledger(1, 2), &sets, Some(("lock_version", Bind::I32(3))))
+        else {
+            panic!("bind sets and the lock bump are worked out in memory");
+        };
+        assert_eq!(
+            (row.visits, row.lock_version, row.note.as_str()),
+            (9, 3, "n")
+        );
+
+        let row = updated_in_memory::<Ledger>(&ledger(1, 2), &sets[..1], None);
+        assert_eq!(row.map(|r| (r.visits, r.lock_version)), Some((9, 2)));
+    }
+
+    #[test]
+    fn updated_in_memory_refuses_what_it_cannot_work_out() {
+        let counter =
+            Node::column(Ledger::TABLE, "visits").binary(BinOp::Add, Node::Bind(Bind::I32(1)));
+        // An expression that is not the lock bump needs the row read back.
+        assert!(updated_in_memory::<Ledger>(&ledger(1, 2), &[("visits", counter)], None).is_none());
+        // A value the record does not hold as written (a text into an integer) too.
+        let text = [("visits", Node::Bind(Bind::Text("x".into())))];
+        assert!(updated_in_memory::<Ledger>(&ledger(1, 2), &text, None).is_none());
     }
 
     #[test]
