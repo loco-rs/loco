@@ -316,6 +316,10 @@ impl<'a> Generator<'a> {
             .iter()
             .zip(&slots)
             .map(|(field, slot)| {
+                if field.spike_plain() {
+                    let ident = &field.ident;
+                    return quote! { #slot: #p::IsSet<#module::__names::#ident> };
+                }
                 let marker = format_ident!("__{}_is_set", field.ident.unraw());
                 quote! { #slot: #module::#marker }
             })

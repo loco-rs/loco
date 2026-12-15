@@ -197,7 +197,7 @@ impl<'a> Generator<'a> {
                 #[must_use]
                 pub fn set_some<C, V>(self, _column: C, value: ::core::option::Option<V>) -> Self
                 where
-                    C: #p::Column<Model = #model> + #module::__settable,
+                    C: #p::Column<Model = #model> + #p::Settable,
                     V: ::core::convert::Into<<C as #p::Column>::Type>,
                 {
                     match value {
@@ -221,9 +221,11 @@ impl<'a> Generator<'a> {
             })
             .map(|f| {
                 let ident = &f.ident;
+                if f.spike_plain() {
+                    return quote! {};
+                }
                 quote! {
-                    impl #module::__settable for #module::#ident {}
-                    impl #module::__willable for #module::#ident {}
+                    impl #p::Settable for #module::#ident {}
                     impl #p::Assignable for #module::#ident {}
                 }
             })
@@ -231,7 +233,7 @@ impl<'a> Generator<'a> {
                 let ident = &f.ident;
                 let forced = format!("~~{}", f.ident.unraw());
                 quote! {
-                    impl #module::__willable for #module::#ident {}
+                    impl #p::Willable for #module::#ident {}
                     impl #module::__virtual for #module::#ident {
                         const FORCED: &'static str = #forced;
                     }
@@ -507,7 +509,7 @@ impl<'a> Generator<'a> {
 
                     /// Mark the column changed whatever its value (`attribute_will_change!`).
                     #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model> + #module::__willable>(self, column: C) -> Self {
+                    pub fn will_change<C: #p::Column<Model = #model> + #p::Willable>(self, column: C) -> Self {
                         Self(self.0.will_change(column))
                     }
 
