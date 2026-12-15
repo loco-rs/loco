@@ -373,3 +373,244 @@ Interleaved rerun on a quiet machine (`c7-check.sh`: 3 rounds × 9 runs, taskset
 | raw tuned | 129.8 / 125.9 / 165.6 | 130 | 99 |
 
 Within a round the samples are bimodal (about 75–100 vs 115–170 µs) and the modes overlap across all three variants; the round medians move 1.5× between rounds. This is consistent with a WAL checkpoint landing inside some timed windows. Result: no ORM-side difference at c7. The M2 141 vs 90 was noise plus the pragma gap, and should not be read as loco being slower. This run's absolute level (about 115 µs) is above CORE's 57 µs, so this VM was in a noisier state than theirs; a clean absolute number needs a checkpoint-controlled harness (not done).
+
+## M3: full matrix on zen-cerf b59ec6886, raw sqlx SQLite tuned (BENCH_RAW_TUNED=1)
+
+Same script as M2 (`m2-run.sh`, now exporting `BENCH_RAW_TUNED=1`; it affects raw sqlx SQLite only). 3 passes, each value is the median of the 3 per-pass medians (each of 5 runs), us/op; c5 per 1000-row batch, c7 per 100-row batch. Rails is without YJIT (recorded gap). Data: `m3-data/` (90 JSON, `table.md`). Loco bench built from `b59ec6886` (includes APPS A22 c5 fixes). Column order b1..b5 and c1..c11.
+
+Caveats: the VM had restarted before this run (fresh boot, Postgres started by hand), and PG absolutes are lower than M2 (loco PG c1 1022 vs 1501, c5 6675 vs 10937). Compare stacks within one table, not across M2 and M3. PG per-pass spread is up to about 25%, so ratios under 1.2x are noise. c7 (SQLite and PG) is a noise-dominated tie (see the c7 check above). Unpinned SQLite raw c-ops collapse (e.g. c1 10.1 ms): this was also seen in M2. The raw bench uses a 32-connection pool on 4 vCPUs; I suspect contention there but did not isolate the cause.
+
+```
+### sqlite pinned b1-b5 (us/op)
+loco [6.5, 57.6, 30.4, 18.7, 745.8]
+raw [17.6, 156.6, 51.3, 22.5, 1835.1]
+SeaORM [25.7, 230.7, 207.5, 82.5, 3875.3]
+### sqlite pinned c1-c11 (us/op)
+loco [494.3, 255.5, 125.8, 89.9, 1616.4, 9.9, 108.9, 23.3, 2.0, 17.6, 3.8]
+Rails [9896.3, 5620.8, 2356.9, 442.4, 32139.7, 89.0, 387.0, 84.9, 82.9, 125.0, 43.6]
+raw [1342.2, 432.5, 294.3, 148.6, 1609.4, 16.9, 110.8, 34.0, 13.6, 56.5, 14.8]
+SeaORM [2157.7, 596.0, 321.8, 171.9, 2454.8, 19.0, 219.4, 41.0, 21.1, 70.0, 22.7]
+
+### sqlite unpinned b1-b5 (us/op)
+loco [38.3, 53.1, 78.7, 59.2, 718.9]
+raw [98.7, 1344.0, 160.5, 105.0, 17126.7]
+SeaORM [113.2, 618.5, 303.9, 161.7, 5683.7]
+### sqlite unpinned c1-c11 (us/op)
+loco [469.6, 250.1, 125.2, 103.8, 1851.5, 39.6, 157.8, 23.5, 2.1, 17.6, 3.8]
+Rails [9780.8, 5722.0, 2234.9, 442.2, 31493.5, 84.2, 358.0, 84.6, 80.3, 118.7, 44.2]
+raw [10147.7, 2232.9, 1910.1, 513.8, 1764.5, 92.0, 228.1, 120.2, 89.9, 384.5, 88.3]
+SeaORM [3349.7, 1503.9, 1079.5, 376.6, 2675.5, 98.7, 278.7, 120.7, 96.5, 224.6, 102.0]
+
+### pg pinned b1-b5 (us/op)
+loco [56.2, 147.1, 130.2, 121.0, 1272.6]
+raw [78.3, 222.2, 184.2, 159.7, 1383.1]
+raw (ping on) [130.3, 252.7, 262.3, 212.0, 1483.6]
+SeaORM [151.2, 306.5, 281.7, 261.1, 2085.7]
+### pg pinned c1-c11 (us/op)
+loco [1021.8, 630.9, 434.5, 223.8, 6675.2, 136.3, 1262.1, 498.3, 53.4, 104.8, 59.5]
+Rails [11136.4, 6568.5, 2772.4, 833.5, 47741.7, 281.5, 1815.3, 954.5, 194.6, 229.8, 133.1]
+raw [1048.0, 709.4, 569.9, 308.3, 6716.3, 185.9, 1395.8, 435.8, 75.7, 128.4, 79.4]
+SeaORM [1919.7, 1095.1, 888.4, 382.7, 7962.3, 273.7, 3433.6, 859.9, 174.5, 228.5, 154.1]
+
+### pg unpinned b1-b5 (us/op)
+loco [69.7, 159.5, 141.5, 135.2, 1400.0]
+raw [86.3, 213.2, 207.5, 177.9, 1384.8]
+raw (ping on) [159.3, 291.1, 276.0, 253.9, 1440.6]
+SeaORM [165.9, 291.0, 297.8, 276.0, 2169.4]
+### pg unpinned c1-c11 (us/op)
+loco [1105.5, 626.9, 475.8, 256.4, 6374.6, 138.3, 1263.7, 497.6, 66.0, 119.2, 75.1]
+Rails [11302.3, 7030.6, 3051.6, 861.9, 44940.6, 296.2, 1891.6, 1030.6, 185.1, 234.5, 130.9]
+raw [1096.4, 718.9, 621.3, 305.8, 6762.5, 179.4, 1443.9, 422.2, 86.1, 142.8, 94.2]
+SeaORM [1922.1, 974.1, 948.2, 461.3, 11556.2, 335.5, 1696.2, 1018.7, 175.6, 240.4, 169.3]
+```
+
+## M4: unpinned raw SQLite collapse, and PG c8
+
+Data: `m4-data/`, scripts `m4-run.sh`, `m4-runb.sh`. New env knob `BENCH_POOL_SIZE` (default 32).
+
+### Pool sizes
+loco 32, raw sqlx 32, SeaORM 32. They were already matched.
+
+### Does the collapse go away with pool size? No.
+SQLite unpinned c1, us/op, two rounds per size, raw tuned:
+
+| pool | loco | raw sqlx | SeaORM |
+|---|---|---|---|
+| 1 | 488/464 | 10462/9854 | 3717/3479 |
+| 2 | 483/450 | 9767/10366 | 3347/3421 |
+| 4 | 457/456 | 10429/10321 | 3742/3333 |
+| 8 | 443/465 | 8731/10127 | 3167/3406 |
+| 32 | 465/456 | 10518/10012 | 3172/3196 |
+
+### What it does depend on: core count
+c1, 3 runs, us/op:
+
+| cpus | loco | raw sqlx |
+|---|---|---|
+| `taskset -c 0` | 505/493/498 | 1424/1412/1365 |
+| `taskset -c 0,1` | 493/460/509 | 9142/9662/9864 |
+| `taskset -c 0-3` | 513/495/509 | 10918/9287/10280 |
+
+Context switches for one c1 run (getrusage): loco 3566 voluntary, utime 0.12 s, stime 0.06 s;
+raw 123503 voluntary, utime 1.38 s, stime 1.21 s. Threads: loco 6, raw 8.
+
+Explanation (consistent with all the evidence, not isolated by a code change):
+sqlx-sqlite runs each connection on its own worker thread and hands every statement across
+threads. With one core the handoff is cheap; with two or more, each statement pays a futex
+wakeup and cross-core latency. loco's FFI driver runs statements on the calling thread.
+The pinned column is the fair like-for-like number; the unpinned raw column measures sqlx's
+threading model, not a mistuned baseline.
+
+### PG c8 (count), 5 passes, DB recreated per run, us/op
+Isolated (only c8 run):
+- pinned: loco 112,112,106,111,115 (median 112); raw 213,178,176,216,174 (178)
+- unpinned: loco 127,125,122,123,116 (123); raw 223,219,193,231,229 (223)
+
+Full c1-c11 sequence as in M3 (noisy, 193-899):
+- pinned: loco 193,289,506,538,283 (289); raw 596,795,754,745,697 (745)
+- unpinned: loco 830,770,613,507,899 (770); raw 894,834,815,838,808 (834)
+
+M3's 498 vs 436 sits inside this noise.
+
+Correction (checked afterwards): the M2/M3 raw PG c-ops were already run with `BENCH_POOL_CHECK=off`
+(`m2-run.sh`, the `sq_pg` line), and the b-ops carry both `sqon` and `sqoff`. The ping-on raw c8 numbers
+above (178/223 isolated) came from `m4-runb.sh`, which did not set the variable, so they are NOT the M3
+setting. The ping-off isolated pinned raw c8 is 151 (149-160) vs loco 112. Existing M3 rows are therefore
+already the fair pooled baseline; the held-connection floor exists for b1/b3/b4 only (`BENCH_RAW_CONN=1`).
+
+## M5: PG held-connection floor (c1-c11 and b1-b5)
+
+New: `BENCH_RAW_CONN=1` on `bench_extra` (PG) runs c1-c11 on one connection checked out once (no pool acquire per
+statement); `bench_pg`'s held row now also has b2 and b5. Data `m5-data/`, script `m5-run.sh`. Zen-cerf loco binary
+as in M3, 3 passes, median of per-pass medians, us/op, PG, pinned (`taskset -c 0`), fresh DB per run, raw pooled
+with `BENCH_POOL_CHECK=off`.
+
+| c-op | loco | raw pooled (ping off) | raw held (floor) |
+|---|---|---|---|
+| c1 nested includes | 1092 | 1085 | 874 |
+| c2 has-many-through | 632 | 819 | 566 |
+| c3 polymorphic | 450 | 577 | 408 |
+| c4 scope join | 225 | 347 | 224 |
+| c5 insert_all 1k | 9586 | 9881 | 9082 |
+| c6 update_all | 131 | 189 | 129 |
+| c7 delete_all 100 | 1303 | 1478 | 1297 |
+| c8 count | 672 | 715 | 837 |
+| c9 exists | 54.1 | 77.5 | 54.0 |
+| c10 pluck 100 | 119 | 134 | 102 |
+| c11 find by indexed | 62 | 81 | 57 |
+
+Raw held b-ops (median of 3), pinned / unpinned: b1 53.5 / 65.2, b2 178 / 174, b3 129 / 150, b4 118 / 133, b5 1340 / 1204.
+
+Reading: loco matches the held floor within noise on most c-ops (c4, c6, c7, c9); where the floor is clearly lower
+(c1, c10) loco sits between floor and pooled raw. The c8 row (full sequence) is the noisy one seen in M4
+(table bloat from c5/c7 dead tuples), so the held c8 above the others is sequence noise, not a real ordering.
+Held rows are a diagnostic floor, not what an app written with a pool would do.
+
+## M6: where does loco's PG c1 gap to the held-connection floor go?
+
+Question: c1 is loco 1092 µs vs held raw 874 µs (M5). All numbers measured on
+the 4-vCPU VM, pinned (`taskset -c 0`), fresh DB per run.
+
+| check | loco | raw held | note |
+|---|---|---|---|
+| statements per iteration (PG log) | 3 | 3 | users `LIMIT $1`, posts `IN (..20)`, comments `IN (..)`; server time 0.005–0.05 ms each |
+| sendto / recvfrom / epoll_wait / futex (strace -c, one run) | 1753 / 5371 / 2729 / 4012 | 1771 / 4941 / 2646 / 3529 | same round trips, same worker-thread handoff |
+| client instructions per iteration (callgrind, run 3 minus run 1) | 3.97 M | 4.72 M | loco executes 16% fewer |
+| `brk` calls (strace) | 649 | 14 | loco grows and trims the heap constantly |
+| minor page faults, c1 run | 4.4k–13.9k | ~414 | |
+| interleaved c1 median, 8 pairs (µs) | 1200 | 892 (pooled ping-off raw: 1216) | gap reproduces in isolation |
+
+Where the time goes: strace -ttt on the client, time from the last response
+bytes received to the next statement being sent (client-side work between round
+trips):
+
+| | loco | raw held |
+|---|---|---|
+| gaps (recv → next send) | 988 | 1026 |
+| mean gap | 94.8 µs | 49.6 µs |
+| total | 93.7 ms | 50.9 ms |
+| gaps > 100 µs | 393 | 102 |
+
+The ~43 ms difference over 200 iterations is about 215 µs per iteration, which
+is the whole 220 µs gap. The server and the wire are identical; the extra time
+is client-side between statements, and it lines up with the allocator
+(`brk` shrink/grow cycles → page faults zeroing fresh pages), not with
+instruction count (loco runs fewer instructions). Experiment:
+`MALLOC_TRIM_THRESHOLD_=1073741824 MALLOC_TOP_PAD_=67108864` drops loco's minor
+faults to ~460 and improves c1 by about 5–10% (e.g. 1002/1016/961/905/898 vs
+1123/999/1085/1035/977), so the allocator churn is a part of it, not all of it.
+Under strace the timings are inflated; treat the split as relative, not
+absolute. The remainder is not isolated (candidates: cache-cold decode of the
+large `IN` result buffers, larger transient allocations per row in
+`driver::postgres::binary_cell`, which is loco's top self-cost at 507k
+instructions per iteration, ~13% of its count).
+
+Raw data: `m6-data/`.
+
+### M6b: does holding one connection close the c1 gap? (coordinator's pool-acquire hypothesis)
+
+Scratch bench (zen worktree, not in the pushed tree) with c1 run three ways on
+the same loco build: `db` (pool), `db.acquire()` held Connection, `db.begin()`
+open Transaction. PG, pinned, fresh DB per run, 5 samples each, µs/op.
+
+| variant | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| loco c1, pool | 1295 1282 1257 1400 1524 | 1263 1293 1262 1243 1492 | 1482 1379 1354 1274 1358 |
+| loco c1, held Connection | 1352 1199 1422 1500 1414 | 1540 1507 1580 1564 1434 | 1453 1385 1266 1398 1384 |
+| loco c1, open Transaction | 1571 1567 1350 1249 1186 | 1260 1379 1639 1601 1087 | 1127 1060 1100 991 1051 |
+| raw sqlx, held (same runs) | 1214 1058 977 1150 1243 | 888 811 813 825 859 | 1017 1152 1115 1345 1480 |
+
+Result: holding a Connection does not help (medians about 1300-1400 vs 1280-1350
+for the pool); a Transaction is within noise. Pool acquire/release is not the
+c1 gap. Pool acquires per op were not counted directly (no counter exposed
+without editing driver/mod.rs); the held-connection run removes them
+entirely, which is the stronger test.
+
+### M6c: decode-buffer / allocation prototype (coordinator request) — dead end, no patch
+
+Before writing a prototype, I counted allocations (callgrind, run 3 minus run 1,
+per c1 iteration):
+
+| | loco | raw held |
+|---|---|---|
+| `__rust_alloc` calls | 2236 | 2129 |
+
+loco makes 5% more allocations than raw, not 2×. Callers of `__rust_alloc` in
+loco, whole 3-run profile (1.37M calls): `driver::postgres::get_string` 626k (one
+`to_owned` per text cell: the model's own `String`, inherent), sqlx
+`DataRow::decode_body` 493k (inside sqlx, not loco code), `Include<comments>::load_with`
+122k, `warn_unknown_oids` 18k, everything else < 17k each. `binary_cell` itself
+does not allocate (it is a borrow of the row's bytes; its 507k instructions per
+iteration are lookups). So there is no loco-side decode buffer to reuse or Vec to
+pre-size that would remove a meaningful share of allocations; a patch would at
+best shave a few percent of 2236 and could not explain a 220 µs gap.
+
+What differs is the heap behaviour, not the allocation count: loco's frees reach
+the top of the main arena and glibc trims it (649 `brk` vs 14), page-faulting the
+memory back in on the next statement. That is allocator policy
+(`M_TRIM_THRESHOLD` / `M_TOP_PAD`), which `loco-orm` cannot set under
+`#![forbid(unsafe_code)]`; a process-level `MALLOC_TRIM_THRESHOLD_`/`MALLOC_TOP_PAD_`
+or a different global allocator is the lever (measured 5–10% on c1 in M6). Result:
+no `m6-decode.patch`; recorded as a dead end for library code. A fair, documented
+bench option would be to report loco with and without the malloc env, flagged as
+a deployment setting.
+
+## M7: SQLite c5 / c7, where loco is at 1.0x of raw tuned (callgrind first, no code changed)
+
+Ratios from M3 (pinned SQLite, loco / raw tuned): c5 1616/1609 = 1.00, c7 109/111 = 0.98, b4 18.7/22.5 = 0.83; every other op is at or below 0.7.
+Callgrind, pinned, R=3 minus R=1, per run (c5 run = 10 batches of 1000 rows). Script `m7-data/cg.sh`.
+
+| | loco | raw tuned |
+|---|---|---|
+| c5 Ir per run | 253.6 M | 228.9 M (+10.8% for loco) |
+| c7 Ir per run | 245.6 M | 231.4 M (+6.1%) |
+
+c7's profile is dominated by its untimed insert setup (100 rows re-inserted every iteration), so it is c5's insert path again, not the delete.
+
+c5, where the extra ~25 M goes (self cost per run, Ir):
+- `write::stored_row_into` 7.5 M, 30,000 calls (one per row), 31k allocations (CORE-owned write.rs; already one Vec per row).
+- `driver::sqlite::format_naive` 4.6 M + `String::from_utf8_lossy` (Utf8Chunks) 4.1 M + 62,101 allocations: two timestamps per row formatted into a stack array, then copied through `from_utf8_lossy(..).into_owned()`. This is in `driver/sqlite.rs` (mine). Raw pays 5.8 M in chrono `Encode` + 4.3 M in `core::fmt::write` for the same job.
+- `_int_malloc` 16.5 M vs 11.1 M (+5.4 M), `malloc_consolidate` 4.9 M vs 3.8 M: from the above plus sqlx's `String::encode` (94,303 allocations, shared by raw).
+- SQLite itself (`sqlite3VdbeExec`, `BtreeIndexMoveto`, ...) is identical in both and is about 70% of the instructions: the remaining headroom is small.
+
+Candidate in my file: build the 26-byte timestamp without `from_utf8_lossy` (ASCII, so a `String::with_capacity(26)` plus pushes, or `from_utf8` on the array): saves about 4 M Ir per run, about 1.6% of c5 (about 25 µs of 1616). It would not change the 1.0x tie outside noise. The bigger piece (`stored_row_into`, ~3%) is CORE's file.

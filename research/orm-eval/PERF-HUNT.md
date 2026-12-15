@@ -347,3 +347,44 @@ PG c7 is bimodal on every stack and is not ORM cost.
 - Shard 1/50: 19/24 caught (79%), 25 unviable. Over shards 0–1: 56/61 (92%).
 - The 5 misses are all in write.rs: scope_condition :204, lock_expected :165, saved_of_insert :315/:317, and stamp_of
   :128 (NaiveDateTime arm). Routed to CORE.
+
+## V1 — merged head 8899fe4c7 verified (15 Dec)
+
+- loco-orm + ffi: 2,801 passed / 1 failed; conformance 8,865 / 0.
+- The one failure, `be_fault_telemetry::pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing`, hit a server `StatementTimeout` in its setup (line 76) while the container was under load after a restart. The file passed 3/3 when rerun alone. Logged as a load-sensitive test, not a regression.
+
+## M3 — full matrix on b59ec6886, raw SQLite tuned (BENCH, 15 Dec)
+
+Tables: perf-hunt/BENCH.md; data: perf-hunt/m3-data/. 3 passes × 5 runs, µs/op. Rails without YJIT.
+
+- SQLite pinned, b1–b5 loco/raw tuned/SeaORM: 6.5/17.6/25.7 · 57.6/157/231 · 30.4/51.3/208 · 18.7/22.5/82.5 · 746/1835/3875.
+- PG pinned, b1–b5 loco/raw ping off/SeaORM: 56/78/151 · 147/222/307 · 130/184/282 · 121/160/261 · 1273/1383/2086.
+- SQLite pinned c-ops vs Rails: c1 494 vs 9896 (20x), c2 256 vs 5621 (22x), c5 1616 vs 32140 (20x), c9 2.0 vs 83 (41x), c11 3.8 vs 43.6 (11x).
+- Ties with raw (within noise): SQLite c5 (1616 vs 1609) and c7; PG c1, c5, c7. PG c8 count: loco 498 vs raw 436 (1.14x, under the 1.2x noise bar; watch).
+- Caveat: the VM restarted before the run, so PG absolutes are lower than M2. Compare within M3 only. Raw SQLite unpinned c-ops collapse (32-connection pool on 4 vCPUs suspected, not isolated).
+
+## M4 — unpinned raw SQLite collapse and PG c8 (BENCH, 15 Dec)
+
+- Pool sizes were already matched at 32 for all three stacks. The raw collapse does not change with pool size (1–32). It scales with core count: raw c1 is about 1.4 ms on one core and 9–11 ms on 2–4 cores, while loco stays about 0.5 ms. Raw does 123k voluntary context switches per c1 run vs loco's 3.6k. This points to sqlx-sqlite's per-connection worker thread, which costs a futex wakeup per statement, while loco's FFI reads run on the caller's thread. Not isolated by patching sqlx. Page wording: pinned = like-for-like; unpinned raw reflects sqlx's threading model.
+- PG c8 isolated, pinned: loco 112 µs vs raw 151 µs (ping off). M3's 498 vs 436 was a sequence effect inside the full c1–c11 run.
+- Correction (BENCH): M2/M3 raw PG c-ops already ran with the ping off; the ping-on figure (178) came from BENCH's own M4 script. No rerun needed. A held-connection floor exists only for b1/b3/b4; one for c-ops is being added.
+
+## M5 — PG held-connection floor for all ops (BENCH, 15 Dec)
+
+PG pinned, µs/op, loco / raw pooled ping-off / raw held (floor): c1 1092/1085/874, c2 632/819/566, c3 450/577/408, c4 225/347/224, c5 9586/9881/9082, c6 131/189/129, c7 1303/1478/1297, c9 54.1/77.5/54.0, c10 119/134/102, c11 62/81/57. c8 in the full sequence is noise; use M4's isolated 112 vs 151.
+Raw held b-ops pinned: b1 53.5, b2 178, b3 129, b4 118, b5 1340.
+Loco sits at the held floor on c4/c6/c7/c9 and between the floor and pooled raw on the rest. c1 is the largest gap to the floor (1.25x).
+
+## Q3 — mutants shard 1/50 rerun on 9edf2187c (15 Dec)
+
+21/24 caught (87.5%), 25 unviable. CORE's tests killed the earlier 5. Three survivors remain, all in write.rs and routed to CORE: kept_decimals → vec![] (:259:5), `!=` → `==` in kept_decimals (:259:16), and the deleted bigint arm in bumped (:138:9). Shards 0–1 combined: 58/61 (95%).
+
+## M6 — PG c1 gap to the held floor (BENCH, 15 Dec)
+
+loco 1092 vs held raw 874. Same 3 statements per op, same round trips, and loco uses 16% fewer client instructions (3.97M vs 4.72M). The gap is client idle time between statements (mean 95 µs vs 50 µs), together with allocator churn (649 brk calls vs 14). Malloc tuning recovers only 5–10%. Interleaved medians: loco 1200 ≈ pooled raw 1216 vs held 892, which points to pool acquire/release per statement. Next: test loco c1 on one held connection and count acquires per op.
+- M6b: pool acquire is ruled out. Loco c1 on one held connection, or inside a transaction, is no faster. Next: a prototype to cut decode-path allocation.
+- M6c (dead end): loco makes only 5% more allocations per c1 than held raw (2,236 vs 2,129), and most are inherent: one String per text cell, plus sqlx's own decode. The difference is glibc trimming the main arena after loco's frees (649 brk calls) and faulting the pages back on the next statement. That is a process-level allocator setting, out of reach under forbid(unsafe_code). The results page shows loco c1 as measured (equal to pooled raw, 1.25x the held floor) with no tuned-allocator row, because loco is not given settings raw doesn't get. PG c1 hunt closed.
+
+## M7 — SQLite c5/c7 profile (BENCH, 15 Dec)
+
+Only three ops are above 0.8x of raw tuned on SQLite pinned: c5 at 1.00, c7 at 0.98 and b4 at 0.83. The c5 instruction count is loco 253.6M vs raw 228.9M (+10.8%). About 70% is the SQLite engine itself, the same for both stacks. Loco's extra cost is stored_row_into (7.5M) and timestamp formatting (format_naive plus from_utf8_lossy, 8.7M, against raw's 10.1M for chrono). c7's time is mostly the c5 insert path in its setup. Verdict: c5 and c7 are SQLite-bound ties. A small format_naive trim (~1.6%) is allowed if it adds no code. Next: b4.
