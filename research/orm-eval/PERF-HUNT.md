@@ -448,3 +448,6 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 ## M14 — de-genericisation, first steps (15 Dec)
 - APPS load.rs stage 1 (dd6889bb8): C2 lib IR 1.694M→1.663M lines (−1.8%). Ir on SQLite: c1 −0.12%, c2 −1.30%, c3 −0.02%, b5 −0.67%. Wall within noise.
 - CORE step 1, erased executor in record delete (1dc290eda): delete_body 37.7k×9 → 12.5k×3 lines; c2 total −3.4% including APPS stage 1. SQLite b3/b4 Ir −0.6/−0.2%. PG b3/b4/b5 over 10 passes: −0.8/−0.9/+1.3%, inside the IQR.
+- APPS load.rs stage 2 (0305a8615): IR −16.3k (stages 1+2 −47.0k, −2.8% on the C2 lib). c1–c3/b5 Ir within +0.54% of 51aa539e7. Conformance 8865/0, plain and reversed.
+- CORE step 2, insert (rework 56e2af037): the hot insert stays typed and the callbacks are erased. SQLite Ir b1 −0.82%, b3 +0.70%, b4 −0.27%; c6 wall −1.9%. The first cut (all erased) was b3 +2.6% Ir and c6 +8% wall, rejected.
+- New op c12 (eager_load has_many under limit, 20 posts / 60 comments): stage 2 is flat (Ir −0.18%). Across stacks on SQLite, pinned: loco 97 µs, raw sqlx 151, SeaORM 201. The PG cross-stack comparison is too noisy on this machine.
