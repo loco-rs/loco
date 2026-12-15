@@ -847,6 +847,22 @@ pub(crate) fn soft_term<M: Model>() -> Option<Node> {
     M::SOFT_DELETE.map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
 }
 
+/// An inner join of `table` on `on`, no alias, no derived source: the base of every [`JoinAst`]
+/// (`JoinAst { left: true, ..plain_join(table, on) }`).
+pub(crate) fn plain_join(table: &'static str, on: Node) -> JoinAst {
+    JoinAst {
+        left: false,
+        full: false,
+        right: false,
+        table,
+        alias: None,
+        source: None,
+        lateral: false,
+        assoc: None,
+        on,
+    }
+}
+
 /// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
 /// explicit-condition join: the condition is the caller's, the filter is the model's).
 pub(crate) fn with_soft_term<N: Model>(on: Node, name: &'static str) -> Node {
@@ -1524,15 +1540,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
-            lateral: false,
             source: Some(Box::new(select.ast)),
-            left: false,
-            full: false,
-            right: false,
-            assoc: None,
-            table: N::TABLE,
             alias: Some(N::TABLE),
-            on: condition.node(),
+            ..plain_join(N::TABLE, condition.node())
         });
         self.rescope()
     }
@@ -1550,15 +1560,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<Opt<N>>, I>,
     {
         self.ast.joins.push(JoinAst {
-            lateral: false,
             source: Some(Box::new(select.ast)),
             left: true,
-            full: false,
-            right: false,
-            assoc: None,
-            table: N::TABLE,
             alias: Some(N::TABLE),
-            on: condition.node(),
+            ..plain_join(N::TABLE, condition.node())
         });
         self.rescope()
     }
@@ -1580,13 +1585,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             lateral: true,
             source: Some(Box::new(select.ast)),
-            left: false,
-            full: false,
-            right: false,
-            assoc: None,
-            table: N::TABLE,
             alias: Some(N::TABLE),
-            on: condition.node(),
+            ..plain_join(N::TABLE, condition.node())
         });
         self.rescope()
     }
@@ -1607,12 +1607,8 @@ impl<M: Model, S, L> Query<M, S, L> {
             lateral: true,
             source: Some(Box::new(select.ast)),
             left: true,
-            full: false,
-            right: false,
-            assoc: None,
-            table: N::TABLE,
             alias: Some(N::TABLE),
-            on: condition.node(),
+            ..plain_join(N::TABLE, condition.node())
         });
         self.rescope()
     }
@@ -1651,17 +1647,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
-        self.ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
-            left: false,
-            full: false,
-            right: false,
-            assoc: None,
-            table: N::TABLE,
-            alias: None,
-            on: with_soft_term::<N>(condition.node(), N::TABLE),
-        });
+        self.ast.joins.push(plain_join(
+            N::TABLE,
+            with_soft_term::<N>(condition.node(), N::TABLE),
+        ));
         self.rescope()
     }
 
@@ -1673,15 +1662,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
             left: true,
-            full: false,
-            right: false,
-            assoc: None,
-            table: N::TABLE,
-            alias: None,
-            on: with_soft_term::<N>(condition.node(), N::TABLE),
+            ..plain_join(N::TABLE, with_soft_term::<N>(condition.node(), N::TABLE))
         });
         self.rescope()
     }
