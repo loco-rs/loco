@@ -635,7 +635,8 @@ fn format_naive(v: &NaiveDateTime) -> String {
     out[13] = b':';
     out[16] = b':';
     out[19] = b'.';
-    String::from_utf8_lossy(&out).into_owned()
+    // Every byte is ASCII, so each is one char: no UTF-8 validation pass.
+    out.iter().map(|&b| char::from(b)).collect()
 }
 
 /// The text of a cell, borrowed from the row (no allocation).
