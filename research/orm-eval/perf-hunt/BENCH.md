@@ -505,3 +505,44 @@ Reading: loco matches the held floor within noise on most c-ops (c4, c6, c7, c9)
 (c1, c10) loco sits between floor and pooled raw. The c8 row (full sequence) is the noisy one seen in M4
 (table bloat from c5/c7 dead tuples), so the held c8 above the others is sequence noise, not a real ordering.
 Held rows are a diagnostic floor, not what an app written with a pool would do.
+
+## M6: where does loco's PG c1 gap to the held-connection floor go?
+
+Question: c1 is loco 1092 µs vs held raw 874 µs (M5). All numbers measured on
+the 4-vCPU VM, pinned (`taskset -c 0`), fresh DB per run.
+
+| check | loco | raw held | note |
+|---|---|---|---|
+| statements per iteration (PG log) | 3 | 3 | users `LIMIT $1`, posts `IN (..20)`, comments `IN (..)`; server time 0.005–0.05 ms each |
+| sendto / recvfrom / epoll_wait / futex (strace -c, one run) | 1753 / 5371 / 2729 / 4012 | 1771 / 4941 / 2646 / 3529 | same round trips, same worker-thread handoff |
+| client instructions per iteration (callgrind, run 3 minus run 1) | 3.97 M | 4.72 M | loco executes 16% fewer |
+| `brk` calls (strace) | 649 | 14 | loco grows and trims the heap constantly |
+| minor page faults, c1 run | 4.4k–13.9k | ~414 | |
+| interleaved c1 median, 8 pairs (µs) | 1200 | 892 (pooled ping-off raw: 1216) | gap reproduces in isolation |
+
+Where the time goes: strace -ttt on the client, time from the last response
+bytes received to the next statement being sent (client-side work between round
+trips):
+
+| | loco | raw held |
+|---|---|---|
+| gaps (recv → next send) | 988 | 1026 |
+| mean gap | 94.8 µs | 49.6 µs |
+| total | 93.7 ms | 50.9 ms |
+| gaps > 100 µs | 393 | 102 |
+
+The ~43 ms difference over 200 iterations is about 215 µs per iteration, which
+is the whole 220 µs gap. The server and the wire are identical; the extra time
+is client-side between statements, and it lines up with the allocator
+(`brk` shrink/grow cycles → page faults zeroing fresh pages), not with
+instruction count (loco runs fewer instructions). Experiment:
+`MALLOC_TRIM_THRESHOLD_=1073741824 MALLOC_TOP_PAD_=67108864` drops loco's minor
+faults to ~460 and improves c1 by about 5–10% (e.g. 1002/1016/961/905/898 vs
+1123/999/1085/1035/977), so the allocator churn is a part of it, not all of it.
+Under strace the timings are inflated; treat the split as relative, not
+absolute. The remainder is not isolated (candidates: cache-cold decode of the
+large `IN` result buffers, larger transient allocations per row in
+`driver::postgres::binary_cell`, which is loco's top self-cost at 507k
+instructions per iteration, ~13% of its count).
+
+Raw data: `m6-data/`.
