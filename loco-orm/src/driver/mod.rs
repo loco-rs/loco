@@ -1517,7 +1517,10 @@ impl Row {
             #[cfg(feature = "sqlite")]
             RowInner::Sqlite(row) => row.is_null(index).map_err(|e| e.to_string()),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => row.try_get_raw(index).map(|v| v.is_null()).map_err(|e| e.to_string()),
+            RowInner::Postgres(row) => row
+                .try_get_raw(index)
+                .map(|v| v.is_null())
+                .map_err(|e| e.to_string()),
         };
         null.map_err(|e| Error::decode(index, e))
     }

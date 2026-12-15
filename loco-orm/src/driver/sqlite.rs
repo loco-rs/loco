@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use chrono::Timelike as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
+use sqlx::Row as _;
 use std::borrow::Cow;
 use std::sync::Arc;
-use sqlx::Row as _;
 
 use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
@@ -377,7 +377,10 @@ fn note_session_state(sql: &str) {
         return;
     }
     let lower = sql.to_ascii_lowercase();
-    if ["temp", "attach", "detach"].iter().any(|k| lower.contains(k)) {
+    if ["temp", "attach", "detach"]
+        .iter()
+        .any(|k| lower.contains(k))
+    {
         SESSION_STATE.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
@@ -706,11 +709,7 @@ fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
         .map_err(|()| fail(index, format!("`{value}` is not a timestamp")))
 }
 
-pub(super) fn get_timestamp(
-    row: &SRow,
-    index: usize,
-    local: bool,
-) -> Result<Option<Timestamp>> {
+pub(super) fn get_timestamp(row: &SRow, index: usize, local: bool) -> Result<Option<Timestamp>> {
     match text_ref(row, index)? {
         None => Ok(None),
         Some(value) => {
@@ -861,7 +860,9 @@ pub(super) fn get_decimal(row: &SRow, index: usize) -> Result<Option<Decimal>> {
     // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
     // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
     {
-        let real = row.kind_at(index)?.is_some_and(|k| k.eq_ignore_ascii_case("REAL"));
+        let real = row
+            .kind_at(index)?
+            .is_some_and(|k| k.eq_ignore_ascii_case("REAL"));
         if real && let Some(f) = get_f64(row, index)? {
             // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
             // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
@@ -1037,7 +1038,10 @@ impl DirectRow {
     fn cell(&self, index: usize) -> Result<&Cell> {
         let width = self.rows.width();
         if index >= width {
-            return Err(fail(index, format!("column index {index} out of bounds (len {width})")));
+            return Err(fail(
+                index,
+                format!("column index {index} out of bounds (len {width})"),
+            ));
         }
         Ok(&self.rows.cells[self.at * width + index])
     }
@@ -1045,7 +1049,11 @@ impl DirectRow {
 
 /// SQLite's integer prefix of a text (`sqlite3Atoi64`): blanks, a sign, digits; 0 when none.
 fn atoi_prefix(text: &[u8]) -> i64 {
-    let mut it = text.iter().copied().skip_while(u8::is_ascii_whitespace).peekable();
+    let mut it = text
+        .iter()
+        .copied()
+        .skip_while(u8::is_ascii_whitespace)
+        .peekable();
     let negative = match it.peek() {
         Some(b'-') => {
             it.next();
@@ -1093,7 +1101,10 @@ fn atof_prefix(text: &[u8]) -> f64 {
             end = e + ed;
         }
     }
-    std::str::from_utf8(&t[..end]).ok().and_then(|s| s.parse().ok()).unwrap_or(0.0)
+    std::str::from_utf8(&t[..end])
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.0)
 }
 
 impl SRow {
@@ -1127,14 +1138,24 @@ impl SRow {
     pub(crate) fn column_type_names(&self) -> Vec<String> {
         use sqlx::{Column as _, Row as _, TypeInfo as _};
         match self {
-            Self::Sqlx(row) => row.columns().iter().map(|c| c.type_info().name().to_owned()).collect(),
+            Self::Sqlx(row) => row
+                .columns()
+                .iter()
+                .map(|c| c.type_info().name().to_owned())
+                .collect(),
             // sqlx names a column by its declared type, upper-cased (`INTEGER`, `DATETIME`);
             // an expression has none and sqlx says `NULL`.
             Self::Direct(row) => row
                 .rows
                 .decl
                 .iter()
-                .map(|d| if d.is_empty() { "NULL".to_owned() } else { d.to_ascii_uppercase() })
+                .map(|d| {
+                    if d.is_empty() {
+                        "NULL".to_owned()
+                    } else {
+                        d.to_ascii_uppercase()
+                    }
+                })
                 .collect(),
         }
     }
@@ -1148,7 +1169,9 @@ impl SRow {
                 if raw.is_null() {
                     return Ok(None);
                 }
-                Ok(Some(Cow::Owned(raw.type_info().name().to_ascii_uppercase())))
+                Ok(Some(Cow::Owned(
+                    raw.type_info().name().to_ascii_uppercase(),
+                )))
             }
             Self::Direct(row) => Ok(match row.cell(index)? {
                 Cell::Null => None,
@@ -1374,9 +1397,9 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<DirectParam<'a>>> {
             Bind::F64(v) => DirectParam::Real(*v),
             Bind::Text(v) => DirectParam::Text(Cow::Borrowed(v.as_str())),
             Bind::Bytes(v) => DirectParam::Blob(v.as_slice()),
-            Bind::Timestamp(v) => {
-                DirectParam::Text(Cow::Owned(v.naive_utc().format(TIMESTAMP_FORMAT).to_string()))
-            }
+            Bind::Timestamp(v) => DirectParam::Text(Cow::Owned(
+                v.naive_utc().format(TIMESTAMP_FORMAT).to_string(),
+            )),
             Bind::NaiveDateTime(v) => {
                 DirectParam::Text(Cow::Owned(v.format(TIMESTAMP_FORMAT).to_string()))
             }
@@ -1388,7 +1411,10 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<DirectParam<'a>>> {
             })),
             Bind::Uuid(v) => DirectParam::Text(Cow::Owned(v.hyphenated().to_string())),
             Bind::Decimal(v) => match (
-                v.fract().is_zero().then(|| i64::try_from(*v).ok()).flatten(),
+                v.fract()
+                    .is_zero()
+                    .then(|| i64::try_from(*v).ok())
+                    .flatten(),
                 decimal_as_real(v),
             ) {
                 (Some(whole), _) => DirectParam::Int(whole),
@@ -1452,7 +1478,8 @@ impl Handle {
         // Reads ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
-        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max) {
+        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max)
+        {
             return None;
         }
         let limited = inline_limit_view(statement);
