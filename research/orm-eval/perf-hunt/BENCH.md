@@ -594,3 +594,23 @@ or a different global allocator is the lever (measured 5–10% on c1 in M6). Res
 no `m6-decode.patch`; recorded as a dead end for library code. A fair, documented
 bench option would be to report loco with and without the malloc env, flagged as
 a deployment setting.
+
+## M7: SQLite c5 / c7, where loco is at 1.0x of raw tuned (callgrind first, no code changed)
+
+Ratios from M3 (pinned SQLite, loco / raw tuned): c5 1616/1609 = 1.00, c7 109/111 = 0.98, b4 18.7/22.5 = 0.83; every other op is at or below 0.7.
+Callgrind, pinned, R=3 minus R=1, per run (c5 run = 10 batches of 1000 rows). Script `m7-data/cg.sh`.
+
+| | loco | raw tuned |
+|---|---|---|
+| c5 Ir per run | 253.6 M | 228.9 M (+10.8% for loco) |
+| c7 Ir per run | 245.6 M | 231.4 M (+6.1%) |
+
+c7's profile is dominated by its untimed insert setup (100 rows re-inserted every iteration), so it is c5's insert path again, not the delete.
+
+c5, where the extra ~25 M goes (self cost per run, Ir):
+- `write::stored_row_into` 7.5 M, 30,000 calls (one per row), 31k allocations (CORE-owned write.rs; already one Vec per row).
+- `driver::sqlite::format_naive` 4.6 M + `String::from_utf8_lossy` (Utf8Chunks) 4.1 M + 62,101 allocations: two timestamps per row formatted into a stack array, then copied through `from_utf8_lossy(..).into_owned()`. This is in `driver/sqlite.rs` (mine). Raw pays 5.8 M in chrono `Encode` + 4.3 M in `core::fmt::write` for the same job.
+- `_int_malloc` 16.5 M vs 11.1 M (+5.4 M), `malloc_consolidate` 4.9 M vs 3.8 M: from the above plus sqlx's `String::encode` (94,303 allocations, shared by raw).
+- SQLite itself (`sqlite3VdbeExec`, `BtreeIndexMoveto`, ...) is identical in both and is about 70% of the instructions: the remaining headroom is small.
+
+Candidate in my file: build the 26-byte timestamp without `from_utf8_lossy` (ASCII, so a `String::with_capacity(26)` plus pushes, or `from_utf8` on the array): saves about 4 M Ir per run, about 1.6% of c5 (about 25 µs of 1616). It would not change the 1.0x tie outside noise. The bigger piece (`stored_row_into`, ~3%) is CORE's file.
