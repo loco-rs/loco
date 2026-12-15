@@ -1,0 +1,40 @@
+--------------------------------------------------------------------------------
+Profile data file 'callgrind.b2.after.out' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 119570339
+Trigger: Program termination
+Profiled target:  /home/user/orm-bench-target/loco-orm/release/bench (PID 19153, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+518,093,363 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+41,494,559 ( 8.01%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+37,765,026 ( 7.29%)  ???:sqlite3VdbeExec [/home/user/orm-bench-target/loco-orm/release/bench]
+31,227,925 ( 6.03%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+28,133,052 ( 5.43%)  ./nptl/./nptl/pthread_mutex_lock.c:pthread_mutex_lock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+24,712,853 ( 4.77%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+20,318,431 ( 3.92%)  ./nptl/./nptl/pthread_mutex_unlock.c:pthread_mutex_unlock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+16,767,000 ( 3.24%)  ???:loco_orm::driver::sqlite::parse_naive_fast::{closure#0} [/home/user/orm-bench-target/loco-orm/release/bench]
+14,909,415 ( 2.88%)  ???:sqlite3Malloc.part.0 [/home/user/orm-bench-target/loco-orm/release/bench]
+14,484,376 ( 2.80%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+10,060,819 ( 1.94%)  ???:sqlite3_value_dup [/home/user/orm-bench-target/loco-orm/release/bench]
+ 9,936,124 ( 1.92%)  ???:sqlite3_column_value [/home/user/orm-bench-target/loco-orm/release/bench]
+ 9,648,852 ( 1.86%)  ???:core::str::converts::from_utf8 [/home/user/orm-bench-target/loco-orm/release/bench]
+ 9,225,382 ( 1.78%)  ???:<sqlx_sqlite::row::SqliteRow>::current [/home/user/orm-bench-target/loco-orm/release/bench]
+ 9,190,800 ( 1.77%)  ???:loco_orm::driver::sqlite::parse_naive_fast [/home/user/orm-bench-target/loco-orm/release/bench]
+ 8,064,771 ( 1.56%)  ???:sqlite3VdbeMemGrow [/home/user/orm-bench-target/loco-orm/release/bench]
