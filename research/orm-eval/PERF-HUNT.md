@@ -154,3 +154,7 @@ Item 3 dropped (APPS A11): `load_with` cost is spread thin (~215 Ir per child; `
 Direct DataRow decoding (APPS A12, prototype `perf-hunt/rowproto`): 257 -> 222 Ir per cell (-13.8%); the `try_get_raw` floor is 90 Ir, and no public sqlx 0.9 API goes below it. Ceiling: ~5% of b2/b5 Ir. sqlx (`DataRow` parse, recv, `try_get_raw`) plus malloc is ~70% of the PG read path. Declined: ~90 added lines that cross into CORE's `Row`, and invisible in wall time. Next: an allocation-site count for b2/b5 (malloc/free is ~22% of b5).
 Allocations (APPS A13, dhat): b2 335 blocks/op (~3.35 per row), b5 3543 (~3.2 per row). 93% are the 2 owned `String` fields per row plus sqlx's `DataRow` body. Avoidable in loco-orm: ~20 blocks (6% of b2, <1% of b5). Dropped. PG read path CLOSED: loco-orm sits at the sqlx floor; no 10x is available on PG reads without leaving sqlx.
 Next (APPS): line-reduction pass on its own files (unreached code, near-duplicates; keep a change only if it removes >= 30 lines).
+
+## Merge 2026-12-15 (after verify 151)
+Merged into zen-cerf: CORE 8501f395 (P15, S2, S3, gauge, strict-strings hang fix), APPS 8ad96593 (S6, A4-A13), BENCH eb4ab042 (ffi `ReadConn`, P1 notes), GEN 6e5b9c80 (notes). One conflict (ffi dev-dep tokio features; kept the superset).
+BENCH P1 (direct SQLite reads: b2 2.4x pinned / 7.5x unpinned, b5 4x / 6.5x) NOT applied. It reverses D145, an owner decision ("one driver, sqlx ... No second SQLite driver; SQLite speed is not a product goal"). Patches apply cleanly; held for the owner.
