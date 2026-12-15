@@ -378,7 +378,7 @@ Within a round the samples are bimodal (about 75–100 vs 115–170 µs) and the
 
 Same script as M2 (`m2-run.sh`, now exporting `BENCH_RAW_TUNED=1`; it affects raw sqlx SQLite only). 3 passes, each value is the median of the 3 per-pass medians (each of 5 runs), us/op; c5 per 1000-row batch, c7 per 100-row batch. Rails is without YJIT (recorded gap). Data: `m3-data/` (90 JSON, `table.md`). Loco bench built from `b59ec6886` (includes APPS A22 c5 fixes). Column order b1..b5 and c1..c11.
 
-Caveats: the VM had restarted before this run (fresh boot, Postgres started by hand), and PG absolutes are lower than M2 (loco PG c1 1022 vs 1501, c5 6675 vs 10937). Compare stacks within one table, not across M2 and M3. PG per-pass spread is up to about 25%, so ratios under 1.2x are noise. c7 (SQLite and PG) is a noise-dominated tie (see the c7 check above). Unpinned SQLite raw c-ops collapse (e.g. c1 10.1 ms): raw sqlx uses a 32-connection pool across 4 vCPUs and the Rails/raw read ops contend; this was also seen in M2 and is not an ORM effect.
+Caveats: the VM had restarted before this run (fresh boot, Postgres started by hand), and PG absolutes are lower than M2 (loco PG c1 1022 vs 1501, c5 6675 vs 10937). Compare stacks within one table, not across M2 and M3. PG per-pass spread is up to about 25%, so ratios under 1.2x are noise. c7 (SQLite and PG) is a noise-dominated tie (see the c7 check above). Unpinned SQLite raw c-ops collapse (e.g. c1 10.1 ms): this was also seen in M2. The raw bench uses a 32-connection pool on 4 vCPUs; I suspect contention there but did not isolate the cause.
 
 ```
 ### sqlite pinned b1-b5 (us/op)
