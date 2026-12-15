@@ -172,3 +172,4 @@ b3/b4 after P9 (BENCH 1e56e47e6, zen-cerf 7a0e04f3a), in µs/op, b3/b4:
 
 With P9, a hooked model costs the same as a plain one. PG raw sqlx being 2-3x slower than loco is unexplained; it must be resolved before any public claim. PG spread is up to ±25%.
 Rails conformance on merged tree 0308f52aa+ (P9 in): 8,865 passed, 0 failed.
+PG raw-sqlx gap explained (BENCH efcdf2093). (1) sqlx's default `test_before_acquire=true` pings on every acquire; loco defaults to off. With the ping off, raw pinned b3 drops 620 -> 561. (2) A sqlx `Pool` acquire/release on every statement costs 2-3x on PG. On a held raw connection: b1 68-72, b3 176-297, b4 150-201 µs; loco b1 63, b3 174, b4 166. So loco matches the raw floor, and its lead over pooled raw sqlx is pool overhead, not less work. The page shows two raw rows: pooled with the ping off, and held connection (floor).
