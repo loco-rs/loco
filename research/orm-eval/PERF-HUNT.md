@@ -278,3 +278,8 @@ Results: req/s (p50 / p99 ms).
 
 These figures replace E1's "vs Rails" ratios, which came from an older Rails baseline. Raw files:
 perf-hunt/e2e/three_way/.
+
+## Q2: mutation score after the A19 tests (15 Dec)
+
+- Shard 0/50 on 2b6a53122: 37/37 caught (100%), 12 unviable. It was 50%.
+- This is one shard of 50. A full-population score needs more shards; the next verify run covers it.
