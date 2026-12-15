@@ -1008,13 +1008,15 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
         let keys = row.iter().map(|(name, _)| *name).filter(|name| {
             !M::COLUMNS
                 .iter()
-                .any(|c| c.primary_key && c.has_default && c.name == *name)
+                .any(|c| c.primary_key && c.has_default && same(c.name, name))
         });
         match &first {
             None => first = Some((keys.clone().collect(), keys.collect())),
             // A row naming the same keys in the same order has the same set; only a row that
             // differs is compared as a set.
-            Some((_, order)) if keys.clone().eq(order.iter().copied()) => {}
+            Some((_, order))
+                if keys.clone().count() == order.len()
+                    && keys.clone().zip(order).all(|(a, b)| same(a, b)) => {}
             Some((expected, _)) if *expected != keys.collect() => {
                 return Err(Error::Configuration(
                     "All objects being inserted must have the same keys".to_owned(),
@@ -2166,6 +2168,28 @@ pub(crate) fn stored_row_into<M: Model>(
     let mut values = given;
     // A `#[transient]` value is read by the validations and stored nowhere.
     values.retain(|(name, _)| !name.starts_with('~'));
+    let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
+    let updated: &[&str] = if record { M::UPDATED_AT } else { &[] };
+    let stamped = |name: &str| stamps.iter().chain(updated).any(|s| same(s, name));
+    if let Some(at) = column_slots::<M>(&values, stamps, updated) {
+        // Every name is a column set once: each value moves straight to its column.
+        columns.clear();
+        columns.reserve(M::COLUMNS.len());
+        let mut binds = Vec::with_capacity(M::COLUMNS.len());
+        for (info, &slot) in M::COLUMNS.iter().zip(&at) {
+            if let Some(slot) = values.get_mut(usize::from(slot)) {
+                columns.push(slot.0);
+                binds.push(std::mem::replace(&mut slot.1, Bind::Null(info.logical)));
+            } else if stamped(info.name) {
+                columns.push(info.name);
+                binds.push(stamp_of(info.logical, now));
+            } else if M::LOCK_VERSION == Some(info.name) && info.nullable {
+                columns.push(info.name);
+                binds.push(lock_start(info.logical));
+            }
+        }
+        return binds;
+    }
     // A column set twice keeps the first slot and the last value.
     let mut at = 1;
     while at < values.len() {
@@ -2180,9 +2204,6 @@ pub(crate) fn stored_row_into<M: Model>(
             None => at += 1,
         }
     }
-    let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
-    let updated: &[&str] = if record { M::UPDATED_AT } else { &[] };
-    let stamped = |name: &str| stamps.contains(&name) || updated.contains(&name);
     // The managed timestamps this row leaves to us (each once, however often it is listed).
     let mut missing = 0;
     for (i, managed) in stamps.iter().chain(updated).enumerate() {
@@ -2206,13 +2227,8 @@ pub(crate) fn stored_row_into<M: Model>(
             binds.push(stamp_of(info.logical, now));
             filled += 1;
         } else if M::LOCK_VERSION == Some(info.name) && info.nullable {
-            // A nullable lock column starts at 0 (Rails' lock type), not at NULL.
             columns.push(info.name);
-            binds.push(if info.logical == LogicalType::BigInt {
-                Bind::I64(0)
-            } else {
-                Bind::I32(0)
-            });
+            binds.push(lock_start(info.logical));
         }
     }
     if taken < values.len() || filled < missing {
@@ -2234,6 +2250,54 @@ pub(crate) fn stored_row_into<M: Model>(
         binds.splice(0..0, front_binds);
     }
     binds
+}
+
+/// Two column names are equal. Names are `&'static str`s from the same macro expansion, so
+/// they are usually one string: the address settles it without reading the bytes.
+#[inline]
+fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len() && (std::ptr::eq(a.as_ptr(), b.as_ptr()) || a == b)
+}
+
+/// Two column lists are equal, name by name (see [`same`]).
+fn same_names(a: &[&str], b: &[&str]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+}
+
+/// A nullable lock column starts at 0 (Rails' lock type), not at NULL.
+const fn lock_start(logical: LogicalType) -> Bind {
+    if matches!(logical, LogicalType::BigInt) {
+        Bind::I64(0)
+    } else {
+        Bind::I32(0)
+    }
+}
+
+/// Where each of `M`'s columns is in `values` (`u8::MAX`: not set), when every name is a
+/// column set once and every managed timestamp is a column: the shape of nearly every row.
+/// `None` sends the row down [`stored_row_into`]'s general path.
+fn column_slots<M: Model>(
+    values: &[(&'static str, Bind)],
+    stamps: &[&str],
+    updated: &[&str],
+) -> Option<[u8; 64]> {
+    const NONE: u8 = u8::MAX;
+    if M::COLUMNS.len() > 64 || values.len() >= usize::from(NONE) {
+        return None;
+    }
+    let mut at = [NONE; 64];
+    for (i, (name, _)) in values.iter().enumerate() {
+        let column = M::COLUMNS.iter().position(|c| same(c.name, name))?;
+        if at[column] != NONE {
+            return None;
+        }
+        at[column] = u8::try_from(i).ok()?;
+    }
+    let all_columns = stamps
+        .iter()
+        .chain(updated)
+        .all(|s| M::COLUMNS.iter().any(|c| same(c.name, s)));
+    all_columns.then_some(at)
 }
 
 /// A finished create shape — every required column set — as one row of
@@ -2297,7 +2361,7 @@ pub(crate) fn plan_statements<M: Model>(
             .iter()
             .chain(M::CREATED_AT)
             .copied()
-            .filter(|c| given.iter().any(|(name, _)| name == c))
+            .filter(|c| given.iter().any(|(name, _)| same(name, c)))
             .collect();
         let binds = stored_row_into::<M>(given, now, record, &mut columns);
         // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
@@ -2308,7 +2372,9 @@ pub(crate) fn plan_statements<M: Model>(
         };
         match out.last_mut() {
             Some((last, was))
-                if last.columns == columns && *was == explicit && last.rows.len() < room =>
+                if last.rows.len() < room
+                    && same_names(&last.columns, &columns)
+                    && same_names(was, &explicit) =>
             {
                 last.rows.push(binds);
             }

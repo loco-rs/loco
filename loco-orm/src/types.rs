@@ -289,6 +289,10 @@ impl Bind {
 pub fn truncate_micros(t: Timestamp) -> Timestamp {
     use chrono::Timelike;
     let nanos = t.nanosecond();
+    // Already whole microseconds (a clock value truncated once, stamped on every row): as is.
+    if nanos.is_multiple_of(1_000) {
+        return t;
+    }
     // Leap-second representation (nanos >= 1e9) is kept inside the same second.
     let truncated = (nanos / 1_000) * 1_000;
     t.with_nanosecond(truncated).unwrap_or(t)
