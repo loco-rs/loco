@@ -121,7 +121,7 @@ macro_rules! med {
     }};
 }
 
-/// c1-c11: the broader ops (nested includes, has_many through, polymorphic, scope+join, insert_all,
+/// c1-c12: the broader ops (nested includes, has_many through, polymorphic, scope+join, insert_all,
 /// update_all, delete_all, count, exists, pluck, find_by on an indexed non-pk column).
 async fn extra(backend: &str) -> Value {
     let db = setup_with(backend, true).await;
@@ -207,6 +207,13 @@ async fn extra(backend: &str) -> Value {
         let u = User::find_by(User::email.eq(email), db).await.unwrap();
         assert!(u.is_some());
     });
+    // c12: eager_load (one joined statement) of a has_many under a limit: 20 posts with their comments.
+    let c12 = med!("c12", 500, i, {
+        let posts = Post::query().eager_load(Post::comments).order_by(Post::id).limit(20).all(db).await.unwrap();
+        assert_eq!(posts.len(), 20);
+        assert_eq!(posts.iter().map(|p| p.comments().len()).sum::<usize>(), 60);
+        std::hint::black_box(posts);
+    });
     let _ = (Tag::query(), Comment::query());
     json!({
         "orm": "loco-orm (typed API)",
@@ -223,6 +230,7 @@ async fn extra(backend: &str) -> Value {
         "c9_exists": c9,
         "c10_pluck_100": c10,
         "c11_find_by_indexed": c11,
+        "c12_eager_load_has_many_limit": c12,
     })
 }
 

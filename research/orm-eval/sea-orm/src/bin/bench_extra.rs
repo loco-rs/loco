@@ -1,4 +1,4 @@
-//! c1-c11 (the broader ops) on SeaORM 2.0.4, SQLite and PostgreSQL. Same tables, seed, iteration counts and
+//! c1-c12 (the broader ops) on SeaORM 2.0.4, SQLite and PostgreSQL. Same tables, seed, iteration counts and
 //! JSON keys as loco-orm's `BENCH_MODE=extra`. Env protocol identical to bench.rs (connect_backend).
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, JoinType,
@@ -221,6 +221,17 @@ async fn main() -> Result<(), DbErr> {
     })
     .await?;
 
+    // c12: 20 posts with their comments. SeaORM's idiom under a limit is two statements (load_many).
+    let c12 = time("c12", 500, |_| async move {
+        let ps = Posts::find().order_by_asc(posts::Column::Id).limit(20).all(db).await?;
+        let cs = ps.load_many(extra::comments::Entity, db).await?;
+        assert_eq!(ps.len(), 20);
+        assert_eq!(cs.iter().map(Vec::len).sum::<usize>(), 60);
+        std::hint::black_box((ps, cs));
+        Ok(())
+    })
+    .await?;
+
     out.insert("orm".into(), json!("sea-orm 2.0.4"));
     out.insert("backend".into(), json!(std::env::var("BENCH_BACKEND").unwrap_or_else(|_| "sqlite".into())));
     out.insert("unit".into(), json!("us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)"));
@@ -228,6 +239,7 @@ async fn main() -> Result<(), DbErr> {
         ("c1_nested_includes_3level", c1), ("c2_has_many_through_includes", c2), ("c3_polymorphic_includes", c3),
         ("c4_scope_join", c4), ("c5_insert_all_1k", c5), ("c6_update_all", c6), ("c7_delete_all_100", c7),
         ("c8_count", c8), ("c9_exists", c9), ("c10_pluck_100", c10), ("c11_find_by_indexed", c11),
+        ("c12_eager_load_has_many_limit", c12),
     ] {
         out.insert(k.into(), json!(v));
     }
