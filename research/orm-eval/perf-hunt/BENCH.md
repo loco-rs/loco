@@ -103,3 +103,218 @@ The `gauge()` gate costs nothing visible (same as the `stat()` numbers above, wi
 ## P13 / P14 (read-only judgment, not measured)
 - **P13** (`driver/sqlite.rs:318-358`, `inline_limit`): one `String` plus one `Arc<str>` per LIMIT query on the sqlx path. Two allocations is ~0.1-0.3 µs by size; the cheapest op that carries a LIMIT in the bench (b2) takes 75-200 µs, so the share is under 0.5%. The direct path avoids the `Arc<str>` (`inline_limit_view` returns a borrowed view). Status: **not changed**; below the noise floor of every bench op (run-to-run spread on b2 is 5-10 µs), so it cannot be shown by a timing run and I did not try callgrind.
 - **P14** (`driver/sqlite.rs:420-430`): `fetch_all` yields a `Vec<SqliteRow>` that is mapped into a second `Vec<Row>`. `into_iter().map().collect()` on a `Vec` is in-place when the sizes allow it; here `Row` is larger than `SqliteRow` so it reallocates once per query. That is one allocation and a 100-row memcpy. Status: **covered by P1** (the direct path builds the `Vec<Row>` once); still present on writes, in-transaction reads and `Conn` reads, where it is not worth a patch. Not measured separately.
+
+## b3/b4 with and without hooks on zen-cerf (P9), measured
+
+Tree: zen-cerf `7a0e04f3a` (includes P9 `0308f52aa`), P1 NOT applied. Release build, `-j2`.
+Bench: `research/orm-eval/loco-orm` gained `HookedPost` (before_create/before_update only, P9 may skip BEGIN/COMMIT)
+and `TxPost` (same plus a no-op `after_write`, which keeps the transaction: the no-skip control), both on the `posts`
+table; keys `b3_insert_hooked`, `b4_update_hooked`, `b3_insert_hooked_tx`, `b4_update_hooked_tx`.
+Method: `perf-hunt/b34-run.sh`, 3 passes, each value is the median of 5 runs (µs/op), table shows the median of the 3 passes
+(raw per-pass values in the run dir). One process at a time. Pinned = `taskset -c 0`. Raw sqlx and old SeaORM (2.0.4)
+use the existing binaries; they have no hook layer (raw sqlx has none; SeaORM's `ActiveModelBehavior` hooks are no-ops
+and open no transaction), so they appear only in the plain rows. PG is a local PostgreSQL 16 on the same VM; PG numbers are
+noisy (per-pass spread up to ±25%), SQLite spread is ≤10%.
+
+| µs/op | SQLite pinned b3 | b4 | SQLite unpinned b3 | b4 | PG pinned b3 | b4 | PG unpinned b3 | b4 |
+|---|---|---|---|---|---|---|---|---|
+| loco-orm plain | 48 | 24 | 95 | 69 | 191 | 155 | 319 | 263 |
+| loco-orm hooked (P9 skip) | 48 | 28 | 98 | 75 | 184 | 192 | 256 | 230 |
+| loco-orm hooked + after_write (tx kept) | 67 | 42 | 165 | 144 | 392 | 320 | 446 | 418 |
+| raw sqlx | 52 | 32 | 144 | 107 | 706 | 535 | 641 | 519 |
+| SeaORM 2.0.4 | 302 | 97 | 486 | 205 | 844 | 721 | 691 | 674 |
+
+Findings:
+- P9 shows. A hooked model that qualifies for the skip costs the same as a plain one (SQLite b3 48 vs 48; b4 28 vs 24).
+  Keeping the transaction costs 1.4x (pinned SQLite b3) to 2.1x (unpinned SQLite b4 144 vs 75) and about 1.7-2.0x on PG
+  (b3 392 vs 184, b4 320 vs 192, pinned).
+- Against raw sqlx loco-orm is at or below it on every row, hooked (skip) included. The tx-kept rows are above raw sqlx
+  on SQLite unpinned b4 (144 vs 107) and below it on PG. Raw sqlx on PG here (706/535) is much slower than loco's:
+  the open b3 PG mismatch from before still stands (raw sqlx uses `pool` per statement, same as the other PG rows;
+  not investigated this run).
+- PG hooked b4 (192) is above plain b4 (155) in the pinned rows although both skip a transaction; within PG noise
+  (per-pass 192/192/235 vs 166/151/155), flagged as unexplained, not claimed as a regression.
+- Patches: `p1-direct-reads-{mod,sqlite,tests}.patch` still apply cleanly (`git apply --check`) to `7a0e04f3a`. Not compiled there.
+
+## PG b3/b4: why raw sqlx is 3x slower than loco-orm (answered, measured)
+
+Checked: statement caching (both use sqlx's default persistent prepared statements; loco passes `statement_cache_capacity`),
+pool size (32 both), RETURNING (both `INSERT ... RETURNING *`), pinning (same `taskset`), warm-up/timing (both median of 5 runs
+of N ops after the 100x10 seed; the loop contains no prepare outside the first op). Two real differences found:
+
+1. `test_before_acquire`: sqlx defaults to true (a ping round trip per acquire); loco-orm defaults to false
+   (`exec.rs:258`). `BENCH_POOL_CHECK=off` already existed in `bench_pg`. Check off vs on (pinned, median of 3, µs/op):
+   b1 135 vs 212, b3 561 vs 620, b4 501 vs 536; unpinned b3 420 vs 683. The previous results used the default (on).
+2. sqlx's `Pool` acquire/release per statement. New diagnostic `BENCH_RAW_CONN=1` (`sqlx-raw/src/bin/bench_pg.rs`) checks
+   one connection out once and runs b1/b3/b4 on `&mut *conn`. Pinned, check off, 3 runs: b1 68-72, b3 176/243/297, b4 150/198/201
+   (unpinned b3 286-433, b4 216-292). loco-orm pinned in the same session: b1 63, b3 174, b4 166.
+
+Conclusion: not a measurement artifact. loco-orm's own slot pool costs about what a held sqlx connection costs, while a
+`fetch_one(&pool)` per op through sqlx's `Pool` costs 2-3x more on PG (per-op acquire plus the return-to-pool hand-off).
+So the fair raw baselines for the page are (a) raw sqlx through the pool with `test_before_acquire(false)` (what an app
+would write with the same setting loco ships) and (b) raw sqlx on a held connection (the floor). Both get reported; the old
+"raw sqlx" PG column (check on) should be replaced. Under (b) loco-orm is within noise of raw (b3 174 vs 176-297), under (a)
+loco is faster by the Pool overhead, not by doing less work. PG spread per run is large (b3 floor 176..297 pinned).
+
+## Full matrix b1-b5 on zen-cerf 7a0e04f3a (P9 in, P1 not applied), measured
+
+One session, same tree and machine as the b3/b4 section above; each cell is the median over 3 passes of the per-pass median of 5 runs, µs/op
+(`b34-run.sh` plus `pgfair.sh`; raw per-pass JSON in the run dir). Pinned = `taskset -c 0`. Raw sqlx on PG is shown with the pool ping
+on (old default, `sqon`) and off (`sqoff`, the fair pooled baseline agreed with the coordinator). The held-connection floor
+(b1/b3/b4 only) is in the section above. SQLite raw sqlx is the plain `bench` binary (`fetch_all(&pool)` per op, no tuning knobs).
+
+| µs/op | loco | raw sqlx | SeaORM 2.0.4 |
+|---|---|---|---|
+| SQLite pinned b1 / b2 / b3 / b4 / b5 | 8 / 177 / 48 / 24 / 4011 | 18 / 214 / 52 / 32 / 2451 | 32 / 313 / 302 / 97 / 4755 |
+| SQLite unpinned b1 / b2 / b3 / b4 / b5 | 42 / 686 / 95 / 69 / 7025 | 99 / 1528 / 144 / 107 / 18106 | 124 / 763 / 486 / 205 / 7307 |
+| PG pinned b1 / b2 / b3 / b4 / b5 | 65 / 180 / 191 / 155 / 2066 | on: 223 / 416 / 706 / 535 / 2078; off: 135 / 328 / 561 / 501 / 2291 | 278 / 540 / 844 / 721 / 3063 |
+| PG unpinned b1 / b2 / b3 / b4 / b5 | 83 / 262 / 319 / 263 / 2136 | on: 197 / 420 / 641 / 519 / 2226; off: 119 / 331 / 420 / 355 / 2302 | 238 / 438 / 691 / 674 / 3290 |
+
+Caveats, stated rather than smoothed over:
+- loco's SQLite b5 pinned (4011) is 1.6x raw sqlx (2451): the known sqlx-worker-thread cost on the SQL path of the eager load; P1 (not applied)
+  brings it to ~980. Unpinned the order flips (raw 18106): raw sqlx suffers the thread wake-up on every statement, loco batches less work per hop.
+- Raw SQLite unpinned b2/b5 (1528/18106) look inflated; I did not re-run raw with `BENCH_RAW_TUNED`/`BENCH_RAW_ACQUIRE` this time,
+  so do not publish raw SQLite unpinned b2/b5 without that re-run.
+- PG per-pass spread is up to ±25%; ratios under ~1.2x on PG are inside the noise.
+
+## Raw sqlx SQLite knobs (re-run, measured): the unpinned b2/b5 numbers are real
+
+3 passes each, median µs/op, b1 / b2 / b3 / b4 / b5, zen-cerf tree, `perf-hunt/b34-rawsq.sh`:
+
+| raw sqlx variant | pinned | unpinned |
+|---|---|---|
+| default (`fetch_all(&pool)`) | 20 / 208 / 58 / 32 / 2636 | 98 / 1519 / 153 / 115 / 19546 |
+| `BENCH_RAW_ACQUIRE=1` (acquire, then `&mut *c`) | 20 / 230 / 64 / 31 / 2587 | 96 / 1551 / 161 / 112 / 18764 |
+| `BENCH_RAW_TUNED=1` | 24 / 216 / 72 / 32 / 2467 | 100 / 1466 / 190 / 118 / 18539 |
+| both | 23 / 245 / 84 / 36 / 2802 | 98 / 1526 / 196 / 117 / 18415 |
+
+Neither knob moves the result. The unpinned raw b2 (~1500) and b5 (~19000) are therefore a stable property of sqlx's SQLite
+driver here (every row batch crosses the worker thread, and unpinned each hop pays a cross-core wake-up), not an artefact of the
+raw harness; the earlier "do not publish" caveat is withdrawn. The page must show pinned and unpinned together and say why they differ;
+loco-orm's unpinned b2/b5 (686/7025) is lower; I did not measure why (the hop-count explanation is a hypothesis, not a result), only that raw is not mis-written.
+
+## Broader ops (c1-c11): loco-orm vs Rails ActiveRecord vs raw sqlx vs SeaORM
+
+Measured on zen-cerf `7a0e04f3a` (loco-orm built from that worktree, release), Intel Xeon 2.30GHz 4 vCPU VM,
+PostgreSQL 16.15, Rails AR 8.1.4.1 on Ruby 3.3.6 **without YJIT** (no YJIT Ruby exists here: recorded gap, plain AR only),
+sqlx 0.9.1, SeaORM 2.0.4. Values: microseconds per op, median of 3 passes of the per-pass median of 5 runs
+(RUNS=5). One process at a time. "pinned" = `taskset -c 0`. PG raw sqlx uses a pool with `test_before_acquire(false)`.
+Harness: `BENCH_MODE=extra` in `loco-orm/src/bin/bench.rs` and `activerecord/bench.rb`; `sqlx-raw/src/bin/bench_extra.rs`;
+`sea-orm/src/bin/bench_extra.rs`. Raw data and `agg.py`: `/home/user/orm-bench-work/cx/` (not committed).
+
+Schema/seed (identical SQL on every stack): the 100 users x 10 posts set, plus comments (3 per post for post id <= 1000),
+20 tags, 2 taggings per post (id <= 1000), images (50 User, 50 Post, polymorphic), indexes on every FK and (imageable_type, imageable_id).
+
+Ops: c1 users(limit 20) with posts with comments (asserts 600 comments); c2 posts(limit 100) with tags through taggings (200);
+c3 polymorphic images(limit 100) with imageable; c4 users JOIN posts where votes>=5, distinct, limit 50; c5 insert_all 1000 posts
+(per batch, only the insert is timed); c6 update_all votes=7 where user_id=5 (10 rows); c7 delete_all 100 rows (per batch, insert untimed);
+c8 count votes>=5; c9 exists user_id=5; c10 pluck title limit 100; c11 find_by indexed email.
+
+Caveats: c5/c7 are per batch, not per row. Raw sqlx and SeaORM have no polymorphic relation, so c3 is hand-written
+(images, then users and posts by id list). SeaORM c5 uses `exec_without_returning`; its c9 is a select-id-limit-1. Rails c5 is
+`insert_all` (one multi-row statement). SQLite unpinned numbers are dominated by cross-core wake-up between the async task and the
+sqlx worker thread (Rails is synchronous, which is why it wins c10 unpinned). Single-box, so PG c7/c8 differences of a few tenths of a ms
+are within run-to-run noise; I did not repeat them beyond the 3 passes. Why loco is faster than raw sqlx on some ops (e.g. c9) is not
+investigated here: no mechanism claimed.
+
+
+#### sqlite pinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 2,224.7 | 13,880.4 | 1,778.7 | 2,930.2 | 6.2x |
+| c2_has_many_through_includes | 866.9 | 7,657.1 | 806.6 | 807.1 | 8.8x |
+| c3_polymorphic_includes | 383.0 | 2,995.6 | 427.9 | 411.1 | 7.8x |
+| c4_scope_join | 200.0 | 678.1 | 217.0 | 235.1 | 3.4x |
+| c5_insert_all_1k | 2,713.4 | 44,429.8 | 2,001.3 | 3,896.4 | 16.4x |
+| c6_update_all | 11.7 | 111.2 | 22.6 | 33.8 | 9.5x |
+| c7_delete_all_100 | 201.7 | 433.9 | 131.5 | 456.9 | 2.2x |
+| c8_count | 47.0 | 134.3 | 47.3 | 57.9 | 2.9x |
+| c9_exists | 8.9 | 116.5 | 18.9 | 32.2 | 13.0x |
+| c10_pluck_100 | 78.2 | 174.2 | 79.7 | 99.4 | 2.2x |
+| c11_find_by_indexed | 7.6 | 59.4 | 19.0 | 32.1 | 7.9x |
+
+#### sqlite unpinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 4,587.4 | 13,710.7 | 11,428.0 | 4,558.5 | 3.0x |
+| c2_has_many_through_includes | 1,965.4 | 8,268.8 | 2,434.0 | 1,757.7 | 4.2x |
+| c3_polymorphic_includes | 1,425.2 | 3,226.4 | 2,210.3 | 1,216.4 | 2.3x |
+| c4_scope_join | 396.0 | 798.4 | 633.0 | 472.9 | 2.0x |
+| c5_insert_all_1k | 3,777.3 | 47,618.4 | 2,378.3 | 4,201.0 | 12.6x |
+| c6_update_all | 54.1 | 142.3 | 104.3 | 110.6 | 2.6x |
+| c7_delete_all_100 | 268.1 | 457.9 | 299.9 | 571.0 | 1.7x |
+| c8_count | 80.6 | 138.0 | 136.2 | 156.0 | 1.7x |
+| c9_exists | 42.0 | 139.3 | 92.3 | 114.8 | 3.3x |
+| c10_pluck_100 | 264.6 | 171.4 | 419.9 | 275.6 | 0.6x |
+| c11_find_by_indexed | 49.0 | 66.5 | 96.8 | 126.3 | 1.4x |
+
+#### pg pinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 1,942.1 | 17,846.9 | 2,025.9 | 3,353.7 | 9.2x |
+| c2_has_many_through_includes | 991.7 | 10,612.8 | 1,420.4 | 1,901.8 | 10.7x |
+| c3_polymorphic_includes | 545.7 | 5,586.9 | 1,247.5 | 1,565.8 | 10.2x |
+| c4_scope_join | 330.3 | 1,660.7 | 618.1 | 803.7 | 5.0x |
+| c5_insert_all_1k | 12,420.4 | 75,194.6 | 10,963.8 | 16,620.0 | 6.1x |
+| c6_update_all | 182.6 | 1,046.5 | 562.1 | 761.7 | 5.7x |
+| c7_delete_all_100 | 2,445.6 | 3,479.1 | 4,729.8 | 2,701.8 | 1.4x |
+| c8_count | 924.5 | 926.9 | 959.7 | 1,393.5 | 1.0x |
+| c9_exists | 67.6 | 438.2 | 141.8 | 305.4 | 6.5x |
+| c10_pluck_100 | 162.1 | 498.2 | 259.9 | 474.6 | 3.1x |
+| c11_find_by_indexed | 77.6 | 211.1 | 137.6 | 318.0 | 2.7x |
+
+#### pg unpinned  (us/op, median of 3 passes; n=passes ok)
+| op | loco | Rails AR | raw sqlx | SeaORM | AR/loco |
+|---|---|---|---|---|---|
+| c1_nested_includes_3level | 2,172.7 | 18,675.8 | 2,178.1 | 3,740.1 | 8.6x |
+| c2_has_many_through_includes | 1,529.5 | 10,773.6 | 1,508.7 | 2,004.8 | 7.0x |
+| c3_polymorphic_includes | 1,261.0 | 5,537.1 | 1,284.2 | 1,810.9 | 4.4x |
+| c4_scope_join | 586.4 | 1,640.4 | 737.7 | 859.4 | 2.8x |
+| c5_insert_all_1k | 11,845.9 | 70,154.5 | 14,291.8 | 17,621.1 | 5.9x |
+| c6_update_all | 364.8 | 1,027.1 | 349.0 | 699.0 | 2.8x |
+| c7_delete_all_100 | 5,140.5 | 3,484.4 | 2,759.3 | 2,807.9 | 0.7x |
+| c8_count | 1,205.2 | 1,166.2 | 978.2 | 1,650.6 | 1.0x |
+| c9_exists | 107.9 | 473.3 | 114.3 | 376.7 | 4.4x |
+| c10_pluck_100 | 201.2 | 403.5 | 199.8 | 462.3 | 2.0x |
+| c11_find_by_indexed | 103.9 | 209.3 | 130.0 | 284.6 | 2.0x |
+
+## PG c7 (delete_all_100) and SQLite c1/c5/c7: SQL capture (measured)
+
+**PG c7, SQL sent.** `log_statement=all` on a fresh DB, loco (zen-cerf build) vs raw sqlx, over the whole `extra` run: 550 `DELETE FROM posts WHERE user_id = $1` on each side, and no BEGIN/COMMIT, no preceding SELECT and no per-row statements on either. Totals are equal for the update_all, count, exists-with-LIMIT, pluck, insert and delete statements (10000 UPDATE, 10000 COUNT, 5000 pluck, 1550 posts INSERT, 550 DELETE on both). The relation-loading ops (c1-c4) and the `users` lookups differ in shape and in per-statement counts between the stacks, which was not analysed further here. Loco's delete is one DELETE, pinned or not.
+
+**PG c7, timing is bimodal and independent of stack and pinning.** Fresh DB per run, log off, 3 runs each (µs per 100 rows):
+- loco unpinned 2293, 2218, 2456; loco pinned 4178, 5292, 2022
+- raw unpinned 2600, 5650, 2673; raw pinned 4965, 2544, 2558
+
+Both stacks land in either a ~2.0-2.7 ms mode or a ~4.2-5.7 ms mode, and the slow mode shows up for both. The earlier 5140 vs 2759 is one slow-mode sample vs one fast-mode sample. It is a Postgres-side effect (WAL flush/checkpoint/autovacuum timing around the delete), not loco's SQL. c7 on PG should not be read as a loco-vs-raw result.
+
+**SQLite c1/c5/c7 pinned, syscall comparison** (`strace -f -c`, whole extra run, pinned): pwrite64 27.7k loco vs 27.6k raw, fsync 45 vs 47, fcntl (SQLite lock ops, one set per statement/transaction) 206k vs 205k. Same write volume, same commits, same statement count. The pinned gap on c1/c5/c7 is per-row CPU in the ORM layer, not extra statements or transactions.
+
+Clippy (`--lib --bins -D warnings`): clean for loco-orm bench, sqlx-raw and sea-orm (one unused `mut` in `bench_pg.rs` fixed). `--all-targets` fails in older probe examples (`probes/m5.rs`, `p1t`) that predate this work.
+
+## Callgrind: SQLite c1 (nested includes) and c5 (insert 1k), loco vs raw sqlx (measured)
+
+Method: `valgrind --tool=callgrind` on the release `bench` / `bench_extra` binaries, `BENCH_MODE=extra BENCH_OPS_ONLY=<op> BENCH_OPS_RUNS=<R>`, R=1 and R=3.
+Ir/op = (Ir(R=3) - Ir(R=1)) / (2 runs x iterations per run), which cancels setup and seeding. c1 = 400 iterations, c5 = 20 batches of 1000 rows.
+c5's loop also builds the rows and does the untimed `delete_all`, on both sides. Callgrind counts instructions, not time.
+
+| op | loco Ir/op | raw sqlx Ir/op | ratio |
+|---|---|---|---|
+| c1 (3-level nested include, 20 users / 600 comments) | 10.57 M | 12.55 M | 0.84x |
+| c5 (insert 1000 rows, per batch) | 32.15 M | 21.58 M | 1.49x |
+
+c1: loco executes fewer instructions than raw, so the pinned wall-clock gap on c1 is not instruction count.
+Top loco self costs (Ir/op): libc malloc family ~3.0 M (_int_malloc 1.18 M, _int_free 0.68 M, malloc 0.49 M, consolidate 0.40 M, free 0.23 M), sqlite3VdbeExec 0.89 M, pthread mutex lock/unlock 0.76 M.
+loco-orm functions only: driver/sqlite.rs timestamp decode `parse_naive_fast` + closure 0.36 M, `get_i64` 0.13 M, `text_ref`/`text`/`get_timestamp` 0.16 M; load.rs `Include::load_with` 0.15 M; macro output (`Comment::__found`, `Post::__from_row`) 0.08 M; `types::decode` 0.06 M.
+
+c5: loco-orm functions (Ir/batch): write.rs `stored_row_into::<Post>` 1.02 M; driver/sqlite.rs `prepare` 0.38 M; render/dml.rs `insert_owned` 0.32 M; render/sql.rs `push_bind` 0.28 M and `bind_owned` 0.23 M; write.rs `InsertMany::statements` 0.25 M; `drop_glue<Bind>` 0.15 M; types.rs `truncate_micros` 0.12 M; write.rs `take_marks` retain 0.05 M; `ValidationErrors` drop 0.05 M.
+Non-loco-orm: chrono `StrftimeItems::next` 2.24 M + `DelayedFormat::fmt` 2.04 M (= 4.3 M, 13% of the batch) from the timestamp bind in driver/sqlite.rs (`Bind::Timestamp` -> `format(TIMESTAMP_FORMAT).to_string()`), sqlite3VdbeExec 2.91 M, malloc family ~3.8 M.
+
+### After: hand-written timestamp formatter + cheaper digit parse (driver/sqlite.rs)
+
+Same method (R=3 minus R=1). `format_naive` replaces chrono `format(TIMESTAMP_FORMAT)` on the `Bind::Timestamp` / `Bind::NaiveDateTime` path, falling back to chrono outside year 0..=9999 and for leap-second nanos; the unit test `format_naive_matches_chrono` checks byte equality on edge cases.
+
+| op | before | after | change |
+|---|---|---|---|
+| c1 | 10.57 M Ir/op | 10.34 M | -2.2% |
+| c5 | 32.15 M Ir/batch | 26.40 M | -17.9% (raw sqlx: 21.58 M) |

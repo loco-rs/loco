@@ -371,8 +371,8 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::F64(v) => query.bind(v),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
-            Bind::Timestamp(v) => query.bind(v.naive_utc().format(TIMESTAMP_FORMAT).to_string()),
-            Bind::NaiveDateTime(v) => query.bind(v.format(TIMESTAMP_FORMAT).to_string()),
+            Bind::Timestamp(v) => query.bind(format_naive(&v.naive_utc())),
+            Bind::NaiveDateTime(v) => query.bind(format_naive(&v)),
             Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
             // Rails stores a time of day as a datetime on 2000-01-01, with the fraction only when
             // the microseconds are not zero (`quoted_time`, `quoted_date`).
@@ -580,6 +580,39 @@ pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>
         .map_err(|e| fail(index, e))
 }
 
+/// `YYYY-MM-DD HH:MM:SS.ffffff`, byte-identical to chrono's `TIMESTAMP_FORMAT` and without its
+/// per-call format-string parse (~4.3 M instructions per 1000-row insert). Anything outside the
+/// plain shape (year outside 0..=9999, leap-second nanos) goes through chrono so the output
+/// never differs.
+fn format_naive(v: &NaiveDateTime) -> String {
+    use chrono::{Datelike, Timelike};
+    let (year, nanos) = (v.year(), v.nanosecond());
+    if !(0..=9999).contains(&year) || nanos >= 1_000_000_000 {
+        return v.format(TIMESTAMP_FORMAT).to_string();
+    }
+    let mut out = [b'0'; 26];
+    let mut put = |at: usize, width: usize, mut n: u32| {
+        for i in (0..width).rev() {
+            out[at + i] = b'0' + (n % 10) as u8;
+            n /= 10;
+        }
+    };
+    put(0, 4, year as u32);
+    put(5, 2, v.month());
+    put(8, 2, v.day());
+    put(11, 2, v.hour());
+    put(14, 2, v.minute());
+    put(17, 2, v.second());
+    put(20, 6, nanos / 1000);
+    out[4] = b'-';
+    out[7] = b'-';
+    out[10] = b' ';
+    out[13] = b':';
+    out[16] = b':';
+    out[19] = b'.';
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// The text of a cell, borrowed from the row (no allocation).
 fn text_ref(row: &SqliteRow, index: usize) -> Result<Option<&str>> {
     row.try_get_unchecked::<Option<&str>, _>(index)
@@ -595,16 +628,19 @@ fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
     if b.len() < 19 || b.len() > 29 {
         return None;
     }
-    let digits = |from: usize, n: usize| -> Option<u32> {
+    #[inline(always)]
+    fn digits_of(b: &[u8], from: usize, n: usize) -> Option<u32> {
         let mut acc = 0u32;
         for &c in &b[from..from + n] {
-            if !c.is_ascii_digit() {
+            let d = c.wrapping_sub(b'0');
+            if d > 9 {
                 return None;
             }
-            acc = acc * 10 + u32::from(c - b'0');
+            acc = acc * 10 + u32::from(d);
         }
         Some(acc)
-    };
+    }
+    let digits = |from: usize, n: usize| digits_of(b, from, n);
     if b[4] != b'-'
         || b[7] != b'-'
         || (b[10] != b' ' && b[10] != b'T')
@@ -905,6 +941,51 @@ mod fast_timestamp_tests {
             "",
         ] {
             assert_eq!(parse_naive_fast(v), None, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn format_naive_matches_chrono() {
+        use chrono::NaiveDate;
+        let mut cases = Vec::new();
+        for (y, m, d) in [
+            (1, 1, 1),
+            (99, 2, 28),
+            (999, 12, 31),
+            (1000, 6, 15),
+            (1970, 1, 1),
+            (2024, 2, 29),
+            (9999, 12, 31),
+            (0, 1, 1),
+            (-1, 1, 1),
+            (-4712, 1, 1),
+            (10000, 1, 1),
+            (262_000, 1, 1),
+        ] {
+            for (h, mi, s, n) in [
+                (0, 0, 0, 0),
+                (23, 59, 59, 999_999_999),
+                (12, 34, 56, 1_000),
+                (1, 2, 3, 999),
+                (1, 2, 3, 123_456_789),
+                (23, 59, 59, 1_000_000_000),
+                (23, 59, 59, 1_999_999_999),
+                (7, 8, 9, 100_000_000),
+            ] {
+                if let Some(v) =
+                    NaiveDate::from_ymd_opt(y, m, d).and_then(|x| x.and_hms_nano_opt(h, mi, s, n))
+                {
+                    cases.push(v);
+                }
+            }
+        }
+        assert!(cases.len() > 50);
+        for v in cases {
+            assert_eq!(
+                super::format_naive(&v),
+                v.format(super::TIMESTAMP_FORMAT).to_string(),
+                "{v:?}"
+            );
         }
     }
 }

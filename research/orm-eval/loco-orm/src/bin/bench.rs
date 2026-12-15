@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use loco_orm_eval_bench::{Post, User, POSTGRES_DDL, POSTGRES_INDEX, SQLITE_DDL, SQLITE_INDEX};
+use loco_orm_eval_bench::{Comment, HookedPost, Image, Tag, TxPost, Post, User, EXTRA_DROP, EXTRA_POSTGRES_DDL, EXTRA_SEED, EXTRA_SQLITE_DDL, POSTGRES_DDL, POSTGRES_INDEX, SQLITE_DDL, SQLITE_INDEX};
 use loco_orm::prelude::*;
 use loco_orm::{ConnectOptions, JournalMode, Synchronous};
 use serde_json::{json, Value};
@@ -20,12 +20,28 @@ use serde_json::{json, Value};
 const RUNS: usize = 5;
 const POOL: u32 = 32;
 
+/// Profiling aid: BENCH_OPS_ONLY=<op> runs just that op, BENCH_OPS_RUNS times (default RUNS); other ops run 0 times.
+fn runs_for(name: &str) -> usize {
+    match std::env::var("BENCH_OPS_ONLY") {
+        Err(_) => RUNS,
+        Ok(only) if only == name => std::env::var("BENCH_OPS_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(RUNS),
+        Ok(_) => 0,
+    }
+}
+
 fn median(mut v: Vec<f64>) -> f64 {
+    if v.is_empty() {
+        return 0.0;
+    }
     v.sort_by(f64::total_cmp);
     v[v.len() / 2]
 }
 
 async fn setup(backend: &str) -> Db {
+    setup_with(backend, false).await
+}
+
+async fn setup_with(backend: &str, extra: bool) -> Db {
     let (url, ddl, index): (String, &[&str], &str) = if backend == "postgres" {
         (std::env::var("BENCH_PG_URL").expect("BENCH_PG_URL"), &POSTGRES_DDL, POSTGRES_INDEX)
     } else {
@@ -50,6 +66,16 @@ async fn setup(backend: &str) -> Db {
         }
         raw.execute(index).await.expect("index");
     }
+    if extra {
+        let raw = db.raw_connection();
+        for stmt in EXTRA_DROP {
+            raw.execute(stmt).await.expect("ddl");
+        }
+        let extra_ddl: &[&str] = if backend == "postgres" { &EXTRA_POSTGRES_DDL } else { &EXTRA_SQLITE_DDL };
+        for stmt in extra_ddl {
+            raw.execute(stmt).await.expect("ddl");
+        }
+    }
     // 100 users x 10 posts, through the ORM (not timed).
     for u in 0..100 {
         let user = User::new()
@@ -69,7 +95,135 @@ async fn setup(backend: &str) -> Db {
                 .expect("seed post");
         }
     }
+    if extra {
+        let raw = db.raw_connection();
+        for stmt in EXTRA_SEED {
+            raw.execute(stmt).await.expect("extra seed");
+        }
+    }
     db
+}
+
+/// Median of RUNS runs of `n` iterations of `$body`, in us/op.
+macro_rules! med {
+    ($name:expr, $n:expr, $i:ident, $body:expr) => {{
+        let mut samples = Vec::new();
+        for _ in 0..runs_for($name) {
+            let start = Instant::now();
+            for $i in 0..$n {
+                let _ = $i;
+                $body;
+            }
+            samples.push(start.elapsed().as_secs_f64() * 1e6 / ($n as f64));
+        }
+        eprintln!("  {} samples {samples:.1?}", $name);
+        median(samples)
+    }};
+}
+
+/// c1-c11: the broader ops (nested includes, has_many through, polymorphic, scope+join, insert_all,
+/// update_all, delete_all, count, exists, pluck, find_by on an indexed non-pk column).
+async fn extra(backend: &str) -> Value {
+    let db = setup_with(backend, true).await;
+    let db = &db;
+    let sink = User::new().email("sink@x.test".to_owned()).name("Sink".to_owned()).create(db).await.unwrap();
+    let c1 = med!("c1", 200, i, {
+        let users = User::query().with(User::posts.with(Post::comments)).order_by(User::id).limit(20).all(db).await.unwrap();
+        assert_eq!(users.len(), 20);
+        assert_eq!(users.iter().flat_map(|u| u.posts().iter()).map(|p| p.comments().len()).sum::<usize>(), 600);
+        std::hint::black_box(users);
+    });
+    let c2 = med!("c2", 200, i, {
+        let posts = Post::query().with(Post::tags).order_by(Post::id).limit(100).all(db).await.unwrap();
+        assert_eq!(posts.len(), 100);
+        assert_eq!(posts.iter().map(|p| p.tags().len()).sum::<usize>(), 200);
+        std::hint::black_box(posts);
+    });
+    let c3 = med!("c3", 200, i, {
+        let images = Image::query().with(Image::imageable).order_by(Image::id).limit(100).all(db).await.unwrap();
+        assert_eq!(images.len(), 100);
+        std::hint::black_box(images);
+    });
+    let c4 = med!("c4", 500, i, {
+        let users = User::query().join(User::posts).filter(Post::votes.ge(5)).distinct().order_by(User::id).limit(50).all(db).await.unwrap();
+        assert_eq!(users.len(), 50);
+        std::hint::black_box(users);
+    });
+    // c5: insert_all of 1000 rows (the rows are removed again, untimed, between iterations).
+    let c5 = {
+        let mut samples = Vec::new();
+        for _ in 0..runs_for("c5") {
+            let mut total = Duration::ZERO;
+            for _ in 0..10 {
+                let rows: Vec<_> = (0..1000).map(|i| Post::new().user_id(sink.id).title(format!("bulk{i}")).votes(0)).collect();
+                let start = Instant::now();
+                let n = Post::insert_many(rows).run(db).await.unwrap();
+                total += start.elapsed();
+                assert_eq!(n, 1000);
+                Post::filter(Post::user_id.eq(sink.id)).delete_all(db).await.unwrap();
+            }
+            samples.push(total.as_secs_f64() * 1e6 / 10.0);
+        }
+        eprintln!("  c5 samples {samples:.1?}");
+        median(samples)
+    };
+    let c6 = med!("c6", 2_000, i, {
+        let n = Post::filter(Post::user_id.eq(Id::<User>::new(5))).change().votes(7).update_all(db).await.unwrap();
+        assert_eq!(n, 10);
+    });
+    // c7: delete_all of 100 rows (the 100 rows are inserted untimed before each delete).
+    let c7 = {
+        let mut samples = Vec::new();
+        for _ in 0..runs_for("c7") {
+            let mut total = Duration::ZERO;
+            for _ in 0..100 {
+                let rows: Vec<_> = (0..100).map(|i| Post::new().user_id(sink.id).title(format!("del{i}")).votes(0)).collect();
+                Post::insert_many(rows).run(db).await.unwrap();
+                let start = Instant::now();
+                let n = Post::filter(Post::user_id.eq(sink.id)).delete_all(db).await.unwrap();
+                total += start.elapsed();
+                assert_eq!(n, 100);
+            }
+            samples.push(total.as_secs_f64() * 1e6 / 100.0);
+        }
+        eprintln!("  c7 samples {samples:.1?}");
+        median(samples)
+    };
+    let c8 = med!("c8", 2_000, i, {
+        let n = Post::filter(Post::votes.ge(5)).count(db).await.unwrap();
+        std::hint::black_box(n);
+    });
+    let c9 = med!("c9", 5_000, i, {
+        let e = Post::filter(Post::user_id.eq(Id::<User>::new(5))).exists(db).await.unwrap();
+        assert!(e);
+    });
+    let c10 = med!("c10", 1_000, i, {
+        let titles = Post::query().order_by(Post::id).limit(100).select(Post::title).all(db).await.unwrap();
+        assert_eq!(titles.len(), 100);
+        std::hint::black_box(titles);
+    });
+    let c11 = med!("c11", 5_000, i, {
+        let email = format!("u{}@x.test", i % 100);
+        let u = User::find_by(User::email.eq(email), db).await.unwrap();
+        assert!(u.is_some());
+    });
+    let _ = (Tag::query(), Comment::query());
+    json!({
+        "orm": "loco-orm (typed API)",
+        "backend": backend,
+        "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)",
+        "c1_nested_includes_3level": c1,
+        "c2_has_many_through_includes": c2,
+        "c3_polymorphic_includes": c3,
+        "c4_scope_join": c4,
+        "c5_insert_all_1k": c5,
+        "c6_update_all": c6,
+        "c7_delete_all_100": c7,
+        "c8_count": c8,
+        "c9_exists": c9,
+        "c10_pluck_100": c10,
+        "c11_find_by_indexed": c11,
+    })
 }
 
 async fn serial(backend: &str) -> Value {
@@ -171,6 +325,39 @@ async fn serial(backend: &str) -> Value {
         eprintln!("  b5 samples {samples:.1?}");
         median(samples)
     };
+    // b3/b4 with hooks: HookedPost (before_* only; P9 may skip BEGIN/COMMIT) and TxPost (+ no-op after_write: transaction kept).
+    macro_rules! hooked {
+        ($ty:ident, $tag:expr) => {{
+            let mut b3s = Vec::new();
+            for _ in 0..RUNS {
+                let start = Instant::now();
+                for i in 0..5_000 {
+                    let p = $ty::new().user_id(sink.id).title(format!("new{i}")).create(db).await.unwrap();
+                    std::hint::black_box(p);
+                }
+                b3s.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
+            }
+            {
+                let raw = db.raw_connection();
+                raw.execute(&format!("DELETE FROM posts WHERE user_id = {}", sink.id.get())).await.unwrap();
+            }
+            let mut hp = $ty::find(Id::<$ty>::new(1), db).await.unwrap();
+            let mut b4s = Vec::new();
+            let mut votes = 1_000_000i64;
+            for _ in 0..RUNS {
+                let start = Instant::now();
+                for _ in 0..5_000 {
+                    votes += 1;
+                    hp = hp.clone().change().votes(votes).update(db).await.unwrap();
+                }
+                b4s.push(start.elapsed().as_secs_f64() * 1e6 / 5_000.0);
+            }
+            eprintln!("  {} b3 {b3s:.1?} b4 {b4s:.1?}", $tag);
+            (median(b3s), median(b4s))
+        }};
+    }
+    let (b3_hooked, b4_hooked) = hooked!(HookedPost, "hooked");
+    let (b3_hooked_tx, b4_hooked_tx) = hooked!(TxPost, "hooked+after_write");
     json!({
         "orm": "loco-orm (this repo, typed API: find / query().order_by().limit().all() / new().create() / change().update() / with(User::posts))",
         "backend": backend,
@@ -180,6 +367,10 @@ async fn serial(backend: &str) -> Value {
         "b3_insert": b3,
         "b4_update_one_column": b4,
         "b5_eager_100_users_posts": b5,
+        "b3_insert_hooked": b3_hooked,
+        "b4_update_hooked": b4_hooked,
+        "b3_insert_hooked_tx": b3_hooked_tx,
+        "b4_update_hooked_tx": b4_hooked_tx,
         "notes": "b4: post loaded once, each op = one UPDATE of `votes` via change().votes(..).update(); b5 = with(User::posts), 2 statements"
     })
 }
@@ -242,6 +433,7 @@ async fn main() {
     let mode = std::env::var("BENCH_MODE").unwrap_or_else(|_| "serial".into());
     let out = match mode.as_str() {
         "concurrent" => concurrent(&backend).await,
+        "extra" => extra(&backend).await,
         _ => serial(&backend).await,
     };
     println!("{}", serde_json::to_string_pretty(&out).unwrap());
