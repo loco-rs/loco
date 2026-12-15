@@ -64,3 +64,11 @@ The extra cost grows with the number of models, not with the size of the change.
 | dev incremental, comment line in one model file | 4.0 s |
 
 Same pattern as the 30-model crate (G5): any edit that adds an impl block costs most of a clean build; edits that do not cost about 4 s. Release app-only was not isolated (one run with dependencies: 179 s).
+
+## S13 as a real change: dropped (ui gate)
+
+Built the generic `Col<M, L, G, J>` on the merged baseline (patch: `s13-wip.patch`; grouped `Cols` tuples of 32 to cover 100+ column models). Suites pass; `ui`: 92 of 352 cases differ (`s13-ui-diffs.txt`).
+Not fixable inside the design: rustc itself prints `Self` in its own help/note lines ("the trait `ColOrdered<post::__names::title, .., Col<Post, post::__names::title, 0, 2>, ..>` is not implemented", "required by a bound in `Col::<M, L, G, J>::eq`"), so `Col<..>`, `__names` and the index reach the user whatever `on_unimplemented` says. The message line and the required-column label could be improved, but the gate (no `Col<..>`, `__names` or index anywhere) cannot be met.
+Regressions: required-column label loses model and type; value-type errors name the column only inside `Col<..>`; "other types implement `Column`" suggestions replaced by unrelated `Projection` impls; `NoDefault: Default` and E0271 errors on some cases.
+Measured benefit (spike, 30 models): release clean 11.0 -> 7.6 s, dev clean 13.2 -> 8.9 s, dev add-column 12.3-14.5 -> 9.2 s.
+Status: dropped, code reverted. `kpi12_apps` `ar: None` failures reproduce on the baseline (oracle not available here), not caused by S13.
