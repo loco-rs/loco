@@ -35,3 +35,32 @@ Same 30 models split into `src/m00.rs..m29.rs`, dev incremental, line-adding edi
 | same-length type edit in m05 | 5.3 s |
 
 Per-file does not help an add-column edit (12.3 s, against 14.5 s in one file). Any edit that does not add a column takes about 5.5 s in either layout. So the first G2 explanation (line shifts across files) was only part of it: the cost is specific to adding a column, about 7 s more than a type edit, and under `-Zincremental-ignore-spans` it fell to 5-6 s in the single-file layout. One model's whole check is about 0.4 s clean, so 7 s means the new column's items invalidate neighbours' checks (relations reference each other), probably through spans on the changed model's tokens. Not yet isolated.
+
+### G5 / S13: why adding a column costs ~7 s incrementally (cause isolated)
+
+`-Ztime-passes` on the add-column incremental rebuild (30 models, warm deps): `coherence_checking` 3.2 s, `type_check_crate` 4.2 s, `MIR_borrow_checking` 3.9 s all rerun in full. rustc invalidates every body that selects a trait whenever that trait's impl list changes. Each new column adds about 8 trait impls: `Clone`, `Copy`, `Debug`, `TrivialClone` (derives on the unit struct), `Column`, `Assignable`, `__settable`, `__willable`, plus 5 `core::ops` impls for a numeric column.
+
+Proof (dev incremental, warm, one appended item in `lib.rs`):
+
+| Models | + `#[derive(Clone, Copy, Debug)] struct Dummy;` | + plain `struct Dummy;` | Difference |
+|---|---|---|---|
+| 30 | 10.3 s | 4.4 s | 5.9 s |
+| 10 | 3.7 s | 1.8 s | 1.9 s |
+
+The extra cost grows with the number of models, not with the size of the change.
+
+| # | Area | Finding | Where | Src | Expected | Owner | Status |
+|---|---|---|---|---|---|---|---|
+| G5 | compile | The cost is **any new impl block**, not the std derives. On the 30-model crate (dev incremental, warm): a new plain `struct` costs 4.5 s; `struct` + `impl S { fn f() }` 10.6 s; `struct` + a new local trait impl 10.3-10.5 s; derive struct 10.3 s. Adding any impl block changes rustc's crate-wide inherent-impl or trait-impl map, which invalidates type check and borrowck of every body, and the cost grows with the number of models (30 models +6 s, 10 models +2 s). Each column adds about 25 impl blocks (derives, `Column`, operand and ordered traits, `__is_set`, `eq`/`ne` inherent block, arithmetic ops), so any partial reduction gives nothing: one impl is enough. | `gen_module.rs`, `gen_changes.rs`, `gen_consts.rs` | M | add-column incremental ~2x only if a column adds zero impl blocks | GEN | **Found, not fixed.** Both designs tried on paper fail the target: `Col<N>` and a named marker `Col<post::title>` still need a per-column impl (Spec data, per-column on_unimplemented operand traits, `__is_set` typestate, normalizer `eq`). Zero-impl columns need a full redesign of the generated surface (generic inherent methods in loco-orm, typestate without per-column traits, diagnostics from `{N}` placeholders). Not done in this phase. |
+
+### Baseline (b): `loco new` rest/sqlite app, 20 generated models (+ users)
+
+`loco generate model thingNN title:string! body:text score:int active:bool price:float label:string user:references` x20, one file per model, `+1.98`, dev profile, deps warm, app crate only (median of 2):
+
+| Measure | Time |
+|---|---|
+| dev clean (app crate) | 24.3 s |
+| dev incremental, add a column to one model | 19.5 s |
+| dev incremental, comment line in one model file | 4.0 s |
+
+Same pattern as the 30-model crate (G5): any edit that adds an impl block costs most of a clean build; edits that do not cost about 4 s. Release app-only was not isolated (one run with dependencies: 179 s).
