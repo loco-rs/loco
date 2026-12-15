@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
 use crate::model::{Keyed, Model, Morph, MorphTo};
-use crate::query::{fetch_models, model_columns, plain_join, Query};
+use crate::query::{fetch_models, model_columns, plain_join, Query, TargetMeta};
 use crate::types::{Bind, CompositeKey, SqlType};
 
 /// The most keys one preload statement binds (D170).
@@ -4267,7 +4267,7 @@ where
             let mut hops = self.hops();
             apply_deleted(&mut hops, self.deleted);
             for k in 0..hops.len() {
-                plan.expect(stage_select::<R>(&hops, k, None));
+                plan.expect(stage_select(TargetMeta::of::<R::Target>(), &hops, k, None));
             }
             return;
         }
@@ -4303,7 +4303,15 @@ where
                 self.shape(),
                 to_read.iter().map(SqlType::to_bind).collect(),
                 Box::new(move |chunk| {
-                    select_of::<R>(&hops, filter.as_ref(), &order, deleted, per_parent, chunk)
+                    select_of(
+                        TargetMeta::of::<R::Target>(),
+                        &hops,
+                        filter.as_ref(),
+                        &order,
+                        deleted,
+                        per_parent,
+                        chunk,
+                    )
                 }),
                 &tag,
             );
@@ -4466,14 +4474,14 @@ fn hop_walkable(hop: &Hop) -> bool {
 
 /// The statement of stage `k` of a through chain for `keys` (empty: the shape): a middle link
 /// reads its match key and the next link's key, the last reads the target and its match key.
-fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> SelectAst {
+fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> SelectAst {
     let hop = &hops[k];
     let table = hop.to_table;
     let matched = Node::column(table, hop.to_col);
     let columns = if k + 1 == hops.len() {
-        let mut columns = model_columns::<R::Target>();
+        let mut columns = t.columns_nodes();
         // The key is read from the model's own column when the target has it (Rails: `t.*`).
-        if target_slot::<R>(table, hop.to_col).is_none() {
+        if target_slot(t, table, hop.to_col).is_none() {
             columns.push(matched.clone());
         }
         columns
@@ -4518,22 +4526,219 @@ fn stage_select<R: Relation>(hops: &[Hop], k: usize, keys: Option<&[Bind]>) -> S
 
 /// Where the target's own column `column` of `table` sits in a statement that reads the target's
 /// columns first: the owner key of a preload needs no column of its own when the target has it.
-fn target_slot<R: Relation>(table: &str, column: &str) -> Option<usize> {
-    if table != <R::Target as Model>::TABLE {
+fn target_slot(t: TargetMeta, table: &str, column: &str) -> Option<usize> {
+    if table != t.table {
         return None;
     }
-    <R::Target as Model>::COLUMNS
-        .iter()
-        .position(|c| c.name == column)
+    t.columns.iter().position(|c| c.name == column)
 }
 
 /// The position of a preload statement's owner key in its row.
-fn owner_slot<R: Relation>(hops: &[Hop]) -> usize {
+fn owner_slot(t: TargetMeta, hops: &[Hop]) -> usize {
     match hops {
-        [hop] if hop.rest.is_empty() => target_slot::<R>(hop.to_table, hop.to_col),
+        [hop] if hop.rest.is_empty() => target_slot(t, hop.to_table, hop.to_col),
         _ => None,
     }
-    .unwrap_or(<R::Target as Model>::COLUMNS.len())
+    .unwrap_or(t.columns.len())
+}
+
+/// The stamp of one owner's link scope: the blank statement when the scope added only a filter
+/// and an order, those two carried on it; `None` when it changed anything else.
+fn owner_stamp((blank, mut scoped): (SelectAst, SelectAst)) -> Option<SelectAst> {
+    let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
+    if scoped != blank {
+        return None;
+    }
+    let mut stamp = blank;
+    stamp.filter = filter;
+    stamp.order = order;
+    Some(stamp)
+}
+
+/// A `through` whose first link reads the owner (D448): one statement of the link per distinct
+/// stamp and chunk of owner keys; the `(match key -> next keys)` map and the next keys, in order.
+#[allow(clippy::type_complexity)]
+async fn read_links<E: Executor>(
+    t: TargetMeta,
+    hops: &[Hop],
+    stamps: &[SelectAst],
+    keys: &[Option<Bind>],
+    db: &E,
+) -> Result<(crate::error::fx::FxHashMap<BindKey, Vec<Bind>>, Vec<Bind>)> {
+    let decode_match = hops[0].key.ok_or_else(no_decoder)?;
+    let decode_next = hops[1].key.ok_or_else(no_decoder)?;
+    let mut first = hops.to_vec();
+    if first[0].scope.pending == Some(OWNER_ONLY) {
+        first[0].scope.pending = None;
+    }
+    let mut groups: Vec<(usize, Vec<Bind>)> = Vec::new();
+    for (at, key) in keys.iter().enumerate() {
+        let Some(bind) = key else {
+            continue;
+        };
+        let group = match groups
+            .iter()
+            .position(|(head, _)| stamps[*head] == stamps[at])
+        {
+            Some(group) => group,
+            None => {
+                groups.push((at, Vec::new()));
+                groups.len() - 1
+            }
+        };
+        if !groups[group].1.contains(bind) {
+            groups[group].1.push(bind.clone());
+        }
+    }
+    let key_width = hops[0].to_cols().len();
+    let mut links: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
+    let mut next: Vec<Bind> = Vec::new();
+    for (head, binds) in &groups {
+        let stamp = &stamps[*head];
+        for chunk in binds.chunks(chunk_of(key_width)) {
+            let mut ast = stage_select(t, &first, 0, Some(chunk));
+            if let Some(scope) = &stamp.filter {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(rest) => scope.clone().and(rest),
+                    None => scope.clone(),
+                });
+            }
+            let mut order = stamp.order.clone();
+            order.append(&mut ast.order);
+            ast.order = order;
+            let statement = crate::render::select(&ast, db.dialect())?;
+            let mut taken = crate::error::fx::FxHashSet::default();
+            for row in &db.__fetch(statement).await? {
+                // The link table is read as `t.*` (D542): its keys are found by name.
+                let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
+                let at_next = row.index_of(hops[1].from_col).ok_or_else(no_decoder)?;
+                let (Some(m), Some(n)) = (decode_match(row, at_match)?, decode_next(row, at_next)?)
+                else {
+                    continue;
+                };
+                if hops[0].scope.first && !taken.insert(bkey(&m)) {
+                    continue;
+                }
+                if !next.contains(&n) {
+                    next.push(n.clone());
+                }
+                links.entry(bkey(&m)).or_default().push(n);
+            }
+        }
+    }
+    Ok((links, next))
+}
+
+/// The target rows `next` keys reach over the rest of a `through` chain, each with its owner key.
+async fn read_reached<E: Executor>(
+    t: TargetMeta,
+    rest: &[Hop],
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    next: &[Bind],
+    db: &E,
+) -> Result<Vec<(Bind, crate::driver::Row)>> {
+    let decode_next = rest[0].key.ok_or_else(no_decoder)?;
+    // The key sits where the target's own column is when it has one (D542).
+    let width = owner_slot(t, rest);
+    let mut out = Vec::new();
+    for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
+        let ast = select_of(t, rest, filter, order, None, None, chunk);
+        if ast.is_empty_set() {
+            continue;
+        }
+        let statement = crate::render::select(&ast, db.dialect())?;
+        for row in db.__fetch(statement).await? {
+            if let Some(key) = decode_next(&row, width)? {
+                out.push((key, row));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Owners whose scope stamps are equal, with the distinct keys of each group, for each group of
+/// two or more: `(first owner, keys)`. An owner with no stamp or no key is in none.
+fn share_groups(scopes: &[Option<SelectAst>], keys: &[Option<Bind>]) -> Vec<(usize, Vec<Bind>)> {
+    let mut shared: Vec<(usize, Vec<Bind>)> = Vec::new();
+    for at in 0..scopes.len() {
+        let (Some(stamp), Some(_)) = (&scopes[at], &keys[at]) else {
+            continue;
+        };
+        let group = scopes
+            .iter()
+            .filter(|other| other.as_ref() == Some(stamp))
+            .count();
+        if group < 2
+            || scopes[..at]
+                .iter()
+                .any(|earlier| earlier.as_ref() == Some(stamp))
+        {
+            continue;
+        }
+        let mut binds: Vec<Bind> = Vec::new();
+        for (other, key) in scopes.iter().zip(keys) {
+            if other.as_ref() != Some(stamp) {
+                continue;
+            }
+            if let Some(bind) = key
+                && !binds.contains(bind)
+            {
+                binds.push(bind.clone());
+            }
+        }
+        shared.push((at, binds));
+    }
+    shared
+}
+
+/// The rows of an include's statements for `binds`, one statement per chunk of keys. With a
+/// `stamp`, an owner group's own filter and order join each statement.
+#[allow(clippy::too_many_arguments)]
+async fn read_target_chunks<E: Executor>(
+    t: TargetMeta,
+    hops: Vec<Hop>,
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    deleted: Option<Deleted>,
+    per_parent: Option<u64>,
+    binds: &[Bind],
+    stamp: Option<&SelectAst>,
+    db: &E,
+) -> Result<Vec<crate::driver::Row>> {
+    let key_width = hops.first().map_or(1, |hop| hop.to_cols().len());
+    let mut rows = Vec::new();
+    for chunk in binds.chunks(chunk_of(key_width)) {
+        let mut ast = select_of(t, &hops, filter, order, deleted, per_parent, chunk);
+        if let Some(stamp) = stamp {
+            if ast.pending == Some(OWNER_ONLY) && ast.limit.is_none() && ast.offset.is_none() {
+                // The marker says "one owner"; this statement is the group's, built from an
+                // owner scope that adds only a filter and an order.
+                ast.pending = None;
+            }
+            if let Some(scope) = &stamp.filter {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(rest) => scope.clone().and(rest),
+                    None => scope.clone(),
+                });
+            }
+            let mut order = stamp.order.clone();
+            order.append(&mut ast.order);
+            ast.order = order;
+        }
+        if ast.is_empty_set() {
+            continue;
+        }
+        let statement = crate::render::select(&ast, db.dialect())?;
+        let read = db.__fetch(statement).await?;
+        // The usual one chunk hands its rows on as read.
+        if rows.is_empty() {
+            rows = read;
+        } else {
+            rows.extend(read);
+        }
+    }
+    Ok(rows)
 }
 
 fn no_decoder() -> Error {
@@ -4542,7 +4747,8 @@ fn no_decoder() -> Error {
 
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
-fn walk_stages<R: Relation>(
+fn walk_stages(
+    t: TargetMeta,
     hops: &[Hop],
     owners: &[Bind],
     fetched: &Fetched,
@@ -4561,7 +4767,7 @@ fn walk_stages<R: Relation>(
         let mut taken = crate::error::fx::FxHashSet::default();
         // The middle table is read as `t.*`: its keys are found by name, once per stage.
         let mut slots: Option<(usize, usize)> = None;
-        for row in fetched.rows(&stage_select::<R>(hops, k, None)) {
+        for row in fetched.rows(&stage_select(t, hops, k, None)) {
             let (at_match, at_next) = match slots {
                 Some(slots) => slots,
                 None => {
@@ -4594,7 +4800,8 @@ fn walk_stages<R: Relation>(
 }
 
 /// The statement that reads the targets of `chunk`'s keys, owner key last.
-fn select_of<R: Relation>(
+fn select_of(
+    t: TargetMeta,
     base: &[Hop],
     filter: Option<&Node>,
     order: &[OrderAst],
@@ -4602,12 +4809,12 @@ fn select_of<R: Relation>(
     per_parent: Option<u64>,
     chunk: &[Bind],
 ) -> SelectAst {
-    let mut columns = model_columns::<R::Target>();
+    let mut columns = t.columns_nodes();
     // Built once: a default scope is a function and a read applies it once (D246).
     let mut hops = base.to_vec();
     apply_deleted(&mut hops, deleted);
-    let (mut ast, first) = chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
-    if owner_slot::<R>(base) == <R::Target as Model>::COLUMNS.len() {
+    let (mut ast, first) = chain_select_hops(&hops, t.table, Vec::new());
+    if owner_slot(t, base) == t.columns.len() {
         columns.extend(flat_columns(first.clone()));
     }
     ast.columns = columns;
@@ -4623,7 +4830,7 @@ fn select_of<R: Relation>(
     crate::query::lead_with_default_scope(&mut ast, base);
     ast.order.extend(order.iter().cloned());
     match per_parent {
-        Some(n) => windowed_per_parent::<R>(ast, partition, n),
+        Some(n) => windowed_per_parent(t, ast, partition, n),
         None => ast,
     }
 }
@@ -4633,7 +4840,8 @@ fn select_of<R: Relation>(
 /// named for the target, the numbers `<= n` are kept outside. The owner key columns that are not
 /// the target's own are carried out under `__o<i>` so the row keeps its layout (target columns,
 /// then the key).
-fn windowed_per_parent<R: Relation>(
+fn windowed_per_parent(
+    t: TargetMeta,
     mut inner: SelectAst,
     partition: Vec<Node>,
     n: u64,
@@ -4641,8 +4849,8 @@ fn windowed_per_parent<R: Relation>(
     use crate::ast::{Func, WindowAst};
     const NUMBER: &str = "__rn";
     const OWNERS: [&str; 4] = ["__o0", "__o1", "__o2", "__o3"];
-    let own = <R::Target as Model>::COLUMNS.len();
-    let mut outer_columns = model_columns::<R::Target>();
+    let own = t.columns.len();
+    let mut outer_columns = t.columns_nodes();
     let mut keys: Vec<Node> = Vec::new();
     for (i, column) in inner.columns.split_off(own).into_iter().enumerate() {
         let alias = OWNERS.get(i).copied().unwrap_or("__o3");
@@ -4663,7 +4871,7 @@ fn windowed_per_parent<R: Relation>(
         }),
         NUMBER,
     ));
-    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, outer_columns);
+    let mut ast = SelectAst::new(t.table, outer_columns);
     ast.model = inner.model;
     ast.from = Some(Box::new(inner));
     ast.and_filter(Node::AliasRef(NUMBER).binary(
@@ -4708,13 +4916,37 @@ where
 
     /// The statement of this include for `chunk`'s keys.
     fn select(&self, chunk: &[Bind]) -> SelectAst {
-        select_of::<R>(
+        select_of(
+            TargetMeta::of::<R::Target>(),
             &self.hops(),
             self.filter.as_ref(),
             &self.order,
             self.deleted,
             self.per_parent,
             chunk,
+        )
+    }
+
+    /// The rows of this include's statements for `binds`, one statement per chunk of keys; with a
+    /// `stamp`, the group's own scope joins each statement (an owner scope that adds only a filter
+    /// and an order).
+    fn read_chunks<'a, E: Executor>(
+        &'a self,
+        binds: &'a [Bind],
+        stamp: Option<&'a SelectAst>,
+        db: &'a E,
+    ) -> impl Future<Output = Result<Vec<crate::driver::Row>>> + Send + 'a {
+        let hops = self.hops();
+        read_target_chunks(
+            TargetMeta::of::<R::Target>(),
+            hops,
+            self.filter.as_ref(),
+            &self.order,
+            self.deleted,
+            self.per_parent,
+            binds,
+            stamp,
+            db,
         )
     }
 
@@ -4863,108 +5095,31 @@ where
                     "a `through` over a link that reads the owner needs a plain first link".into(),
                 ));
             }
-            let decode_match = hops[0].key.ok_or_else(no_decoder)?;
-            let decode_next = hops[1].key.ok_or_else(no_decoder)?;
-            let mut first = hops.clone();
-            if first[0].scope.pending == Some(OWNER_ONLY) {
-                first[0].scope.pending = None;
-            }
             let mut stamps: Vec<SelectAst> = Vec::with_capacity(parents.len());
             for parent in parents {
-                let stamp = R::link_owner_scope_ast(parent).and_then(|(blank, mut scoped)| {
-                    let (filter, order) = (scoped.filter.take(), std::mem::take(&mut scoped.order));
-                    if scoped != blank {
-                        return None;
-                    }
-                    let mut stamp = blank;
-                    stamp.filter = filter;
-                    stamp.order = order;
-                    Some(stamp)
-                });
-                let Some(stamp) = stamp else {
+                let Some(stamp) = R::link_owner_scope_ast(parent).and_then(owner_stamp) else {
                     return Err(Error::Configuration(
                         "the scope of a link may add only a filter and an order when its `through` is preloaded".into(),
                     ));
                 };
                 stamps.push(stamp);
             }
-            let mut groups: Vec<(usize, Vec<Bind>)> = Vec::new();
-            for (at, parent) in parents.iter().enumerate() {
-                let Some(key) = R::source_key(parent) else {
-                    continue;
-                };
-                let bind = key.to_bind();
-                let group = match groups
-                    .iter()
-                    .position(|(head, _)| stamps[*head] == stamps[at])
-                {
-                    Some(group) => group,
-                    None => {
-                        groups.push((at, Vec::new()));
-                        groups.len() - 1
-                    }
-                };
-                if !groups[group].1.contains(&bind) {
-                    groups[group].1.push(bind);
-                }
-            }
-            let key_width = hops[0].to_cols().len();
-            let mut links: crate::error::fx::FxHashMap<BindKey, Vec<Bind>> = Default::default();
-            let mut next: Vec<Bind> = Vec::new();
-            for (head, binds) in &groups {
-                let stamp = &stamps[*head];
-                for chunk in binds.chunks(chunk_of(key_width)) {
-                    let mut ast = stage_select::<R>(&first, 0, Some(chunk));
-                    if let Some(scope) = &stamp.filter {
-                        ast.filter = Some(match ast.filter.take() {
-                            Some(rest) => scope.clone().and(rest),
-                            None => scope.clone(),
-                        });
-                    }
-                    let mut order = stamp.order.clone();
-                    order.append(&mut ast.order);
-                    ast.order = order;
-                    let statement = crate::render::select(&ast, db.dialect())?;
-                    let mut taken = crate::error::fx::FxHashSet::default();
-                    for row in &db.__fetch(statement).await? {
-                        // The link table is read as `t.*` (D542): its keys are found by name.
-                        let at_match = row.index_of(hops[0].to_col).ok_or_else(no_decoder)?;
-                        let at_next = row.index_of(hops[1].from_col).ok_or_else(no_decoder)?;
-                        let (Some(m), Some(n)) =
-                            (decode_match(row, at_match)?, decode_next(row, at_next)?)
-                        else {
-                            continue;
-                        };
-                        if hops[0].scope.first && !taken.insert(bkey(&m)) {
-                            continue;
-                        }
-                        if !next.contains(&n) {
-                            next.push(n.clone());
-                        }
-                        links.entry(bkey(&m)).or_default().push(n);
-                    }
-                }
-            }
+            let keys: Vec<Option<Bind>> = parents
+                .iter()
+                .map(|parent| R::source_key(parent).map(|key| key.to_bind()))
+                .collect();
+            let target = TargetMeta::of::<R::Target>();
+            let (links, next) = read_links(target, &hops, &stamps, &keys, db).await?;
             let rest = hops[1..].to_vec();
-            // The key sits where the target's own column is when it has one (D542).
-            let width = owner_slot::<R>(&rest);
             let mut reached: crate::error::fx::FxHashMap<BindKey, Vec<R::Target>> =
                 Default::default();
-            for chunk in next.chunks(chunk_of(rest[0].to_cols().len())) {
-                let ast =
-                    select_of::<R>(&rest, self.filter.as_ref(), &self.order, None, None, chunk);
-                if ast.is_empty_set() {
-                    continue;
-                }
-                let statement = crate::render::select(&ast, db.dialect())?;
-                for row in &db.__fetch(statement).await? {
-                    if let Some(key) = decode_next(row, width)? {
-                        reached
-                            .entry(bkey(&key))
-                            .or_default()
-                            .push(<R::Target as Model>::__found(row, 0)?);
-                    }
-                }
+            for (key, row) in
+                read_reached(target, &rest, self.filter.as_ref(), &self.order, &next, db).await?
+            {
+                reached
+                    .entry(bkey(&key))
+                    .or_default()
+                    .push(<R::Target as Model>::__found(&row, 0)?);
             }
             let mut out = Vec::with_capacity(parents.len());
             for parent in parents {
@@ -5019,7 +5174,14 @@ where
                     owners.clone()
                 } else {
                     let Some(fetched) = fetched else { return };
-                    match walk_stages::<R>(&hops, &owners, fetched, start, k) {
+                    match walk_stages(
+                        TargetMeta::of::<R::Target>(),
+                        &hops,
+                        &owners,
+                        fetched,
+                        start,
+                        k,
+                    ) {
                         Ok((_, keys)) => keys,
                         // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
                         Err(_) => Vec::new(),
@@ -5039,9 +5201,11 @@ where
                 stage.store(k + 1, Ordering::SeqCst);
                 let build_hops = hops.clone();
                 plan.add(
-                    stage_select::<R>(&hops, k, None),
+                    stage_select(TargetMeta::of::<R::Target>(), &hops, k, None),
                     keys,
-                    Box::new(move |chunk| stage_select::<R>(&build_hops, k, Some(chunk))),
+                    Box::new(move |chunk| {
+                        stage_select(TargetMeta::of::<R::Target>(), &build_hops, k, Some(chunk))
+                    }),
                 );
             }
         };
@@ -5055,7 +5219,7 @@ where
             let Some(loads) = hop.scope.loads.clone() else {
                 continue;
             };
-            let shape = stage_select::<R>(&hops, at, None);
+            let shape = stage_select(TargetMeta::of::<R::Target>(), &hops, at, None);
             let asked = stage.clone();
             let done = std::sync::atomic::AtomicBool::new(false);
             plan.follow(Box::new(move |fetched, plan| {
@@ -5135,14 +5299,30 @@ where
         let owners: Vec<Bind> = owner_keys.iter().map(|(_, bind)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
         let (start, first_keys) = skipped.clone().unwrap_or_else(|| (0, owners.clone()));
-        let (levels, _) = walk_stages::<R>(&hops, &first_keys, fetched, start, last)?;
+        let (levels, _) = walk_stages(
+            TargetMeta::of::<R::Target>(),
+            &hops,
+            &first_keys,
+            fetched,
+            start,
+            last,
+        )?;
         let decode_last = hops[last].key.ok_or_else(no_decoder)?;
-        let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
-            .unwrap_or(<R::Target as Model>::COLUMNS.len());
+        let width = target_slot(
+            TargetMeta::of::<R::Target>(),
+            hops[last].to_table,
+            hops[last].to_col,
+        )
+        .unwrap_or(<R::Target as Model>::COLUMNS.len());
         let mut finals: crate::error::fx::FxHashMap<BindKey, Vec<(usize, R::Target)>> =
             Default::default();
         for (index, row) in fetched
-            .rows(&stage_select::<R>(&hops, last, None))
+            .rows(&stage_select(
+                TargetMeta::of::<R::Target>(),
+                &hops,
+                last,
+                None,
+            ))
             .enumerate()
         {
             if let Some(key) = decode_last(row, width)? {
@@ -5240,7 +5420,7 @@ where
     /// own keys, one per owner for a single-row relation.
     fn planned_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let (pooled, unique) = self.split_pool(parents);
-        let width = owner_slot::<R>(&self.hops());
+        let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
         let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
             .into_iter()
             .map(|(key, target)| (target, Some(key)))
@@ -5333,89 +5513,28 @@ where
                 // branches by the merged scope relation): `... LIKE '%david%' AND author_id IN (1, 4)`.
                 let scopes: Vec<Option<SelectAst>> = parents
                     .iter()
-                    .map(|parent| {
-                        let (blank, mut scoped) = crate::query::owner_scope_ast::<R>(parent);
-                        let (filter, order) =
-                            (scoped.filter.take(), std::mem::take(&mut scoped.order));
-                        if scoped != blank {
-                            return None;
-                        }
-                        let mut stamp = blank;
-                        stamp.filter = filter;
-                        stamp.order = order;
-                        Some(stamp)
-                    })
+                    .map(|parent| owner_stamp(crate::query::owner_scope_ast::<R>(parent)))
                     .collect();
-                let mut shared: Vec<(usize, Vec<Bind>)> = Vec::new();
-                for (at, parent) in parents.iter().enumerate() {
-                    let (Some(stamp), Some(_)) = (&scopes[at], R::source_key(parent)) else {
-                        continue;
-                    };
-                    let group = scopes
-                        .iter()
-                        .zip(parents)
-                        .filter(|(other, _)| other.as_ref() == Some(stamp))
-                        .count();
-                    if group < 2
-                        || scopes[..at]
-                            .iter()
-                            .any(|earlier| earlier.as_ref() == Some(stamp))
-                    {
-                        continue;
-                    }
-                    let mut binds: Vec<Bind> = Vec::new();
-                    for (other, owner) in scopes.iter().zip(parents) {
-                        if other.as_ref() != Some(stamp) {
-                            continue;
-                        }
-                        if let Some(other_key) = R::source_key(owner) {
-                            let bind = other_key.to_bind();
-                            if !binds.contains(&bind) {
-                                binds.push(bind);
-                            }
-                        }
-                    }
-                    shared.push((at, binds));
-                }
+                let keys: Vec<Option<Bind>> = parents
+                    .iter()
+                    .map(|parent| R::source_key(parent).map(|key| key.to_bind()))
+                    .collect();
+                let shared = share_groups(&scopes, &keys);
                 let mut read: Vec<(Vec<usize>, OwnedTargets<R>)> = Vec::new();
-                let width = owner_slot::<R>(&self.hops());
+                let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
                 for (at, binds) in &shared {
                     // reason: `shared` holds only owners whose `scopes` entry was `Some` above.
                     let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
                     let members: Vec<usize> = (0..parents.len())
                         .filter(|i| scopes[*i].as_ref() == Some(stamp))
                         .collect();
-                    let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
-                    let mut rows = Vec::new();
-                    for chunk in binds.chunks(chunk_of(key_width)) {
-                        let mut ast = self.select(chunk);
-                        if ast.pending == Some(OWNER_ONLY)
-                            && ast.limit.is_none()
-                            && ast.offset.is_none()
-                        {
-                            // The marker says "one owner"; this statement is the group's, built from an
-                            // owner scope that adds only a filter and an order.
-                            ast.pending = None;
-                        }
-                        if let Some(scope) = &stamp.filter {
-                            ast.filter = Some(match ast.filter.take() {
-                                Some(rest) => scope.clone().and(rest),
-                                None => scope.clone(),
-                            });
-                        }
-                        let mut order = stamp.order.clone();
-                        order.append(&mut ast.order);
-                        ast.order = order;
-                        if ast.is_empty_set() {
-                            continue;
-                        }
-                        let statement = crate::render::select(&ast, db.dialect())?;
-                        for row in &db.__fetch(statement).await? {
-                            rows.push((
-                                <R::Target as Model>::__found(row, 0)?,
-                                <R::Key as SqlType>::decode(row, width)?,
-                            ));
-                        }
+                    let read_rows = self.read_chunks(binds, Some(stamp), db).await?;
+                    let mut rows = Vec::with_capacity(read_rows.len());
+                    for row in &read_rows {
+                        rows.push((
+                            <R::Target as Model>::__found(row, 0)?,
+                            <R::Key as SqlType>::decode(row, width)?,
+                        ));
                     }
                     read.push((members, rows));
                 }
@@ -5458,7 +5577,7 @@ where
             let planned = fetched;
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let (pooled, unique) = self.split_pool(parents);
-            let width = owner_slot::<R>(&self.hops());
+            let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
             let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
@@ -5502,22 +5621,15 @@ where
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-                let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
-                for chunk in unique.chunks(chunk_of(key_width)) {
-                    let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
-                    let ast = self.select(&binds);
-                    if !ast.is_empty_set() {
-                        let statement = crate::render::select(&ast, db.dialect())?;
-                        let read = db.__fetch(statement).await?;
-                        // One growth to the size the statement returned, not a doubling per fill.
-                        rows.reserve(read.len());
-                        for row in &read {
-                            rows.push((
-                                <R::Target as Model>::__found(row, 0)?,
-                                <R::Key as SqlType>::decode(row, width)?,
-                            ));
-                        }
-                    }
+                let binds: Vec<Bind> = unique.iter().map(SqlType::to_bind).collect();
+                let read = self.read_chunks(&binds, None, db).await?;
+                // One growth to the size the statements returned, not a doubling per fill.
+                rows.reserve(read.len());
+                for row in &read {
+                    rows.push((
+                        <R::Target as Model>::__found(row, 0)?,
+                        <R::Key as SqlType>::decode(row, width)?,
+                    ));
                 }
             }
             // A relation that reaches one row from an owner (`has_one`, `belongs_to`) keeps the
