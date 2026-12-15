@@ -60,9 +60,9 @@ impl<'a> Generator<'a> {
                             && !taken)
                             .then(|| r.name.clone())
                     });
-                    let alias = alias.map(|name| {
+                    // The setter under its own name, then under each alias name.
+                    let setter = |name: &Ident| {
                         quote! {
-                            #[doc(hidden)]
                             pub fn #name(
                                 mut self,
                                 value: impl #p::Value<#module::#ident, #ty>,
@@ -74,39 +74,21 @@ impl<'a> Generator<'a> {
                                 #new_shape { values: self.values, state: ::core::marker::PhantomData }
                             }
                         }
+                    };
+                    let main = setter(ident);
+                    let alias = alias.map(|name| {
+                        let setter = setter(&name);
+                        quote!(#[doc(hidden)] #setter)
                     });
                     // `alias_attribute :heading, :title`: the same setter under the alias name.
                     let attr_aliases: Vec<Tokens> = self
                         .aliases
                         .iter()
                         .filter(|(_, target)| target == &field.column)
-                        .map(|(name, _)| {
-                            let name = format_ident!("{}", name);
-                            quote! {
-                                pub fn #name(
-                                    mut self,
-                                    value: impl #p::Value<#module::#ident, #ty>,
-                                ) -> #new_shape<(#(#after,)*)> {
-                                    self.values.push((
-                                        #column,
-                                        #p::Value::<#module::#ident, #ty>::into_bind(value),
-                                    ));
-                                    #new_shape { values: self.values, state: ::core::marker::PhantomData }
-                                }
-                            }
-                        })
+                        .map(|(name, _)| setter(&format_ident!("{}", name)))
                         .collect();
                     quote! {
-                        pub fn #ident(
-                            mut self,
-                            value: impl #p::Value<#module::#ident, #ty>,
-                        ) -> #new_shape<(#(#after,)*)> {
-                            self.values.push((
-                                #column,
-                                #p::Value::<#module::#ident, #ty>::into_bind(value),
-                            ));
-                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
-                        }
+                        #main
                         #alias
                         #(#attr_aliases)*
                     }

@@ -138,41 +138,30 @@ impl<'a> Generator<'a> {
                     let alias = field.alias_of.is_some();
                     let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
                     if !alias {
-                        infos.push(quote! {
-                            #p::ColumnInfo {
-                                name: #type_column,
-                                field: #field_name,
-                                logical: #p::LogicalType::Text,
-                                nullable: #nullable,
-                                has_default: false,
-                                primary_key: false,
-                                readonly: false,
-                                generated: false,
-                                encryption: ::core::option::Option::None,
-                                changed: ::core::option::Option::None,
-                                inspect: ::core::option::Option::None,
-                            }
-                        });
-                        let mask = morph.shared_mask();
-                        for (at, name) in id_columns.iter().enumerate() {
-                            if mask.get(at).copied().unwrap_or(false) {
-                                continue;
-                            }
-                            infos.push(quote! {
+                        let info = |name: &str, logical: &Tokens| {
+                            quote! {
                                 #p::ColumnInfo {
                                     name: #name,
                                     field: #field_name,
-                                    logical: #id_logical,
+                                    logical: #logical,
                                     nullable: #nullable,
                                     has_default: false,
                                     primary_key: false,
                                     readonly: false,
                                     generated: false,
                                     encryption: ::core::option::Option::None,
-                                changed: ::core::option::Option::None,
-                                inspect: ::core::option::Option::None,
+                                    changed: ::core::option::Option::None,
+                                    inspect: ::core::option::Option::None,
                                 }
-                            });
+                            }
+                        };
+                        infos.push(info(&type_column, &quote!(#p::LogicalType::Text)));
+                        let mask = morph.shared_mask();
+                        for (at, name) in id_columns.iter().enumerate() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
+                            infos.push(info(name, &id_logical));
                         }
                     }
                     let id_offset = offset + 1;

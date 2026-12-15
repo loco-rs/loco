@@ -105,3 +105,5 @@ Also re-checked `kpi12_apps` on clean HEAD: same `ar: None` failure, so it is th
 | NewX: Unset/Set setter impls merged into one impl per column | 111,609 (-1.7%) | 10.3 s | 12.0 s | 13.6 s |
 
 Both are inside the 1.3x tie band on every wall-time metric. Not shipped (G4 would also widen the surface through `Deref`).
+
+LoadedX (read, not built): about 250 of 3,641 expanded lines in Item05, 13 pub fns and about 8 trait impls, mostly thin delegation over `L`. The only real shrink is a generic `Loaded<M, L>`, the same move as S13, which prints `Loaded<..>` in rustc's own labels and breaks the ui gate. Ceiling under about 7% of lines. Not pursued.
