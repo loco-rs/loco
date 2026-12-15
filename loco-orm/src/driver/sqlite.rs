@@ -16,6 +16,47 @@ use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
 
+/// `TIMESTAMP_FORMAT` without chrono's strftime, which re-parses the format string for every
+/// cell (a bulk insert of a thousand stamped rows spent more there than in SQLite). Byte for
+/// byte the same text; a year chrono prints in more or fewer than four digits, and a leap
+/// second, keep chrono's formatting.
+fn timestamp_text(v: NaiveDateTime) -> String {
+    use chrono::Datelike as _;
+    let (year, nanos) = (v.year(), v.nanosecond());
+    if !(0..=9999).contains(&year) || nanos >= 1_000_000_000 {
+        return v.format(TIMESTAMP_FORMAT).to_string();
+    }
+    let mut out = [0u8; 26];
+    let mut put = |at: usize, value: u32, width: usize| {
+        let mut value = value;
+        for slot in out[at..at + width].iter_mut().rev() {
+            // `value % 10` is a single digit, so the cast cannot truncate.
+            #[allow(clippy::cast_possible_truncation)]
+            let digit = (value % 10) as u8;
+            *slot = b'0' + digit;
+            value /= 10;
+        }
+    };
+    put(0, year.unsigned_abs(), 4);
+    put(5, v.month(), 2);
+    put(8, v.day(), 2);
+    put(11, v.hour(), 2);
+    put(14, v.minute(), 2);
+    put(17, v.second(), 2);
+    put(20, nanos / 1_000, 6);
+    for (at, sep) in [
+        (4, b'-'),
+        (7, b'-'),
+        (10, b' '),
+        (13, b':'),
+        (16, b':'),
+        (19, b'.'),
+    ] {
+        out[at] = sep;
+    }
+    out.iter().map(|&b| char::from(b)).collect()
+}
+
 /// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
 pub(super) fn file_exists(url: &str) -> bool {
     if super::is_in_memory(url) {
@@ -371,8 +412,8 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::F64(v) => query.bind(v),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
-            Bind::Timestamp(v) => query.bind(v.naive_utc().format(TIMESTAMP_FORMAT).to_string()),
-            Bind::NaiveDateTime(v) => query.bind(v.format(TIMESTAMP_FORMAT).to_string()),
+            Bind::Timestamp(v) => query.bind(timestamp_text(v.naive_utc())),
+            Bind::NaiveDateTime(v) => query.bind(timestamp_text(v)),
             Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
             // Rails stores a time of day as a datetime on 2000-01-01, with the fraction only when
             // the microseconds are not zero (`quoted_time`, `quoted_date`).
@@ -905,6 +946,36 @@ mod fast_timestamp_tests {
             "",
         ] {
             assert_eq!(parse_naive_fast(v), None, "{v:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod timestamp_text_tests {
+    use super::{timestamp_text, NaiveDateTime, TIMESTAMP_FORMAT};
+    use chrono::NaiveDate;
+
+    #[test]
+    fn matches_chrono() {
+        let samples = [
+            (2024, 2, 29, 23, 59, 59, 999_999_999),
+            (1, 1, 1, 0, 0, 0, 0),
+            (0, 1, 1, 0, 0, 0, 1_000),
+            (9999, 12, 31, 23, 59, 59, 123_456_789),
+            (10000, 1, 1, 0, 0, 0, 0),
+            (-1, 6, 15, 12, 30, 45, 500_000),
+            (2026, 12, 31, 23, 59, 59, 1_500_000_000),
+        ];
+        for (y, mo, d, h, mi, s, n) in samples {
+            let v: NaiveDateTime = NaiveDate::from_ymd_opt(y, mo, d)
+                .unwrap()
+                .and_hms_nano_opt(h, mi, s, n)
+                .unwrap();
+            assert_eq!(
+                timestamp_text(v),
+                v.format(TIMESTAMP_FORMAT).to_string(),
+                "{v:?}"
+            );
         }
     }
 }
