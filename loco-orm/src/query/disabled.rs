@@ -342,7 +342,8 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
     let mut hops = R::hops();
     crate::load::apply_deleted(&mut hops, deleted);
     let t = crate::query::TargetMeta::of::<R::Target>();
-    let (layers, rows) = read_preload(hops, keys, filter, order, t, db).await?;
+    let (layers, rows) =
+        read_preload(hops, keys, filter, order, t, &crate::exec::Erased::new(db)).await?;
     let mut targets: Vec<(R::Target, Bind)> = Vec::with_capacity(rows.len());
     for (row, key) in rows {
         targets.push((<R::Target as Model>::__found(&row, 0)?, key));
