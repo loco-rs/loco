@@ -344,3 +344,6 @@ PG c7 is bimodal on every stack and is not ORM cost.
 - Interleaved rerun, pinned, median µs: loco 115, raw default 117, raw tuned 130. All three show the same bimodal checkpoint noise.
 - CORE, with matched pragmas: loco 56–58 µs vs raw 57–59 µs.
 - Results page: report c7 SQLite as a tie, noise-dominated.
+- Shard 1/50: 19/24 caught (79%), 25 unviable. Over shards 0–1: 56/61 (92%).
+- The 5 misses are all in write.rs: scope_condition :204, lock_expected :165, saved_of_insert :315/:317, and stamp_of
+  :128 (NaiveDateTime arm). Routed to CORE.
