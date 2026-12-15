@@ -1,4 +1,4 @@
-//! c1-c11 (the broader ops) on raw sqlx, SQLite and PostgreSQL, hand-written SQL + FromRow, grouping in Rust.
+//! c1-c12 (the broader ops) on raw sqlx, SQLite and PostgreSQL, hand-written SQL + FromRow, grouping in Rust.
 //! Env: BENCH_BACKEND=sqlite|postgres, BENCH_SQLITE=<path>, BENCH_PG_URL=<fresh empty db>, BENCH_POOL_CHECK=off, BENCH_RAW_CONN=1 (PG only: run on one held connection).
 //! Same tables, seed and iteration counts as loco-orm/src/bin/bench.rs (BENCH_MODE=extra) and activerecord/bench.rb.
 use chrono::{DateTime, Utc};
@@ -342,6 +342,21 @@ macro_rules! backend {
                     let u: Option<User> = sqlx::query_as(sqlx::AssertSqlSafe(by_email.clone())).bind(format!("u{}@x.test", i % 100)).fetch_optional($exe!(db)).await?;
                     assert!(u.is_some());
                 });
+                // c12: 20 posts with their comments: two statements (posts under the limit, then their comments), grouped in Rust.
+                let c12 = med!("c12", 500, i, {
+                    let posts: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 20").fetch_all($exe!(db)).await?;
+                    let pids: Vec<i64> = posts.iter().map(|p| p.id).collect();
+                    let mut qb: QueryBuilder<DB> = QueryBuilder::new("SELECT * FROM comments WHERE post_id IN (");
+                    in_list(&mut qb, &pids);
+                    let comments: Vec<Comment> = qb.build_query_as().fetch_all($exe!(db)).await?;
+                    let mut by_post: HashMap<i64, Vec<Comment>> = HashMap::new();
+                    for c in comments {
+                        by_post.entry(c.post_id).or_default().push(c);
+                    }
+                    assert_eq!(posts.len(), 20);
+                    assert_eq!(by_post.values().map(Vec::len).sum::<usize>(), 60);
+                    std::hint::black_box((posts, by_post));
+                });
                 Ok(json!({
                     "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow, grouping in Rust)",
                     "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)",
@@ -356,6 +371,7 @@ macro_rules! backend {
                     "c9_exists": c9,
                     "c10_pluck_100": c10,
                     "c11_find_by_indexed": c11,
+                    "c12_eager_load_has_many_limit": c12,
                 }))
             }
         }
