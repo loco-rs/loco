@@ -283,3 +283,57 @@ perf-hunt/e2e/three_way/.
 
 - Shard 0/50 on 2b6a53122: 37/37 caught (100%), 12 unviable. It was 50%.
 - This is one shard of 50. A full-population score needs more shards; the next verify run covers it.
+
+## M2: full matrix on 2b6a53122, after P1 (BENCH, 15 Dec)
+
+Method: µs/op, the median of 3 passes of 5 runs each, one process at a time, Rails without YJIT. Data: perf-hunt/BENCH.md,
+m2-data/ and m2-run.sh.
+
+**SQLite pinned, loco / raw / SeaORM:**
+
+| Op | loco | raw | SeaORM |
+|---|---|---|---|
+| b1 | 7 | 15 | 27 |
+| b2 | 58 | 162 | 326 |
+| b3 | 39 | 47 | 218 |
+| b4 | 28 | 27 | 82 |
+| b5 | 768 | 2220 | 4289 |
+
+- b5 went 4011 → 768 (P1) and is now 2.9x faster than raw.
+
+**PG pinned, loco / raw (ping off) / SeaORM:**
+
+| Op | loco | raw | SeaORM |
+|---|---|---|---|
+| b1 | 51 | 94 | 213 |
+| b2 | 157 | 283 | 448 |
+| b3 | 178 | 244 | 406 |
+| b4 | 171 | 187 | 376 |
+| b5 | 1847 | 1743 | 2906 |
+
+**c-ops, SQLite pinned, loco / Rails / raw:**
+
+| Op | loco | Rails | raw | Rails ÷ loco |
+|---|---|---|---|---|
+| c1 | 703 | 11547 | 1964 | 16x |
+| c2 | 267 | 6615 | 468 | 25x |
+| c3 | 127 | 2513 | 319 | 20x |
+| c4 | 104 | 555 | 144 | 5x |
+| c5 | 1906 | 38018 | 1774 | 20x |
+| c6 | 10 | 116 | 18 | 12x |
+| c7 | 141 | 406 | 90 | 3x |
+| c8 | 23 | 99 | 34 | 4x |
+| c9 | 3 | 99 | 14 | 33x |
+| c10 | 25 | 138 | 56 | 6x |
+| c11 | 6 | 46 | 16 | 8x |
+
+**Where raw sqlx still wins:**
+- SQLite pinned: c5 (1906 vs 1774) and c7 (141 vs 90).
+- PG: c5 pinned (10937 vs 8064). c1 PG is a tie.
+- SQLite unpinned: loco is fastest everywhere except c5.
+
+**Callgrind:**
+- c1: 5.83M Ir (0.46x raw).
+- c5: 25.69M Ir per batch (1.19x raw).
+
+PG c7 is bimodal on every stack and is not ORM cost.
