@@ -78,7 +78,19 @@ struct Image {
     imageable_id: i64,
 }
 
+/// Profiling aid: BENCH_OPS_ONLY=<op> runs just that op, BENCH_OPS_RUNS times (default RUNS); other ops run 0 times.
+fn runs_for(name: &str) -> usize {
+    match std::env::var("BENCH_OPS_ONLY") {
+        Err(_) => RUNS,
+        Ok(only) if only == name => std::env::var("BENCH_OPS_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(RUNS),
+        Ok(_) => 0,
+    }
+}
+
 fn median(mut v: Vec<f64>) -> f64 {
+    if v.is_empty() {
+        return 0.0;
+    }
     v.sort_by(f64::total_cmp);
     v[v.len() / 2]
 }
@@ -106,7 +118,7 @@ macro_rules! backend {
             macro_rules! med {
                 ($name:expr, $n:expr, $i:ident, $body:expr) => {{
                     let mut samples = Vec::new();
-                    for _ in 0..RUNS {
+                    for _ in 0..runs_for($name) {
                         let start = Instant::now();
                         for $i in 0..$n {
                             let _ = $i;
@@ -158,7 +170,7 @@ macro_rules! backend {
                 let s_users20 = "SELECT * FROM users ORDER BY id LIMIT 20";
                 let c1 = {
                     let mut samples = Vec::new();
-                    for _ in 0..RUNS {
+                    for _ in 0..runs_for("c1") {
                         let start = Instant::now();
                         for _ in 0..200 {
                             let users: Vec<User> = sqlx::query_as(s_users20).fetch_all(&db).await?;
@@ -191,7 +203,7 @@ macro_rules! backend {
                 };
                 let c2 = {
                     let mut samples = Vec::new();
-                    for _ in 0..RUNS {
+                    for _ in 0..runs_for("c2") {
                         let start = Instant::now();
                         for _ in 0..200 {
                             let posts: Vec<Post> = sqlx::query_as("SELECT * FROM posts ORDER BY id LIMIT 100").fetch_all(&db).await?;
@@ -216,7 +228,7 @@ macro_rules! backend {
                 };
                 let c3 = {
                     let mut samples = Vec::new();
-                    for _ in 0..RUNS {
+                    for _ in 0..runs_for("c3") {
                         let start = Instant::now();
                         for _ in 0..200 {
                             let images: Vec<Image> = sqlx::query_as("SELECT * FROM images ORDER BY id LIMIT 100").fetch_all(&db).await?;
@@ -251,7 +263,7 @@ macro_rules! backend {
                 let del_sink = format!("DELETE FROM posts WHERE user_id = {}", ph(1));
                 let c5 = {
                     let mut samples = Vec::new();
-                    for _ in 0..RUNS {
+                    for _ in 0..runs_for("c5") {
                         let mut total = Duration::ZERO;
                         for _ in 0..10 {
                             let rows: Vec<(String,)> = (0..1000).map(|i| (format!("bulk{i}"),)).collect();
@@ -278,7 +290,7 @@ macro_rules! backend {
                 });
                 let c7 = {
                     let mut samples = Vec::new();
-                    for _ in 0..RUNS {
+                    for _ in 0..runs_for("c7") {
                         let mut total = Duration::ZERO;
                         for _ in 0..100 {
                             let rows: Vec<(String,)> = (0..100).map(|i| (format!("del{i}"),)).collect();

@@ -20,7 +20,19 @@ use serde_json::{json, Value};
 const RUNS: usize = 5;
 const POOL: u32 = 32;
 
+/// Profiling aid: BENCH_OPS_ONLY=<op> runs just that op, BENCH_OPS_RUNS times (default RUNS); other ops run 0 times.
+fn runs_for(name: &str) -> usize {
+    match std::env::var("BENCH_OPS_ONLY") {
+        Err(_) => RUNS,
+        Ok(only) if only == name => std::env::var("BENCH_OPS_RUNS").ok().and_then(|s| s.parse().ok()).unwrap_or(RUNS),
+        Ok(_) => 0,
+    }
+}
+
 fn median(mut v: Vec<f64>) -> f64 {
+    if v.is_empty() {
+        return 0.0;
+    }
     v.sort_by(f64::total_cmp);
     v[v.len() / 2]
 }
@@ -96,7 +108,7 @@ async fn setup_with(backend: &str, extra: bool) -> Db {
 macro_rules! med {
     ($name:expr, $n:expr, $i:ident, $body:expr) => {{
         let mut samples = Vec::new();
-        for _ in 0..RUNS {
+        for _ in 0..runs_for($name) {
             let start = Instant::now();
             for $i in 0..$n {
                 let _ = $i;
@@ -140,7 +152,7 @@ async fn extra(backend: &str) -> Value {
     // c5: insert_all of 1000 rows (the rows are removed again, untimed, between iterations).
     let c5 = {
         let mut samples = Vec::new();
-        for _ in 0..RUNS {
+        for _ in 0..runs_for("c5") {
             let mut total = Duration::ZERO;
             for _ in 0..10 {
                 let rows: Vec<_> = (0..1000).map(|i| Post::new().user_id(sink.id).title(format!("bulk{i}")).votes(0)).collect();
@@ -162,7 +174,7 @@ async fn extra(backend: &str) -> Value {
     // c7: delete_all of 100 rows (the 100 rows are inserted untimed before each delete).
     let c7 = {
         let mut samples = Vec::new();
-        for _ in 0..RUNS {
+        for _ in 0..runs_for("c7") {
             let mut total = Duration::ZERO;
             for _ in 0..100 {
                 let rows: Vec<_> = (0..100).map(|i| Post::new().user_id(sink.id).title(format!("del{i}")).votes(0)).collect();
