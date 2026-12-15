@@ -171,3 +171,4 @@ b3/b4 after P9 (BENCH 1e56e47e6, zen-cerf 7a0e04f3a), in µs/op, b3/b4:
 | SeaORM 2.0.4 | 302/97 | 486/205 | 844/721 | 691/674 |
 
 With P9, a hooked model costs the same as a plain one. PG raw sqlx being 2-3x slower than loco is unexplained; it must be resolved before any public claim. PG spread is up to ±25%.
+Rails conformance on merged tree 0308f52aa+ (P9 in): 8,865 passed, 0 failed.
