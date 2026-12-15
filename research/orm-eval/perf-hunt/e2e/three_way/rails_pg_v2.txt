@@ -1,0 +1,9 @@
+rails_pg conc=8 index rep=1 rps=465 p50=16.33ms p99=42.57ms ok={'200': 3716} success=1.000
+rails_pg conc=8 index rep=2 rps=490 p50=15.60ms p99=37.91ms ok={'200': 3916} success=1.000
+rails_pg conc=8 index rep=3 rps=464 p50=16.23ms p99=33.51ms ok={'200': 3702} success=1.000
+rails_pg conc=8 show rep=1 rps=751 p50=9.73ms p99=25.43ms ok={'200': 6006} success=1.000
+rails_pg conc=8 show rep=2 rps=894 p50=7.93ms p99=26.15ms ok={'200': 7150} success=1.000
+rails_pg conc=8 show rep=3 rps=823 p50=9.06ms p99=24.97ms ok={'200': 6579} success=1.000
+rails_pg conc=8 create rep=1 rps=588 p50=12.47ms p99=31.78ms ok={'201': 4514, '422': 172, '500': 7} success=1.000
+rails_pg conc=8 create rep=2 rps=467 p50=16.27ms p99=33.68ms ok={'201': 3616, '422': 115} success=1.000
+rails_pg conc=8 create rep=3 rps=455 p50=17.07ms p99=38.45ms ok={'201': 3530, '422': 102} success=1.000
