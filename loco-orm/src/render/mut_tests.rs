@@ -279,3 +279,160 @@ fn insert_select_checks_the_width() {
         assert!(insert_select("t", &["x", "y"], &source(false, false), d).is_ok());
     }
 }
+
+// ---- `inline_binds`, `distinct_column`, `strip_direction`, `dollar_number` ----
+
+fn text_bind(s: &str) -> Bind {
+    Bind::Text(s.to_owned())
+}
+
+#[test]
+fn inline_binds_sqlite_replaces_question_marks_in_order() {
+    let sql = inline_binds(
+        "a = ? AND b = ?",
+        &[Bind::I64(1), text_bind("x")],
+        Dialect::Sqlite,
+    )
+    .unwrap();
+    assert_eq!(sql, "a = 1 AND b = 'x'");
+}
+
+#[test]
+fn inline_binds_skips_placeholders_inside_quotes() {
+    let binds = [Bind::I64(7)];
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let q = if d == Dialect::Sqlite { "?" } else { "$1" };
+        let sql = format!("x = '{q} ?' AND y = \"{q} $1\" AND z = {q}");
+        let want = "x = '".to_owned() + q + " ?' AND y = \"" + q + " $1\" AND z = 7";
+        assert_eq!(inline_binds(&sql, &binds, d).unwrap(), want, "{d:?}");
+    }
+    // A quote closes only on its own kind: `"` inside `'..'` stays text, and the text after it is
+    // still quoted.
+    assert_eq!(
+        inline_binds("'a\"?' ?", &[Bind::I64(2)], Dialect::Sqlite).unwrap(),
+        "'a\"?' 2"
+    );
+    assert_eq!(
+        inline_binds("\"a'?\" ?", &[Bind::I64(2)], Dialect::Sqlite).unwrap(),
+        "\"a'?\" 2"
+    );
+}
+
+#[test]
+fn inline_binds_dialect_branches() {
+    // `?` is only a placeholder on SQLite, `$n` only off SQLite.
+    assert_eq!(
+        inline_binds("a ? $1", &[Bind::I64(5)], Dialect::Postgres).unwrap(),
+        "a ? 5"
+    );
+    assert_eq!(
+        inline_binds("a ? $1", &[Bind::I64(5)], Dialect::Sqlite).unwrap(),
+        "a 5 $1"
+    );
+    // A `$` with no digit after it is plain text.
+    assert_eq!(
+        inline_binds("a $x $", &[], Dialect::Postgres).unwrap(),
+        "a $x $"
+    );
+}
+
+#[test]
+fn inline_binds_reads_multi_digit_and_out_of_order_numbers() {
+    let binds: Vec<Bind> = (1..=12).map(Bind::I64).collect();
+    assert_eq!(
+        inline_binds("$12 $10 $2 $1$3", &binds, Dialect::Postgres).unwrap(),
+        "12 10 2 13"
+    );
+    assert_eq!(
+        inline_binds("$11,$1", &binds, Dialect::Postgres).unwrap(),
+        "11,1"
+    );
+}
+
+#[test]
+fn inline_binds_past_the_end_is_an_error() {
+    assert!(inline_binds("?", &[], Dialect::Sqlite).is_err());
+    assert!(inline_binds("? ?", &[Bind::I64(1)], Dialect::Sqlite).is_err());
+    assert!(inline_binds("$1", &[], Dialect::Postgres).is_err());
+    assert!(inline_binds("$0", &[Bind::I64(1)], Dialect::Postgres).is_err());
+    assert!(inline_binds("$2", &[Bind::I64(1)], Dialect::Postgres).is_err());
+}
+
+#[test]
+fn dollar_number_reads_exactly_the_digits() {
+    let mut chars = "123abc".chars().peekable();
+    assert_eq!(dollar_number(&mut chars), 123);
+    assert_eq!(chars.collect::<String>(), "abc");
+    let mut chars = "07".chars().peekable();
+    assert_eq!(dollar_number(&mut chars), 7);
+    let mut chars = "x".chars().peekable();
+    assert_eq!(dollar_number(&mut chars), 0);
+    assert_eq!(chars.next(), Some('x'));
+}
+
+fn fragment(text: &str, bare: bool) -> OrderAst {
+    OrderAst {
+        expr: Node::Fragment {
+            text: text.to_owned(),
+            binds: vec![Bind::I64(9)],
+            retryable: true,
+        },
+        desc: false,
+        nulls: None,
+        bare,
+    }
+}
+
+#[test]
+fn distinct_column_strips_only_a_bare_fragment() {
+    let Node::Fragment {
+        text,
+        binds,
+        retryable,
+    } = distinct_column(&fragment("title DESC", true))
+    else {
+        panic!("a fragment stays a fragment");
+    };
+    assert_eq!(text, "title");
+    assert_eq!(binds, vec![Bind::I64(9)]);
+    assert!(retryable);
+    // Not bare: kept as written.
+    assert_eq!(
+        distinct_column(&fragment("title DESC", false)),
+        fragment("title DESC", false).expr
+    );
+    // A bare term that is not a fragment is kept too.
+    let column = OrderAst {
+        expr: col("posts", "title"),
+        desc: false,
+        nulls: None,
+        bare: true,
+    };
+    assert_eq!(distinct_column(&column), col("posts", "title"));
+}
+
+#[test]
+fn strip_direction_removes_trailing_direction_and_nulls() {
+    for (given, want) in [
+        ("title", "title"),
+        ("title ASC", "title"),
+        ("title desc", "title"),
+        ("title  DESC  ", "title"),
+        ("title NULLS FIRST", "title"),
+        ("title nulls last", "title"),
+        ("title DESC NULLS LAST", "title"),
+        ("title ASC NULLS FIRST", "title"),
+        // The direction must be a whole word.
+        ("basc", "basc"),
+        ("desc", "desc"),
+        ("posts.desc", "posts.desc"),
+        ("title ASCII", "title ASCII"),
+        // Only a trailing term, only once per kind.
+        ("asc title", "asc title"),
+        ("title ASC DESC", "title"),
+        ("a DESC DESC DESC", "a DESC"),
+        ("lower(t) DESC", "lower(t)"),
+    ] {
+        assert_eq!(strip_direction(given), want, "{given:?}");
+    }
+}
