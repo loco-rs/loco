@@ -171,6 +171,7 @@ fn updated_in_memory<M: Model>(
     let mut binds: Vec<(&'static str, Bind)> = Vec::with_capacity(sets.len());
     for (name, node) in sets {
         match node {
+            Node::Bind(bind) if canonicalised_by_the_server(bind) => return None,
             Node::Bind(bind) => binds.push((name, bind.clone())),
             _ if bump.as_ref().is_some_and(|(column, _)| column == name) => {}
             _ => return None,
@@ -188,6 +189,34 @@ fn updated_in_memory<M: Model>(
                 .is_some_and(|held| same_value::<M>(name, &held, bind))
         })
         .then_some(row)
+}
+
+/// A value the server stores in another form than it was sent: a PostgreSQL range is
+/// canonicalised (`[3,3)` is `empty`, `[1,5]` of integers is `[1,6)`), so its update reads the
+/// row back.
+fn canonicalised_by_the_server(bind: &Bind) -> bool {
+    use crate::pg_value::PgKind;
+    fn range(kind: &PgKind) -> bool {
+        match kind {
+            PgKind::Int4Range
+            | PgKind::Int8Range
+            | PgKind::NumRange
+            | PgKind::DateRange
+            | PgKind::TsRange
+            | PgKind::TstzRange
+            | PgKind::Int4Multirange
+            | PgKind::Int8Multirange
+            | PgKind::NumMultirange
+            | PgKind::DateMultirange
+            | PgKind::TsMultirange
+            | PgKind::TstzMultirange
+            | PgKind::CustomRange(_)
+            | PgKind::CustomMultirange(_) => true,
+            PgKind::Array(inner) => range(inner),
+            _ => false,
+        }
+    }
+    matches!(bind, Bind::Pg(kind, _) if range(kind))
 }
 
 /// The value of the `#[lock_version]` column in a record, as a bind.
@@ -4931,6 +4960,23 @@ mod tests {
         // A value the record does not hold as written (a text into an integer) too.
         let text = [("visits", Node::Bind(Bind::Text("x".into())))];
         assert!(updated_in_memory::<Ledger>(&ledger(1, 2), &text, None).is_none());
+    }
+
+    #[test]
+    fn a_range_set_reads_the_row_back() {
+        use crate::pg_value::{PgKind, PgRange};
+        let range = PgRange::<i32>::from(3..3).to_bind();
+        assert!(
+            matches!(&range, Bind::Pg(PgKind::Int4Range, _)),
+            "{range:?}"
+        );
+        assert!(canonicalised_by_the_server(&range));
+        assert!(!canonicalised_by_the_server(&Bind::Null(LogicalType::Pg(
+            PgKind::Int4Range
+        ))));
+        assert!(!canonicalised_by_the_server(&Bind::I32(3)));
+        let sets = [("note", Node::Bind(range))];
+        assert!(updated_in_memory::<Ledger>(&ledger(1, 2), &sets, None).is_none());
     }
 
     #[test]
