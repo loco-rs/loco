@@ -648,3 +648,27 @@ Head measured: `claude/zen-cerf-rrf4oa` at `3d089230d`. The two apps are the cor
 | release binary, stripped | 26.0 MB | 30.7 MB | 1.18 |
 
 Not like for like in three ways: the apps run different loco-rs versions (1.4 against the branch), C2's `Cargo.toml` enables the `macros` feature and pulls the branch's own dependencies, and the starters generate different amounts of code (B 1947 generated lines, C2 1667). The numbers compare the two complete apps, not the two ORMs alone. For the ORM alone, `loco-orm-bench/compile_time.py` (30 `#[model]` structs) is the cleaner measure.
+
+## M10 — compile time by phase: 30-model crate, blog app IR, incremental invalidation
+
+Data and scripts: `m10-data/`. Rust 1.98, `-j2`, deps prebuilt, only the model crate rebuilt; medians of 3.
+
+30 models (same 9 columns, chain/hub relations) in one crate:
+
+| | loco-orm | SeaORM 2.0 | ratio |
+|---|---:|---:|---:|
+| dev clean | 9.49 s | 4.14 s | 2.3x |
+| dev, rename one field | 11.15 s | 1.82 s | 6.1x |
+| release clean | 8.53 s | 9.09 s | 0.94x |
+| release, rename one field | 8.58 s | 9.33 s | 0.92x |
+
+Blog app, release, touch one model (`--timings`): C2 = lib 69.4 s + bin 31.4 s, dependencies 0 s. B = lib 27.6 s + bin 21.2 s. In the C2 lib, LLVM passes 33 s, codegen 32 s, thinLTO 31 s; proc-macro expansion 0.23 s, typeck 1.3 s.
+
+Pre-optimisation LLVM IR of the app lib (`ll2.py`): C2 2.71M lines / 35,355 fns, B 1.23M lines / 17,873 fns. App code is the same size in both (188k lines). loco-orm 1.22M lines (45%) plus std generics instantiated over its types 357k (13%); sea-orm 139k (11%). Largest items in C2: `drop_glue` 280k lines x6,519, `load_with` 66k x8, `link_scoped_rows` 44k x8, `update_in_with` 38k x6, `delete_body` 38k x9, `all_joined` 24k x11. These are async functions instantiated once per model, plus their drop glue.
+
+Dev incremental miss (30 models in one file), measured with `-Z time-passes`:
+- `#[model]` expansion is deterministic, and a rename changes only the edited model's expansion. The same rebuild cost reproduces on the plain expanded source, so proc-macro spans are not the cause.
+- Offset shifts (head comment, length-changing edit) re-run typeck, borrowck and coherence for every item in the same file. SeaORM does the same (1.6 s to 3.8 s). One file per model contains it.
+- Renaming a per-column marker type (`pub struct score;` with Clone, Copy, TrivialClone, Debug impls) re-runs them for all models even with one file per model (2.0 s to 6.2-7.5 s). Renaming the `__names` enum, a trait, or changing a field type does not.
+- Reason: the set of local types implementing a std trait is part of the `trait_impls_of` result and includes the type's name, so changing it invalidates typeck of every body using Clone or `==` and borrowck of every body (Copy). A synthetic crate reproduces it (300 structs deriving Clone/Copy, 3000 fns using `.clone()`: renaming one struct re-runs borrowck, 2.6 s; adding a struct with no impls does not).
+- Not tested on the real macro: replacing per-column types with one generic `Col<M, const IDX>` whose impls live in loco-orm.
