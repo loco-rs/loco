@@ -839,7 +839,8 @@ async fn validate_write<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E)
     if validation_idle::<M>(draft) {
         return Ok(());
     }
-    Box::pin(validation_phase::<M, E>(draft, db)).await
+    // Cold: built once per model over the erased executor.
+    Box::pin(validation_phase::<M, _>(draft, &Erased::new(db))).await
 }
 
 /// Whether a write has after-the-statement callbacks to run ([`settle_with`]'s own early return).
@@ -1111,25 +1112,21 @@ where
     M: Model,
     E: Executor,
 {
-    insert_erased::<M>(given, Erased::new(db)).await
-}
-
-/// [`insert_in`] over the erased executor, so its body is built once per model.
-async fn insert_erased<M: Model>(given: Vec<(&'static str, Bind)>, db: Erased<'_>) -> Result<M> {
     if db.__suppressed(M::TABLE) {
         return Err(Error::Suppressed { model: M::NAME });
     }
-    insert_in_with::<M, callbacks::NoKids>(given, &db, &mut callbacks::NoKids).await
+    insert_in_with::<M, E, callbacks::NoKids>(given, db, &mut callbacks::NoKids).await
 }
 
 /// [`insert_in`], handing `kids` control at each `autosave(relation)` marker of the model's chain.
-async fn insert_in_with<M, K>(
+async fn insert_in_with<M, E, K>(
     mut given: Vec<(&'static str, Bind)>,
-    db: &Erased<'_>,
+    db: &E,
     kids: &mut K,
 ) -> Result<M>
 where
     M: Model,
+    E: Executor,
     K: callbacks::Interleaved<M>,
 {
     let (skip, contexts) = take_marks(&mut given);
@@ -1141,12 +1138,12 @@ where
         Box::pin(M::__before_write_in(
             &mut Draft::creating(&mut given),
             Op::Create,
-            &AsPrimary::over(db),
+            &AsPrimary::over(&Erased::new(db)),
         ))
         .await?;
     }
     if !skip {
-        validate_write::<M, _>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
+        validate_write::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
     if pending.skipped().is_some() {
@@ -1185,13 +1182,13 @@ where
             record
         };
     if M::COUNTS {
-        Box::pin(record.__count_parents(None, 1, true, db)).await?;
+        Box::pin(record.__count_parents(None, 1, true, &Erased::new(db))).await?;
     }
-    if settles::<M, _>(db) {
+    if settles::<M, E>(db) {
         Box::pin(settle_with::<M, _, K>(
             &record,
             Op::Create,
-            db,
+            &Erased::new(db),
             pending,
             kids,
         ))
@@ -1200,7 +1197,7 @@ where
     // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
     // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
     if M::TOUCHES {
-        Box::pin(record.__touch_parents(None, M::COUNTS, db)).await?;
+        Box::pin(record.__touch_parents(None, M::COUNTS, &Erased::new(db))).await?;
     }
     Ok(record)
 }

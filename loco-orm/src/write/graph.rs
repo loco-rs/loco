@@ -34,7 +34,7 @@ use super::{
 };
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
-use crate::exec::{Erased, Executor, MultiStatement, Suits};
+use crate::exec::{Executor, MultiStatement, Suits};
 use crate::load::{Many, OptionalOne, Relation};
 use crate::model::{Column, Keyed};
 use crate::types::{Bind, SqlType};
@@ -1477,8 +1477,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     .map(|(name, _)| *name)
                     .filter(|name| *name != SKIP_VALIDATION && *name != crate::validate::CONTEXT)
                     .collect();
-                let stored =
-                    insert_in_with::<M, Hook<'_, K>>(values, &Erased::new(db), &mut hook).await?;
+                let stored = insert_in_with::<M, E, Hook<'_, K>>(values, db, &mut hook).await?;
                 saved_of_insert::<M>(&names, stored)
             }
             Root::Existing(mut changes) => {
