@@ -334,15 +334,6 @@ impl FieldInfo {
             && self.secure_token.is_none()
     }
 
-    /// S13 spike: a column that needs no per-column impl (a plain column without the rare features).
-    pub(crate) fn spike_plain(&self) -> bool {
-        matches!(self.kind, FieldKind::Plain)
-            && self.decimal_pq.is_none()
-            && self.normalize.is_none()
-            && self.secure_token.is_none()
-            && self.secure_password.is_none()
-    }
-
     pub(crate) fn width(&self) -> usize {
         match &self.kind {
             FieldKind::Plain => 1,

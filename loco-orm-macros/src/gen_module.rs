@@ -40,19 +40,6 @@ impl<'a> Generator<'a> {
             let column = &field.column;
             decoys.push(quote! { pub enum #ident {} });
             match &field.kind {
-                FieldKind::Plain if field.spike_plain() => {
-                    let index = self
-                        .fields
-                        .iter()
-                        .filter(|f| f.spike_plain())
-                        .position(|f| std::ptr::eq(f, field))
-                        .unwrap_or(0);
-                    items.push(quote! {
-                        pub type #ident = #p::Col<#model, __names::#ident, #index>;
-                        #[allow(non_upper_case_globals)]
-                        pub const #ident: #ident = #p::Col::new();
-                    });
-                }
                 FieldKind::Plain => {
                     let null = if field.nullable {
                         quote!(#p::Nullable)
