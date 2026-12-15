@@ -3,9 +3,9 @@
 
 use std::marker::PhantomData;
 
-use super::{default_order, model_columns, Grouped, Projection, Query, Select};
+use super::{default_order, model_columns, plain_join, Grouped, Projection, Query, Select};
 use crate::ast::{
-    BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp,
+    BinOp, CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp,
 };
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
@@ -488,17 +488,8 @@ impl<M: Model> Query<M, M, ()> {
         } else {
             (col(M::TABLE, K::NAME), col(TREE_CTE, P::NAME))
         };
-        step.joins.push(JoinAst {
-            left: false,
-            full: false,
-            right: false,
-            table: TREE_CTE,
-            alias: None,
-            source: None,
-            lateral: false,
-            assoc: None,
-            on: on_left.binary(BinOp::Eq, on_right),
-        });
+        step.joins
+            .push(plain_join(TREE_CTE, on_left.binary(BinOp::Eq, on_right)));
         let mut body = base;
         body.set_ops.push((SetOp::Union, step));
         let mut members = Self::raw().ast;

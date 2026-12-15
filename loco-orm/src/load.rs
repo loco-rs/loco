@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
 use crate::model::{Keyed, Model, Morph, MorphTo};
-use crate::query::{fetch_models, model_columns, Query};
+use crate::query::{fetch_models, model_columns, plain_join, Query};
 use crate::types::{Bind, CompositeKey, SqlType};
 
 /// The most keys one preload statement binds (D170).
@@ -1512,15 +1512,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
                 hop.on_as(from_name, name)
             });
         ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
             left,
-            full: false,
-            right: false,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
-            table: hop.to_table,
             alias: (name != hop.to_table).then_some(name),
-            on,
+            ..plain_join(hop.to_table, on)
         });
         if !hop.scope.joins.is_empty() {
             let from = ast.joins.len();
@@ -1894,15 +1889,8 @@ pub(crate) fn chain_select_in(
     for j in (1..hops.len()).rev() {
         let hop = &hops[j];
         ast.joins.push(JoinAst {
-            lateral: false,
-            source: None,
-            left: false,
-            full: false,
-            right: false,
-            assoc: None,
-            table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
-            on: link_eq(hop, names[j], names[j + 1]),
+            ..plain_join(hop.from_table, link_eq(hop, names[j], names[j + 1]))
         });
     }
     for (j, hop) in hops.iter().enumerate() {
@@ -7265,15 +7253,12 @@ mod scope_join_tests {
     fn joined_hop(filter: Node, assoc: &'static str) -> Hop {
         let mut hop = hop(filter);
         hop.scope.joins = vec![JoinAst {
-            lateral: false,
-            source: None,
             left: true,
-            full: false,
-            right: false,
             assoc: Some(assoc),
-            table: "shops",
-            alias: None,
-            on: col("shops", "id").binary(BinOp::Eq, col("items", "shop_id")),
+            ..plain_join(
+                "shops",
+                col("shops", "id").binary(BinOp::Eq, col("items", "shop_id")),
+            )
         }];
         hop
     }
