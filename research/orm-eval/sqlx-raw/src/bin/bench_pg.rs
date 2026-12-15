@@ -158,7 +158,7 @@ async fn main() -> anyhow::Result<()> {
     // (no pool acquire/release per statement). Prints a second JSON and exits.
     if std::env::var_os("BENCH_RAW_CONN").is_some() {
         let mut c = db.acquire().await?;
-        let mut med = |v: Vec<f64>| { let mut v = v; v.sort_by(|a, b| a.partial_cmp(b).unwrap()); v[v.len() / 2] };
+        let med = |v: Vec<f64>| { let mut v = v; v.sort_by(|a, b| a.partial_cmp(b).unwrap()); v[v.len() / 2] };
         let mut s1 = Vec::new();
         for _ in 0..RUNS { let st = Instant::now(); for i in 0..10_000 {
             let p: Post = sqlx::query_as("SELECT * FROM posts WHERE id = $1").bind((i % 1000) as i64 + 1).fetch_one(&mut *c).await?; std::hint::black_box(p); }

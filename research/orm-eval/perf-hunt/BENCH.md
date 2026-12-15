@@ -277,3 +277,17 @@ investigated here: no mechanism claimed.
 | c9_exists | 107.9 | 473.3 | 114.3 | 376.7 | 4.4x |
 | c10_pluck_100 | 201.2 | 403.5 | 199.8 | 462.3 | 2.0x |
 | c11_find_by_indexed | 103.9 | 209.3 | 130.0 | 284.6 | 2.0x |
+
+## PG c7 (delete_all_100) and SQLite c1/c5/c7: SQL capture (measured)
+
+**PG c7, SQL sent.** `log_statement=all` on a fresh DB, loco (zen-cerf build) vs raw sqlx, over the whole `extra` run: 550 `DELETE FROM posts WHERE user_id = $1` on each side, and no BEGIN/COMMIT, no preceding SELECT and no per-row statements on either. The statement mix is the same for every op except c1-c3 and c11, where loco issues one more query per relation level than raw (identical counts for c5-c10). Loco's delete is one DELETE, pinned or not.
+
+**PG c7, timing is bimodal and independent of stack and pinning.** Fresh DB per run, log off, 3 runs each (µs per 100 rows):
+- loco unpinned 2293, 2218, 2456; loco pinned 4178, 5292, 2022
+- raw unpinned 2600, 5650, 2673; raw pinned 4965, 2544, 2558
+
+Both stacks land in either a ~2.0-2.7 ms mode or a ~4.2-5.7 ms mode, and the slow mode shows up for both. The earlier 5140 vs 2759 is one slow-mode sample vs one fast-mode sample. It is a Postgres-side effect (WAL flush/checkpoint/autovacuum timing around the delete), not loco's SQL. c7 on PG should not be read as a loco-vs-raw result.
+
+**SQLite c1/c5/c7 pinned, syscall comparison** (`strace -f -c`, whole extra run, pinned): pwrite64 27.7k loco vs 27.6k raw, fsync 45 vs 47, fcntl (SQLite lock ops, one set per statement/transaction) 206k vs 205k. Same write volume, same commits, same statement count. The pinned gap on c1/c5/c7 is per-row CPU in the ORM layer, not extra statements or transactions.
+
+Clippy (`--lib --bins -D warnings`): clean for loco-orm bench, sqlx-raw and sea-orm (one unused `mut` in `bench_pg.rs` fixed). `--all-targets` fails in older probe examples (`probes/m5.rs`, `p1t`) that predate this work.
