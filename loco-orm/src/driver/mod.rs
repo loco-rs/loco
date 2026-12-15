@@ -52,7 +52,7 @@ pub(crate) fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
 }
 
 #[cfg(feature = "sqlite")]
-pub(crate) type SqlitePool = slots::SlotPool<sqlx::SqliteConnection>;
+pub(crate) type SqlitePool = sqlite::Handle;
 #[cfg(feature = "sqlite")]
 pub(crate) type SqliteLease = slots::Lease<sqlx::SqliteConnection>;
 #[cfg(feature = "postgres")]
@@ -311,7 +311,7 @@ impl Pool {
     pub(crate) fn ops(&self) -> &dyn slots::PoolOps {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => pool,
+            Self::Sqlite(pool) => &pool.slots,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, _) => pool,
         }
@@ -486,6 +486,9 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
+                if let Some(rows) = pool.try_direct(&statement) {
+                    return Ok(rows);
+                }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::fetch(&mut *conn, statement).await
             }
@@ -511,6 +514,9 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
+                if let Some(rows) = pool.try_direct(&statement) {
+                    return Ok((rows, started.elapsed()));
+                }
                 let mut conn = sqlite_acquire(pool).await?;
                 let waited = started.elapsed();
                 Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
@@ -1289,7 +1295,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
 
 pub enum RowInner {
     #[cfg(feature = "sqlite")]
-    Sqlite(sqlx::sqlite::SqliteRow),
+    Sqlite(sqlite::SRow),
     #[cfg(feature = "postgres")]
     Postgres(sqlx::postgres::PgRow),
 }
@@ -1509,11 +1515,11 @@ impl Row {
         use sqlx::{Row as _, ValueRef as _};
         let null = match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => row.try_get_raw(index).map(|v| v.is_null()),
+            RowInner::Sqlite(row) => row.is_null(index).map_err(|e| e.to_string()),
             #[cfg(feature = "postgres")]
-            RowInner::Postgres(row) => row.try_get_raw(index).map(|v| v.is_null()),
+            RowInner::Postgres(row) => row.try_get_raw(index).map(|v| v.is_null()).map_err(|e| e.to_string()),
         };
-        null.map_err(|e| Error::decode(index, e.to_string()))
+        null.map_err(|e| Error::decode(index, e))
     }
 
     /// True when the row has no columns.
@@ -1532,11 +1538,7 @@ impl Row {
         use sqlx::{Column as _, Row as _, TypeInfo as _};
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => row
-                .columns()
-                .iter()
-                .map(|c| c.type_info().name().to_owned())
-                .collect(),
+            RowInner::Sqlite(row) => row.column_type_names(),
             #[cfg(feature = "postgres")]
             RowInner::Postgres(row) => row
                 .columns()
@@ -1552,7 +1554,7 @@ impl Row {
         use sqlx::{Column as _, Row as _};
         match self.inner() {
             #[cfg(feature = "sqlite")]
-            RowInner::Sqlite(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+            RowInner::Sqlite(row) => row.column_names(),
             #[cfg(feature = "postgres")]
             RowInner::Postgres(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
         }
