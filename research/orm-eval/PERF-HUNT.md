@@ -202,3 +202,4 @@ The only row where loco loses: SQLite pinned b5, 1.6x slower than raw (the sqlx 
 
 PG pinned, Rails/loco: c1 9.2x, c2 10.7x, c3 10.2x, c4 5.0x, c5 6.1x, c6 5.7x, c9 6.5x; c8 a tie (~925 µs on all four).
 Misses: unpinned SQLite c10 (loco 265, Rails 171: cross-core hop); unpinned PG c7 (loco 5140, raw 2759, Rails 3484; cause unknown, assigned); raw sqlx beats loco on pinned SQLite c1/c5/c7.
+c7 PG: noise, not loco. Both stacks send identical SQL (550 DELETEs, no tx, no SELECT). Postgres timing is bimodal (~2.0-2.7 ms or ~4.2-5.7 ms per 100 rows) in both stacks, pinned or not. Dropped from the loco-vs-raw claims. Pinned SQLite c1/c5/c7: statement, transaction and syscall counts match raw, so the gap is per-row CPU in the ORM layer. Next: callgrind of c1 and c5, loco vs raw.
