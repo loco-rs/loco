@@ -435,3 +435,10 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - Noise 17-28% on some Rails/new cells. Create includes 422s from repeated titles (bench artifact) on all stacks; new Loco 0.1% 409.
 - Raw: e2e/three_way/{rails,sea,c2}_pg_v2.txt.
 - E3 rerun on ee2a3b637 (A24): index 1891, show 3401, create 1981 req/s. The create drop vs 3d089230d is not in the ORM: A/B b3 Ir +0.15% (SQLite), PG b3 median 118.1 old vs 107.9 new (within 15-25% spread). Treated as VM noise.
+
+## M13 — clean dev build profile (GEN, c4a4e8d86, measure only)
+- Dev clean wall 59.0 s. loco-orm crate 29.4 s, critical-path tail. loco-orm-macros 6.2 s, off the tail. Dependencies ~30 s.
+- loco-orm passes, all features (±3 s): total 30.7–33.9 s; coherence_checking 8.1–9.2 s; borrowck 7.4–8.5; codegen IR 5.3–5.8; LLVM 5.5–5.9; metadata 3.6–4.2; mono 2.6; expand 0.4.
+- Feature bisect: sqlite-only 25.8 s, pg-only 27.0, both 29.6, default 30.7. Coherence, typeck and borrowck are core-crate costs; the drivers add ~3–5 s of codegen.
+- Expanded size: 139.8k lines, 4,638 impl blocks, ~60% from derives (Clone 490, Debug 459, PartialEq 297, Eq 229, Copy 186). Source impls are concentrated in load.rs 141, expr.rs 121, pg_value.rs 102, types.rs 78.
+- Lead: trim derived impls on internal types and fold the per-type impls. The load.rs and exec de-genericisation already in flight touch the biggest files. Coherence isn't attributed per impl yet.
