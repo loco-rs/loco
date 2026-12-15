@@ -155,3 +155,24 @@ So the fair raw baselines for the page are (a) raw sqlx through the pool with `t
 would write with the same setting loco ships) and (b) raw sqlx on a held connection (the floor). Both get reported; the old
 "raw sqlx" PG column (check on) should be replaced. Under (b) loco-orm is within noise of raw (b3 174 vs 176-297), under (a)
 loco is faster by the Pool overhead, not by doing less work. PG spread per run is large (b3 floor 176..297 pinned).
+
+## Full matrix b1-b5 on zen-cerf 7a0e04f3a (P9 in, P1 not applied), measured
+
+One session, same tree and machine as the b3/b4 section above; each cell is the median over 3 passes of the per-pass median of 5 runs, µs/op
+(`b34-run.sh` plus `pgfair.sh`; raw per-pass JSON in the run dir). Pinned = `taskset -c 0`. Raw sqlx on PG is shown with the pool ping
+on (old default, `sqon`) and off (`sqoff`, the fair pooled baseline agreed with the coordinator). The held-connection floor
+(b1/b3/b4 only) is in the section above. SQLite raw sqlx is the plain `bench` binary (`fetch_all(&pool)` per op, no tuning knobs).
+
+| µs/op | loco | raw sqlx | SeaORM 2.0.4 |
+|---|---|---|---|
+| SQLite pinned b1 / b2 / b3 / b4 / b5 | 8 / 177 / 48 / 24 / 4011 | 18 / 214 / 52 / 32 / 2451 | 32 / 313 / 302 / 97 / 4755 |
+| SQLite unpinned b1 / b2 / b3 / b4 / b5 | 42 / 686 / 95 / 69 / 7025 | 99 / 1528 / 144 / 107 / 18106 | 124 / 763 / 486 / 205 / 7307 |
+| PG pinned b1 / b2 / b3 / b4 / b5 | 65 / 180 / 191 / 155 / 2066 | on: 223 / 416 / 706 / 535 / 2078; off: 135 / 328 / 561 / 501 / 2291 | 278 / 540 / 844 / 721 / 3063 |
+| PG unpinned b1 / b2 / b3 / b4 / b5 | 83 / 262 / 319 / 263 / 2136 | on: 197 / 420 / 641 / 519 / 2226; off: 119 / 331 / 420 / 355 / 2302 | 238 / 438 / 691 / 674 / 3290 |
+
+Caveats, stated rather than smoothed over:
+- loco's SQLite b5 pinned (4011) is 1.6x raw sqlx (2451): the known sqlx-worker-thread cost on the SQL path of the eager load; P1 (not applied)
+  brings it to ~980. Unpinned the order flips (raw 18106): raw sqlx suffers the thread wake-up on every statement, loco batches less work per hop.
+- Raw SQLite unpinned b2/b5 (1528/18106) look inflated; I did not re-run raw with `BENCH_RAW_TUNED`/`BENCH_RAW_ACQUIRE` this time,
+  so do not publish raw SQLite unpinned b2/b5 without that re-run.
+- PG per-pass spread is up to ±25%; ratios under ~1.2x on PG are inside the noise.
