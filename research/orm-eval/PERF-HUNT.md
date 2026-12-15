@@ -415,3 +415,10 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - PG pinned b4: loco 114.8 (was 121.0). No regression; PG absolutes not comparable to M3 (cluster slower after restart).
 - Range columns keep the read-back path.
 - Details: BENCH.md M11, perf-hunt/m11-data/.
+
+## M12 — dev incremental, one file per model (30 models, clean baseline)
+
+- Comment edit 5.3 s; add-column 12.6 s. The earlier ~9-11 s came from a single-file harness, where span shifts re-check everything.
+- Add-column cost is the trait-impl set changing (12 impls per plain column, 17 numeric). Trimming the count doesn't help; only zero new impls would.
+- Generic `Col<..>` (S13) gives 3.6 / 7.5 s but rustc prints `Col<..>`/`__names` in its note/help lines. Not taken: diagnostics win. Add-column stays at 12.6 s.
+- SeaORM like-for-like re-measure pending (BENCH).
