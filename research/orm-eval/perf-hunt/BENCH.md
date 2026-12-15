@@ -565,3 +565,32 @@ for the pool); a Transaction is within noise. Pool acquire/release is not the
 c1 gap. Pool acquires per op were not counted directly (no counter exposed
 without editing driver/mod.rs); the held-connection run removes them
 entirely, which is the stronger test.
+
+### M6c: decode-buffer / allocation prototype (coordinator request) — dead end, no patch
+
+Before writing a prototype, I counted allocations (callgrind, run 3 minus run 1,
+per c1 iteration):
+
+| | loco | raw held |
+|---|---|---|
+| `__rust_alloc` calls | 2236 | 2129 |
+
+loco makes 5% more allocations than raw, not 2×. Callers of `__rust_alloc` in
+loco, whole 3-run profile (1.37M calls): `driver::postgres::get_string` 626k (one
+`to_owned` per text cell: the model's own `String`, inherent), sqlx
+`DataRow::decode_body` 493k (inside sqlx, not loco code), `Include<comments>::load_with`
+122k, `warn_unknown_oids` 18k, everything else < 17k each. `binary_cell` itself
+does not allocate (it is a borrow of the row's bytes; its 507k instructions per
+iteration are lookups). So there is no loco-side decode buffer to reuse or Vec to
+pre-size that would remove a meaningful share of allocations; a patch would at
+best shave a few percent of 2236 and could not explain a 220 µs gap.
+
+What differs is the heap behaviour, not the allocation count: loco's frees reach
+the top of the main arena and glibc trims it (649 `brk` vs 14), page-faulting the
+memory back in on the next statement. That is allocator policy
+(`M_TRIM_THRESHOLD` / `M_TOP_PAD`), which `loco-orm` cannot set under
+`#![forbid(unsafe_code)]`; a process-level `MALLOC_TRIM_THRESHOLD_`/`MALLOC_TOP_PAD_`
+or a different global allocator is the lever (measured 5–10% on c1 in M6). Result:
+no `m6-decode.patch`; recorded as a dead end for library code. A fair, documented
+bench option would be to report loco with and without the malloc env, flagged as
+a deployment setting.
