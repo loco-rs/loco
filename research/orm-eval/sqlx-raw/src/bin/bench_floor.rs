@@ -407,7 +407,7 @@ unsafe fn conc_find_by(d: &mut Db, path: &str) -> serde_json::Value {
                 std::thread::spawn(move || unsafe {
                     let mut db = std::ptr::null_mut();
                     let c = CString::new(path).unwrap();
-                    assert_eq!(ffi::sqlite3_open_v2(c.as_ptr(), &mut db, ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_NOMUTEX, std::ptr::null()), 0);
+                    assert_eq!(ffi::sqlite3_open_v2(c.as_ptr(), &mut db, if std::env::var("BENCH_RO").is_ok() { ffi::SQLITE_OPEN_READONLY } else { ffi::SQLITE_OPEN_READWRITE } | ffi::SQLITE_OPEN_NOMUTEX, std::ptr::null()), 0);
                     let mut d = Db { db, cache: HashMap::new() };
                     let (mut k, mut n) = (t * 37, 0u64);
                     while !stop.load(std::sync::atomic::Ordering::Relaxed) {
