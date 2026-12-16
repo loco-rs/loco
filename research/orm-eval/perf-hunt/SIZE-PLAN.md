@@ -1,18 +1,18 @@
 # Size plan: top 20 places to cut (APPS, 16 Dec)
 
-Baseline counted by `wc -l` on `*.rs`: loco-orm/src 130,127, loco-orm-macros 13,942, sqlite-ffi 871, bench 2,659 (about 148k together); loco-orm/tests 144,806, conformance 259,850, corpus 136,013 are not in that figure. Target 116k means about 29k out of the 148k.
+**Baseline (production code, `wc -l`, 16 Dec, on 6aaf3030f):** loco-orm/src 130,127 minus inline `#[cfg(test)]` blocks and test-only files (`tests.rs`, `mut_tests.rs`: 10,130) = 119,997; loco-orm-macros 13,942; loco-orm-sqlite-ffi/src 612. **Total 134,551.** Target -20% = **107,641**, i.e. cut about 26.9k. Bench, tests, conformance and corpus are outside the figure; moving tests is not a cut.
 Savings are estimates from file size, duplication counts (8-line window matches) and external-use greps. None is verified yet; each batch re-measures. Nothing is edited until the rename is merged.
 
 | # | Where | Lines now | Est. saving | Basis / how |
 |---|---|---|---|---|
-| 1 | Inline `#[cfg(test)]` blocks in src (ddl 1484, exec 1381, sqlite 617, sql 506, pg_value 464, write 428, database_url 324 ...) | 7,278 | 7,278 if the metric is src only; 0 otherwise | Move to `tests/`. Only counts if the 116k is a src figure: needs your answer |
-| 2 | `pg_value.rs` + `pg_func.rs` (ranges, hstore, geometric, money, inet): 0 uses in tests, corpus, app | 4,857 | 3,000-3,800 | Keep the types an app uses (range, inet), drop or feature-gate the rest |
+| 1 | (dropped: inline tests are outside the metric) | - | 0 | - |
+| 2 | `pg_value.rs` + `pg_func.rs`, shrink only. Every part maps to Rails' PostgreSQL OID types and has conformance cases (files mentioning it: hstore 12, ranges 2+, inet/cidr/macaddr 5/8/3, money 20, point 76, polygon 2, infinity 31), so nothing is deleted | about 4,400 (production part) | 1,000-1,500 | shared `macro_rules!` for the per-type parse/format/Operand impls; delete only helpers with no caller |
 | 3 | `migrate/schema.rs` column DSL methods (one near-identical method per type/option) | 5,532 | 1,500-2,000 | `macro_rules!` per type family, as Rails' `column_types` |
 | 4 | `load.rs` tuple/marker trait families (Load/LoadSet/MarkHead/AdoptHead/Adopt/CountedAs impls) | 7,458 | 1,200-1,600 | one `macro_rules!` per tuple arity; 104 duplicate windows |
 | 5 | `write/graph.rs` + `assoc.rs` + `nested.rs` | 8,619 | 1,200-1,800 | 182 + 77 duplicate windows in graph/assoc: has_one/has_many/habtm branches share a body |
 | 6 | Macros `gen_*` token builders (GEN) | 13,942 | 1,200-1,800 | repeated per-field/per-relation quote blocks into helpers |
 | 7 | Reflection: `migrate/reflect.rs`, `render/reflect.rs`, `catalog.rs`, `dump.rs`, `structure.rs`, `drift.rs` (PG and SQLite branches) | about 8,900 | 900-1,300 | one shared row-to-description path with a dialect query table |
-| 8 | Doc/comment restating code (17.4k comment lines) | 17,398 | 1,000-1,700 | trim comments that repeat the next line; keep Rails-parity notes and decision ids |
+| 8 | (withdrawn: no comment trimming for the count) | - | 0 | - |
 | 9 | `fixtures.rs` | 3,247 | 700-1,000 | 99 external users, so only dedup; no API change |
 | 10 | `exec/guard.rs`, `exec/cache.rs`, `exec.rs` (156 + 42 + 65 duplicate windows) | about 8,000 | 700-1,000 | guards repeat the Executor forwarding; one forwarding macro. CORE owns exec |
 | 11 | `driver/postgres.rs` + `driver/sqlite.rs` shared glue (68 duplicate windows each) | 2,668 | 400-600 | shared helpers in driver/mod.rs. BENCH/CORE own these files |
@@ -26,6 +26,6 @@ Savings are estimates from file size, duplication counts (8-line window matches)
 | 19 | `loco-orm-bench` (2,659) and `sqlite-ffi` (871) | 3,530 | 300-600 | BENCH/CORE own these |
 | 20 | `#[doc(hidden)]` + `#[allow(..)]` shims, wrappers kept for old call sites (841 hidden items) | n/a | 500-1,000 | find callers; delete the ones with none |
 
-Sum of the verified-by-structure rows (2-20, without #1): roughly 14,000-21,000. Reaching 29k therefore needs #1 to count (a move, not a cut), or conformance/tests/corpus to be inside the 116k figure. Outside the figure but large: corpus (136k, much of it `gen.rs`/`steps.rs` generated apps: commit the generator, not the output) and the conformance crate (260k).
+Sum of rows 2-20 is roughly 11,000-17,000 against 26.9k needed. The plan does not reach -20% by dedup alone; the rest needs a feature-level decision (a Rails feature with no conformance case and no app use) or a different design for a large module. Candidates for that discussion, each needing a list of what maps to Rails before any delete: `fixtures.rs` (3.2k), `raw.rs` (2.9k), `msgpack` (1.0k), `zone.rs` (0.7k), `integration.rs` (0.5k), `upsert.rs` (0.7k). Comments are not trimmed for the count; public doc comments stay (row 8 is withdrawn).
 
 Method per batch: pick 3-5 rows, edit, `cargo test -p loco-orm -- --skip app_` once, conformance once, record the line delta (`git diff --shortstat`) and a bench run for any hot-path row.
