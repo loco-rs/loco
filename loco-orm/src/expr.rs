@@ -272,6 +272,12 @@ impl<S> Not for Cond<S> {
 pub trait IntoCond<S, I>: Sized {
     #[doc(hidden)]
     fn into_cond_node(self) -> Node;
+    /// The condition's node when it is a plain one (no association test to join), read without
+    /// taking it.
+    #[doc(hidden)]
+    fn plain_node(&self) -> Option<&Node> {
+        None
+    }
     /// The condition with the association tests a `filter` joins split off (D1891).
     #[doc(hidden)]
     fn into_cond_parts(self) -> (Node, Vec<Lift>) {
@@ -286,6 +292,9 @@ pub struct Maybe<I>(PhantomData<fn() -> I>);
 impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
     fn into_cond_node(self) -> Node {
         self.node
+    }
+    fn plain_node(&self) -> Option<&Node> {
+        self.lifted.is_none().then_some(&self.node)
     }
     fn into_cond_parts(self) -> (Node, Vec<Lift>) {
         self.parts()
