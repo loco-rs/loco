@@ -139,7 +139,7 @@ async fn z01(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"ok": r.is_ok(), "sql": take(), "counts": counts(db).await})
 }
 
@@ -153,7 +153,7 @@ async fn z02(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -167,7 +167,7 @@ async fn z03(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -181,7 +181,7 @@ async fn z04(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -195,7 +195,7 @@ async fn z05(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }
 
@@ -212,7 +212,7 @@ async fn z06(db: &Db) -> Value {
             .unwrap();
     }
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"ok": r.is_ok(), "sql": take(), "counts": counts(db).await})
 }
 
@@ -241,9 +241,9 @@ async fn z07(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    post.delete(db).await.unwrap();
+    post.destroy(db).await.unwrap();
     let after_post = take();
-    photo.delete(db).await.unwrap();
+    photo.destroy(db).await.unwrap();
     let after_photo = take();
     let left = Comment::query().order(Comment::id).all(db).await.unwrap();
     json!({"post": after_post, "photo": after_photo,
@@ -272,6 +272,6 @@ async fn z08(db: &Db) -> Value {
         .await
         .unwrap();
     take();
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"error": r.err().map(|e| message(&e)), "sql": take(), "counts": counts(db).await})
 }

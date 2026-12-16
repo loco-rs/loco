@@ -205,7 +205,7 @@ async fn tc03(db: &Db) -> Value {
     let noop = json!({"updated_at": ts(&same.updated_at), "sql": take(), "state": state(db).await});
     let later = at(40).await;
     let c = Comment::find(Id::<Comment>::new(2), db).await.unwrap();
-    c.delete(&later).await.unwrap();
+    c.destroy(&later).await.unwrap();
     json!({"noop": noop, "destroy": {"sql": take(), "state": state(db).await}})
 }
 

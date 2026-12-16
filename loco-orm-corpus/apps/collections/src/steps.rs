@@ -226,18 +226,18 @@ async fn c06(db: &Db) -> Value {
     second.sort_unstable();
     let b4_after = Book::find(Id::new(4), db).await.unwrap();
     let mut c = books.collection();
-    let loaded_new = c.is_loaded();
+    let loaded_new = c.loaded();
     c.load(db).await.unwrap();
-    let loaded_after_load = c.is_loaded();
+    let loaded_after_load = c.loaded();
     let len = c.len();
     c.reset();
-    let loaded_after_reset = c.is_loaded();
+    let loaded_after_reset = c.loaded();
     c.reload(db).await.unwrap();
     json!({
         "after_first": first.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
         "after_second": second.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
         "book4_shelf": b4_after.shelf_id.map(Id::into_inner),
-        "loaded": [loaded_new, loaded_after_load, loaded_after_reset, c.is_loaded()],
+        "loaded": [loaded_new, loaded_after_load, loaded_after_reset, c.loaded()],
         "len": [len, c.len()],
     })
 }

@@ -114,7 +114,7 @@ async fn r04(db: &Db) -> Value {
     let book = Book::find(Id::new(1), db).await.unwrap();
     let show = |e: &Error| json!({"label": e.label(), "message": rails_form(&e.to_string())});
     let updated = book.clone().change().qty(1).update(&ro).await;
-    let deleted = book.delete(&ro).await;
+    let deleted = book.destroy(&ro).await;
     let created = Book::new()
         .author_id(Id::new(1))
         .title("x")

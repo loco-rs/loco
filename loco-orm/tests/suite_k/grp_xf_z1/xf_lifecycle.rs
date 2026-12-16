@@ -223,7 +223,7 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
             .unwrap();
         let tx = db.begin().await.unwrap();
         let key = stays.id;
-        stays.delete(&tx).await.unwrap();
+        stays.destroy(&tx).await.unwrap();
         tx.rollback().await.unwrap();
         assert!(Item::find(key, &db).await.is_ok());
     }

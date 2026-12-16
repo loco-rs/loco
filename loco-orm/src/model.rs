@@ -723,14 +723,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// Rails `base_class?`: the model is the root of its family, not a subtype.
     #[must_use]
-    fn is_base_class() -> bool {
+    fn base_class() -> bool {
         !Self::STI
     }
 
     /// Rails `abstract_class?`: a model maps a table, so it never is (an abstract parent is an
     /// [`AbstractModel`], which has no table and no create shape).
     #[must_use]
-    fn is_abstract_class() -> bool {
+    fn abstract_class() -> bool {
         false
     }
 
@@ -1249,7 +1249,7 @@ pub trait Callbacks: Record {
     /// look at other rows (`before_save { Book.create; throw :abort }`). An `Err` stops the
     /// write; the rows the hook wrote are the caller's transaction to keep or roll back
     /// (D395). Runs right after `before_create` / `before_update`.
-    fn before_write_in<E: Primary>(
+    fn before_save_in<E: Primary>(
         _draft: &mut Draft<'_, Self>,
         _op: Op,
         _db: &E,
@@ -1259,15 +1259,15 @@ pub trait Callbacks: Record {
     }
 
     /// Stop or allow a delete.
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Ok(())
     }
 
-    /// [`before_delete`](Self::before_delete) that may read: it receives the executor the delete
+    /// [`before_destroy`](Self::before_destroy) that may read: it receives the executor the delete
     /// runs on, so a hook can look at the record's associations (`raise unless students.empty?`)
     /// or other rows before the delete. An `Err` stops the delete and, with it, the transaction
-    /// the call holds. Runs after `before_delete` and before the `before_destroy` chain (D252).
-    fn before_delete_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+    /// the call holds. Runs after `before_destroy` and before the `before_destroy` chain (D252).
+    fn before_destroy_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeDeleteIn);
         async { Ok(()) }
     }
@@ -1276,6 +1276,10 @@ pub trait Callbacks: Record {
     /// block that holds the transaction rolls back (Rails: an exception in an
     /// `after_save` rolls back the save). `self` is the row as stored (the deleted row
     /// for `Op::Delete`).
+    ///
+    /// Rails has no single name for this: it is `after_save` and `after_destroy` in one hook,
+    /// told apart by `op`. To register Rails-named callbacks one by one (`after_save`,
+    /// `after_destroy`, `after_commit`, ...), use [`callbacks`](Self::callbacks).
     fn after_write<E: Executor>(
         &self,
         _op: Op,
@@ -2507,7 +2511,7 @@ pub trait Record: Keyed {
     /// this row, as `update_counters` writes it: no validation, no hooks, no `updated_at`, no
     /// lock-version check. Answers the row as stored after the write. `Error::NotFound` when
     /// the row is gone.
-    fn increment_or_fail<C, E>(
+    fn increment_now<C, E>(
         &self,
         column: C,
         by: i64,
@@ -2523,8 +2527,8 @@ pub trait Record: Keyed {
         crate::write::counters::increment_row::<Self, E>(self, C::NAME, by, db)
     }
 
-    /// Rails `decrement!(:views, by)`: [`increment_or_fail`](Self::increment_or_fail) by `-by`.
-    fn decrement_or_fail<C, E>(
+    /// Rails `decrement!(:views, by)`: [`increment_now`](Self::increment_now) by `-by`.
+    fn decrement_now<C, E>(
         &self,
         column: C,
         by: i64,
@@ -2548,7 +2552,7 @@ pub trait Record: Keyed {
     /// Rails `toggle!(:published)`: [`toggle`](Self::toggle) written at once the way
     /// `update_attribute` writes it, hooks and `updated_at` included and validation skipped.
     /// Answers the stored record.
-    fn toggle_or_fail<C, E>(&self, column: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+    fn toggle_now<C, E>(&self, column: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
         Self: Writable,
         C: Column<Model = Self, Type = bool>,
@@ -2591,10 +2595,12 @@ pub trait Record: Keyed {
         db.with_lock(self, crate::exec::TxOptions::default(), f)
     }
 
-    /// Delete this row. Takes the record by value: Rails freezes a destroyed record, so writing
+    /// Rails `destroy!`: delete this row with its callbacks (`before_destroy`, `around_destroy`,
+    /// `after_destroy`, `after_commit`), `dependent` relations, counter caches, touches and
+    /// lock check. Takes the record by value: Rails freezes a destroyed record, so writing
     /// to it or destroying it again raises there and does not compile here (D1830; read `id`
     /// first if you need it, or clone).
-    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    fn destroy<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
@@ -2602,11 +2608,11 @@ pub trait Record: Keyed {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
     }
 
-    /// [`delete`](Self::delete) with the parent record in hand (Rails `reply.destroy` of a reply
+    /// [`destroy`](Self::destroy) with the parent record in hand (Rails `reply.destroy` of a reply
     /// whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the counter
     /// goes down silently, and the given parent runs its touch callbacks. By id
-    /// ([`delete`](Self::delete)) the touch stays silent (D2208).
-    fn delete_with<R, E>(
+    /// ([`destroy`](Self::destroy)) the touch stays silent (D2208).
+    fn destroy_with<R, E>(
         self,
         _relation: R,
         parent: &R::Target,
@@ -2627,12 +2633,24 @@ pub trait Record: Keyed {
         }
     }
 
+    /// Rails `delete`: one `DELETE` of this row by key, with none of what
+    /// [`destroy`](Self::destroy) runs (no callbacks, `dependent` relations, counter caches,
+    /// touches or lock check). A `#[soft_delete]` model marks the row instead, as
+    /// `delete_all` does. A row that is already gone is `Ok(())`, as Rails answers it.
+    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::delete_row::<Self, E>(&self, db).await }
+    }
+
     /// Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a
     /// `dependent: :restrict_with_error` relation refused it (the reason is the `Err` of
-    /// [`delete`](Self::delete): a `base` error "Cannot delete record because dependent X exist");
+    /// [`destroy`](Self::destroy): a `base` error "Cannot delete record because dependent X exist");
     /// any other error stays an `Err`. `dependent: :restrict_with_exception` is
     /// `Error::DeleteRestricted`, as Rails raises `DeleteRestrictionError`.
-    fn try_delete<E>(&self, db: &E) -> impl Future<Output = Result<bool>> + Send
+    fn try_destroy<E>(&self, db: &E) -> impl Future<Output = Result<bool>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
@@ -2654,7 +2672,7 @@ pub trait Record: Keyed {
     }
 
     /// Rails `readonly!`: this loaded record as a readonly row. [`Readonly`](crate::Readonly) has no
-    /// `change`, `delete`, `touch` or `update_column(s)`, so a write through it does not compile
+    /// `change`, `destroy`, `delete`, `touch` or `update_column(s)`, so a write through it does not compile
     /// (Rails raises `ReadOnlyRecord`); a `clone` stays readonly (Rails `dup` keeps the flag); [`into_writable`](crate::Readonly::into_writable) is the explicit way out.
     fn readonly(self) -> crate::query::Readonly<Self>
     where
@@ -3024,9 +3042,9 @@ pub trait SoftDelete: Record {
         async move { crate::write::restore_record::<Self, E>(self, db).await }
     }
 
-    /// Really delete the row: `delete` on a plain model (hooks, dependents, lock check).
-    /// A soft-deleted row can be force-deleted too.
-    fn force_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    /// Really delete the row (paranoia's `really_destroy!`): `destroy` on a plain model (hooks,
+    /// dependents, lock check). A soft-deleted row can be force-destroyed too.
+    fn force_destroy<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
@@ -3158,7 +3176,7 @@ pub trait AbstractModel {
 
     /// Rails `abstract_class?`.
     #[must_use]
-    fn is_abstract_class() -> bool {
+    fn abstract_class() -> bool {
         true
     }
 
@@ -3170,7 +3188,7 @@ pub trait AbstractModel {
 
     /// Rails `base_class?`.
     #[must_use]
-    fn is_base_class() -> bool {
+    fn base_class() -> bool {
         true
     }
 }
@@ -3183,7 +3201,7 @@ pub struct Base;
 impl Base {
     /// Rails `ActiveRecord::Base.abstract_class?`.
     #[must_use]
-    pub const fn is_abstract_class() -> bool {
+    pub const fn abstract_class() -> bool {
         false
     }
 }

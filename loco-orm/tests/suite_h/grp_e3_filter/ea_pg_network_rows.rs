@@ -115,21 +115,21 @@ async fn network_columns_and_round_trip() {
         .await
         .unwrap();
     let same = row.clone().change().cidr_address(cidr("192.168.1.0/24"));
-    assert!(!same.is_changed());
+    assert!(!same.has_changes_to_save());
     assert!(row
         .clone()
         .change()
         .cidr_address(cidr("192.168.2.0/24"))
-        .is_changed());
+        .has_changes_to_save());
     assert!(row
         .clone()
         .change()
         .cidr_address(cidr("192.168.1.0/25"))
-        .is_changed());
+        .has_changes_to_save());
     assert!(!row
         .change()
         .mac_address(mac("aB:cD:eF:01:02:03"))
-        .is_changed());
+        .has_changes_to_save());
 
     // test_schema_dump_with_shorthand: the three types, with their defaults.
     let dump = db

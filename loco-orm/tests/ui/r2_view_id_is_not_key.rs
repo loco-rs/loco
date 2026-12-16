@@ -25,7 +25,7 @@ pub struct Ebook {
 async fn read(db: &Db) -> Result<()> {
     let _ = EbookRow::find(Id::new(2), db).await?;
     let ebook = Ebook::find(Id::new(2), db).await?;
-    ebook.delete(db).await?;
+    ebook.destroy(db).await?;
     Ok(())
 }
 

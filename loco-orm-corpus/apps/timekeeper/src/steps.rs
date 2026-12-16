@@ -142,7 +142,7 @@ async fn tk05(db: &Db) -> Value {
     let changed = same.change().body("second").update(&d3).await.unwrap();
     let after_change = chain(db).await;
     let d4 = at(240).await;
-    changed.delete(&d4).await.unwrap();
+    changed.destroy(&d4).await.unwrap();
     let after_destroy = chain(db).await;
     json!({"before": before, "create": after_create, "noop": after_noop, "change": after_change, "destroy": after_destroy})
 }

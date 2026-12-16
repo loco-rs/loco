@@ -74,7 +74,7 @@ async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatical
     let (_, raw) = loaded(&tx, "awdr").await;
     check(
         "L12",
-        &Encrypted::<DetDown>::is_encrypted(raw.name.as_deref().unwrap()),
+        &Encrypted::<DetDown>::encrypted(raw.name.as_deref().unwrap()),
     );
 }
 
@@ -133,7 +133,7 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
         .unwrap()
         .0;
     let stored_text = stored.to_string();
-    check("L27", &Encrypted::<Plain>::is_encrypted(&stored_text));
+    check("L27", &Encrypted::<Plain>::encrypted(&stored_text));
     let json = book.metadata.unwrap().0;
     let decrypted: serde_json::Value =
         serde_json::from_str(&Encrypted::<Plain>::decrypt_text(&stored_text).unwrap()).unwrap();

@@ -124,10 +124,10 @@ async fn hb04(db: &Db) -> Value {
 /// HB05: destroying either side cleans the join rows.
 async fn hb05(db: &Db) -> Value {
     let before = links(db).await.len();
-    student(db, 4).await.delete(db).await.unwrap();
+    student(db, 4).await.destroy(db).await.unwrap();
     let after_student = links(db).await.len();
     // Course 2 (Geometry) has no taggings, so it can go; its department keeps standing.
-    course(db, 2).await.delete(db).await.unwrap();
+    course(db, 2).await.destroy(db).await.unwrap();
     json!({"before": before, "after_student": after_student, "after_course": links(db).await.len(), "links": links(db).await})
 }
 

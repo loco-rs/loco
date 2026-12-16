@@ -412,7 +412,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_d
     let (_, sql) = capture(async {
         Mentor::new().create(&tx).await?;
         let dev = MentorAllQueries::new().name("Eileen").create(&tx).await?;
-        dev.delete(&tx).await
+        dev.destroy(&tx).await
     })
     .await;
     check("L202", &rails_form(sql.statements.last().unwrap()));
@@ -1663,7 +1663,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_destroy() {
     let (_, sql) = capture(async {
         Mentor::new().create(&tx).await?;
         let dev = MentorScoped::new().name("Eileen").create(&tx).await?;
-        dev.delete(&tx).await
+        dev.destroy(&tx).await
     })
     .await;
     // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the
@@ -1687,7 +1687,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
     let tx = cx.tx().await;
     let (_, sql) = capture(async {
         let dev = NilableFirm::new().name("Nikita").create(&tx).await?;
-        dev.delete(&tx).await
+        dev.destroy(&tx).await
     })
     .await;
     // `capture_sql { .. }.first`: Rails reads its leading statement (the savepoint); the

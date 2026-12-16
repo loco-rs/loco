@@ -591,7 +591,7 @@ A relation's declared `select` has no typed form: a select ends a `Query`, so ne
 ## 152. Nested entries as targets, and their add callbacks (AG, D392)
 
 `Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
-`.nested(Pirate::birds, params)` each entry is an `Attached`: `is_new()` for an entry with no id, `key_text()` for the
+`.nested(Pirate::birds, params)` each entry is an `Attached`: `new_record()` for an entry with no id, `key_text()` for the
 key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it assigns and
 `marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
 loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.

@@ -609,7 +609,7 @@ async fn counter_cache__test_update_other_counters_on_parent_destroy() {
         .unwrap()
         .dogs_count
         .unwrap_or(0);
-    david.delete(&tx).await.unwrap();
+    david.destroy(&tx).await.unwrap();
     let after = DogLover::find(joanna, &tx)
         .await
         .unwrap()
@@ -741,7 +741,7 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
         .unwrap()
         .unwrap()
         .into_model()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     check("L319", &(wheels(&tx).await - before));
@@ -760,7 +760,7 @@ async fn counter_cache__test_removing_association_updates_counter() {
     Car::find(Id::new(1), &tx)
         .await
         .unwrap()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     let after = Person::find(michael, &tx)

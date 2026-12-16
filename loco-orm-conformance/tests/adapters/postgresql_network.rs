@@ -175,7 +175,7 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
             .clone()
             .change()
             .cidr_address(Some(cidr("192.168.1.0/24")))
-            .is_changed(),
+            .has_changes_to_save(),
     );
     check(
         "L103",
@@ -183,14 +183,14 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
             .clone()
             .change()
             .cidr_address(Some(cidr("192.168.2.0/24")))
-            .is_changed(),
+            .has_changes_to_save(),
     );
     check(
         "L106",
         &model
             .change()
             .cidr_address(Some(cidr("192.168.1.0/25")))
-            .is_changed(),
+            .has_changes_to_save(),
     );
 }
 
@@ -208,6 +208,9 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
     let swapped = model.mac_address.unwrap().to_string().to_uppercase();
     check(
         "L112",
-        &!model.change().mac_address(Some(mac(&swapped))).is_changed(),
+        &!model
+            .change()
+            .mac_address(Some(mac(&swapped)))
+            .has_changes_to_save(),
     );
 }

@@ -41,7 +41,7 @@ async fn associations__bidirectional_destroy_dependencies__test_bidirectional_de
         .first(&tx)
         .await;
     check("L17", &content);
-    position.delete(&tx).await.unwrap();
+    position.destroy(&tx).await.unwrap();
     check("L21", &read(&POSITION_DESTROYED));
     check("L22", &read(&CONTENT_DESTROYED));
 }
@@ -60,7 +60,7 @@ async fn associations__bidirectional_destroy_dependencies__test_bidirectional_de
         .first(&tx)
         .await;
     check("L28", &position);
-    content.delete(&tx).await.unwrap();
+    content.destroy(&tx).await.unwrap();
     check("L32", &read(&CONTENT_DESTROYED));
     check("L33", &read(&POSITION_DESTROYED));
 }

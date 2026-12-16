@@ -12,6 +12,7 @@ mod mut_tests;
 pub mod reflect;
 pub(crate) mod retry;
 pub(crate) mod select;
+pub(crate) use select::select_shaped;
 #[cfg(test)]
 mod snap;
 pub(crate) mod sql;

@@ -577,7 +577,7 @@ pub struct HyFailedBulb {
 crate::ser_model!(HyFailedBulb);
 
 impl Callbacks for HyFailedBulb {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

@@ -70,9 +70,9 @@ fn published() -> Query<Post> {
 async fn a01(db: &Db) -> Value {
     let sync = ids(&published().all(db).await.unwrap());
     let mut r = published().load_async(db);
-    let before = json!([r.is_loaded(), r.is_scheduled()]);
+    let before = json!([r.loaded(), r.is_scheduled()]);
     let rows = ids(r.get().await.unwrap());
-    json!({"equal": rows == sync, "rows": rows, "before": before, "after": [r.is_loaded(), r.is_scheduled()]})
+    json!({"equal": rows == sync, "rows": rows, "before": before, "after": [r.loaded(), r.is_scheduled()]})
 }
 
 /// A02 async_count equals count.
@@ -229,7 +229,7 @@ async fn a09(db: &Db) -> Value {
 async fn a10(db: &Db) -> Value {
     db.transaction(async |tx| {
         let mut r = published().load_async(tx);
-        let (scheduled, loaded) = (r.is_scheduled(), r.is_loaded());
+        let (scheduled, loaded) = (r.is_scheduled(), r.loaded());
         let rows = r.get().await?.len();
         let msg = |e: Option<Error>| e.map(|e| e.to_string());
         let raised = json!({

@@ -279,7 +279,7 @@ async fn yard(db: &Db, name: &str) -> Yard {
 /// with no owner.
 async fn n11(db: &Db) -> Value {
     let before = counts(db).await;
-    yard(db, "plain").await.delete(db).await.unwrap();
+    yard(db, "plain").await.destroy(db).await.unwrap();
     json!({"before": before, "after": counts(db).await,
            "yard": Yard::filter(Yard::name.eq("plain")).exists(db).await.unwrap()})
 }
@@ -288,8 +288,8 @@ async fn n11(db: &Db) -> Value {
 /// owner stays.
 async fn n12(db: &Db) -> Value {
     let y = yard(db, "locked").await;
-    let ok = y.try_delete(db).await.unwrap();
-    let why = match y.delete(db).await {
+    let ok = y.try_destroy(db).await.unwrap();
+    let why = match y.destroy(db).await {
         Err(Error::Validation(v)) => v
             .iter()
             .map(|(a, m)| format!("{a}: {m}"))
@@ -302,7 +302,7 @@ async fn n12(db: &Db) -> Value {
 
 /// N13 `dependent: :restrict_with_exception`: raises `DeleteRestrictionError`, the owner stays.
 async fn n13(db: &Db) -> Value {
-    let r = yard(db, "docked").await.delete(db).await;
+    let r = yard(db, "docked").await.destroy(db).await;
     let (refused, message) = match &r {
         Err(e @ Error::DeleteRestricted { .. }) => (true, e.to_string()),
         _ => (false, String::new()),
@@ -314,7 +314,7 @@ async fn n13(db: &Db) -> Value {
 
 /// N14 an owner whose restricted relations are empty is destroyed.
 async fn n14(db: &Db) -> Value {
-    let r = yard(db, "empty").await.delete(db).await;
+    let r = yard(db, "empty").await.destroy(db).await;
     json!({"destroyed": r.is_ok(), "yard": Yard::filter(Yard::name.eq("empty")).exists(db).await.unwrap()})
 }
 
@@ -324,7 +324,7 @@ async fn n15(db: &Db) -> Value {
         .delete_all(db)
         .await
         .unwrap();
-    let r = yard(db, "locked").await.delete(db).await;
+    let r = yard(db, "locked").await.destroy(db).await;
     json!({"destroyed": r.is_ok()})
 }
 
@@ -544,7 +544,7 @@ async fn n25(db: &Db) -> Value {
         .await
         .unwrap();
     let before = Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap();
-    y.clone().delete(db).await.unwrap();
+    y.clone().destroy(db).await.unwrap();
     json!({"pegs_before": before, "pegs_after": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
            "yard": Yard::filter(Yard::name.eq("async")).exists(db).await.unwrap()})
 }
@@ -566,7 +566,7 @@ async fn n26(db: &Db) -> Value {
         .unwrap();
     let r: Result<()> = db
         .transaction(async |tx| {
-            y.clone().delete(tx).await?;
+            y.clone().destroy(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;

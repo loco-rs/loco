@@ -418,7 +418,7 @@ async fn store_accessors_and_dirty() {
     let row = row.change().settings(edited).update(&db).await.unwrap();
     let row = Row::find(row.id, &db).await.unwrap();
     assert_eq!(row.settings.as_ref().unwrap().get("three"), Some("four"));
-    assert!(!row.clone().change().is_changed());
+    assert!(!row.clone().change().has_changes_to_save());
 
     // test_dirty_from_user_equal: the same keys in another order is not a change.
     let row = Row::new()
@@ -430,14 +430,14 @@ async fn store_accessors_and_dirty() {
         .clone()
         .change()
         .settings(h(&[("key", "value"), ("alongkey", "anything")]));
-    assert!(!same.is_changed());
+    assert!(!same.has_changes_to_save());
     // test_hstore_dirty_from_database_equal.
     let loaded = Row::find(row.id, &db).await.unwrap();
     let same = loaded
         .clone()
         .change()
         .settings(h(&[("alongkey", "anything"), ("key", "value")]));
-    assert!(!same.is_changed());
+    assert!(!same.has_changes_to_save());
     teardown(&db).await;
 }
 

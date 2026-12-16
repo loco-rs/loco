@@ -39,11 +39,11 @@ fn ids(rows: &[Item]) -> Vec<i64> {
 /// F01 `find_by!`: a hit, and the miss with its message.
 async fn f01(db: &Db) -> Value {
     let hit = Item::filter(Item::name.eq("bee"))
-        .take_required(db)
+        .take_or_fail(db)
         .await
         .unwrap();
     let miss = Item::filter(Item::name.eq("zzz"))
-        .take_required(db)
+        .take_or_fail(db)
         .await
         .err();
     json!({"hit": hit.id.into_inner(), "miss": miss.as_ref().map(|e| (e.label(), msg(e)))})
@@ -154,16 +154,16 @@ async fn f09(db: &Db) -> Value {
 
 /// F10 `first!` / `last!` / `take!`: rows, and the miss message.
 async fn f10(db: &Db) -> Value {
-    let first = Item::query().first_required(db).await.unwrap();
-    let last = Item::query().last_required(db).await.unwrap();
+    let first = Item::query().first_or_fail(db).await.unwrap();
+    let last = Item::query().last_or_fail(db).await.unwrap();
     let take = Item::filter(Item::grp.eq(3))
-        .take_required(db)
+        .take_or_fail(db)
         .await
         .unwrap();
     let none = Item::filter(Item::grp.eq(99));
-    let e1 = none.clone().first_required(db).await.err();
-    let e2 = none.clone().last_required(db).await.err();
-    let e3 = none.take_required(db).await.err();
+    let e1 = none.clone().first_or_fail(db).await.err();
+    let e2 = none.clone().last_or_fail(db).await.err();
+    let e3 = none.take_or_fail(db).await.err();
     json!({
         "first": first.id.into_inner(), "last": last.id.into_inner(), "take_in_group": take.grp,
         "first_miss": e1.as_ref().map(msg), "last_miss": e2.as_ref().map(msg), "take_miss": e3.as_ref().map(msg),

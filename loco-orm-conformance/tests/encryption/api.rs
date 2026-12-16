@@ -171,7 +171,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_tr
     let raw = BookDisk::find(Id::new(*book.id.get()), &tx).await.unwrap();
     check(
         "L73",
-        &Encrypted::<Det>::is_encrypted(raw.name.as_deref().unwrap()),
+        &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
     );
 }
 
@@ -191,7 +191,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
     let raw = BookDisk::find(Id::new(*book.id.get()), &tx).await.unwrap();
     check(
         "L78",
-        &Encrypted::<Det>::is_encrypted(raw.name.as_deref().unwrap()),
+        &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
     );
 }
 

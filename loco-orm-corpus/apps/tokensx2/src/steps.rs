@@ -254,7 +254,7 @@ async fn x09(db: &Db) -> Value {
     let u = u.change().email("x09-new@x").update(db).await.unwrap();
     let token_data_changed = token(tok.clone()).await;
     let fresh = u.generate_token_for::<EmailConfirmation, _>(db).unwrap();
-    u.delete(db).await.unwrap();
+    u.destroy(db).await.unwrap();
     json!({
         "signed_ok": signed_ok,
         "signed_expired": signed_expired,

@@ -573,7 +573,7 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .find(interest.id, &tx)
         .await
         .unwrap();
-    check("L608", &!proxy.collection().is_loaded());
+    check("L608", &!proxy.collection().loaded());
 }
 
 // `created_human.interests.<combinator>.detect { .. }` must not hand the wrong parent to the

@@ -126,7 +126,7 @@ pub struct HtIndestructibleTagging {
 crate::ser_model!(HtIndestructibleTagging);
 
 impl Callbacks for HtIndestructibleTagging {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

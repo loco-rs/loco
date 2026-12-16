@@ -24,10 +24,10 @@ async fn dirty__test_integer_zero_to_string_zero_not_marked_as_changed() {
         .await;
     check("L233", &pirate.is_ok());
     let pirate = pirate.unwrap();
-    check("L235", &!pirate.clone().change().is_changed());
+    check("L235", &!pirate.clone().change().has_changes_to_save());
     // `pirate.parrot_id = "0"`
     let same = pirate.change().parrot_id(small(cast::integer("0")));
-    check("L238", &!same.is_changed());
+    check("L238", &!same.has_changes_to_save());
 }
 
 #[tokio::test]
@@ -39,7 +39,7 @@ async fn dirty__test_float_zero_to_string_zero_not_marked_as_changed() {
         .create(&tx)
         .await
         .unwrap();
-    check("L257", &!data.clone().change().is_changed());
+    check("L257", &!data.clone().change().has_changes_to_save());
     for (key, text) in [("L260", "0"), ("L263", "0.0"), ("L266", "0.00")] {
         let same = data.clone().change().temperature(cast::float(text));
         let changes = grouped::map(same.changes().iter().map(|ch| {

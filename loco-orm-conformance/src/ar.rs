@@ -103,7 +103,7 @@ impl Callbacks for HaltedDeveloper {
         Ok(())
     }
 
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if self.first_name.as_deref() == Some("cancel") {
             return Err(Error::aborted::<Self>(Op::Delete));
         }
@@ -143,7 +143,7 @@ impl Callbacks for CanceledDeveloper {
         Err(Error::aborted::<Self>(Op::Update))
     }
 
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
@@ -214,7 +214,7 @@ impl Callbacks for TopicWithCallbacks {
         Ok(())
     }
 
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if self.content.as_deref() == Some(HALT) {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

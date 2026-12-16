@@ -123,16 +123,20 @@ async fn x03(db: &Db) -> Value {
         .clone()
         .change()
         .state(State::from_label("published"))
-        .is_changed();
+        .has_changes_to_save();
     let b = p2
         .clone()
         .change()
         .state(Some(State::Published))
-        .is_changed();
-    let c = p2.clone().change().state(State::from_int(1)).is_changed();
+        .has_changes_to_save();
+    let c = p2
+        .clone()
+        .change()
+        .state(State::from_int(1))
+        .has_changes_to_save();
     let d = p2.clone().change().state(Some(State::Draft));
     json!({"same": [a, b, c],
-           "different": [d.is_changed(), lab(&d.attribute_was(Post::state)), "draft"]})
+           "different": [d.has_changes_to_save(), lab(&d.attribute_was(Post::state)), "draft"]})
 }
 
 /// X04 in_order_of over an enum column keeps the rows named, in the order named.

@@ -154,7 +154,7 @@ async fn adapters__postgresql__bytea__test_read_value() {
         .unwrap();
     let rec = ByteaDataType::query().first(&db).await.unwrap().unwrap();
     assert_eq!(rec.payload.as_deref(), Some(&[0x1F_u8][..]));
-    rec.delete(&db).await.unwrap();
+    rec.destroy(&db).await.unwrap();
 }
 
 #[tokio::test]
@@ -168,7 +168,7 @@ async fn adapters__postgresql__bytea__test_read_nil_value() {
         .unwrap();
     let rec = ByteaDataType::query().first(&db).await.unwrap().unwrap();
     assert_eq!(rec.payload, None);
-    rec.delete(&db).await.unwrap();
+    rec.destroy(&db).await.unwrap();
 }
 
 #[tokio::test]

@@ -860,7 +860,7 @@ impl crate::ser::Ser for RClient {
 }
 
 impl Callbacks for RClient {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if *self.id.get() == RAISING_RCLIENT.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

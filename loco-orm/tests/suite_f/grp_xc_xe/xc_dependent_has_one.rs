@@ -68,7 +68,7 @@ async fn a_has_one_without_a_row_writes_nothing() {
     let db = setup().await;
     let p = Person::new().name("a").create(&db).await.unwrap();
     take();
-    p.delete(&db).await.unwrap();
+    p.destroy(&db).await.unwrap();
     assert_eq!(take(), ["xc_dho_notes", "xc_dho_people"]);
 }
 
@@ -90,7 +90,7 @@ async fn a_has_one_with_a_row_is_acted_on() {
         .await
         .unwrap();
     take();
-    p.delete(&db).await.unwrap();
+    p.destroy(&db).await.unwrap();
     assert_eq!(
         take(),
         [

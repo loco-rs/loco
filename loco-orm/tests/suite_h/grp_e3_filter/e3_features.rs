@@ -117,20 +117,20 @@ async fn guide_dependent_page(db: &Db) -> Result<()> {
         Ok::<_, Error>((owner, part))
     };
     let (_, plain) = make("plain").await?;
-    plain.delete(db).await?;
+    plain.destroy(db).await?;
     assert_eq!(Owner::query().count(db).await?, 1);
 
     let (_, part) = make("destroyed").await?;
     DestroyingPart::find(Id::new(*part.id.get()), db)
         .await?
-        .delete(db)
+        .destroy(db)
         .await?;
     assert_eq!(Owner::query().count(db).await?, 1);
 
     let (_, part) = make("deleted").await?;
     DeletingPart::find(Id::new(*part.id.get()), db)
         .await?
-        .delete(db)
+        .destroy(db)
         .await?;
     assert_eq!(Owner::query().count(db).await?, 1);
     Ok(())

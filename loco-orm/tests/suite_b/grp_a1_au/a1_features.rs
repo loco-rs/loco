@@ -743,7 +743,7 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
     assert_eq!(Author::find(s.bob.id, db).await?.posts_count, 1);
 
     // restrict: a tag that is still used cannot be deleted, and nothing changed.
-    let refused = s.rust.clone().delete(db).await;
+    let refused = s.rust.clone().destroy(db).await;
     assert!(
         matches!(refused, Err(Error::ForeignKeyViolation(_))),
         "{refused:?}"
@@ -751,7 +751,7 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
     assert_eq!(Tag::query().count(db).await?, 2);
 
     // delete_all: the post's taggings and comments go in one statement each.
-    s.p1.clone().delete(db).await?;
+    s.p1.clone().destroy(db).await?;
     assert_eq!(Tagging::query().count(db).await?, 2);
     assert_eq!(
         names(&Comment::query().all(db).await?, |c| &c.body),
@@ -760,12 +760,12 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
     assert_eq!(Author::find(s.ann.id, db).await?.posts_count, 1);
 
     // delete: each comment is destroyed on its own.
-    s.photo.clone().delete(db).await?;
+    s.photo.clone().destroy(db).await?;
     assert_eq!(names(&Comment::query().all(db).await?, |c| &c.body), ["c3"]);
 
     // delete cascades through delete, which runs the post's own dependents; nullify clears
     // the profile's key without deleting it.
-    Author::find(s.ann.id, db).await?.delete(db).await?;
+    Author::find(s.ann.id, db).await?.destroy(db).await?;
     assert_eq!(
         Post::filter(Post::author_id.eq(s.ann.id)).count(db).await?,
         0
@@ -778,7 +778,7 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
     assert_eq!(profile.author_id, None);
     // The posts' taggings went with them, so nothing restricts the tag any more.
     let tag = Tag::query().first(db).await?.expect("a tag");
-    tag.delete(db).await?;
+    tag.destroy(db).await?;
     Ok(())
 }
 

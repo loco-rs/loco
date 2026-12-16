@@ -245,7 +245,7 @@ async fn u07(db: &Db) -> Value {
     Account::find(dee, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let gone = Account::find_by(Account::id.eq(dee), db)

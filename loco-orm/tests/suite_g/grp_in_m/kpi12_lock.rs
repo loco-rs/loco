@@ -56,7 +56,7 @@ where
     assert_eq!(one.version, 1);
     let stale = other.clone().change().state("lost").update(ex).await;
     assert!(matches!(stale, Err(Error::Stale { .. })), "{stale:?}");
-    assert!(matches!(other.delete(ex).await, Err(Error::Stale { .. })));
+    assert!(matches!(other.destroy(ex).await, Err(Error::Stale { .. })));
     let one = one.change().state("done").update(ex).await?;
     assert_eq!(one.version, 2);
     assert_eq!(mine().count(ex).await?, 4);

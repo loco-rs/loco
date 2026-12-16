@@ -635,7 +635,7 @@ async fn associations__has_and_belongs_to_many_associations__test_removing_assoc
     let tx = cx.tx().await;
     let david = Developer::find(1, &tx).await.unwrap();
     // L437 `assert_not_empty david.projects`: the relation is not keyed.
-    david.clone().delete(&tx).await.unwrap();
+    david.clone().destroy(&tx).await.unwrap();
     check("L440", &join_rows(&tx, 1, None).await);
 }
 
@@ -1077,7 +1077,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destruction_do
     Pirate::find(found.id, &tx)
         .await
         .unwrap()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     check(
@@ -1153,12 +1153,12 @@ async fn associations__has_and_belongs_to_many_associations__test_create() {
         .create(Project::new().name("Projekt"), &tx)
         .await
         .unwrap();
-    check("L350", &!projects.collection().is_loaded());
+    check("L350", &!projects.collection().loaded());
     check(
         "L352",
         &devel.related(Developer::projects).last(&tx).await.unwrap(),
     );
-    check("L353", &!projects.collection().is_loaded());
+    check("L353", &!projects.collection().loaded());
     // `assert_predicate proj, :persisted?`: the row read back by its key is the created one
     // (the oracle's `true`).
     let read_back = Project::find(*proj.id.get(), &tx).await;
@@ -1179,7 +1179,7 @@ async fn associations__has_and_belongs_to_many_associations__test_get_ids_for_un
     let tx = cx.tx().await;
     let developer = Developer::find(1, &tx).await.unwrap();
     let projects = developer.assoc(Developer::projects);
-    check("L752", &!projects.collection().is_loaded());
+    check("L752", &!projects.collection().loaded());
     let mut ids: Vec<i64> = projects
         .ids(&tx)
         .await
@@ -1189,7 +1189,7 @@ async fn associations__has_and_belongs_to_many_associations__test_get_ids_for_un
         .collect();
     ids.sort_unstable();
     check("L753", &ids);
-    check("L754", &!projects.collection().is_loaded());
+    check("L754", &!projects.collection().loaded());
 }
 
 #[tokio::test]
@@ -1206,10 +1206,10 @@ async fn associations__has_and_belongs_to_many_associations__test_include_checks
         .unwrap();
     let project = project.reload(&tx).await.unwrap();
     let developers = project.assoc(Project::developers);
-    check("L553", &!developers.collection().is_loaded());
+    check("L553", &!developers.collection().loaded());
     let (_, sql) = capture(developers.contains(&developer, &tx)).await;
     check("L554", &sql.statements.len());
-    check("L557", &!developers.collection().is_loaded());
+    check("L557", &!developers.collection().loaded());
 }
 
 #[tokio::test]

@@ -104,7 +104,7 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
         .change()
         .will_change(Pirate::catchphrase)
         .restore(Pirate::catchphrase)
-        .is_changed());
+        .has_changes_to_save());
     // Only the forced column is written, with its stored value.
     let written = pirate
         .clone()

@@ -55,7 +55,7 @@ async fn d01(db: &Db) -> Value {
     Company::find(1, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let log = take_history();
@@ -69,7 +69,7 @@ async fn d01(db: &Db) -> Value {
 /// D02 `restrict_with_exception`.
 async fn d02(db: &Db) -> Value {
     take_history();
-    let result = Company::find(2, db).await.unwrap().delete(db).await;
+    let result = Company::find(2, db).await.unwrap().destroy(db).await;
     let message = match result {
         Ok(_) => "deleted".to_owned(),
         Err(Error::ForeignKeyViolation(v)) => v.message,
@@ -81,7 +81,7 @@ async fn d02(db: &Db) -> Value {
 /// D03 `restrict_with_error`.
 async fn d03(db: &Db) -> Value {
     take_history();
-    let result = Company::find(3, db).await.unwrap().delete(db).await;
+    let result = Company::find(3, db).await.unwrap().destroy(db).await;
     let message = match result {
         Ok(_) => json!("deleted"),
         Err(Error::Validation(errors)) => json!(errors.full_messages().first().cloned()),
@@ -104,7 +104,7 @@ async fn d04(db: &Db) -> Value {
 /// D05 `belongs_to :holder, dependent: :destroy`.
 async fn d05(db: &Db) -> Value {
     take_history();
-    Badge::find(1, db).await.unwrap().delete(db).await.unwrap();
+    Badge::find(1, db).await.unwrap().destroy(db).await.unwrap();
     json!({"log": take_history(), "companies": count("companies", db).await, "badges": count("badges", db).await})
 }
 
@@ -114,14 +114,14 @@ async fn d06(db: &Db) -> Value {
     Employee::find(3, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let direct = take_history();
     Company::find(5, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     json!({"direct": direct, "by_company": take_history(), "left": left(db).await})

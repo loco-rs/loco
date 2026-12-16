@@ -70,7 +70,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ),
         (1, 1, 1)
     );
-    a.delete(db).await?;
+    a.destroy(db).await?;
     assert_eq!(
         (
             count(db, 1, 1).await,

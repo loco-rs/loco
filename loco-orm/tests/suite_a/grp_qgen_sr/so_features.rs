@@ -1,7 +1,7 @@
 //! Unit SO (D215): soft delete (§6.7). `#[soft_delete] deleted_at: Option<Timestamp>` makes
 //! every query add `deleted_at IS NULL` (find, query, join, preload, exists/any, count,
 //! `update_all`, association load), `delete` and `delete_all` set the marker and
-//! `updated_at` in one UPDATE, and `restore`, `force_delete`, `force_delete_all`,
+//! `updated_at` in one UPDATE, and `restore`, `force_destroy`, `force_delete_all`,
 //! `with_deleted`, `only_deleted` undo or bypass it. Each statement is snapshotted for
 //! SQLite and Postgres through `on_statement`; behaviour is reloaded from the database.
 //! SQLite always, Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §115 is
@@ -143,8 +143,8 @@ impl Callbacks for Doc {
         Ok(())
     }
 
-    fn before_delete(&self) -> Result<()> {
-        log("before_delete");
+    fn before_destroy(&self) -> Result<()> {
+        log("before_destroy");
         Ok(())
     }
 
@@ -476,7 +476,7 @@ async fn behaviour_a(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     // -- soft delete: one lock-checked UPDATE of deleted_at, updated_at, lock_version
     clock.0.store(T1, Ordering::SeqCst);
     take(&log);
-    world.second.clone().delete(db).await?;
+    world.second.clone().destroy(db).await?;
     let statements = take(&log);
     let update = statements
         .iter()
@@ -516,7 +516,7 @@ async fn behaviour_a(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     ));
     // A stale copy cannot soft delete: the lock is checked.
     assert!(matches!(
-        world.second.clone().delete(db).await,
+        world.second.clone().destroy(db).await,
         Err(Error::Stale { .. } | Error::NotFound { .. })
     ));
     // `reload` reads the row whatever its marker.
@@ -525,7 +525,7 @@ async fn behaviour_a(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     // -- dependents of a soft delete: soft children soft, plain children left alone
     //    (`first` has two comments and two notes).
     clock.0.store(T2, Ordering::SeqCst);
-    world.first.clone().delete(db).await?;
+    world.first.clone().destroy(db).await?;
     assert_eq!(
         Comment::query().count(db).await?,
         3,
@@ -565,7 +565,7 @@ async fn behaviour_a(db: &Db, world: &World, clock: &Moving) -> Result<()> {
             .await,
         Err(Error::UniqueViolation(_))
     ));
-    again.force_delete(db).await?;
+    again.force_destroy(db).await?;
     assert_eq!(
         Post::query()
             .only_deleted()
@@ -721,13 +721,13 @@ async fn behaviour_b(db: &Db, world: &World, clock: &Moving) -> Result<()> {
 
 async fn behaviour_c(db: &Db, world: &World, _clock: &Moving) -> Result<()> {
     let log = record(db);
-    // -- force_delete really deletes (a marked row too); dependents go for real
+    // -- force_destroy really deletes (a marked row too); dependents go for real
     let doomed = Post::query()
         .with_deleted()
         .filter(Post::id.eq(world.first.id))
         .sole(db)
         .await?;
-    doomed.force_delete(db).await?;
+    doomed.force_destroy(db).await?;
     assert_eq!(
         Post::query()
             .with_deleted()
@@ -825,7 +825,7 @@ async fn guide_soft_delete(db: &Db, world: &World) -> Result<()> {
         .body("guide")
         .create(db)
         .await?;
-    note.clone().delete(db).await?;
+    note.clone().destroy(db).await?;
     assert!(matches!(
         Note::find(note.id, db).await,
         Err(Error::NotFound { .. })
@@ -845,7 +845,7 @@ async fn guide_soft_delete(db: &Db, world: &World) -> Result<()> {
     let back = marked.restore(db).await?;
     assert_eq!(back.deleted_at, None);
     assert_eq!(Note::find(note.id, db).await?.body, "guide");
-    back.force_delete(db).await?;
+    back.force_destroy(db).await?;
     assert_eq!(
         Note::filter(Note::post_id.eq(world.third.id))
             .with_deleted()
@@ -917,7 +917,7 @@ async fn relations(db: &Db, clock: &Moving) -> Result<()> {
     Note::new().post_id(y2.id).body("n-y2").create(db).await?;
     clock.0.store(T2 + 2000, Ordering::SeqCst);
     // y2 and its note are marked: the post by `delete` (which marks its note too).
-    y2.clone().delete(db).await?;
+    y2.clone().destroy(db).await?;
     let by_yan = || Author::filter(Author::id.eq(yan.id));
 
     // eager_load: the join's ON carries the filter, `with_deleted` lifts it, `only_deleted` flips it.
@@ -999,9 +999,9 @@ async fn relations(db: &Db, clock: &Moving) -> Result<()> {
     let x2 = Post::new().author_id(xan.id).title("X2").create(db).await?;
     let n1 = Note::new().post_id(x1.id).body("n-x1").create(db).await?;
     let n2 = Note::new().post_id(x2.id).body("n-x2").create(db).await?;
-    n1.delete(db).await?;
-    n2.delete(db).await?;
-    x2.delete(db).await?;
+    n1.destroy(db).await?;
+    n2.destroy(db).await?;
+    x2.destroy(db).await?;
     let of_xan = || Author::filter(Author::id.eq(xan.id));
     assert!(notes_of!(of_xan().includes(Author::notes).sole(db).await?).is_empty());
     assert_eq!(
@@ -1050,8 +1050,8 @@ async fn hooks_and_counters(db: &Db, clock: &Moving) -> Result<()> {
 
     // delete: the delete hooks run, as for a plain delete, and the counter moves down
     clock.0.store(T2 + 3100, Ordering::SeqCst);
-    b.clone().delete(db).await?;
-    assert_eq!(history(), ["before_delete", "after_write:Delete"]);
+    b.clone().destroy(db).await?;
+    assert_eq!(history(), ["before_destroy", "after_write:Delete"]);
     assert_eq!(count().await?, 1);
     let marked = Doc::query().only_deleted().sole(db).await?;
     assert_eq!(marked.title, "b");
@@ -1091,13 +1091,13 @@ async fn hooks_and_counters(db: &Db, clock: &Moving) -> Result<()> {
     assert_eq!(count().await?, 2);
     assert_eq!(Doc::find(b.id, db).await?.deleted_at, None);
 
-    // force_delete of a marked row: a real delete, the counter is not moved a second time
-    a.clone().delete(db).await?;
+    // force_destroy of a marked row: a real delete, the counter is not moved a second time
+    a.clone().destroy(db).await?;
     assert_eq!(count().await?, 1);
     let marked_a = Doc::query().only_deleted().sole(db).await?;
     history();
-    marked_a.force_delete(db).await?;
-    assert_eq!(history(), ["before_delete", "after_write:Delete"]);
+    marked_a.force_destroy(db).await?;
+    assert_eq!(history(), ["before_destroy", "after_write:Delete"]);
     assert_eq!(
         count().await?,
         1,
@@ -1111,8 +1111,8 @@ async fn hooks_and_counters(db: &Db, clock: &Moving) -> Result<()> {
             .await?,
         0
     );
-    // force_delete of a live row does move it
-    back.force_delete(db).await?;
+    // force_destroy of a live row does move it
+    back.force_destroy(db).await?;
     assert_eq!(count().await?, 0);
     Ok(())
 }
@@ -1123,7 +1123,7 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
     // soft cascade: Yan's live post goes soft (its note too); restore does not bring them back
     clock.0.store(T2 + 4000, Ordering::SeqCst);
     let yan = Author::find_by(Author::name.eq("Yan"), db).await?.unwrap();
-    yan.clone().delete(db).await?;
+    yan.clone().destroy(db).await?;
     let posts = Post::query()
         .with_deleted()
         .filter(Post::author_id.eq(yan.id))
@@ -1181,10 +1181,10 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
     let pen = Pen::new().name("a").create(db).await?;
     let live_ink = Ink::new().pen_id(pen.id).create(db).await?;
     let dead_ink = Ink::new().pen_id(pen.id).create(db).await?;
-    dead_ink.clone().delete(db).await?;
+    dead_ink.clone().destroy(db).await?;
     let dead_cap = Cap::new().pen_id(pen.id).create(db).await?;
-    dead_cap.delete(db).await?;
-    pen.clone().delete(db).await?;
+    dead_cap.destroy(db).await?;
+    pen.clone().destroy(db).await?;
     assert_eq!(
         Ink::query()
             .with_deleted()
@@ -1209,20 +1209,20 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
     // a force delete nullifies
     let quill = Pen::new().name("c").create(db).await?;
     let ink = Ink::new().pen_id(quill.id).create(db).await?;
-    quill.clone().delete(db).await?;
+    quill.clone().destroy(db).await?;
     assert_eq!(ink.reload(db).await?.pen_id, Some(quill.id));
     Pen::query()
         .only_deleted()
         .filter(Pen::id.eq(quill.id))
         .sole(db)
         .await?
-        .force_delete(db)
+        .force_destroy(db)
         .await?;
     assert_eq!(ink.reload(db).await?.pen_id, None);
     let busy = Pen::new().name("b").create(db).await?;
     Cap::new().pen_id(busy.id).create(db).await?;
     assert!(matches!(
-        busy.clone().delete(db).await,
+        busy.clone().destroy(db).await,
         Err(Error::ForeignKeyViolation(_))
     ));
     assert_eq!(
@@ -1231,7 +1231,7 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
         "a refused delete leaves the row live"
     );
 
-    // force_delete takes every dependent for real, marked ones and grandchildren included
+    // force_destroy takes every dependent for real, marked ones and grandchildren included
     clock.0.store(T2 + 4300, Ordering::SeqCst);
     let zed = Author::new().name("Zed").create(db).await?;
     let z1 = Post::new().author_id(zed.id).title("Z1").create(db).await?;
@@ -1239,13 +1239,13 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
     Comment::new().post_id(z1.id).body("zc1").create(db).await?;
     Comment::new().post_id(z2.id).body("zc2").create(db).await?;
     Note::new().post_id(z1.id).body("zn1").create(db).await?;
-    z1.delete(db).await?;
+    z1.destroy(db).await?;
     assert_eq!(
         Comment::filter(Comment::body.like("zc%")).count(db).await?,
         2,
         "a soft-deleted Z1 keeps zc1"
     );
-    zed.clone().force_delete(db).await?;
+    zed.clone().force_destroy(db).await?;
     assert_eq!(
         Author::query()
             .with_deleted()

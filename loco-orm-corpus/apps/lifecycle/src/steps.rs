@@ -208,7 +208,7 @@ async fn lc05(db: &Db) -> Value {
 
 /// LC06: `destroy` runs the callbacks and destroys the `dependent: :destroy` children.
 async fn lc06(db: &Db) -> Value {
-    item(db, 1).await.delete(db).await.unwrap();
+    item(db, 1).await.destroy(db).await.unwrap();
     let notes = Note::query().count(db).await.unwrap();
     done(json!({"items": Item::query().count(db).await.unwrap(), "notes": notes}))
 }
@@ -227,7 +227,7 @@ async fn lc07(db: &Db) -> Value {
 /// LC08: `destroy_by` (callbacks per row, the children) and `delete_by` (one statement).
 async fn lc08(db: &Db) -> Value {
     for row in Item::filter(Item::title.eq("dup")).all(db).await.unwrap() {
-        row.delete(db).await.unwrap();
+        row.destroy(db).await.unwrap();
     }
     let destroyed = done(
         json!({"items": Item::query().count(db).await.unwrap(), "notes": Note::query().count(db).await.unwrap()}),
@@ -249,7 +249,7 @@ async fn lc09(db: &Db) -> Value {
 async fn lc10(db: &Db) -> Value {
     let i = item(db, 2).await;
     let tx = db.begin().await.unwrap();
-    i.delete(&tx).await.unwrap();
+    i.destroy(&tx).await.unwrap();
     tx.rollback().await.unwrap();
     done(json!({"still_there": Item::find(id(2), db).await.is_ok()}))
 }
@@ -287,7 +287,7 @@ async fn lc13(db: &Db) -> Value {
     let saved =
         json!({"new_record": !here, "persisted": here, "previously_new_record": previously_new});
     let made_id = made.id;
-    made.delete(db).await.unwrap();
+    made.destroy(db).await.unwrap();
     let gone = Item::find(made_id, db).await.is_err();
     let destroyed = json!({"destroyed": gone, "frozen": gone, "persisted": !gone, "previously_persisted": true});
     let tx = db.begin().await.unwrap();

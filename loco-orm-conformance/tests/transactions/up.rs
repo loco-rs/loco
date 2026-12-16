@@ -173,7 +173,7 @@ async fn transactions__test_rollback_for_freshly_persisted_records() {
     let tx = cx.tx().await;
     let topic = Topic::new().title("fresh").create(&tx).await.unwrap();
     tx.transaction::<_, _, Error>(async |sp| {
-        topic.delete(sp).await?;
+        topic.destroy(sp).await?;
         sp.set_rollback_only();
         Ok(())
     })

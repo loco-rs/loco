@@ -295,20 +295,20 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         );
 
         // A parent deleted in the transaction is not touched at its end.
-        let before_delete = board_updates();
+        let before_destroy = board_updates();
         let doomed = Board::new().create(&db).await.unwrap();
         let child = Card::new().board_id(doomed.id).create(&db).await.unwrap();
-        let before_delete = before_delete.max(board_updates());
+        let before_destroy = before_destroy.max(board_updates());
         db.transaction(async |tx| {
             child.touch(tx).await?;
-            doomed.clone().delete(tx).await?;
+            doomed.clone().destroy(tx).await?;
             Ok::<_, loco_orm::Error>(())
         })
         .await
         .unwrap();
         assert_eq!(
             board_updates(),
-            before_delete,
+            before_destroy,
             "no UPDATE of a deleted parent"
         );
 
@@ -409,7 +409,7 @@ async fn counter_and_touch_are_one_update() {
         assert_eq!(state(b.id).await, (1, 1));
 
         // Delete: one `UPDATE`.
-        moved.delete(&db).await.unwrap();
+        moved.destroy(&db).await.unwrap();
         let sent = updates();
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(

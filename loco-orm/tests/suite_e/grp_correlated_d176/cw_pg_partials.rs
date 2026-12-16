@@ -97,12 +97,12 @@ async fn cidr_changed_with_nil_values() {
     )
     .await;
     let row = Net::new().create(&db).await.unwrap();
-    assert!(!row.clone().change().net(None).is_changed());
+    assert!(!row.clone().change().net(None).has_changes_to_save());
     let net: Cidr = "192.168.0.0/24".parse().unwrap();
-    assert!(row.clone().change().net(net).is_changed());
+    assert!(row.clone().change().net(net).has_changes_to_save());
     let saved = row.change().net(net).update(&db).await.unwrap();
-    assert!(!saved.clone().change().net(net).is_changed());
-    assert!(saved.change().net(None).is_changed());
+    assert!(!saved.clone().change().net(net).has_changes_to_save());
+    assert!(saved.change().net(None).has_changes_to_save());
     ddl(&db, &["DROP TABLE cw_cidrs"]).await;
 }
 

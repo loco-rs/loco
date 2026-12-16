@@ -79,7 +79,7 @@ async fn z02(db: &Db) -> Value {
         .await
         .unwrap();
     out.insert("after_reparent".into(), json!(counts(db).await));
-    kid.delete(db).await.unwrap();
+    kid.destroy(db).await.unwrap();
     out.insert("after_delete".into(), json!(counts(db).await));
     Value::Object(out)
 }
@@ -135,7 +135,7 @@ async fn z05(db: &Db) -> Value {
     Category::find(2, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let left = names(Category::query(), db).await;

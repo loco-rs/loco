@@ -226,7 +226,7 @@ async fn guide_morph_counter_page(db: &Db) -> Result<()> {
     let wheel = wheel.change().update(db).await?;
     assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(1));
     // Deleted: down by one.
-    wheel.delete(db).await?;
+    wheel.destroy(db).await?;
     assert_eq!(Car::find(car.id, db).await?.wheels_count, Some(0));
     // `reset_counters`: counts the rows through the `has_many`.
     Wheel::new()

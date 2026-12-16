@@ -43,7 +43,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // First load writes; the second is skipped even though the data was changed meanwhile.
     assert_eq!(cache.load(&one, db).await?, Some(1));
-    assert!(cache.is_loaded(&one));
+    assert!(cache.loaded(&one));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
         .run(db)
         .await?;
@@ -62,7 +62,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // Invalidation forces a reload of the same set.
     cache.invalidate();
-    assert!(!cache.is_loaded(&two));
+    assert!(!cache.loaded(&two));
     raw::execute("UPDATE fxk_users SET name = 'edited'")
         .run(db)
         .await?;

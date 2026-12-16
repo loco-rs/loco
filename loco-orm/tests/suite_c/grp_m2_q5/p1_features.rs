@@ -228,7 +228,7 @@ async fn schema_qualified_checks(db: &Db) -> Result<()> {
     let renamed = ledger.change().name("books").update(db).await?;
     assert_eq!(Ledger::find(renamed.id, db).await?.name, "books");
     assert_eq!(Ledger::query().count(db).await?, 1);
-    let (_, sql) = statements(db, || async { renamed.delete(db).await.map(|()| 1) }).await?;
+    let (_, sql) = statements(db, || async { renamed.destroy(db).await.map(|()| 1) }).await?;
     assert!(
         sql.iter()
             .any(|s| s.starts_with(r#"DELETE FROM "public"."p1_ledgers""#)),

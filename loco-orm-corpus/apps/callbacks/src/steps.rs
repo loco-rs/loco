@@ -80,7 +80,7 @@ async fn c03(db: &Db) -> Value {
 /// C04 `destroy`.
 async fn c04(db: &Db) -> Value {
     let p = make(db, "four").await;
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"log": take_log(), "ok": r.is_ok(), "left": titles(db).await.contains(&"four".to_string())})
 }
 
@@ -127,10 +127,10 @@ async fn c09(db: &Db) -> Value {
 
 /// C10 `throw(:abort)` in `before_destroy`: the row stays.
 async fn c10(db: &Db) -> Value {
-    make(db, "halt:before_destroy").await.delete(db).await.ok();
+    make(db, "halt:before_destroy").await.destroy(db).await.ok();
     let log = take_log();
     let p = make(db, "halt:before_destroy").await;
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"log": [log, take_log()], "failed": r.is_err(),
            "stored": titles(db).await.iter().filter(|t| *t == "halt:before_destroy").count()})
 }
@@ -163,7 +163,7 @@ async fn c12(db: &Db) -> Value {
         .transaction(async |tx| {
             Post::new().title("twelve-new").hits(0).create(tx).await?;
             b.change().title("twelve-b2").update(tx).await?;
-            a.delete(tx).await?;
+            a.destroy(tx).await?;
             Ok(())
         })
         .await;
@@ -178,7 +178,7 @@ async fn c13(db: &Db) -> Value {
         .transaction(async |tx| {
             Post::new().title("thirteen-new").hits(0).create(tx).await?;
             b.change().title("thirteen-b2").update(tx).await?;
-            a.delete(tx).await?;
+            a.destroy(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;
@@ -235,7 +235,7 @@ async fn c17(db: &Db) -> Value {
     let p = make(db, "seventeen").await;
     let p = p.change().title("seventeen b").update(db).await.unwrap();
     let u = take_log();
-    p.delete(db).await.unwrap();
+    p.destroy(db).await.unwrap();
     json!({"update": u, "destroy": take_log()})
 }
 

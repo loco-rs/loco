@@ -577,7 +577,7 @@ pub trait TextEncryptor {
     /// Decrypt `text` with the first matching key.
     fn decrypt(&self, text: &str, keys: &[Key]) -> Res<Vec<u8>>;
     /// Whether `text` is an encrypted message.
-    fn is_encrypted(&self, text: &str) -> bool;
+    fn encrypted(&self, text: &str) -> bool;
 }
 
 /// The real encryptor: AES-256-GCM, optional compression, JSON messages (Rails `Encryptor`).
@@ -647,7 +647,7 @@ impl<C: Compressor + 'static> ContentCodec for ContentEncryptor<C> {
         ContentEncryptor::decrypt_message(self, message, keys)
     }
     fn is_message(&self, text: &str) -> bool {
-        TextEncryptor::is_encrypted(self, text)
+        TextEncryptor::encrypted(self, text)
     }
     fn compressor_id(&self) -> std::any::TypeId {
         std::any::TypeId::of::<C>()
@@ -671,7 +671,7 @@ impl<C: Compressor> TextEncryptor for ContentEncryptor<C> {
             keys,
         )
     }
-    fn is_encrypted(&self, text: &str) -> bool {
+    fn encrypted(&self, text: &str) -> bool {
         JsonSerializer::load(text).is_ok()
     }
 }
@@ -687,7 +687,7 @@ impl TextEncryptor for NullEncryptor {
     fn decrypt(&self, text: &str, _: &[Key]) -> Res<Vec<u8>> {
         Ok(text.as_bytes().to_vec())
     }
-    fn is_encrypted(&self, _: &str) -> bool {
+    fn encrypted(&self, _: &str) -> bool {
         false
     }
 }
@@ -702,8 +702,8 @@ impl<C: Compressor> TextEncryptor for EncryptingOnly<C> {
     fn decrypt(&self, text: &str, _: &[Key]) -> Res<Vec<u8>> {
         Ok(text.as_bytes().to_vec())
     }
-    fn is_encrypted(&self, text: &str) -> bool {
-        TextEncryptor::is_encrypted(&self.0, text)
+    fn encrypted(&self, text: &str) -> bool {
+        TextEncryptor::encrypted(&self.0, text)
     }
 }
 
@@ -720,7 +720,7 @@ impl TextEncryptor for ReadOnlyNull {
     fn decrypt(&self, text: &str, _: &[Key]) -> Res<Vec<u8>> {
         Ok(text.as_bytes().to_vec())
     }
-    fn is_encrypted(&self, _: &str) -> bool {
+    fn encrypted(&self, _: &str) -> bool {
         false
     }
 }

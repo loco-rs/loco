@@ -198,7 +198,7 @@ async fn point_values() {
     let p = p.change().x(moved).update(&db).await.unwrap();
     let p = Pt::find(p.id, &db).await.unwrap();
     assert_eq!(p.x, Some(Point::new(10.0, 25.0)));
-    assert!(!p.clone().change().is_changed());
+    assert!(!p.clone().change().has_changes_to_save());
     // test_array_assignment, test_string_assignment, test_empty_string_assignment.
     assert_eq!(Point::from([1.0, 2.0]), Point::new(1.0, 2.0));
     assert_eq!("(1, 2)".parse::<Point>().unwrap(), Point::new(1.0, 2.0));

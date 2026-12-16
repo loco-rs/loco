@@ -272,7 +272,7 @@ pub struct PostWithErrorDestroying {
 crate::ser_model!(PostWithErrorDestroying);
 
 impl Callbacks for PostWithErrorDestroying {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

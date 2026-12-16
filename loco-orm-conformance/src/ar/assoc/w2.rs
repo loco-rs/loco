@@ -110,7 +110,7 @@ pub struct HAccount {
 crate::ser_model!(HAccount);
 
 impl Callbacks for HAccount {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if let Some(firm) = self.firm_id {
             DESTROYED_ACCOUNT_IDS
                 .lock()

@@ -1,6 +1,6 @@
 //! `inheritance_test.rb`, the class-reflection rows that show STI behaviour (unit XB, D2141):
 //! `sti_name` (what a subtype stores in its inheritance column), `base_class`, `base_class?` and
-//! `descends_from_active_record?` as `Model::sti_name`, `base_class_name`, `is_base_class` and
+//! `descends_from_active_record?` as `Model::sti_name`, `base_class_name`, `base_class` and
 //! `descends_from_base`. The rows about Ruby's class tree (`compute_type`, abstract parents,
 //! autoloading, an anonymous subclass) stay `na(R17)`.
 #![allow(non_snake_case)]
@@ -113,11 +113,11 @@ async fn inheritance__test_company_descends_from_active_record() {
 async fn inheritance__test_inheritance_base_class() {
     let _cx = Cx::new(&[]).await;
     check("L168", &class(Post::base_class_name()));
-    check("L169", &Post::is_base_class());
+    check("L169", &Post::base_class());
     check("L170", &class(SpecialPost::base_class_name()));
-    check("L171", &!SpecialPost::is_base_class());
+    check("L171", &!SpecialPost::base_class());
     check("L172", &class(StiPost::base_class_name()));
-    check("L173", &!StiPost::is_base_class());
+    check("L173", &!StiPost::base_class());
 }
 
 #[tokio::test]

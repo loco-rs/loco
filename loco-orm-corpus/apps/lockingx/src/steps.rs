@@ -141,7 +141,7 @@ async fn l05(db: &Db) -> Value {
     let b = a.clone();
     let after = a.change().balance(31).update(db).await.unwrap();
     let stale = b.clone().change().balance(32).update(db).await;
-    let del = b.delete(db).await;
+    let del = b.destroy(db).await;
     let stored = Item::find(3, db).await.unwrap();
     json!({"rev": after.rev, "update": stale.err().map(|e| e.label().to_owned()),
            "delete": del.err().map(|e| e.label().to_owned()),
@@ -154,7 +154,7 @@ async fn l06(db: &Db) -> Value {
     let b = a.clone();
     a.clone().change().balance(1).update(db).await.unwrap();
     let update = b.clone().change().balance(2).update(db).await;
-    let delete = b.delete(db).await;
+    let delete = b.destroy(db).await;
     json!({"update": update.err().map(|e| e.to_string()), "delete": delete.err().map(|e| e.to_string())})
 }
 

@@ -174,7 +174,7 @@ async fn relations__test_one_with_destroy() {
     // `posts.where.not(id: Post.first).destroy_all`: each row through its own `delete` (the
     // destroy-callback path, dependents included), not one `DELETE .. WHERE`.
     for post in Post::filter(Post::id.ne(first.id)).all(&tx).await.unwrap() {
-        post.delete(&tx).await.unwrap();
+        post.destroy(&tx).await.unwrap();
     }
     check(
         "L1285",

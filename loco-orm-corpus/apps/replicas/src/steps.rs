@@ -131,7 +131,7 @@ async fn r05(_db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let done = pear.delete(&rd).await;
+    let done = pear.destroy(&rd).await;
     json!({"error": failed(&done), "left": names(&w).await.contains(&"pear".to_string())})
 }
 

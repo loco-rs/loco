@@ -330,7 +330,7 @@ async fn n13(db: &Db) -> Value {
     let fk = Section::find(Id::new(1), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .err()
         .map(|e| label(&e));

@@ -217,12 +217,12 @@ async fn adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty
         .clone()
         .change()
         .guid(guid(swapped.as_str()))
-        .is_changed());
+        .has_changes_to_save());
     assert!(!model
         .clone()
         .change()
         .guid(guid(format!("{{{swapped}}}")))
-        .is_changed());
+        .has_changes_to_save());
 }
 
 #[tokio::test]

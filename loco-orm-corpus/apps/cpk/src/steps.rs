@@ -216,7 +216,7 @@ async fn c13(db: &Db) -> Value {
     Book::find((13, 1), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     json!({
@@ -230,7 +230,7 @@ async fn c14(db: &Db) -> Value {
     Order::find((1, 1), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     json!({

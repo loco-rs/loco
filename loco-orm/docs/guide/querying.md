@@ -162,7 +162,7 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 `find_many` takes any iterator of keys: an array, a `Vec`, or `ids.iter().copied()`.
 
 Rails `take` (any row, no order added) is `.take(db)`, `LIMIT 1` with no `ORDER BY`, and `take!` is
-`.take_required(db)` (`Error::NotFound` when no row matches).
+`.take_or_fail(db)` (`Error::NotFound` when no row matches).
 
 Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
 tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
@@ -1991,7 +1991,7 @@ let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
 let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
 let mut loaded = posts().load(db).await?;      // one statement
 let (size, any) = (loaded.size(), loaded.any()); // no statement
-loaded.reset();                                // loaded.is_loaded() == false
+loaded.reset();                                // loaded.loaded() == false
 ```
 
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
@@ -2015,7 +2015,7 @@ An aggregate over an included table is a left join: `Account::query().left_joins
 `or` takes two queries that differ only in their conditions; over grouped queries it ORs the
 `HAVING`s (`Grouped::or`). A query that took a clause off with `unscope` takes it off the query it
 is merged into, as Rails' `merge` does with `unscope_values`; `merge` keeps `skip_query_cache` and a
-row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
+row lock (`Locked::merge`, `locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2038,7 +2038,7 @@ let names = groups()
     .all(db)
     .await?;
 let locked = Item::query().lock().merge(Item::query().limit(2));
-assert!(locked.is_locked());
+assert!(locked.locked());
 # Ok(()) }
 ```
 

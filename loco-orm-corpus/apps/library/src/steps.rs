@@ -316,14 +316,14 @@ async fn l12(db: &Db) -> Value {
     let book = Book::find(Id::new(1), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .err()
         .map(|e| e.label().to_string());
     let ann = crate::schema::Author::find(Id::new(6), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .is_ok();
     let unfiltered = Loan::query()

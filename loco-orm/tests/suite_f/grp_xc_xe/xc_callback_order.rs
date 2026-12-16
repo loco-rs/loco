@@ -136,7 +136,7 @@ async fn run(db: &Db, ddl: &[&str]) {
             "after_save_3",
         ]
     );
-    note.delete(db).await.unwrap();
+    note.destroy(db).await.unwrap();
     assert_eq!(
         take(),
         [

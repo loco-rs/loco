@@ -112,11 +112,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     take();
 
     // Dependents first, then the owner's hook.
-    ok.delete(db).await?;
+    ok.destroy(db).await?;
     assert_eq!(take(), ["kid.bd:k1", "kid.bd:k2", "owner.bd:ok"]);
 
     // The halt of the owner's hook takes the children back (they were destroyed first).
-    let refused = locked.clone().delete(db).await;
+    let refused = locked.clone().destroy(db).await;
     assert!(
         matches!(
             refused,
@@ -142,7 +142,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let h = Hooked::new().name("h").create(db).await?;
     HookedKid::new().hooked_id(h.id).create(db).await?;
     take();
-    h.delete(db).await?;
+    h.destroy(db).await?;
     assert_eq!(take(), ["hooked.bd", "hookedkid.bd"]);
 
     // first_or_initialize_with builds only when nothing matched.

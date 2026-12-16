@@ -249,7 +249,7 @@ impl Encryptor {
     }
 
     /// Whether `stored` is an encrypted message (Rails `encrypted?`).
-    pub fn is_encrypted(&self, stored: &str) -> bool {
+    pub fn encrypted(&self, stored: &str) -> bool {
         self.codec().is_message(stored)
     }
 
@@ -321,7 +321,7 @@ pub trait TextCodec: Send + Sync {
     /// The clear text of `stored`; an error when `stored` is not this codec's output.
     fn decrypt(&self, stored: &str) -> Res<String>;
     /// Whether `stored` is this codec's output (Rails `encrypted?`).
-    fn is_encrypted(&self, stored: &str) -> bool {
+    fn encrypted(&self, stored: &str) -> bool {
         self.decrypt(stored).is_ok()
     }
 }
@@ -430,10 +430,10 @@ impl<S: Scheme> Encrypted<S> {
     }
 
     /// Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value).
-    pub fn is_encrypted(stored: &str) -> bool {
+    pub fn encrypted(stored: &str) -> bool {
         match S::codec() {
-            Some(c) => c.is_encrypted(stored),
-            None => S::encryptor().is_encrypted(stored),
+            Some(c) => c.encrypted(stored),
+            None => S::encryptor().encrypted(stored),
         }
     }
 

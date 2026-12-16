@@ -926,17 +926,17 @@ async fn json_shared_test_cases__test_changes_in_place() {
     let m = table().await;
     let json = create(&m, doc(serde_json::json!({}))).await;
     // `klass.new` is not changed: a stored row starts a changeset that holds nothing.
-    check("L157", &!json.clone().change().is_changed());
+    check("L157", &!json.clone().change().has_changes_to_save());
     let change = json
         .change()
         .payload(doc(serde_json::json!({ "one": "two" })));
-    check("L160", &change.is_changed());
+    check("L160", &change.has_changes_to_save());
     check("L161", &changed_names!(change).contains(&"payload"));
     let saved = change
         .update(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    check("L164", &!saved.clone().change().is_changed());
+    check("L164", &!saved.clone().change().has_changes_to_save());
     // `json.payload["three"] = "four"` edits the document in place.
     let mut edited = saved
         .payload
@@ -951,14 +951,14 @@ async fn json_shared_test_cases__test_changes_in_place() {
         .unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
     check("L172", &value(json.payload.clone()));
-    check("L173", &!json.change().is_changed());
+    check("L173", &!json.change().has_changes_to_save());
 }
 
 #[tokio::test]
 async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
     let m = table().await;
     let blank = create(&m, doc(serde_json::json!({}))).await;
-    check("L178", &!blank.change().is_changed());
+    check("L178", &!blank.change().has_changes_to_save());
     let json = create(
         &m,
         doc(serde_json::json!({ "three": "four", "one": "two" })),
@@ -969,7 +969,7 @@ async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
         .clone()
         .change()
         .payload(doc(serde_json::json!({ "three": "four", "one": "two" })));
-    check("L185", &!again.is_changed());
+    check("L185", &!again.has_changes_to_save());
     let list = || serde_json::json!([{ "three": "four", "one": "two" }, { "seven": "eight", "five": "six" }]);
     let saved = json
         .change()
@@ -978,7 +978,10 @@ async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
-    check("L192", &!json.change().payload(doc(list())).is_changed());
+    check(
+        "L192",
+        &!json.change().payload(doc(list())).has_changes_to_save(),
+    );
 }
 
 #[tokio::test]
@@ -1498,8 +1501,11 @@ async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
     let time = serde_json::json!("2026-12-11T09:00:00.123Z");
     let json = create(&m, doc(time.clone())).await;
     let json = reload(&m, &json).await;
-    check("L200", &!json.clone().change().is_changed());
-    check("L203", &!json.change().payload(doc(time)).is_changed());
+    check("L200", &!json.clone().change().has_changes_to_save());
+    check(
+        "L203",
+        &!json.change().payload(doc(time)).has_changes_to_save(),
+    );
 }
 
 /// `YAMLColumn.new("tags", Array).load("--- foo")`: a stored document of the wrong class fails to read.

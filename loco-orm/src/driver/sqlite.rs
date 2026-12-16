@@ -369,6 +369,52 @@ fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
     Some((text, at))
 }
 
+/// [`inline_limit_view`] with its text kept: a statement sent again with the same text and limit
+/// (the shared text of a cached shape) reuses the rewritten text instead of building it.
+fn inline_limit_shared(statement: &Statement) -> Option<(Arc<str>, usize)> {
+    type Memo = (
+        crate::ast::SqlText,
+        Option<i64>,
+        Option<i64>,
+        Option<(Arc<str>, usize)>,
+    );
+    thread_local! {
+        static MEMO: std::cell::RefCell<Vec<Memo>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let sql = statement.sql.as_str();
+    let tail = |at: usize| match statement.binds.get(at) {
+        Some(Bind::I64(v)) => Some(*v),
+        _ => None,
+    };
+    let n = statement.binds.len();
+    let (limit, offset) = if sql.ends_with(" OFFSET ?") {
+        (n.checked_sub(2).and_then(tail), tail(n.wrapping_sub(1)))
+    } else {
+        (n.checked_sub(1).and_then(tail), None)
+    };
+    let found = MEMO.try_with(|memo| {
+        memo.borrow().iter().find_map(|(text, l, o, out)| {
+            (std::ptr::eq(text.as_str().as_ptr(), sql.as_ptr())
+                && text.as_str().len() == sql.len()
+                && *l == limit
+                && *o == offset)
+                .then(|| out.clone())
+        })
+    });
+    if let Ok(Some(out)) = found {
+        return out;
+    }
+    let out = inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
+    let _ = MEMO.try_with(|memo| {
+        let mut memo = memo.borrow_mut();
+        if memo.len() >= 32 {
+            memo.clear();
+        }
+        memo.push((statement.sql.clone(), limit, offset, out.clone()));
+    });
+    out
+}
+
 /// Set once any statement touches connection-local state (TEMP objects, ATTACH/DETACH). A read
 /// connection of its own cannot see that state, so from then on every read stays on sqlx. It is
 /// process-wide and never cleared: the cheap, conservative choice.
@@ -1522,9 +1568,9 @@ impl Handle {
         {
             return None;
         }
-        let limited = inline_limit_view(statement);
+        let limited = inline_limit_shared(statement);
         let (sql, binds): (&str, &[Bind]) = match &limited {
-            Some((text, keep)) => (text.as_str(), &statement.binds[..*keep]),
+            Some((text, keep)) => (&**text, &statement.binds[..*keep]),
             None => (statement.sql.as_str(), statement.binds.as_slice()),
         };
         let params = direct_params(binds)?;

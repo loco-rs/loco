@@ -43,13 +43,13 @@ async fn postgres_network_dirty_tracking() {
         .clone()
         .change()
         .mac(Some("AA-BB-CC-DD-EE-FF".parse().unwrap()))
-        .is_changed());
+        .has_changes_to_save());
     // Changing only the prefix of a cidr is.
     assert!(rec
         .clone()
         .change()
         .cidr(Some("192.168.0.0/25".parse().unwrap()))
-        .is_changed());
+        .has_changes_to_save());
     // An invalid address is refused when parsed.
     assert!("not an address".parse::<Inet>().is_err());
     assert!("192.168.0.1/33".parse::<Cidr>().is_err());

@@ -502,7 +502,7 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(Course::query().count(db).await?, 2);
 
     // Deleting a record takes its join rows with it (Rails), not the other side.
-    ann.delete(db).await?;
+    ann.destroy(db).await?;
     assert_eq!(
         names(math.related(Course::students).all(db).await?),
         ["Zed"]
@@ -534,7 +534,7 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .create(db)
         .await?;
     assert_eq!(Appointment::query().count(db).await?, 3);
-    doc.delete(db).await?;
+    doc.destroy(db).await?;
     assert_eq!(Appointment::query().count(db).await?, 1);
     assert_eq!(Patient::query().count(db).await?, 2);
 
@@ -546,7 +546,7 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .create(db)
         .await?;
     assert_eq!(Appointment::query().count(db).await?, 2);
-    surgeon.delete(db).await?;
+    surgeon.destroy(db).await?;
     assert_eq!(Appointment::query().count(db).await?, 1);
 
     // nullify: the source key on the join row is cleared, the row stays. The
@@ -558,7 +558,7 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
         .create(db)
         .await?;
     // restrict: refused while a patient is reached through the join rows.
-    assert!(vet.delete(db).await.is_err());
+    assert!(vet.destroy(db).await.is_err());
     assert_eq!(Appointment::query().count(db).await?, 2);
     Ok(())
 }

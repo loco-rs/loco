@@ -123,7 +123,7 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
         )]
     );
 
-    let (_, delete) = sent(&log, moved.delete(db)).await?;
+    let (_, delete) = sent(&log, moved.destroy(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "d187_books" WHERE {}"#, both(1))]
@@ -267,7 +267,7 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
         Err(Error::NotFound { .. })
     ));
     // `delete` removes one row, not every row sharing a component.
-    moved.delete(db).await?;
+    moved.destroy(db).await?;
     assert_eq!(Book::query().count(db).await?, 2);
     assert_eq!(
         Book::query()

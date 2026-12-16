@@ -129,8 +129,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
         .update(&tx)
         .await
         .unwrap();
-    invoice.delete(&tx).await.unwrap();
-    let (_, sql) = capture(item.delete(&tx)).await;
+    invoice.destroy(&tx).await.unwrap();
+    let (_, sql) = capture(item.destroy(&tx)).await;
     check("L892", &(sql.statements.len() + WRAP));
 }
 

@@ -168,7 +168,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // dependents first: the cascade, then before_destroy; the parent's commit callback is queued first.
-    first.delete(db).await?;
+    first.destroy(db).await?;
     assert_eq!(
         take(),
         [
@@ -181,7 +181,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // dependents last: before_destroy, then the cascade.
-    last.delete(db).await?;
+    last.destroy(db).await?;
     assert_eq!(
         take(),
         [

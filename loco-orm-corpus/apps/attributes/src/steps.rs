@@ -285,14 +285,14 @@ async fn a16(db: &Db) -> Value {
     let change = p.change().name("Other").stock(99).restore(Product::stock);
     let mid = json!({"name": "Other", "stock": p.stock});
     let change = change.restore(Product::name);
-    json!({"mid": mid, "after": {"name": p.name, "stock": p.stock}, "changed": change.is_changed()})
+    json!({"mid": mid, "after": {"name": p.name, "stock": p.stock}, "changed": change.has_changes_to_save()})
 }
 
 /// A17 a normalized assignment equal to the stored value is not a change.
 async fn a17(db: &Db) -> Value {
     let p = find(1, db).await;
     let change = p.change().name("  Anvil  ");
-    json!({"changed": change.is_changed(), "will": change.will_save_change_to(Product::name)})
+    json!({"changed": change.has_changes_to_save(), "will": change.will_save_change_to(Product::name)})
 }
 
 /// A18 saved changes of an enum and a custom-typed column.

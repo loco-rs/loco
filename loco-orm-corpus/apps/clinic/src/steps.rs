@@ -528,7 +528,7 @@ async fn c15(db: &Db) -> Value {
 /// C16 deleting rows other rows still point at.
 async fn c16(db: &Db) -> Value {
     let busy = Patient::find(Id::new(1), db).await.unwrap();
-    let blocked = match busy.delete(db).await {
+    let blocked = match busy.destroy(db).await {
         Ok(_) => json!("deleted"),
         Err(e) => err(&e),
     };
@@ -542,12 +542,12 @@ async fn c16(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    let gone = match idle.delete(db).await {
+    let gone = match idle.destroy(db).await {
         Ok(_) => json!("deleted"),
         Err(e) => err(&e),
     };
     let provider = Provider::find(Id::new(1), db).await.unwrap();
-    let provider_blocked = match provider.delete(db).await {
+    let provider_blocked = match provider.destroy(db).await {
         Ok(_) => json!("deleted"),
         Err(e) => err(&e),
     };

@@ -257,7 +257,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
         .await
         .unwrap();
     let post = PlPostMany::find(WELCOME, &tx).await.unwrap();
-    post.delete(&tx).await.unwrap();
+    post.destroy(&tx).await.unwrap();
     // The taggings stay, with no reference.
     check("L206", &Tagging::query().count(&tx).await.unwrap());
     check(
@@ -283,7 +283,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
         .await
         .unwrap();
     let post = PlPostOne::find(WELCOME, &tx).await.unwrap();
-    post.delete(&tx).await.unwrap();
+    post.destroy(&tx).await.unwrap();
     check("L229", &Tagging::query().count(&tx).await.unwrap());
     check(
         "L231",
@@ -460,7 +460,7 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .unwrap();
     check("L1974", &plain.author_id);
     check("L1975", &plain.author_type);
-    author.delete(&tx).await.unwrap();
+    author.destroy(&tx).await.unwrap();
     let plain = PlCommentPlain::find(comment.id.into_inner(), &tx)
         .await
         .unwrap();

@@ -161,7 +161,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A loaded collection is a value: `size` answers from memory, `reload` reads again.
     let mut loaded = books.load(db).await?;
-    assert!(loaded.is_loaded());
+    assert!(loaded.loaded());
     assert_eq!(seen.take().len(), 1);
     assert_eq!(loaded.size(db).await?, 5);
     assert!(loaded.contains(&loaded.first().unwrap().clone()));
@@ -175,7 +175,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     loaded.append(fresh.clone());
     assert_eq!(loaded.len(), 6);
     loaded.reset();
-    assert!(!loaded.is_loaded());
+    assert!(!loaded.loaded());
     assert_eq!(loaded.size(db).await?, 6, "an unloaded collection counts");
     assert_eq!(loaded.reload(db).await?.len(), 6);
     loaded.remove(&fresh);

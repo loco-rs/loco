@@ -127,7 +127,7 @@ async fn reassigning_nan_and_infinity_is_not_a_change() {
                 .unwrap();
             let rec = AbNumber::find(rec.id, &db).await.unwrap();
             let change = rec.change().single(s).double(d);
-            assert!(!change.is_changed(), "{url} {s} {d}");
+            assert!(!change.has_changes_to_save(), "{url} {s} {d}");
         }
         raw::execute("DROP TABLE ab_numbers")
             .run(&db)

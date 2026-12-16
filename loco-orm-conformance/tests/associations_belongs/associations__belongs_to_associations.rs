@@ -201,7 +201,7 @@ async fn associations__belongs_to_associations__test_belongs_to_without_counter_
         .unwrap()
         .unwrap();
     let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
-    treasure.delete(&tx).await.unwrap();
+    treasure.destroy(&tx).await.unwrap();
     let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
     check("L617", &(after.unwrap_or(0) - before.unwrap_or(0)));
 }
@@ -244,7 +244,7 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
-    let (_, sql) = capture(item.delete(&tx)).await;
+    let (_, sql) = capture(item.destroy(&tx)).await;
     check("L884", &(sql.statements.len() + WRAP));
 }
 
@@ -599,7 +599,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter() {
         .await
         .unwrap();
     check("L628", &replies_count(debate.id, &tx).await);
-    trash.delete(&tx).await.unwrap();
+    trash.destroy(&tx).await.unwrap();
     check("L631", &replies_count(debate.id, &tx).await);
 }
 
@@ -764,7 +764,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
         "L734",
         &topic2.related(Topic::replies).count(&tx).await.unwrap(),
     );
-    reply1.delete(&tx).await.unwrap();
+    reply1.destroy(&tx).await.unwrap();
     check(
         "L738",
         &topic1.related(Topic::replies).count(&tx).await.unwrap(),
@@ -1039,10 +1039,10 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
         .unwrap()
         .unwrap();
     let clone = Reply::find(reply.id, &tx).await.unwrap();
-    reply.delete(&tx).await.unwrap();
+    reply.destroy(&tx).await.unwrap();
     check("L1035", &replies_count(topic.id, &tx).await);
     // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
-    clone.delete(&tx).await.unwrap_err();
+    clone.destroy(&tx).await.unwrap_err();
     check("L1038", &replies_count(topic.id, &tx).await);
     check(
         "L1039",
@@ -1099,7 +1099,7 @@ async fn associations__belongs_to_associations__test_dependent_delete_and_destro
     EAuthor::find(Id::new(1), &tx)
         .await
         .unwrap()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     check(

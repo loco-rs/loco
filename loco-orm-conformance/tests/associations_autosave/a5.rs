@@ -794,7 +794,7 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_destro
         Graph::of(&pirate).has_many(Pirate::birds, Graph::update(bird.clone().change().name("")));
     check("L1388", &invalid.validate().is_err());
     // `birds.each(&:destroy)`: the stored record is gone and nothing is attached.
-    bird.delete(&tx).await.unwrap();
+    bird.destroy(&tx).await.unwrap();
     check("L1391", &Graph::of(&pirate).validate().is_ok());
 }
 
@@ -826,7 +826,7 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
         .await
         .unwrap()
         .unwrap();
-    first.clone().delete(&tx).await.unwrap();
+    first.clone().destroy(&tx).await.unwrap();
     // Narrowed (D264): a graph holds no loaded children, so this checks the owner's save leaves the
     // destroyed row gone and the relation's SQL. Gap `owner-save-destroyed-child`: a `Destroy` of an
     // already deleted record is `NotFound`, where Rails skips a `destroyed?` child (recorded below).
@@ -969,7 +969,7 @@ async fn autosave_association__test_should_skip_validation_on_habtm_if_destroyed
         .delete(&parrot, &tx)
         .await
         .unwrap();
-    parrot.delete(&tx).await.unwrap();
+    parrot.destroy(&tx).await.unwrap();
     check("L1522", &Graph::of(&pirate).validate().is_ok());
 }
 

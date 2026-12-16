@@ -153,7 +153,7 @@ async fn p05(db: &Db) -> Value {
         .unwrap();
     let changed = bang(token.clone()).await;
     let fresh = User::password_digest.reset_token(&u, db).unwrap();
-    u.delete(db).await.unwrap();
+    u.destroy(db).await.unwrap();
     json!({"ok": ok, "bad": bad, "expired": expired, "changed": changed, "deleted": bang(fresh).await})
 }
 

@@ -765,7 +765,7 @@ async fn w16(db: &Db) -> Value {
         .unwrap();
     let destroyed = found.len();
     for c in found {
-        c.delete(db).await.unwrap();
+        c.destroy(db).await.unwrap();
     }
     let left = Comment::filter(Comment::commentable.eq(ada))
         .count(db)

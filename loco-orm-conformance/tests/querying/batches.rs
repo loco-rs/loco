@@ -222,7 +222,7 @@ async fn batches__test_in_batches_should_not_be_loaded() {
     let first = Post::query()
         .in_batches(1)
         .each(&tx, async |b| {
-            check("L444", &!b.is_loaded());
+            check("L444", &!b.loaded());
             Ok(())
         })
         .await;
@@ -230,7 +230,7 @@ async fn batches__test_in_batches_should_not_be_loaded() {
         .in_batches(1)
         .load(false)
         .each(&tx, async |b| {
-            check("L448", &!b.is_loaded());
+            check("L448", &!b.loaded());
             Ok(())
         })
         .await;
@@ -245,7 +245,7 @@ async fn batches__test_in_batches_should_be_loaded() {
         .in_batches(1)
         .load(true)
         .each(&tx, async |b| {
-            check("L454", &b.is_loaded());
+            check("L454", &b.loaded());
             Ok(())
         })
         .await;

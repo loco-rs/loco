@@ -140,7 +140,7 @@ async fn p05(db: &Db) -> Value {
     Article::find(1, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after = (

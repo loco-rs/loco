@@ -226,7 +226,7 @@ async fn calculations(db: &Db, log: &Log) -> Result<()> {
 async fn counters(db: &Db, log: &Log) -> Result<()> {
     let post = Post::query()
         .filter(Post::title.eq("a"))
-        .take_required(db)
+        .take_or_fail(db)
         .await?;
     take(log);
 
@@ -247,7 +247,7 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
     // `_or_fail`: one atomic UPDATE from the stored value, answered with the stored row.
     take(log);
     let stale = off.clone();
-    let added = stale.increment_or_fail(Post::votes, 5, db).await?;
+    let added = stale.increment_now(Post::votes, 5, db).await?;
     assert_eq!(added.votes, 15);
     let sql = take(log);
     assert_eq!(sql.len(), 1, "{sql:?}");
@@ -259,14 +259,14 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
         )
     );
     // From the stored value, not the stale copy.
-    let again = stale.increment_or_fail(Post::votes, 5, db).await?;
+    let again = stale.increment_now(Post::votes, 5, db).await?;
     assert_eq!(again.votes, 20);
-    let less = again.decrement_or_fail(Post::votes, 20, db).await?;
+    let less = again.decrement_now(Post::votes, 20, db).await?;
     assert_eq!(less.votes, 0);
-    let flipped = less.toggle_or_fail(Post::published, db).await?;
+    let flipped = less.toggle_now(Post::published, db).await?;
     assert!(flipped.published);
     assert!(Post::find(post.id, db).await?.published);
-    let back = flipped.toggle_or_fail(Post::published, db).await?;
+    let back = flipped.toggle_now(Post::published, db).await?;
     assert!(!back.published);
 
     // A deleted row: the persisted forms fail.
@@ -277,15 +277,15 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
         .create(db)
         .await?;
     let copy = gone.clone();
-    gone.delete(db).await?;
-    assert!(copy.increment_or_fail(Post::votes, 1, db).await.is_err());
+    gone.destroy(db).await?;
+    assert!(copy.increment_now(Post::votes, 1, db).await.is_err());
     Ok(())
 }
 
 async fn locks(db: &Db, log: &Log) -> Result<()> {
     let post = Post::query()
         .filter(Post::title.eq("b"))
-        .take_required(db)
+        .take_or_fail(db)
         .await?;
     take(log);
     let tx = db.begin().await?;

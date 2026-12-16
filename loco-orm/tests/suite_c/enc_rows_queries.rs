@@ -386,7 +386,7 @@ async fn can_decrypt_with_a_different_scheme(db: &Db) {
     assert_eq!(stored(db, id).await, old);
     let reloaded = PlainAuthor::find(Id::new(id), db).await.unwrap();
     assert_eq!(reloaded.name.unwrap().0, "dhh");
-    assert!(Encrypted::<Plain>::is_encrypted(&stored(db, id).await));
+    assert!(Encrypted::<Plain>::encrypted(&stored(db, id).await));
 }
 both!(
     encryption__encryption_schemes__test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme,
@@ -430,7 +430,7 @@ async fn custom_encryptor(db: &Db) {
         "1"
     );
     assert_eq!(stored(db, id).await, "2");
-    assert!(Encrypted::<Custom1>::is_encrypted(&stored(db, id).await));
+    assert!(Encrypted::<Custom1>::encrypted(&stored(db, id).await));
 }
 both!(
     encryption__encryption_schemes__test_use_a_custom_encryptor,
@@ -460,7 +460,7 @@ async fn previous_contexts(db: &Db) {
         "2"
     );
     assert_eq!(*find_by_2(db, "2").await.unwrap().id.get(), id);
-    assert!(Encrypted::<Custom2>::is_encrypted(&stored(db, id).await));
+    assert!(Encrypted::<Custom2>::encrypted(&stored(db, id).await));
 
     let raw_author = RawAuthor::find(Id::new(id), db).await.unwrap();
     raw_author
@@ -479,7 +479,7 @@ async fn previous_contexts(db: &Db) {
         "1"
     );
     assert_eq!(*find_by_2(db, "1").await.unwrap().id.get(), id);
-    assert!(!Encrypted::<Custom2>::is_encrypted(&stored(db, id).await));
+    assert!(!Encrypted::<Custom2>::encrypted(&stored(db, id).await));
 }
 both!(
     encryption__encryption_schemes__test_support_previous_contexts,

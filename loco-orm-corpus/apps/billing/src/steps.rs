@@ -1363,14 +1363,14 @@ async fn b25(db: &Db) -> Value {
     out.push(json!({"case": "subscription_missing_plan", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Plan::find(Id::new(3), tx).await?.delete(tx).await?;
+            Plan::find(Id::new(3), tx).await?.destroy(tx).await?;
             Ok::<_, E>(())
         })
         .await;
     out.push(json!({"case": "delete_plan_in_use", "error": label_of(r)}));
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(1), tx).await?.force_delete(tx).await?;
+            Tenant::find(tid(1), tx).await?.force_destroy(tx).await?;
             Ok::<_, E>(())
         })
         .await;
@@ -1426,7 +1426,7 @@ async fn live_slugs(db: &impl Executor) -> Vec<String> {
 async fn b27(db: &Db) -> Value {
     let r = db
         .transaction_with(imm(), async |tx| {
-            Tenant::find(tid(5), tx).await?.delete(tx).await?;
+            Tenant::find(tid(5), tx).await?.destroy(tx).await?;
             let canceled = Subscription::filter(
                 Subscription::tenant_id.eq(tid(5)) & Subscription::status.ne("canceled"),
             )
@@ -1505,7 +1505,7 @@ async fn b28(db: &Db) -> Value {
     let live_after_restore = live_slugs(db).await.iter().any(|s| s == "umbrella");
     let t = Tenant::find(tid(4), db).await.unwrap();
     let lock_after_restore = t.lock_version;
-    t.delete(db).await.unwrap();
+    t.destroy(db).await.unwrap();
     let row = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(4)))

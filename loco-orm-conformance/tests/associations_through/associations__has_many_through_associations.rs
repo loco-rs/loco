@@ -126,7 +126,7 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
         .count(&tx)
         .await
         .unwrap();
-    person.delete(&tx).await.unwrap();
+    person.destroy(&tx).await.unwrap();
     let gone = refs_before - S1Reference::query().count(&tx).await.unwrap();
     if gone != reached {
         panic!("references removed {gone}, join rows reached {reached}");
@@ -154,7 +154,7 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
         .count(&tx)
         .await
         .unwrap();
-    person.delete(&tx).await.unwrap();
+    person.destroy(&tx).await.unwrap();
     let gone = refs_before - S1Reference::query().count(&tx).await.unwrap();
     if gone != reached {
         panic!("references removed {gone}, join rows reached {reached}");
@@ -1060,7 +1060,7 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
         .all(&tx)
         .await
         .unwrap();
-    person.delete(&tx).await.unwrap();
+    person.destroy(&tx).await.unwrap();
     for reference in references {
         let reloaded = reference.reload(&tx).await.unwrap();
         check("L604", &reloaded.job_id.map(|j| *j.get()));

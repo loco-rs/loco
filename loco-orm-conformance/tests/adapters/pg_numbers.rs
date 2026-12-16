@@ -88,7 +88,7 @@ async fn adapters__postgresql__numbers__test_reassigning_infinity_does_not_mark_
         .change()
         .single(f32::INFINITY)
         .double(f64::NEG_INFINITY);
-    check("L57", &!same.is_changed());
+    check("L57", &!same.has_changes_to_save());
 }
 
 #[tokio::test]
@@ -106,5 +106,5 @@ async fn adapters__postgresql__numbers__test_reassigning_nan_does_not_mark_recor
         .unwrap();
     let record = PostgresqlNumber::find(record.id, cx.db()).await.unwrap();
     let same = record.change().single(f32::NAN).double(f64::NAN);
-    check("L65", &!same.is_changed());
+    check("L65", &!same.has_changes_to_save());
 }

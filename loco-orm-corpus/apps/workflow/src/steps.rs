@@ -222,7 +222,7 @@ async fn w03(db: &Db) -> Value {
         Err(Error::Stale { .. }) => "stale",
         Err(e) => panic!("{e}"),
     };
-    let del = match b.delete(db).await {
+    let del = match b.destroy(db).await {
         Ok(_) => "ok",
         Err(Error::Stale { .. }) => "stale",
         Err(e) => panic!("{e}"),
@@ -531,14 +531,14 @@ async fn w11(db: &Db) -> Value {
         .await
         .unwrap();
     take_log();
-    p.delete(db).await.unwrap();
+    p.destroy(db).await.unwrap();
     let log = take_log();
     let p2 = Project::find(1, db).await.unwrap();
     let n = Task::filter(Task::project_id.eq(p2.id))
         .count(db)
         .await
         .unwrap();
-    p2.delete(db).await.unwrap();
+    p2.destroy(db).await.unwrap();
     let log2 = take_log();
     json!({"log": log, "tasks": tasks, "log2": log2, "n": n, "counts": counts(db).await, "destroyed": [true, true]})
 }

@@ -30,7 +30,7 @@ async fn new_bird_with_callback_called(tx: &Transaction<'_>, pirate: &AuPirate) 
     let params: Vec<AuBirdParams> = serde_json::from_str(r#"[{"name": "New Bird"}]"#).unwrap();
     let graph = Graph::of(pirate).nested(AuPirate::birds_with_add, params);
     let targets = graph.targets(AuPirate::birds_with_add);
-    let drafts: Vec<_> = targets.iter().filter(|t| t.is_new()).collect();
+    let drafts: Vec<_> = targets.iter().filter(|t| t.new_record()).collect();
     check("L78", &drafts.len());
     let draft_birds: Vec<_> = drafts.iter().map(|d| d.get(AuBird::name)).collect();
     graph.save(tx).await.unwrap();
@@ -138,13 +138,13 @@ fn assignment_affects_records_load(pirate: &AuPirate, birds: &[AuBird]) {
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_before_add_called_for_new_bird_when_not_loaded() {
     // nested_attributes_with_callbacks_test.rb:65: a collection never loads itself, so `loaded?` is
-    // false before the assignment (L66, D115 `Loaded::is_loaded`) and the nested assignment runs
+    // false before the assignment (L66, D115 `Loaded::loaded`) and the nested assignment runs
     // on the unloaded association; the outcome is the sibling's (L78, L79).
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, _birds) = pirate_with_two_birds(&tx).await;
     let birds = pirate.assoc(AuPirate::birds_with_add);
-    check("L66", &!birds.collection().is_loaded());
+    check("L66", &!birds.collection().loaded());
     new_bird_with_callback_called(&tx, &pirate).await;
 }
 
@@ -167,7 +167,7 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identi
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     let proxy = pirate.assoc(AuPirate::birds_with_add);
-    check("L83", &!proxy.collection().is_loaded());
+    check("L83", &!proxy.collection().loaded());
     callbacks_not_called(&tx, &pirate, &birds, identical_params(&birds)).await;
 }
 
@@ -191,7 +191,7 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_destro
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     let proxy = pirate.assoc(AuPirate::birds_with_add);
-    check("L95", &!proxy.collection().is_loaded());
+    check("L95", &!proxy.collection().loaded());
     callbacks_not_called(&tx, &pirate, &birds, destroy_params(&birds)).await;
 }
 
@@ -215,7 +215,7 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     let proxy = pirate.assoc(AuPirate::birds_with_add);
-    check("L114", &!proxy.collection().is_loaded());
+    check("L114", &!proxy.collection().loaded());
     assignment_affects_records(&pirate, &birds);
 }
 
@@ -240,7 +240,7 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     let proxy = pirate.assoc(AuPirate::birds_with_add_load);
-    check("L127", &!proxy.collection().is_loaded());
+    check("L127", &!proxy.collection().loaded());
     assignment_affects_records_load(&pirate, &birds);
 }
 

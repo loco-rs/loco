@@ -221,7 +221,7 @@ async fn adapters__postgresql__array__test_string_quoting_rules_match_pg_behavio
     let x = PgArray::new().tags(tags).create(cx.db()).await.unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     // `assert_not_predicate x, :changed?`: the stored array is the one assigned.
-    check("L264", &!x.change().is_changed());
+    check("L264", &!x.change().has_changes_to_save());
 }
 
 #[tokio::test]
@@ -585,7 +585,7 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
         .unwrap_or_default();
     check("L296", &stores);
     // `assert_not_predicate x, :changed?`
-    check("L297", &!x.change().is_changed());
+    check("L297", &!x.change().has_changes_to_save());
 }
 
 /// `x.tags << "three"; x.save!; x.reload`: the array is taken out of the record, grown, and written
@@ -608,5 +608,5 @@ async fn adapters__postgresql__array__test_mutate_array() {
     let x = x.change().tags(tags).update(cx.db()).await.unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     check("L285", &x.tags);
-    check("L286", &!x.change().is_changed());
+    check("L286", &!x.change().has_changes_to_save());
 }

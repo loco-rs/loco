@@ -63,7 +63,7 @@ impl Callbacks for Captain {
             .push(format!("captain {}", self.id));
     }
 
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self.related(Captain::ship).exists(db).await? {
             return Err(Error::aborted::<Captain>(Op::Delete));
         }
@@ -155,8 +155,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(Ship::find(kept.id, db).await?.captain_id, Some(other.id));
 
-    // `before_delete_in` reads through the delete's executor: a captain with a ship stays.
-    let refused = other.clone().delete(db).await;
+    // `before_destroy_in` reads through the delete's executor: a captain with a ship stays.
+    let refused = other.clone().destroy(db).await;
     assert!(
         matches!(refused, Err(Error::NotDestroyed { .. })),
         "a captain with a ship is not deleted: {refused:?}"
@@ -177,7 +177,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .captain_id(pending.id)
                 .create(tx)
                 .await?;
-            let refused = pending.clone().delete(tx).await;
+            let refused = pending.clone().destroy(tx).await;
             assert!(
                 matches!(refused, Err(Error::NotDestroyed { .. })),
                 "the hook reads the uncommitted ship: {refused:?}"
@@ -232,7 +232,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // ... and one without goes.
     let lonely = Captain::new().name("Lonely").create(db).await?;
-    lonely.clone().delete(db).await?;
+    lonely.clone().destroy(db).await?;
     assert_eq!(
         Captain::query()
             .filter(Captain::id.eq(lonely.id))
@@ -255,7 +255,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some(2),
         "the child's own counter counts once"
     );
-    direct.delete(db).await?;
+    direct.destroy(db).await?;
     assert_eq!(
         Post::find(post.id, db).await?.marks_count,
         Some(1),

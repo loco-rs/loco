@@ -45,7 +45,7 @@ async fn t01(db: &Db) -> Value {
     let created = take_log();
     let n = n.change().title("a2").update(db).await.unwrap();
     let updated = take_log();
-    n.delete(db).await.unwrap();
+    n.destroy(db).await.unwrap();
     let destroyed = take_log();
     json!({"create": created, "update": updated, "destroy": destroyed, "titles": titles(db).await})
 }
@@ -125,7 +125,7 @@ async fn t05(db: &Db) -> Value {
     let updated_twice = take_log();
     db.transaction(async |tx| {
         let n = make(tx, "gone").await;
-        n.delete(tx).await.unwrap();
+        n.destroy(tx).await.unwrap();
         Ok::<_, Error>(())
     })
     .await

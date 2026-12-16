@@ -858,7 +858,7 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
         .await
         .unwrap();
     let before = book_count(&tx).await;
-    let status = first.clone().delete(&tx).await.is_ok();
+    let status = first.clone().destroy(&tx).await.is_ok();
     check("L677", &status);
     BeDestroyTopic::find(Id::new(topics::FIRST), &tx)
         .await

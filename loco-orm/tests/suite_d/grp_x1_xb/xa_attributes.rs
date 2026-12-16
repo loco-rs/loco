@@ -73,7 +73,7 @@ async fn normalized_assignment_equal_to_the_stored_value_is_not_a_change() {
             .unwrap();
         assert_eq!(item.name, "Anvil");
         let same = item.change().name("  Anvil   ");
-        assert!(!same.is_changed());
+        assert!(!same.has_changes_to_save());
         assert!(!same.will_save_change_to(Item::name));
         let other = item.change().name(" Anvil  Pro ");
         assert!(other.will_save_change_to(Item::name));

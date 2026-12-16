@@ -316,7 +316,7 @@ async fn associations__has_many_associations__test_taking() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let other = HPost::find(10, &tx).await.unwrap();
-    other.delete(&tx).await.unwrap();
+    other.destroy(&tx).await.unwrap();
     let bob = HAuthor::find(3, &tx).await.unwrap();
     let take = || bob.related(HAuthor::posts).take(&tx);
     check("L685", &take().await.unwrap().as_ref());
@@ -541,7 +541,7 @@ async fn associations__has_many_associations__test_depends_and_nullify() {
         .await
         .unwrap();
     check("L1959", &companies.iter().map(AsRails).collect::<Vec<_>>());
-    core.clone().delete(&tx).await.unwrap();
+    core.clone().destroy(&tx).await.unwrap();
     check(
         "L1961",
         &HCoreAccount::find(account.id, &tx).await.unwrap().firm_id,
@@ -571,7 +571,7 @@ async fn associations__has_many_associations__test_restrict_with_exception() {
         .create(RestrictedChild::new().name("child"), &tx)
         .await
         .unwrap();
-    check_err("L1989", &firm.clone().delete(&tx).await);
+    check_err("L1989", &firm.clone().destroy(&tx).await);
     check(
         "L1990",
         &RestrictedWithExceptionFirm::query()
@@ -617,7 +617,7 @@ async fn associations__has_many_associations__test_dependence() {
         "L1907",
         &firm.related(HFirm::clients).count(&tx).await.unwrap(),
     );
-    firm.clone().delete(&tx).await.unwrap();
+    firm.clone().destroy(&tx).await.unwrap();
     let left = HFirmClient::query()
         .filter(HFirmClient::firm_id.eq(firm.id))
         .all(&tx)
@@ -633,7 +633,7 @@ async fn associations__has_many_associations__test_dependence_on_account() {
     HFirm::find(1, &tx)
         .await
         .unwrap()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     // `assert_equal num_accounts - 1, Account.count`: Rails recorded the expected count
@@ -676,7 +676,7 @@ async fn associations__has_many_associations__test_destroy_with_bang_bubbles_err
         .await
         .unwrap()
         .unwrap();
-    check_err("L3146", &author.delete(&tx).await);
+    check_err("L3146", &author.destroy(&tx).await);
 }
 
 #[tokio::test]
@@ -871,7 +871,7 @@ async fn associations__has_many_associations__test_delete_all_association_with_p
         .await
         .unwrap()
         .unwrap();
-    firm.clone().delete(&tx).await.unwrap();
+    firm.clone().destroy(&tx).await.unwrap();
     check(
         "L1742",
         &HPkClient::query()

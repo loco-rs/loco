@@ -93,7 +93,7 @@ async fn x04(db: &Db) -> Value {
 /// X05 `around_destroy` that does not yield: `before_destroy` ran, the row stays, `RecordNotDestroyed`.
 async fn x05(db: &Db) -> Value {
     let t = make_task(db, "halt:around_destroy").await;
-    let r = t.delete(db).await;
+    let r = t.destroy(db).await;
     json!({"log": take_log(), "error": outcome(&r), "stored": task_titles(db).await})
 }
 
@@ -143,7 +143,7 @@ async fn x07(db: &Db) -> Value {
         .await
         .unwrap();
     let unchanged = take_log();
-    changed.delete(db).await.unwrap();
+    changed.destroy(db).await.unwrap();
     let destroyed = take_log();
     json!({"created": created, "updated": updated, "unchanged": unchanged, "destroyed": destroyed,
            "stamps": stamps(db).await})
@@ -180,7 +180,7 @@ async fn x09(db: &Db) -> Value {
         .await
         .unwrap();
     take_log();
-    let r = guard.delete(db).await;
+    let r = guard.destroy(db).await;
     let halted = take_log();
     let plain = Author::new().name("plain").create(db).await.unwrap();
     Book::new()
@@ -196,7 +196,7 @@ async fn x09(db: &Db) -> Value {
         .await
         .unwrap();
     take_log();
-    let r2 = plain.delete(db).await;
+    let r2 = plain.destroy(db).await;
     json!({"halted": halted, "error": outcome(&r), "ok": take_log(), "error_ok": outcome(&r2), "counts": counts(db).await})
 }
 
@@ -217,6 +217,6 @@ async fn x10(db: &Db) -> Value {
         .await
         .unwrap();
     take_log();
-    let r = guard.delete(db).await;
+    let r = guard.destroy(db).await;
     json!({"log": take_log(), "error": outcome(&r), "counts": counts(db).await})
 }

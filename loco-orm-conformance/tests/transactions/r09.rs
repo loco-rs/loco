@@ -54,7 +54,7 @@ async fn transactions__test_rollback_for_freshly_persisted_records() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::new().create(&tx).await.unwrap();
-    rollback_after(&tx, async |sp| topic.clone().delete(sp).await).await;
+    rollback_after(&tx, async |sp| topic.clone().destroy(sp).await).await;
     // `assert_predicate topic, :persisted?`: the destroy was rolled back, the row is there.
     check("L1324", &Topic::find(topic.id, &tx).await.is_ok());
 }

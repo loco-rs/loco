@@ -88,11 +88,11 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         .name("Empty")
         .create(db)
         .await?
-        .delete(db)
+        .destroy(db)
         .await?;
 
     Client::new().firm_id(firm.id).create(db).await?;
-    let err = firm.clone().delete(db).await.unwrap_err();
+    let err = firm.clone().destroy(db).await.unwrap_err();
     let errors = err.validation().expect("a validation error");
     assert_eq!(
         errors.full_messages(),
@@ -106,7 +106,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
         .delete_all(db)
         .await?;
     Account::new().firm_id(firm.id).create(db).await?;
-    let err = firm.clone().delete(db).await.unwrap_err();
+    let err = firm.clone().destroy(db).await.unwrap_err();
     assert_eq!(
         err.validation()
             .expect("a validation error")
@@ -116,7 +116,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     Account::filter(Account::firm_id.eq(firm.id))
         .delete_all(db)
         .await?;
-    firm.delete(db).await?;
+    firm.destroy(db).await?;
     assert_eq!(Firm::query().count(db).await?, 0);
 
     // through: the check runs on what the join reaches; a join row to a tag blocks, and none
@@ -124,7 +124,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     let doc = Doc::new().create(db).await?;
     let tag = Tag::new().create(db).await?;
     Link::new().doc_id(doc.id).tag_id(tag.id).create(db).await?;
-    let err = doc.clone().delete(db).await.unwrap_err();
+    let err = doc.clone().destroy(db).await.unwrap_err();
     assert_eq!(
         err.validation()
             .expect("a validation error")
@@ -133,7 +133,7 @@ async fn guide_restrict_with_error(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(Doc::query().count(db).await?, 1);
     Link::filter(Link::doc_id.eq(doc.id)).delete_all(db).await?;
-    doc.delete(db).await?;
+    doc.destroy(db).await?;
     assert_eq!(Doc::query().count(db).await?, 0);
     Ok(())
 }

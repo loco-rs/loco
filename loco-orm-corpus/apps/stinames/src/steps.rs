@@ -202,7 +202,7 @@ async fn i10(db: &Db) -> Value {
 /// I11 a record found through a subclass deletes its row.
 async fn i11(db: &Db) -> Value {
     let car = Car::find(Id::from(2), db).await.unwrap();
-    car.delete(db).await.unwrap();
+    car.destroy(db).await.unwrap();
     json!(nums(Car::query().order(Car::id).ids(db).await.unwrap()))
 }
 

@@ -2036,7 +2036,7 @@ where
 
 /// A deleted record takes its `has_and_belongs_to_many` join rows with it. A soft delete is
 /// an `UPDATE` (Rails would not touch the join table either), so the rows stay and `restore`
-/// gives the record its associations back; `force_delete` takes them.
+/// gives the record its associations back; `force_destroy` takes them.
 #[doc(hidden)]
 pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E, force: bool) -> Result<()>
 where
@@ -3104,7 +3104,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 done
             }
             // A hooked update inside an open transaction runs in a savepoint, so a
-            // `before_write_in` that wrote a row and then aborted takes that row back
+            // `before_save_in` that wrote a row and then aborted takes that row back
             // (Rails' `save` is its own savepoint under a non-joinable transaction, D395).
             None if M::HOOKED => {
                 Box::pin(async move {
@@ -3146,9 +3146,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.changes().iter().map(AttributeChange::column).collect()
     }
 
-    /// Whether the changeset would change anything (Rails `changed?`).
+    /// Whether the changeset would change anything (Rails `has_changes_to_save?`, alias `changed?`;
+    /// the name `changed` is the column list, as in Rails).
     #[must_use]
-    pub fn is_changed(&self) -> bool {
+    pub fn has_changes_to_save(&self) -> bool {
         !self.changes().is_empty()
     }
 
@@ -4113,7 +4114,7 @@ pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(
     delete_mode::<M, E>(record, db, false, Some(true)).await
 }
 
-/// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
+/// `force_destroy`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
 /// children too (D215).
 pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     delete_mode::<M, E>(record, db, true, None).await
@@ -4124,7 +4125,7 @@ pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &
 const FORCING: &str = "\0force";
 
 /// Whether the cascade this executor runs belongs to a delete that removes rows for real:
-/// a `force_delete`, or the delete of a model that is not soft (D215).
+/// a `force_destroy`, or the delete of a model that is not soft (D215).
 fn forcing<E: Executor>(db: &E) -> bool {
     db.__deleting().is_some_and(|rows| {
         rows.lock()
@@ -4707,6 +4708,15 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     delete_matching_mode::<M, E>(query, db, false).await
 }
 
+/// Rails `delete` of one loaded record: `delete_all` of its key (with an `all_queries` default
+/// scope), so no callbacks, `dependent` relations, counter caches, touches or lock check. A
+/// `#[soft_delete]` model marks the row, as its `delete_all` does. A row already gone is `Ok`.
+pub(crate) async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    let mut query = SelectAst::new(M::TABLE, Vec::new());
+    query.filter = Some(filter_of(record, None, false));
+    delete_matching_mode::<M, E>(query, db, false).await.map(|_| ())
+}
+
 /// `force_delete_all`: a real `DELETE` on a `#[soft_delete]` model. The query's own
 /// soft-delete filter stays, so it removes the live rows; add `with_deleted()` for all.
 pub(crate) async fn force_delete_matching<M: Model, E: Executor>(
@@ -4918,7 +4928,7 @@ where
                 for key in keys {
                     match T::find(key, db).await {
                         Ok(row) => {
-                            crate::model::Record::delete(row, db).await?;
+                            crate::model::Record::destroy(row, db).await?;
                             destroyed += 1;
                         }
                         Err(Error::NotFound { .. }) => {}

@@ -220,7 +220,7 @@ async fn w07(db: &Db) -> Value {
         .await
         .unwrap();
     let again = Post::find(p.id, db).await.unwrap();
-    a.delete(db).await.unwrap();
+    a.destroy(db).await.unwrap();
     let removed = 1;
     let left = Post::query()
         .filter(Post::id.eq(id(100, 9)))

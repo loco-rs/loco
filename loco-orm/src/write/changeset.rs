@@ -101,9 +101,9 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
         self.__inner().changed()
     }
 
-    /// Whether it would change anything (`changed?`).
-    fn is_changed(&self) -> bool {
-        self.__inner().is_changed()
+    /// Whether it would change anything (Rails `has_changes_to_save?`, alias `changed?`).
+    fn has_changes_to_save(&self) -> bool {
+        self.__inner().has_changes_to_save()
     }
 
     /// Every change with the stored value and the one to write (`changes`).

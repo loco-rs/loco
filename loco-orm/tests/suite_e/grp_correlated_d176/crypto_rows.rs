@@ -217,8 +217,8 @@ fn encryptor__store_custom_metadata_with_the_encrypted_data_accessible_by_the_ke
 #[test]
 fn encryptor__encrypted_returns_whether_the_passed_text_is_encrypted() {
     let t = TextEncryptor::encrypt(&enc(), b"x", &k("a"), false).unwrap();
-    assert!(enc().is_encrypted(&t));
-    assert!(!enc().is_encrypted("x"));
+    assert!(enc().encrypted(&t));
+    assert!(!enc().encrypted("x"));
 }
 #[test]
 fn encryptor__decrypt_respects_encoding_even_when_compression_is_used() {
@@ -256,7 +256,7 @@ fn null_encryptor__encrypt_decrypt_and_encrypted_pass_data_through() {
         NullEncryptor.decrypt("Some text", &[]).unwrap(),
         b"Some text"
     );
-    assert!(!NullEncryptor.is_encrypted("Some text"));
+    assert!(!NullEncryptor.encrypted("Some text"));
 }
 #[test]
 fn encrypting_only_encryptor__decrypt_returns_the_passed_data_and_encrypt_encrypts() {

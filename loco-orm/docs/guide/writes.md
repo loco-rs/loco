@@ -195,7 +195,7 @@ already has is not a change.
 # async fn run(db: &Db) -> Result<()> {
 # let bird: Bird = any();
 let change = bird.clone().change().name("cock").legs(2);   // legs already 2
-change.is_changed();                          // true
+change.has_changes_to_save();                          // true
 change.changed();                             // [name] (typed ColumnRef, `.is(Bird::name)`)
 change.will_save_change_to(Bird::name);       // true
 change.attribute_was(Bird::name);             // Some("hen")
@@ -339,7 +339,7 @@ let cleared = pirate
     .catchphrase("Ahoy!")
     .clear_change(Pirate::catchphrase);
 assert_eq!(cleared.attribute(Pirate::catchphrase).as_deref(), Some("Ahoy!"));
-assert!(!cleared.is_changed());
+assert!(!cleared.has_changes_to_save());
 
 // `attr_readonly :ship`: the create shape sets it; the changeset has no `ship(..)` setter,
 // so `pirate.change().ship("Revenge")` is a compile error.
@@ -530,7 +530,7 @@ explicit query. A timestamp column that is not managed takes the instant you giv
 # async fn run(db: &Db) -> Result<()> {
 # let at: Timestamp = any();
 let topic = Topic::find(Id::new(1), db).await?;
-topic.clone().delete(db).await?;                                          // `Topic.destroy(1)`
+topic.clone().destroy(db).await?;                                          // `Topic.destroy(1)`
 Topic::filter(Topic::id.eq(Id::new(1))).delete_all(db).await?;    // `Topic.delete(1)`
 let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).first(db).await.required(); // `where("1=0")`
 let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
@@ -601,7 +601,7 @@ would start it (the values you give, over `create_with`, over the query's equali
 `Built<M>`: it reads what it holds (`get(Model::column)`), checks the model's `#[validate]` rules
 (`validate()`, Rails `valid?`), and `create(db)` writes it. `build_many` is `relation.new([..])`.
 `first_or_initialize(new, db)` and `find_or_initialize_by(condition, new, db)` answer an `OrNew<M>`:
-`Found(row)`, or `New(built)` when nothing matched (`is_new()` is Rails `new_record?`). `find_or_initialize_by`
+`Found(row)`, or `New(built)` when nothing matched (`new_record()` is Rails `new_record?`). `find_or_initialize_by`
 reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by the key (Rails `first`).
 
 `find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)` (`relation.rb`): it reads first with no implicit order, and when it inserts a
@@ -624,7 +624,7 @@ let birds = Bird::filter(Bird::color.eq("green"))
 assert_eq!(birds[0].get(Bird::color), Some("green".to_owned()));
 // `Bird.where(color: "green").first_or_initialize` is not valid: `validates_presence_of :name`
 let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(), db).await?;
-assert!(blank.is_new());
+assert!(blank.new_record());
 blank.validate().unwrap_err();
 // `Post.where(title: t).having(id: 1).group(:id)`
 let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group(Post::id).records().all(db).await?;
@@ -734,12 +734,12 @@ use loco_orm::prelude::*;
 //     pub updated_at: Timestamp,
 // }
 
-post.delete(db).await?;                          // UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+post.destroy(db).await?;                          // UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
 Post::find(id, db).await;                        // Err(NotFound): WHERE deleted_at IS NULL AND id = ?
 Post::query().with_deleted().count(db).await?;   // no filter
 Post::query().only_deleted().all(db).await?;     // deleted_at IS NOT NULL
 let back = Post::query().only_deleted().sole(db).await?.restore(db).await?;   // deleted_at = NULL, updated_at = now
-back.force_delete(db).await?;                    // DELETE FROM posts WHERE id = ?
+back.force_destroy(db).await?;                    // DELETE FROM posts WHERE id = ?
 Post::filter(Post::author_id.eq(Id::new(1))).delete_all(db).await?;        // one UPDATE of the rows still live
 Post::filter(Post::author_id.eq(Id::new(1))).force_delete_all(db).await?;  // DELETE of the rows still live
 # Ok(()) }
@@ -776,26 +776,26 @@ clock (`ConnectOptions::clock`, the one `created_at` uses), checked against `#[l
 bumping it. A row already marked is not stamped again (a second `delete` is `NotFound`/`Stale`,
 as deleting a deleted row is). `delete_all` does the same in bulk, and `restore` is an update
 that clears the marker and sets `updated_at`: its update hooks run, no validation does.
-`restore` moves a `counter_cache` back up by one, as `delete` moved it down. `force_delete` and
+`restore` moves a `counter_cache` back up by one, as `delete` moved it down. `force_destroy` and
 `force_delete_all` really delete; `force_delete_all` keeps the query's own filter, so a marked
 row is outside it unless the query says `with_deleted()`.
-`restore`, `force_delete`, `force_delete_all` and `delete_all` need the primary: they do not
+`restore`, `force_destroy`, `force_delete_all` and `delete_all` need the primary: they do not
 compile on a `Replica`. `restore` and `with_deleted` exist only on a model with `#[soft_delete]`.
 
-**Callbacks and `dependent`.** A soft `delete` runs the delete callbacks (`before_delete`,
+**Callbacks and `dependent`.** A soft `delete` runs the delete callbacks (`before_destroy`,
 `after_delete`, commit hooks) and the `dependent` options, exactly like a plain delete, with one
 difference: a child that is itself soft-deleted is soft-deleted too (`dependent = delete` runs
 the child's `delete`, `dependent = delete_all` is one `UPDATE`), and `nullify` and `restrict`
-read live children only. `force_delete`, and the delete of a model that is not soft, take the
+read live children only. `force_destroy`, and the delete of a model that is not soft, take the
 children with them for real (marked ones included), so a foreign key never points at a missing
 parent. `restore` does not restore the children: they were soft-deleted by their own marker, and
 restoring them is a decision for the caller.
 
 **Two things a soft delete does not do.** A `has_and_belongs_to_many` join row stays (a soft delete is
-an `UPDATE`, as it would be in Rails, so `restore` hands the record its labels back; `force_delete` removes
+an `UPDATE`, as it would be in Rails, so `restore` hands the record its labels back; `force_destroy` removes
 them), and the bulk `Query::delete_all` is one `UPDATE` that moves no `counter_cache`, as Rails'
 `delete_all` does not: after it, `Project::counters([id]).reset(Project::issues).update(db)` recounts, or
-delete the rows one by one when the counter must follow (`record.delete(db)` moves it).
+delete the rows one by one when the counter must follow (`record.destroy(db)` moves it).
 
 **Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
 builds with `where_`: a deleted post's title can be used again, a live one's cannot.
@@ -999,10 +999,10 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
 
-A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
+A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
 ```rust,ignore
-async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, db: &E) -> Result<()> {
+async fn before_save_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, db: &E) -> Result<()> {
     Book::new().create(db).await?;
     Err(Error::aborted::<Self>(op))
 }
@@ -1154,7 +1154,7 @@ and the update writes it); `restore(col)` and `restore_all()` drop the assigned 
 
 ```rust,ignore
 let c = note.change().title("memory").score(99).clear_changes();
-assert!(!c.is_changed());
+assert!(!c.has_changes_to_save());
 assert_eq!(c.attribute(Note::score), Some(99));
 c.update_saved(&db).await?;   // no UPDATE
 ```

@@ -166,7 +166,7 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
         .create(&tx)
         .await
         .unwrap();
-    author.delete(&tx).await.unwrap();
+    author.destroy(&tx).await.unwrap();
     check(
         "L940",
         &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),

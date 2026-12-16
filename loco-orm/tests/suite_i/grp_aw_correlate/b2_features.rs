@@ -26,7 +26,7 @@ pub struct Author {
 }
 
 impl Callbacks for Author {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
@@ -39,7 +39,7 @@ pub struct BrokenAuthor {
 }
 
 impl Callbacks for BrokenAuthor {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::not_found("BrokenAuthor"))
     }
 }
@@ -93,7 +93,7 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
         let author = Author::new().name("Test").create(tx).await?;
         let book = Book::new().author_id(author.id).create(tx).await?;
-        let halted = book.delete(tx).await.unwrap_err();
+        let halted = book.destroy(tx).await.unwrap_err();
         assert_eq!(halted.label(), "aborted");
         assert_eq!(Book::query().count(tx).await?, 1);
         assert_eq!(Author::query().count(tx).await?, 1);
@@ -101,14 +101,14 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
         // Not a halt: any error from a dependent takes the owner's delete back.
         let broken = BrokenAuthor::new().name("Broken").create(tx).await?;
         let book = BrokenBook::new().author_id(broken.id).create(tx).await?;
-        let failed = book.delete(tx).await.unwrap_err();
+        let failed = book.destroy(tx).await.unwrap_err();
         assert_eq!(failed.label(), "not_found");
         assert_eq!(BrokenBook::query().count(tx).await?, 2);
 
         // The success path: both rows go.
         let plain = PlainAuthor::new().name("Plain").create(tx).await?;
         let book = PlainBook::new().author_id(plain.id).create(tx).await?;
-        book.delete(tx).await?;
+        book.destroy(tx).await?;
         assert_eq!(PlainBook::query().count(tx).await?, 2);
         assert_eq!(PlainAuthor::query().count(tx).await?, 2);
         Ok::<_, Error>(())
@@ -121,7 +121,7 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
         let book = Book::new().author_id(author.id).create(tx).await?;
         let before = Book::query().count(tx).await?;
         tx.transaction(async |inner| {
-            let halted = book.delete(inner).await.unwrap_err();
+            let halted = book.destroy(inner).await.unwrap_err();
             assert_eq!(halted.label(), "aborted");
             Ok::<_, Error>(())
         })

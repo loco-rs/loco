@@ -50,12 +50,12 @@ async fn belongs_to_dependent_is_not_by_association_and_restrict_has_rails_text(
     }
     let ann = Owner::new().name("ann").create(&db).await.unwrap();
     let badge = Badge::new().holder_id(ann.id).create(&db).await.unwrap();
-    badge.delete(&db).await.unwrap();
+    badge.destroy(&db).await.unwrap();
     assert_eq!(*LOG.lock().unwrap(), ["owner:ann:false"]);
 
     let bob = Owner::new().name("bob").create(&db).await.unwrap();
     Lock::new().owner_id(bob.id).create(&db).await.unwrap();
-    let Err(Error::ForeignKeyViolation(v)) = bob.delete(&db).await else {
+    let Err(Error::ForeignKeyViolation(v)) = bob.destroy(&db).await else {
         panic!("a restrict refuses");
     };
     assert_eq!(v.message, "Cannot delete record because of dependent locks");

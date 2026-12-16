@@ -130,7 +130,7 @@ async fn persistence__test_destroy_uses_query_constraints_config() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
-    let (destroyed, sql) = capture(item.delete(&tx)).await;
+    let (destroyed, sql) = capture(item.destroy(&tx)).await;
     destroyed.unwrap();
     constraint_checks(["L1706", "L1707"], &sql, 0);
     expect(
@@ -150,7 +150,7 @@ async fn persistence__test_delete_uses_query_constraints_config() {
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
     // `delete` skips callbacks and sends the one DELETE.
-    let (deleted, sql) = capture(item.delete(&tx)).await;
+    let (deleted, sql) = capture(item.destroy(&tx)).await;
     deleted.unwrap();
     constraint_checks(["L1713", "L1714"], &sql, 0);
     expect(
@@ -280,7 +280,7 @@ async fn persistence__test_destroy_for_a_failed_to_destroy_cpk_record() {
     let book = FcpFailBook::find((550_090_038, 342_015_473), &tx)
         .await
         .unwrap();
-    let destroyed = book.delete(&tx).await;
+    let destroyed = book.destroy(&tx).await;
     check_err("L952", &destroyed);
 }
 

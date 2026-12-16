@@ -313,15 +313,15 @@ async fn en09(db: &Db) -> Value {
     .await;
     let r = p.as_ref().map(view).ok();
     let s = stored(db, "blanks").await;
-    let enc = |v: &Option<String>| v.as_deref().map(Encrypted::<Ssn>::is_encrypted);
-    json!({"created": errs(&p), "view": r, "nick_encrypted": enc(&s.nick), "bio_encrypted": Encrypted::<Ssn>::is_encrypted(&s.bio),
+    let enc = |v: &Option<String>| v.as_deref().map(Encrypted::<Ssn>::encrypted);
+    json!({"created": errs(&p), "view": r, "nick_encrypted": enc(&s.nick), "bio_encrypted": Encrypted::<Ssn>::encrypted(&s.bio),
            "note_encrypted": enc(&s.note), "nil_note_is_null": stored(db, "bob").await.note.is_none()})
 }
 
 /// EN10: without_encryption and protecting_encrypted_data.
 async fn en10(db: &Db) -> Value {
     let raw = without_encryption(async { by_name(db, "alice").await }).await;
-    let is_ct = Encrypted::<Ssn>::is_encrypted(&raw.ssn.0);
+    let is_ct = Encrypted::<Ssn>::encrypted(&raw.ssn.0);
     let protected = protecting_encrypted_data(async {
         let p = by_name(db, "alice").await;
         let write = p
@@ -330,7 +330,7 @@ async fn en10(db: &Db) -> Value {
             .note(Some(Encrypted::new("x")))
             .update(db)
             .await;
-        (Encrypted::<Ssn>::is_encrypted(&p.ssn.0), write.is_err())
+        (Encrypted::<Ssn>::encrypted(&p.ssn.0), write.is_err())
     })
     .await;
     json!({"raw_read_is_ciphertext": is_ct, "protected_read_is_ciphertext": protected.0, "protected_write_refused": protected.1,
@@ -341,8 +341,8 @@ async fn en10(db: &Db) -> Value {
 async fn en11(db: &Db) -> Value {
     let s = stored(db, "alice").await;
     let ct = Encrypted::<Ssn>::ciphertext_for("900-00-0001").unwrap();
-    json!({"stored_is_encrypted": Encrypted::<Ssn>::is_encrypted(&s.ssn), "clear_is_encrypted": Encrypted::<Ssn>::is_encrypted("plain"),
-           "ciphertext_for_is_encrypted": Encrypted::<Ssn>::is_encrypted(&ct), "ciphertext_for_matches_stored": ct == s.ssn,
+    json!({"stored_is_encrypted": Encrypted::<Ssn>::encrypted(&s.ssn), "clear_is_encrypted": Encrypted::<Ssn>::encrypted("plain"),
+           "ciphertext_for_is_encrypted": Encrypted::<Ssn>::encrypted(&ct), "ciphertext_for_matches_stored": ct == s.ssn,
            "ciphertext_for_bio_differs_each_time": Encrypted::<Bio>::ciphertext_for("x").unwrap() != Encrypted::<Bio>::ciphertext_for("x").unwrap(),
            "decrypts_back": Encrypted::<Ssn>::decrypt_text(&ct).unwrap()})
 }
@@ -377,8 +377,8 @@ async fn en13(db: &Db) -> Value {
 /// EN14: counts.
 async fn en14(db: &Db) -> Value {
     json!({"people": Person::query().count(db).await.unwrap(),
-           "encrypted_ssn": Stored::query().all(db).await.unwrap().iter().filter(|s| Encrypted::<Ssn>::is_encrypted(&s.ssn)).count(),
-           "clear_ssn": Stored::query().all(db).await.unwrap().iter().filter(|s| !Encrypted::<Ssn>::is_encrypted(&s.ssn)).count()})
+           "encrypted_ssn": Stored::query().all(db).await.unwrap().iter().filter(|s| Encrypted::<Ssn>::encrypted(&s.ssn)).count(),
+           "clear_ssn": Stored::query().all(db).await.unwrap().iter().filter(|s| !Encrypted::<Ssn>::encrypted(&s.ssn)).count()})
 }
 
 /// EN15: the stored deterministic ciphertext of one person (EXPECTED_DIFF until D1838).

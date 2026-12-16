@@ -78,9 +78,9 @@ async fn callbacks__test_before_destroy_throwing_abort() {
     let tx = cx.tx().await;
 
     let david = CanceledDeveloper::find(Id::new(1), &tx).await.unwrap();
-    let destroyed = david.clone().delete(&tx).await;
+    let destroyed = david.clone().destroy(&tx).await;
     check("L432", &destroyed.is_ok());
-    let destroyed = david.clone().delete(&tx).await;
+    let destroyed = david.clone().destroy(&tx).await;
     check_err("L433", &destroyed);
     check("L434", &david);
     // `ImmutableDeveloper.find_by_id(1)`: the row is still there.
@@ -92,9 +92,9 @@ async fn callbacks__test_before_destroy_throwing_abort() {
     // `cancel_before_destroy = true` on the instance: the row carries the flag.
     let mut someone = HaltedDeveloper::find(Id::new(1), &tx).await.unwrap();
     someone.first_name = Some("cancel".to_owned());
-    let destroyed = someone.clone().delete(&tx).await;
+    let destroyed = someone.clone().destroy(&tx).await;
     check("L439", &destroyed.is_ok());
-    let destroyed = someone.delete(&tx).await;
+    let destroyed = someone.destroy(&tx).await;
     check_err("L440", &destroyed);
     check(
         "L441",
@@ -228,7 +228,7 @@ async fn callbacks__test_destroy() {
     let cx = Cx::isolated(FIXTURES).await;
     take_history();
     let david = CallbackDeveloper::find(Id::new(1), cx.db()).await.unwrap();
-    david.delete(cx.db()).await.unwrap();
+    david.destroy(cx.db()).await.unwrap();
     check("L348", &take_history());
 }
 

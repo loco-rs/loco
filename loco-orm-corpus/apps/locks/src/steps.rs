@@ -180,7 +180,7 @@ async fn k08(db: &Db) -> Value {
     let h1 = find(2, db).await;
     let h2 = find(2, db).await;
     h1.change().balance(1).update(db).await.unwrap();
-    let lost = h2.delete(db).await;
+    let lost = h2.destroy(db).await;
     let exists = Account::filter(Account::id.eq(aid(2)))
         .exists(db)
         .await

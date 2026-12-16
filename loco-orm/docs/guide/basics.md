@@ -627,7 +627,7 @@ pub struct Comment {
 
 # async fn run(db: &Db, post: Post) -> Result<()> {
 let comment = Comment::new().post_id(post.id).body("hi").create(db).await?; // post touched
-comment.delete(db).await?;                                                  // touched again
+comment.destroy(db).await?;                                                  // touched again
 # Ok(()) }
 ```
 
@@ -693,7 +693,7 @@ example to check that `find` now answers not-found.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
-book.delete(db).await?;
+book.destroy(db).await?;
 
 let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_all(db).await?;
 # let _ = removed;
@@ -1011,7 +1011,7 @@ assert_eq!(subscriber.email, "ann@example.test");
 # Ok(()) }
 ```
 
-`before_create`, `before_update` and `before_delete` are synchronous and may reject:
+`before_create`, `before_update` and `before_destroy` are synchronous and may reject:
 the error comes back from the call unchanged, no statement is sent, and
 `Error::aborted::<Self>(op)` is the typed "halted" error (`save!` raising
 `RecordNotSaved` in Rails; its label is `aborted`). `after_write` is async, runs on the
@@ -1781,7 +1781,7 @@ The chain has a few more spellings of the same points, each a Rails option:
 | `before_validation`, `after_validation`, `validate` (the validation callbacks, §18) | `before_validation`, `after_validation`, `validate`; `_on(op)` for `on: :create` |
 | `before_save`, `around_save`, `after_save` | the same names |
 | `before_create`, `around_create`, `after_create` | the same names; `before_update` … for updates |
-| `before_destroy`, `around_destroy`, `after_destroy` | `before_destroy`, `around_destroy`, `after_destroy` (and `before_delete` in the single-purpose form) |
+| `before_destroy`, `around_destroy`, `after_destroy` | `before_destroy`, `around_destroy`, `after_destroy` (and `before_destroy` in the single-purpose form) |
 | `after_initialize`, `after_find` | `after_initialize`, `after_find`: for a record the ORM builds or reads |
 | `after_touch` | `after_touch`: after `touch` wrote the stamps |
 | *using a combination* (`before_save` and `after_save` that share a local) | `around_save`: its before half returns the closure that is its after half, and the local lives in the closure |
@@ -2212,7 +2212,7 @@ is gone (Rails freezes it), so keep what you need from it before `delete`.
 # async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
 let book = book.change().year_published(book.year_published + 1).update(db).await?;
 let gone = other.id;
-other.delete(db).await?;                         // `other` is moved; `gone` kept its id
+other.destroy(db).await?;                         // `other` is moved; `gone` kept its id
 let again = Book::find_by(Book::id.eq(gone), db).await?;
 # let _ = (book, again);
 # Ok(()) }
@@ -2286,4 +2286,4 @@ timestamp is rounded to the database's precision, so compare a value you read ba
 another read, not with the `at` you built.
 
 **Soft delete** (`#[soft_delete]` on an `Option<Timestamp>` field) is implemented: §115 of the
-querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_delete`).
+querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_destroy`).

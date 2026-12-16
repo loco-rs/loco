@@ -148,7 +148,7 @@ async fn ops(h: &Db) {
     Note::find(Id::<Note>::new(1), h).await.unwrap();
     let n = Note::new().body("tmp").create(h).await.unwrap();
     let n = n.change().body("tmp2").update(h).await.unwrap();
-    n.delete(h).await.unwrap();
+    n.destroy(h).await.unwrap();
 }
 
 async fn with(db: &Db, logs: QueryLogs, ctx: QueryContext) -> Value {

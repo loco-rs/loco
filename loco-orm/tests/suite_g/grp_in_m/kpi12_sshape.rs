@@ -1259,7 +1259,7 @@ async fn s_key_composite2() {
         C2::find((1, 10), &db)
             .await
             .unwrap()
-            .delete(&db)
+            .destroy(&db)
             .await
             .unwrap();
         assert_eq!(C2::query().count(&db).await.unwrap(), 8);
@@ -1359,7 +1359,7 @@ async fn s_key_composite2() {
         C2u::find((owner, 1), &db)
             .await
             .unwrap()
-            .delete(&db)
+            .destroy(&db)
             .await
             .unwrap();
         assert_eq!(C2u::query().count(&db).await.unwrap(), 2);
@@ -1419,7 +1419,7 @@ async fn s_key_composite3() {
 
         let moved = row.change().name("zed").update(&db).await.unwrap();
         assert_eq!(moved.name, "zed");
-        moved.delete(&db).await.unwrap();
+        moved.destroy(&db).await.unwrap();
         assert_eq!(C3::query().count(&db).await.unwrap(), 3);
         C3::upsert_all([
             C3::new().room(1).name("bob").day(day(1, 5)).v("upserted"),
@@ -1729,7 +1729,7 @@ async fn s_rel_fanout() {
             "{d}: a duplicated link row repeats the tag"
         );
         let links = FLink::query().order(FLink::id).all(&db).await.unwrap();
-        links[2].clone().delete(&db).await.unwrap();
+        links[2].clone().destroy(&db).await.unwrap();
         let loaded = FPar::filter(FPar::id.eq(p1.id))
             .includes(FPar::tags)
             .sole(&db)
@@ -1884,7 +1884,7 @@ async fn s_rel_poly_unknown() {
         );
         match (db.dialect(), uuid_note) {
             (Dialect::Postgres, res) => assert!(res.is_err(), "{d}: bigint column holds a uuid?"),
-            (_, res) => res.unwrap().delete(&db).await.unwrap(),
+            (_, res) => res.unwrap().destroy(&db).await.unwrap(),
         }
         let notes = PolyNote::query()
             .order(PolyNote::id)
@@ -2458,7 +2458,7 @@ async fn s_soft_deleted_mix() {
         let evens = SdKid::filter(SdKid::n.ge(0)).all(&db).await.unwrap();
         assert_eq!(evens.len(), 1000, "{d}");
         for k in evens.into_iter().filter(|k| k.n % 2 == 0) {
-            k.delete(&db).await.unwrap();
+            k.destroy(&db).await.unwrap();
         }
 
         // Every read leaves the marked half out; the with_/only_ forms see them.
@@ -2543,7 +2543,7 @@ async fn s_soft_deleted_mix() {
             .await
             .unwrap();
         assert_eq!(live_of_o0, 25, "{d}");
-        o0.delete(&db).await.unwrap();
+        o0.destroy(&db).await.unwrap();
         assert_eq!(
             SdKid::filter(SdKid::owner_id.eq(owners[0].id))
                 .count(&db)
@@ -2641,7 +2641,7 @@ async fn s_soft_deleted_unique_index() {
     for (d, db) in each_db("softuniq", soft_ddl).await {
         // Full unique index: a marked row still holds its value, so the same code cannot be reused.
         let a = SdFull::new().code("a").create(&db).await.unwrap();
-        a.delete(&db).await.unwrap();
+        a.destroy(&db).await.unwrap();
         let again = SdFull::new().code("a").create(&db).await;
         assert!(
             again.as_ref().is_err_and(Error::is_unique_violation),
@@ -2651,7 +2651,7 @@ async fn s_soft_deleted_unique_index() {
         // Partial index (live rows only): the code can be reused, and restoring the old row
         // then collides with the new live one.
         let p = SdPart::new().code("a").create(&db).await.unwrap();
-        p.clone().delete(&db).await.unwrap();
+        p.clone().destroy(&db).await.unwrap();
         let q = SdPart::new().code("a").create(&db).await.unwrap();
         assert_ne!(p.id, q.id, "{d}");
         let marked = SdPart::query().only_deleted().sole(&db).await.unwrap();

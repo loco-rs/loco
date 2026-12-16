@@ -410,7 +410,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!((freed_row.shop_id, freed_row.order_id), (None, None));
 
     // dependent = nullify: destroying the order frees both columns of its items.
-    o1.delete(db).await?;
+    o1.destroy(db).await?;
     let a_after = Item::find(a.id, db).await?;
     assert_eq!((a_after.shop_id, a_after.order_id), (None, None));
     let b_after = Item::find(b.id, db).await?;

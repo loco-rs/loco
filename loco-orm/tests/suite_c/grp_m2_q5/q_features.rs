@@ -1629,7 +1629,7 @@ async fn guide_arrays(db: &Db) -> Result<()> {
         .count(db)
         .await?;
     assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
-    mug.delete(db).await?;
+    mug.destroy(db).await?;
     Ok(())
 }
 

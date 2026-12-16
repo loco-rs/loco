@@ -152,9 +152,13 @@ async fn uuid_change_format_does_not_mark_dirty() {
         let braced: Uuid = format!("{{{id}}}").parse().unwrap();
         let simple: Uuid = id.replace('-', "").parse().unwrap();
         for spelling in [upper, braced, simple] {
-            assert!(!model.clone().change().guid(spelling).is_changed());
+            assert!(!model.clone().change().guid(spelling).has_changes_to_save());
         }
-        assert!(model.clone().change().guid(Uuid::new_v4()).is_changed());
+        assert!(model
+            .clone()
+            .change()
+            .guid(Uuid::new_v4())
+            .has_changes_to_save());
     }
     let db = sqlite().await;
     ddl(&db, &[UT_SQLITE]).await;
@@ -431,9 +435,9 @@ async fn reassigning_infinity() {
             .change()
             .single(f32::INFINITY)
             .double(f64::NEG_INFINITY);
-        assert!(!same.is_changed());
+        assert!(!same.has_changes_to_save());
         // Control: it does see a real change.
-        assert!(rec.change().single(1.0).is_changed());
+        assert!(rec.change().single(1.0).has_changes_to_save());
     }
     let db = sqlite().await;
     ddl(&db, &[NUM_SQLITE]).await;
@@ -459,8 +463,8 @@ async fn reassigning_nan_not_marked_changed() {
         let rec = Number::find(rec.id, db).await.unwrap();
         assert!(rec.single.is_nan() && rec.double.is_nan());
         let same = rec.clone().change().single(f32::NAN).double(f64::NAN);
-        assert!(!same.is_changed());
-        assert!(rec.change().double(1.0).is_changed());
+        assert!(!same.has_changes_to_save());
+        assert!(rec.change().double(1.0).has_changes_to_save());
     }
     // SQLite has no NaN (it stores NaN as NULL, which `NOT NULL` refuses), so the
     // load-then-reassign premise exists on PostgreSQL only.

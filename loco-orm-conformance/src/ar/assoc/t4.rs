@@ -168,7 +168,7 @@ pub static MAKE_COMMENTS: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 /// `before_destroy :make_comments`: `person.update comments: "Reference destroyed"` when
 /// `Reference.make_comments` is set. The hook writes on the executor the delete runs on.
 impl Callbacks for Reference {
-    async fn before_delete_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
         if MAKE_COMMENTS.load(std::sync::atomic::Ordering::SeqCst)
             && let Some(person) = self.person_id
         {

@@ -100,8 +100,8 @@ async fn both_columns_are_encrypted_on_disk() {
     let row = OnDisk::all(&db).await.unwrap().remove(0);
     let (n, o) = (row.name.unwrap(), row.original_name.unwrap());
     assert!(!n.contains("lice") && !o.contains("lice"));
-    assert!(Encrypted::<Folded>::is_encrypted(&n));
-    assert!(Encrypted::<Original>::is_encrypted(&o));
+    assert!(Encrypted::<Folded>::encrypted(&n));
+    assert!(Encrypted::<Original>::encrypted(&o));
     assert_eq!(Encrypted::<Folded>::decrypt_text(&n).unwrap(), "alice");
     assert_eq!(Encrypted::<Original>::decrypt_text(&o).unwrap(), "Alice");
 }

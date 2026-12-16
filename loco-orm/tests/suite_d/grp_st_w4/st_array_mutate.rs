@@ -42,12 +42,12 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let mut tags = x.tags.clone();
     tags.push("three".into());
     let change = x.clone().change().tags(tags);
-    assert!(change.is_changed());
+    assert!(change.has_changes_to_save());
     assert!(change.will_save_change_to(ArrMut::tags));
     let x = change.update(&db).await.unwrap();
     let x = ArrMut::find(x.id, &db).await.unwrap();
     assert_eq!(x.tags, ["one", "two", "three"]);
-    assert!(!x.clone().change().is_changed());
+    assert!(!x.clone().change().has_changes_to_save());
 
     // set one element in place of the copy
     let mut tags = x.tags.clone();
@@ -55,18 +55,18 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let x = x.change().tags(tags).update(&db).await.unwrap();
     let x = ArrMut::find(x.id, &db).await.unwrap();
     assert_eq!(x.tags, ["uno", "two", "three"]);
-    assert!(!x.clone().change().is_changed());
+    assert!(!x.clone().change().has_changes_to_save());
 
     // test_mutate_value_in_array: change one key of the first store on a copy
     let mut stores = x.hstores.clone();
     stores.0[0] = stores.0[0].clone().map(|h| h.with("a", "c"));
     let change = x.change().hstores(stores);
-    assert!(change.is_changed());
+    assert!(change.has_changes_to_save());
     let x = change.update(&db).await.unwrap();
     let x = ArrMut::find(x.id, &db).await.unwrap();
     assert_eq!(x.hstores.0[0].as_ref().unwrap().get("a"), Some("c"));
     assert_eq!(x.hstores.0[1].as_ref().unwrap().get("b"), Some("b"));
-    assert!(!x.change().is_changed());
+    assert!(!x.change().has_changes_to_save());
 
     // Leave the shared database as found (D1401): a leftover hstore[] column
     // blocks `DROP EXTENSION hstore` in the extension tests of later runs.

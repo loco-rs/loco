@@ -1,7 +1,7 @@
 //! P9: a hooked create or update whose hooks need no transaction runs without `BEGIN`/`COMMIT`.
 //!
 //! The skip holds only when the model keeps every transaction-needing `Callbacks` method at its
-//! default (`before_write_in`, `after_write`, `after_write_in`, `before_commit_in`,
+//! default (`before_save_in`, `after_write`, `after_write_in`, `before_commit_in`,
 //! `after_commit_in`), its chain holds `before_*` entries alone, and nothing else on the write
 //! needs one: no db-touching validation, counter cache, touch, dependents, optimistic lock,
 //! runtime callback, outer transaction or pinned connection. Every case below checks the
@@ -115,12 +115,12 @@ pub struct P9OvBwi {
 }
 
 impl Callbacks for P9OvBwi {
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         _draft: &mut Draft<'_, Self>,
         _op: Op,
         _db: &E,
     ) -> Result<()> {
-        ran("before_write_in");
+        ran("before_save_in");
         Ok(())
     }
 }
@@ -191,7 +191,7 @@ impl Callbacks for P9OvAci {
     }
 }
 
-/// `before_delete_in` is no part of a create or update: the save still skips.
+/// `before_destroy_in` is no part of a create or update: the save still skips.
 #[model(table = "p9_ov_bdi", callbacks)]
 pub struct P9OvBdi {
     pub id: Id<P9OvBdi>,
@@ -199,8 +199,8 @@ pub struct P9OvBdi {
 }
 
 impl Callbacks for P9OvBdi {
-    async fn before_delete_in<E: loco_orm::Primary>(&self, _db: &E) -> Result<()> {
-        ran("before_delete_in");
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, _db: &E) -> Result<()> {
+        ran("before_destroy_in");
         Ok(())
     }
 }
@@ -520,11 +520,11 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     }
     take();
 
-    // `before_delete_in` does not touch a create or update.
+    // `before_destroy_in` does not touch a create or update.
     P9OvBdi::new().title("a").create(db).await?;
     seen.take();
     P9OvBdi::new().title("b").create(db).await?;
-    assert_eq!(seen.begins(), 0, "before_delete_in is no write hook");
+    assert_eq!(seen.begins(), 0, "before_destroy_in is no write hook");
 
     // The write-side disqualifiers.
     keeps!(db, seen, P9AfterSave);

@@ -111,7 +111,7 @@ async fn locking__test_destroy_with_lock_version_without_default_should_work_on_
     let id = t1.id;
     // L399 records the destroyed record, whose id depends on the rows earlier tests left in
     // Rails' table; the destroy itself is the check (L400 reads it back).
-    t1.delete(&tx).await.unwrap();
+    t1.destroy(&tx).await.unwrap();
     check("L400", &LockedWithoutDefault::find(id, &tx).await.is_err());
 }
 
@@ -127,7 +127,7 @@ async fn locking__test_destroy_existing_object_with_locking_column_value_null_in
     check("L651", &t1.lock_version.unwrap_or_default());
     check("L652", &t1.lock_version);
     let id = t1.id;
-    t1.delete(&tx).await.unwrap();
+    t1.destroy(&tx).await.unwrap();
     check("L656", &LockedWithoutDefault::find(id, &tx).await.is_err());
 }
 

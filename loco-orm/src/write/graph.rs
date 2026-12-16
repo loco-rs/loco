@@ -141,8 +141,15 @@ pub struct Attached<'a, T> {
 impl<'a, T> Attached<'a, T> {
     /// Whether the record has no row yet (it is a create shape).
     #[must_use]
-    pub const fn is_new(&self) -> bool {
+    pub const fn new_record(&self) -> bool {
         self.shape.is_some() && self.key.is_none() && self.stored.is_none()
+    }
+
+    /// Whether the entry names a stored row (Rails `persisted?`): the opposite of
+    /// [`new_record`](Self::new_record).
+    #[must_use]
+    pub const fn persisted(&self) -> bool {
+        !self.new_record()
     }
 
     /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
@@ -1278,7 +1285,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     .is_some_and(|k| !rows.iter().any(|(row, _)| row.key().to_bind() == *k))
             })
             .count();
-        let built = attached.into_iter().filter(Attached::is_new).collect();
+        let built = attached.into_iter().filter(Attached::new_record).collect();
         Ok(LoadedTarget {
             stored: rows,
             built,
@@ -1508,7 +1515,8 @@ where
 {
     fn __validate(&self, errors: &mut ValidationErrors) {
         // A stored record's `size(..)` rules count the table too: `__resolve` files them.
-        let unchanged = matches!(&self.root, Root::Existing(changes) if !changes.is_changed());
+        let unchanged =
+            matches!(&self.root, Root::Existing(changes) if !changes.has_changes_to_save());
         if let Err(own) = self.check_as(!self.sizes_deferred(), !unchanged) {
             errors.nest_flat(&own);
         }
@@ -1593,7 +1601,7 @@ where
         // A stored record attached to another graph with nothing changed is not validated again
         // (Rails `association_valid?` skips a record that is not `changed_for_autosave?`).
         if let Root::Existing(changes) = &mut this.root
-            && !changes.is_changed()
+            && !changes.has_changes_to_save()
             && let Some(record) = changes.__record()
             && inject.iter().all(|(name, bind)| {
                 let stored = record.__binds();

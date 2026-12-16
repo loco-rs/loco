@@ -358,7 +358,7 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
         .unwrap();
     // The topic as Rails holds it after the counter cache moved `replies_count`.
     let stored = HmTopic::find(topic.id, &tx).await.unwrap();
-    let destroyed = stored.clone().delete(&tx).await.map(|()| stored);
+    let destroyed = stored.clone().destroy(&tx).await.map(|()| stored);
     check("L1934", &destroyed);
 }
 
@@ -380,7 +380,7 @@ async fn associations__has_many_associations__test_dependence_with_transaction_s
     RAISING_CLIENT.store(*clients.last().unwrap().id.get(), Ordering::SeqCst);
     // `firm.destroy rescue "do nothing"`: the destroy of the last client raises, and the
     // deletes of the first two go back with the owner's.
-    let destroyed = firm.clone().delete(&tx).await;
+    let destroyed = firm.clone().destroy(&tx).await;
     RAISING_CLIENT.store(0, Ordering::SeqCst);
     let failure = destroyed.unwrap_err();
     if !matches!(
@@ -947,7 +947,7 @@ async fn associations__has_many_associations__test_restrict_with_error() {
         "L1998/0:assert",
         &firm.related(Firm::companies).exists(&tx).await.unwrap(),
     );
-    let destroyed = firm.clone().delete(&tx).await;
+    let destroyed = firm.clone().destroy(&tx).await;
     let errors = destroyed
         .as_ref()
         .err()
@@ -992,7 +992,7 @@ async fn associations__has_many_associations__test_restrict_with_error_with_loca
         "L2015/0:assert",
         &firm.related(Firm::companies).exists(&tx).await.unwrap(),
     );
-    let destroyed = firm.clone().delete(&tx).await;
+    let destroyed = firm.clone().destroy(&tx).await;
     let errors = messages.translate::<Firm>(
         destroyed
             .as_ref()
@@ -1479,7 +1479,7 @@ async fn associations__has_many_associations__test_destroy_does_not_raise_when_a
     let tx = cx.tx().await;
     let before = Author::query().count(&tx).await.unwrap();
     let author = Author::query().first(&tx).await.unwrap().unwrap();
-    author.delete(&tx).await.unwrap_err();
+    author.destroy(&tx).await.unwrap_err();
     check(
         "L3138",
         &(Author::query().count(&tx).await.unwrap() - before),

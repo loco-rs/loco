@@ -1,4 +1,4 @@
-// A write inside `before_delete_in` does not compile: the hook's executor only reads
+// A write inside `before_destroy_in` does not compile: the hook's executor only reads
 // (`E: Executor`, not `Suits<Write>`).
 use loco_orm::prelude::*;
 
@@ -9,7 +9,7 @@ pub struct Captain {
 }
 
 impl Callbacks for Captain {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         Captain::new().name("again").create(db).await?;
         Ok(())
     }
