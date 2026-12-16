@@ -500,7 +500,7 @@ async fn autosave_association__test_should_not_raise_error() {
 // the resulting children of the stored ship, the table's rows and the nested ones together.
 
 /// `Part`: a row of `ship_parts`.
-#[model(table = "ship_parts", params)]
+#[model(table_name = "ship_parts", params)]
 pub struct NdPart {
     pub id: Id<NdPart>,
     pub name: Option<String>,
@@ -511,7 +511,7 @@ pub struct NdPart {
 loco_orm_conformance::ser_model!(NdPart);
 
 /// `Ship` of the test: `has_many :parts` with nested attributes and the two-parts rule.
-#[model(table = "ships", params)]
+#[model(table_name = "ships", params)]
 #[has_many(parts: NdPart, foreign_key = ship_id, nested(allow_destroy), size(min = 2))]
 pub struct NdShip {
     pub id: Id<NdShip>,
@@ -520,7 +520,7 @@ pub struct NdShip {
 }
 
 /// `Pirate` of the test: `has_many :ships` with nested attributes.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_many(ships: NdShip, foreign_key = pirate_id, nested(allow_destroy), autosave)]
 pub struct NdPirate {
     pub id: Id<NdPirate>,

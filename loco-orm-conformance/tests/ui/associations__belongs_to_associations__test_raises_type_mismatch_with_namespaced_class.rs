@@ -6,12 +6,12 @@ use loco_orm::prelude::*;
 mod admin {
     use loco_orm::prelude::*;
 
-    #[model(table = "admin_regions")]
+    #[model(table_name = "admin_regions")]
     pub struct Region {
         pub id: Id<Region>,
     }
 
-    #[model(table = "admin_users")]
+    #[model(table_name = "admin_users")]
     #[belongs_to(region: Region)]
     pub struct RegionalUser {
         pub id: Id<RegionalUser>,
@@ -19,7 +19,7 @@ mod admin {
     }
 }
 
-#[model(table = "regions")]
+#[model(table_name = "regions")]
 pub struct Region {
     pub id: Id<Region>,
 }

@@ -70,7 +70,7 @@ async fn base__test_quoting_arrays() {
 }
 
 /// `Book` (`book.rb`): `belongs_to :author`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: RqAuthor, foreign_key = author_id)]
 pub struct XpBook {
     pub id: Id<XpBook>,

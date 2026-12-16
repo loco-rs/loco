@@ -15,7 +15,7 @@ use loco_orm::Dialect;
 
 /// `has_many :taggings, as: :taggable, counter_cache: :tags_count`; `has_many :tags, through:
 /// :taggings`; the same with `dependent: :destroy` and its own count.
-#[model(table = "ht_posts")]
+#[model(table_name = "ht_posts")]
 #[has_many(taggings: Tagging, as = taggable, counter_cache = tags_count)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 #[has_many(tags_with_destroy: Tag, through = taggings, source = tag, dependent = delete,
@@ -41,7 +41,7 @@ pub struct Post {
 }
 
 /// `has_many :tagged_posts, through: :taggings, source: :taggable, source_type: "Post"`.
-#[model(table = "ht_tags")]
+#[model(table_name = "ht_tags")]
 #[has_many(taggings: Tagging, foreign_key = tag_id)]
 #[has_many(tagged_posts: Post, through = taggings, source = taggable, source_type = Post)]
 pub struct Tag {
@@ -50,17 +50,17 @@ pub struct Tag {
 }
 
 /// `belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`.
-#[model(table = "ht_taggings")]
+#[model(table_name = "ht_taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Option<Id<Tag>>,
-    #[morph_to(Post, counter_cache = tags_count)]
+    #[polymorphic(Post, counter_cache = tags_count)]
     pub taggable: TaggingTaggable,
 }
 
 /// `default_scope { where(skimmer: true) }`.
-#[model(table = "ht_readers", default_scope = skimmers)]
+#[model(table_name = "ht_readers", default_scope = skimmers)]
 pub struct Reader {
     pub id: Id<Reader>,
     pub post_id: Id<Post>,
@@ -71,7 +71,7 @@ fn skimmers(q: Query<Reader>) -> Query<Reader> {
     q.filter(Reader::skimmer.eq(true))
 }
 
-#[model(table = "ht_nums")]
+#[model(table_name = "ht_nums")]
 pub struct Num {
     pub id: Id<Num>,
     pub n: i32,

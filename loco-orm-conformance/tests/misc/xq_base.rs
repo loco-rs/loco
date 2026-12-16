@@ -8,7 +8,7 @@ use loco_orm_conformance::schema::c::Company;
 use loco_orm_conformance::sql::capture;
 
 /// `Developer` with `first_name` ignored, as in `base_attribute_methods.rs`.
-#[model(table = "developers", ignored_columns = ["first_name", "last_name"])]
+#[model(table_name = "developers", ignored_columns = ["first_name", "last_name"])]
 pub struct XqIgnoringDeveloper {
     pub id: Id<XqIgnoringDeveloper>,
     pub name: Option<String>,
@@ -57,7 +57,7 @@ async fn base__test_all() {
     loco_orm_conformance::oracle::check_relation_sql("L1406", &sql);
 }
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct XqAllDeveloper {
     pub id: Id<XqAllDeveloper>,
     pub name: Option<String>,
@@ -88,7 +88,7 @@ async fn base__test_default_values_are_deeply_dupped() {
 }
 
 /// `LoosePerson`: an abstract class over `people`; the table has no `type` column to filter by.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct XqLoosePerson {
     pub id: Id<XqLoosePerson>,
     pub first_name: String,

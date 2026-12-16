@@ -3214,7 +3214,7 @@ pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)
 }
 
 /// [`split_key`] without the columns an ordinary model field already writes (`shared[at]`): a
-/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
+/// `#[polymorphic(.., id = (blog_id, parent_id))]` whose `blog_id` is a field of the model (D447).
 #[doc(hidden)]
 #[must_use]
 pub fn split_key_owned(
@@ -3300,7 +3300,7 @@ pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
     morph_any_opt::<P>(refs.into_iter().map(Some).collect())
 }
 
-/// [`morph_any`] over references that may be `nil` (an optional `#[morph_to]`, D207): a `nil`
+/// [`morph_any`] over references that may be `nil` (an optional `#[polymorphic]`, D207): a `nil`
 /// is `id_column IS NULL` (Rails `where(field: [nil, a])`), in the order first seen.
 #[doc(hidden)]
 #[must_use]

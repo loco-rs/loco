@@ -19,7 +19,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Key;
 
-#[model(table = "ea_hstores")]
+#[model(table_name = "ea_hstores")]
 pub struct Row {
     pub id: Id<Row>,
     pub tags: Option<Hstore>,
@@ -555,7 +555,7 @@ fn coded(pairs: &[(&str, &str)]) -> CodedHstore<TagCoder> {
     CodedHstore(TagCollection::new(pairs))
 }
 
-#[model(table = "ea_hstores")]
+#[model(table_name = "ea_hstores")]
 pub struct HstoreWithSerialize {
     pub id: Id<HstoreWithSerialize>,
     pub tags: Option<CodedHstore<TagCoder>>,

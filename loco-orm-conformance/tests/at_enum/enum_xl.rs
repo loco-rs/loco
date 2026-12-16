@@ -37,7 +37,7 @@ pub enum SuffixedRead {
     Value1 = 0,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct AffixBook {
     pub id: Id<AffixBook, i32>,
     #[column(default)]
@@ -46,7 +46,7 @@ pub struct AffixBook {
     pub last_read: Option<PrefixedRead>,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct SuffixBook {
     pub id: Id<SuffixBook, i32>,
     #[column(default)]
@@ -200,7 +200,7 @@ pub enum Breed {
 }
 
 /// Rails' `cats` table is not in the recorded schema; a `books` integer column carries the same enum.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Cat {
     pub id: Id<Cat, i32>,
     #[column(default)]
@@ -251,28 +251,28 @@ mod warn {
         Sent = 1,
     }
 
-    #[model(table = "books")]
+    #[model(table_name = "books")]
     pub struct Book {
         pub id: Id<Book, i32>,
         #[column(default)]
         pub status: Option<Clash>,
     }
 
-    #[model(table = "books")]
+    #[model(table_name = "books")]
     pub struct Book2 {
         pub id: Id<Book2, i32>,
         #[column(default)]
         pub status: Option<ClashReversed>,
     }
 
-    #[model(table = "books")]
+    #[model(table_name = "books")]
     pub struct Book3 {
         pub id: Id<Book3, i32>,
         #[column(default)]
         pub status: Option<NoClash>,
     }
 
-    #[model(table = "books")]
+    #[model(table_name = "books")]
     pub struct Book4 {
         pub id: Id<Book4, i32>,
         #[column(default)]

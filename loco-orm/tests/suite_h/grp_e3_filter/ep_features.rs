@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ep_shops")]
+#[model(table_name = "ep_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(north_items: Item, foreign_key = shop_id, scope = |q| q.filter(Item::name.like("North%")))]
 #[has_many(tags: Tag, through = items, source = tags)]
@@ -28,7 +28,7 @@ pub struct Meta {
     pub note: String,
 }
 
-#[model(table = "ep_items")]
+#[model(table_name = "ep_items")]
 #[belongs_to(shop: Shop)]
 #[belongs_to(home: Shop, foreign_key = home_id,
     scope_with = |q, item| q.filter(Shop::name.like(format!("{}%", item.name.split(' ').next().unwrap_or_default()))))]
@@ -40,7 +40,7 @@ pub struct Item {
     pub name: String,
 }
 
-#[model(table = "ep_tags")]
+#[model(table_name = "ep_tags")]
 #[belongs_to(item: Item)]
 pub struct Tag {
     pub id: Id<Tag>,

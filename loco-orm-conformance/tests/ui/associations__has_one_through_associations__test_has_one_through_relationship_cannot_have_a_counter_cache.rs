@@ -2,21 +2,21 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_one(other_thing: OtherThing)]
 #[has_one(thing: Thing, through = other_thing, counter_cache = things_count)]
 pub struct Owner {
     pub id: Id<Owner>,
 }
 
-#[model(table = "other_things")]
+#[model(table_name = "other_things")]
 #[belongs_to(owner: Owner)]
 pub struct OtherThing {
     pub id: Id<OtherThing>,
     pub owner_id: Id<Owner>,
 }
 
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Thing {
     pub id: Id<Thing>,
 }

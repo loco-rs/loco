@@ -79,7 +79,7 @@ async fn text_and_binary_limits() {
     }
 }
 
-#[model(table = "ab_numbers")]
+#[model(table_name = "ab_numbers")]
 pub struct AbNumber {
     pub id: Id<AbNumber>,
     pub single: f32,

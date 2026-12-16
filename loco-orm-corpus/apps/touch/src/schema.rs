@@ -107,7 +107,7 @@ pub struct Stamp {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "editors", cache_versioning, cache_timestamp_format = number)]
+#[model(table_name = "editors", cache_versioning, cache_timestamp_format = number)]
 pub struct VEditor {
     pub id: Id<VEditor>,
     pub name: String,

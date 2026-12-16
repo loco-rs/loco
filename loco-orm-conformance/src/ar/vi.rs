@@ -29,7 +29,7 @@ fn greater_than_one(v: &Decimal) -> std::result::Result<(), String> {
 }
 
 /// `attribute :virtual_decimal_number, :decimal`, `equal_to: 1_000_000_000.123454`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct ViVirtual {
     pub id: Id<ViVirtual>,
     #[transient(decimal)]
@@ -38,7 +38,7 @@ pub struct ViVirtual {
 }
 
 /// `attribute :virtual_decimal_number, :decimal`, `equal_to: BigDecimal("65.6")`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct ViNoPrecision {
     pub id: Id<ViNoPrecision>,
     #[transient(decimal)]
@@ -47,7 +47,7 @@ pub struct ViNoPrecision {
 }
 
 /// `attribute :virtual_decimal_number, :decimal, precision: 5`, `equal_to: 123.45`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct ViPrecision5 {
     pub id: Id<ViPrecision5>,
     #[transient(decimal(precision = 5))]
@@ -56,7 +56,7 @@ pub struct ViPrecision5 {
 }
 
 /// `attribute :virtual_decimal_number, :decimal, scale: 2`, `greater_than: 1`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct ViScale2 {
     pub id: Id<ViScale2>,
     #[transient(decimal(scale = 2))]
@@ -65,7 +65,7 @@ pub struct ViScale2 {
 }
 
 /// `attribute :virtual_decimal_number, :decimal, precision: 4, scale: 2`, `less_than_or_equal_to: 99.99`.
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct ViPrecision4Scale2 {
     pub id: Id<ViPrecision4Scale2>,
     #[transient(decimal(precision = 4, scale = 2))]
@@ -74,11 +74,11 @@ pub struct ViPrecision4Scale2 {
 }
 
 /// `Class.new(Toy) { def self.name = "MercedesCar" }` with `primary_key = :name`.
-#[model(table = "toys")]
+#[model(table_name = "toys")]
 pub struct MercedesCar {
     #[column(default)]
     pub toy_id: i64,
-    #[key]
+    #[primary_key]
     pub name: String,
     pub pet_id: Option<i32>,
     #[column(name = "integer")]
@@ -91,7 +91,7 @@ pub struct MercedesCar {
 
 /// `Reply` over `topics` with `belongs_to :topic` (the target `validates_associated :topic, on:
 /// :custom` checks); the `custom` context is the one the owner is validated in.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic: crate::ar::va::VaTopicCustom, foreign_key = parent_id)]
 pub struct ViReply {
     pub id: Id<ViReply>,
@@ -102,7 +102,7 @@ pub struct ViReply {
 }
 
 /// `Reply` over `topics` with `belongs_to :topic` (`validates_associated :topic, on: :create`).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic: crate::ar::va::VaTopicCreate, foreign_key = parent_id)]
 pub struct ViCreateReply {
     pub id: Id<ViCreateReply>,
@@ -123,7 +123,7 @@ impl loco_orm::validate::Valid for AlwaysValidReply {
 }
 
 /// `FamousShip`: `validates_presence_of :name, on: :conference`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct ViFamousShip {
     pub id: Id<ViFamousShip>,
     #[validate(presence, on = conference)]
@@ -132,7 +132,7 @@ pub struct ViFamousShip {
 }
 
 /// `FamousPirate`: `has_many :famous_ships`, `validates_presence_of :catchphrase, on: :conference`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_many(famous_ships: ViFamousShip, foreign_key = pirate_id)]
 pub struct ViFamousPirate {
     pub id: Id<ViFamousPirate>,
@@ -149,7 +149,7 @@ fn good_credit(v: &Validator<ViAccount>) {
 }
 
 /// `Account`: `validate :ensure_good_credit, on: :bank_loan`.
-#[model(table = "accounts", validate(with = good_credit, on = bank_loan))]
+#[model(table_name = "accounts", validate(with = good_credit, on = bank_loan))]
 pub struct ViAccount {
     pub id: Id<ViAccount>,
     pub firm_id: Option<i64>,
@@ -157,7 +157,7 @@ pub struct ViAccount {
 }
 
 /// `Firm`: `has_one :account, validate: true`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: ViAccount, foreign_key = firm_id, validate)]
 pub struct ViFirm {
     pub id: Id<ViFirm>,
@@ -172,7 +172,7 @@ fn should_be_favorite(v: &Validator<ViReference>) {
 }
 
 /// `Reference`: `validate :should_be_favorite` (an error on `:base`).
-#[model(table = "references", validate = should_be_favorite)]
+#[model(table_name = "references", validate = should_be_favorite)]
 pub struct ViReference {
     pub id: Id<ViReference>,
     pub person_id: Option<i32>,
@@ -181,7 +181,7 @@ pub struct ViReference {
 }
 
 /// `Person`: `has_many :references, autosave: true, index_errors: true`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(references: ViReference, foreign_key = person_id, autosave)]
 pub struct ViPerson {
     pub id: Id<ViPerson>,
@@ -200,7 +200,7 @@ fn should_be_favorite_job(v: &Validator<ViJobReference>) {
 
 /// An anonymous `Reference` of the autosave i18n tests: `validate :should_be_favorite`,
 /// `validates_presence_of :job_id`.
-#[model(table = "references", validate = should_be_favorite_job)]
+#[model(table_name = "references", validate = should_be_favorite_job)]
 pub struct ViJobReference {
     pub id: Id<ViJobReference>,
     pub person_id: Option<i32>,
@@ -210,7 +210,7 @@ pub struct ViJobReference {
 
 /// An anonymous `Person` of the autosave i18n tests: `has_many :references, autosave: true,
 /// index_errors: true` and `has_one :reference, autosave: true`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(references: ViJobReference, foreign_key = person_id, autosave)]
 #[has_one(reference: ViJobReference, foreign_key = person_id, autosave)]
 pub struct ViJobPerson {
@@ -230,7 +230,7 @@ pub fn odd_pitch(peg: &ViPegParams) -> bool {
 
 /// `Guitar`: `has_many :tuning_pegs, index_errors: :nested_attributes_order`,
 /// `accepts_nested_attributes_for :tuning_pegs, reject_if: ..`.
-#[model(table = "guitars")]
+#[model(table_name = "guitars")]
 #[has_many(tuning_pegs: ViPeg, foreign_key = guitar_id, autosave, nested(reject_if = odd_pitch, index_errors))]
 pub struct ViGuitar {
     pub id: Id<ViGuitar>,
@@ -239,7 +239,7 @@ pub struct ViGuitar {
 crate::ser_model!(ViGuitar);
 
 /// `TuningPeg`: `validates_numericality_of :pitch`.
-#[model(table = "tuning_pegs", params)]
+#[model(table_name = "tuning_pegs", params)]
 pub struct ViPeg {
     pub id: Id<ViPeg>,
     pub guitar_id: Option<Id<ViGuitar>>,
@@ -249,10 +249,10 @@ pub struct ViPeg {
 
 /// `Owner` of `AssociationsNestedErrorWithSingularAssociationTest`: `has_one :pet`,
 /// `accepts_nested_attributes_for :pet`, `validates_associated :pet`.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_one(pet: ViNestedPet, foreign_key = owner_id, autosave)]
 pub struct ViNestedOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<ViNestedOwner>,
     pub name: Option<String>,
     #[timestamp(none)]
@@ -262,9 +262,9 @@ pub struct ViNestedOwner {
 }
 
 /// `Pet` of that test: `validates :name, presence: true`.
-#[model(table = "pets", params)]
+#[model(table_name = "pets", params)]
 pub struct ViNestedPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<ViNestedPet>,
     #[validate(presence)]
     pub name: Option<String>,
@@ -299,7 +299,7 @@ pub fn nil_peg() -> ViPegParams {
 
 /// `Pirate`: `has_and_belongs_to_many :autosaved_parrots, autosave: true`,
 /// `validates_presence_of :catchphrase`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_and_belongs_to_many(autosaved_parrots: ViParrot,
     join_table = "parrots_pirates",
     foreign_key = "pirate_id",
@@ -314,7 +314,7 @@ pub struct ViPirate {
 crate::ser_model!(ViPirate);
 
 /// `Parrot`: `validates_presence_of :name`.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_and_belongs_to_many(pirates: ViPirate,
     join_table = "parrots_pirates",
     foreign_key = "parrot_id",
@@ -332,7 +332,7 @@ crate::ser_model!(ViParrot);
 macro_rules! foo_datetimes {
     ($(#[$doc:meta])* $name:ident, $created:expr, $updated:expr) => {
         $(#[$doc])*
-        #[model(table = "foos")]
+        #[model(table_name = "foos")]
         pub struct $name {
             pub id: Id<$name>,
             #[timestamp(none)]
@@ -356,7 +356,7 @@ foo_datetimes!(
 
 /// `add_column :foos, :created_at, :datetime, precision: nil` and `:updated_at, :datetime`: the
 /// first keeps whatever it is given, the second the default six digits.
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct ViFooNoPrecision {
     pub id: Id<ViFooNoPrecision>,
     #[timestamp(none)]
@@ -368,7 +368,7 @@ pub struct ViFooNoPrecision {
 
 macro_rules! foo_times {
     ($name:ident, $start:expr, $finish:expr) => {
-        #[model(table = "foos")]
+        #[model(table_name = "foos")]
         pub struct $name {
             pub id: Id<$name>,
             #[column(precision = $start)]
@@ -383,7 +383,7 @@ foo_times!(ViTimeP0P6, 0, 6);
 foo_times!(ViTimeP0P4, 0, 4);
 
 /// `add_column :foos, :start, :time` (no precision) and `:finish, :time, precision: 6`.
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct ViTimeNoPrecision {
     pub id: Id<ViTimeNoPrecision>,
     pub start: Option<chrono::NaiveTime>,
@@ -392,7 +392,7 @@ pub struct ViTimeNoPrecision {
 }
 
 /// `with_postgresql_datetime_type(:timestamptz)`: the columns are `timestamptz`, read as UTC instants.
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct ViFooTz {
     pub id: Id<ViFooTz>,
     #[timestamp(none)]
@@ -438,7 +438,7 @@ pub fn now_time() -> Attr<DateTimeAttr<3, 2, 1>> {
 
 /// `OverloadedType`: `attribute :overloaded_float, :integer`, `:overloaded_string_with_limit, :string,
 /// limit: 50`, `:non_existent_decimal, :decimal`, `:string_with_default, :string, default: ..`.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViOverloaded {
     pub id: Id<ViOverloaded>,
     #[column(initial = five_hundred)]
@@ -457,7 +457,7 @@ pub struct ViOverloaded {
 
 /// `UnoverloadedType`: the same table with its columns as they are; the float casts text as a
 /// float column does.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViUnoverloaded {
     pub id: Id<ViUnoverloaded>,
     pub overloaded_float: Option<Attr<FloatAttr>>,
@@ -468,7 +468,7 @@ pub struct ViUnoverloaded {
 
 /// `Class.new(UnoverloadedType) { attribute :overloaded_string_with_limit, default: "the overloaded default" }`:
 /// a new default, the column's own type.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViWithDefault {
     pub id: Id<ViWithDefault>,
     #[column(initial = overloaded_default)]
@@ -477,7 +477,7 @@ pub struct ViWithDefault {
 
 /// `Class.new(OverloadedType) { attribute :overloaded_float, default: "123" }`: the integer type
 /// stays, the default is cast through it.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViChildDefault {
     pub id: Id<ViChildDefault>,
     #[column(initial = one_two_three)]
@@ -491,7 +491,7 @@ pub struct ViChildDefault {
 /// "nonexistent" }`: a virtual attribute with a default beside the real columns, which must not
 /// reach the INSERT. The virtual attribute is a decimal here (`#[transient]` has no string form);
 /// the Rails test's point, a defaulted attribute with no column, is the same.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViExtraTransient {
     pub id: Id<ViExtraTransient>,
     #[column(initial = overloaded_default)]
@@ -502,7 +502,7 @@ pub struct ViExtraTransient {
 }
 
 /// `attribute :starts_at, :datetime, precision: 3, limit: 2, scale: 1, default: -> { Time.now.utc }`.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViStartsAt {
     pub id: Id<ViStartsAt>,
     #[column(initial = now_time)]
@@ -532,7 +532,7 @@ pub fn wibble_default() -> Attr<FromUserAttr> {
 }
 
 /// `attribute :wibble, custom_type.new, default: "default"`.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViWibble {
     pub id: Id<ViWibble>,
     #[column(initial = wibble_default)]
@@ -550,7 +550,7 @@ macro_rules! counter_model {
         }
 
         /// `attribute :counter, :integer, default: -> { @@counter += 1 }`.
-        #[model(table = "overloaded_types")]
+        #[model(table_name = "overloaded_types")]
         pub struct $model {
             pub id: Id<$model>,
             #[column(initial = $function)]

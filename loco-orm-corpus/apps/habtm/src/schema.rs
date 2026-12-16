@@ -118,12 +118,12 @@ pub struct Tag {
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Course, Student)]
+    #[polymorphic(Course, Student)]
     pub taggable: Taggable,
 }
 
 /// The habtm join table read as plain rows (the table has no key; the pair serves as one for reading).
-#[model(table = "courses_students", key = (course_id, student_id))]
+#[model(table_name = "courses_students", primary_key = (course_id, student_id))]
 pub struct Link {
     pub course_id: i64,
     pub student_id: i64,

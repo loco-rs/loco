@@ -19,7 +19,7 @@ pub enum Tag {
     Plain,
 }
 
-#[model(table = "xi_enum_tags")]
+#[model(table_name = "xi_enum_tags")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

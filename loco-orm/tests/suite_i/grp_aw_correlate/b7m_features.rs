@@ -21,7 +21,7 @@ use loco_orm::raw;
 
 // -- models -------------------------------------------------------------------------
 
-#[model(table = "b7m_notes", callbacks)]
+#[model(table_name = "b7m_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
@@ -37,7 +37,7 @@ impl Callbacks for Note {
 }
 
 /// A document with a public id the application never types.
-#[model(table = "b7m_docs")]
+#[model(table_name = "b7m_docs")]
 pub struct Doc {
     pub id: Id<Doc>,
     #[column(generate = Uuid::new_v4)]
@@ -46,7 +46,7 @@ pub struct Doc {
 }
 
 /// `slug` is filled by a callback.
-#[model(table = "b7m_slugs", callbacks)]
+#[model(table_name = "b7m_slugs", callbacks)]
 pub struct Slugged {
     pub id: Id<Slugged>,
     pub title: String,
@@ -64,7 +64,7 @@ impl Callbacks for Slugged {
 }
 
 /// The same table, and nothing fills `slug`.
-#[model(table = "b7m_slugs")]
+#[model(table_name = "b7m_slugs")]
 pub struct Unslugged {
     pub id: Id<Unslugged>,
     pub title: String,
@@ -72,14 +72,14 @@ pub struct Unslugged {
     pub slug: String,
 }
 
-#[model(table = "b7m_shelves")]
+#[model(table_name = "b7m_shelves")]
 #[has_many(books: Book)]
 pub struct Shelf {
     pub id: Id<Shelf>,
     pub name: String,
 }
 
-#[model(table = "b7m_books")]
+#[model(table_name = "b7m_books")]
 #[belongs_to(shelf: Shelf)]
 pub struct Book {
     pub id: Id<Book>,
@@ -89,7 +89,7 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "b7m_profiles")]
+#[model(table_name = "b7m_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub name: String,
@@ -101,18 +101,18 @@ fn looks_like_code(value: &str) -> bool {
     value.starts_with("c-")
 }
 
-#[model(table = "b7m_tickets")]
+#[model(table_name = "b7m_tickets")]
 pub struct Ticket {
     pub id: Id<Ticket>,
     #[validate(email(message = "needs to be a real address"))]
     pub contact: String,
-    #[validate(length(min = 3, message = "is too short to be a title"))]
+    #[validate(length(minimum = 3, message = "is too short to be a title"))]
     pub title: String,
     #[validate(format(with = looks_like_code, message = "starts with c-"))]
     pub code: String,
 }
 
-#[model(table = "b7m_contacts")]
+#[model(table_name = "b7m_contacts")]
 pub struct Contact {
     pub id: Id<Contact>,
     #[validate(email)]
@@ -123,10 +123,10 @@ pub struct Contact {
     pub ref_id: String,
 }
 
-#[model(table = "b7m_rules")]
+#[model(table_name = "b7m_rules")]
 pub struct Rules {
     pub id: Id<Rules>,
-    #[validate(length(min = 3, message = "way too short"))]
+    #[validate(length(minimum = 3, message = "way too short"))]
     pub title: String,
     #[validate(format = looks_like_code)]
     pub code: String,
@@ -139,7 +139,7 @@ pub struct Rules {
 }
 
 #[derive(serde::Serialize)]
-#[model(table = "b7m_authors")]
+#[model(table_name = "b7m_authors")]
 #[has_many(articles: Article)]
 pub struct Author {
     pub id: Id<Author>,
@@ -147,7 +147,7 @@ pub struct Author {
 }
 
 #[derive(serde::Serialize)]
-#[model(table = "b7m_articles")]
+#[model(table_name = "b7m_articles")]
 #[belongs_to(author: Author)]
 pub struct Article {
     pub id: Id<Article>,

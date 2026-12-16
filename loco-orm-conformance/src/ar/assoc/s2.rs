@@ -133,9 +133,9 @@ pub async fn content_columns(db: &impl Executor, table: &str) -> Vec<String> {
 }
 
 /// `Toy` with Rails' managed timestamps (`timestamp_attributes_for_*_in_model`).
-#[loco_orm::model(table = "toys")]
+#[loco_orm::model(table_name = "toys")]
 pub struct StampedToy {
-    #[key]
+    #[primary_key]
     pub toy_id: i64,
     pub name: Option<String>,
     pub pet_id: Option<i32>,

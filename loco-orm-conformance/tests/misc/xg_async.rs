@@ -10,7 +10,7 @@ use loco_orm_conformance::prelude::*;
 use std::sync::{Arc, Mutex};
 
 /// `SELECT * FROM does_not_exists`.
-#[loco_orm::model(table = "does_not_exists")]
+#[loco_orm::model(table_name = "does_not_exists")]
 pub struct MissingTable {
     pub id: loco_orm::Id<MissingTable>,
 }

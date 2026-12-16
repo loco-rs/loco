@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `accounts` (postgres+sqlite).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<i64>,
@@ -21,7 +21,7 @@ pub struct Account {
 crate::ser_model!(Account);
 
 /// Table `admin_accounts` (postgres+sqlite).
-#[model(table = "admin_accounts")]
+#[model(table_name = "admin_accounts")]
 pub struct AdminAccount {
     pub id: Id<AdminAccount>,
     pub name: Option<String>,
@@ -29,7 +29,7 @@ pub struct AdminAccount {
 crate::ser_model!(AdminAccount);
 
 /// Table `admin_user_jsons` (postgres+sqlite).
-#[model(table = "admin_user_jsons")]
+#[model(table_name = "admin_user_jsons")]
 pub struct AdminUserJson {
     pub id: Id<AdminUserJson>,
     pub name: Option<String>,
@@ -53,7 +53,7 @@ pub struct AdminUserJson {
 crate::ser_model!(AdminUserJson);
 
 /// Table `admin_users` (postgres+sqlite).
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct AdminUser {
     pub id: Id<AdminUser>,
     pub name: Option<String>,
@@ -78,7 +78,7 @@ pub struct AdminUser {
 crate::ser_model!(AdminUser);
 
 /// Table `aircraft` (postgres+sqlite).
-#[model(table = "aircraft")]
+#[model(table_name = "aircraft")]
 pub struct Aircraft {
     pub id: Id<Aircraft>,
     pub name: Option<String>,
@@ -91,9 +91,9 @@ pub struct Aircraft {
 crate::ser_model!(Aircraft);
 
 /// Table `ar_internal_metadata` (postgres+sqlite).
-#[model(table = "ar_internal_metadata")]
+#[model(table_name = "ar_internal_metadata")]
 pub struct ArInternalMetadata {
-    #[key]
+    #[primary_key]
     #[column(name = "key")]
     pub key_: String,
     pub value: Option<String>,
@@ -105,14 +105,14 @@ pub struct ArInternalMetadata {
 crate::ser_model!(ArInternalMetadata);
 
 /// Table `articles` (postgres+sqlite).
-#[model(table = "articles")]
+#[model(table_name = "articles")]
 pub struct Article {
     pub id: Id<Article>,
 }
 crate::ser_model!(Article);
 
 /// Table `articles_magazines` (postgres+sqlite).
-#[model(table = "articles_magazines")]
+#[model(table_name = "articles_magazines")]
 pub struct ArticlesMagazine {
     pub id: Id<ArticlesMagazine>,
     pub article_id: Option<i64>,
@@ -121,7 +121,7 @@ pub struct ArticlesMagazine {
 crate::ser_model!(ArticlesMagazine);
 
 /// Table `articles_tags` (postgres+sqlite).
-#[model(table = "articles_tags")]
+#[model(table_name = "articles_tags")]
 pub struct ArticlesTag {
     pub id: Id<ArticlesTag>,
     pub article_id: Option<i64>,
@@ -130,7 +130,7 @@ pub struct ArticlesTag {
 crate::ser_model!(ArticlesTag);
 
 /// Table `attachments` (postgres+sqlite).
-#[model(table = "attachments")]
+#[model(table_name = "attachments")]
 pub struct Attachment {
     pub id: Id<Attachment>,
     pub record_type: String,
@@ -139,7 +139,7 @@ pub struct Attachment {
 crate::ser_model!(Attachment);
 
 /// Table `audit_logs` (postgres+sqlite).
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 pub struct AuditLog {
     pub id: Id<AuditLog>,
     pub message: String,
@@ -149,14 +149,14 @@ pub struct AuditLog {
 crate::ser_model!(AuditLog);
 
 /// Table `author_addresses` (postgres+sqlite).
-#[model(table = "author_addresses")]
+#[model(table_name = "author_addresses")]
 pub struct AuthorAddress {
     pub id: Id<AuthorAddress>,
 }
 crate::ser_model!(AuthorAddress);
 
 /// Table `author_favorites` (postgres+sqlite).
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 pub struct AuthorFavorite {
     pub id: Id<AuthorFavorite>,
     pub author_id: Option<i32>,
@@ -165,7 +165,7 @@ pub struct AuthorFavorite {
 crate::ser_model!(AuthorFavorite);
 
 /// Table `authors` (postgres+sqlite).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -178,12 +178,12 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// Table `auto_id_tests` (postgres+sqlite).
-#[model(table = "auto_id_tests")]
+#[model(table_name = "auto_id_tests")]
 pub struct AutoIdTest {
     pub value: Option<i32>,
     #[column(default)]
     pub published_at: Option<NaiveDateTime>,
-    #[key]
+    #[primary_key]
     pub auto_id: i64,
 }
 crate::ser_model!(AutoIdTest);

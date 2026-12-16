@@ -65,29 +65,29 @@ impl BinaryScheme for Blob {
     }
 }
 
-#[model(table = "er_providers_posts")]
+#[model(table_name = "er_providers_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<Encrypted<Plain>>,
     pub body: Option<Encrypted<Plain>>,
 }
-#[model(table = "er_providers_posts")]
+#[model(table_name = "er_providers_posts")]
 pub struct PostDisk {
     pub id: Id<PostDisk>,
     pub title: Option<String>,
     pub body: Option<String>,
 }
-#[model(table = "er_providers_books")]
+#[model(table_name = "er_providers_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<Encrypted<DetScheme>>,
 }
-#[model(table = "er_providers_pics")]
+#[model(table_name = "er_providers_pics")]
 pub struct Pic {
     pub id: Id<Pic>,
     pub logo: Option<EncryptedBinary<Blob>>,
 }
-#[model(table = "er_providers_pics")]
+#[model(table_name = "er_providers_pics")]
 pub struct PicDisk {
     pub id: Id<PicDisk>,
     pub logo: Option<Vec<u8>>,

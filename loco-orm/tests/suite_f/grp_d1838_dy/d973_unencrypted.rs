@@ -31,18 +31,18 @@ impl Scheme for Lenient {
     }
 }
 
-#[model(table = "d973_strict")]
+#[model(table_name = "d973_strict")]
 pub struct StrictRow {
     pub id: Id<StrictRow>,
     pub body: Option<Encrypted<Strict>>,
 }
-#[model(table = "d973_lenient")]
+#[model(table_name = "d973_lenient")]
 pub struct LenientRow {
     pub id: Id<LenientRow>,
     pub body: Option<Encrypted<Lenient>>,
 }
 
-#[model(table = "d973_lenient")]
+#[model(table_name = "d973_lenient")]
 pub struct LenientDisk {
     pub id: Id<LenientDisk>,
     pub body: Option<String>,

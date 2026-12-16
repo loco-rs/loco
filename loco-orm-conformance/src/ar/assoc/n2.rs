@@ -31,7 +31,7 @@ pub fn idless_ship(ship: &ShipParams) -> bool {
 
 /// `Pirate`: `has_one :ship`, `has_many :birds` with `allow_destroy` and `reject_if:
 /// proc(&:empty?)`, and the variants of the tests.
-#[model(table = "pirates", params)]
+#[model(table_name = "pirates", params)]
 #[has_one(ship: Ship, foreign_key = pirate_id, nested(allow_destroy, reject_empty))]
 #[has_one(update_only_ship: Ship, foreign_key = pirate_id, nested(update_only))]
 #[has_one(update_only_ship_destroy: Ship, foreign_key = pirate_id, nested(update_only, allow_destroy))]
@@ -58,7 +58,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Ship`: `belongs_to :pirate` and `:update_only_pirate`, `has_many :parts`; `name` is required.
-#[model(table = "ships", params)]
+#[model(table_name = "ships", params)]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id, nested(allow_destroy, reject_empty))]
 #[belongs_to(pirate_keep: Pirate, foreign_key = pirate_id, nested(reject_empty))]
 #[belongs_to(update_only_pirate: Pirate, foreign_key = update_only_pirate_id, nested(update_only))]
@@ -85,7 +85,7 @@ pub struct Ship {
 crate::ser_model!(Ship);
 
 /// `ShipPart`: `accepts_nested_attributes_for :ship`.
-#[model(table = "ship_parts", params)]
+#[model(table_name = "ship_parts", params)]
 #[belongs_to(ship: Ship, foreign_key = ship_id, nested)]
 pub struct ShipPart {
     pub id: Id<ShipPart>,
@@ -96,7 +96,7 @@ pub struct ShipPart {
 crate::ser_model!(ShipPart);
 
 /// `Bird`: `accepts_nested_attributes_for :pirate`.
-#[model(table = "birds", params)]
+#[model(table_name = "birds", params)]
 #[belongs_to(pirate: Pirate, foreign_key = pirate_id, nested)]
 pub struct Bird {
     pub id: Id<Bird>,
@@ -107,7 +107,7 @@ pub struct Bird {
 }
 crate::ser_model!(Bird);
 
-#[model(table = "parrots", params)]
+#[model(table_name = "parrots", params)]
 pub struct Parrot {
     pub id: Id<Parrot>,
     #[validate(presence)]
@@ -116,7 +116,7 @@ pub struct Parrot {
 crate::ser_model!(Parrot);
 
 /// `Human`: `accepts_nested_attributes_for :interests` with the options of each test.
-#[model(table = "humans", params)]
+#[model(table_name = "humans", params)]
 #[has_many(interests: Interest, foreign_key = human_id, nested)]
 #[has_many(interests_rejected: Interest, foreign_key = human_id, nested(reject_if = always))]
 #[has_many(interests_rejected_destroy: Interest, foreign_key = human_id, nested(reject_if = always, allow_destroy))]
@@ -126,7 +126,7 @@ pub struct Human {
 }
 crate::ser_model!(Human);
 
-#[model(table = "interests", params)]
+#[model(table_name = "interests", params)]
 #[belongs_to(human: Human, foreign_key = human_id)]
 pub struct Interest {
     pub id: Id<Interest>,

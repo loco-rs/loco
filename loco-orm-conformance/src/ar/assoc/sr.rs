@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 
 /// `Author` (`authors`): `has_many :posts`.
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: SrPost, foreign_key = author_id)]
 pub struct SrAuthor {
     pub id: Id<SrAuthor>,
@@ -27,7 +27,7 @@ pub struct SrAuthor {
 
 /// `Post` (`posts`): `has_many :comments`, `has_many :taggings, as: :taggable`.
 #[derive(serde::Serialize)]
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: SrComment, foreign_key = post_id)]
 #[has_many(taggings: SrTagging, foreign_key = taggable_id, scope = |q| q.filter(SrTagging::taggable_type.eq("Post")))]
 pub struct SrPost {
@@ -57,7 +57,7 @@ pub struct SrPost {
 
 /// `Comment` (`comments`).
 #[derive(serde::Serialize)]
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct SrComment {
     pub id: Id<SrComment>,
     pub post_id: Id<SrPost>,
@@ -88,7 +88,7 @@ pub struct SrComment {
 
 /// `Tagging` (`taggings`): `belongs_to :tag`.
 #[derive(serde::Serialize)]
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: SrTag)]
 pub struct SrTagging {
     pub id: Id<SrTagging>,
@@ -104,7 +104,7 @@ pub struct SrTagging {
 
 /// `Tag` (`tags`).
 #[derive(serde::Serialize)]
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct SrTag {
     pub id: Id<SrTag>,
     pub name: Option<String>,
@@ -128,7 +128,7 @@ impl serde::Serialize for ContactStiKind {
 /// `ContactSti < ActiveRecord::Base` over the fake-columns `contacts` shape plus `type`; the table
 /// is never touched, the record is only built and serialized.
 #[derive(serde::Serialize)]
-#[model(table = "contacts", sti(column = type_, kinds = [ContactStiKind::ContactSti]))]
+#[model(table_name = "contacts", sti(column = type_, kinds = [ContactStiKind::ContactSti]))]
 pub struct ContactSti {
     pub id: Id<ContactSti>,
     pub name: Option<String>,
@@ -191,7 +191,7 @@ pub mod prefixed {
     }
 
     /// `Prefixed::Firm`: `self.table_name = "companies"`.
-    #[model(table = "companies")]
+    #[model(table_name = "companies")]
     pub struct Firm {
         pub id: Id<Firm>,
     }
@@ -217,14 +217,14 @@ pub mod suffixed {
     }
 
     /// `Suffixed::Firm`: `self.table_name = "companies"`.
-    #[model(table = "companies")]
+    #[model(table_name = "companies")]
     pub struct Firm {
         pub id: Id<Firm>,
     }
 }
 
 /// `Developer` (`developers`): the parent a `belongs_to .. default:` names (D403).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct SrDeveloper {
     pub id: Id<SrDeveloper>,
     pub name: Option<String>,
@@ -247,7 +247,7 @@ impl crate::ser::Ser for SrDeveloper {
 }
 
 /// `Temp` of `test_default`: `self.table_name = "ships"; belongs_to :developer, default: -> { david }`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(developer: SrDeveloper, foreign_key = developer_id, default = default_david)]
 pub struct SrShipDefault {
     pub id: Id<SrShipDefault>,
@@ -257,7 +257,7 @@ crate::ser_model!(SrShipDefault);
 
 /// `Temp` of `test_default_with_lambda`: `default: -> { default_developer }`, which is
 /// `Developer.first`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(developer: SrDeveloper, foreign_key = developer_id, default = default_first)]
 pub struct SrShipDefaultFirst {
     pub id: Id<SrShipDefaultFirst>,

@@ -43,7 +43,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
@@ -53,7 +53,7 @@ pub struct Post {
 }
 
 /// The log table both sides write from `after_save`: rows live and die with the transaction.
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 pub struct Entry {
     pub id: Id<Entry>,
     pub msg: String,

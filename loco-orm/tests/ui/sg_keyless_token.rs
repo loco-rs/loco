@@ -2,7 +2,7 @@
 use loco_orm::prelude::*;
 use loco_orm::token_for;
 
-#[model(table = "mateys", key = none)]
+#[model(table_name = "mateys", primary_key = none)]
 pub struct Matey {
     pub pirate_id: Option<i32>,
     pub weight: Option<i32>,

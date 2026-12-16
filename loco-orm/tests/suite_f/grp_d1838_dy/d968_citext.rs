@@ -6,7 +6,7 @@ use loco_orm::pg::Citext;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d968_users")]
+#[model(table_name = "d968_users")]
 pub struct User {
     pub id: Id<User>,
     pub email: Citext,

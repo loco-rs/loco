@@ -16,7 +16,7 @@ use loco_orm::raw;
 use loco_orm::sql::{count_of, cube, grouping_sets, rollup, together};
 use loco_orm::Dialect;
 
-#[model(table = "ar_sales")]
+#[model(table_name = "ar_sales")]
 pub struct Sale {
     pub id: Id<Sale>,
     pub region: String,

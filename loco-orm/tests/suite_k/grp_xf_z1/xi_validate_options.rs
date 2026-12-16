@@ -5,16 +5,16 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_vo_members")]
+#[model(table_name = "xi_vo_members")]
 pub struct Member {
     pub id: Id<Member>,
-    #[validate(length(min = 3), allow_nil)]
+    #[validate(length(minimum = 3), allow_nil)]
     pub name: Option<String>,
-    #[validate(length(min = 3), allow_blank)]
+    #[validate(length(minimum = 3), allow_blank)]
     pub nick: Option<String>,
     #[validate(presence, strict)]
     pub code: Option<String>,
-    #[validate(unique, allow_blank)]
+    #[validate(uniqueness, allow_blank)]
     pub email: Option<String>,
 }
 

@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "xb_lt_notes")]
+#[model(table_name = "xb_lt_notes")]
 pub struct LtNote {
     pub id: Id<LtNote>,
     pub n: i32,

@@ -52,7 +52,7 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
         parsed.into_iter().partition(|f| !f.transient);
-    // A `#[morph_to]` over a column pair an earlier one stores is an alias of it (D447).
+    // A `#[polymorphic]` over a column pair an earlier one stores is an alias of it (D447).
     for at in 0..fields.len() {
         let FieldKind::Morph(morph) = &fields[at].kind else {
             continue;
@@ -70,7 +70,7 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             if !fields[at].nullable || !fields[primary].nullable {
                 return Err(Error::new(
                     fields[at].ident.span(),
-                    "two `#[morph_to]` fields over one column pair must both be `Option`: \
+                    "two `#[polymorphic]` fields over one column pair must both be `Option`: \
                      the pair can be unset",
                 ));
             }
@@ -113,7 +113,7 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if (args.keyless || args.view) && fields.iter().any(|f| f.soft_delete) {
         return Err(Error::new(
             item.ident.span(),
-            "`#[soft_delete]` needs a keyed table: not a view or a `key = none` model",
+            "`#[soft_delete]` needs a keyed table: not a view or a `primary_key = none` model",
         ));
     }
     if fields.iter().filter(|f| f.soft_delete).count() > 1 {
@@ -132,13 +132,13 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if args.view && args.keyless {
         return Err(Error::new(
             item.ident.span(),
-            "`#[model(view)]` already has no key unless a field is marked `#[key]`; drop `key = none`",
+            "`#[model(view)]` already has no key unless a field is marked `#[primary_key]`; drop `primary_key = none`",
         ));
     }
     if !args.composite.is_empty() && (args.view || args.keyless) {
         return Err(Error::new(
             item.ident.span(),
-            "a composite `key = (..)` cannot go with `view` or `key = none`",
+            "a composite `primary_key = (..)` cannot go with `view` or `primary_key = none`",
         ));
     }
     if args.view || args.keyless || !args.composite.is_empty() {
@@ -153,7 +153,7 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         let Some(field) = fields.iter().find(|f| &f.ident == name) else {
             return Err(Error::new(
                 name.span(),
-                format!("`key = (..)` names `{name}`, which is not a field of this struct"),
+                format!("`primary_key = (..)` names `{name}`, which is not a field of this struct"),
             ));
         };
         if field.key_attr
@@ -162,7 +162,7 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         {
             return Err(Error::new(
                 name.span(),
-                "a composite key field must be a plain column, without `#[key]` (the tuple names the key)",
+                "a composite key field must be a plain column, without `#[primary_key]` (the tuple names the key)",
             ));
         }
         composite.push(field);
@@ -229,14 +229,14 @@ pub(crate) fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
             keys[0].ident.span(),
-            "`#[key]` contradicts `#[model(key = none)]`",
+            "`#[primary_key]` contradicts `#[model(primary_key = none)]`",
         ));
     }
     if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty()) {
         return Err(Error::new(
             item.ident.span(),
-            "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]` \
-             (or `#[model(key = none)]`, or `#[model(view)]`)",
+            "`#[model]` needs exactly one key: a field named `id` or one marked `#[primary_key]` \
+             (or `#[model(primary_key = none)]`, or `#[model(view)]`)",
         ));
     }
     let key = keys.first().copied();
@@ -374,7 +374,7 @@ pub(crate) struct Generator<'a> {
     pub(crate) relations: &'a [RelationDecl],
     pub(crate) delegated: &'a [DelegatedDecl],
     pub(crate) key: Option<&'a FieldInfo>,
-    /// The fields of a composite key (`key = (a, b)`), empty for any other model.
+    /// The fields of a composite key (`primary_key = (a, b)`), empty for any other model.
     pub(crate) composite: Vec<&'a FieldInfo>,
     /// The fields of `query_constraints = (..)`, in the order declared (D251).
     pub(crate) constraints: Vec<&'a FieldInfo>,

@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d166_nests")]
+#[model(table_name = "d166_nests")]
 #[has_many(birds: Bird, foreign_key = nest_id)]
 #[has_many(noted_birds: Bird, foreign_key = nest_id, scope = |q| q.annotate("that sing"))]
 pub struct Nest {
@@ -23,7 +23,7 @@ pub struct Nest {
     pub name: String,
 }
 
-#[model(table = "d166_birds")]
+#[model(table_name = "d166_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     pub nest_id: Option<Id<Nest>>,

@@ -3,7 +3,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, Db};
 
-#[model(table = "don_posts")]
+#[model(table_name = "don_posts")]
 pub struct DonPost {
     pub id: Id<DonPost>,
     pub author: i32,

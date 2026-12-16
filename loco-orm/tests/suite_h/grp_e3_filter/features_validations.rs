@@ -26,12 +26,12 @@ fn is_code(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase())
 }
 
-#[model(table = "fva_events", callbacks)]
+#[model(table_name = "fva_events", callbacks)]
 pub struct Event {
     pub id: Id<Event>,
-    #[validate(presence, length(min = 3, max = 40))]
+    #[validate(presence, length(minimum = 3, maximum = 40))]
     pub title: String,
-    #[validate(unique(case_insensitive, message = "is already booked"))]
+    #[validate(uniqueness(case_insensitive, message = "is already booked"))]
     pub slug: String,
     #[validate(range(min = 1, max = 500))]
     pub seats: i32,

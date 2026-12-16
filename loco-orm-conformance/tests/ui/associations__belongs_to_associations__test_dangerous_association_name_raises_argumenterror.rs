@@ -2,12 +2,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Author {
     pub id: Id<Author>,
 }
 
-#[model(table = "things")]
+#[model(table_name = "things")]
 #[belongs_to(find: Author)]
 pub struct Thing {
     pub id: Id<Thing>,

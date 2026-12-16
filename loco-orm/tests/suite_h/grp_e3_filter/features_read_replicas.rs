@@ -9,7 +9,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "frr_notes")]
+#[model(table_name = "frr_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,

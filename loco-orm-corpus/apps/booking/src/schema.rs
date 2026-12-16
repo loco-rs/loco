@@ -232,7 +232,7 @@ pub struct Customer {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "series")]
+#[model(table_name = "series")]
 pub struct Series {
     pub id: Id<Series>,
     pub label: Option<String>,
@@ -271,14 +271,14 @@ pub struct Booking {
     pub updated_at: Timestamp,
 }
 
-#[model(key = (resource_id, slot_start))]
+#[model(primary_key = (resource_id, slot_start))]
 pub struct BookingSlot {
     pub resource_id: i64,
     pub slot_start: Timestamp,
     pub booking_id: i64,
 }
 
-#[model(table = "waitlist_entries")]
+#[model(table_name = "waitlist_entries")]
 pub struct WaitlistEntry {
     pub id: Id<WaitlistEntry>,
     pub resource_id: i64,

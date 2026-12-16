@@ -10,19 +10,19 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{coalesce, coalesce_joined, sum};
 
-#[model(table = "jda_variants")]
+#[model(table_name = "jda_variants")]
 pub struct Variant {
     pub id: Id<Variant>,
     pub sku: String,
 }
 
-#[model(table = "jda_warehouses")]
+#[model(table_name = "jda_warehouses")]
 pub struct Warehouse {
     pub id: Id<Warehouse>,
     pub active: bool,
 }
 
-#[model(table = "jda_levels")]
+#[model(table_name = "jda_levels")]
 #[belongs_to(warehouse: Warehouse)]
 pub struct Level {
     pub id: Id<Level>,
@@ -33,9 +33,9 @@ pub struct Level {
 }
 
 /// The derived table: stock per variant.
-#[model(table = "jda_stock")]
+#[model(table_name = "jda_stock")]
 pub struct Stock {
-    #[key]
+    #[primary_key]
     pub variant: Id<Variant>,
     pub available: i64,
 }

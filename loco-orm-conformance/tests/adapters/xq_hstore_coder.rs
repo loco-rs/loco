@@ -39,7 +39,7 @@ fn tags(pairs: &[(&str, &str)]) -> CodedHstore<TagCoder> {
     ))
 }
 
-#[model(table = "hstores")]
+#[model(table_name = "hstores")]
 pub struct HstoreWithSerialize {
     pub id: Id<HstoreWithSerialize>,
     pub tags: Option<CodedHstore<TagCoder>>,
@@ -89,7 +89,7 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
 }
 
 /// `Hstore` over `hstores.tags` with no coder.
-#[model(table = "hstores")]
+#[model(table_name = "hstores")]
 pub struct PlainHstore {
     pub id: Id<PlainHstore>,
     pub tags: Option<Hstore>,

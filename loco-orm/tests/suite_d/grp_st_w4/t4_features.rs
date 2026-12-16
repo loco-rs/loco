@@ -16,7 +16,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect};
 
-#[model(table = "t4_writers")]
+#[model(table_name = "t4_writers")]
 #[has_many(marks: Mark, foreign_key = writer_id)]
 #[has_many(topics: Topic, through = marks, source = topic)]
 pub struct Writer {
@@ -24,14 +24,14 @@ pub struct Writer {
     pub name: String,
 }
 
-#[model(table = "t4_topics")]
+#[model(table_name = "t4_topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub name: String,
 }
 
 /// `belongs_to :topic, foreign_key: :topic_name, primary_key: :name`.
-#[model(table = "t4_marks")]
+#[model(table_name = "t4_marks")]
 #[belongs_to(topic: Topic, foreign_key = topic_name, primary_key = name)]
 pub struct Mark {
     pub id: Id<Mark>,
@@ -39,7 +39,7 @@ pub struct Mark {
     pub topic_name: String,
 }
 
-#[model(table = "t4_entries", default_scope = skimmers_only)]
+#[model(table_name = "t4_entries", default_scope = skimmers_only)]
 pub struct Entry {
     pub id: Id<Entry>,
     pub board_id: i64,
@@ -50,7 +50,7 @@ fn skimmers_only(q: Query<Entry>) -> Query<Entry> {
     q.filter(Entry::skimmer.eq(true))
 }
 
-#[model(table = "t4_boards")]
+#[model(table_name = "t4_boards")]
 #[has_many(entries: Entry, foreign_key = board_id)]
 #[has_many(all_entries: Entry, foreign_key = board_id, scope = |q| q.rewhere(Entry::skimmer.in_list([true, false])))]
 pub struct Board {

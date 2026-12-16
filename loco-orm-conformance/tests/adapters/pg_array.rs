@@ -9,7 +9,7 @@ use loco_orm::NaiveDateTime;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "pg_arrays")]
+#[model(table_name = "pg_arrays")]
 pub struct PgArray {
     pub id: Id<PgArray>,
     pub tags: Option<Vec<Option<String>>>,
@@ -255,7 +255,7 @@ async fn adapters__postgresql__array__test_precision_is_respected_on_timestamp_c
 }
 
 /// The same table through a model that maps the columns as three-dimensional arrays.
-#[model(table = "pg_arrays")]
+#[model(table_name = "pg_arrays")]
 pub struct PgArray3 {
     pub id: Id<PgArray3>,
     pub tags: Option<Vec<Vec<Vec<String>>>>,
@@ -407,10 +407,10 @@ async fn adapters__postgresql__array__test_encoding_arrays_of_utf8_strings() {
 }
 
 /// `validates_uniqueness_of :tags`.
-#[model(table = "pg_arrays")]
+#[model(table_name = "pg_arrays")]
 pub struct PgArrayUnique {
     pub id: Id<PgArrayUnique>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub tags: Vec<String>,
 }
 
@@ -480,7 +480,7 @@ async fn adapters__postgresql__array__test_assigning_valid_pg_array_literal() {
 }
 
 /// All the columns `array_test.rb` creates.
-#[model(table = "pg_arrays")]
+#[model(table_name = "pg_arrays")]
 pub struct PgArrayFull {
     pub id: Id<PgArrayFull>,
     pub tags: Option<Vec<Option<String>>>,

@@ -32,7 +32,7 @@ pub enum Sign {
     Zero = 0,
 }
 
-#[model(table = "d191_books")]
+#[model(table_name = "d191_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub title: String,
@@ -48,48 +48,48 @@ pub enum Kind {
 }
 
 /// The members table with the integer undecoded.
-#[model(table = "d191_members")]
+#[model(table_name = "d191_members")]
 pub struct RawMember {
     pub id: Id<RawMember>,
     pub kind: Option<i32>,
 }
 
 /// The same table with the integers undecoded: what is stored.
-#[model(table = "d191_books")]
+#[model(table_name = "d191_books")]
 pub struct RawBook {
     pub id: Id<RawBook>,
     pub last_read: i32,
 }
 
 /// The tallies table with the integer undecoded.
-#[model(table = "d191_tallies")]
+#[model(table_name = "d191_tallies")]
 pub struct RawTally {
     pub id: Id<RawTally>,
     pub sign: i32,
 }
 
-#[model(table = "d191_members", sti(column = kind))]
+#[model(table_name = "d191_members", sti(column = kind))]
 pub struct Member {
     pub id: Id<Member>,
     pub kind: Option<Kind>,
     pub name: String,
 }
 
-#[model(table = "d191_members", sti(column = kind, kinds = [Kind::Special]))]
+#[model(table_name = "d191_members", sti(column = kind, kinds = [Kind::Special]))]
 pub struct Special {
     pub id: Id<Special>,
     pub kind: Kind,
     pub name: String,
 }
 
-#[model(table = "d191_tallies")]
+#[model(table_name = "d191_tallies")]
 pub struct Tally {
     pub id: Id<Tally>,
     pub sign: Sign,
 }
 
 /// A `bigint` column read as the enum (an `integer` is what an integer enum maps to).
-#[model(table = "d191_bigs")]
+#[model(table_name = "d191_bigs")]
 pub struct BigBook {
     pub id: Id<BigBook>,
     pub last_read: LastRead,

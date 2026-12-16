@@ -4,12 +4,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "cpk_orders")]
+#[model(table_name = "cpk_orders")]
 pub struct NonCpkOrder {
     pub id: Id<NonCpkOrder>,
 }
 
-#[model(table = "cpk_books")]
+#[model(table_name = "cpk_books")]
 #[belongs_to(order: NonCpkOrder, foreign_key = (shop_id, order_id))]
 pub struct BrokenBookWithNonCpkOrder {
     pub id: Id<BrokenBookWithNonCpkOrder>,

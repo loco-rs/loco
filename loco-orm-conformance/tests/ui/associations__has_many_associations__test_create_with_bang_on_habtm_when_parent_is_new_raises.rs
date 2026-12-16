@@ -3,14 +3,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects")]
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: Option<String>,
 }
 
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 pub struct Project {
     pub id: Id<Project>,
 }

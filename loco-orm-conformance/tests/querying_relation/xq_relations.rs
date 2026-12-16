@@ -4,7 +4,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::ar::assoc::q3::Relation;
 
 /// `accounts`, with the 64-character column Rails' schema has.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<i64>,
@@ -19,7 +19,7 @@ pub struct Account {
 loco_orm_conformance::ser_model!(Account);
 
 /// `accounts` on PostgreSQL, which cuts the long column to 63 characters.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct PgAccount {
     pub id: Id<PgAccount>,
     pub firm_id: Option<i64>,

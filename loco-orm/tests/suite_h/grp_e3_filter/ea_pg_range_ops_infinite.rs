@@ -11,7 +11,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use rust_decimal::Decimal;
 
-#[model(table = "ea19_bands")]
+#[model(table_name = "ea19_bands")]
 pub struct Band {
     pub id: Id<Band>,
     pub name: String,

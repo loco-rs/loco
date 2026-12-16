@@ -19,7 +19,7 @@ async fn connect(url: &str) -> Result<Db> {
 }
 
 /// An author whose destroy halts (`before_destroy { throw :abort }`).
-#[model(table = "b2_authors", callbacks)]
+#[model(table_name = "b2_authors", callbacks)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -32,7 +32,7 @@ impl Callbacks for Author {
 }
 
 /// An author whose delete fails with an error that is not a halt.
-#[model(table = "b2_authors", callbacks)]
+#[model(table_name = "b2_authors", callbacks)]
 pub struct BrokenAuthor {
     pub id: Id<BrokenAuthor>,
     pub name: String,
@@ -45,7 +45,7 @@ impl Callbacks for BrokenAuthor {
 }
 
 /// `belongs_to :author, dependent: :destroy` over an author that fails.
-#[model(table = "b2_books")]
+#[model(table_name = "b2_books")]
 #[belongs_to(author: BrokenAuthor, dependent = delete)]
 pub struct BrokenBook {
     pub id: Id<BrokenBook>,
@@ -53,21 +53,21 @@ pub struct BrokenBook {
 }
 
 /// `belongs_to :author, dependent: :destroy` over an author that deletes.
-#[model(table = "b2_books")]
+#[model(table_name = "b2_books")]
 #[belongs_to(author: PlainAuthor, dependent = delete)]
 pub struct PlainBook {
     pub id: Id<PlainBook>,
     pub author_id: Id<PlainAuthor>,
 }
 
-#[model(table = "b2_authors")]
+#[model(table_name = "b2_authors")]
 pub struct PlainAuthor {
     pub id: Id<PlainAuthor>,
     pub name: String,
 }
 
 /// `belongs_to :author, dependent: :destroy`.
-#[model(table = "b2_books")]
+#[model(table_name = "b2_books")]
 #[belongs_to(author: Author, dependent = delete)]
 pub struct Book {
     pub id: Id<Book>,

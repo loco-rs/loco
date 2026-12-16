@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "sx_defaults")]
+#[model(table_name = "sx_defaults")]
 pub struct Defaulted {
     pub id: Id<Defaulted, i32>,
     pub code: String,

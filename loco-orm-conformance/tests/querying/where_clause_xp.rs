@@ -7,14 +7,14 @@ use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct WcPost {
     pub id: Id<WcPost>,
     pub title: String,
     pub author_id: i64,
 }
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct WcDev {
     pub id: Id<WcDev>,
     pub name: String,
@@ -87,7 +87,7 @@ async fn scoping__default_scoping__test_unscope_merging() {
 
 // ---- relation/where_clause_test.rb: `WhereClause#+`, `merge`, `empty?` on the `table` the Rails test builds ----
 
-#[model(table = "table")]
+#[model(table_name = "table")]
 pub struct WcTable {
     pub id: Id<WcTable>,
     pub name: String,
@@ -157,7 +157,7 @@ async fn relation__where_clause__test_a_clause_knows_if_it_is_empty() {
 // ---- sprint (D1970, unit XN): the remaining `where_clause_test.rb` rows ----------------------------------------
 
 /// `table` with every column the Rails test names.
-#[model(table = "table")]
+#[model(table_name = "table")]
 pub struct WcWide {
     pub id: Id<WcWide>,
     pub name: String,

@@ -24,7 +24,7 @@ fn f(v: f64) -> CustomRange<FloatRange> {
     CustomRange(v)
 }
 
-#[model(table = "ea17_ranges")]
+#[model(table_name = "ea17_ranges")]
 pub struct Rng {
     pub id: Id<Rng>,
     pub int4_range: Option<PgRange<i32>>,

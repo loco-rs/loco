@@ -1025,7 +1025,7 @@ async fn rename_schema_moves_its_tables_and_reverses() {
 mod qualified {
     use loco_orm::prelude::*;
 
-    #[model(table = "ea_qm.things")]
+    #[model(table_name = "ea_qm.things")]
     pub struct Thing {
         pub id: Id<Thing>,
         pub name: String,

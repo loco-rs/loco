@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 
 static HISTORY: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
-#[model(table = "sx_av_notes", callbacks)]
+#[model(table_name = "sx_av_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     #[validate(presence)]

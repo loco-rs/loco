@@ -4,13 +4,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "xb_tv_pets")]
+#[model(table_name = "xb_tv_pets")]
 pub struct TvPet {
     pub id: Id<TvPet>,
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub name: String,
     #[transient]
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub nickname: String,
 }
 

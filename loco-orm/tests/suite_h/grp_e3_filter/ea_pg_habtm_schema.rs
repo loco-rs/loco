@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ea_music.songs")]
+#[model(table_name = "ea_music.songs")]
 #[has_and_belongs_to_many(
     albums: Album,
     join_table = "ea_music.albums_songs",
@@ -17,7 +17,7 @@ pub struct Song {
     pub id: Id<Song>,
 }
 
-#[model(table = "ea_music.albums")]
+#[model(table_name = "ea_music.albums")]
 #[has_and_belongs_to_many(
     songs: Song,
     join_table = "ea_music.albums_songs",

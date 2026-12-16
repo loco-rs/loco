@@ -2,7 +2,7 @@
 //! "which model and which key" (`Subject`), a preload yields "which record"
 //! (`SubjectRecord`), and a `match` over either is exhaustive.
 //!
-//! Primary design: `#[morph_to(A, B)]` on a field generates both enums and a loader
+//! Primary design: `#[polymorphic(A, B)]` on a field generates both enums and a loader
 //! that sends one statement per target model.
 
 // Tests fail by panicking.
@@ -35,7 +35,7 @@ pub struct Note {
     pub id: Id<Note>,
     pub author_id: Id<Author>,
     pub body: String,
-    #[morph_to(Article, Photo)]
+    #[polymorphic(Article, Photo)]
     pub subject: Subject,
 }
 
@@ -84,7 +84,7 @@ async fn setup() -> Result<(Db, Article, Photo)> {
     Ok((db, article, photo))
 }
 
-/// Exhaustive by construction: adding a target to `#[morph_to]` breaks this match.
+/// Exhaustive by construction: adding a target to `#[polymorphic]` breaks this match.
 fn describe(record: &SubjectRecord) -> String {
     match record {
         SubjectRecord::Article(article) => format!("article:{}", article.title),

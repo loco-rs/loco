@@ -48,7 +48,7 @@ fn take_log() -> Vec<String> {
     LOG.with(|log| std::mem::take(&mut *log.borrow_mut()))
 }
 
-#[model(table = "ag_nb_owners")]
+#[model(table_name = "ag_nb_owners")]
 #[has_many(
     items: NbItem,
     foreign_key = owner_id,
@@ -60,7 +60,7 @@ pub struct NbOwner {
     pub id: Id<NbOwner>,
 }
 
-#[model(table = "ag_nb_items", params)]
+#[model(table_name = "ag_nb_items", params)]
 #[belongs_to(owner: NbOwner, foreign_key = owner_id)]
 pub struct NbItem {
     pub id: Id<NbItem>,

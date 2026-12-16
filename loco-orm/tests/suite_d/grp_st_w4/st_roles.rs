@@ -8,7 +8,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, Base, ConnectOptions, Registry, Role, Scope, ShardKey};
 
-#[model(table = "st_rt_markers")]
+#[model(table_name = "st_rt_markers")]
 pub struct Marker {
     pub id: Id<Marker>,
     pub name: String,

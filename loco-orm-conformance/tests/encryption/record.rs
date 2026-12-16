@@ -211,87 +211,87 @@ scheme!(
 
 // ---- models ----------------------------------------------------------------------------------
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Encrypted<Rand>,
     pub body: Encrypted<BodyOwn>,
     pub tags_count: Option<i32>,
 }
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostStrict {
     pub id: Id<PostStrict>,
     pub title: Encrypted<Strict>,
     pub body: Encrypted<BodyOwnStrict>,
 }
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostWrongKey {
     pub id: Id<PostWrongKey>,
     pub title: Encrypted<Strict>,
     pub body: Encrypted<BodyWrong>,
     pub tags_count: Option<i32>,
 }
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostDisk {
     pub id: Id<PostDisk>,
     pub title: String,
     pub body: String,
 }
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostSha1 {
     pub id: Id<PostSha1>,
     pub title: Encrypted<Sha1Title>,
     pub body: String,
 }
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct PostSha256 {
     pub id: Id<PostSha256>,
     pub title: Encrypted<Sha256Title>,
     pub body: String,
 }
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Encrypted<Rand>,
 }
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct AuthorWithKey {
     pub id: Id<AuthorWithKey>,
     pub name: Encrypted<AuthorOwn>,
 }
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct AuthorDisk {
     pub id: Id<AuthorDisk>,
     pub name: String,
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct Book {
     pub id: Id<Book, i32>,
     pub name: Option<Encrypted<Det>>,
     pub format: Option<String>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookDowncase {
     pub id: Id<BookDowncase, i32>,
     pub name: Option<Encrypted<DetDown>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookFailing {
     pub id: Id<BookFailing, i32>,
     pub name: Option<Encrypted<Failing>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookCompressed {
     pub id: Id<BookCompressed, i32>,
     pub name: Option<Encrypted<Compress>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookBinary {
     pub id: Id<BookBinary, i32>,
     pub logo: Option<EncryptedBytes<Rand>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookSerializedBinary {
     pub id: Id<BookSerializedBinary, i32>,
     pub logo: Option<EncryptedJson<Vec<String>, Rand>>,
@@ -299,18 +299,18 @@ pub struct BookSerializedBinary {
 fn lower(name: Encrypted<Det>) -> Option<Encrypted<Det>> {
     Some(Encrypted::new(name.0.to_lowercase()))
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookNormalized {
     pub id: Id<BookNormalized, i32>,
     #[column(normalize = lower)]
     pub name: Option<Encrypted<Det>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookDated {
     pub id: Id<BookDated, i32>,
     pub name: Option<EncryptedSerialized<NaiveDate, Rand>>,
 }
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookDisk {
     pub id: Id<BookDisk, i32>,
     pub name: Option<String>,
@@ -320,7 +320,7 @@ pub struct BookDisk {
 }
 #[rustfmt::skip]
 scheme!(Original, lenient());
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookIgnoresCase {
     pub id: Id<BookIgnoresCase, i32>,
     pub name: Option<Encrypted<DetDown>>,
@@ -329,7 +329,7 @@ pub struct BookIgnoresCase {
 type Ignore = IgnoreCase<DetDown, Original>;
 #[rustfmt::skip]
 scheme!(DetDownStrictOrig, strict());
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookIgnoresCaseStrict {
     pub id: Id<BookIgnoresCaseStrict, i32>,
     pub name: Option<Encrypted<DetDownStrict>>,
@@ -337,7 +337,7 @@ pub struct BookIgnoresCaseStrict {
 }
 type IgnoreStrict = IgnoreCase<DetDownStrict, Strict>;
 /// `encrypts :name, deterministic: true`, with the column's own default (`<untitled>`).
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct BookDefault {
     pub id: Id<BookDefault, i32>,
     #[column(initial = untitled)]
@@ -348,13 +348,13 @@ fn untitled() -> Encrypted<Det> {
     Encrypted::new("<untitled>")
 }
 
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct Light {
     pub id: Id<Light>,
     pub state: Option<EncryptedSerialized<Vec<String>, Rand>>,
     pub long_state: Encrypted<Rand>,
 }
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct LightFirst {
     pub id: Id<LightFirst>,
     pub state: Option<EncryptedSerialized<Vec<String>, Det>>,
@@ -364,13 +364,13 @@ pub struct LightFirst {
 pub struct Colors {
     pub color: String,
 }
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct LightWithStore {
     pub id: Id<LightWithStore>,
     pub state: Option<EncryptedSerialized<Colors, Rand>>,
     pub long_state: Encrypted<Rand>,
 }
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct LightDisk {
     pub id: Id<LightDisk>,
     pub state: Option<String>,

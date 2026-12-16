@@ -86,7 +86,7 @@ pub enum Kind {
     Sculpture,
 }
 
-#[model(table = "artworks", sti(column = kind))]
+#[model(table_name = "artworks", sti(column = kind))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 #[has_many(loans: Loan, dependent = delete)]
 #[has_many(notes: Note, as = noteable, dependent = delete)]
@@ -104,7 +104,7 @@ pub struct Artwork {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+#[model(table_name = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 pub struct Painting {
     pub id: Id<Painting>,
@@ -120,7 +120,7 @@ pub struct Painting {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
+#[model(table_name = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 pub struct Sculpture {
     pub id: Id<Sculpture>,
@@ -157,7 +157,7 @@ pub struct Loan {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Gallery, Artwork)]
+    #[polymorphic(Gallery, Artwork)]
     pub noteable: Noteable,
     pub body: String,
     pub created_at: Timestamp,

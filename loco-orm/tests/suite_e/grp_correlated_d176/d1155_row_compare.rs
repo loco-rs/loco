@@ -9,7 +9,7 @@ use loco_orm::Dialect;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "d1155_events")]
+#[model(table_name = "d1155_events")]
 pub struct Event {
     pub id: Id<Event>,
     pub day: i64,

@@ -389,7 +389,7 @@ use loco_orm::types::Attr;
 use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr};
 
 /// `foos` with zone-aware `created_at` (precision 0) and `updated_at` (precision 4).
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct ZoneFoo {
     pub id: Id<ZoneFoo>,
     #[timestamp(none)]
@@ -478,7 +478,7 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_wh
     .await;
 }
 
-#[model(table = "foos")]
+#[model(table_name = "foos")]
 pub struct ZoneHappened {
     pub id: Id<ZoneHappened>,
     pub happened_at: Option<Attr<ZonedAttr>>,

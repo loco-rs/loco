@@ -151,14 +151,14 @@ async fn relation__predicate_builder__test_does_not_mutate() {
 const PG: loco_orm::error::Dialect = loco_orm::error::Dialect::Postgres;
 
 /// A table named with its schema: `"schema"."table"`.
-#[loco_orm::model(table = "schema.table")]
+#[loco_orm::model(table_name = "schema.table")]
 pub struct SchemaTable {
     pub id: Id<SchemaTable>,
     pub column: String,
 }
 
 /// A model that refers to [`SchemaTable`]: naming that relation is a reference to `schema.table`.
-#[loco_orm::model(table = "schema_owners")]
+#[loco_orm::model(table_name = "schema_owners")]
 #[belongs_to(item: SchemaTable, foreign_key = item_id)]
 pub struct SchemaOwner {
     pub id: Id<SchemaOwner>,

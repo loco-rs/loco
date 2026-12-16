@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "users")]
+#[model(table_name = "users")]
 #[has_one(account_invalid: AccountInvalid)]
 pub struct User {
     pub id: Id<User>,

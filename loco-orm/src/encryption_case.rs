@@ -10,7 +10,7 @@
 //! struct NameFolded; // Scheme: DETERMINISTIC = true, DOWNCASE = true
 //! struct NameOriginal; // Scheme: default (random IV)
 //! type Name = IgnoreCase<NameFolded, NameOriginal>;
-//! #[model(table = "people")]
+//! #[model(table_name = "people")]
 //! struct Person { id: Id<Person>, name: Option<Encrypted<NameFolded>>,
 //!                 original_name: Option<Encrypted<NameOriginal>> }
 //! let (name, original_name) = Name::pair("Alice");

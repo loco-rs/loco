@@ -59,7 +59,7 @@ fn join_added(_: Owner<'_, Shop>, m: Member<'_, Stocking>) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "cb_shops")]
+#[model(table_name = "cb_shops")]
 #[has_many(items: Item, before_add = before_add, after_add = after_add,
            before_remove = before_remove, after_remove = after_remove)]
 #[has_many(stockings: Stocking, after_add = join_added)]
@@ -70,7 +70,7 @@ pub struct Shop {
     pub name: String,
 }
 
-#[model(table = "cb_items")]
+#[model(table_name = "cb_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,
@@ -78,13 +78,13 @@ pub struct Item {
     pub name: String,
 }
 
-#[model(table = "cb_goods")]
+#[model(table_name = "cb_goods")]
 pub struct Good {
     pub id: Id<Good>,
     pub name: String,
 }
 
-#[model(table = "cb_stockings")]
+#[model(table_name = "cb_stockings")]
 #[belongs_to(shop: Shop)]
 #[belongs_to(good: Good)]
 pub struct Stocking {

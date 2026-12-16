@@ -17,7 +17,7 @@ use loco_orm::raw;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "citexts")]
+#[model(table_name = "citexts")]
 pub struct CitextRow {
     pub id: Id<CitextRow>,
     pub cival: Option<Citext>,

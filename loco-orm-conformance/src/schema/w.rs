@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `warehouse-things` (postgres+sqlite).
-#[model(table = "warehouse-things")]
+#[model(table_name = "warehouse-things")]
 pub struct WarehouseThing {
     pub id: Id<WarehouseThing>,
     pub value: Option<i32>,
@@ -15,7 +15,7 @@ pub struct WarehouseThing {
 crate::ser_model!(WarehouseThing);
 
 /// Table `weirds` (postgres+sqlite).
-#[model(table = "weirds")]
+#[model(table_name = "weirds")]
 pub struct Weird {
     pub id: Id<Weird>,
     #[column(name = "a$b")]
@@ -27,7 +27,7 @@ pub struct Weird {
 crate::ser_model!(Weird);
 
 /// Table `wheels` (postgres+sqlite).
-#[model(table = "wheels")]
+#[model(table_name = "wheels")]
 pub struct Wheel {
     pub id: Id<Wheel>,
     pub size: Option<i32>,

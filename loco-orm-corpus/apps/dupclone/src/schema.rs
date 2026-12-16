@@ -46,13 +46,13 @@ pub enum Kind {
     FeaturedArticle,
 }
 
-#[model(table = "articles", sti(column = kind))]
+#[model(table_name = "articles", sti(column = kind))]
 #[has_many(comments: Comment)]
 pub struct Article {
     pub id: Id<Article>,
     pub kind: Option<Kind>,
     pub title: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
     pub body: Option<String>,
     pub views: i32,
@@ -64,12 +64,12 @@ pub struct Article {
     pub updated_at: Option<Timestamp>,
 }
 
-#[model(table = "articles", sti(column = kind, kinds = [Kind::FeaturedArticle]))]
+#[model(table_name = "articles", sti(column = kind, kinds = [Kind::FeaturedArticle]))]
 pub struct FeaturedArticle {
     pub id: Id<FeaturedArticle>,
     pub kind: Kind,
     pub title: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
     pub body: Option<String>,
     pub views: i32,
@@ -89,7 +89,7 @@ pub enum AnyArticle {
     FeaturedArticle(FeaturedArticle),
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(article: Article)]
 pub struct Comment {
     pub id: Id<Comment>,

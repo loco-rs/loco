@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `faces` (postgres+sqlite).
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 pub struct Face {
     pub id: Id<Face>,
     pub description: Option<String>,
@@ -24,14 +24,14 @@ pub struct Face {
 crate::ser_model!(Face);
 
 /// Table `families` (postgres+sqlite).
-#[model(table = "families")]
+#[model(table_name = "families")]
 pub struct Family {
     pub id: Id<Family>,
 }
 crate::ser_model!(Family);
 
 /// Table `family_trees` (postgres+sqlite).
-#[model(table = "family_trees")]
+#[model(table_name = "family_trees")]
 pub struct FamilyTree {
     pub id: Id<FamilyTree>,
     pub family_id: Option<i64>,
@@ -41,14 +41,14 @@ pub struct FamilyTree {
 crate::ser_model!(FamilyTree);
 
 /// Table `fk_object_to_point_tos` (postgres+sqlite).
-#[model(table = "fk_object_to_point_tos")]
+#[model(table_name = "fk_object_to_point_tos")]
 pub struct FkObjectToPointTo {
     pub id: Id<FkObjectToPointTo>,
 }
 crate::ser_model!(FkObjectToPointTo);
 
 /// Table `fk_pointing_to_non_existent_objects` (postgres+sqlite).
-#[model(table = "fk_pointing_to_non_existent_objects")]
+#[model(table_name = "fk_pointing_to_non_existent_objects")]
 pub struct FkPointingToNonExistentObject {
     pub id: Id<FkPointingToNonExistentObject>,
     pub fk_object_to_point_to_id: i64,
@@ -56,7 +56,7 @@ pub struct FkPointingToNonExistentObject {
 crate::ser_model!(FkPointingToNonExistentObject);
 
 /// Table `fk_test_has_fk` (postgres+sqlite).
-#[model(table = "fk_test_has_fk")]
+#[model(table_name = "fk_test_has_fk")]
 pub struct FkTestHasFk {
     pub id: Id<FkTestHasFk>,
     pub fk_id: i64,
@@ -64,15 +64,15 @@ pub struct FkTestHasFk {
 crate::ser_model!(FkTestHasFk);
 
 /// Table `fk_test_has_pk` (postgres+sqlite).
-#[model(table = "fk_test_has_pk")]
+#[model(table_name = "fk_test_has_pk")]
 pub struct FkTestHasPk {
-    #[key]
+    #[primary_key]
     pub pk_id: i64,
 }
 crate::ser_model!(FkTestHasPk);
 
 /// Table `friendships` (postgres+sqlite).
-#[model(table = "friendships")]
+#[model(table_name = "friendships")]
 pub struct Friendship {
     pub id: Id<Friendship>,
     pub friend_id: Option<i32>,
@@ -81,7 +81,7 @@ pub struct Friendship {
 crate::ser_model!(Friendship);
 
 /// Table `frogs` (postgres+sqlite).
-#[model(table = "frogs")]
+#[model(table_name = "frogs")]
 pub struct Frog {
     pub id: Id<Frog>,
     pub name: Option<String>,
@@ -89,7 +89,7 @@ pub struct Frog {
 crate::ser_model!(Frog);
 
 /// Table `funny_jokes` (postgres+sqlite).
-#[model(table = "funny_jokes")]
+#[model(table_name = "funny_jokes")]
 pub struct FunnyJoke {
     pub id: Id<FunnyJoke>,
     pub name: Option<String>,

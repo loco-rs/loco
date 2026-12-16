@@ -426,7 +426,7 @@ pub enum DefaultedKind {
     Client,
 }
 
-#[model(table = "companies", sti(column = type_, default = DefaultedKind::Firm))]
+#[model(table_name = "companies", sti(column = type_, default = DefaultedKind::Firm))]
 pub struct DefaultedCompany {
     pub id: Id<DefaultedCompany>,
     #[column(name = "type")]
@@ -434,7 +434,7 @@ pub struct DefaultedCompany {
     pub firm_name: Option<String>,
 }
 
-#[model(table = "companies", sti(column = type_, kinds = [DefaultedKind::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [DefaultedKind::Firm]))]
 pub struct DefaultedFirm {
     pub id: Id<DefaultedFirm>,
     #[column(name = "type")]
@@ -442,7 +442,7 @@ pub struct DefaultedFirm {
     pub firm_name: Option<String>,
 }
 
-#[model(table = "companies", sti(column = type_, kinds = [DefaultedKind::Client]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [DefaultedKind::Client]))]
 pub struct DefaultedClient {
     pub id: Id<DefaultedClient>,
     #[column(name = "type")]
@@ -521,21 +521,21 @@ pub enum StartupKind {
     Empire,
 }
 
-#[model(table = "companies", sti(column = type_, default = StartupKind::Startup))]
+#[model(table_name = "companies", sti(column = type_, default = StartupKind::Startup))]
 pub struct StartupCompany {
     pub id: Id<StartupCompany>,
     #[column(name = "type")]
     pub type_: Option<StartupKind>,
 }
 
-#[model(table = "companies", sti(column = type_, kinds = [StartupKind::Startup]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [StartupKind::Startup]))]
 pub struct Startup {
     pub id: Id<Startup>,
     #[column(name = "type")]
     pub type_: StartupKind,
 }
 
-#[model(table = "companies", sti(column = type_, kinds = [StartupKind::Empire]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [StartupKind::Empire]))]
 pub struct Empire {
     pub id: Id<Empire>,
     #[column(name = "type")]

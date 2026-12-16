@@ -154,15 +154,15 @@ pub struct Payslip {
 }
 
 /// The org-chart walk: an employee and every report below, with the depth (a recursive CTE).
-#[model(table = "org_node")]
+#[model(table_name = "org_node")]
 pub struct OrgNode {
-    #[key]
+    #[primary_key]
     pub id: Id<Employee>,
     pub depth: i32,
 }
 
 /// The generated day series (a recursive CTE shape).
-#[model(table = "day_series", key = none)]
+#[model(table_name = "day_series", primary_key = none)]
 pub struct DaySeries {
     pub day: Date,
 }

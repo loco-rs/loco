@@ -181,9 +181,9 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "CUSTMAST")]
+#[model(table_name = "CUSTMAST")]
 pub struct Customer {
-    #[key]
+    #[primary_key]
     #[column(name = "CUSTNO", char = 8)]
     pub custno: String,
     #[column(name = "CUSTNAME")]
@@ -426,9 +426,9 @@ pub struct Customer {
     pub flag12: Option<String>,
 }
 
-#[model(table = "order")]
+#[model(table_name = "order")]
 pub struct Order {
-    #[key]
+    #[primary_key]
     #[column(name = "order_no")]
     pub order_no: i32,
     #[column(name = "CustNo", char = 8)]
@@ -451,7 +451,7 @@ pub struct Order {
     pub entered_by: Option<String>,
 }
 
-#[model(table = "ORDLINE", key = (order_no, line_no))]
+#[model(table_name = "ORDLINE", primary_key = (order_no, line_no))]
 pub struct OrdLine {
     #[column(name = "order_no")]
     pub order_no: i32,
@@ -471,9 +471,9 @@ pub struct OrdLine {
     pub from_whse: Option<String>,
 }
 
-#[model(table = "ITEM")]
+#[model(table_name = "ITEM")]
 pub struct Item {
-    #[key]
+    #[primary_key]
     #[column(name = "ITEMNO")]
     pub itemno: String,
     #[column(name = "DESCR")]
@@ -494,9 +494,9 @@ pub struct Item {
     pub key_text: Option<String>,
 }
 
-#[model(table = "group")]
+#[model(table_name = "group")]
 pub struct Group {
-    #[key]
+    #[primary_key]
     #[column(name = "code")]
     pub code: String,
     #[column(name = "Name")]
@@ -505,16 +505,16 @@ pub struct Group {
     pub parent: Option<String>,
 }
 
-#[model(table = "WHSE")]
+#[model(table_name = "WHSE")]
 pub struct Whse {
-    #[key]
+    #[primary_key]
     #[column(name = "WHSE", char = 3)]
     pub whse: String,
     #[column(name = "NAME")]
     pub name: String,
 }
 
-#[model(table = "WHSE_STOCK", key = (itemno, whse, bin))]
+#[model(table_name = "WHSE_STOCK", primary_key = (itemno, whse, bin))]
 pub struct WhseStock {
     #[column(name = "ITEMNO")]
     pub itemno: String,
@@ -528,9 +528,9 @@ pub struct WhseStock {
     pub lastcount: Option<Date>,
 }
 
-#[model(table = "SalesRep")]
+#[model(table_name = "SalesRep")]
 pub struct SalesRep {
-    #[key]
+    #[primary_key]
     #[column(name = "RepCode", char = 3)]
     pub rep_code: String,
     #[column(name = "RepName")]
@@ -541,9 +541,9 @@ pub struct SalesRep {
     pub active: String,
 }
 
-#[model(table = "PriceLevel")]
+#[model(table_name = "PriceLevel")]
 pub struct PriceLevel {
-    #[key]
+    #[primary_key]
     #[column(name = "Level")]
     pub level: i16,
     #[column(name = "Descr")]
@@ -552,9 +552,9 @@ pub struct PriceLevel {
     pub discount: Decimal,
 }
 
-#[model(table = "user")]
+#[model(table_name = "user")]
 pub struct User {
-    #[key]
+    #[primary_key]
     #[column(name = "UserID")]
     pub user_id: String,
     #[column(name = "FullName")]
@@ -565,16 +565,16 @@ pub struct User {
     pub last_login: Option<Date>,
 }
 
-#[model(table = "NEXTNUM")]
+#[model(table_name = "NEXTNUM")]
 pub struct NextNum {
-    #[key]
+    #[primary_key]
     #[column(name = "key")]
     pub key_text: String,
     #[column(name = "value")]
     pub value_n: i32,
 }
 
-#[model(table = "NOTES", key = (note_type, note_key, seq))]
+#[model(table_name = "NOTES", primary_key = (note_type, note_key, seq))]
 pub struct Note {
     #[column(name = "NOTE_TYPE")]
     pub note_type: String,
@@ -590,7 +590,7 @@ pub struct Note {
     pub note_date: Date,
 }
 
-#[model(table = "AUDITLOG", key = none)]
+#[model(table_name = "AUDITLOG", primary_key = none)]
 pub struct AuditLog {
     #[column(name = "TS_DATE")]
     pub ts_date: Date,
@@ -606,9 +606,9 @@ pub struct AuditLog {
     pub keyval: String,
 }
 
-#[model(view, table = "V_CUST_OPEN")]
+#[model(view, table_name = "V_CUST_OPEN")]
 pub struct CustOpen {
-    #[key]
+    #[primary_key]
     #[column(name = "CUSTNO", char = 8)]
     pub custno: String,
     #[column(name = "CUSTNAME")]
@@ -624,9 +624,9 @@ pub struct CustOpen {
 }
 
 /// CTE models for the group / rep trees (L13-L15): `recursive_cte` walks them.
-#[model(table = "group_walk")]
+#[model(table_name = "group_walk")]
 pub struct GroupWalk {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub parent: Option<String>,
 }

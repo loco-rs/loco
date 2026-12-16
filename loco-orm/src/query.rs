@@ -2329,7 +2329,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The first row; in primary-key order when the query has no order. A model with no
-    /// key and no `implicit_order` has no such order and is not [`Ordered`]: Rails raises
+    /// key and no `implicit_order_column` has no such order and is not [`Ordered`]: Rails raises
     /// `MissingRequiredOrderError` at run time, here the call does not compile. Read such a
     /// model with [`Query::first_in_order`].
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
@@ -2351,7 +2351,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The first row in the given order, after the query's own order terms. The form of
-    /// `first` for a model with no key (`key = none`, a view): the order is an argument,
+    /// `first` for a model with no key (`primary_key = none`, a view): the order is an argument,
     /// so the query is never unordered.
     pub async fn first_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
     where

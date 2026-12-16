@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 /// `Book` (`book.rb`) with Rails' timestamps: `created_at` and `updated_at` are
 /// `datetime`, `updated_on` is a `date` (Active Record stamps all three). Only the columns
 /// the ports read are declared.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct StampedBook {
     pub id: Id<StampedBook, i32>,
     pub name: Option<String>,
@@ -20,7 +20,7 @@ pub struct StampedBook {
 crate::ser_model!(StampedBook);
 
 /// `Ship` (`ship.rb`): both timestamp pairs are `datetime`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct StampedShip {
     pub id: Id<StampedShip>,
     pub name: Option<String>,
@@ -36,7 +36,7 @@ pub struct StampedShip {
 crate::ser_model!(StampedShip);
 
 /// `PostWithPrefetchedPk` (`post.rb`): `before_create` hands the row its key (123456).
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct PrefetchedPost {
     pub id: Id<PrefetchedPost>,
     pub title: String,

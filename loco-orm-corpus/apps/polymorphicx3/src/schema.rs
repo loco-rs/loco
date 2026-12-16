@@ -67,7 +67,7 @@ pub struct User {
 #[belongs_to(user: User)]
 pub struct Comment {
     pub id: Id<Comment>,
-    #[morph_to(Post, Page = "Doc", foreign_type = holder_kind, foreign_key = holder_ref)]
+    #[polymorphic(Post, Page = "Doc", foreign_type = holder_kind, foreign_key = holder_ref)]
     pub holder: Holder,
     pub user_id: Id<User>,
     pub body: Option<String>,

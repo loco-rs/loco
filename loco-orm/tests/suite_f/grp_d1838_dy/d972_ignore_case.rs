@@ -35,14 +35,14 @@ impl Scheme for Original {
 }
 type Name = IgnoreCase<Folded, Original>;
 
-#[model(table = "d972_people")]
+#[model(table_name = "d972_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub name: Option<Encrypted<Folded>>,
     pub original_name: Option<Encrypted<Original>>,
 }
 
-#[model(table = "d972_people")]
+#[model(table_name = "d972_people")]
 pub struct OnDisk {
     pub id: Id<OnDisk>,
     pub name: Option<String>,

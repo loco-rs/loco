@@ -292,7 +292,7 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
 }
 
 /// Rails' `Course` (`belongs_to :college`), which the generated model leaves out.
-#[model(table = "courses")]
+#[model(table_name = "courses")]
 #[belongs_to(college: loco_orm_conformance::models::College, foreign_key = college_id)]
 pub struct CollegeCourse {
     pub id: Id<CollegeCourse>,

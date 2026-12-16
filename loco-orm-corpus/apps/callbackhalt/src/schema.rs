@@ -39,7 +39,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "notes", callbacks)]
+#[model(table_name = "notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,

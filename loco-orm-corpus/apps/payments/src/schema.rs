@@ -62,12 +62,12 @@ pub async fn migrate(db: &Db) {
 
 #[model]
 pub struct Currency {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub exponent: i32,
 }
 
-#[model(table = "fx_rates")]
+#[model(table_name = "fx_rates")]
 pub struct FxRate {
     pub id: Id<FxRate>,
     pub currency: String,
@@ -99,7 +99,7 @@ pub struct Capture {
 }
 
 /// The shape of the "newest rate per currency" derived table.
-#[model(table = "latest", key = none)]
+#[model(table_name = "latest", primary_key = none)]
 pub struct Latest {
     pub currency: String,
     pub usd_per_unit: Decimal,

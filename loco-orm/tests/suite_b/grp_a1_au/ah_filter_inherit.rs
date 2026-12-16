@@ -20,7 +20,7 @@ trait Inherited {
 struct Base;
 impl Inherited for Base {}
 
-#[model(table = "at_logins", filter_attributes = [..Base::defaults("car")])]
+#[model(table_name = "at_logins", filter_attributes = [..Base::defaults("car")])]
 pub struct Car {
     pub id: Id<Car>,
     pub name: Option<String>,
@@ -28,7 +28,7 @@ pub struct Car {
     pub car_key: Option<String>,
 }
 
-#[model(table = "at_logins", filter_attributes = [..Base::defaults("computer")])]
+#[model(table_name = "at_logins", filter_attributes = [..Base::defaults("computer")])]
 pub struct Computer {
     pub id: Id<Computer>,
     pub name: Option<String>,
@@ -37,7 +37,7 @@ pub struct Computer {
 }
 
 /// Parent defaults plus an entry of its own.
-#[model(table = "at_logins", filter_attributes = [..Base::defaults("bike"), AttrFilter::name_contains("serial")])]
+#[model(table_name = "at_logins", filter_attributes = [..Base::defaults("bike"), AttrFilter::name_contains("serial")])]
 pub struct Bike {
     pub id: Id<Bike>,
     pub secret_attribute: Option<String>,

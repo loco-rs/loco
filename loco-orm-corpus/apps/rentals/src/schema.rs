@@ -174,7 +174,7 @@ pub struct Listing {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "listing_amenities", key = (listing_id, amenity_id))]
+#[model(table_name = "listing_amenities", primary_key = (listing_id, amenity_id))]
 #[belongs_to(listing: Listing)]
 #[belongs_to(amenity: Amenity)]
 pub struct ListingAmenity {
@@ -184,7 +184,7 @@ pub struct ListingAmenity {
     pub created_at: Timestamp,
 }
 
-#[model(table = "availability_blocks")]
+#[model(table_name = "availability_blocks")]
 #[belongs_to(listing: Listing)]
 pub struct AvailabilityBlock {
     pub id: Id<AvailabilityBlock>,

@@ -27,7 +27,7 @@ macro_rules! developer {
 
 developer! {
     /// `DeveloperOrderedBySalary`: `default_scope { order("salary DESC") }`.
-    #[model(table = "developers", default_scope = by_salary)]
+    #[model(table_name = "developers", default_scope = by_salary)]
     BySalary
 }
 fn by_salary(q: Query<BySalary>) -> Query<BySalary> {
@@ -44,7 +44,7 @@ impl BySalary {
 developer! {
     /// `DeveloperCalledDavid` and the lambda / block / callable / class-method variants:
     /// every spelling of `where(name: "David")` is one typed function.
-    #[model(table = "developers", default_scope = david)]
+    #[model(table_name = "developers", default_scope = david)]
     CalledDavid
 }
 fn david(q: Query<CalledDavid>) -> Query<CalledDavid> {
@@ -54,7 +54,7 @@ fn david(q: Query<CalledDavid>) -> Query<CalledDavid> {
 developer! {
     /// `LazyBlockReferencingScopeDeveloperCalledDavid`: `default_scope { david }`, where
     /// `david` is a named scope (a function on the model).
-    #[model(table = "developers", default_scope = via_named_scope)]
+    #[model(table_name = "developers", default_scope = via_named_scope)]
     ViaNamedScope
 }
 impl ViaNamedScope {
@@ -70,7 +70,7 @@ fn via_named_scope(q: Query<ViaNamedScope>) -> Query<ViaNamedScope> {
 
 developer! {
     /// `DeveloperCalledJamis`: `default_scope { where(name: "Jamis") }`.
-    #[model(table = "developers", default_scope = jamis)]
+    #[model(table_name = "developers", default_scope = jamis)]
     CalledJamis
 }
 fn jamis(q: Query<CalledJamis>) -> Query<CalledJamis> {
@@ -80,7 +80,7 @@ fn jamis(q: Query<CalledJamis>) -> Query<CalledJamis> {
 developer! {
     /// `InheritedPoorDeveloperCalledJamis` and `MultiplePoorDeveloperCalledJamis`: two
     /// default scopes, applied in the order written.
-    #[model(table = "developers", default_scope = poor_jamis_name, default_scope = poor_jamis_salary)]
+    #[model(table_name = "developers", default_scope = poor_jamis_name, default_scope = poor_jamis_salary)]
     PoorJamis
 }
 fn poor_jamis_name(q: Query<PoorJamis>) -> Query<PoorJamis> {
@@ -92,7 +92,7 @@ fn poor_jamis_salary(q: Query<PoorJamis>) -> Query<PoorJamis> {
 
 developer! {
     /// `DeveloperwithDefaultMentorScopeNot`: `default_scope -> { where(mentor_id: 1) }`.
-    #[model(table = "developers", default_scope = mentor_one)]
+    #[model(table_name = "developers", default_scope = mentor_one)]
     MentorScoped
 }
 fn mentor_one(q: Query<MentorScoped>) -> Query<MentorScoped> {
@@ -101,7 +101,7 @@ fn mentor_one(q: Query<MentorScoped>) -> Query<MentorScoped> {
 
 developer! {
     /// `DeveloperWithDefaultMentorScopeAllQueries`: the same scope with `all_queries: true`.
-    #[model(table = "developers", default_scope_all_queries = mentor_one_all)]
+    #[model(table_name = "developers", default_scope_all_queries = mentor_one_all)]
     MentorAllQueries
 }
 fn mentor_one_all(q: Query<MentorAllQueries>) -> Query<MentorAllQueries> {
@@ -111,7 +111,7 @@ fn mentor_one_all(q: Query<MentorAllQueries>) -> Query<MentorAllQueries> {
 developer! {
     /// `DeveloperWithDefaultNilableFirmScopeAllQueries`: the scope is `nil` (no `firm_id`),
     /// so it adds nothing.
-    #[model(table = "developers", default_scope_all_queries = nilable_firm)]
+    #[model(table_name = "developers", default_scope_all_queries = nilable_firm)]
     NilableFirm
 }
 fn nilable_firm(q: Query<NilableFirm>) -> Query<NilableFirm> {
@@ -120,7 +120,7 @@ fn nilable_firm(q: Query<NilableFirm>) -> Query<NilableFirm> {
 
 developer! {
     /// `DeveloperWithIncludedMentorDefaultScopeNotAllQueriesAndDefaultScopeFirmWithAllQueries`.
-    #[model(table = "developers", default_scope = mixed_mentor, default_scope_all_queries = mixed_firm)]
+    #[model(table_name = "developers", default_scope = mixed_mentor, default_scope_all_queries = mixed_firm)]
     MixedScopes
 }
 fn mixed_mentor(q: Query<MixedScopes>) -> Query<MixedScopes> {
@@ -134,7 +134,7 @@ developer! {
     /// `DeveloperCalledDavid` (`default_scope { where("name = 'David'") }`): a string
     /// condition gives a new row no default. `like` is the typed condition that is not an
     /// equality, so a created row keeps a null `name`.
-    #[model(table = "developers", default_scope = david_like)]
+    #[model(table_name = "developers", default_scope = david_like)]
     CalledDavidCond
 }
 fn david_like(q: Query<CalledDavidCond>) -> Query<CalledDavidCond> {

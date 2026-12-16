@@ -2,13 +2,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_one(thing: Thing, counter_cache = things_count)]
 pub struct Owner {
     pub id: Id<Owner>,
 }
 
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub owner_id: Option<Id<Owner>>,

@@ -19,7 +19,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_h
 }
 
 /// `users` read through its `active` column (the arel schema has it; `User` does not list it).
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct UserActive {
     pub id: Id<UserActive>,
     pub active: Option<bool>,

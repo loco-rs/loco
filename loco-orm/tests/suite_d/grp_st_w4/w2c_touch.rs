@@ -18,7 +18,7 @@ use loco_orm::exec::Clock;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "w2c_posts")]
+#[model(table_name = "w2c_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
@@ -27,7 +27,7 @@ pub struct Post {
 }
 
 // guide: touch
-#[model(table = "w2c_comments")]
+#[model(table_name = "w2c_comments")]
 #[belongs_to(post: Post, touch)]
 pub struct Comment {
     pub id: Id<Comment>,

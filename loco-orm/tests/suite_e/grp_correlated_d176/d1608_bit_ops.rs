@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1608_flags")]
+#[model(table_name = "d1608_flags")]
 pub struct Flag {
     pub id: Id<Flag>,
     pub name: String,

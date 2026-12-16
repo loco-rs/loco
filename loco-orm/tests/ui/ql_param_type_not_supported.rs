@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};
 use loco_orm::statement_cache::StatementCache;
 
-#[model(table = "items")]
+#[model(table_name = "items")]
 pub struct Item {
     pub id: Id<Item>,
     pub owner: Option<String>,

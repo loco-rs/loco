@@ -4,20 +4,20 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_many(interests: Interest, foreign_key = human_id)]
 pub struct Human {
     pub id: Id<Human>,
 }
 
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 #[belongs_to(human: Human)]
 pub struct Interest {
     pub id: Id<Interest>,
     pub human_id: Option<Id<Human>>,
 }
 
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 #[belongs_to(human: Human, inverse_of = interests)]
 pub struct Face {
     pub id: Id<Face>,

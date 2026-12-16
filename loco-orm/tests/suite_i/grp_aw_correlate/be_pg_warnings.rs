@@ -214,13 +214,13 @@ async fn unrecognized_oid_is_a_typed_error() {
     assert!(matches!(r, Err(loco_orm::Error::Decode { .. })), "{r:?}");
 }
 
-#[model(table = "bpw_view")]
+#[model(table_name = "bpw_view")]
 pub struct Viewed {
     pub id: Id<Viewed>,
     pub name: String,
 }
 
-#[model(table = "bpw_copy")]
+#[model(table_name = "bpw_copy")]
 pub struct Copied {
     pub id: Id<Copied>,
     pub name: String,

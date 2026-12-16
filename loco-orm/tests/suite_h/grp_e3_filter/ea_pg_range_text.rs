@@ -208,7 +208,7 @@ fn display_reads_back() {
 
 // ----- time zone awareness, on PostgreSQL ------------------------------------------------------
 
-#[model(table = "ea_range_tz")]
+#[model(table_name = "ea_range_tz")]
 pub struct Zoned {
     pub id: Id<Zoned>,
     pub tstz_range: Option<PgRange<Offset>>,
@@ -534,7 +534,7 @@ fn unused(_: Bound<i32>, _: Decimal) {}
 
 // ----- numrange infinity (D715) ----------------------------------------------------------------
 
-#[model(table = "ea_range_numinf")]
+#[model(table_name = "ea_range_numinf")]
 pub struct NumInf {
     pub id: Id<NumInf>,
     pub r: Option<PgRange<Infinitable<Decimal>>>,

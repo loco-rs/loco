@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1610_docs")]
+#[model(table_name = "d1610_docs")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub name: String,

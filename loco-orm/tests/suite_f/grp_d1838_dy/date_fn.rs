@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{count, date};
 
-#[model(table = "dtf_events")]
+#[model(table_name = "dtf_events")]
 pub struct Event {
     pub id: Id<Event>,
     pub at: Option<NaiveDateTime>,

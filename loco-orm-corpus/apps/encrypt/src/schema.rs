@@ -144,19 +144,19 @@ pub type Email = loco_orm::IgnoreCase<EmailFolded, EmailOriginal>;
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub ssn: Encrypted<Ssn>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: Option<Encrypted<EmailFolded>>,
     pub original_email: Option<Encrypted<EmailOriginal>>,
-    #[validate(unique(allow_null))]
+    #[validate(uniqueness(allow_null))]
     pub nick: Option<Encrypted<Nick>>,
     pub bio: Encrypted<Bio>,
     pub note: Option<Encrypted<Note>>,
 }
 
 /// `people` as the pre-rotation code wrote it.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct OldPerson {
     pub id: Id<OldPerson>,
     pub name: String,
@@ -166,7 +166,7 @@ pub struct OldPerson {
 }
 
 /// `people` as the database holds it.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct Stored {
     pub id: Id<Stored>,
     pub name: String,

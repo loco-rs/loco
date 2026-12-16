@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "cf_authors")]
+#[model(table_name = "cf_authors")]
 #[has_many(books: Book)]
 #[has_many(reviews: Review, through = books, source = reviews)]
 pub struct Author {
@@ -16,7 +16,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "cf_books")]
+#[model(table_name = "cf_books")]
 #[belongs_to(author: Author)]
 #[has_many(reviews: Review)]
 pub struct Book {
@@ -25,21 +25,21 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "cf_reviews")]
+#[model(table_name = "cf_reviews")]
 #[belongs_to(book: Book)]
 pub struct Review {
     pub id: Id<Review>,
     pub book_id: Id<Book>,
 }
 
-#[model(table = "cf_carts", key = (shop_id, id))]
+#[model(table_name = "cf_carts", primary_key = (shop_id, id))]
 #[has_many(items: Item, foreign_key = (shop_id, cart_id))]
 pub struct Cart {
     pub shop_id: i64,
     pub id: i64,
 }
 
-#[model(table = "cf_items")]
+#[model(table_name = "cf_items")]
 #[belongs_to(cart: Cart, foreign_key = (shop_id, cart_id))]
 pub struct Item {
     pub id: Id<Item>,

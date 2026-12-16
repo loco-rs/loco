@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_ad_authors")]
+#[model(table_name = "ag_ad_authors")]
 pub struct AdAuthor {
     pub id: Id<AdAuthor>,
     pub name: String,
     pub rank: i32,
 }
 
-#[model(table = "ag_ad_books")]
+#[model(table_name = "ag_ad_books")]
 pub struct AdBook {
     pub id: Id<AdBook>,
     pub author_id: Id<AdAuthor>,

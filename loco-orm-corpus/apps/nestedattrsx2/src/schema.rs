@@ -52,7 +52,7 @@ pub fn skip_toy(p: &ToyParams) -> bool {
     p.name.clone().flatten().as_deref() == Some("skip")
 }
 
-#[model(table = "captains", params)]
+#[model(table_name = "captains", params)]
 #[has_many(birds: Bird, foreign_key = captain_id,
            nested(allow_destroy, limit = 3, reject_all_blank, index_errors))]
 #[has_many(toys: Toy, foreign_key = captain_id, nested(allow_destroy, reject_if = skip_toy))]
@@ -63,7 +63,7 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
-#[model(table = "birds", params)]
+#[model(table_name = "birds", params)]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]
@@ -72,7 +72,7 @@ pub struct Bird {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "toys", params)]
+#[model(table_name = "toys", params)]
 pub struct Toy {
     pub id: Id<Toy>,
     #[validate(presence)]
@@ -80,14 +80,14 @@ pub struct Toy {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "boats", params)]
+#[model(table_name = "boats", params)]
 pub struct Boat {
     pub id: Id<Boat>,
     pub name: Option<String>,
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "ships", params)]
+#[model(table_name = "ships", params)]
 pub struct Ship {
     pub id: Id<Ship>,
     pub name: Option<String>,

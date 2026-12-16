@@ -22,21 +22,21 @@ use loco_orm::{
 purpose!(pub Invite = "invite");
 purpose!(pub Reset = "reset");
 
-#[model(table = "sg_users")]
+#[model(table_name = "sg_users")]
 pub struct SgUser {
     pub id: Id<SgUser>,
     pub name: String,
     pub digest: Option<String>,
 }
 
-#[model(table = "sg_slugs")]
+#[model(table_name = "sg_slugs")]
 pub struct SgSlug {
-    #[key]
+    #[primary_key]
     pub slug: String,
     pub title: String,
 }
 
-#[model(table = "sg_pairs", key = (shop_id, id))]
+#[model(table_name = "sg_pairs", primary_key = (shop_id, id))]
 pub struct SgPair {
     pub shop_id: i32,
     pub id: i32,

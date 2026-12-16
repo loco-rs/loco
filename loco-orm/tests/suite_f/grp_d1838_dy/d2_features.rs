@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d2_pirates")]
+#[model(table_name = "d2_pirates")]
 pub struct Pirate {
     pub id: Id<Pirate>,
     pub catchphrase: Option<String>,

@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw::{self, WithValues};
 
-#[model(table = "fcr_firms")]
+#[model(table_name = "fcr_firms")]
 pub struct Firm {
     pub id: Id<Firm>,
     pub name: String,

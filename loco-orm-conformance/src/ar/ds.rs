@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 
 /// `Post` (`post.rb`) with `alias_attribute :text, :body` and
 /// `alias_attribute :comments_count, :legacy_comments_count`, over the whole `posts` row.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct DsPost {
     pub id: Id<DsPost>,
     pub author_id: Option<i64>,
@@ -44,7 +44,7 @@ impl DsPost {
 
 /// An `essays` row (`essay.rb`): `belongs_to :writer, polymorphic: true`. The polymorphic
 /// reference is its two columns, `writer_type` and `writer_id`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct DsEssay {
     pub id: Id<DsEssay>,
     #[column(name = "type")]
@@ -59,7 +59,7 @@ pub struct DsEssay {
 crate::ser_model!(DsEssay);
 
 /// A shape for the names a select list gives its entries: `title AS post_title`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct TitleAs {
     pub id: Id<TitleAs>,
     pub post_title: String,
@@ -69,7 +69,7 @@ crate::ser_model!(TitleAs);
 // ---- default scope on association loads ---------------------------------------------------------
 
 /// `BadReference` (`reference.rb`): `default_scope { where(favorite: false) }` over `references`.
-#[model(table = "references", default_scope = not_favorite)]
+#[model(table_name = "references", default_scope = not_favorite)]
 pub struct BadReference {
     pub id: Id<BadReference>,
     pub person_id: Option<Id<DsPerson>>,
@@ -87,7 +87,7 @@ fn not_favorite(q: Query<BadReference>) -> Query<BadReference> {
 /// `Person` (`person.rb`) reduced to its `BadReference` associations:
 /// `has_many :bad_references` and
 /// `has_many :fixed_bad_references, -> { where favorite: true }, class_name: "BadReference"`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(bad_references: BadReference, foreign_key = person_id)]
 #[has_many(fixed_bad_references: BadReference, foreign_key = person_id,
     scope = |q| q.rewhere(BadReference::favorite.eq(true)))]
@@ -99,7 +99,7 @@ crate::ser_model!(DsPerson);
 
 /// `FirstPost` (`post.rb`): `default_scope { where(id: 1) }` over `posts`, with
 /// `has_many :comments, foreign_key: :post_id`.
-#[model(table = "posts", default_scope = first_only)]
+#[model(table_name = "posts", default_scope = first_only)]
 #[has_many(comments: FirstComment, foreign_key = post_id)]
 pub struct FirstPost {
     pub id: Id<FirstPost>,
@@ -131,7 +131,7 @@ fn first_only(q: Query<FirstPost>) -> Query<FirstPost> {
 }
 
 /// `Comment` with `belongs_to :first_post, foreign_key: :post_id` (`comment.rb:23`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(first_post: FirstPost, foreign_key = post_id)]
 pub struct FirstComment {
     pub id: Id<FirstComment>,
@@ -163,7 +163,7 @@ crate::ser_model!(FirstComment);
 
 /// `SpecialPostWithDefaultScope` with the `author_id` column an association reads:
 /// `default_scope { where(id: [1, 5, 6]) }`.
-#[model(table = "posts", default_scope = ids_one_five_six)]
+#[model(table_name = "posts", default_scope = ids_one_five_six)]
 pub struct SpecialPostDs {
     pub id: Id<SpecialPostDs>,
     pub author_id: Option<i64>,
@@ -179,7 +179,7 @@ fn ids_one_five_six(q: Query<SpecialPostDs>) -> Query<SpecialPostDs> {
 /// `Author` (`author.rb`) reduced to the associations whose targets carry a default scope:
 /// `has_one :first_post`, `has_many :first_posts`, `has_many :special_posts_with_default_scope`
 /// and `has_many :posts`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(first_post: FirstPost, foreign_key = author_id)]
 #[has_many(special_posts_with_default_scope: SpecialPostDs, foreign_key = author_id)]
 #[has_many(posts: DsPost, foreign_key = author_id)]
@@ -195,7 +195,7 @@ crate::ser_model!(DsAuthor);
 
 /// `Client` (`company.rb`): `belongs_to :bob_firm, -> { where name: "Bob" }, class_name: "Firm",
 /// foreign_key: "client_of"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(bob_firm: crate::ar::assoc::Company, foreign_key = client_of,
     scope = |q| q.filter(crate::ar::assoc::Company::name.eq("Bob")))]
 pub struct DsClient {
@@ -219,7 +219,7 @@ crate::ser_model!(DsClient);
 // ---- default scope that is not a filter on `approved` ---------------------------------------------
 
 /// `Topic` with `default_scope { where(approved: true) }` (`dup_test.rb:170`).
-#[model(table = "topics", default_scope = approved_only)]
+#[model(table_name = "topics", default_scope = approved_only)]
 pub struct DsTopic {
     pub id: Id<DsTopic>,
     pub title: Option<String>,
@@ -246,7 +246,7 @@ impl<S, L> AnonymousExtension for Query<DsTopic, S, L> {
 
 /// `Post` with `has_many :lazy_readers` (a `LazyReader` default scope, `skimmer = true`) and
 /// `has_many :lazy_readers_skimmers_or_not, -> { where(skimmer: [true, false]) }`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(lazy_readers: crate::ar::assoc::t4::LazyReader, foreign_key = post_id)]
 #[has_many(lazy_readers_skimmers_or_not: crate::ar::assoc::t4::LazyReader, foreign_key = post_id,
     scope = |q| q.rewhere(crate::ar::assoc::t4::LazyReader::skimmer.in_list([true, false])))]
@@ -260,7 +260,7 @@ crate::ser_model!(DsLazyPost);
 /// `ProjectUnscopingDavidDefaultScope` (`project.rb`): `has_and_belongs_to_many :developers,
 /// -> { unscope(where: :name) }, class_name: "LazyBlockDeveloperCalledDavid"`: the target's
 /// default scope (`where(name: "David")`) is taken off the link.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(developers: crate::ar::assoc::d1::CalledDavid, join_table = "developers_projects",
     foreign_key = "project_id", association_foreign_key = "developer_id",
     scope = |q| q.unscope(crate::ar::assoc::d1::CalledDavid::name))]

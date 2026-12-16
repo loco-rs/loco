@@ -66,7 +66,7 @@ pub struct Keeper {
     pub name: String,
 }
 
-#[model(table = "animals", sti(column = kind))]
+#[model(table_name = "animals", sti(column = kind))]
 #[belongs_to(keeper: Keeper)]
 #[has_many(toys: Toy, as = owner)]
 pub struct Animal {
@@ -76,7 +76,7 @@ pub struct Animal {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy], within = [Animal]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy], within = [Animal]))]
 #[belongs_to(keeper: Keeper)]
 #[has_many(bones: Bone, foreign_key = dog_id)]
 #[has_many(toys: Toy, as = owner)]
@@ -87,7 +87,7 @@ pub struct Dog {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat], within = [Animal]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Cat], within = [Animal]))]
 #[belongs_to(keeper: Keeper)]
 pub struct Cat {
     pub id: Id<Cat>,
@@ -108,6 +108,6 @@ pub struct Bone {
 pub struct Toy {
     pub id: Id<Toy>,
     pub name: String,
-    #[morph_to(Animal)]
+    #[polymorphic(Animal)]
     pub owner: Owner,
 }

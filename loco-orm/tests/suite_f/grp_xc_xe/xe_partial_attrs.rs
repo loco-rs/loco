@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xe_pa_accounts")]
+#[model(table_name = "xe_pa_accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub name: String,

@@ -7,7 +7,7 @@ use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, Use
 use loco_orm_conformance::prelude::*;
 
 /// The derived table `bar` of `Arel::Nodes::Lateral.new(subquery.as("bar"))`: its one column, `id`.
-#[model(table = "bar", key = none)]
+#[model(table_name = "bar", primary_key = none)]
 pub struct Bar {
     pub id: Id<User>,
 }

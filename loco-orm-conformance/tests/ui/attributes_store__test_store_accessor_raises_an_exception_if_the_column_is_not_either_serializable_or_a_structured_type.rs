@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct User {
     pub id: Id<User>,
     #[column(stored(color))]

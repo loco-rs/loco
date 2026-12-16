@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bpn_numbers")]
+#[model(table_name = "bpn_numbers")]
 pub struct Number {
     pub id: Id<Number>,
     pub single: Option<f32>,

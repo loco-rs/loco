@@ -1,7 +1,7 @@
 // Only `decimal(precision, scale)` follows `#[transient(..)]`.
 use loco_orm::prelude::*;
 
-#[model(table = "vi_notes")]
+#[model(table_name = "vi_notes")]
 pub struct Note {
     pub id: Id<Note>,
     #[transient(float)]

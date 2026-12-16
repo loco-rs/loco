@@ -8,20 +8,20 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fxe_parents")]
+#[model(table_name = "fxe_parents")]
 pub struct Parent {
     pub id: Id<Parent>,
     pub name: String,
 }
 
-#[model(table = "fxe_kids")]
+#[model(table_name = "fxe_kids")]
 pub struct Kid {
     pub id: Id<Kid>,
     pub parent_id: Option<i64>,
     pub name: String,
 }
 
-#[model(table = "fxe_stamped")]
+#[model(table_name = "fxe_stamped")]
 pub struct Stamped {
     pub id: Id<Stamped>,
     pub name: String,
@@ -29,7 +29,7 @@ pub struct Stamped {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "fxe_plain", record_timestamps = false)]
+#[model(table_name = "fxe_plain", record_timestamps = false)]
 pub struct Plain {
     pub id: Id<Plain>,
     pub name: String,

@@ -1,5 +1,5 @@
-//! R2: `#[model(view)]` (read-only, keyed only by an explicit `#[key]`) and
-//! `#[model(key = none)]` (writable, no key), on SQLite and (with `ORM_PG_URL`)
+//! R2: `#[model(view)]` (read-only, keyed only by an explicit `#[primary_key]`) and
+//! `#[model(primary_key = none)]` (writable, no key), on SQLite and (with `ORM_PG_URL`)
 //! Postgres. The examples of `docs/guide/basics.md` §4.1 are the items between
 //! the `// guide:` markers here, verbatim. The compile-time halves are
 //! `tests/ui/r2_view_*.rs` and `tests/ui/r2_keyless_*.rs`.
@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Model;
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: String,
@@ -22,23 +22,23 @@ pub struct Book {
 
 // guide: view
 /// `CREATE VIEW paperbacks AS SELECT name, status FROM books WHERE format = 'paperback'`
-#[model(view, table = "paperbacks")]
+#[model(view, table_name = "paperbacks")]
 pub struct Paperback {
     pub name: String,
     pub status: i32,
 }
 
 /// A view that exposes the table's key: mark it, a view never assumes `id`.
-#[model(view, table = "ebooks")]
+#[model(view, table_name = "ebooks")]
 pub struct Ebook {
-    #[key]
+    #[primary_key]
     pub id: Id<Book>,
     pub name: String,
 }
 // end guide
 
 /// A view with an `id` column that is not marked: no key.
-#[model(view, table = "ebooks")]
+#[model(view, table_name = "ebooks")]
 pub struct EbookRow {
     pub id: Id<Book>,
     pub name: String,
@@ -46,7 +46,7 @@ pub struct EbookRow {
 
 // guide: keyless
 /// An append-only log with no primary key.
-#[model(table = "events", key = none)]
+#[model(table_name = "events", primary_key = none)]
 pub struct Event {
     pub name: String,
     pub hits: i32,

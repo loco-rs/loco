@@ -158,7 +158,7 @@ async fn numeric_data__test_numeric_fields_with_scale() {
 
 /// `NumericData` with the two balances as `numeric` values that may be `NaN`
 /// (`loco_orm::pg::PgNumeric`).
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct NumericNan {
     pub id: Id<NumericNan>,
     pub bank_balance: Option<loco_orm::pg::PgNumeric>,

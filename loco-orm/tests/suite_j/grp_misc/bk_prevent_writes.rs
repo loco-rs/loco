@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bk_pw_items")]
+#[model(table_name = "bk_pw_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

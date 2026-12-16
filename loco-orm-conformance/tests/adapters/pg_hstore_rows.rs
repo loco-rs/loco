@@ -11,7 +11,7 @@ use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `PostgresqlHstoreTest::Hstore` over `hstores`.
-#[model(table = "hstores")]
+#[model(table_name = "hstores")]
 pub struct HstoreRow {
     pub id: Id<HstoreRow>,
     pub tags: Option<Hstore>,

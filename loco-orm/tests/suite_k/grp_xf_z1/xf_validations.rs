@@ -10,10 +10,10 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Graph;
 
-#[model(table = "xfv_things")]
+#[model(table_name = "xfv_things")]
 pub struct Thing {
     pub id: Id<Thing>,
-    #[validate(presence, unique)]
+    #[validate(presence, uniqueness)]
     pub code: String,
     #[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
     pub age: Option<i32>,
@@ -25,18 +25,18 @@ pub struct Thing {
     pub even_one: i32,
     #[validate(numericality(only_integer, allow_nil))]
     pub ratio: Option<f64>,
-    #[validate(length(max = 3))]
+    #[validate(length(maximum = 3))]
     pub tag: String,
 }
 
-#[model(table = "xfv_owners")]
+#[model(table_name = "xfv_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
 /// The implicit foreign key `owner_id` is the one checked.
-#[model(table = "xfv_pets")]
+#[model(table_name = "xfv_pets")]
 #[belongs_to(owner: Owner, required)]
 pub struct Pet {
     pub id: Id<Pet>,
@@ -45,14 +45,14 @@ pub struct Pet {
 }
 
 /// `validates :players, presence: true`.
-#[model(table = "xfv_teams")]
+#[model(table_name = "xfv_teams")]
 #[has_many(players: Player, presence)]
 pub struct Team {
     pub id: Id<Team>,
     pub name: String,
 }
 
-#[model(table = "xfv_players")]
+#[model(table_name = "xfv_players")]
 #[belongs_to(team: Team)]
 pub struct Player {
     pub id: Id<Player>,

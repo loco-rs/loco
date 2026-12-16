@@ -342,7 +342,7 @@ pub enum AgencyKind {
 }
 
 /// `Agency`: an STI subtype that declares its own `has_many :projects` with nested attributes.
-#[model(table = "companies", sti(column = type_, kinds = [AgencyKind::Agency]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [AgencyKind::Agency]))]
 #[has_many(projects: AgencyProject, foreign_key = firm_id, nested)]
 pub struct Agency {
     pub id: Id<Agency>,
@@ -352,7 +352,7 @@ pub struct Agency {
 }
 
 /// `Project` of an agency.
-#[model(table = "projects", params)]
+#[model(table_name = "projects", params)]
 pub struct AgencyProject {
     pub id: Id<AgencyProject>,
     pub name: Option<String>,

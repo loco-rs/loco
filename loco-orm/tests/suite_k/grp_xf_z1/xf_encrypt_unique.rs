@@ -67,12 +67,12 @@ impl Scheme for Folded {
     }
 }
 
-#[model(table = "xfe_people")]
+#[model(table_name = "xfe_people")]
 pub struct Person {
     pub id: Id<Person>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub ssn: Encrypted<Plain>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: Encrypted<Folded>,
 }
 

@@ -4,7 +4,7 @@ use loco_orm::prelude::*;
 use loco_orm::{Serializable, Spec};
 
 #[derive(serde::Serialize)]
-#[model(table = "d1857_authors")]
+#[model(table_name = "d1857_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
@@ -12,7 +12,7 @@ pub struct Author {
 }
 
 #[derive(serde::Serialize)]
-#[model(table = "d1857_posts")]
+#[model(table_name = "d1857_posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
@@ -77,14 +77,14 @@ fn nil_included_relation_has_no_key() {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "d1857_m_authors")]
+#[model(table_name = "d1857_m_authors")]
 pub struct MAuthor {
     pub id: Id<MAuthor>,
     pub name: String,
 }
 
 #[derive(serde::Serialize)]
-#[model(table = "d1857_m_posts")]
+#[model(table_name = "d1857_m_posts")]
 #[belongs_to(author: MAuthor)]
 pub struct MPost {
     pub id: Id<MPost>,

@@ -18,7 +18,7 @@ use loco_orm::Dialect;
 
 /// `has_one :post` (the default order, title ascending), `has_one :last_post, -> { reorder(title:
 /// :desc) }` and `has_one :newest_post, -> { order(id: :desc) }` (an `order` adds).
-#[model(table = "eg_authors")]
+#[model(table_name = "eg_authors")]
 #[has_one(post: Post, foreign_key = author_id)]
 #[has_one(last_post: Post, foreign_key = author_id, scope = |q| q.reorder(Post::title.desc()))]
 #[has_one(newest_post: Post, foreign_key = author_id, scope = |q| q.order(Post::id.desc()))]
@@ -28,7 +28,7 @@ pub struct Author {
 }
 
 /// `default_scope { order(:title) }`.
-#[model(table = "eg_posts", default_scope = by_title)]
+#[model(table_name = "eg_posts", default_scope = by_title)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,

@@ -7,30 +7,30 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "sp_posts")]
+#[model(table_name = "sp_posts")]
 #[has_many(comments: Comment)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "sp_comments")]
+#[model(table_name = "sp_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
 }
 
-#[model(table = "sp_items")]
+#[model(table_name = "sp_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
 }
 
-#[model(table = "sp_taggings")]
+#[model(table_name = "sp_taggings")]
 pub struct Tagging {
     pub id: Id<Tagging>,
-    #[morph_to(Post, Item)]
+    #[polymorphic(Post, Item)]
     pub taggable: Option<Taggable>,
 }
 

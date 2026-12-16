@@ -24,12 +24,12 @@ fn is_code(code: &str) -> bool {
     code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase())
 }
 
-#[model(table = "kv_items")]
+#[model(table_name = "kv_items")]
 pub struct Item {
     pub id: Id<Item>,
-    #[validate(presence, length(min = 3, max = 8))]
+    #[validate(presence, length(minimum = 3, maximum = 8))]
     pub name: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
     #[validate(format = is_code)]
     pub code: Option<String>,

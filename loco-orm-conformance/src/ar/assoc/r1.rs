@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 
 /// `Author`: `has_many :posts`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
@@ -18,7 +18,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `Post`: `belongs_to :author`, `has_many :comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
@@ -30,7 +30,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `Comment`: `belongs_to :post`, `has_many :ratings`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 #[has_many(ratings: Rating, foreign_key = comment_id)]
 pub struct Comment {
@@ -41,7 +41,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// `Rating`: `belongs_to :comment`.
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[belongs_to(comment: Comment)]
 pub struct Rating {
     pub id: Id<Rating>,

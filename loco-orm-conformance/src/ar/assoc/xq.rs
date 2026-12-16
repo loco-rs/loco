@@ -14,12 +14,12 @@ use loco_orm::prelude::*;
 use loco_orm::{ColumnRef, Inspect};
 
 /// `TitlePrimaryKeyTopic < Topic` (`self.primary_key = :title`).
-#[model(table = "topics", sti(column = type_))]
+#[model(table_name = "topics", sti(column = type_))]
 pub struct TitlePrimaryKeyTopic {
     /// The `id` column, an ordinary attribute here (the key is `title`).
     #[column(name = "id")]
     pub topic_id: i64,
-    #[key]
+    #[primary_key]
     #[column(max_len = 250)]
     pub title: String,
     pub author_name: Option<String>,
@@ -50,7 +50,7 @@ pub struct TitlePrimaryKeyTopic {
 
 macro_rules! topic {
     ($($opt:tt)*) => {
-        #[model(table = "topics", $($opt)*)]
+        #[model(table_name = "topics", $($opt)*)]
         pub struct Topic {
             pub id: Id<Topic>,
             #[column(max_len = 250)]
@@ -114,7 +114,7 @@ pub mod inspecting {
 }
 
 /// `class NonExistentTable < ActiveRecord::Base; end`: no such table.
-#[model(table = "non_existent_tables")]
+#[model(table_name = "non_existent_tables")]
 pub struct NonExistentTable {
     pub id: Id<NonExistentTable>,
 }
@@ -142,7 +142,7 @@ pub enum AnyPost {
 /// `Topic` with its `serialize :content` (YAML) and `alias_attribute :heading, :title`
 /// (`topic.rb`), for the `attribute_for_inspect` rows: the inspected `content` is the decoded
 /// value (`["some_value"]`), not the YAML text.
-#[model(table = "topics", alias_attribute(heading = "title"))]
+#[model(table_name = "topics", alias_attribute(heading = "title"))]
 pub struct YamlTopic {
     pub id: Id<YamlTopic>,
     #[column(max_len = 250)]
@@ -174,7 +174,7 @@ pub struct YamlTopic {
 }
 
 /// `NonPrimaryKey` (`non_primary_key.rb`): `non_primary_keys` has an `id` column that is not a key.
-#[model(table = "non_primary_keys", key = none)]
+#[model(table_name = "non_primary_keys", primary_key = none)]
 pub struct NonPrimaryKey {
     pub id: Option<i32>,
     #[timestamp(created)]
@@ -185,7 +185,7 @@ pub struct NonPrimaryKey {
 pub mod virtual_field {
     use loco_orm::prelude::*;
 
-    #[model(table = "topics")]
+    #[model(table_name = "topics")]
     pub struct Topic {
         pub id: Id<Topic>,
         pub title: Option<String>,

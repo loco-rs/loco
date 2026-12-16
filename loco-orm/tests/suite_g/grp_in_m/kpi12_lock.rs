@@ -10,7 +10,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "kl_jobs")]
+#[model(table_name = "kl_jobs")]
 pub struct Job {
     pub id: Id<Job>,
     pub owner: String,

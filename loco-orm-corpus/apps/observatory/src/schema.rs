@@ -91,7 +91,7 @@ pub struct Sample {
 
 /// PostgreSQL only: an observation window over time (`tstzrange`) and a reading band (`numrange`,
 /// whose upper bound may be infinity).
-#[model(table = "windows")]
+#[model(table_name = "windows")]
 pub struct Bucket {
     pub id: Id<Bucket>,
     pub station_id: Id<Station>,
@@ -103,9 +103,9 @@ pub struct Bucket {
 }
 
 /// PostgreSQL only: free-form labels (`hstore`), structured attributes (`jsonb`) and a position.
-#[model(table = "station_tags")]
+#[model(table_name = "station_tags")]
 pub struct StationTag {
-    #[key]
+    #[primary_key]
     pub station_id: Id<Station>,
     pub labels: Hstore,
     pub attrs: Json<serde_json::Value>,

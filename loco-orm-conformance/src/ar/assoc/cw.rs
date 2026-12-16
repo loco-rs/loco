@@ -8,7 +8,7 @@ fn defaulty(q: Query<CwBulb>) -> Query<CwBulb> {
 }
 
 /// `Car`: `has_many :foo_bulbs, -> { where(name: "foo") }, class_name: "Bulb"`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(foo_bulbs: CwBulb, foreign_key = car_id, scope = |q| q.unscope(CwBulb::name).filter(CwBulb::name.eq("foo")))]
 pub struct CwCar {
     pub id: Id<CwCar>,
@@ -27,7 +27,7 @@ pub struct CwCar {
 crate::ser_model!(CwCar);
 
 /// `Bulb`: `default_scope { where(name: "defaulty") }`, `belongs_to :car`.
-#[model(table = "bulbs", default_scope = defaulty)]
+#[model(table_name = "bulbs", default_scope = defaulty)]
 #[belongs_to(car: CwCar)]
 pub struct CwBulb {
     #[column(name = "ID")]
@@ -42,7 +42,7 @@ crate::ser_model!(CwBulb);
 
 /// `Developer` (`developer.rb`) with `accepts_nested_attributes_for :projects`
 /// (`has_and_belongs_to_many :projects`); `ignored_columns = [:first_name, :last_name]`.
-#[model(table = "developers", params)]
+#[model(table_name = "developers", params)]
 #[has_and_belongs_to_many(projects: CwProject, join_table = "developers_projects",
     foreign_key = "developer_id", association_foreign_key = "project_id", nested)]
 pub struct CwDeveloper {
@@ -60,7 +60,7 @@ pub struct CwDeveloper {
 crate::ser_model!(CwDeveloper);
 
 /// `Project` (`project.rb`): the target of the nested `projects`.
-#[model(table = "projects", params)]
+#[model(table_name = "projects", params)]
 pub struct CwProject {
     pub id: Id<CwProject>,
     pub name: Option<String>,

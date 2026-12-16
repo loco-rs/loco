@@ -23,7 +23,7 @@ fn oh_noes() -> Error {
 }
 
 /// `Pirate` with `has_one :ship` and `has_many :birds`, both `autosave`.
-#[model(table = "pirates", callbacks)]
+#[model(table_name = "pirates", callbacks)]
 #[has_one(ship: XqShip, foreign_key = pirate_id, autosave)]
 #[has_many(birds: XqBird, foreign_key = pirate_id, autosave)]
 pub struct XqPirate {
@@ -52,7 +52,7 @@ impl Callbacks for XqPirate {
 }
 
 /// `Ship`: `belongs_to :pirate` (autosave), `has_many :parts` (autosave); saving a ship called "Oh noes!" fails.
-#[model(table = "ships", callbacks)]
+#[model(table_name = "ships", callbacks)]
 #[belongs_to(pirate: XqPirate, foreign_key = pirate_id, autosave)]
 #[has_many(parts: XqShipPart, foreign_key = ship_id, autosave)]
 pub struct XqShip {
@@ -81,7 +81,7 @@ impl Callbacks for XqShip {
     }
 }
 
-#[model(table = "ship_parts")]
+#[model(table_name = "ship_parts")]
 pub struct XqShipPart {
     pub id: Id<XqShipPart>,
     #[validate(presence)]
@@ -90,7 +90,7 @@ pub struct XqShipPart {
 }
 
 /// `Bird`: saving a bird called "Oh noes!" fails.
-#[model(table = "birds", callbacks)]
+#[model(table_name = "birds", callbacks)]
 pub struct XqBird {
     pub id: Id<XqBird>,
     #[validate(presence)]
@@ -298,7 +298,7 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
 
 /// `ShipWithoutNestedAttributes`: `has_many :prisoners, inverse_of: :ship`; `validates :name, presence: true`
 /// (declared twice in Rails).
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[has_many(prisoners: XqPrisoner, foreign_key = ship_id)]
 pub struct XqCyclicShip {
     pub id: Id<XqCyclicShip>,
@@ -307,7 +307,7 @@ pub struct XqCyclicShip {
 }
 
 /// `Prisoner`: `belongs_to :ship, autosave: true, inverse_of: :prisoners`.
-#[model(table = "prisoners")]
+#[model(table_name = "prisoners")]
 #[belongs_to(ship: XqCyclicShip, foreign_key = ship_id, autosave)]
 pub struct XqPrisoner {
     pub id: Id<XqPrisoner>,

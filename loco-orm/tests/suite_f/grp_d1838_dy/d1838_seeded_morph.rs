@@ -8,24 +8,24 @@ use loco_orm::raw;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-#[model(table = "d1838_sm_posts")]
+#[model(table_name = "d1838_sm_posts")]
 #[has_many(notes: Note, as = subject)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "d1838_sm_pages")]
+#[model(table_name = "d1838_sm_pages")]
 #[has_many(notes: Note, as = subject)]
 pub struct Page {
     pub id: Id<Page>,
     pub title: String,
 }
 
-#[model(table = "d1838_sm_notes")]
+#[model(table_name = "d1838_sm_notes")]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Post, Page)]
+    #[polymorphic(Post, Page)]
     pub subject: Subject,
     pub body: String,
 }

@@ -167,7 +167,7 @@ impl Scheme for Floating {
 
 macro_rules! author {
     ($model:ident, $scheme:ty) => {
-        #[model(table = "authors")]
+        #[model(table_name = "authors")]
         pub struct $model {
             pub id: Id<$model>,
             pub name: Encrypted<$scheme>,
@@ -183,7 +183,7 @@ author!(FixedAuthor, Fixed);
 author!(MixedAuthor, Mixed);
 author!(FloatingAuthor, Floating);
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct RawAuthor {
     pub id: Id<RawAuthor>,
     pub name: String,

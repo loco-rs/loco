@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Dialect};
 
-#[model(table = "xfs_widgets")]
+#[model(table_name = "xfs_widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
     pub name: String,

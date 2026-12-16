@@ -15,7 +15,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
 
-#[model(table = "kr_authors")]
+#[model(table_name = "kr_authors")]
 #[has_many(posts: Post, dependent = delete)]
 #[has_many(tags: Tag, through = posts, source = tags)]
 #[has_one(profile: Profile, dependent = nullify)]
@@ -28,7 +28,7 @@ pub struct Author {
     pub posts_count: i64,
 }
 
-#[model(table = "kr_posts")]
+#[model(table_name = "kr_posts")]
 #[belongs_to(author: Author, counter_cache = posts_count)]
 #[has_many(taggings: Tagging, dependent = delete_all)]
 #[has_many(tags: Tag, through = taggings)]
@@ -38,14 +38,14 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "kr_tags")]
+#[model(table_name = "kr_tags")]
 #[has_many(taggings: Tagging, dependent = restrict)]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "kr_taggings")]
+#[model(table_name = "kr_taggings")]
 #[belongs_to(post: Post)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -54,7 +54,7 @@ pub struct Tagging {
     pub tag_id: Id<Tag>,
 }
 
-#[model(table = "kr_profiles")]
+#[model(table_name = "kr_profiles")]
 #[belongs_to(author: Author)]
 #[has_one(badge: Badge)]
 pub struct Profile {
@@ -63,7 +63,7 @@ pub struct Profile {
     pub bio: String,
 }
 
-#[model(table = "kr_badges")]
+#[model(table_name = "kr_badges")]
 #[belongs_to(profile: Profile)]
 pub struct Badge {
     pub id: Id<Badge>,

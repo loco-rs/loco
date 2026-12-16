@@ -12,16 +12,16 @@ use loco_orm::raw;
 
 use super::common;
 
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct Default {
     pub id: Id<Default>,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub char1: Option<String>,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub char2: Option<String>,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub char3: Option<String>,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub multiline_default: Option<String>,
 }
 

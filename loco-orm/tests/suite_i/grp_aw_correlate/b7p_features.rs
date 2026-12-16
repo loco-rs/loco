@@ -19,7 +19,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Collection;
 
-#[model(table = "b7p_authors")]
+#[model(table_name = "b7p_authors")]
 #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
 #[has_one(profile: Profile, dependent = nullify)]
 pub struct Author {
@@ -27,7 +27,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "b7p_books")]
+#[model(table_name = "b7p_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,
@@ -35,7 +35,7 @@ pub struct Book {
     pub title: String,
 }
 
-#[model(table = "b7p_profiles")]
+#[model(table_name = "b7p_profiles")]
 #[belongs_to(author: Author)]
 pub struct Profile {
     pub id: Id<Profile>,
@@ -43,7 +43,7 @@ pub struct Profile {
     pub bio: String,
 }
 
-#[model(table = "b7p_clubs")]
+#[model(table_name = "b7p_clubs")]
 #[has_many(memberships: Membership, foreign_key = club_id)]
 #[has_many(members: Member, through = memberships, source = member)]
 pub struct Club {
@@ -51,7 +51,7 @@ pub struct Club {
     pub name: String,
 }
 
-#[model(table = "b7p_members")]
+#[model(table_name = "b7p_members")]
 #[has_one(membership: Membership, foreign_key = member_id)]
 #[has_one(club: Club, through = membership, source = club)]
 pub struct Member {
@@ -59,7 +59,7 @@ pub struct Member {
     pub name: String,
 }
 
-#[model(table = "b7p_memberships")]
+#[model(table_name = "b7p_memberships")]
 #[belongs_to(club: Club)]
 #[belongs_to(member: Member)]
 pub struct Membership {
@@ -70,14 +70,14 @@ pub struct Membership {
     pub note: Option<String>,
 }
 
-#[model(table = "b7p_devs")]
+#[model(table_name = "b7p_devs")]
 #[has_and_belongs_to_many(projects: Project, join_table = "b7p_devs_projects")]
 pub struct Dev {
     pub id: Id<Dev>,
     pub name: String,
 }
 
-#[model(table = "b7p_projects")]
+#[model(table_name = "b7p_projects")]
 pub struct Project {
     pub id: Id<Project>,
     pub name: String,

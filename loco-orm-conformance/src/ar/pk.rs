@@ -8,9 +8,9 @@ use loco_orm::prelude::*;
 
 /// `Subscriber` (`self.primary_key = "nick"`): the table also has a plain `id` column
 /// that is not the key, and the counters.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct PkSubscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(name = "id")]
@@ -23,14 +23,14 @@ pub struct PkSubscriber {
 crate::ser_model!(PkSubscriber);
 
 /// `PrimaryKeyWithAutoIncrementTest::AutoIncrement`, over a table the test creates.
-#[model(table = "auto_increments")]
+#[model(table_name = "auto_increments")]
 pub struct AutoIncrement {
     pub id: Id<AutoIncrement>,
 }
 crate::ser_model!(AutoIncrement);
 
 /// `PrimaryKeyIntegerTest::Widget`, over a table the test creates.
-#[model(table = "widgets")]
+#[model(table_name = "widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
 }
@@ -39,7 +39,7 @@ crate::ser_model!(Widget);
 /// `Author` for the `through` rows that visit one table twice (`nested_through_associations_test.rb`):
 /// `similar_posts` (`-> { distinct }, through: :tags, source: :tagged_posts`) and `ordered_posts`
 /// (the same over `ordered_tags`; a join ignores the order a scope puts on the link).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: NestedPost, foreign_key = author_id)]
 #[has_many(tags: Tag, through = posts, source = tags)]
 #[has_many(similar_posts: Post, through = tags, source = tagged_posts, scope = |q| q.distinct())]
@@ -58,7 +58,7 @@ crate::ser_model!(PkAuthor);
 /// `Member` for `club_category` (`has_one :club_category, through: :club, source: :category`):
 /// `current_membership` is the `CurrentMembership` subtype of `memberships`, whose integer `type`
 /// is `1` (a `Membership` enum); the link carries it as its scope.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(current_membership: PkMembership, foreign_key = member_id, scope = |q| q.filter(PkMembership::type_.eq(1)))]
 #[has_one(club: PkClub, through = current_membership, source = club)]
 #[has_one(club_category: Category, through = club, source = category)]
@@ -72,7 +72,7 @@ pub struct PkMember {
 crate::ser_model!(PkMember);
 
 /// `Membership`.
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(club: PkClub)]
 pub struct PkMembership {
     pub id: Id<PkMembership>,
@@ -91,7 +91,7 @@ pub struct PkMembership {
 crate::ser_model!(PkMembership);
 
 /// `Club`: `belongs_to :category`.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[belongs_to(category: Category, foreign_key = category_id)]
 pub struct PkClub {
     pub id: Id<PkClub>,

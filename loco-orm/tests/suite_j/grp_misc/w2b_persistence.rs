@@ -18,14 +18,14 @@ use loco_orm::prelude::*;
 use loco_orm::Dialect;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "w2b_notes", callbacks)]
+#[model(table_name = "w2b_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
 }
 
 // guide: hooks
-#[model(table = "guide_subscribers", callbacks)]
+#[model(table_name = "guide_subscribers", callbacks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,

@@ -431,14 +431,14 @@ async fn deadline_does_not_fire_below_its_value() {
 
 // -- the remaining blackhole rows (D630) ---------------------------------------------------
 
-#[model(table = "kp_shops")]
+#[model(table_name = "kp_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub n: i64,
 }
 
-#[model(table = "kp_items")]
+#[model(table_name = "kp_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,

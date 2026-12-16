@@ -52,7 +52,7 @@ pub struct Item {
 }
 
 /// PostgreSQL only.
-#[model(table = "item_tags")]
+#[model(table_name = "item_tags")]
 pub struct ItemTags {
     pub id: Id<ItemTags>,
     pub tags: Vec<String>,

@@ -904,7 +904,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Belongs::new(parent.__into_child()))
     }
 
-    /// Attach the record a polymorphic `#[morph_to]` field points at (`chef.employable =
+    /// Attach the record a polymorphic `#[polymorphic]` field points at (`chef.employable =
     /// DrinkDesigner.new`): it is saved first, and its kind and key become the field's two
     /// columns. A new record is saved; a stored one is only linked.
     pub fn belongs_to_morph<F, T, G, I>(

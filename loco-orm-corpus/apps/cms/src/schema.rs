@@ -329,9 +329,9 @@ pub struct Redirect {
 }
 
 /// The ancestors walk of cms.02: a page and every page above it (a recursive CTE, not a table).
-#[model(table = "page_lineage")]
+#[model(table_name = "page_lineage")]
 pub struct PageLineage {
-    #[key]
+    #[primary_key]
     pub id: Id<Page>,
     pub parent_id: Option<Id<Page>>,
     pub path: String,
@@ -340,9 +340,9 @@ pub struct PageLineage {
 }
 
 /// The ranked posts of cms.18 (a CTE over `ROW_NUMBER()`, not a table).
-#[model(table = "ranked_posts")]
+#[model(table_name = "ranked_posts")]
 pub struct RankedPost {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
     pub author_id: Option<i64>,
     pub slug: String,
@@ -351,17 +351,17 @@ pub struct RankedPost {
 }
 
 /// The subtree walk of cms.26/43: a page and every page below it (a recursive CTE).
-#[model(table = "page_subtree")]
+#[model(table_name = "page_subtree")]
 pub struct PageSubtree {
-    #[key]
+    #[primary_key]
     pub id: Id<Page>,
     pub path: String,
     pub depth: i32,
 }
 
 /// The reply walk of cms.35: a comment and every reply below it (a recursive CTE).
-#[model(table = "comment_thread")]
+#[model(table_name = "comment_thread")]
 pub struct CommentThread {
-    #[key]
+    #[primary_key]
     pub id: Id<Comment>,
 }

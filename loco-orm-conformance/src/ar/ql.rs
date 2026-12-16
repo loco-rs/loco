@@ -6,20 +6,20 @@
 use loco_orm::prelude::*;
 
 /// `Topic.validates_uniqueness_of(:title)`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct QlTopic {
     pub id: Id<QlTopic>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub content: Option<String>,
 }
 
 /// `Topic.validates_uniqueness_of(:title, conditions: -> { where.not(author_name: nil) })`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct QlTopicConditions {
     pub id: Id<QlTopicConditions>,
-    #[validate(unique(conditions = named_author))]
+    #[validate(uniqueness(conditions = named_author))]
     pub title: Option<String>,
     pub author_name: Option<String>,
 }
@@ -29,26 +29,26 @@ fn named_author(_: &Draft<'_, QlTopicConditions>) -> Cond<QlTopicConditions> {
 }
 
 /// `Topic.validates_uniqueness_of(:title, case_sensitive: true)`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct QlTopicCaseSensitive {
     pub id: Id<QlTopicCaseSensitive>,
-    #[validate(unique(case_sensitive))]
+    #[validate(uniqueness(case_sensitive))]
     pub title: Option<String>,
     pub author_name: Option<String>,
 }
 
 /// `Topic.validates_uniqueness_of(:title, scope: :author_name)`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct QlTopicScoped {
     pub id: Id<QlTopicScoped>,
-    #[validate(unique(scope = author_name))]
+    #[validate(uniqueness(scope = author_name))]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub content: Option<String>,
 }
 
 /// `Event`: the row `TopicWithEvent` points at through `parent_id`.
-#[model(table = "events")]
+#[model(table_name = "events")]
 pub struct QlEvent {
     pub id: Id<QlEvent>,
     pub title: Option<String>,
@@ -56,23 +56,23 @@ pub struct QlEvent {
 
 /// `TopicWithEvent.validates_uniqueness_of(:event)`: the association is its foreign key,
 /// `parent_id`, which Rails' `resolve_attributes` also swaps in.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct QlTopicWithEvent {
     pub id: Id<QlTopicWithEvent>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub parent_id: Option<i32>,
     pub content: Option<String>,
 }
 
 /// `Post.select(:id)`: a record loaded with only its key (`annotate_test.rb`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct QlPost {
     pub id: Id<QlPost>,
 }
 crate::ser_model!(QlPost);
 
 /// `Liquid` (`liquid.rb`): `has_many :molecules`.
-#[model(table = "liquid")]
+#[model(table_name = "liquid")]
 #[has_many(molecules: QlMolecule, foreign_key = liquid_id)]
 pub struct QlLiquid {
     pub id: Id<QlLiquid>,
@@ -80,7 +80,7 @@ pub struct QlLiquid {
 }
 
 /// `Molecule`: `has_many :electrons`.
-#[model(table = "molecules")]
+#[model(table_name = "molecules")]
 #[has_many(electrons: QlElectron, foreign_key = molecule_id)]
 pub struct QlMolecule {
     pub id: Id<QlMolecule>,
@@ -89,7 +89,7 @@ pub struct QlMolecule {
 }
 
 /// `Electron`.
-#[model(table = "electrons")]
+#[model(table_name = "electrons")]
 pub struct QlElectron {
     pub id: Id<QlElectron>,
     pub molecule_id: Option<i32>,

@@ -219,7 +219,7 @@ type IgnoreLenient = IgnoreCase<FoldedLenient, OriginalLenient>;
 
 // ---- models ----------------------------------------------------------------------------------
 
-#[model(table = "er_record_posts")]
+#[model(table_name = "er_record_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<Encrypted<Rand>>,
@@ -227,84 +227,84 @@ pub struct Post {
     pub tags_count: Option<i32>,
 }
 /// The same table with the body under another key.
-#[model(table = "er_record_posts")]
+#[model(table_name = "er_record_posts")]
 pub struct PostWrongKey {
     pub id: Id<PostWrongKey>,
     pub title: Option<Encrypted<Rand>>,
     pub body: Option<Encrypted<BodyWrong>>,
 }
-#[model(table = "er_record_posts")]
+#[model(table_name = "er_record_posts")]
 pub struct PostDisk {
     pub id: Id<PostDisk>,
     pub title: Option<String>,
     pub body: Option<String>,
     pub tags_count: Option<i32>,
 }
-#[model(table = "er_record_posts")]
+#[model(table_name = "er_record_posts")]
 pub struct PostOldDigest {
     pub id: Id<PostOldDigest>,
     pub title: Option<Encrypted<OldDigest>>,
 }
-#[model(table = "er_record_posts")]
+#[model(table_name = "er_record_posts")]
 pub struct PostNewDigest {
     pub id: Id<PostNewDigest>,
     pub title: Option<Encrypted<NewDigest>>,
 }
 
-#[model(table = "er_record_authors")]
+#[model(table_name = "er_record_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_record_authors")]
+#[model(table_name = "er_record_authors")]
 pub struct AuthorLenient {
     pub id: Id<AuthorLenient>,
     pub name: Option<Encrypted<RandLenient>>,
 }
-#[model(table = "er_record_authors")]
+#[model(table_name = "er_record_authors")]
 pub struct AuthorWithKey {
     pub id: Id<AuthorWithKey>,
     pub name: Option<Encrypted<AuthorOwn>>,
 }
-#[model(table = "er_record_authors")]
+#[model(table_name = "er_record_authors")]
 pub struct AuthorDisk {
     pub id: Id<AuthorDisk>,
     pub name: Option<String>,
 }
 
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<Encrypted<Det>>,
     pub format: Option<String>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookLenient {
     pub id: Id<BookLenient>,
     pub name: Option<Encrypted<DetLenient>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookDowncase {
     pub id: Id<BookDowncase>,
     pub name: Option<Encrypted<DetDown>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookFailing {
     pub id: Id<BookFailing>,
     pub name: Option<Encrypted<Failing>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookCompressed {
     pub id: Id<BookCompressed>,
     pub name: Option<Encrypted<Compress>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookIgnoresCase {
     pub id: Id<BookIgnoresCase>,
     pub name: Option<Encrypted<Folded>>,
     pub original_name: Option<Encrypted<Original>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookIgnoresCaseLenient {
     pub id: Id<BookIgnoresCaseLenient>,
     pub name: Option<Encrypted<FoldedLenient>>,
@@ -317,28 +317,28 @@ impl BookIgnoresCaseLenient {
         format!("{}-overridden", name.unwrap_or_default())
     }
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookBinary {
     pub id: Id<BookBinary>,
     pub logo: Option<EncryptedBytes<Rand>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookSerializedBinary {
     pub id: Id<BookSerializedBinary>,
     pub logo: Option<EncryptedJson<Vec<String>, Rand>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookNormalized {
     pub id: Id<BookNormalized>,
     #[column(normalize = lower)]
     pub name: Option<Encrypted<Det>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookDated {
     pub id: Id<BookDated>,
     pub name: Option<EncryptedSerialized<NaiveDate, Rand>>,
 }
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookDisk {
     pub id: Id<BookDisk>,
     pub name: Option<String>,
@@ -358,28 +358,28 @@ fn untitled() -> Encrypted<DetDefault> {
 }
 #[rustfmt::skip]
 scheme!(DetDefault, strict(), const DETERMINISTIC: bool = true;);
-#[model(table = "er_record_books")]
+#[model(table_name = "er_record_books")]
 pub struct BookWithDefault {
     pub id: Id<BookWithDefault>,
     #[column(initial = untitled)]
     pub name: Option<Encrypted<DetDefault>>,
 }
 /// The table whose `name` column carries a database default.
-#[model(table = "er_record_defaults")]
+#[model(table_name = "er_record_defaults")]
 pub struct DefaultedBook {
     pub id: Id<DefaultedBook>,
     pub name: Option<Encrypted<DetLenient>>,
     pub format: Option<String>,
 }
 
-#[model(table = "er_record_lights")]
+#[model(table_name = "er_record_lights")]
 pub struct Light {
     pub id: Id<Light>,
     pub state: Option<EncryptedSerialized<Vec<String>, Rand>>,
     pub long_state: Option<EncryptedSerialized<Vec<String>, Rand>>,
 }
 /// The second declaration order of the serialized attribute: its own scheme.
-#[model(table = "er_record_lights")]
+#[model(table_name = "er_record_lights")]
 pub struct LightFirst {
     pub id: Id<LightFirst>,
     pub state: Option<EncryptedSerialized<Vec<String>, Det>>,
@@ -389,13 +389,13 @@ pub struct LightFirst {
 pub struct Colors {
     pub color: String,
 }
-#[model(table = "er_record_lights")]
+#[model(table_name = "er_record_lights")]
 pub struct LightWithStore {
     pub id: Id<LightWithStore>,
     pub state: Option<EncryptedSerialized<Colors, Rand>>,
     pub long_state: Option<EncryptedSerialized<Vec<String>, Rand>>,
 }
-#[model(table = "er_record_lights")]
+#[model(table_name = "er_record_lights")]
 pub struct LightDisk {
     pub id: Id<LightDisk>,
     pub state: Option<String>,

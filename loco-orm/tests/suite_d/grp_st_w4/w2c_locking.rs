@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
 // guide: nullable lock
-#[model(table = "w2c_gadgets")]
+#[model(table_name = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
     pub title: String,

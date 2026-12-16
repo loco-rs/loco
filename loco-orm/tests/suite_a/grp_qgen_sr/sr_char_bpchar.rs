@@ -10,9 +10,9 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "srb_parts")]
+#[model(table_name = "srb_parts")]
 pub struct Part {
-    #[key]
+    #[primary_key]
     #[column(char = 6)]
     pub code: String,
     pub label: String,

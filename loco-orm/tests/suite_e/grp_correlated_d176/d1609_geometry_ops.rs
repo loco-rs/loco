@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1609_shapes")]
+#[model(table_name = "d1609_shapes")]
 pub struct Shape {
     pub id: Id<Shape>,
     pub name: String,

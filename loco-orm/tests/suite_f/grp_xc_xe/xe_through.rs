@@ -13,7 +13,7 @@ use loco_orm::raw;
 
 static VERBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-#[model(table = "xe_th_doctors")]
+#[model(table_name = "xe_th_doctors")]
 #[has_many(appointments: Appointment)]
 #[has_many(vips: Patient, through = appointments, source = patient, scope = |q| q.filter(Patient::vip.eq(true)))]
 #[has_many(patients: Patient, through = appointments, source = patient)]
@@ -22,7 +22,7 @@ pub struct Doctor {
     pub name: String,
 }
 
-#[model(table = "xe_th_patients")]
+#[model(table_name = "xe_th_patients")]
 pub struct Patient {
     pub id: Id<Patient>,
     pub name: String,
@@ -34,7 +34,7 @@ fn no() -> bool {
     false
 }
 
-#[model(table = "xe_th_appointments")]
+#[model(table_name = "xe_th_appointments")]
 #[belongs_to(doctor: Doctor)]
 #[belongs_to(patient: Patient)]
 pub struct Appointment {
@@ -43,7 +43,7 @@ pub struct Appointment {
     pub patient_id: Id<Patient>,
 }
 
-#[model(table = "xe_th_tags")]
+#[model(table_name = "xe_th_tags")]
 #[has_many(taggings: Tagging)]
 #[has_many(videos: Video, through = taggings, source = taggable, source_type = Video)]
 pub struct Tag {
@@ -51,24 +51,24 @@ pub struct Tag {
     pub name: String,
 }
 
-#[model(table = "xe_th_videos")]
+#[model(table_name = "xe_th_videos")]
 pub struct Video {
     pub id: Id<Video>,
     pub title: String,
 }
 
-#[model(table = "xe_th_posts")]
+#[model(table_name = "xe_th_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "xe_th_taggings")]
+#[model(table_name = "xe_th_taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Post, Video)]
+    #[polymorphic(Post, Video)]
     pub taggable: TaggingTaggable,
 }
 

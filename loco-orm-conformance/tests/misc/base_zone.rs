@@ -125,7 +125,7 @@ impl Ser for BrokenDown {
     }
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct WrittenTopic {
     pub id: Id<WrittenTopic>,
     pub written_on: Option<Timestamp>,
@@ -190,7 +190,7 @@ async fn base__test_preserving_time_objects_with_time_with_zone_conversion_to_de
     );
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct DummyTimeTopic {
     pub id: Id<DummyTimeTopic>,
     pub bonus_time: Option<loco_orm::Time>,

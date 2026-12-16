@@ -23,7 +23,7 @@ const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
 // ---- authors, posts, taggings -------------------------------------------------------------
 
 /// `Author` (`author.rb`) with the nested `through` relations of the test.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(books: Book, foreign_key = author_id)]
 #[has_many(taggings: PostTagging, through = posts, source = taggings)]
@@ -53,7 +53,7 @@ crate::ser_model!(Author);
 
 /// `Post` (`post.rb`): `taggings, as: :taggable`, `tags`, `first_taggings`, `first_blue_tags`,
 /// `first_blue_tags_2`, `comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(special_comments: Comment, foreign_key = post_id, scope = |q| q.filter(Comment::type_.eq("SpecialComment")))]
@@ -89,14 +89,14 @@ crate::ser_model!(Post);
 
 /// `Tagging` (`tagging.rb`) seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed
 /// over `Post`, and `belongs_to :blue_tag, -> { where tags: { name: "Blue" } }`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 #[belongs_to(blue_tag: Tag, foreign_key = tag_id, scope = |q| q.filter(Tag::name.eq("Blue")))]
 pub struct PostTagging {
     pub id: Id<PostTagging>,
     pub tag_id: Option<Id<Tag>>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(Post)]
+    #[polymorphic(Post)]
     pub taggable: PostTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -106,7 +106,7 @@ crate::ser_model!(PostTagging);
 
 /// `Categorization` (`categorization.rb`): `has_many :post_taggings, through: :author,
 /// source: :taggings`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(author: Author)]
 #[has_many(post_taggings: PostTagging, through = author, source = taggings)]
 pub struct Categorization {
@@ -121,7 +121,7 @@ crate::ser_model!(Categorization);
 
 /// `Category` (`category.rb`): `has_and_belongs_to_many :posts`, `post_comments`,
 /// `ordered_post_comments` (`-> { order(id: :desc) }`).
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: Post, join_table = "categories_posts")]
 #[has_many(post_comments: Comment, through = posts, source = comments)]
 #[has_many(ordered_post_comments: Comment, through = posts, source = comments, scope = |q| q.order(Comment::id.desc()))]
@@ -138,7 +138,7 @@ crate::ser_model!(Category);
 // ---- books, subscriptions ---------------------------------------------------------------------
 
 /// `Book` (`book.rb`): `has_many :subscriptions`. Only the key is declared; no port reads a book.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(subscriptions: Subscription, foreign_key = book_id)]
 pub struct Book {
     pub id: Id<Book>,
@@ -146,7 +146,7 @@ pub struct Book {
 }
 
 /// `Subscription` (`subscription.rb`): `belongs_to :subscriber`, `belongs_to :book`.
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 #[belongs_to(subscriber: Subscriber)]
 #[belongs_to(book: Book)]
 pub struct Subscription {
@@ -156,9 +156,9 @@ pub struct Subscription {
 }
 
 /// `Subscriber` (`subscriber.rb`), keyed on the string `nick`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(name = "id")]
@@ -173,7 +173,7 @@ crate::ser_model!(Subscriber);
 // ---- members, clubs, organizations -------------------------------------------------------------
 
 /// `Member` (`member.rb`).
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[belongs_to(member_type: MemberType, foreign_key = member_type_id)]
 #[has_one(member_detail: MemberDetail, foreign_key = member_id)]
 #[has_one(organization: Organization, through = member_detail, source = organization)]
@@ -194,7 +194,7 @@ pub struct Member {
 crate::ser_model!(Member);
 
 /// `MemberType` (`member_type.rb`).
-#[model(table = "member_types")]
+#[model(table_name = "member_types")]
 pub struct MemberType {
     pub id: Id<MemberType>,
     pub name: Option<String>,
@@ -204,7 +204,7 @@ crate::ser_model!(MemberType);
 /// `MemberDetail` (`member_detail.rb`): `belongs_to :member`, `:organization`, `has_one
 /// :member_type, through: :member`, `has_many :organization_member_details, through:
 /// :organization, source: :member_details`.
-#[model(table = "member_details")]
+#[model(table_name = "member_details")]
 #[belongs_to(member: Member)]
 #[belongs_to(organization: Organization)]
 #[has_one(member_type: MemberType, through = member, source = member_type)]
@@ -218,7 +218,7 @@ pub struct MemberDetail {
 crate::ser_model!(MemberDetail);
 
 /// `Essay` (`essay.rb`): `belongs_to :category, primary_key: :name`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[belongs_to(category: Category, foreign_key = category_id, primary_key = name)]
 pub struct Essay {
     pub id: Id<Essay>,
@@ -230,7 +230,7 @@ crate::ser_model!(Essay);
 
 /// `Organization` (`organization.rb`): `has_many :member_details`, `:authors` and `:author` over
 /// `name`, and the throughs that end in `Category`.
-#[model(table = "organizations")]
+#[model(table_name = "organizations")]
 #[has_many(member_details: MemberDetail, foreign_key = organization_id)]
 #[has_many(authors: Author, foreign_key = organization_id, primary_key = name)]
 #[has_one(author: Author, foreign_key = organization_id, primary_key = name)]
@@ -243,12 +243,12 @@ pub struct Organization {
 crate::ser_model!(Organization);
 
 /// `Sponsor` (`sponsor.rb`) with `sponsorable` closed over `Member`.
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 #[belongs_to(sponsor_club: Club, foreign_key = club_id)]
 pub struct MemberSponsor {
     pub id: Id<MemberSponsor>,
     pub club_id: Option<Id<Club>>,
-    #[morph_to(Member)]
+    #[polymorphic(Member)]
     pub sponsorable: SponsorSponsorable,
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
@@ -256,7 +256,7 @@ pub struct MemberSponsor {
 crate::ser_model!(MemberSponsor);
 
 /// `Sponsor` with the plain columns.
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 #[belongs_to(sponsor_club: Club, foreign_key = club_id)]
 pub struct Sponsor {
     pub id: Id<Sponsor>,
@@ -269,7 +269,7 @@ pub struct Sponsor {
 crate::ser_model!(Sponsor);
 
 /// `Club` (`club.rb`): `has_one :sponsor`.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[has_one(sponsor: Sponsor, foreign_key = club_id)]
 pub struct Club {
     pub id: Id<Club>,
@@ -282,7 +282,7 @@ crate::ser_model!(Club);
 
 /// `Person` (`person.rb`): `agents, class_name: "Person", foreign_key: "primary_contact_id"`,
 /// `posts through readers`, `agents_posts through agents`, `agents_posts_authors`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(readers: Reader, foreign_key = person_id)]
 #[has_many(posts: F1Post, through = readers, source = post)]
 #[has_many(agents: Person, foreign_key = primary_contact_id)]
@@ -318,7 +318,7 @@ crate::ser_model!(Person);
 
 /// `Reference` (`reference.rb`): `belongs_to :person`, `has_many :agents_posts_authors,
 /// through: :person`.
-#[model(table = "references")]
+#[model(table_name = "references")]
 #[belongs_to(person: Person)]
 #[has_many(agents_posts_authors: F1Author, through = person, source = agents_posts_authors)]
 pub struct Reference {
@@ -333,7 +333,7 @@ crate::ser_model!(Reference);
 
 /// `Job` (`job.rb`): `has_many :references`, `:people through references`, `:agents through
 /// people`.
-#[model(table = "jobs")]
+#[model(table_name = "jobs")]
 #[has_many(references: Reference, foreign_key = job_id)]
 #[has_many(people: Person, through = references, source = person)]
 #[has_many(agents: Person, through = people, source = agents)]
@@ -347,7 +347,7 @@ crate::ser_model!(Job);
 
 /// `Hotel` (`hotel.rb`): `departments`, `chefs through departments`, `cake_designers` and
 /// `drink_designers` through `chefs` over the polymorphic `employable`.
-#[model(table = "hotels")]
+#[model(table_name = "hotels")]
 #[has_many(departments: Department, foreign_key = hotel_id)]
 #[has_many(chefs: Chef, through = departments, source = chefs)]
 #[has_many(cake_designers: CakeDesigner, through = chefs, source = employable, source_type = CakeDesigner)]
@@ -359,7 +359,7 @@ pub struct Hotel {
 crate::ser_model!(Hotel);
 
 /// `Department` (`department.rb`).
-#[model(table = "departments")]
+#[model(table_name = "departments")]
 #[has_many(chefs: Chef, foreign_key = department_id)]
 pub struct Department {
     pub id: Id<Department>,
@@ -368,11 +368,11 @@ pub struct Department {
 crate::ser_model!(Department);
 
 /// `Chef` (`chef.rb`): `belongs_to :employable, polymorphic: true`, `has_many :recipes`.
-#[model(table = "chefs")]
+#[model(table_name = "chefs")]
 #[has_many(recipes: Recipe, foreign_key = chef_id)]
 pub struct Chef {
     pub id: Id<Chef>,
-    #[morph_to(CakeDesigner, DrinkDesigner)]
+    #[polymorphic(CakeDesigner, DrinkDesigner)]
     pub employable: Employable,
     pub department_id: Option<Id<Department>>,
     pub employable_list_type: Option<String>,
@@ -385,7 +385,7 @@ pub struct Chef {
 crate::ser_model!(Chef);
 
 /// `Recipe` (`recipe.rb`): `belongs_to :chef`, `belongs_to :hotel`.
-#[model(table = "recipes")]
+#[model(table_name = "recipes")]
 pub struct Recipe {
     pub id: Id<Recipe>,
     pub chef_id: Option<Id<Chef>>,
@@ -394,7 +394,7 @@ pub struct Recipe {
 crate::ser_model!(Recipe);
 
 /// `CakeDesigner` (`cake_designer.rb`): `has_one :chef, as: :employable`.
-#[model(table = "cake_designers")]
+#[model(table_name = "cake_designers")]
 #[has_one(chef: Chef, as = employable)]
 pub struct CakeDesigner {
     pub id: Id<CakeDesigner>,
@@ -402,7 +402,7 @@ pub struct CakeDesigner {
 crate::ser_model!(CakeDesigner);
 
 /// `DrinkDesigner` (`drink_designer.rb`): `has_one :chef, as: :employable`.
-#[model(table = "drink_designers")]
+#[model(table_name = "drink_designers")]
 #[has_one(chef: Chef, as = employable)]
 pub struct DrinkDesigner {
     pub id: Id<DrinkDesigner>,

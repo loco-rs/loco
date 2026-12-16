@@ -3,13 +3,13 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub person_id: Option<i64>,
 }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(posts: Post, foreign_key = person_id)]
 pub struct Person {
     pub id: Id<Person>,

@@ -98,7 +98,7 @@ pub struct Note {
 #[model]
 pub struct Comment {
     pub id: Id<Comment>,
-    #[morph_to(Topic, Photo, counter_cache = comments_count)]
+    #[polymorphic(Topic, Photo, counter_cache = comments_count)]
     pub commentable: CommentCommentable,
     pub body: String,
 }

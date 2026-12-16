@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub content: Option<Json<BTreeMap<String, String>>>,

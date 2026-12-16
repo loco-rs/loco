@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d969_stores")]
+#[model(table_name = "d969_stores")]
 pub struct Store {
     pub id: Id<Store>,
     pub name: String,

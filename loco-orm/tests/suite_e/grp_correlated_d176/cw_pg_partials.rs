@@ -77,7 +77,7 @@ async fn cursor_reads_under_preventing_writes() {
     .unwrap();
 }
 
-#[model(table = "cw_cidrs")]
+#[model(table_name = "cw_cidrs")]
 pub struct Net {
     pub id: Id<Net>,
     pub net: Option<Cidr>,
@@ -189,7 +189,7 @@ async fn reflected_tsvector_and_ltree_columns() {
     ddl(&db, &["DROP TABLE cw_reflect_ts"]).await;
 }
 
-#[model(table = "cw_inf")]
+#[model(table_name = "cw_inf")]
 pub struct Inf {
     pub id: Id<Inf>,
     pub name: String,

@@ -24,7 +24,7 @@ pub const CURRENT_MEMBERSHIP: i32 = 1;
 /// target, so the condition sits on the first link (`favorite_membership`), which reaches
 /// the same rows. `membership` is read in key order explicitly: Rails leaves it unordered and a
 /// preload takes the first row, so the order is stated for the reversed-select run.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(current_membership: Membership, foreign_key = member_id,
     scope = |q| q.filter(Membership::type_.eq(CURRENT_MEMBERSHIP)))]
 #[has_one(membership: Membership, foreign_key = member_id, scope = |q| q.order(Membership::id.asc()))]
@@ -46,7 +46,7 @@ pub struct Member {
 crate::ser_model!(Member);
 
 /// `Club` (`club.rb`): `belongs_to :category`.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[belongs_to(category: Category, foreign_key = category_id)]
 pub struct Club {
     pub id: Id<Club>,
@@ -56,7 +56,7 @@ pub struct Club {
 crate::ser_model!(Club);
 
 /// `Membership` (`membership.rb`): the join row, with `type` as the enum's integer.
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(member: Member, foreign_key = member_id)]
 #[belongs_to(club: Club, foreign_key = club_id)]
 pub struct Membership {
@@ -92,7 +92,7 @@ impl Ser for Membership {
 
 /// `Author` (`author.rb`): the `essay` links with `primary_key: :name`. `as: :writer` is the
 /// `writer_type` condition on the first link, as in T4.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(essay: Essay, foreign_key = writer_id, primary_key = name,
     scope = |q| q.filter(Essay::writer_type.eq("Author")))]
 #[has_one(essay_category: Category, through = essay, source = category)]
@@ -115,7 +115,7 @@ crate::ser_model!(Author);
 /// `Human`: `has_many :interests, inverse_of: :human`, `accepts_nested_attributes_for :interests`
 /// (and the `reject_if: proc { true }, allow_destroy: true` variant of
 /// `test_destroy_works_independent_of_reject_if`).
-#[model(table = "humans", params)]
+#[model(table_name = "humans", params)]
 #[has_many(interests: Interest, foreign_key = human_id, inverse_of = human, nested)]
 #[has_many(interests_rejected_destroy: Interest, foreign_key = human_id,
     nested(reject_if = crate::ar::assoc::n2::always, allow_destroy))]
@@ -127,7 +127,7 @@ crate::ser_model!(Human);
 
 /// `Interest`: `belongs_to :human, inverse_of: :interests`, with the
 /// `validates_presence_of(:human)` the test adds; every column of `interests`.
-#[model(table = "interests", params)]
+#[model(table_name = "interests", params)]
 #[belongs_to(human: Human, foreign_key = human_id, inverse_of = interests)]
 pub struct Interest {
     pub id: Id<Interest>,
@@ -150,7 +150,7 @@ pub fn odd_pitch(peg: &TuningPegParams) -> bool {
 
 /// `Guitar` (the test's anonymous class): `has_many :tuning_pegs, index_errors:
 /// :nested_attributes_order` with `accepts_nested_attributes_for :tuning_pegs, reject_if: ..`.
-#[model(table = "guitars", params)]
+#[model(table_name = "guitars", params)]
 #[has_many(tuning_pegs: TuningPeg, foreign_key = guitar_id, nested(index_errors, reject_if = odd_pitch))]
 pub struct Guitar {
     pub id: Id<Guitar>,
@@ -160,7 +160,7 @@ crate::ser_model!(Guitar);
 
 /// `TuningPeg`: `validates_numericality_of :pitch`; a missing pitch is the failure the test
 /// provokes, so the port states it as a required value.
-#[model(table = "tuning_pegs", params)]
+#[model(table_name = "tuning_pegs", params)]
 pub struct TuningPeg {
     pub id: Id<TuningPeg>,
     pub guitar_id: Option<Id<Guitar>>,

@@ -373,7 +373,7 @@ def main():
                     attrs_line = []
                 else:
                     ty = rust
-                    attrs_line = ["#[key]"]
+                    attrs_line = ["#[primary_key]"]
                     if default and default != "auto":
                         attrs_line.append("#[column(default)]")
             else:
@@ -409,10 +409,10 @@ def main():
         out.append("}")
         out.append(f"crate::ser_model!({sname});")
         if len(pk) == 0 or len(pk) > 4:
-            # loco-orm supports one to four key columns (D187) (`#[model(key = ..)]` is not supported yet):
+            # loco-orm supports one to four key columns (D187) (`#[model(primary_key = ..)]` is not supported yet):
             # the skeleton is kept as a comment so the table stays visible.
             why = "no primary key" if not pk else f"{len(pk)}-column primary key"
-            out = ["// " + out[0][4:], f"// NOT GENERATED: {why}; loco-orm does not support `#[model(key = ..)]` yet."] + [
+            out = ["// " + out[0][4:], f"// NOT GENERATED: {why}; loco-orm does not support `#[model(primary_key = ..)]` yet."] + [
                 "// " + l if l else "//" for l in out[1:]]
         b = tb[0].lower() if tb[0].isalpha() else "misc"
         buckets.setdefault(b, []).append("\n".join(out))

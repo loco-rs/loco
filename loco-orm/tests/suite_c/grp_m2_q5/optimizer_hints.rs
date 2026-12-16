@@ -11,7 +11,7 @@ use super::common;
 use loco_orm::prelude::*;
 use loco_orm::{Clause, Dialect};
 
-#[model(table = "oh_posts")]
+#[model(table_name = "oh_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: i32,

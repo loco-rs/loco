@@ -21,7 +21,7 @@ fn defaulty(q: Query<Bulb>) -> Query<Bulb> {
 }
 
 /// `Car`: `has_many :bulbs`, and the three relations that read past the default scope of `Bulb`.
-#[model(table = "hm_cars")]
+#[model(table_name = "hm_cars")]
 #[has_many(bulbs: Bulb, foreign_key = car_id)]
 #[has_many(all_bulbs: Bulb, foreign_key = car_id, scope = |q| q.unscope(Bulb::name))]
 #[has_many(other_bulbs: Bulb, foreign_key = car_id, scope = |q| q.unscope(Bulb::name).filter(Bulb::name.eq("other")))]
@@ -32,7 +32,7 @@ pub struct Car {
 }
 
 /// `Bulb`: `default_scope { where(name: "defaulty") }`.
-#[model(table = "hm_bulbs", default_scope = defaulty)]
+#[model(table_name = "hm_bulbs", default_scope = defaulty)]
 #[belongs_to(car: Car)]
 pub struct Bulb {
     pub id: Id<Bulb>,

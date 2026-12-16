@@ -567,7 +567,7 @@ impl<'a> Generator<'a> {
                 })
             })
             .chain(self.fields.iter().filter_map(|field| {
-                // `#[morph_to(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                // `#[polymorphic(.., dependent = delete)]`: delete the target row of whichever class the key names.
                 let FieldKind::Morph(morph) = &field.kind else {
                     return None;
                 };
@@ -616,7 +616,7 @@ impl<'a> Generator<'a> {
                 }])
             })
             .chain(self.fields.iter().filter_map(|field| {
-                // `#[morph_to(.., counter_cache = col)]` moves `col` on every target it can point at.
+                // `#[polymorphic(.., counter_cache = col)]` moves `col` on every target it can point at.
                 let FieldKind::Morph(morph) = &field.kind else {
                     return None;
                 };
@@ -951,7 +951,10 @@ impl<'a> Generator<'a> {
                     .find(|f| f.ident == *id)
                     .map(|f| f.column.to_string())
                     .ok_or_else(|| {
-                        Error::new(id.span(), "`implicit_order` names a field of the model")
+                        Error::new(
+                            id.span(),
+                            "`implicit_order_column` names a field of the model",
+                        )
                     })
             })
             .collect::<std::result::Result<Vec<_>, _>>();

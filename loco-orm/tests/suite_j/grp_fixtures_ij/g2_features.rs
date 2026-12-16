@@ -20,7 +20,7 @@ static ROOM_HOOKS: AtomicUsize = AtomicUsize::new(0);
 /// The two dialect tests share the counters: one at a time.
 static ONE_AT_A_TIME: scratch::Serial = scratch::Serial::new("g2_features_ONE_AT_A_TIME");
 
-#[model(table = "g2_users", callbacks)]
+#[model(table_name = "g2_users", callbacks)]
 #[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
 pub struct User {
     pub id: Id<User>,
@@ -36,7 +36,7 @@ impl Callbacks for User {
     }
 }
 
-#[model(table = "g2_rooms", callbacks)]
+#[model(table_name = "g2_rooms", callbacks)]
 #[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
 pub struct Room {
     pub id: Id<Room>,
@@ -53,14 +53,14 @@ impl Callbacks for Room {
 }
 
 /// Keeps a room from being deleted (a foreign key with no cascade).
-#[model(table = "g2_notes")]
+#[model(table_name = "g2_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub room_id: Id<Room>,
 }
 
 /// Two rows that each `has_one` the other: `dependent` on both sides.
-#[model(table = "g2_twins")]
+#[model(table_name = "g2_twins")]
 #[has_one(other: Twin, foreign_key = other_id, dependent = delete)]
 pub struct Twin {
     pub id: Id<Twin>,
@@ -68,7 +68,7 @@ pub struct Twin {
 }
 
 /// A composite-key model walked in batches (`in_batches` / `find_each` over `(a, b)`).
-#[model(table = "g2_pairs", key = (a, b))]
+#[model(table_name = "g2_pairs", primary_key = (a, b))]
 pub struct Pair {
     pub a: i32,
     pub b: i64,

@@ -20,7 +20,7 @@ use loco_orm::raw;
 use loco_orm::write::Set;
 use loco_orm::Dialect;
 
-#[model(table = "b7w_parts")]
+#[model(table_name = "b7w_parts")]
 pub struct Part {
     pub id: Id<Part, i32>,
     pub code: String,

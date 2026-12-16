@@ -137,7 +137,7 @@ pub struct Product {
     pub lock_version: i32,
 }
 
-#[model(key = (warehouse_id, product_id))]
+#[model(primary_key = (warehouse_id, product_id))]
 #[belongs_to(warehouse: Warehouse)]
 #[belongs_to(product: Product)]
 pub struct StockLevel {

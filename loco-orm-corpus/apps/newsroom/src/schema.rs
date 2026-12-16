@@ -139,7 +139,7 @@ pub struct Tag {
     pub name: String,
 }
 
-#[model(key = (article_id, tag_id))]
+#[model(primary_key = (article_id, tag_id))]
 #[belongs_to(article: Article)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {

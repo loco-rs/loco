@@ -6,7 +6,7 @@ use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm_conformance::oracle::{check_passes, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "pg_arrays")]
+#[model(table_name = "pg_arrays")]
 pub struct ZonedArray {
     pub id: Id<ZonedArray>,
     pub datetimes: Option<Vec<Attr<ZonedAttr>>>,

@@ -9,7 +9,7 @@ use loco_orm::raw;
 use loco_orm::sql::RoundMode;
 use rust_decimal::RoundingStrategy as S;
 
-#[model(table = "d1551_amounts")]
+#[model(table_name = "d1551_amounts")]
 pub struct Amt {
     pub id: Id<Amt>,
     pub v: Decimal,

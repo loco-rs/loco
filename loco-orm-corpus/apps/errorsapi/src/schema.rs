@@ -45,10 +45,10 @@ fn no_spam(v: &Validator<Member>) {
     }
 }
 
-#[model(table = "members", validate = no_spam)]
+#[model(table_name = "members", validate = no_spam)]
 pub struct Member {
     pub id: Id<Member>,
-    #[validate(presence, length(min = 3, max = 8))]
+    #[validate(presence, length(minimum = 3, maximum = 8))]
     pub name: String,
     #[validate(format = email_shape)]
     pub email: String,
@@ -61,12 +61,12 @@ pub struct Member {
 }
 
 /// The same table with the rules' own messages, `%{value}` and `%{count}` in them.
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Custom {
     pub id: Id<Custom>,
     #[validate(
         presence(message = "Give a name"),
-        length(min = 3, message = "needs %{count} chars, not %{value}")
+        length(minimum = 3, message = "needs %{count} chars, not %{value}")
     )]
     pub name: String,
     pub email: String,

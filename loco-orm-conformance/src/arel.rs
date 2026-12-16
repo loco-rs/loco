@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::LikePattern;
 
 /// Arel's `users`.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
     #[column(max_len = 255)]
@@ -32,7 +32,7 @@ pub struct User {
 crate::ser_model!(User);
 
 /// `users` read through `nickname` and `name` (`homogeneous_in_test.rb` custom attribute node).
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct UserNick {
     pub id: Id<UserNick>,
     pub name: Option<String>,
@@ -43,7 +43,7 @@ crate::ser_model!(UserNick);
 /// `users` read through `created_at` as an instant. Rails' `Time.now` / `DateTime.now`
 /// literals (`insert_manager_test.rb`, `to_sql_test.rb`) carry a time of day, which the
 /// `Date` of [`User`] cannot bind; the table is the same, so the SQL is too.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct UserStamp {
     pub id: Id<User>,
     #[timestamp(none)]
@@ -52,7 +52,7 @@ pub struct UserStamp {
 
 /// `users` read through a `timestamp` column, the one `extract_test.rb` writes
 /// `table[:timestamp]` for. Only compiled, never read: the table has no such column.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct UserClock {
     pub id: Id<User>,
     pub timestamp: Option<NaiveDateTime>,
@@ -61,7 +61,7 @@ pub struct UserClock {
 /// Arel's `products`.
 ///
 /// `tags` is `TEXT ARRAY` and `metadata` is `JSONB` (PostgreSQL's `jsonb`).
-#[model(table = "products")]
+#[model(table_name = "products")]
 pub struct Product {
     pub id: Id<Product>,
     #[column(decimal(10, 2))]
@@ -73,7 +73,7 @@ pub struct Product {
 crate::ser_model!(Product);
 
 /// `comments`: the WITH rows of `select_manager_test.rb` (not in `FakeRecord`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub parent_id: Option<i64>,
@@ -83,7 +83,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// `bar`: the CTE rows of `to_sql_test.rb` (not in `FakeRecord`).
-#[model(table = "bar")]
+#[model(table_name = "bar")]
 pub struct Bar {
     pub id: Id<Bar>,
     pub score: Option<i64>,
@@ -115,7 +115,7 @@ pub fn name_does_not_match(pattern: impl Into<LikePattern>) -> Cond<User> {
 
 /// `users` with the `year`, `foo`, `bar` and `baz` columns Arel's window rows name (the
 /// `FakeRecord` schema has neither, so those statements are only compiled).
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct Windowed {
     pub id: Id<Windowed>,
     #[column(decimal(10, 2))]
@@ -130,7 +130,7 @@ crate::ser_model!(Windowed);
 
 /// Shape model: the names Arel's `as("foo")` / `as("rich_users_count")` rows give
 /// their expressions.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct Named {
     pub id: Id<Named>,
     pub foo: i64,
@@ -140,18 +140,18 @@ pub struct Named {
 crate::ser_model!(Named);
 
 /// Common table: `users_top` of `select_manager_test.rb` ("should support basic WITH").
-#[model(table = "users_top")]
+#[model(table_name = "users_top")]
 pub struct UsersTop {
-    #[key]
+    #[primary_key]
     pub id: Id<User>,
 }
 
 crate::ser_model!(UsersTop);
 
 /// Common table: `replies` of `select_manager_test.rb` ("should support WITH RECURSIVE").
-#[model(table = "replies")]
+#[model(table_name = "replies")]
 pub struct Reply {
-    #[key]
+    #[primary_key]
     pub id: Id<Comment>,
     pub parent_id: Option<i64>,
 }
@@ -159,9 +159,9 @@ pub struct Reply {
 crate::ser_model!(Reply);
 
 /// Common table: `expr1` of `to_sql_test.rb` ("handles Cte nodes"), every column of `bar`.
-#[model(table = "expr1")]
+#[model(table_name = "expr1")]
 pub struct Expr1 {
-    #[key]
+    #[primary_key]
     pub id: Id<Bar>,
     pub score: Option<i64>,
 }
@@ -170,9 +170,9 @@ crate::ser_model!(Expr1);
 
 /// Common table: `foo` of `to_sql_test.rb` ("handles CTEs with no MATERIALIZED
 /// modifier"), every column of `bar`.
-#[model(table = "foo")]
+#[model(table_name = "foo")]
 pub struct Foo {
-    #[key]
+    #[primary_key]
     pub id: Id<Bar>,
     pub score: Option<i64>,
 }
@@ -185,9 +185,9 @@ alias!(
 );
 
 /// Shape model: the name `foo` that `manager.exists.as("foo")` gives its value.
-#[model(table = "answers")]
+#[model(table_name = "answers")]
 pub struct Answer {
-    #[key]
+    #[primary_key]
     pub id: Id<User>,
     pub foo: bool,
 }
@@ -195,7 +195,7 @@ pub struct Answer {
 crate::ser_model!(Answer);
 
 /// `currency_rates`: the other side of the `to_sql` multiplication row.
-#[model(table = "currency_rates")]
+#[model(table_name = "currency_rates")]
 pub struct Rate {
     pub id: Id<Rate>,
     pub product_id: Option<Id<Product>>,
@@ -218,7 +218,7 @@ loco_orm::alias!(
 );
 
 /// `users` with an `active` flag (`factory_methods_test.rb` `coalesce` / `cast`); `User` has none.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct UsersActive {
     pub id: Id<UsersActive>,
     pub active: Option<bool>,

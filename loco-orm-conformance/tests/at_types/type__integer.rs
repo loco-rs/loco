@@ -3,7 +3,7 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::prelude::*;
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "posts"; attribute :foo, :integer }`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct IntegerFoo {
     pub id: Id<IntegerFoo>,
     #[transient]

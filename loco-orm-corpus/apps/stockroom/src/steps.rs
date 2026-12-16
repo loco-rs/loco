@@ -102,7 +102,7 @@ async fn i01(db: &Db) -> Value {
            "widest": widest, "ham": after.attrs.0})
 }
 
-#[model(table = "tree", key = none)]
+#[model(table_name = "tree", primary_key = none)]
 pub struct Tree {
     pub id: Id<Location>,
     pub depth: i64,
@@ -133,7 +133,7 @@ async fn i02(db: &Db) -> Value {
     json!({"rows": rows, "deepest": deepest})
 }
 
-#[model(table = "item_totals", key = none)]
+#[model(table_name = "item_totals", primary_key = none)]
 pub struct ItemTotal {
     pub item_id: Id<Item>,
     pub net: Option<i64>,

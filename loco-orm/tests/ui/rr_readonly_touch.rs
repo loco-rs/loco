@@ -1,7 +1,7 @@
 // A readonly row cannot be touched, nor touched later.
 use loco_orm::prelude::*;
 
-#[model(table = "rr_widgets")]
+#[model(table_name = "rr_widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
     pub name: String,

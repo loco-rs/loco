@@ -979,7 +979,7 @@ impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
     }
 }
 
-/// The key of a composite-key model (`#[model(key = (a, b))]`, §2.2): the tuple of the key
+/// The key of a composite-key model (`#[model(primary_key = (a, b))]`, §2.2): the tuple of the key
 /// fields' types. It is a `SqlType` only for 2–4 components and only as a key (bound as the row
 /// value `(?, ?)`, read from that many consecutive columns), so a bare tuple is still not a
 /// column type or a `scalar`. Anything that takes a key takes the plain tuple: `Book::find((1, 2), db)`.
@@ -1043,7 +1043,7 @@ impl<T: SqlType> KeyPart for Option<T> {
 }
 
 /// A composite key read from columns that are not side by side: part `k` from `at[k]`. A
-/// `#[morph_to(.., id = (blog_id, parent_id))]` whose `blog_id` is an ordinary field of the model
+/// `#[polymorphic(.., id = (blog_id, parent_id))]` whose `blog_id` is an ordinary field of the model
 /// reads its key from the field's own position (D447). The value is read, not the field's type,
 /// so an `i32` column serves the `i64` part.
 #[doc(hidden)]

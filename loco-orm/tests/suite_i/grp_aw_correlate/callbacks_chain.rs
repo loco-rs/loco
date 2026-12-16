@@ -27,7 +27,7 @@ fn history() -> Vec<String> {
 }
 
 /// A note with a callback at every point.
-#[model(table = "a3f_notes", callbacks)]
+#[model(table_name = "a3f_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: Option<String>,
@@ -129,7 +129,7 @@ impl Callbacks for Note {
 }
 
 /// The same table, commit callbacks in definition order.
-#[model(table = "a3f_notes", callbacks)]
+#[model(table_name = "a3f_notes", callbacks)]
 pub struct Ordered {
     pub id: Id<Ordered>,
     pub title: Option<String>,

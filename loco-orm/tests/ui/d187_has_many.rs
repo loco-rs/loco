@@ -7,7 +7,7 @@ pub struct Page {
     pub book_id: i64,
 }
 
-#[model(key = (author_id, id))]
+#[model(primary_key = (author_id, id))]
 #[has_many(pages: Page)]
 pub struct Book {
     pub author_id: i64,

@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{AggregateInfo, Composed, ComposedWrite, Part};
 
-#[model(table = "customers")]
+#[model(table_name = "customers")]
 pub struct Customer {
     pub id: Id<Customer>,
     #[column(default)]

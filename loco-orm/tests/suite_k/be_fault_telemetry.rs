@@ -20,14 +20,14 @@ use loco_orm::error::Phase;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "kt_devices")]
+#[model(table_name = "kt_devices")]
 pub struct Device {
     pub id: Id<Device>,
     pub serial: String,
     pub name: String,
 }
 
-#[model(table = "kt_readings")]
+#[model(table_name = "kt_readings")]
 pub struct Reading {
     pub id: Id<Reading>,
     pub device_id: i64,

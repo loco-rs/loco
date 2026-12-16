@@ -19,14 +19,14 @@ use loco_orm::sql::{greatest, least};
 use loco_orm::write::Graph;
 use loco_orm::Dialect;
 
-#[model(table = "i3_owners")]
+#[model(table_name = "i3_owners")]
 #[has_many(parts: Part, foreign_key = owner_id)]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
-#[model(table = "i3_parts")]
+#[model(table_name = "i3_parts")]
 pub struct Part {
     pub id: Id<Part, i32>,
     pub owner_id: Option<Id<Owner>>,
@@ -41,7 +41,7 @@ pub struct Part {
 }
 
 /// `Model.record_timestamps = false`.
-#[model(table = "i3_parts", record_timestamps = false)]
+#[model(table_name = "i3_parts", record_timestamps = false)]
 pub struct QuietPart {
     pub id: Id<QuietPart, i32>,
     pub code: String,
@@ -52,7 +52,7 @@ pub struct QuietPart {
 }
 
 /// Two `belongs_to` of one model, and a polymorphic reference.
-#[model(table = "i3_deals")]
+#[model(table_name = "i3_deals")]
 #[belongs_to(billing: Owner, foreign_key = billing_id)]
 #[belongs_to(shipping: Owner, foreign_key = shipping_id)]
 pub struct Deal {
@@ -61,10 +61,10 @@ pub struct Deal {
     pub shipping_id: Option<Id<Owner>>,
 }
 
-#[model(table = "i3_notes")]
+#[model(table_name = "i3_notes")]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Owner)]
+    #[polymorphic(Owner)]
     pub subject: NoteSubject,
 }
 

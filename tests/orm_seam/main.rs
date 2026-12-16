@@ -31,18 +31,18 @@ use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------- the app
 
-#[model(table = "seam_notes")]
+#[model(table_name = "seam_notes")]
 #[derive(Deserialize)]
 pub struct Note {
     pub id: Id<Note>,
     pub slug: String,
-    #[validate(length(min = 2))]
+    #[validate(length(minimum = 2))]
     pub title: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
-#[model(table = "seam_users")]
+#[model(table_name = "seam_users")]
 pub struct SeamUser {
     pub id: Id<SeamUser>,
     pub pid: String,
@@ -401,7 +401,7 @@ async fn orm_errors_answer_with_their_status() {
             .unwrap()
             .contains("too short"));
 
-        // UniqueViolation (a unique index, no `#[validate(unique)]`) → 409.
+        // UniqueViolation (a unique index, no `#[validate(uniqueness)]`) → 409.
         let params = serde_json::json!({"slug": "dup", "title": "First"});
         assert_eq!(
             server.post("/notes").json(&params).await.status_code(),
@@ -800,7 +800,7 @@ async fn converge_follows_the_config_switches() {
 
 // ---------------------------------------------------------------- G13
 
-#[model(table = "seam_serialized")]
+#[model(table_name = "seam_serialized")]
 #[derive(Serialize, Deserialize)]
 pub struct Serialized {
     pub id: Id<Serialized>,
@@ -922,7 +922,7 @@ mod b7v_prelude {
     #[allow(dead_code)]
     fn bounds<H: Hooks, M: Callbacks>() {}
 
-    #[model(table = "b7v_things")]
+    #[model(table_name = "b7v_things")]
     pub struct Thing {
         pub id: Id<Thing>,
         pub name: String,

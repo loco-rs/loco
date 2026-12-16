@@ -13,7 +13,7 @@
 use loco_orm::prelude::*;
 
 /// `Author` (`author.rb`): `has_many :books`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: BookI3, foreign_key = author_id)]
 pub struct AuthorI3 {
     pub id: Id<AuthorI3>,
@@ -22,7 +22,7 @@ pub struct AuthorI3 {
 crate::ser_model!(AuthorI3);
 
 /// `Book` with the columns `author.books.insert_all!` writes.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct BookI3 {
     pub id: Id<BookI3, i32>,
     pub author_id: Option<Id<AuthorI3>>,
@@ -34,7 +34,7 @@ crate::ser_model!(BookI3);
 
 /// `Book` whose `name` is serialised as JSON (`serialize :name, coder: JSON`): the column holds the
 /// JSON text, which the port writes and reads itself (a `Json<T>` column is `jsonb` on PostgreSQL).
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct JsonBook {
     pub id: Id<JsonBook, i32>,
     pub name: Option<String>,
@@ -42,7 +42,7 @@ pub struct JsonBook {
 crate::ser_model!(JsonBook);
 
 /// `ReadonlyNameBook` (`book.rb`): `attr_readonly :name`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct ReadonlyNameBook {
     pub id: Id<ReadonlyNameBook, i32>,
     #[column(readonly)]
@@ -51,7 +51,7 @@ pub struct ReadonlyNameBook {
 crate::ser_model!(ReadonlyNameBook);
 
 /// `Ship` with `Ship.record_timestamps = false`: the stamps stay out unless a write asks.
-#[model(table = "ships", record_timestamps = false)]
+#[model(table_name = "ships", record_timestamps = false)]
 pub struct ShipOff {
     pub id: Id<ShipOff>,
     pub name: Option<String>,
@@ -68,7 +68,7 @@ crate::ser_model!(ShipOff);
 
 /// `Developer` with `created_at`, `created_on`, `updated_at` and `updated_on` aliased to the
 /// `legacy_*` columns.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct StampedDeveloper {
     pub id: Id<StampedDeveloper>,
     pub name: Option<String>,
@@ -91,7 +91,7 @@ pub mod shared {
     use loco_orm::prelude::*;
 
     /// `Customer` (`customer.rb`), the columns Rails records.
-    #[model(table = "customers")]
+    #[model(table_name = "customers")]
     pub struct Customer {
         pub id: Id<Customer>,
         pub name: Option<String>,
@@ -105,7 +105,7 @@ pub mod shared {
     crate::ser_model!(Customer);
 
     /// `Order`: `belongs_to :billing` and `:shipping`, both a `Customer`.
-    #[model(table = "orders")]
+    #[model(table_name = "orders")]
     #[belongs_to(billing: Customer, foreign_key = billing_customer_id)]
     #[belongs_to(shipping: Customer, foreign_key = shipping_customer_id)]
     pub struct Order {
@@ -144,7 +144,7 @@ pub mod chef {
     }
 
     /// `DrinkDesigner`: `has_one :chef, as: :employable` (autosaved as a nested attribute).
-    #[model(table = "drink_designers")]
+    #[model(table_name = "drink_designers")]
     #[has_one(chef: PolyChef, as = employable, autosave)]
     pub struct PolyDesigner {
         pub id: Id<PolyDesigner>,
@@ -153,10 +153,10 @@ pub mod chef {
     crate::ser_model!(PolyDesigner);
 
     /// `ChefWithPolymorphicInverseOf`.
-    #[model(table = "chefs", callbacks)]
+    #[model(table_name = "chefs", callbacks)]
     pub struct PolyChef {
         pub id: Id<PolyChef>,
-        #[morph_to(PolyDesigner)]
+        #[polymorphic(PolyDesigner)]
         pub employable: PolyChefEmployable,
         #[timestamp(created)]
         pub created_at: NaiveDateTime,
@@ -210,7 +210,7 @@ pub mod cool {
     }
 
     /// `Person`: only a new person must be cool.
-    #[model(table = "people")]
+    #[model(table_name = "people")]
     pub struct CoolPerson {
         pub id: Id<CoolPerson>,
         #[validate(custom = be_cool, on = create)]
@@ -223,7 +223,7 @@ pub mod cool {
     crate::ser_model!(CoolPerson);
 
     /// `Reference`: `belongs_to :person, autosave: true`.
-    #[model(table = "references")]
+    #[model(table_name = "references")]
     #[belongs_to(person: CoolPerson, foreign_key = person_id, autosave)]
     pub struct CoolReference {
         pub id: Id<CoolReference>,

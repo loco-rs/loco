@@ -2,7 +2,7 @@
 // is an identifier, so a space in it does not parse (D3116).
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
 }

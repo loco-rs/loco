@@ -142,7 +142,7 @@ fn rss_kib() -> u64 {
 // rows.*, in.over_bind_limit, page.boundaries
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_rows")]
+#[model(table_name = "kh_rows")]
 pub struct Row {
     pub id: Id<Row>,
     pub grp: i64,
@@ -150,14 +150,14 @@ pub struct Row {
     pub n: i32,
 }
 
-#[model(table = "kh_parents")]
+#[model(table_name = "kh_parents")]
 #[has_many(kids: Kid)]
 pub struct Parent {
     pub id: Id<Parent>,
     pub name: String,
 }
 
-#[model(table = "kh_kids")]
+#[model(table_name = "kh_kids")]
 #[belongs_to(parent: Parent)]
 pub struct Kid {
     pub id: Id<Kid>,
@@ -615,7 +615,7 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
     }
 }
 
-#[model(table = "kh_pairs", key = (left, right))]
+#[model(table_name = "kh_pairs", primary_key = (left, right))]
 pub struct Pair {
     pub left: i64,
     pub right: i64,
@@ -637,7 +637,7 @@ fn rel_ddl(sqlite: bool) -> Vec<String> {
 // bulk.sizes, bulk.dup_in_batch
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_bulk")]
+#[model(table_name = "kh_bulk")]
 pub struct Bulk {
     pub id: Id<Bulk>,
     pub code: String,
@@ -822,30 +822,30 @@ async fn s_bulk_dup_in_batch() {
 // key.*
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_kint")]
+#[model(table_name = "kh_kint")]
 pub struct KInt {
     pub id: Id<KInt>,
     pub v: String,
 }
 
-#[model(table = "kh_kstr")]
+#[model(table_name = "kh_kstr")]
 #[has_many(kids: KStrKid, foreign_key = owner_code)]
 pub struct KStr {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub v: String,
 }
 
-#[model(table = "kh_kstr_kids")]
+#[model(table_name = "kh_kstr_kids")]
 #[belongs_to(owner: KStr, foreign_key = owner_code)]
 pub struct KStrKid {
     pub id: Id<KStrKid>,
     pub owner_code: String,
 }
 
-#[model(table = "kh_kuuid")]
+#[model(table_name = "kh_kuuid")]
 pub struct KUuid {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub n: i32,
 }
@@ -1131,7 +1131,7 @@ async fn s_key_uuid() {
 // ---------------------------------------------------------------------------------------------
 
 /// Key `(b, a)`: the key order differs from the table's column order.
-#[model(table = "kh_c2", key = (b, a))]
+#[model(table_name = "kh_c2", primary_key = (b, a))]
 #[has_many(kids: C2Kid, foreign_key = (kb, ka))]
 pub struct C2 {
     pub a: i64,
@@ -1139,7 +1139,7 @@ pub struct C2 {
     pub v: String,
 }
 
-#[model(table = "kh_c2_kids")]
+#[model(table_name = "kh_c2_kids")]
 #[belongs_to(parent: C2, foreign_key = (kb, ka))]
 pub struct C2Kid {
     pub id: Id<C2Kid>,
@@ -1147,14 +1147,14 @@ pub struct C2Kid {
     pub kb: Option<i64>,
 }
 
-#[model(table = "kh_c2u", key = (owner, seq))]
+#[model(table_name = "kh_c2u", primary_key = (owner, seq))]
 pub struct C2u {
     pub owner: Uuid,
     pub seq: i32,
     pub v: String,
 }
 
-#[model(table = "kh_c3", key = (room, name, day))]
+#[model(table_name = "kh_c3", primary_key = (room, name, day))]
 pub struct C3 {
     pub room: i32,
     pub name: String,
@@ -1162,14 +1162,14 @@ pub struct C3 {
     pub v: String,
 }
 
-#[model(table = "kh_nokey", key = none)]
+#[model(table_name = "kh_nokey", primary_key = none)]
 pub struct NoKey {
     pub grp: i64,
     pub n: i64,
 }
 
 /// A database view mapped as a read-only model.
-#[model(table = "kh_nokey_sums", key = none)]
+#[model(table_name = "kh_nokey_sums", primary_key = none)]
 pub struct NoKeySum {
     pub grp: i64,
     pub total: i64,
@@ -1559,7 +1559,7 @@ async fn s_key_none() {
 // rel.fanout
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_fpar")]
+#[model(table_name = "kh_fpar")]
 #[has_many(kids: FKid, foreign_key = fpar_id)]
 #[has_one(lead: FKid, foreign_key = fpar_id)]
 #[has_many(links: FLink, foreign_key = fpar_id)]
@@ -1569,7 +1569,7 @@ pub struct FPar {
     pub name: String,
 }
 
-#[model(table = "kh_fkid")]
+#[model(table_name = "kh_fkid")]
 #[belongs_to(par: FPar, foreign_key = fpar_id)]
 pub struct FKid {
     pub id: Id<FKid>,
@@ -1577,13 +1577,13 @@ pub struct FKid {
     pub tag: String,
 }
 
-#[model(table = "kh_ftag")]
+#[model(table_name = "kh_ftag")]
 pub struct FTag {
     pub id: Id<FTag>,
     pub name: String,
 }
 
-#[model(table = "kh_flink")]
+#[model(table_name = "kh_flink")]
 #[belongs_to(par: FPar, foreign_key = fpar_id)]
 #[belongs_to(tag: FTag, foreign_key = ftag_id)]
 pub struct FLink {
@@ -1797,34 +1797,34 @@ async fn s_rel_fanout_100k_parents() {
 // rel.poly_unknown
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_pa")]
+#[model(table_name = "kh_pa")]
 pub struct PolyA {
     pub id: Id<PolyA>,
     pub name: String,
 }
 
-#[model(table = "kh_pc")]
+#[model(table_name = "kh_pc")]
 pub struct PolyC {
     pub id: Id<PolyC>,
     pub name: String,
 }
 
-#[model(table = "kh_pb")]
+#[model(table_name = "kh_pb")]
 pub struct PolyB {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
 }
 
-#[model(table = "kh_pnotes")]
+#[model(table_name = "kh_pnotes")]
 pub struct PolyNote {
     pub id: Id<PolyNote>,
-    #[morph_to(PolyA, PolyC, PolyB)]
+    #[polymorphic(PolyA, PolyC, PolyB)]
     pub subject: Option<Subject>,
 }
 
 /// The same table through plain columns, to write what the closed enum cannot name.
-#[model(table = "kh_pnotes")]
+#[model(table_name = "kh_pnotes")]
 pub struct PolyRaw {
     pub id: Id<PolyRaw>,
     pub subject_type: Option<String>,
@@ -1968,7 +1968,7 @@ async fn s_rel_poly_unknown() {
 // tree.self_ref_50, tree.eager_depth
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_tn")]
+#[model(table_name = "kh_tn")]
 #[belongs_to(parent: Tn, foreign_key = parent_id)]
 #[has_many(kids: Tn, foreign_key = parent_id)]
 #[has_many(alts: Tn, foreign_key = alt_id)]
@@ -1980,9 +1980,9 @@ pub struct Tn {
 }
 
 /// The recursive shape: a node and its parent.
-#[model(table = "kh_tree_cte")]
+#[model(table_name = "kh_tree_cte")]
 pub struct TnCte {
-    #[key]
+    #[primary_key]
     pub id: Id<Tn>,
     pub parent_id: Option<Id<Tn>>,
 }
@@ -2142,19 +2142,19 @@ async fn s_tree_self_ref_50() {
     }
 }
 
-#[model(table = "kh_un")]
+#[model(table_name = "kh_un")]
 #[has_many(kids: Un, foreign_key = parent)]
 pub struct Un {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub parent: Option<Uuid>,
     pub name: String,
 }
 
-#[model(table = "kh_sn")]
+#[model(table_name = "kh_sn")]
 #[has_many(kids: Sn, foreign_key = parent)]
 pub struct Sn {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub parent: Option<String>,
     pub name: String,
@@ -2367,7 +2367,7 @@ async fn s_tree_eager_key_types() {
 // soft.deleted_mix
 // ---------------------------------------------------------------------------------------------
 
-#[model(table = "kh_sd_owners")]
+#[model(table_name = "kh_sd_owners")]
 #[has_many(kids: SdKid, foreign_key = owner_id)]
 pub struct SdOwner {
     pub id: Id<SdOwner>,
@@ -2376,7 +2376,7 @@ pub struct SdOwner {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "kh_sd_kids")]
+#[model(table_name = "kh_sd_kids")]
 #[belongs_to(owner: SdOwner, foreign_key = owner_id)]
 pub struct SdKid {
     pub id: Id<SdKid>,
@@ -2387,7 +2387,7 @@ pub struct SdKid {
 }
 
 /// A unique `code` enforced by a plain unique index.
-#[model(table = "kh_sd_full")]
+#[model(table_name = "kh_sd_full")]
 pub struct SdFull {
     pub id: Id<SdFull>,
     pub code: String,
@@ -2396,7 +2396,7 @@ pub struct SdFull {
 }
 
 /// A unique `code` enforced by an index that only covers live rows.
-#[model(table = "kh_sd_part")]
+#[model(table_name = "kh_sd_part")]
 pub struct SdPart {
     pub id: Id<SdPart>,
     pub code: String,
@@ -2673,7 +2673,7 @@ async fn s_soft_deleted_unique_index() {
 // ---------------------------------------------------------------------------------------------
 // wide.120cols: id + 119 columns, six types in rotation, odd columns nullable (60 of them)
 // ---------------------------------------------------------------------------------------------
-#[model(table = "kh_wide")]
+#[model(table_name = "kh_wide")]
 pub struct Wide {
     pub id: Id<Wide>,
     pub c001: Option<i32>,
@@ -3657,21 +3657,21 @@ async fn s_wide_120cols() {
 // ---------------------------------------------------------------------------------------------
 
 /// The table has a nullable column the model lacks.
-#[model(table = "kh_dr_extra")]
+#[model(table_name = "kh_dr_extra")]
 pub struct DrExtra {
     pub id: Id<DrExtra>,
     pub name: String,
 }
 
 /// The table has a NOT NULL column without a default the model lacks.
-#[model(table = "kh_dr_extra_nn")]
+#[model(table_name = "kh_dr_extra_nn")]
 pub struct DrExtraNn {
     pub id: Id<DrExtraNn>,
     pub name: String,
 }
 
 /// The model has a column the table lacks.
-#[model(table = "kh_dr_missing")]
+#[model(table_name = "kh_dr_missing")]
 pub struct DrMissing {
     pub id: Id<DrMissing>,
     pub name: String,
@@ -3679,14 +3679,14 @@ pub struct DrMissing {
 }
 
 /// The model without the missing field: the table is fine for it.
-#[model(table = "kh_dr_missing")]
+#[model(table_name = "kh_dr_missing")]
 pub struct DrMissingOk {
     pub id: Id<DrMissingOk>,
     pub name: String,
 }
 
 /// The table stores the columns in another physical order.
-#[model(table = "kh_dr_order")]
+#[model(table_name = "kh_dr_order")]
 pub struct DrOrder {
     pub id: Id<DrOrder>,
     pub a: i32,
@@ -3694,41 +3694,41 @@ pub struct DrOrder {
 }
 
 /// `name` is `NOT NULL` in the model and nullable in the table.
-#[model(table = "kh_dr_null")]
+#[model(table_name = "kh_dr_null")]
 pub struct DrNull {
     pub id: Id<DrNull>,
     pub name: String,
 }
 
 /// The same table as the writer that knows `name` is nullable.
-#[model(table = "kh_dr_null")]
+#[model(table_name = "kh_dr_null")]
 pub struct DrNullWriter {
     pub id: Id<DrNullWriter>,
     pub name: Option<String>,
 }
 
 /// An `i64` field over a 32-bit column.
-#[model(table = "kh_dr_int")]
+#[model(table_name = "kh_dr_int")]
 pub struct DrInt64 {
     pub id: Id<DrInt64>,
     pub n: i64,
 }
 
 /// An `i32` field over a 64-bit column.
-#[model(table = "kh_dr_big")]
+#[model(table_name = "kh_dr_big")]
 pub struct DrInt32 {
     pub id: Id<DrInt32>,
     pub n: i32,
 }
 
-#[model(table = "kh_dr_big")]
+#[model(table_name = "kh_dr_big")]
 pub struct DrBigWriter {
     pub id: Id<DrBigWriter>,
     pub n: i64,
 }
 
 /// A `String` field over `varchar(10)`.
-#[model(table = "kh_dr_var")]
+#[model(table_name = "kh_dr_var")]
 pub struct DrVar {
     pub id: Id<DrVar>,
     pub s: String,
@@ -3934,7 +3934,7 @@ async fn s_schema_drift() {
 // ---------------------------------------------------------------------------------------------
 
 /// The table as the first migration made it.
-#[model(table = "kh_dp_parents")]
+#[model(table_name = "kh_dp_parents")]
 pub struct DpBase {
     pub id: Id<DpBase>,
     pub name: String,
@@ -3943,7 +3943,7 @@ pub struct DpBase {
 }
 
 /// The table after the migrations: wider `qty`, a required `note`, a new `score`.
-#[model(table = "kh_dp_parents")]
+#[model(table_name = "kh_dp_parents")]
 pub struct DpFinal {
     pub id: Id<DpFinal>,
     pub name: String,
@@ -3952,21 +3952,21 @@ pub struct DpFinal {
     pub score: i32,
 }
 
-#[model(table = "kh_dp_kids")]
+#[model(table_name = "kh_dp_kids")]
 pub struct DpKid {
     pub id: Id<DpKid>,
     pub parent_id: Id<DpBase>,
     pub label: String,
 }
 
-#[model(table = "kh_dp_audit")]
+#[model(table_name = "kh_dp_audit")]
 pub struct DpAudit {
     pub id: Id<DpAudit>,
     pub note: String,
 }
 
 /// A view over the populated table, mapped read-only.
-#[model(table = "kh_dp_v", key = none)]
+#[model(table_name = "kh_dp_v", primary_key = none)]
 pub struct DpView {
     pub id: i64,
     pub name: String,

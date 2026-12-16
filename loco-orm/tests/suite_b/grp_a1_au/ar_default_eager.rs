@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect};
 
-#[model(table = "de_authors", default_eager_load = [posts])]
+#[model(table_name = "de_authors", default_eager_load = [posts])]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
@@ -22,7 +22,7 @@ pub struct Author {
     pub active: bool,
 }
 
-#[model(table = "de_posts", default_eager_load = [author])]
+#[model(table_name = "de_posts", default_eager_load = [author])]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
@@ -33,7 +33,7 @@ pub struct Post {
 /// Rails `default_scope { includes(:author).references(:author).where(authors: { active: true }) }`: the
 /// scope joins and filters on the author, `default_eager_load` reads the author from that join.
 #[model(
-    table = "de_posts",
+    table_name = "de_posts",
     default_scope = |q| q.joins(Live::author).filter(Author::active.eq(true)),
     default_eager_load = [author]
 )]

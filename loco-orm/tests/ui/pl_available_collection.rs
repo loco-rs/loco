@@ -2,14 +2,14 @@
 // is always read.
 use loco_orm::prelude::*;
 
-#[model(table = "pl_authors")]
+#[model(table_name = "pl_authors")]
 #[has_many(posts: Post)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "pl_posts")]
+#[model(table_name = "pl_posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,

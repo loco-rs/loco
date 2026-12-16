@@ -1,12 +1,12 @@
 use loco_orm::prelude::*;
 
-#[model(table = "ms_things")]
+#[model(table_name = "ms_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,
 }
 
-#[model(table = "ms_others")]
+#[model(table_name = "ms_others")]
 pub struct Other {
     pub id: Id<Other>,
     pub label: String,

@@ -6,14 +6,14 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::oracle::{check_held, check_holds, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "colleges")]
+#[model(table_name = "colleges")]
 #[has_many(courses: XmCourse, foreign_key = college_id)]
 pub struct XmCollege {
     pub id: Id<XmCollege>,
     pub name: String,
 }
 
-#[model(table = "courses")]
+#[model(table_name = "courses")]
 #[belongs_to(college: XmCollege, foreign_key = college_id)]
 #[has_many(entrants: XmEntrant, foreign_key = course_id)]
 pub struct XmCourse {
@@ -22,7 +22,7 @@ pub struct XmCourse {
     pub college_id: Option<Id<XmCollege>>,
 }
 
-#[model(table = "entrants")]
+#[model(table_name = "entrants")]
 #[belongs_to(course: XmCourse, foreign_key = course_id)]
 pub struct XmEntrant {
     pub id: Id<XmEntrant>,

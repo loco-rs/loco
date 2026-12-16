@@ -5,14 +5,14 @@
 use loco_orm::prelude::*;
 use loco_orm::sql::raw_expr;
 
-#[model(table = "xc_rf_posts")]
+#[model(table_name = "xc_rf_posts")]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "xc_rf_comments")]
+#[model(table_name = "xc_rf_comments")]
 #[belongs_to(post: Post, foreign_key = post_id)]
 pub struct Comment {
     pub id: Id<Comment>,

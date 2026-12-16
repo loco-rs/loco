@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, CallbackPhase, ConnectOptions, Db, Op};
 
-#[model(table = "xf_dyn_topics")]
+#[model(table_name = "xf_dyn_topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: String,

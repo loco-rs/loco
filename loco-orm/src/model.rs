@@ -95,7 +95,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     ) -> Result<crate::exec::Routed> {
         registry.route(Self::DATABASE, scope)
     }
-    /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
+    /// `#[model(implicit_order_column = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
     #[doc(hidden)]
     const IMPLICIT_ORDER: &'static [&'static str] = &[];
@@ -394,7 +394,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const QUERY_RULES: bool = false;
 
-    /// The `#[validate(unique)]` rules: each one a `SELECT` on the write's executor.
+    /// The `#[validate(uniqueness)]` rules: each one a `SELECT` on the write's executor.
     #[doc(hidden)]
     fn __validate_queries<E: Executor>(
         _draft: &Draft<'_, Self>,
@@ -766,7 +766,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __from_named(_get: &dyn Fn(&str) -> Option<Bind>) -> Result<Self> {
         Err(Error::Configuration(
-            "`becomes` needs a target that declares `sti(..)` and has no `#[morph_to]` field"
+            "`becomes` needs a target that declares `sti(..)` and has no `#[polymorphic]` field"
                 .to_string(),
         ))
     }
@@ -1632,15 +1632,15 @@ impl Error {
 }
 
 /// A model whose unordered `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` have an
-/// order to fall back on: a key (single or composite) or an `implicit_order`. A model with
-/// neither (`key = none`, a view without `#[key]`) is not `Ordered`: Rails raises
+/// order to fall back on: a key (single or composite) or an `implicit_order_column`. A model with
+/// neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`: Rails raises
 /// `MissingRequiredOrderError` on `Edge.all.first`, here the call does not compile. Such a
 /// model is read with `Query::first_in_order` / `last_in_order`, which take the order.
 /// Implemented by `#[model]`.
 pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
-// A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
+// A composite key (`#[model(primary_key = (a, b))]`) or `primary_key = none` model is `Ordered` but not `Keyed`.
 /// A stored record compared the way Rails compares records (`==`, `eql?` and `hash`): by model
 /// and key, whatever its other values. `HashSet<ByKey<Topic>>` holds a row once however often it
 /// was read, and `a == b` holds for two reads of the same row.
@@ -1671,7 +1671,7 @@ pub trait Keyed: Ordered {
     #[doc(hidden)]
     const KEY_COLUMN: &'static str;
     /// The key columns in key order: one for an ordinary model, 2–4 for a composite key
-    /// (`#[model(key = (a, b))]`, whose `Key` is the tuple of the field types and whose
+    /// (`#[model(primary_key = (a, b))]`, whose `Key` is the tuple of the field types and whose
     /// `KEY_COLUMN` is a compile error when a relation or batch walk would need one column).
     #[doc(hidden)]
     const KEY_COLUMNS: &'static [&'static str] = &[Self::KEY_COLUMN];
@@ -2284,7 +2284,7 @@ impl<C: Column> crate::error::ErrorKey for C {
     }
 }
 
-/// A polymorphic reference (`#[morph_to]`): the two columns that store it.
+/// A polymorphic reference (`#[polymorphic]`): the two columns that store it.
 #[doc(hidden)]
 pub trait Morph: Copy + Send + Sync + 'static {
     /// The model the reference belongs to.
@@ -2294,11 +2294,11 @@ pub trait Morph: Copy + Send + Sync + 'static {
     /// The column holding the target's key.
     const ID_COLUMN: &'static str;
     /// Every column of the key. One for an ordinary field; the tuple of
-    /// `#[morph_to(.., id = (a, b))]` (D394): the target's composite key.
+    /// `#[polymorphic(.., id = (a, b))]` (D394): the target's composite key.
     const ID_COLUMNS: &'static [&'static str] = &[Self::ID_COLUMN];
 }
 
-/// A `#[morph_to]` field declared `Option<..>`: kind and key may both be NULL (D207).
+/// A `#[polymorphic]` field declared `Option<..>`: kind and key may both be NULL (D207).
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "`dependent = nullify` on a `has_many(.., as = ..)` clears the target's polymorphic reference, which must be optional",
@@ -2310,7 +2310,7 @@ pub trait OptionalMorph: Morph {}
 #[doc(hidden)]
 pub const fn require_optional_morph<P: OptionalMorph>(_field: P) {}
 
-/// A `#[morph_to]` reference that can point at `T`: the type string it stores for `T`,
+/// A `#[polymorphic]` reference that can point at `T`: the type string it stores for `T`,
 /// and the key it holds when it does.
 #[doc(hidden)]
 pub trait MorphTo<T: Keyed>: Morph {

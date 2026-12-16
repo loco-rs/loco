@@ -26,7 +26,7 @@ pub enum Kind {
     Mutt,
 }
 
-#[model(table = "t3_beasts", sti(column = kind))]
+#[model(table_name = "t3_beasts", sti(column = kind))]
 pub struct Beast {
     pub id: Id<Beast>,
     pub kind: Option<Kind>,
@@ -34,7 +34,7 @@ pub struct Beast {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Hound], within = [Beast, Loud]))]
+#[model(table_name = "t3_beasts", sti(column = kind, kinds = [Kind::Hound], within = [Beast, Loud]))]
 #[belongs_to(keeper: Keeper)]
 pub struct Hound {
     pub id: Id<Hound>,
@@ -43,7 +43,7 @@ pub struct Hound {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Beast]))]
+#[model(table_name = "t3_beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Beast]))]
 pub struct Mutt {
     pub id: Id<Mutt>,
     pub kind: Kind,
@@ -52,7 +52,7 @@ pub struct Mutt {
 }
 
 /// A base with a default scope: `widen::<Loud>()` keeps it.
-#[model(table = "t3_beasts", default_scope = not_quiet, sti(column = kind))]
+#[model(table_name = "t3_beasts", default_scope = not_quiet, sti(column = kind))]
 pub struct Loud {
     pub id: Id<Loud>,
     pub kind: Option<Kind>,
@@ -68,7 +68,7 @@ fn not_quiet(q: Query<Loud>) -> Query<Loud> {
 // run-time check.
 impl loco_orm::StiWithin<Keeper> for Mutt {}
 
-#[model(table = "t3_keepers")]
+#[model(table_name = "t3_keepers")]
 #[has_many(hounds: Hound, foreign_key = keeper_id)]
 #[has_many(beasts: Beast, foreign_key = keeper_id)]
 #[has_many(louds: Loud, foreign_key = keeper_id)]

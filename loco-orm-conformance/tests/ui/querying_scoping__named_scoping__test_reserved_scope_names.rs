@@ -3,7 +3,7 @@
 // model: one named like a function the model already has (`new`) is a duplicate definition (D3116).
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
 }

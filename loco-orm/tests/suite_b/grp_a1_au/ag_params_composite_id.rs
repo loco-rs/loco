@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 
 /// Keyed by `(author_id, id)`, with `params`.
-#[model(table = "ag_pc_chapters", key = (author_id, id), params)]
+#[model(table_name = "ag_pc_chapters", primary_key = (author_id, id), params)]
 pub struct Chapter {
     pub author_id: i32,
     pub id: i32,

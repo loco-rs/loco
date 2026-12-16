@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 
 /// `Firm`: `has_one :account, dependent: :destroy`, `has_one :deletable_account, dependent:
 /// :delete`, and the three `clients_of_firm` flavours.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: WAccount, foreign_key = firm_id, dependent = delete)]
 #[has_one(deletable_account: WAccount, foreign_key = firm_id, dependent = delete_all)]
 #[has_many(clients_of_firm: WClient, foreign_key = client_of)]
@@ -30,7 +30,7 @@ pub struct WFirm {
 crate::ser_model!(WFirm);
 
 /// `DependentFirm`: `has_one :account, dependent: :nullify`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: WAccount, foreign_key = firm_id, dependent = nullify)]
 pub struct WDependentFirm {
     pub id: Id<WDependentFirm>,
@@ -41,7 +41,7 @@ pub struct WDependentFirm {
 crate::ser_model!(WDependentFirm);
 
 /// A whole `Account` row (compare it through `AsRails`).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct WAccount {
     pub id: Id<WAccount>,
     pub firm_id: Option<i64>,
@@ -54,7 +54,7 @@ pub struct WAccount {
 crate::ser_model!(WAccount);
 
 /// `Client`: `belongs_to :firm, foreign_key: "client_of"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(firm: WFirm, foreign_key = client_of)]
 pub struct WClient {
     pub id: Id<WClient>,
@@ -68,7 +68,7 @@ crate::ser_model!(WClient);
 // ---- posts, readers, people: has_many :through ------------------------------------------------
 
 /// `Post`: `has_many :readers`, `has_many :people, through: :readers`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(readers: WReader, foreign_key = post_id)]
 #[has_many(people: WPerson, through = readers, source = person)]
 #[has_many(people_delete_all: WPerson, through = readers, source = person, dependent = delete_all)]
@@ -81,7 +81,7 @@ pub struct WPost {
 }
 crate::ser_model!(WPost);
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(readers: WReader, foreign_key = person_id)]
 #[has_many(posts: WPost, through = readers, source = post)]
 pub struct WPerson {
@@ -94,7 +94,7 @@ pub struct WPerson {
 }
 crate::ser_model!(WPerson);
 
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[belongs_to(post: WPost)]
 #[belongs_to(person: WPerson)]
 pub struct WReader {

@@ -6,7 +6,7 @@ use loco_orm::expr::{first_value, lag_by, lag_or, last_value, lead_by, lead_or, 
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
 
-#[model(table = "d1550_events")]
+#[model(table_name = "d1550_events")]
 pub struct Ev {
     pub id: Id<Ev>,
     pub stream_id: i64,

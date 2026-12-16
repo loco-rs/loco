@@ -10,7 +10,7 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// `Developer` (`ignored_columns = %w(first_name last_name)`), and `SubDeveloper < Developer`.
-#[model(table = "developers", ignored_columns = ["first_name", "last_name"])]
+#[model(table_name = "developers", ignored_columns = ["first_name", "last_name"])]
 pub struct IgnoringDeveloper {
     pub id: Id<IgnoringDeveloper>,
     pub name: Option<String>,
@@ -19,7 +19,7 @@ pub struct IgnoringDeveloper {
 }
 
 /// `OnlyColumnsDeveloper`: `only_columns = %w[name salary firm_id mentor_id]`.
-#[model(table = "developers", ignored_columns)]
+#[model(table_name = "developers", ignored_columns)]
 pub struct OnlyColumnsDeveloper {
     pub id: Id<OnlyColumnsDeveloper>,
     pub name: Option<String>,

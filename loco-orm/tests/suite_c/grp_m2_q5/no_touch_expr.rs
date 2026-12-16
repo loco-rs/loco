@@ -9,7 +9,7 @@ use chrono::{NaiveDate, NaiveDateTime};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "nte_users")]
+#[model(table_name = "nte_users")]
 pub struct Visitor {
     pub id: Id<Visitor, i32>,
     pub sign_in_count: i32,

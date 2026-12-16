@@ -12,7 +12,7 @@ use loco_orm::Dialect;
 use std::sync::{Arc, Mutex};
 
 /// A note whose creation stamps its `tag` from an `after_write` hook.
-#[model(table = "fc_notes", callbacks)]
+#[model(table_name = "fc_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,

@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "postgresql_bit_strings")]
+#[model(table_name = "postgresql_bit_strings")]
 pub struct PostgresqlBitString {
     pub id: Id<PostgresqlBitString>,
     pub a_bit: Option<BitString>,

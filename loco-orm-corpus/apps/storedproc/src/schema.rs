@@ -88,9 +88,9 @@ pub struct Category {
 }
 
 /// `CREATE VIEW published_posts`: a view with a key.
-#[model(view, table = "published_posts")]
+#[model(view, table_name = "published_posts")]
 pub struct PublishedPost {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
     pub author_id: i64,
     pub title: String,
@@ -98,7 +98,7 @@ pub struct PublishedPost {
 }
 
 /// `CREATE VIEW author_stats`: a view with no key.
-#[model(view, table = "author_stats")]
+#[model(view, table_name = "author_stats")]
 pub struct AuthorStat {
     pub author_id: i64,
     pub posts_count: i64,
@@ -106,32 +106,32 @@ pub struct AuthorStat {
 }
 
 /// PostgreSQL: `reports.author_totals`, a view in another schema.
-#[model(view, table = "reports.author_totals")]
+#[model(view, table_name = "reports.author_totals")]
 pub struct AuthorTotal {
     pub name: String,
     pub n: i64,
 }
 
 /// PostgreSQL: `reports.popular_posts`, a materialized view.
-#[model(view, table = "reports.popular_posts")]
+#[model(view, table_name = "reports.popular_posts")]
 pub struct PopularPost {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
     pub title: String,
     pub views: i32,
 }
 
 /// `with(hot: Post.where(views >= 100).select(:id))`.
-#[model(table = "hot")]
+#[model(table_name = "hot")]
 pub struct Hot {
-    #[key]
+    #[primary_key]
     pub id: Id<Post>,
 }
 
 /// `with_recursive(tree: [anchor, step])`.
-#[model(table = "tree")]
+#[model(table_name = "tree")]
 pub struct Tree {
-    #[key]
+    #[primary_key]
     pub id: Id<Category>,
     pub depth: i32,
 }

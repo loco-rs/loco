@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `images` (postgres+sqlite).
-#[model(table = "images")]
+#[model(table_name = "images")]
 pub struct Image {
     pub id: Id<Image>,
     pub imageable_identifier: Option<i32>,
@@ -16,7 +16,7 @@ pub struct Image {
 crate::ser_model!(Image);
 
 /// Table `inept_wizards` (postgres+sqlite).
-#[model(table = "inept_wizards")]
+#[model(table_name = "inept_wizards")]
 pub struct IneptWizard {
     pub id: Id<IneptWizard>,
     pub name: String,
@@ -27,7 +27,7 @@ pub struct IneptWizard {
 crate::ser_model!(IneptWizard);
 
 /// Table `integer_limits` (postgres+sqlite).
-#[model(table = "integer_limits")]
+#[model(table_name = "integer_limits")]
 pub struct IntegerLimit {
     pub id: Id<IntegerLimit>,
     pub c_int_without_limit: Option<i32>,
@@ -43,7 +43,7 @@ pub struct IntegerLimit {
 crate::ser_model!(IntegerLimit);
 
 /// Table `interests` (postgres+sqlite).
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct Interest {
     pub id: Id<Interest>,
     pub topic: Option<String>,
@@ -55,7 +55,7 @@ pub struct Interest {
 crate::ser_model!(Interest);
 
 /// Table `invoices` (postgres+sqlite).
-#[model(table = "invoices")]
+#[model(table_name = "invoices")]
 pub struct Invoice {
     pub id: Id<Invoice>,
     pub balance: Option<i32>,
@@ -65,7 +65,7 @@ pub struct Invoice {
 crate::ser_model!(Invoice);
 
 /// Table `iris` (postgres+sqlite).
-#[model(table = "iris")]
+#[model(table_name = "iris")]
 pub struct Iris {
     pub id: Id<Iris>,
     pub eye_id: Option<i64>,
@@ -74,7 +74,7 @@ pub struct Iris {
 crate::ser_model!(Iris);
 
 /// Table `items` (postgres+sqlite).
-#[model(table = "items")]
+#[model(table_name = "items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: Option<String>,

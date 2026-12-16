@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 use loco_orm::sql::raw_expr;
 
-#[model(table = "xc_ot_posts")]
+#[model(table_name = "xc_ot_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

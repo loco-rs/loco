@@ -33,7 +33,7 @@ impl Scheme for Det {
     }
 }
 
-#[model(table = "xb_enc_books")]
+#[model(table_name = "xb_enc_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<Encrypted<Det>>,

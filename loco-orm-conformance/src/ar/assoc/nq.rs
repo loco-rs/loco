@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 
 /// `Developer#sym_special_projects` (`developer.rb`): `has_and_belongs_to_many
 /// :sym_special_projects, join_table: :developers_projects, class_name: "SpecialProject"`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(
     sym_special_projects: JsSpecialProject,
     join_table = "developers_projects",
@@ -20,7 +20,7 @@ pub struct NqDeveloper {
 crate::ser_model!(NqDeveloper);
 
 /// `Publisher::Magazine`: `has_and_belongs_to_many :articles` (join table `articles_magazines`).
-#[model(table = "magazines")]
+#[model(table_name = "magazines")]
 #[has_and_belongs_to_many(
     articles: NqArticle,
     join_table = "articles_magazines",
@@ -34,7 +34,7 @@ crate::ser_model!(NqMagazine);
 
 /// `Publisher::Article`: `has_and_belongs_to_many :magazines`, `:tags` (a `Tag` outside the
 /// namespace, join table `articles_tags`).
-#[model(table = "articles")]
+#[model(table_name = "articles")]
 #[has_and_belongs_to_many(
     magazines: NqMagazine,
     join_table = "articles_magazines",
@@ -56,7 +56,7 @@ crate::ser_model!(NqArticle);
 
 /// `Author` (`author.rb`): `has_many :posts`, `has_many :comments_with_include, -> {
 /// includes(:post).where(posts: { type: "Post" }) }, through: :posts, source: :comments`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: NqPost, foreign_key = author_id)]
 #[has_many(author_favorites: NqAuthorFavorite, foreign_key = author_id)]
 #[has_many(comments_with_include: NqComment, through = posts, source = comments)]
@@ -66,7 +66,7 @@ pub struct NqAuthor {
 }
 crate::ser_model!(NqAuthor);
 
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 #[belongs_to(author: NqAuthor)]
 pub struct NqAuthorFavorite {
     pub id: Id<NqAuthorFavorite>,
@@ -77,7 +77,7 @@ crate::ser_model!(NqAuthorFavorite);
 
 /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`, `has_many :author_favorites,
 /// through: :author`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: NqAuthor)]
 #[has_many(comments: NqComment, foreign_key = post_id, counter_cache = legacy_comments_count)]
 #[has_many(author_favorites: NqAuthorFavorite, through = author, source = author_favorites)]
@@ -93,7 +93,7 @@ pub struct NqPost {
 }
 crate::ser_model!(NqPost);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: NqPost)]
 pub struct NqComment {
     pub id: Id<NqComment>,
@@ -105,7 +105,7 @@ crate::ser_model!(NqComment);
 // ---- Club / Membership / Member --------------------------------------------------------------
 
 /// `Club`: `has_one :membership`, `has_many :memberships, inverse_of: false`.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[has_one(membership: NqMembership, foreign_key = club_id)]
 #[has_many(memberships: NqMembership, foreign_key = club_id)]
 pub struct NqClub {
@@ -114,7 +114,7 @@ pub struct NqClub {
 }
 crate::ser_model!(NqClub);
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(club: NqClub)]
 #[belongs_to(member: NqMember)]
 pub struct NqMembership {
@@ -124,7 +124,7 @@ pub struct NqMembership {
 }
 crate::ser_model!(NqMembership);
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct NqMember {
     pub id: Id<NqMember>,
     pub name: Option<String>,
@@ -134,7 +134,7 @@ crate::ser_model!(NqMember);
 // ---- Car / Engine / Tire ---------------------------------------------------------------------
 
 /// `Car`: `has_many :tires`, `has_many :engines`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(tires: NqTire, foreign_key = car_id)]
 #[has_many(engines: NqEngine, foreign_key = car_id)]
 pub struct NqCar {
@@ -143,14 +143,14 @@ pub struct NqCar {
 }
 crate::ser_model!(NqCar);
 
-#[model(table = "tires")]
+#[model(table_name = "tires")]
 pub struct NqTire {
     pub id: Id<NqTire>,
     pub car_id: Option<Id<NqCar>>,
 }
 crate::ser_model!(NqTire);
 
-#[model(table = "engines")]
+#[model(table_name = "engines")]
 pub struct NqEngine {
     pub id: Id<NqEngine>,
     pub car_id: Option<Id<NqCar>>,
@@ -158,7 +158,7 @@ pub struct NqEngine {
 crate::ser_model!(NqEngine);
 
 /// `Book`: `belongs_to :author`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: NqAuthor)]
 pub struct NqBook {
     pub id: Id<NqBook>,
@@ -170,7 +170,7 @@ crate::ser_model!(NqBook);
 // ---- Author with books (transactions retry row) ------------------------------------------------
 
 /// `Author` with every column Rails records, and `has_many :books`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(books: NqOwnedBook, foreign_key = author_id)]
 pub struct NqFullAuthor {
     pub id: Id<NqFullAuthor>,
@@ -184,7 +184,7 @@ pub struct NqFullAuthor {
 crate::ser_model!(NqFullAuthor);
 
 /// `Book`: `belongs_to :author`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: NqFullAuthor)]
 pub struct NqOwnedBook {
     pub id: Id<NqOwnedBook>,
@@ -195,7 +195,7 @@ crate::ser_model!(NqOwnedBook);
 // ---- Human with a face and interests (presence / absence of an association) -----------------------
 
 /// `Boy < Human`: `has_one :face`, `has_many :interests`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_one(face: NqBoyFace, foreign_key = human_id)]
 #[has_many(interests: NqBoyInterest, foreign_key = human_id)]
 pub struct NqBoy {
@@ -205,7 +205,7 @@ pub struct NqBoy {
 crate::ser_model!(NqBoy);
 
 /// `Face`.
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 #[belongs_to(boy: NqBoy, foreign_key = human_id)]
 pub struct NqBoyFace {
     pub id: Id<NqBoyFace>,
@@ -214,7 +214,7 @@ pub struct NqBoyFace {
 crate::ser_model!(NqBoyFace);
 
 /// `Interest`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 #[belongs_to(boy: NqBoy, foreign_key = human_id)]
 pub struct NqBoyInterest {
     pub id: Id<NqBoyInterest>,
@@ -224,7 +224,7 @@ crate::ser_model!(NqBoyInterest);
 
 /// `RichPerson` (`person.rb`): `people` with the optimistic lock and `has_and_belongs_to_many
 /// :treasures, join_table: "peoples_treasures"`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_and_belongs_to_many(
     treasures: NqTreasure,
     join_table = "peoples_treasures",
@@ -244,7 +244,7 @@ pub struct RichPerson {
 crate::ser_model!(RichPerson);
 
 /// `Treasure` (`treasure.rb`) as the habtm target of `RichPerson`.
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct NqTreasure {
     pub id: Id<NqTreasure>,
     pub name: Option<String>,

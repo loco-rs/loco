@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "in_arr_grid")]
+#[model(table_name = "in_arr_grid")]
 pub struct Grid {
     pub id: Id<Grid>,
     pub cells: Vec<Vec<i32>>,

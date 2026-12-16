@@ -6,7 +6,7 @@ use loco_orm::pg::PgInterval;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d961_spans")]
+#[model(table_name = "d961_spans")]
 pub struct Span {
     pub id: Id<Span>,
     pub label: String,

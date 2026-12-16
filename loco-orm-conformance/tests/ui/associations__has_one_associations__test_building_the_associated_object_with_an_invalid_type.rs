@@ -15,7 +15,7 @@ pub enum WhichAccount {
     Account,
 }
 
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 #[has_one(account: Company, foreign_key = firm_id)]
 pub struct Company {
     pub id: Id<Company>,

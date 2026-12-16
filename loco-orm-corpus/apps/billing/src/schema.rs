@@ -231,7 +231,7 @@ pub struct Invoice {
     pub created_at: Timestamp,
 }
 
-#[model(table = "invoice_items")]
+#[model(table_name = "invoice_items")]
 pub struct InvoiceItem {
     pub id: Id<InvoiceItem>,
     pub tenant_id: Id<Tenant>,
@@ -247,7 +247,7 @@ pub struct InvoiceItem {
     pub created_at: Timestamp,
 }
 
-#[model(table = "usage_events")]
+#[model(table_name = "usage_events")]
 pub struct UsageEvent {
     pub id: Id<UsageEvent>,
     pub tenant_id: Id<Tenant>,

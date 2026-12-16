@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::{Member, Owner};
 
 /// `Developer` with `self.strict_loading_by_default = true`.
-#[model(table = "developers", strict_loading_by_default)]
+#[model(table_name = "developers", strict_loading_by_default)]
 #[has_many(required_audit_logs: RequiredLog, foreign_key = developer_id)]
 pub struct SbdDeveloper {
     pub id: Id<SbdDeveloper>,
@@ -26,7 +26,7 @@ pub struct SbdDeveloper {
 crate::ser_model!(SbdDeveloper);
 
 /// `AuditLog` of an [`AuditedDeveloper`].
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 pub struct PlainLog {
     pub id: Id<PlainLog>,
     pub message: String,
@@ -36,7 +36,7 @@ pub struct PlainLog {
 crate::ser_model!(PlainLog);
 
 /// `AuditLog` with `self.strict_loading_by_default = true`.
-#[model(table = "audit_logs", strict_loading_by_default)]
+#[model(table_name = "audit_logs", strict_loading_by_default)]
 pub struct SbdLog {
     pub id: Id<SbdLog>,
     pub message: String,
@@ -47,7 +47,7 @@ crate::ser_model!(SbdLog);
 
 /// `Developer` with `audit_logs`, `strict_loading_audit_logs` (`has_many .., strict_loading: true`) and the
 /// audit logs of a model that is strict by default.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(audit_logs: PlainLog, foreign_key = developer_id)]
 #[has_many(strict_loading_audit_logs: PlainLog, foreign_key = developer_id, strict_loading)]
 #[has_many(sbd_audit_logs: SbdLog, foreign_key = developer_id)]
@@ -68,7 +68,7 @@ crate::ser_model!(AuditedDeveloper);
 
 /// `Developer` with `self.strict_loading_mode = :n_plus_one_only`.
 #[model(
-    table = "developers",
+    table_name = "developers",
     strict_loading_by_default,
     strict_loading_mode = "n_plus_one_only"
 )]
@@ -88,7 +88,7 @@ pub struct NpDeveloper {
 crate::ser_model!(NpDeveloper);
 
 /// `AuditLogRequired` (`belongs_to :developer, required: true`).
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 #[belongs_to(developer: SbdDeveloper, required)]
 pub struct RequiredLog {
     pub id: Id<RequiredLog>,
@@ -100,7 +100,7 @@ crate::ser_model!(RequiredLog);
 
 /// `Developer` with `self.strict_loading_by_default = true` and
 /// `belongs_to :strict_loading_off_mentor, strict_loading: false`.
-#[model(table = "developers", strict_loading_by_default)]
+#[model(table_name = "developers", strict_loading_by_default)]
 #[belongs_to(strict_loading_off_mentor: crate::ar::assoc::l1::Mentor, foreign_key = mentor_id, strict_loading = false)]
 pub struct MentoredDeveloper {
     pub id: Id<MentoredDeveloper>,
@@ -120,7 +120,7 @@ crate::ser_model!(MentoredDeveloper);
 // ---- `accepts_nested_attributes_for` on deprecated associations (`nested_attributes_test.rb` `TestNestedAttributesDeprecated...`) --
 
 /// `DATS::Car` with `accepts_nested_attributes_for :tires, :deprecated_tires, :bulb, :deprecated_bulb`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(tires: NTire, foreign_key = car_id, nested)]
 #[has_many(deprecated_tires: NTire, foreign_key = car_id, deprecated, nested)]
 #[has_one(bulb: NBulb, foreign_key = car_id, nested)]
@@ -145,7 +145,7 @@ pub struct NCar {
 crate::ser_model!(NCar);
 
 /// `DATS::Tire`.
-#[model(table = "tires", params)]
+#[model(table_name = "tires", params)]
 pub struct NTire {
     pub id: Id<NTire>,
     pub car_id: Option<Id<NCar>>,
@@ -153,7 +153,7 @@ pub struct NTire {
 crate::ser_model!(NTire);
 
 /// `DATS::Bulb`.
-#[model(table = "bulbs", params)]
+#[model(table_name = "bulbs", params)]
 pub struct NBulb {
     #[column(name = "ID")]
     pub id: Id<NBulb>,
@@ -168,7 +168,7 @@ crate::ser_model!(NBulb);
 // ---- `strict_loading!(mode: :n_plus_one_only)` over a collection (`strict_loading_test.rb:99`) ---------------------
 
 /// `Project` with the `firm` it belongs to.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[belongs_to(firm: crate::ar::assoc::Company, foreign_key = firm_id)]
 pub struct FirmProject {
     pub id: Id<FirmProject>,
@@ -181,7 +181,7 @@ pub struct FirmProject {
 crate::ser_model!(FirmProject);
 
 /// `Developer` with `projects` (`has_and_belongs_to_many`).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: FirmProject, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
 pub struct ProjectDeveloper {
     pub id: Id<ProjectDeveloper>,
@@ -201,7 +201,7 @@ crate::ser_model!(ProjectDeveloper);
 // ---- an unsaved object graph with `strict_loading!` on each object (`strict_loading_test.rb:331`) ---------------
 
 /// `Firm`: `has_one :lead_developer, class_name: "Developer"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(lead_developer: GDeveloper, foreign_key = firm_id)]
 pub struct GFirm {
     pub id: Id<GFirm>,
@@ -210,7 +210,7 @@ pub struct GFirm {
 crate::ser_model!(GFirm);
 
 /// `Developer` with the `computer` whose `developer` column holds its key.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_one(computer: GComputer, foreign_key = developer)]
 pub struct GDeveloper {
     pub id: Id<GDeveloper>,
@@ -220,7 +220,7 @@ pub struct GDeveloper {
 crate::ser_model!(GDeveloper);
 
 /// `Computer`: `belongs_to :developer, foreign_key: "developer"`, `has_one :firm, through: :developer`.
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 pub struct GComputer {
     pub id: Id<GComputer>,
     pub system: Option<String>,
@@ -238,7 +238,7 @@ crate::ser_model!(GComputer);
 // ---- a has_many through a join table with no primary key (`has_many_through_associations_test.rb` `make_no_pk_hm_t`) -------
 
 /// `Lesson`: `has_many :lesson_students`, `has_many :students, through: :lesson_students`.
-#[model(table = "lessons")]
+#[model(table_name = "lessons")]
 #[has_many(lesson_students: LessonStudent, foreign_key = lesson_id)]
 #[has_many(students: XStudent, through = lesson_students, source = student)]
 pub struct XLesson {
@@ -248,7 +248,7 @@ pub struct XLesson {
 crate::ser_model!(XLesson);
 
 /// `Student`.
-#[model(table = "students")]
+#[model(table_name = "students")]
 pub struct XStudent {
     pub id: Id<XStudent>,
     pub name: Option<String>,
@@ -256,7 +256,7 @@ pub struct XStudent {
 crate::ser_model!(XStudent);
 
 /// `LessonStudent`: `lessons_students`, no primary key.
-#[model(table = "lessons_students", key = none, join_hooks)]
+#[model(table_name = "lessons_students", primary_key = none, join_hooks)]
 #[belongs_to(lesson: XLesson, foreign_key = lesson_id)]
 #[belongs_to(student: XStudent, foreign_key = student_id)]
 pub struct LessonStudent {
@@ -278,7 +278,7 @@ impl loco_orm::JoinHooks for LessonStudent {
 // ---- a through whose join record is invalid (`has_many_through_associations_test.rb:1261`) ------------------------
 
 /// `Category`: `has_many :categorizations`, `has_many :authors, through: :categorizations`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: XCzn, foreign_key = category_id)]
 #[has_many(authors: XCznAuthor, through = categorizations, source = author)]
 pub struct XCat {
@@ -291,7 +291,7 @@ crate::ser_model!(XCat);
 
 /// `Categorization` with `validate { |r| r.errors.add(:base, "Invalid Categorization") }`: here `special` must be present and
 /// the join row a through writes does not set it, so the join record never passes.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(author: XCznAuthor)]
 pub struct XCzn {
     pub id: Id<XCzn>,
@@ -303,7 +303,7 @@ pub struct XCzn {
 crate::ser_model!(XCzn);
 
 /// `Author`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct XCznAuthor {
     pub id: Id<XCznAuthor>,
     pub name: String,
@@ -313,7 +313,7 @@ crate::ser_model!(XCznAuthor);
 // ---- `book.subscribers.new` (`inverse_associations_test.rb:203`, the plural inverse Rails finds by itself) ------------
 
 /// `Book`: `has_many :subscriptions`, `has_many :subscribers, through: :subscriptions`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[has_many(subscriptions: XSubscription, foreign_key = book_id, inverse_of = book)]
 #[has_many(subscribers: XSubscriber, through = subscriptions, source = subscriber)]
 pub struct XBook {
@@ -323,7 +323,7 @@ pub struct XBook {
 crate::ser_model!(XBook);
 
 /// `Subscription`: `belongs_to :book` (the inverse of `Book#subscriptions`, declared), `belongs_to :subscriber`.
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 #[belongs_to(book: XBook, inverse_of = subscriptions)]
 #[belongs_to(subscriber: XSubscriber, counter_cache = books_count)]
 pub struct XSubscription {
@@ -334,10 +334,10 @@ pub struct XSubscription {
 crate::ser_model!(XSubscription);
 
 /// `Subscriber`, keyed on `nick`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 #[has_many(subscriptions: XSubscription, foreign_key = subscriber_id)]
 pub struct XSubscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(default)]
@@ -364,7 +364,7 @@ fn add_called(_: Owner<'_, CbHuman>, _: Member<'_, CbInterest>) -> Result<()> {
 }
 
 /// `Human`: `has_many :interests_with_callbacks, after_add: :add_called, inverse_of: :human_with_callbacks`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_many(interests_with_callbacks: CbInterest, foreign_key = human_id, inverse_of = human_with_callbacks, after_add = add_called)]
 pub struct CbHuman {
     pub id: Id<CbHuman>,
@@ -373,7 +373,7 @@ pub struct CbHuman {
 crate::ser_model!(CbHuman);
 
 /// `Interest`: `belongs_to :human_with_callbacks, class_name: "Human", foreign_key: :human_id, inverse_of: :interests_with_callbacks`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 #[belongs_to(human_with_callbacks: CbHuman, foreign_key = human_id, inverse_of = interests_with_callbacks)]
 pub struct CbInterest {
     pub id: Id<CbInterest>,
@@ -383,7 +383,7 @@ pub struct CbInterest {
 crate::ser_model!(CbInterest);
 
 /// `Comment` of the self-referential rows: `belongs_to :parent`, `has_many :children`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(parent: SelfComment, foreign_key = parent_id, inverse_of = children)]
 #[has_many(children: SelfComment, foreign_key = parent_id, inverse_of = parent)]
 pub struct SelfComment {
@@ -397,7 +397,7 @@ crate::ser_model!(SelfComment);
 // ---- the polymorphic interests (`inverse_associations_test.rb:1004`, `:1032`) ----------------------------------------
 
 /// `Human`: `has_many :polymorphic_interests, class_name: "Interest", as: :polymorphic_human`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_many(polymorphic_interests: PInterest, as = polymorphic_human)]
 pub struct PHuman {
     pub id: Id<PHuman>,
@@ -406,11 +406,11 @@ pub struct PHuman {
 crate::ser_model!(PHuman);
 
 /// `Interest`: `belongs_to :polymorphic_human, polymorphic: true, inverse_of: :polymorphic_interests`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct PInterest {
     pub id: Id<PInterest>,
     pub topic: Option<String>,
-    #[morph_to(PHuman = "Human")]
+    #[polymorphic(PHuman = "Human")]
     pub polymorphic_human: Option<PInterestHuman>,
 }
 crate::ser_model!(PInterest);
@@ -421,7 +421,7 @@ fn p_add_called(_: Owner<'_, CbPHuman>, _: Member<'_, CbPInterest>) -> Result<()
 }
 
 /// `Human`: `has_many :polymorphic_interests_with_callbacks, as: :polymorphic_human, before_add/after_add: :add_called`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_many(polymorphic_interests_with_callbacks: CbPInterest, as = polymorphic_human, after_add = p_add_called)]
 pub struct CbPHuman {
     pub id: Id<CbPHuman>,
@@ -430,11 +430,11 @@ pub struct CbPHuman {
 crate::ser_model!(CbPHuman);
 
 /// `Interest`: `belongs_to :polymorphic_human_with_callbacks, polymorphic: true, inverse_of: :polymorphic_interests_with_callbacks`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct CbPInterest {
     pub id: Id<CbPInterest>,
     pub topic: Option<String>,
-    #[morph_to(CbPHuman = "Human")]
+    #[polymorphic(CbPHuman = "Human")]
     pub polymorphic_human: Option<CbPInterestHuman>,
 }
 crate::ser_model!(CbPInterest);
@@ -442,7 +442,7 @@ crate::ser_model!(CbPInterest);
 // ---- inverse_associations_test (D2809) -------------------------------------------------------
 
 /// `Branch`: `has_many :branches`, `belongs_to :branch, optional: true`, each naming the other as its inverse.
-#[model(table = "branches")]
+#[model(table_name = "branches")]
 #[has_many(branches: XiBranch, foreign_key = branch_id, inverse_of = branch)]
 #[belongs_to(branch: XiBranch, inverse_of = branches)]
 pub struct XiBranch {
@@ -452,7 +452,7 @@ pub struct XiBranch {
 crate::ser_model!(XiBranch);
 
 /// `Cpk::Order` with `has_one :book`, whose `belongs_to :order` is its inverse.
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 #[has_one(book: XiBook, foreign_key = (shop_id, order_id), inverse_of = order)]
 pub struct XiOrder {
     pub shop_id: i32,
@@ -469,7 +469,7 @@ pub struct XiOrder {
 crate::ser_model!(XiOrder);
 
 /// `Cpk::Book`: `belongs_to :order, foreign_key: [:shop_id, :order_id], autosave: true`.
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 #[belongs_to(order: XiOrder, foreign_key = (shop_id, order_id), autosave, inverse_of = book)]
 pub struct XiBook {
     pub author_id: Id<XiAuthor>,
@@ -481,7 +481,7 @@ pub struct XiBook {
 crate::ser_model!(XiBook);
 
 /// `Cpk::Author`: `has_many :books`.
-#[model(table = "cpk_authors")]
+#[model(table_name = "cpk_authors")]
 #[has_many(books: XiBook, foreign_key = author_id)]
 pub struct XiAuthor {
     pub id: Id<XiAuthor>,
@@ -492,7 +492,7 @@ crate::ser_model!(XiAuthor);
 // ---- eager_load_includes_full_sti_class_test (D2809) ------------------------------------------
 
 /// `Namespaced::Post` with `store_full_class_name = true`: a polymorphic reference to it stores `Namespaced::Post`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(tagging: XiNsTagging, as = taggable)]
 pub struct XiNsPostFull {
     pub id: Id<XiNsPostFull>,
@@ -503,7 +503,7 @@ pub struct XiNsPostFull {
 crate::ser_model!(XiNsPostFull);
 
 /// `Namespaced::Post` with `store_full_class_name = false`: it stores the demodulized `Post`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(tagging: XiNsTagging, as = taggable)]
 pub struct XiNsPostShort {
     pub id: Id<XiNsPostShort>,
@@ -514,12 +514,12 @@ pub struct XiNsPostShort {
 crate::ser_model!(XiNsPostShort);
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true`; the two spellings of the namespaced post.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct XiNsTagging {
     pub id: Id<XiNsTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(XiNsPostFull = "Namespaced::Post", XiNsPostShort = "Post")]
+    #[polymorphic(XiNsPostFull = "Namespaced::Post", XiNsPostShort = "Post")]
     pub taggable: XiNsTaggingTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -530,7 +530,7 @@ crate::ser_model!(XiNsTagging);
 // ---- has_one_associations_test (D2810) -----------------------------------------------------------
 
 /// `Pirate`: `has_one :ship`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_one(ship: XiShip, foreign_key = pirate_id)]
 pub struct XiPirate {
     pub id: Id<XiPirate>,
@@ -539,7 +539,7 @@ pub struct XiPirate {
 crate::ser_model!(XiPirate);
 
 /// `Ship`: `validates_presence_of :name`, every column of `ships`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(pirate: XiPirate, foreign_key = pirate_id)]
 pub struct XiShip {
     pub id: Id<XiShip>,
@@ -573,21 +573,21 @@ pub fn set_current_customer(customer: Option<i64>) {
 }
 
 /// `Carrier`.
-#[model(table = "carriers")]
+#[model(table_name = "carriers")]
 pub struct XiCarrier {
     pub id: Id<XiCarrier>,
 }
 crate::ser_model!(XiCarrier);
 
 /// `Customer`.
-#[model(table = "customers")]
+#[model(table_name = "customers")]
 pub struct XiCustomer {
     pub id: Id<XiCustomer>,
 }
 crate::ser_model!(XiCustomer);
 
 /// `CustomerCarrier`: `default_scope -> { current_customer ? where(customer: current_customer) : all }`.
-#[model(table = "customer_carriers", default_scope = customer_scope)]
+#[model(table_name = "customer_carriers", default_scope = customer_scope)]
 #[belongs_to(carrier: XiCarrier)]
 pub struct XiCustomerCarrier {
     pub id: Id<XiCustomerCarrier>,
@@ -604,7 +604,7 @@ fn customer_scope(q: Query<XiCustomerCarrier>) -> Query<XiCustomerCarrier> {
 }
 
 /// `ShopAccount`: `has_one :carrier, through: :customer_carrier`.
-#[model(table = "shop_accounts")]
+#[model(table_name = "shop_accounts")]
 #[belongs_to(customer_carrier: XiCustomerCarrier)]
 #[has_one(carrier: XiCarrier, through = customer_carrier, source = carrier)]
 pub struct XiShopAccount {
@@ -617,7 +617,7 @@ crate::ser_model!(XiShopAccount);
 // ---- has_one_through_associations_test 96: the through record is built with the target -------------
 
 /// `Member`: `belongs_to :member_type`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[belongs_to(member_type: XiMemberType)]
 pub struct XiMember {
     pub id: Id<XiMember>,
@@ -627,7 +627,7 @@ pub struct XiMember {
 crate::ser_model!(XiMember);
 
 /// `MemberType`.
-#[model(table = "member_types")]
+#[model(table_name = "member_types")]
 pub struct XiMemberType {
     pub id: Id<XiMemberType>,
     pub name: Option<String>,
@@ -635,7 +635,7 @@ pub struct XiMemberType {
 crate::ser_model!(XiMemberType);
 
 /// `MemberDetail`: `belongs_to :member`, `has_one :member_type, through: :member`.
-#[model(table = "member_details")]
+#[model(table_name = "member_details")]
 #[belongs_to(member: XiMember)]
 #[has_one(member_type: XiMemberType, through = member, source = member_type)]
 pub struct XiMemberDetail {
@@ -662,7 +662,7 @@ pub fn reset_scope_counter() {
 }
 
 /// `posts` with `default_scope -> { counter += 1; where("id = :inc", inc: counter) }`.
-#[model(table = "posts", default_scope = counted_post)]
+#[model(table_name = "posts", default_scope = counted_post)]
 pub struct XiCntPost {
     pub id: Id<XiCntPost>,
     pub title: String,
@@ -679,7 +679,7 @@ fn counted_post(q: Query<XiCntPost>) -> Query<XiCntPost> {
 }
 
 /// `comments`: `belongs_to :post, inverse_of: false`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: XiCntPost)]
 pub struct XiCntComment {
     pub id: Id<XiCntComment>,
@@ -689,24 +689,24 @@ pub struct XiCntComment {
 crate::ser_model!(XiCntComment);
 
 /// `records`: the row `Attachment#record` points at, as a `Blob` (`polymorphic_name`).
-#[model(table = "records")]
+#[model(table_name = "records")]
 pub struct XiBlob {
     pub id: Id<XiBlob>,
 }
 crate::ser_model!(XiBlob);
 
 /// `records` as a `Document`.
-#[model(table = "records")]
+#[model(table_name = "records")]
 pub struct XiDocument {
     pub id: Id<XiDocument>,
 }
 crate::ser_model!(XiDocument);
 
 /// `Attachment`: `belongs_to :record, polymorphic: true`, over a `Blob` or a `Document`.
-#[model(table = "attachments")]
+#[model(table_name = "attachments")]
 pub struct XiAttachment {
     pub id: Id<XiAttachment>,
-    #[morph_to(XiBlob = "Blob", XiDocument = "Document")]
+    #[polymorphic(XiBlob = "Blob", XiDocument = "Document")]
     pub record: XiAttachmentRecord,
 }
 crate::ser_model!(XiAttachment);
@@ -714,7 +714,7 @@ crate::ser_model!(XiAttachment);
 // ---- inverse_associations_test 706: changing the key drops the inversed target (D2813) -----------------
 
 /// `Post` with every column of `posts`: `has_many :comments` (the inverse of `Comment#post`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: XiStalePostComment, foreign_key = post_id, inverse_of = post)]
 pub struct XiStalePost {
     pub id: Id<XiStalePost>,
@@ -742,7 +742,7 @@ pub struct XiStalePost {
 crate::ser_model!(XiStalePost);
 
 /// `Comment`: `belongs_to :post, counter_cache: :legacy_comments_count`, the inverse of `Post#comments`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: XiStalePost, counter_cache = legacy_comments_count, inverse_of = comments)]
 pub struct XiStalePostComment {
     pub id: Id<XiStalePostComment>,
@@ -754,7 +754,7 @@ crate::ser_model!(XiStalePostComment);
 // ---- inverse_associations_test 971/983/993: the inversed human after a save (D2813) --------------------
 
 /// `Human`: `has_one :face, inverse_of: :human`. `add_callback_called` is a Ruby attribute, false here.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_one(face: XiStaleFace, foreign_key = human_id, inverse_of = human)]
 pub struct XiStaleHuman {
     pub id: Id<XiStaleHuman>,
@@ -769,7 +769,7 @@ impl crate::ser::Ser for XiStaleHuman {
 }
 
 /// `Face`: `belongs_to :human, inverse_of: :face`.
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 #[belongs_to(human: XiStaleHuman, inverse_of = face)]
 pub struct XiStaleFace {
     pub id: Id<XiStaleFace>,
@@ -780,7 +780,7 @@ crate::ser_model!(XiStaleFace);
 
 /// `Human`: `has_one :autosave_face, class_name: "Face", autosave: true, foreign_key: :human_id,
 /// inverse_of: :autosave_human`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_one(autosave_face: XiAhFace, foreign_key = human_id, autosave, inverse_of = autosave_human)]
 pub struct XiAhHuman {
     pub id: Id<XiAhHuman>,
@@ -795,7 +795,7 @@ impl crate::ser::Ser for XiAhHuman {
 }
 
 /// `Face`: `belongs_to :autosave_human, class_name: "Human", foreign_key: :human_id, inverse_of: :autosave_face`.
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 #[belongs_to(autosave_human: XiAhHuman, foreign_key = human_id, inverse_of = autosave_face)]
 pub struct XiAhFace {
     pub id: Id<XiAhFace>,
@@ -814,7 +814,7 @@ impl loco_orm::model::AbstractModel for LoosePerson {
 }
 
 /// `LooseDescendant < LoosePerson`: the first concrete class under an abstract one is a base.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct LooseDescendant {
     pub id: Id<LooseDescendant>,
     pub first_name: String,
@@ -832,7 +832,7 @@ pub enum WhichTightPerson {
 
 /// `TightPerson`: a concrete class over `people`, the base of its family. The rows only reflect on the
 /// classes (nothing reads the table, which has no `type` column).
-#[model(table = "people", sti(column = type_))]
+#[model(table_name = "people", sti(column = type_))]
 pub struct TightPerson {
     pub id: Id<TightPerson>,
     pub first_name: String,
@@ -843,7 +843,7 @@ crate::ser_model!(TightPerson);
 
 /// `TightDescendant < TightPerson`.
 #[model(
-    table = "people",
+    table_name = "people",
     sti(column = type_, kinds = [WhichTightPerson::TightDescendant], within = [TightPerson])
 )]
 pub struct TightDescendant {
@@ -857,7 +857,7 @@ crate::ser_model!(TightDescendant);
 // ---- associations_test 146 and has_many_associations_test 894/905/917 (D2814) --------------------
 
 /// `Firm`: `has_many :clients, -> { order "id" }`, `has_many :association_with_references, -> { references(:foo) }`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients: XiFirmClient, foreign_key = firm_id, scope = |q| q.filter(XiFirmClient::type_.eq("Client")).order(XiFirmClient::id.asc()))]
 #[has_many(rel_foo: XiFoo, foreign_key = firm_id)]
 #[has_many(association_with_references: XiFirmClient, foreign_key = firm_id, scope = |q| q.references(XiClientsFirm::rel_foo))]
@@ -870,7 +870,7 @@ pub struct XiClientsFirm {
 crate::ser_model!(XiClientsFirm);
 
 /// `Client` of an [`XiClientsFirm`].
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct XiFirmClient {
     pub id: Id<XiFirmClient>,
     #[column(name = "type")]
@@ -897,7 +897,7 @@ impl crate::ser::Ser for XiFirmClient {
 }
 
 /// The table `foo` a scope names with `references(:foo)`; nothing reads it.
-#[model(table = "foo")]
+#[model(table_name = "foo")]
 pub struct XiFoo {
     pub id: Id<XiFoo>,
     pub firm_id: Option<Id<XiClientsFirm>>,
@@ -912,7 +912,7 @@ fn enlist(_: Owner<'_, XiPeopleList>, _: Member<'_, XiPerson>) -> Result<()> {
 
 /// `PeopleList`: `has_and_belongs_to_many :has_and_belongs_to_many, before_add: :enlist`,
 /// `has_many :has_many, before_add: :enlist`, `belongs_to :belongs_to`, `has_one :has_one`.
-#[model(table = "people_lists")]
+#[model(table_name = "people_lists")]
 #[has_and_belongs_to_many(has_and_belongs_to_many: XiPerson, join_table = "people_lists_people", foreign_key = "people_list_id", association_foreign_key = "person_id", before_add = enlist)]
 #[has_many(has_many: XiPerson, foreign_key = people_list_id, before_add = enlist)]
 #[belongs_to(belongs_to: XiPerson, foreign_key = belongs_to_id)]
@@ -924,7 +924,7 @@ pub struct XiPeopleList {
 crate::ser_model!(XiPeopleList);
 
 /// The `Person` a [`XiPeopleList`] reaches.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct XiPerson {
     pub id: Id<XiPerson>,
     pub people_list_id: Option<Id<XiPeopleList>>,
@@ -933,7 +933,7 @@ crate::ser_model!(XiPerson);
 
 /// `DifferentPeopleList < PeopleList`: the four associations declared again with `class_name: "DifferentPerson"`
 /// and no callbacks.
-#[model(table = "people_lists")]
+#[model(table_name = "people_lists")]
 #[has_and_belongs_to_many(has_and_belongs_to_many: XiDifferentPerson, join_table = "people_lists_people", foreign_key = "people_list_id", association_foreign_key = "person_id")]
 #[has_many(has_many: XiDifferentPerson, foreign_key = people_list_id)]
 #[belongs_to(belongs_to: XiDifferentPerson, foreign_key = belongs_to_id)]
@@ -945,7 +945,7 @@ pub struct XiDifferentPeopleList {
 crate::ser_model!(XiDifferentPeopleList);
 
 /// `DifferentPerson`.
-#[model(table = "different_people")]
+#[model(table_name = "different_people")]
 pub struct XiDifferentPerson {
     pub id: Id<XiDifferentPerson>,
     pub people_list_id: Option<Id<XiDifferentPeopleList>>,
@@ -963,7 +963,7 @@ fn counted_comment(q: Query<XiCountedComment>) -> Query<XiCountedComment> {
 }
 
 /// `comments` with `default_scope -> { counter += 1; where("id = :inc", inc: counter) }`.
-#[model(table = "comments", default_scope = counted_comment)]
+#[model(table_name = "comments", default_scope = counted_comment)]
 pub struct XiCountedComment {
     pub id: Id<XiCountedComment>,
     pub post_id: Id<XiCountedPost>,
@@ -972,7 +972,7 @@ pub struct XiCountedComment {
 crate::ser_model!(XiCountedComment);
 
 /// `posts`: `has_many :comments` over [`XiCountedComment`].
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: XiCountedComment, foreign_key = post_id)]
 pub struct XiCountedPost {
     pub id: Id<XiCountedPost>,
@@ -984,7 +984,7 @@ crate::ser_model!(XiCountedPost);
 // ---- has_many_associations_test 307 and 2662: a build sets the inverse (D2814) -------------------
 
 /// `Car`: `has_many :bulbs` (its inverse is `Bulb#car`).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(bulbs: XiCarBulb, foreign_key = car_id, inverse_of = car)]
 pub struct XiBulbCar {
     pub id: Id<XiBulbCar>,
@@ -1006,7 +1006,7 @@ pub struct XiBulbCar {
 crate::ser_model!(XiBulbCar);
 
 /// `Bulb`: `belongs_to :car`.
-#[model(table = "bulbs")]
+#[model(table_name = "bulbs")]
 #[belongs_to(car: XiBulbCar, inverse_of = bulbs)]
 pub struct XiCarBulb {
     #[column(name = "ID")]
@@ -1020,7 +1020,7 @@ pub struct XiCarBulb {
 crate::ser_model!(XiCarBulb);
 
 /// `Post`: `has_many :taggings, as: :taggable`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: XiInvTagging, as = taggable)]
 pub struct XiInvPost {
     pub id: Id<XiInvPost>,
@@ -1048,12 +1048,12 @@ pub struct XiInvPost {
 crate::ser_model!(XiInvPost);
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct XiInvTagging {
     pub id: Id<XiInvTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(XiInvPost = "Post")]
+    #[polymorphic(XiInvPost = "Post")]
     pub taggable: XiInvTaggingTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]

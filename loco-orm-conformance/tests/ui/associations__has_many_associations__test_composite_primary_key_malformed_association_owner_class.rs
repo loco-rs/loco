@@ -4,14 +4,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "cpk_orders", key = (shop_id, status))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, status))]
 #[has_many(books: NonCpkBook, foreign_key = broken_order_with_non_cpk_books_id)]
 pub struct BrokenOrderWithNonCpkBooks {
     pub shop_id: i32,
     pub status: i32,
 }
 
-#[model(table = "cpk_books")]
+#[model(table_name = "cpk_books")]
 pub struct NonCpkBook {
     pub id: Id<NonCpkBook>,
     pub broken_order_with_non_cpk_books_id: Option<i64>,

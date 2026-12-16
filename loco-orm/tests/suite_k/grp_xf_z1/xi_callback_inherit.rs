@@ -26,7 +26,7 @@ pub enum Kind {
     Special,
 }
 
-#[model(table = "xi_ci_things", sti(column = kind), callbacks)]
+#[model(table_name = "xi_ci_things", sti(column = kind), callbacks)]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,
@@ -67,7 +67,7 @@ impl Callbacks for Thing {
     }
 }
 
-#[model(table = "xi_ci_things", sti(column = kind, kinds = [Kind::Special]), callbacks)]
+#[model(table_name = "xi_ci_things", sti(column = kind, kinds = [Kind::Special]), callbacks)]
 pub struct Special {
     pub id: Id<Special>,
     pub name: String,

@@ -8,9 +8,9 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "src_parts")]
+#[model(table_name = "src_parts")]
 pub struct Part {
-    #[key]
+    #[primary_key]
     #[column(char = 6)]
     pub code: String,
     #[column(char = 4)]

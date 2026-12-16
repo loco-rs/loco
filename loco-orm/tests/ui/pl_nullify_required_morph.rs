@@ -2,16 +2,16 @@
 // reference, so that field must be `Option<..>`.
 use loco_orm::prelude::*;
 
-#[model(table = "pl_posts")]
+#[model(table_name = "pl_posts")]
 #[has_many(pins: Pin, as = target, dependent = nullify)]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "pl_pins")]
+#[model(table_name = "pl_pins")]
 pub struct Pin {
     pub id: Id<Pin>,
-    #[morph_to(Post)]
+    #[polymorphic(Post)]
     pub target: PinTarget,
 }
 

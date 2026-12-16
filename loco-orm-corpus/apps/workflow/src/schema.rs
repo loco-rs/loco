@@ -78,7 +78,7 @@ fn blank_title(p: &TaskParams) -> bool {
 #[has_many(tasks: Task, dependent = delete, nested(allow_destroy, limit = 4, reject_if = blank_title))]
 pub struct Project {
     pub id: Id<Project>,
-    #[validate(length(min = 1))]
+    #[validate(length(minimum = 1))]
     pub name: String,
     pub status: Status,
     #[column(default)]

@@ -17,7 +17,7 @@ use loco_orm::Dialect;
 use loco_orm::Graph;
 
 /// Rails `Cpk::Purchase`: keyed by `(shop_id, id)`.
-#[model(table = "cr_orders", key = (shop_id, id))]
+#[model(table_name = "cr_orders", primary_key = (shop_id, id))]
 #[has_many(items: Item, foreign_key = (shop_id, order_id), dependent = nullify)]
 #[has_many(nitems: NItem, foreign_key = (shop_id, order_id), inverse_of = order, nested(allow_destroy))]
 #[has_one(receipt: Receipt, foreign_key = (shop_id, order_id))]
@@ -28,7 +28,7 @@ pub struct Purchase {
 }
 
 /// A row with its own key and a nullable composite foreign key.
-#[model(table = "cr_items")]
+#[model(table_name = "cr_items")]
 #[belongs_to(order: Purchase, foreign_key = (shop_id, order_id))]
 pub struct Item {
     pub id: Id<Item>,
@@ -38,7 +38,7 @@ pub struct Item {
 }
 
 /// A composite key whose second component the database generates (Rails `Cpk::Order.create(shop_id: 1)`).
-#[model(table = "cr_gen", key = (shop_id, id))]
+#[model(table_name = "cr_gen", primary_key = (shop_id, id))]
 pub struct Ticket {
     pub shop_id: i32,
     #[column(default)]
@@ -48,7 +48,7 @@ pub struct Ticket {
 
 /// A child written through nested attributes: both foreign-key columns must be present, and the
 /// owner is handed to it before `valid?` (`inverse_of`).
-#[model(table = "cr_nitems", params)]
+#[model(table_name = "cr_nitems", params)]
 #[belongs_to(order: Purchase, foreign_key = (shop_id, order_id), inverse_of = nitems)]
 pub struct NItem {
     pub id: Id<NItem>,
@@ -60,7 +60,7 @@ pub struct NItem {
 }
 
 /// A row with a required composite foreign key.
-#[model(table = "cr_receipts")]
+#[model(table_name = "cr_receipts")]
 #[belongs_to(order: Purchase, foreign_key = (shop_id, order_id))]
 pub struct Receipt {
     pub id: Id<Receipt>,
@@ -70,7 +70,7 @@ pub struct Receipt {
 }
 
 /// `primary_key = (a, b)`: the owner's own columns, not its key.
-#[model(table = "cr_notes")]
+#[model(table_name = "cr_notes")]
 #[has_many(tags: Tag, foreign_key = (note_shop, note_code), primary_key = (shop, code))]
 pub struct Note {
     pub id: Id<Note>,
@@ -78,7 +78,7 @@ pub struct Note {
     pub code: String,
 }
 
-#[model(table = "cr_tags")]
+#[model(table_name = "cr_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub note_shop: i32,

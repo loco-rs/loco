@@ -12,13 +12,13 @@ use loco_orm::pg::Tsvector;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ah_tsvectors")]
+#[model(table_name = "ah_tsvectors")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub text_vector: Option<Tsvector>,
 }
 
-#[model(table = "ah_domains")]
+#[model(table_name = "ah_domains")]
 pub struct Priced {
     pub id: Id<Priced>,
     pub price: Option<Decimal>,

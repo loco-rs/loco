@@ -373,7 +373,7 @@ fn plain(c: &str) -> String {
 /// `defaults` as SQLite fills it: `random_number integer` holds `random()`, a 64-bit value,
 /// which the column's declared 32-bit width cannot read back (SPEC 9.6), so this model
 /// reads it as `i64`. Only the SQLite variant of the test uses it.
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct DefaultRow {
     pub id: Id<DefaultRow>,
     #[column(default)]

@@ -81,14 +81,14 @@ pub struct Story {
     pub headline: Option<String>,
 }
 
-#[model(table = "editorial.bylines")]
+#[model(table_name = "editorial.bylines")]
 pub struct Byline {
     pub id: i64,
     pub story_id: i64,
     pub name: String,
 }
 
-#[model(table = "archive.stories")]
+#[model(table_name = "archive.stories")]
 pub struct Archived {
     pub id: i64,
     pub slug: String,

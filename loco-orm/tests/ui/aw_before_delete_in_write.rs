@@ -2,7 +2,7 @@
 // (`E: Executor`, not `Suits<Write>`).
 use loco_orm::prelude::*;
 
-#[model(table = "aw_captains", callbacks)]
+#[model(table_name = "aw_captains", callbacks)]
 pub struct Captain {
     pub id: Id<Captain>,
     pub name: Option<String>,

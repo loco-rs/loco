@@ -601,7 +601,7 @@ impl<'a> Generator<'a> {
                     // The reference holds the column's text, so the column is a `String`; the
                     // target's field type is invisible here, so a local trait says so by name.
                     let message = format!(
-                        "`morph_to(.., primary_key = {column_name})`: column `{column_name}` is `{{Self}}`, \
+                        "`polymorphic(.., primary_key = {column_name})`: column `{column_name}` is `{{Self}}`, \
                          but a reference holds the column's text, so it must be a `String`"
                     );
                     let label = format!("`{column_name}` is not a `String` column");

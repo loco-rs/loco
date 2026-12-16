@@ -226,7 +226,7 @@ pub(crate) struct FieldInfo {
     pub(crate) nullable: bool,
     pub(crate) column: String,
     pub(crate) key: bool,
-    /// Marked `#[key]` (not only named `id`).
+    /// Marked `#[primary_key]` (not only named `id`).
     pub(crate) key_attr: bool,
     pub(crate) has_default: bool,
     /// `#[column(default_function)]`: the database fills the column with a function or a sequence
@@ -288,7 +288,7 @@ pub(crate) struct FieldInfo {
     /// `#[column(decimal(p, s))]` (D1854): a record read casts the value as Rails' decimal type does: rounded to
     /// the scale, then to `p` significant digits (at most 16 for a float, `Float::DIG + 1`).
     pub(crate) decimal_pq: Option<(u32, u32)>,
-    /// A second `#[morph_to]` over the column pair an earlier field already stores (Rails
+    /// A second `#[polymorphic]` over the column pair an earlier field already stores (Rails
     /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
     /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
     /// The alias owns no column; it reads the pair and writes through to it.
@@ -401,7 +401,7 @@ pub(crate) fn is_string(ty: &Type) -> bool {
     last_ident(inner).is_some_and(|name| name == "String")
 }
 
-/// `#[validate(presence, length(min = 3, max = 20), range(min = 1, max = 5), inclusion = [..],
+/// `#[validate(presence, length(minimum = 3, maximum = 20), range(min = 1, max = 5), inclusion = [..],
 /// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
 pub(crate) fn parse_validate(
@@ -502,7 +502,7 @@ pub(crate) fn parse_validate(
         let rule = match (name.as_str(), &meta) {
             ("on" | "when" | "unless", Meta::NameValue(_)) => continue,
             ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
-            ("unique", Meta::Path(_) | Meta::List(_)) => {
+            ("uniqueness" | "unique", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);
@@ -774,13 +774,13 @@ pub(crate) fn parse_validate(
                     let Meta::NameValue(pair) = &pair else {
                         return Err(Error::new(
                             pair.span(),
-                            "expected `min = n`, `max = n`, `is = n` or `message = \"..\"`",
+                            "expected `minimum = n`, `maximum = n`, `is = n` or `message = \"..\"`",
                         ));
                     };
                     let value = &pair.value;
-                    let at = if pair.path.is_ident("min") {
+                    let at = if pair.path.is_ident("minimum") {
                         0
-                    } else if pair.path.is_ident("max") {
+                    } else if pair.path.is_ident("maximum") {
                         1
                     } else if pair.path.is_ident("is") {
                         2
@@ -790,7 +790,7 @@ pub(crate) fn parse_validate(
                     } else {
                         return Err(Error::new(
                             pair.span(),
-                            "expected `min`, `max`, `is` or `message`",
+                            "expected `minimum`, `maximum`, `is` or `message`",
                         ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some((#value) as usize));
@@ -920,6 +920,30 @@ pub(crate) fn parse_validate(
                     "exclusion" => {
                         quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add }
                     }
+                    "format" if matches!(&value, Expr::Lit(lit) if matches!(lit.lit, syn::Lit::Str(_))) =>
+                    {
+                        let pattern = string_value(&value)?;
+                        if let Err(e) = regex::Regex::new(&pattern) {
+                            return Err(Error::new(
+                                value.span(),
+                                format!("`format` regex does not compile: {e}"),
+                            ));
+                        }
+                        if !text {
+                            return Err(Error::new(
+                                value.span(),
+                                "a regex `format` checks a text column; use `format = f` for other types",
+                            ));
+                        }
+                        quote! {{
+                            static __RE: ::std::sync::LazyLock<#p::__private::Regex> =
+                                ::std::sync::LazyLock::new(|| {
+                                    #p::__private::Regex::new(#pattern).expect("checked when the model expanded")
+                                });
+                            let __r = #p::validate::format_regex(__v.map(::std::string::String::as_str), &__RE);
+                            #add
+                        }}
+                    }
                     "format" if text => quote! {
                         let __r = #p::validate::format_str(__v.map(::std::string::String::as_str), #value);
                         #add
@@ -947,7 +971,7 @@ pub(crate) fn parse_validate(
                     meta.span(),
                     "unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, \
                      `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, \
-                     `email`, `url`, `uuid`, `unique` or `on = context`",
+                     `email`, `url`, `uuid`, `uniqueness` or `on = context`",
                 ));
             }
         };

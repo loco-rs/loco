@@ -291,9 +291,9 @@ async fn l03(db: &Db) -> Value {
 // L04-L06: prerequisites as a graph
 // ------------------------------------------------------------------------------------------
 
-#[model(table = "prereq_reach")]
+#[model(table_name = "prereq_reach")]
 pub struct Reach {
-    #[key]
+    #[primary_key]
     pub course_id: i64,
 }
 

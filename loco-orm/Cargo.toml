@@ -58,6 +58,8 @@ md-5 = "0.11.0"
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
 aes-gcm = { version = "0.10.3", optional = true }
 base64 = "0.22.1"
+# `#[validate(format(with = "regex"))]`; in the lock through loco-rs and the macros.
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 flate2 = "1.1.11"
 
 [dev-dependencies]

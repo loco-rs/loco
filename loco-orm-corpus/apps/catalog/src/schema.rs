@@ -96,7 +96,7 @@ pub struct Department {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "products", sti(column = kind))]
+#[model(table_name = "products", sti(column = kind))]
 #[belongs_to(department: Department, counter_cache = products_count, touch)]
 #[has_many(reviews: Review, as = reviewable, dependent = delete, counter_cache = reviews_count)]
 #[has_many(taggings: Tagging, as = taggable, dependent = delete, counter_cache = taggings_count)]
@@ -116,7 +116,7 @@ pub struct Product {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "products", sti(column = kind, kinds = [Kind::Media, Kind::Book, Kind::Film], base = Product))]
+#[model(table_name = "products", sti(column = kind, kinds = [Kind::Media, Kind::Book, Kind::Film], base = Product))]
 #[belongs_to(department: Department, counter_cache = products_count, touch)]
 #[has_many(reviews: Review, as = reviewable, dependent = delete, counter_cache = reviews_count)]
 #[has_many(taggings: Tagging, as = taggable, dependent = delete, counter_cache = taggings_count)]
@@ -136,7 +136,7 @@ pub struct Media {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "products", sti(column = kind, kinds = [Kind::Book], base = Product))]
+#[model(table_name = "products", sti(column = kind, kinds = [Kind::Book], base = Product))]
 #[belongs_to(department: Department, counter_cache = products_count, touch)]
 #[has_many(reviews: Review, as = reviewable, dependent = delete, counter_cache = reviews_count)]
 #[has_many(taggings: Tagging, as = taggable, dependent = delete, counter_cache = taggings_count)]
@@ -156,7 +156,7 @@ pub struct Book {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "products", sti(column = kind, kinds = [Kind::Film], base = Product))]
+#[model(table_name = "products", sti(column = kind, kinds = [Kind::Film], base = Product))]
 #[belongs_to(department: Department, counter_cache = products_count, touch)]
 #[has_many(reviews: Review, as = reviewable, dependent = delete, counter_cache = reviews_count)]
 #[has_many(taggings: Tagging, as = taggable, dependent = delete, counter_cache = taggings_count)]
@@ -176,7 +176,7 @@ pub struct Film {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "products", sti(column = kind, kinds = [Kind::Gadget, Kind::Phone], base = Product))]
+#[model(table_name = "products", sti(column = kind, kinds = [Kind::Gadget, Kind::Phone], base = Product))]
 #[belongs_to(department: Department, counter_cache = products_count, touch)]
 #[has_many(reviews: Review, as = reviewable, dependent = delete, counter_cache = reviews_count)]
 #[has_many(taggings: Tagging, as = taggable, dependent = delete, counter_cache = taggings_count)]
@@ -196,7 +196,7 @@ pub struct Gadget {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "products", sti(column = kind, kinds = [Kind::Phone], base = Product))]
+#[model(table_name = "products", sti(column = kind, kinds = [Kind::Phone], base = Product))]
 #[belongs_to(department: Department, counter_cache = products_count, touch)]
 #[has_many(reviews: Review, as = reviewable, dependent = delete, counter_cache = reviews_count)]
 #[has_many(taggings: Tagging, as = taggable, dependent = delete, counter_cache = taggings_count)]
@@ -231,7 +231,7 @@ pub enum AnyProduct {
 #[model]
 pub struct Review {
     pub id: Id<Review>,
-    #[morph_to(Product, Department, counter_cache = reviews_count, touch)]
+    #[polymorphic(Product, Department, counter_cache = reviews_count, touch)]
     pub reviewable: ReviewReviewable,
     pub rating: i32,
     pub body: String,
@@ -253,6 +253,6 @@ pub struct Tag {
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Product, Department, counter_cache = taggings_count)]
+    #[polymorphic(Product, Department, counter_cache = taggings_count)]
     pub taggable: TaggingTaggable,
 }

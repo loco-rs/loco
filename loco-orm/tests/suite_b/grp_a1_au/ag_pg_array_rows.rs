@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_arr_rows")]
+#[model(table_name = "ag_arr_rows")]
 pub struct ArrRow {
     pub id: Id<ArrRow>,
     pub tags: Vec<String>,

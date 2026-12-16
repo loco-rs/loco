@@ -8,7 +8,7 @@ pub enum Mood {
     Happy,
 }
 
-#[model(table = "moods")]
+#[model(table_name = "moods")]
 pub struct Row {
     pub id: Id<Row>,
     pub mood: Mood,

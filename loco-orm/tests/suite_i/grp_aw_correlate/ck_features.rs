@@ -16,7 +16,7 @@ use loco_orm::raw;
 use loco_orm::Dialect;
 
 /// The struct lists `id` first, the key is `(shop_id, id)` (Rails `Cart.primary_key = [:shop_id, :id]`).
-#[model(table = "ck_carts", key = (shop_id, id))]
+#[model(table_name = "ck_carts", primary_key = (shop_id, id))]
 pub struct Cart {
     pub id: i64,
     pub shop_id: i64,
@@ -24,7 +24,7 @@ pub struct Cart {
 }
 
 /// `Sharded::BlogPost`: keyed by `(blog_id, id)`, tags through a sharded join table.
-#[model(table = "ck_posts", key = (blog_id, id))]
+#[model(table_name = "ck_posts", primary_key = (blog_id, id))]
 #[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
 #[has_many(tags: Tag, through = post_tags, source = tag)]
 pub struct Post {
@@ -34,7 +34,7 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "ck_post_tags", key = (blog_id, id))]
+#[model(table_name = "ck_post_tags", primary_key = (blog_id, id))]
 #[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
 #[belongs_to(tag: Tag, foreign_key = (blog_id, tag_id))]
 pub struct PostTag {
@@ -45,7 +45,7 @@ pub struct PostTag {
     pub tag_id: Option<i64>,
 }
 
-#[model(table = "ck_tags", key = (blog_id, id))]
+#[model(table_name = "ck_tags", primary_key = (blog_id, id))]
 #[has_many(post_tags: PostTag, foreign_key = (blog_id, tag_id))]
 #[has_many(posts: Post, through = post_tags, source = post)]
 pub struct Tag {

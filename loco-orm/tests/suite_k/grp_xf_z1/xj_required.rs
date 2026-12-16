@@ -6,12 +6,12 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xjr_owners")]
+#[model(table_name = "xjr_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
 }
 
-#[model(table = "xjr_badges")]
+#[model(table_name = "xjr_badges")]
 #[belongs_to(owner: Owner, required)]
 pub struct Badge {
     pub id: Id<Badge>,

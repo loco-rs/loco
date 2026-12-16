@@ -8,27 +8,27 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "fuk_owners")]
+#[model(table_name = "fuk_owners")]
 #[has_many(pets: Pet)]
 pub struct Owner {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
 }
 
-#[model(table = "fuk_pets")]
+#[model(table_name = "fuk_pets")]
 #[belongs_to(owner: Owner)]
 pub struct Pet {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub owner_id: Uuid,
     pub name: String,
 }
 
 /// PostgreSQL only: the column default (`gen_random_uuid()`) makes the key.
-#[model(table = "fuk_tokens")]
+#[model(table_name = "fuk_tokens")]
 pub struct Token {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub label: String,

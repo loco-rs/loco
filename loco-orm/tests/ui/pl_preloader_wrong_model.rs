@@ -1,13 +1,13 @@
 // The relations of a preloader belong to the model whose rows it holds.
 use loco_orm::prelude::*;
 
-#[model(table = "pl_authors")]
+#[model(table_name = "pl_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "pl_posts")]
+#[model(table_name = "pl_posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,

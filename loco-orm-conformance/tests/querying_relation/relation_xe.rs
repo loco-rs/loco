@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// Rails' `FakeKlass`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct XeKlass {
     pub id: Id<XeKlass>,
     pub foo: Option<String>,

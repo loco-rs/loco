@@ -20,14 +20,14 @@ trait Inherited {
 struct Base;
 impl Inherited for Base {}
 
-#[model(table = "cars", filter_attributes = [..Base::defaults("car")])]
+#[model(table_name = "cars", filter_attributes = [..Base::defaults("car")])]
 pub struct Car {
     pub id: Id<Car>,
     pub secret_attribute: Option<String>,
     pub car_key: Option<String>,
 }
 
-#[model(table = "computers", filter_attributes = [..Base::defaults("computer")])]
+#[model(table_name = "computers", filter_attributes = [..Base::defaults("computer")])]
 pub struct Computer {
     pub id: Id<Computer>,
     pub secret_attribute: Option<String>,

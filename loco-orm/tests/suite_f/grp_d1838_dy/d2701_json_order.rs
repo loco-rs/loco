@@ -5,7 +5,7 @@ use loco_orm::raw;
 use loco_orm::{Serializable, Spec};
 
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "d2701_owners")]
+#[model(table_name = "d2701_owners")]
 #[has_many(pets: Pet)]
 #[has_many(toys: Toy)]
 pub struct Owner {
@@ -15,7 +15,7 @@ pub struct Owner {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "d2701_pets")]
+#[model(table_name = "d2701_pets")]
 pub struct Pet {
     pub id: Id<Pet>,
     pub owner_id: Id<Owner>,
@@ -23,7 +23,7 @@ pub struct Pet {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "d2701_toys")]
+#[model(table_name = "d2701_toys")]
 pub struct Toy {
     pub id: Id<Toy>,
     pub owner_id: Id<Owner>,

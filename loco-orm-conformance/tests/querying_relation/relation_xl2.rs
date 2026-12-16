@@ -7,26 +7,26 @@ use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "foo")]
+#[model(table_name = "foo")]
 pub struct Foo {
     pub id: Id<Foo>,
     pub fake_klass_id: Option<i64>,
 }
 
-#[model(table = "omg")]
+#[model(table_name = "omg")]
 pub struct Omg {
     pub id: Id<Omg>,
     pub fake_klass_id: Option<i64>,
 }
 
-#[model(table = "lol")]
+#[model(table_name = "lol")]
 pub struct Lol {
     pub id: Id<Lol>,
     pub fake_klass_id: Option<i64>,
 }
 
 /// Rails' `FakeKlass`: a model whose relations are never sent anywhere.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(rel_foo: Foo, foreign_key = fake_klass_id)]
 #[has_many(rel_omg: Omg, foreign_key = fake_klass_id)]
 #[has_many(rel_lol: Lol, foreign_key = fake_klass_id)]
@@ -239,7 +239,7 @@ mod named {
     }
 
     /// A model over a table the database does not have: its query renders without any statement being sent.
-    #[model(table = "table_that_does_not_exist_yet", default_scope = hidden)]
+    #[model(table_name = "table_that_does_not_exist_yet", default_scope = hidden)]
     pub struct WithoutTable {
         pub id: Id<WithoutTable>,
         pub hidden: Option<bool>,

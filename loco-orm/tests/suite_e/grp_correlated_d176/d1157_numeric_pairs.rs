@@ -9,7 +9,7 @@ use loco_orm::raw;
 use loco_orm::Dialect;
 use rust_decimal::Decimal;
 
-#[model(table = "d1157_items")]
+#[model(table_name = "d1157_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub kind: String,

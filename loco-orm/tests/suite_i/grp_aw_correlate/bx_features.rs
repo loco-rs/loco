@@ -16,21 +16,21 @@ use loco_orm::raw;
 use loco_orm::{BatchOrder, Dialect, ExplainBind, Value};
 
 /// A book keyed by `(author_id, id)`.
-#[model(table = "bx_books", key = (author_id, id))]
+#[model(table_name = "bx_books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i32,
     pub id: i32,
     pub title: Option<String>,
 }
 
-#[model(table = "bx_authors")]
+#[model(table_name = "bx_authors")]
 #[has_many(notes: Note, foreign_key = author_id, scope = |q| q.filter(Note::kind.eq("memo")))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "bx_notes")]
+#[model(table_name = "bx_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub author_id: i64,
@@ -38,7 +38,7 @@ pub struct Note {
 }
 
 /// Rows tied on the first cursor column, unique on the pair (`unique (grp, seq)`).
-#[model(table = "bx_ties")]
+#[model(table_name = "bx_ties")]
 pub struct Tie {
     pub id: Id<Tie>,
     pub grp: i32,

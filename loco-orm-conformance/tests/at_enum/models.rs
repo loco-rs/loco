@@ -122,7 +122,7 @@ pub fn last_read_label(v: Option<LastRead>) -> &'static str {
 }
 
 /// `Book` (`book.rb`), every column. `boolean_status` stays a plain boolean.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct EBook {
     pub id: Id<EBook, i32>,
     pub author_id: Option<i64>,
@@ -166,7 +166,7 @@ pub struct EBook {
 loco_orm_conformance::ser_model!(EBook);
 
 /// `Author` (`author.rb`): `has_many :unpublished_books, -> { where(status: [:proposed, :written]) }`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(unpublished_books: EBook, foreign_key = author_id, scope = |q| q.filter(EBook::status.in_list([BStatus::Proposed, BStatus::Written])))]
 pub struct EAuthor {
     pub id: Id<EAuthor>,
@@ -174,7 +174,7 @@ pub struct EAuthor {
 }
 
 /// `PublishedBook` (`book.rb`): `enum :cover, { hard: "0", soft: "1" }`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct PBook {
     pub id: Id<PBook, i32>,
     pub cover: Option<PCover>,
@@ -188,7 +188,7 @@ pub enum Status1 {
 }
 named!(Status1 { Proposed => "proposed", Written => "written" });
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Klass1 {
     pub id: Id<Klass1, i32>,
     pub status: Option<Status1>,
@@ -202,14 +202,14 @@ pub enum Status2 {
 }
 named!(Status2 { Drafted => "drafted", Uploaded => "uploaded" });
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Klass2 {
     pub id: Id<Klass2, i32>,
     pub status: Option<Status2>,
 }
 
 /// `alias_attribute :aliased_status, :status; enum :aliased_status, [..]`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct AliasBook {
     pub id: Id<AliasBook, i32>,
     #[column(name = "status")]
@@ -217,15 +217,15 @@ pub struct AliasBook {
 }
 
 /// `enum :status, [:proposed, :written]; validates_uniqueness_of :status`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct UniqBook {
     pub id: Id<UniqBook, i32>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub status: Option<Status1>,
 }
 
 /// `enum :status, [:proposed, :written]; validates_inclusion_of :status, in: ["written"]`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct InclBook {
     pub id: Id<InclBook, i32>,
     #[validate(inclusion = [Status1::Written])]
@@ -240,7 +240,7 @@ pub enum ActiveStatus {
 }
 named!(ActiveStatus { Active => "active", Archived => "archived" });
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct KwBook {
     pub id: Id<KwBook, i32>,
     #[column(default)]
@@ -257,7 +257,7 @@ pub enum OptionNames {
 }
 named!(OptionNames { Default => "default", Scopes => "scopes", Prefix => "prefix", Suffix => "suffix" });
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct OptBook {
     pub id: Id<OptBook, i32>,
     #[column(default)]
@@ -275,7 +275,7 @@ pub enum Flag {
 }
 named!(Flag { Us => "\u{1F1FA}\u{1F1F8}", Es => "\u{1F1EA}\u{1F1F8}", Fr => "\u{1F1EB}\u{1F1F7}" });
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct FlagBook {
     pub id: Id<FlagBook, i32>,
     #[column(default)]
@@ -298,7 +298,7 @@ pub enum Zone {
 }
 named!(Zone { EtcGmtPlus1 => "Etc/GMT+1", EtcGmtMinus1 => "Etc/GMT-1" });
 
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 pub struct WComputer {
     pub id: Id<WComputer>,
     pub developer: i32,
@@ -310,7 +310,7 @@ pub struct WComputer {
     pub updated_at: NaiveDateTime,
 }
 
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 pub struct ZComputer {
     pub id: Id<ZComputer>,
     pub developer: i32,
@@ -336,7 +336,7 @@ pub enum Rating {
 }
 named!(Rating { Low => "low", Medium => "medium", High => "high" });
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct RatedBook {
     pub id: Id<RatedBook, i32>,
     pub rating: Option<Rating>,
@@ -348,7 +348,7 @@ fn published() -> BStatus {
     BStatus::Published
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct DefaultedBook {
     pub id: Id<DefaultedBook, i32>,
     #[column(initial = published)]

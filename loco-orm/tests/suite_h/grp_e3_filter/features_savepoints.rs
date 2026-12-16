@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "fsp_notes")]
+#[model(table_name = "fsp_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,

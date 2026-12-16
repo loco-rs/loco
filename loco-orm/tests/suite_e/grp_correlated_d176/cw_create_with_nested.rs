@@ -9,14 +9,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "cwn_crews", params)]
+#[model(table_name = "cwn_crews", params)]
 #[has_many(sailors: Sailor, foreign_key = crew_id, nested)]
 pub struct Crew {
     pub id: Id<Crew>,
     pub name: Option<String>,
 }
 
-#[model(table = "cwn_sailors", params)]
+#[model(table_name = "cwn_sailors", params)]
 pub struct Sailor {
     pub id: Id<Sailor>,
     pub name: Option<String>,

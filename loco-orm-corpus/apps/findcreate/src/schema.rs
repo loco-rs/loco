@@ -64,7 +64,7 @@ pub struct User {
 #[model]
 pub struct Tag {
     pub id: Id<Tag>,
-    #[validate(presence, unique)]
+    #[validate(presence, uniqueness)]
     pub name: String,
     pub kind: Option<String>,
 }

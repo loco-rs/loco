@@ -9,7 +9,7 @@ use loco_orm_conformance::ser_model;
 /// `Topic` over the whole `topics` row. `content` is `serialize :content`: the column holds the
 /// document as text, which the port writes and reads itself (the `JsonBook` precedent).
 /// `alias_attribute :heading, :title` and the `id_value` alias Rails adds for an `id` column.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct AtTopic {
     pub id: Id<AtTopic>,
     #[column(max_len = 250)]
@@ -49,7 +49,7 @@ impl AtTopic {
 }
 
 /// `ToBeLoadedFirst`: `alias_attribute :subject, :author_name`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct ToBeLoadedFirst {
     pub id: Id<ToBeLoadedFirst>,
     pub title: Option<String>,
@@ -61,7 +61,7 @@ impl ToBeLoadedFirst {
 }
 
 /// `ToBeLoadedSecond`: `alias_attribute :subject, :title`, the same name for another column.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct ToBeLoadedSecond {
     pub id: Id<ToBeLoadedSecond>,
     pub title: Option<String>,
@@ -73,7 +73,7 @@ impl ToBeLoadedSecond {
 }
 
 /// `Cpk::Order`: keyed by `(shop_id, id)`; Rails' `id_value` reads the `id` column.
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 pub struct AtCpkOrder {
     pub shop_id: i32,
     pub id: i64,
@@ -116,7 +116,7 @@ impl loco_orm::coded::Codec for YamlList {
     }
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct YamlTopic {
     pub id: Id<YamlTopic>,
     pub content: Option<loco_orm::coded::Coded<YamlList>>,
@@ -149,7 +149,7 @@ impl loco_orm::types::AttributeType for EpochTimestamp {
 }
 
 /// `model.table_name = "minimalistics"; model.attribute :expires_at, :epoch_timestamp`.
-#[model(table = "minimalistics")]
+#[model(table_name = "minimalistics")]
 pub struct AtEpoch {
     pub id: Id<AtEpoch>,
     pub expires_at: Option<loco_orm::types::Attr<EpochTimestamp>>,

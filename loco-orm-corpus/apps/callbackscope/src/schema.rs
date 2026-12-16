@@ -52,7 +52,7 @@ pub enum WidgetKind {
     Gadget,
 }
 
-#[model(table = "widgets", sti(column = kind), callbacks)]
+#[model(table_name = "widgets", sti(column = kind), callbacks)]
 #[has_many(parts: Part, dependent = delete)]
 pub struct Widget {
     pub id: Id<Widget>,
@@ -63,7 +63,7 @@ pub struct Widget {
 }
 
 /// `class Gadget < Widget`: takes the callbacks of `Widget`, skips one by name, adds its own.
-#[model(table = "widgets", sti(column = kind, kinds = [WidgetKind::Gadget]), callbacks)]
+#[model(table_name = "widgets", sti(column = kind, kinds = [WidgetKind::Gadget]), callbacks)]
 pub struct Gadget {
     pub id: Id<Gadget>,
     pub name: String,

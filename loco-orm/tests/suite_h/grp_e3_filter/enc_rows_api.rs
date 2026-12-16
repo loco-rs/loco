@@ -126,108 +126,108 @@ impl BinaryScheme for Blob {
 }
 type Name = IgnoreCase<DetDown, Rand>;
 
-#[model(table = "er_api_posts")]
+#[model(table_name = "er_api_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<Encrypted<Rand>>,
     pub body: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_api_posts")]
+#[model(table_name = "er_api_posts")]
 pub struct RawPost {
     pub id: Id<RawPost>,
     pub title: Option<String>,
     pub body: Option<String>,
 }
-#[model(table = "er_api_posts")]
+#[model(table_name = "er_api_posts")]
 pub struct StrictPost {
     pub id: Id<StrictPost>,
     pub title: Option<Encrypted<StrictRand>>,
 }
-#[model(table = "er_api_plain")]
+#[model(table_name = "er_api_plain")]
 pub struct PlainRow {
     pub id: Id<PlainRow>,
     pub title: Option<String>,
 }
-#[model(table = "er_api_books")]
+#[model(table_name = "er_api_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<Encrypted<Det>>,
     pub pages: Option<i64>,
 }
-#[model(table = "er_api_books")]
+#[model(table_name = "er_api_books")]
 pub struct RawBook {
     pub id: Id<RawBook>,
     pub name: Option<String>,
 }
-#[model(table = "er_api_authors")]
+#[model(table_name = "er_api_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Option<Encrypted<Auth>>,
 }
-#[model(table = "er_api_authors")]
+#[model(table_name = "er_api_authors")]
 pub struct RawAuthor {
     pub id: Id<RawAuthor>,
     pub name: Option<String>,
 }
-#[model(table = "er_api_ic")]
+#[model(table_name = "er_api_ic")]
 pub struct IcBook {
     pub id: Id<IcBook>,
     pub name: Option<Encrypted<DetDown>>,
     pub original_name: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_api_ic")]
+#[model(table_name = "er_api_ic")]
 pub struct RawIc {
     pub id: Id<RawIc>,
     pub name: Option<String>,
     pub original_name: Option<String>,
 }
-#[model(table = "er_api_bin")]
+#[model(table_name = "er_api_bin")]
 pub struct Bin {
     pub id: Id<Bin>,
     pub logo: Option<EncryptedBinary<Blob>>,
 }
-#[model(table = "er_api_bin")]
+#[model(table_name = "er_api_bin")]
 pub struct RawBin {
     pub id: Id<RawBin>,
     pub logo: Option<Vec<u8>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct UqBook {
     pub id: Id<UqBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<DetDown>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct OptOutBook {
     pub id: Id<OptOutBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<OptOut>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct OptInBook {
     pub id: Id<OptInBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<OptIn>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct OldBook {
     pub id: Id<OldBook>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<Old>>,
 }
-#[model(table = "er_api_uq")]
+#[model(table_name = "er_api_uq")]
 pub struct UqPlain {
     pub id: Id<UqPlain>,
     pub name: Option<String>,
 }
-#[model(table = "er_api_fx")]
+#[model(table_name = "er_api_fx")]
 pub struct FxBook {
     pub id: Id<FxBook>,
     pub name: Option<Encrypted<DetDown>>,
     pub original_name: Option<Encrypted<Rand>>,
     pub metadata: Option<Encrypted<Rand>>,
 }
-#[model(table = "er_api_fx")]
+#[model(table_name = "er_api_fx")]
 pub struct FxRaw {
     pub id: Id<FxRaw>,
     pub name: Option<String>,
@@ -479,9 +479,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
         })
         .await;
         let raw = RawBook::find(Id::new(*book.id.get()), &db).await.unwrap();
-        assert!(!Encrypted::<Det>::encrypted(
-            raw.name.as_deref().unwrap()
-        ));
+        assert!(!Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()));
     })
     .await;
 }

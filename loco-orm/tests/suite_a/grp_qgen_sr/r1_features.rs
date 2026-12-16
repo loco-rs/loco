@@ -15,14 +15,14 @@ use loco_orm::query::Clause;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "r1_writers")]
+#[model(table_name = "r1_writers")]
 #[has_many(notes: Note)]
 pub struct Writer {
     pub id: Id<Writer>,
     pub name: String,
 }
 
-#[model(table = "r1_notes")]
+#[model(table_name = "r1_notes")]
 #[belongs_to(writer: Writer)]
 pub struct Note {
     pub id: Id<Note>,

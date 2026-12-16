@@ -23,14 +23,14 @@ use loco_orm::sql::*;
 use loco_orm::{raw, ConnectOptions, Nested, Writes};
 use loco_orm::{Dialect, Include};
 
-#[model(table = "b7e_people")]
+#[model(table_name = "b7e_people")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,
 }
 
-#[model(table = "b7e_posts")]
+#[model(table_name = "b7e_posts")]
 #[belongs_to(author: Person)]
 #[has_many(comments: Comment)]
 pub struct Post {
@@ -39,7 +39,7 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "b7e_comments")]
+#[model(table_name = "b7e_comments")]
 #[belongs_to(post: Post)]
 #[belongs_to(author: Person)]
 pub struct Comment {
@@ -49,36 +49,36 @@ pub struct Comment {
     pub body: String,
 }
 
-#[model(table = "b7e_tags")]
+#[model(table_name = "b7e_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: String,
     pub qty: i64,
 }
 
-/// A unique index and no `#[validate(unique)]`: only the database refuses a duplicate.
-#[model(table = "b7e_slugs")]
+/// A unique index and no `#[validate(uniqueness)]`: only the database refuses a duplicate.
+#[model(table_name = "b7e_slugs")]
 pub struct Slug {
     pub id: Id<Slug>,
     pub code: String,
 }
 
-#[model(table = "b7e_scores")]
+#[model(table_name = "b7e_scores")]
 pub struct Score {
     pub id: Id<Score>,
     pub points: i64,
     pub ratio: f64,
 }
 
-#[model(table = "b7e_rules")]
+#[model(table_name = "b7e_rules")]
 pub struct Rule {
     pub id: Id<Rule>,
     #[validate(presence)]
     pub a: Option<String>,
-    #[validate(length(min = 3))]
+    #[validate(length(minimum = 3))]
     pub b: String,
-    #[validate(length(max = 2))]
+    #[validate(length(maximum = 2))]
     pub c: String,
     #[validate(length(is = 2))]
     pub d: String,
@@ -92,7 +92,7 @@ pub struct Rule {
     pub h: String,
     #[validate(absence)]
     pub i: Option<String>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub j: String,
 }
 
@@ -241,7 +241,7 @@ async fn transaction_with_app_error(db: &Db) -> Result<()> {
 }
 
 async fn writes_bound_accepts_pool_and_tx(db: &Db) -> Result<()> {
-    // The model has a `#[validate(unique)]` rule, so its write needs a transaction: the
+    // The model has a `#[validate(uniqueness)]` rule, so its write needs a transaction: the
     // pool opens one itself, a transaction is one already.
     add_tag(db, "pool", 1).await?;
     db.transaction(async |tx| add_tag(tx, "tx", 1).await.map(|_| ()))

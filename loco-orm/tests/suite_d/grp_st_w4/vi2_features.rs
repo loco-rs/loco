@@ -24,7 +24,7 @@ fn untitled() -> String {
 }
 
 /// `t.datetime :starts_at, precision: 3`; `attribute :score, :integer, default: 500`.
-#[model(table = "vi2_events")]
+#[model(table_name = "vi2_events")]
 pub struct Event {
     pub id: Id<Event>,
     #[column(precision = 3)]

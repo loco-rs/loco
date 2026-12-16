@@ -7,13 +7,13 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fxc_users")]
+#[model(table_name = "fxc_users")]
 pub struct User {
     pub id: Id<User>,
     pub name: String,
 }
 
-#[model(table = "fxc_posts")]
+#[model(table_name = "fxc_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

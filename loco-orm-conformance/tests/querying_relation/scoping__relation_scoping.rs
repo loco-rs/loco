@@ -870,7 +870,7 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
 }
 
 // `Developer` as Rails reads it: `first_name` is an ignored column, so the statement does not select it.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct OrderedDeveloper {
     pub id: Id<OrderedDeveloper>,
     pub name: Option<String>,

@@ -157,7 +157,7 @@ pub struct Member {
 }
 
 /// `members` as the pre-rotation code wrote it: only `ssn` and `notes`, under the old keys.
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct OldKeyMember {
     pub id: Id<OldKeyMember>,
     pub handle: String,
@@ -168,7 +168,7 @@ pub struct OldKeyMember {
 }
 
 /// `members` as the database holds it: every encrypted column as the stored text.
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Stored {
     pub id: Id<Stored>,
     pub handle: String,

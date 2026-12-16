@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "people"; attribute :non_persisted_attribute, :string }`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct VirtualPerson {
     pub id: Id<VirtualPerson>,
     pub first_name: String,
@@ -23,7 +23,7 @@ pub struct VirtualPerson {
 }
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "pirates"; attribute :field, :string }`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct FieldPirate {
     pub id: Id<FieldPirate>,
     pub catchphrase: Option<String>,
@@ -50,7 +50,7 @@ pub mod round_trip {
 
     /// `Topic` with serde derives, for `yaml_serialization_test.rb`: a record dumped to YAML and loaded back.
     #[derive(serde::Serialize, serde::Deserialize)]
-    #[model(table = "topics", wire)]
+    #[model(table_name = "topics", wire)]
     pub struct Topic {
         pub id: Id<Topic>,
         #[column(max_len = 250)]
@@ -86,7 +86,7 @@ pub mod round_trip {
 
 /// `Topic` whose `content` is a serialized Hash (`serialize :content`), over the columns the row reads.
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct RoundTripContentTopic {
     pub id: Id<RoundTripContentTopic>,
     pub title: Option<String>,
@@ -95,14 +95,14 @@ pub struct RoundTripContentTopic {
 
 /// `serialize :content, type: Array` (`YAMLColumn.new("tags", Array)`): a list of strings.
 #[derive(serde::Serialize, serde::Deserialize)]
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct TagsTopic {
     pub id: Id<TagsTopic>,
     pub content: Coded<Yaml<Vec<String>>>,
 }
 
 /// `Binary` (`binaries`), rebuilt from its wire formats.
-#[model(table = "binaries", wire)]
+#[model(table_name = "binaries", wire)]
 pub struct WireBinary {
     pub id: Id<WireBinary>,
     pub name: Option<String>,
@@ -112,7 +112,7 @@ pub struct WireBinary {
 }
 
 /// `serialize :payload, coder: JSON` over the `json` column of `json_data_type`.
-#[model(table = "json_data_type")]
+#[model(table_name = "json_data_type")]
 pub struct CodedJsonPayload {
     pub id: Id<CodedJsonPayload>,
     #[column(default)]
@@ -120,14 +120,14 @@ pub struct CodedJsonPayload {
 }
 
 /// `serialize :tags, type: Array` over the `character varying[]` column of `pg_array_tags`.
-#[model(table = "pg_array_tags")]
+#[model(table_name = "pg_array_tags")]
 pub struct CodedArrayTags {
     pub id: Id<CodedArrayTags>,
     pub tags: Option<Coded<Yaml<Vec<String>>>>,
 }
 
 /// `model.serialize :group, coder: JSON` on `topics.group`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct GroupTopic {
     pub id: Id<GroupTopic>,
     #[column(name = "group")]
@@ -135,7 +135,7 @@ pub struct GroupTopic {
 }
 
 /// `Post` with `alias_attribute :text, :body` (`post.rb`): `Post.arel_table[:text]` is the `body` attribute.
-#[model(table = "posts", alias_attribute(text = "body"))]
+#[model(table_name = "posts", alias_attribute(text = "body"))]
 pub struct AliasPost {
     pub id: Id<AliasPost>,
     pub body: String,

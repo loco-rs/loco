@@ -19,7 +19,7 @@ static LOCK: scratch::Serial = scratch::Serial::new("ea_pg_range_LOCK");
 
 type Ts = chrono::DateTime<Utc>;
 
-#[model(table = "ea_ranges")]
+#[model(table_name = "ea_ranges")]
 pub struct Rng {
     pub id: Id<Rng>,
     pub date_range: Option<PgRange<NaiveDate>>,

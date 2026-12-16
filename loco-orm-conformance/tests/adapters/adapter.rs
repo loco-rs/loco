@@ -504,14 +504,14 @@ async fn adapter__test_advisory_locks_enabled() {
     check("L1022", &on.advisory_locks_enabled());
 }
 
-#[loco_orm::model(table = "authors")]
+#[loco_orm::model(table_name = "authors")]
 #[has_many(books: AuthorBook, foreign_key = author_id)]
 pub struct AuthorWithBooks {
     pub id: loco_orm::Id<AuthorWithBooks>,
     pub name: String,
 }
 
-#[loco_orm::model(table = "books")]
+#[loco_orm::model(table_name = "books")]
 pub struct AuthorBook {
     pub id: loco_orm::Id<AuthorBook, i32>,
     pub author_id: Option<loco_orm::Id<AuthorWithBooks>>,

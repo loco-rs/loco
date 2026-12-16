@@ -5,14 +5,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account_with_inexistent_foreign_key: Account, foreign_key = inexistent)]
 pub struct Firm {
     pub id: Id<Firm>,
     pub name: String,
 }
 
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<i64>,

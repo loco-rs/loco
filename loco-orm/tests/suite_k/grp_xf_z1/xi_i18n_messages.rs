@@ -16,10 +16,10 @@ pub enum Kind {
     Featured,
 }
 
-#[model(table = "xi_i18n_posts", sti(column = kind))]
+#[model(table_name = "xi_i18n_posts", sti(column = kind))]
 pub struct Post {
     pub id: Id<Post>,
-    #[validate(presence, length(min = 3, max = 10))]
+    #[validate(presence, length(minimum = 3, maximum = 10))]
     pub title: Option<String>,
     #[validate(numericality(greater_than = 0))]
     pub qty: Option<i32>,
@@ -28,7 +28,7 @@ pub struct Post {
     pub kind: Option<Kind>,
 }
 
-#[model(table = "xi_i18n_posts", sti(column = kind, kinds = [Kind::Featured]))]
+#[model(table_name = "xi_i18n_posts", sti(column = kind, kinds = [Kind::Featured]))]
 pub struct Featured {
     pub id: Id<Featured>,
     #[validate(presence)]
@@ -38,10 +38,10 @@ pub struct Featured {
     pub kind: Kind,
 }
 
-#[model(table = "xi_i18n_memos")]
+#[model(table_name = "xi_i18n_memos")]
 pub struct Memo {
     pub id: Id<Memo>,
-    #[validate(length(min = 3, message = "%{attribute} is under %{count}"))]
+    #[validate(length(minimum = 3, message = "%{attribute} is under %{count}"))]
     pub title: Option<String>,
 }
 

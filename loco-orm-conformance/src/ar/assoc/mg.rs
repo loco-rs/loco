@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 
 /// `PostWithDefaultSelect`: `default_scope { select(:author_id) }` over `posts`.
-#[model(table = "posts", default_scope = only_author)]
+#[model(table_name = "posts", default_scope = only_author)]
 pub struct PostWithDefaultSelect {
     pub id: Id<PostWithDefaultSelect>,
     pub author_id: Option<i64>,
@@ -20,7 +20,7 @@ fn only_author(q: Query<PostWithDefaultSelect>) -> Query<PostWithDefaultSelect> 
 crate::ser_model!(PostWithDefaultSelect);
 
 /// `DeveloperWithSelect`: `default_scope { select("name") }` over `developers`.
-#[model(table = "developers", default_scope = only_name)]
+#[model(table_name = "developers", default_scope = only_name)]
 pub struct DeveloperWithSelect {
     pub id: Id<DeveloperWithSelect>,
     pub name: Option<String>,
@@ -34,7 +34,7 @@ crate::ser_model!(DeveloperWithSelect);
 
 /// `Firm`: `has_many :developers_with_select, -> { select("id, name, first_name") },
 /// class_name: "Developer"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(developers_with_select: MgDeveloper, foreign_key = firm_id,
     scope = |q| q.narrow_select((MgDeveloper::id, MgDeveloper::name, MgDeveloper::first_name)))]
 pub struct MgFirm {
@@ -44,7 +44,7 @@ pub struct MgFirm {
 crate::ser_model!(MgFirm);
 
 /// `Developer`, the target of `developers_with_select`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct MgDeveloper {
     pub id: Id<MgDeveloper>,
     pub name: Option<String>,
@@ -58,7 +58,7 @@ pub use crate::ar::na::Club as MgClub;
 
 /// `SelectedMembership < Membership`: `default_scope { select("'1' as foo") }` and the STI
 /// condition `type = 3`.
-#[model(table = "memberships", default_scope = selected)]
+#[model(table_name = "memberships", default_scope = selected)]
 #[belongs_to(club: MgClub, foreign_key = club_id)]
 pub struct MgSelectedMembership {
     pub id: Id<MgSelectedMembership>,
@@ -74,7 +74,7 @@ fn selected(q: Query<MgSelectedMembership>) -> Query<MgSelectedMembership> {
 
 /// `Member`: `has_one :selected_membership`, `has_one :selected_club, through:
 /// :selected_membership, source: :club`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(selected_membership: MgSelectedMembership, foreign_key = member_id)]
 #[has_one(selected_club: MgClub, through = selected_membership, source = club)]
 pub struct MgMember {

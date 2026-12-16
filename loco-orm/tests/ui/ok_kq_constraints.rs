@@ -1,13 +1,13 @@
 use loco_orm::prelude::*;
 
-#[model(table = "ok_comments", query_constraints = (blog_id, id))]
+#[model(table_name = "ok_comments", query_constraints = (blog_id, id))]
 pub struct Comment {
     pub id: Id<Comment>,
     pub blog_id: Option<i32>,
     pub body: Option<String>,
 }
 
-#[model(table = "ok_posts", key = (blog_id, id))]
+#[model(table_name = "ok_posts", primary_key = (blog_id, id))]
 pub struct Post {
     pub blog_id: Option<i32>,
     pub id: i64,

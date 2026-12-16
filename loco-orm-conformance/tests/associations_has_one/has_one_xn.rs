@@ -29,7 +29,7 @@ async fn associations__has_one_associations__test_has_one_loading_for_new_record
 }
 
 /// `SpecialCar`: `has_one :special_bulb` (a `Bulb`, whose `belongs_to :car, touch: true`).
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_one(special_bulb: SpecialBulb, foreign_key = car_id)]
 pub struct SpecialCar {
     pub id: Id<SpecialCar>,
@@ -40,7 +40,7 @@ pub struct SpecialCar {
     pub updated_at: NaiveDateTime,
 }
 
-#[model(table = "bulbs")]
+#[model(table_name = "bulbs")]
 #[belongs_to(car: SpecialCar, foreign_key = car_id, touch)]
 pub struct SpecialBulb {
     #[column(name = "ID")]

@@ -14,7 +14,7 @@ use loco_orm::raw;
 
 static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-#[model(table = "xe_rs_items", callbacks)]
+#[model(table_name = "xe_rs_items", callbacks)]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

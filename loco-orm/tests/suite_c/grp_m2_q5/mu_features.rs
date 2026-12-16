@@ -13,7 +13,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "mu_shelves")]
+#[model(table_name = "mu_shelves")]
 #[has_many(pinned: Note, foreign_key = shelf_id, scope = |q| q.filter(Note::pinned.eq(true)))]
 pub struct Shelf {
     pub id: Id<Shelf>,
@@ -21,7 +21,7 @@ pub struct Shelf {
 }
 
 /// `default_scope { where(archived: false) }`.
-#[model(table = "mu_notes", default_scope = live)]
+#[model(table_name = "mu_notes", default_scope = live)]
 #[belongs_to(shelf: Shelf)]
 pub struct Note {
     pub id: Id<Note>,
@@ -35,21 +35,21 @@ fn live(q: Query<Note>) -> Query<Note> {
     q.filter(Note::archived.eq(false))
 }
 
-#[model(table = "mu_prices")]
+#[model(table_name = "mu_prices")]
 pub struct Price {
     pub id: Id<Price>,
     pub amount: Decimal,
 }
 
 /// Rails `Cpk::Book`: keyed by `(author_id, id)`.
-#[model(table = "mu_cpk_books", key = (author_id, id))]
+#[model(table_name = "mu_cpk_books", primary_key = (author_id, id))]
 pub struct CpkBook {
     pub author_id: i64,
     pub id: i64,
     pub title: String,
 }
 
-#[model(table = "mu_events")]
+#[model(table_name = "mu_events")]
 pub struct Event {
     pub id: Id<Event>,
     pub at: Timestamp,

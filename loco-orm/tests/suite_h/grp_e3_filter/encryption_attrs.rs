@@ -49,13 +49,13 @@ impl Scheme for Current {
     }
 }
 
-#[model(table = "attr_people")]
+#[model(table_name = "attr_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub email: Option<Encrypted<Current>>,
 }
 
-#[model(table = "attr_people")]
+#[model(table_name = "attr_people")]
 pub struct OnDisk {
     pub id: Id<OnDisk>,
     pub email: Option<String>,

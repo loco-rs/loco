@@ -12,7 +12,7 @@ pub enum Mood {
     Happy,
 }
 
-#[model(table = "postgresql_enums")]
+#[model(table_name = "postgresql_enums")]
 pub struct PostgresqlEnum {
     pub id: Id<PostgresqlEnum>,
     pub current_mood: Option<Mood>,

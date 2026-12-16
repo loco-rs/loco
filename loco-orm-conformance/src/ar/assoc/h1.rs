@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// `Developer` (`developer.rb`): `has_and_belongs_to_many :projects` and `:special_projects`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects")]
 #[has_and_belongs_to_many(
     special_projects: SpecialProject,
@@ -37,7 +37,7 @@ impl crate::ser::Ser for Developer {
 }
 
 /// `Project` (`project.rb`): the habtm relations to `Developer`, each with the scope Rails gives it.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 // `-> { distinct.order "developers.name desc, developers.id desc" }`
 #[has_and_belongs_to_many(
     developers: Developer,
@@ -80,7 +80,7 @@ crate::ser_model!(Project);
 
 /// `SpecialProject < Project` (STI): the same table. STI is excluded by decision, so the class is
 /// a model over the `projects` rows whose `type` is `SpecialProject`.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 pub struct SpecialProject {
     pub id: Id<SpecialProject>,
     pub name: Option<String>,
@@ -93,10 +93,10 @@ crate::ser_model!(SpecialProject);
 
 /// `Country` (`country.rb`): `self.primary_key = :country_id`,
 /// `has_and_belongs_to_many :treaties`.
-#[model(table = "countries")]
+#[model(table_name = "countries")]
 #[has_and_belongs_to_many(treaties: Treaty, join_table = "countries_treaties")]
 pub struct Country {
-    #[key]
+    #[primary_key]
     pub country_id: String,
     pub name: Option<String>,
 }
@@ -104,10 +104,10 @@ crate::ser_model!(Country);
 
 /// `Treaty` (`treaty.rb`): `self.primary_key = :treaty_id`,
 /// `has_and_belongs_to_many :countries`.
-#[model(table = "treaties")]
+#[model(table_name = "treaties")]
 #[has_and_belongs_to_many(countries: Country, join_table = "countries_treaties")]
 pub struct Treaty {
-    #[key]
+    #[primary_key]
     pub treaty_id: String,
     pub name: Option<String>,
 }
@@ -122,7 +122,7 @@ pub fn select_all(columns: &[&str], rows: &[Vec<String>]) -> serde_json::Value {
 }
 
 /// `Student` (`student.rb`): `has_and_belongs_to_many :lessons`.
-#[model(table = "students")]
+#[model(table_name = "students")]
 #[has_and_belongs_to_many(lessons: Lesson, join_table = "lessons_students")]
 pub struct Student {
     pub id: Id<Student>,
@@ -131,7 +131,7 @@ pub struct Student {
 crate::ser_model!(Student);
 
 /// `Lesson` (`lesson.rb`): `has_and_belongs_to_many :students`.
-#[model(table = "lessons")]
+#[model(table_name = "lessons")]
 #[has_and_belongs_to_many(students: Student, join_table = "lessons_students")]
 pub struct Lesson {
     pub id: Id<Lesson>,
@@ -140,7 +140,7 @@ pub struct Lesson {
 crate::ser_model!(Lesson);
 
 /// `Pirate` (`pirate.rb`): `has_and_belongs_to_many :parrots` over `parrots_pirates` (no key).
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates")]
 pub struct Pirate {
     pub id: Id<Pirate>,
@@ -150,7 +150,7 @@ pub struct Pirate {
 crate::ser_model!(Pirate);
 
 /// `Parrot` (`parrot.rb`): `has_and_belongs_to_many :pirates`. Only the columns a port reads.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
 pub struct Parrot {
     pub id: Id<Parrot>,

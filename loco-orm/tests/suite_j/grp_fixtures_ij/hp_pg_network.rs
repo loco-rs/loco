@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "postgresql_network_addresses")]
+#[model(table_name = "postgresql_network_addresses")]
 pub struct PostgresqlNetworkAddress {
     pub id: Id<PostgresqlNetworkAddress>,
     pub inet_address: Option<Inet>,

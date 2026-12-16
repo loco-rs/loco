@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 pub const OH_NOES: &str = "Oh noes!";
 
 /// `Organization` whose `save` raises after `super`: any write of the stored row fails.
-#[model(table = "organizations", callbacks)]
+#[model(table_name = "organizations", callbacks)]
 pub struct Xf3Organization {
     pub id: Id<Xf3Organization>,
     pub name: Option<String>,
@@ -22,7 +22,7 @@ impl Callbacks for Xf3Organization {
 }
 
 /// `Member`: `has_one :member_detail`, `has_one :organization, through: :member_detail`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(member_detail: Xf3MemberDetail, foreign_key = member_id)]
 #[has_one(organization: Xf3Organization, through = member_detail, source = organization)]
 pub struct Xf3Member {
@@ -30,7 +30,7 @@ pub struct Xf3Member {
     pub name: Option<String>,
 }
 
-#[model(table = "member_details")]
+#[model(table_name = "member_details")]
 #[belongs_to(member: Xf3Member, foreign_key = member_id)]
 #[belongs_to(organization: Xf3Organization, foreign_key = organization_id)]
 pub struct Xf3MemberDetail {
@@ -40,22 +40,22 @@ pub struct Xf3MemberDetail {
 }
 
 /// `Entry`: `delegated_type :entryable`, `accepts_nested_attributes_for :entryable`.
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 pub struct Xf3Entry {
     pub id: Id<Xf3Entry>,
-    #[morph_to(Xf3Message = "Message")]
+    #[polymorphic(Xf3Message = "Message")]
     pub entryable: Xf3EntryEntryable,
     pub account_id: i64,
 }
 
-#[model(table = "messages", params)]
+#[model(table_name = "messages", params)]
 pub struct Xf3Message {
     pub id: Id<Xf3Message>,
     pub subject: Option<String>,
 }
 
 /// `Author` (`authors`), for the reversed has_one through row.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Xf3Author {
     pub id: Id<Xf3Author>,
     pub name: String,

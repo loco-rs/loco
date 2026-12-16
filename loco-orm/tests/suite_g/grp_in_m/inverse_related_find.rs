@@ -11,14 +11,14 @@ use loco_orm::{raw, StatementEvent};
 
 use super::common;
 
-#[model(table = "irf_humans")]
+#[model(table_name = "irf_humans")]
 #[has_many(interests: Interest, inverse_of = human)]
 pub struct Human {
     pub id: Id<Human>,
     pub name: String,
 }
 
-#[model(table = "irf_interests")]
+#[model(table_name = "irf_interests")]
 #[belongs_to(human: Human, inverse_of = interests)]
 pub struct Interest {
     pub id: Id<Interest>,

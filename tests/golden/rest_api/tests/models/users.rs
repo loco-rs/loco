@@ -367,7 +367,7 @@ async fn unique_email_is_validated_by_the_model() {
     seed::<App>(&boot.app_context).await.unwrap();
 
     // `create_with_password` checks first and answers `EntityAlreadyExists`; the model's own
-    // `#[validate(unique)]` is the net under every other writer.
+    // `#[validate(uniqueness)]` is the net under every other writer.
     let res = User::new()
         .email("user1@example.com")
         .password("x")

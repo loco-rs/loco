@@ -14,7 +14,7 @@ pub fn reject_empty_ships_on_create(owner: Option<&XfPirate>, ship: &XfShipParam
     ship.reject_me_if_new.flatten() == Some(true) && owner.is_none()
 }
 
-#[model(table = "pirates", params)]
+#[model(table_name = "pirates", params)]
 #[has_one(ship_if_new: XfShip, foreign_key = pirate_id, nested(reject_if_of = new_record))]
 #[has_one(ship_on_create: XfShip, foreign_key = pirate_id, nested(reject_if_of = reject_empty_ships_on_create))]
 pub struct XfPirate {
@@ -30,7 +30,7 @@ pub struct XfPirate {
 }
 crate::ser_model!(XfPirate);
 
-#[model(table = "ships", params)]
+#[model(table_name = "ships", params)]
 pub struct XfShip {
     pub id: Id<XfShip>,
     #[validate(presence)]
@@ -55,7 +55,7 @@ pub struct XfShip {
 crate::ser_model!(XfShip);
 
 /// `Human.accepts_nested_attributes_for(:interests)`.
-#[model(table = "humans", params)]
+#[model(table_name = "humans", params)]
 #[has_many(interests: XfInterest, foreign_key = human_id, nested)]
 pub struct XfHuman {
     pub id: Id<XfHuman>,
@@ -64,7 +64,7 @@ pub struct XfHuman {
 crate::ser_model!(XfHuman);
 
 /// `Interest`, `zine_id` numeric.
-#[model(table = "interests", params)]
+#[model(table_name = "interests", params)]
 pub struct XfInterest {
     pub id: Id<XfInterest>,
     pub topic: Option<String>,
@@ -74,10 +74,10 @@ pub struct XfInterest {
 crate::ser_model!(XfInterest);
 
 /// `Owner`: `accepts_nested_attributes_for :pets, allow_destroy: true` (key `owner_id`).
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_many(pets: XfPet, foreign_key = owner_id, nested(allow_destroy))]
 pub struct XfOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<XfOwner>,
     pub name: Option<String>,
 }
@@ -100,9 +100,9 @@ pub fn reset_pet_after_destroy_output() {
 }
 
 /// `Pet`: `attr_accessor :current_user`, `after_destroy { Pet.after_destroy_output = current_user }`.
-#[model(table = "pets", params, callbacks)]
+#[model(table_name = "pets", params, callbacks)]
 pub struct XfPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<XfPet>,
     pub name: Option<String>,
     pub owner_id: Option<Id<XfOwner>>,
@@ -129,21 +129,21 @@ impl Callbacks for XfPet {
 // ---- nested attributes that name a record by a text key (`stub(:id, "ABC1X")`) ---------------------
 
 /// A parent keyed on text, with a `has_one` and a `has_many` of text-keyed children.
-#[model(table = "xf_s_parents", params)]
+#[model(table_name = "xf_s_parents", params)]
 #[has_one(kid: XfSKid, foreign_key = parent_code, nested)]
 #[has_many(kids: XfSKid, foreign_key = parent_code, nested)]
 pub struct XfSParent {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub name: Option<String>,
 }
 crate::ser_model!(XfSParent);
 
 /// A text-keyed child, with a nested `belongs_to` to a text-keyed parent.
-#[model(table = "xf_s_kids", params)]
+#[model(table_name = "xf_s_kids", params)]
 #[belongs_to(parent: XfSParent, foreign_key = parent_code, nested)]
 pub struct XfSKid {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub name: Option<String>,
     pub parent_code: Option<String>,

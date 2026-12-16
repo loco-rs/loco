@@ -49,7 +49,7 @@ macro_rules! topic {
 
 topic! {
     /// `Topic`: `has_many :replies` / `:unique_replies`, `foreign_key: "parent_id"`.
-    #[model(table = "topics", sti(column = type_))]
+    #[model(table_name = "topics", sti(column = type_))]
     #[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
     #[has_many(unique_replies: UniqueReply, foreign_key = parent_id, counter_cache = unique_replies_count)]
     Topic, Topic, Option<WhichTopic>
@@ -57,7 +57,7 @@ topic! {
 
 topic! {
     /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::Reply], within = [Topic]))]
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
     #[has_many(replies: SillyReply, foreign_key = parent_id, counter_cache = replies_count)]
     Reply, Topic, WhichTopic
@@ -65,7 +65,7 @@ topic! {
 
 topic! {
     /// `SillyReply < Topic`: `belongs_to :reply, foreign_key: "parent_id", counter_cache: :replies_count`.
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::SillyReply], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::SillyReply], within = [Topic]))]
     #[belongs_to(reply: Reply, foreign_key = parent_id, counter_cache = replies_count)]
     SillyReply, Reply, WhichTopic
 }
@@ -73,14 +73,14 @@ topic! {
 topic! {
     /// `UniqueReply < Reply`: counts into `unique_replies_count` (`belongs_to :topic,
     /// counter_cache: true` over `unique_replies`).
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::UniqueReply], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::UniqueReply], within = [Topic]))]
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = unique_replies_count)]
     UniqueReply, Topic, WhichTopic
 }
 
 topic! {
     /// `SpecialTopic < Topic`: `has_many :special_replies, foreign_key: "parent_id"`.
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::SpecialTopic], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::SpecialTopic], within = [Topic]))]
     #[has_many(special_replies: SpecialReply, foreign_key = parent_id, counter_cache = replies_count)]
     SpecialTopic, Topic, WhichTopic
 }
@@ -88,7 +88,7 @@ topic! {
 topic! {
     /// `SpecialReply < Reply`: `belongs_to :special_topic, foreign_key: "parent_id",
     /// counter_cache: "replies_count"`.
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::SpecialReply], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::SpecialReply], within = [Topic]))]
     #[belongs_to(special_topic: SpecialTopic, foreign_key = parent_id, counter_cache = replies_count)]
     SpecialReply, SpecialTopic, WhichTopic
 }
@@ -97,7 +97,7 @@ topic! {
 
 /// `Person`: `has_many :cars`, `has_many :friends_too, foreign_key: "friend_id", class_name:
 /// "Friendship"`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(cars: Car, foreign_key = person_id, dependent = delete, counter_cache = cars_count)]
 #[has_many(friends_too: Friendship, foreign_key = friend_id, counter_cache = friends_too_count)]
 pub struct Person {
@@ -116,7 +116,7 @@ crate::ser_model!(Person);
 
 /// `Friendship`: `belongs_to :friend_too, foreign_key: "friend_id", class_name: "Person",
 /// counter_cache: :friends_too_count`.
-#[model(table = "friendships")]
+#[model(table_name = "friendships")]
 #[belongs_to(friend_too: Person, foreign_key = friend_id, counter_cache = friends_too_count)]
 pub struct Friendship {
     pub id: Id<Friendship>,
@@ -127,7 +127,7 @@ crate::ser_model!(Friendship);
 
 /// `Car`: `belongs_to :person, counter_cache: true`, `has_many :engines`, `has_many :tires,
 /// counter_cache: :custom_tires_count`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[belongs_to(person: Person, counter_cache = cars_count)]
 #[has_many(engines: Engine, foreign_key = car_id, counter_cache = engines_count)]
 #[has_many(tires: Tire, foreign_key = car_id, counter_cache = custom_tires_count)]
@@ -151,7 +151,7 @@ crate::ser_model!(Car);
 
 /// `Engine`: `belongs_to :my_car, class_name: "Car", foreign_key: "car_id", counter_cache:
 /// :engines_count`.
-#[model(table = "engines")]
+#[model(table_name = "engines")]
 #[belongs_to(my_car: Car, foreign_key = car_id, counter_cache = engines_count)]
 pub struct Engine {
     pub id: Id<Engine>,
@@ -160,7 +160,7 @@ pub struct Engine {
 crate::ser_model!(Engine);
 
 /// `Tire`: `belongs_to :car, counter_cache: { active: true, column: :custom_tires_count }`.
-#[model(table = "tires")]
+#[model(table_name = "tires")]
 #[belongs_to(car: Car, counter_cache = custom_tires_count)]
 pub struct Tire {
     pub id: Id<Tire>,
@@ -172,7 +172,7 @@ crate::ser_model!(Tire);
 
 /// `DogLover`: `has_many :trained_dogs, foreign_key: :trainer_id, dependent: :destroy`,
 /// `:bred_dogs, foreign_key: :breeder_id`.
-#[model(table = "dog_lovers")]
+#[model(table_name = "dog_lovers")]
 #[has_many(trained_dogs: Dog, foreign_key = trainer_id, dependent = delete, counter_cache = trained_dogs_count)]
 #[has_many(bred_dogs: Dog, foreign_key = breeder_id, counter_cache = bred_dogs_count)]
 pub struct DogLover {
@@ -187,7 +187,7 @@ pub struct DogLover {
 crate::ser_model!(DogLover);
 
 /// `Dog`: three `belongs_to :.., class_name: "DogLover"` with their own counters.
-#[model(table = "dogs")]
+#[model(table_name = "dogs")]
 #[belongs_to(breeder: DogLover, foreign_key = breeder_id, counter_cache = bred_dogs_count)]
 #[belongs_to(trainer: DogLover, foreign_key = trainer_id, counter_cache = trained_dogs_count)]
 #[belongs_to(doglover: DogLover, foreign_key = dog_lover_id, counter_cache = dogs_count)]
@@ -202,7 +202,7 @@ crate::ser_model!(Dog);
 // ---- categories, subscribers -----------------------------------------------------------------
 
 /// `Category`: `has_many :categorizations`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: Categorization, foreign_key = category_id, counter_cache = categorizations_count)]
 pub struct Category {
     pub id: Id<Category>,
@@ -212,7 +212,7 @@ pub struct Category {
 crate::ser_model!(Category);
 
 /// `Categorization`: `belongs_to :category, counter_cache: true`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: Category, counter_cache = categorizations_count)]
 pub struct Categorization {
     pub id: Id<Categorization>,
@@ -222,11 +222,11 @@ crate::ser_model!(Categorization);
 
 /// `Subscriber` (keyed on `nick`): `has_many :subscriptions`, `has_many :books, through:
 /// :subscriptions`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 #[has_many(books: Book, through = subscriptions, source = book, counter_cache = books_count)]
 #[has_many(subscriptions: Subscription, foreign_key = subscriber_id)]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(default)]
@@ -235,7 +235,7 @@ pub struct Subscriber {
 crate::ser_model!(Subscriber);
 
 /// `Subscription`: `belongs_to :subscriber, counter_cache: :books_count`, `belongs_to :book`.
-#[model(table = "subscriptions")]
+#[model(table_name = "subscriptions")]
 #[belongs_to(subscriber: Subscriber, counter_cache = books_count)]
 #[belongs_to(book: Book)]
 pub struct Subscription {
@@ -246,7 +246,7 @@ pub struct Subscription {
 crate::ser_model!(Subscription);
 
 /// `Book`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<String>,
@@ -258,7 +258,7 @@ crate::ser_model!(Book);
 use super::t2::{Company, VegetableKind};
 
 /// `Account`: `belongs_to :firm, class_name: "Company"`.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(firm: Company, foreign_key = firm_id)]
 pub struct Account {
     pub id: Id<Account>,
@@ -268,7 +268,7 @@ pub struct Account {
 crate::ser_model!(Account);
 
 /// `RedCabbage < GreenCabbage`: `belongs_to :seller, class_name: "Company"`.
-#[model(table = "vegetables", sti(column = custom_type, kinds = [VegetableKind::RedCabbage]))]
+#[model(table_name = "vegetables", sti(column = custom_type, kinds = [VegetableKind::RedCabbage]))]
 #[belongs_to(seller: Company, foreign_key = seller_id)]
 pub struct RedCabbage {
     pub id: Id<RedCabbage>,
@@ -280,9 +280,9 @@ crate::ser_model!(RedCabbage);
 
 /// `SpecialSubscriber < Subscriber`: the table has no `type` column, so it is a second model
 /// over `subscribers`, keyed on `nick` like its parent.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct SpecialSubscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(default)]
@@ -291,7 +291,7 @@ pub struct SpecialSubscriber {
 crate::ser_model!(SpecialSubscriber);
 
 /// `Shop::Product::Type` (`product_types`): `has_many :products`.
-#[model(table = "product_types")]
+#[model(table_name = "product_types")]
 pub struct ProductType {
     pub id: Id<ProductType>,
     pub name: Option<String>,
@@ -299,7 +299,7 @@ pub struct ProductType {
 crate::ser_model!(ProductType);
 
 /// `Shop::Product`: `belongs_to :type`; `type` is the association, not an STI column.
-#[model(table = "products")]
+#[model(table_name = "products")]
 #[belongs_to(type_: ProductType, foreign_key = type_id)]
 pub struct ShopProduct {
     pub id: Id<ShopProduct>,

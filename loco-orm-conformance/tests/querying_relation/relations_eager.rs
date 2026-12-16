@@ -11,7 +11,7 @@ use loco_orm_conformance::sql::Sql;
 
 const FIXTURES: &[&str] = &["posts", "comments", "authors"];
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(last_comment: EComment, foreign_key = post_id, scope = |q| q.order(EComment::id.desc()))]
 #[has_many(comments: EComment, foreign_key = post_id)]
 pub struct EPost {
@@ -38,7 +38,7 @@ pub struct EPost {
     pub deleted_at: Option<NaiveDateTime>,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: EPost)]
 pub struct EComment {
     pub id: Id<EComment>,

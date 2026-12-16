@@ -8,7 +8,7 @@ use loco_orm::excluded;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xc_us_members")]
+#[model(table_name = "xc_us_members")]
 pub struct Member {
     pub id: Id<Member>,
     pub email: String,

@@ -113,7 +113,7 @@ pub struct Bid {
     pub created_at: Timestamp,
 }
 
-#[model(key = (auction_id, user_id))]
+#[model(primary_key = (auction_id, user_id))]
 #[belongs_to(auction: Auction, foreign_key = auction_id, counter_cache = watchers_count)]
 #[belongs_to(user: User, foreign_key = user_id)]
 pub struct Watching {

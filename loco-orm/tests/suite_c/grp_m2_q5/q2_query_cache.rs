@@ -17,7 +17,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{CacheStats, Cached};
 
-#[model(table = "q2_notes")]
+#[model(table_name = "q2_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,

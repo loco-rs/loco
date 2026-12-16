@@ -15,7 +15,7 @@ enum App {
 }
 
 /// A table the schema does not have (`SELECT * FROM does_not_exists`).
-#[model(table = "does_not_exists")]
+#[model(table_name = "does_not_exists")]
 pub struct Missing {
     pub id: Id<Missing>,
 }

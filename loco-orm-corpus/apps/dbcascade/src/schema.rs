@@ -69,37 +69,37 @@ pub struct Parent {
     pub name: String,
 }
 
-#[model(table = "kids_cascade")]
+#[model(table_name = "kids_cascade")]
 pub struct KidCascade {
     pub id: Id<KidCascade>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_nullify")]
+#[model(table_name = "kids_nullify")]
 pub struct KidNullify {
     pub id: Id<KidNullify>,
     pub parent_id: Option<Id<Parent>>,
 }
 
-#[model(table = "kids_restrict")]
+#[model(table_name = "kids_restrict")]
 pub struct KidRestrict {
     pub id: Id<KidRestrict>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_noaction")]
+#[model(table_name = "kids_noaction")]
 pub struct KidNoAction {
     pub id: Id<KidNoAction>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_both")]
+#[model(table_name = "kids_both")]
 pub struct KidBoth {
     pub id: Id<KidBoth>,
     pub parent_id: Id<Parent>,
 }
 
-#[model(table = "kids_deferred")]
+#[model(table_name = "kids_deferred")]
 pub struct KidDeferred {
     pub id: Id<KidDeferred>,
     pub parent_id: Id<Parent>,

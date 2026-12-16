@@ -6,7 +6,7 @@ use loco_orm::error::ErrorKind;
 use loco_orm::messages::Messages;
 use loco_orm::prelude::*;
 
-#[model(table = "d1953_posts")]
+#[model(table_name = "d1953_posts")]
 pub struct Post {
     pub id: Id<Post>,
     #[validate(presence)]

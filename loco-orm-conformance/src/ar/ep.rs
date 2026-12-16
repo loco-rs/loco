@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// `Author` (`authors`) with its two owner-dependent relations.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts_with_signature: EpPost, foreign_key = author_id,
     scope_with = |q, author| q.filter(EpPost::title.like(format!("%by {}%", author.name.to_lowercase()))))]
 #[has_many(posts_mentioning_author: EpPost, foreign_key = author_id,
@@ -24,7 +24,7 @@ pub struct EpAuthor {
 crate::ser_model!(EpAuthor);
 
 /// `Post` (`posts`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: EpAuthor)]
 #[has_many(comments: EpComment, foreign_key = post_id)]
 pub struct EpPost {
@@ -53,7 +53,7 @@ pub struct EpPost {
 crate::ser_model!(EpPost);
 
 /// `Comment` (`comments`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: EpPost)]
 #[has_many(ratings: EpRating, foreign_key = comment_id)]
 pub struct EpComment {
@@ -85,7 +85,7 @@ pub struct EpComment {
 crate::ser_model!(EpComment);
 
 /// `Club` (`clubs`): `has_many :memberships`, `has_one :membership`.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[has_many(memberships: EpMembership, foreign_key = club_id)]
 #[has_one(membership: EpMembership, foreign_key = club_id)]
 pub struct EpClub {
@@ -96,7 +96,7 @@ pub struct EpClub {
 crate::ser_model!(EpClub);
 
 /// `Membership` (`memberships`).
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(club: EpClub, foreign_key = club_id)]
 pub struct EpMembership {
     pub id: Id<EpMembership>,
@@ -120,7 +120,7 @@ loco_orm::alias!(
 );
 
 /// `Postesque` (`postesques`): `belongs_to :author, foreign_key: :author_name, primary_key: :name`.
-#[model(table = "postesques")]
+#[model(table_name = "postesques")]
 #[belongs_to(author: EpAuthor, foreign_key = author_name, primary_key = name)]
 pub struct EpPostesque {
     pub id: Id<EpPostesque>,
@@ -130,7 +130,7 @@ pub struct EpPostesque {
 crate::ser_model!(EpPostesque);
 
 /// `Category` (`categories`): `has_and_belongs_to_many :posts`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: EpPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
 pub struct EpCategory {
     pub id: Id<EpCategory>,
@@ -143,7 +143,7 @@ pub struct EpCategory {
 crate::ser_model!(EpCategory);
 
 /// `Rating` (`ratings`).
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[belongs_to(comment: EpComment)]
 pub struct EpRating {
     pub id: Id<EpRating>,
@@ -156,7 +156,7 @@ crate::ser_model!(EpRating);
 // `developers` and `contracts` twice, through `mentor` and directly through the habtm ----------
 
 /// `Mentor` (`mentors`): `has_many :developers`.
-#[model(table = "mentors")]
+#[model(table_name = "mentors")]
 #[has_many(developers: EpDeveloper, foreign_key = mentor_id)]
 pub struct EpMentor {
     pub id: Id<EpMentor>,
@@ -165,7 +165,7 @@ pub struct EpMentor {
 crate::ser_model!(EpMentor);
 
 /// `Developer` (`developers`): `belongs_to :mentor`, `has_many :contracts`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[belongs_to(mentor: EpMentor, foreign_key = mentor_id)]
 #[has_many(contracts: EpContract, foreign_key = developer_id)]
 pub struct EpDeveloper {
@@ -187,7 +187,7 @@ pub struct EpDeveloper {
 crate::ser_model!(EpDeveloper);
 
 /// `Project` (`projects`): `belongs_to :mentor`, `has_and_belongs_to_many :developers`.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[belongs_to(mentor: EpMentor, foreign_key = mentor_id)]
 #[has_and_belongs_to_many(developers: EpDeveloper, join_table = "developers_projects",
     foreign_key = "project_id", association_foreign_key = "developer_id")]
@@ -204,7 +204,7 @@ crate::ser_model!(EpProject);
 /// `Contract` (`contracts`): `belongs_to :developer`, `attribute :metadata, :json` and
 /// `before_save :update_metadata` (`{ code:, company_id:, developer_id: }`). The column holds
 /// the JSON text; `Ser` reads it back as the object Rails' attribute is.
-#[model(table = "contracts", callbacks)]
+#[model(table_name = "contracts", callbacks)]
 #[belongs_to(developer: EpDeveloper, foreign_key = developer_id)]
 pub struct EpContract {
     pub id: Id<EpContract>,

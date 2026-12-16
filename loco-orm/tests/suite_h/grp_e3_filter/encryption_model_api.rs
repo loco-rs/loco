@@ -32,7 +32,7 @@ impl Scheme for Rand {
     }
 }
 
-#[model(table = "api_people")]
+#[model(table_name = "api_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,
@@ -48,13 +48,13 @@ fn lists_encrypted_and_deterministic_attributes() {
     assert!(name.encryption.is_none());
 }
 
-#[model(table = "api_secret")]
+#[model(table_name = "api_secret")]
 pub struct Plain {
     pub id: Id<Plain>,
     pub email: Option<String>,
 }
 
-#[model(table = "api_secret")]
+#[model(table_name = "api_secret")]
 pub struct Secret {
     pub id: Id<Secret>,
     pub email: Option<Encrypted<Det>>,
@@ -127,7 +127,7 @@ async fn rewrite_round_trip(db: &Db) {
     assert_eq!(again.email.unwrap().0, "a@b.io");
 }
 
-#[model(table = "api_book")]
+#[model(table_name = "api_book")]
 pub struct Book {
     pub id: Id<Book>,
     #[column(default)]
@@ -135,7 +135,7 @@ pub struct Book {
     pub format: Option<String>,
 }
 
-#[model(table = "api_book")]
+#[model(table_name = "api_book")]
 pub struct RawBook {
     pub id: Id<RawBook>,
     pub name: Option<String>,
@@ -222,7 +222,7 @@ async fn nil_empty_and_default_values_postgres() {
 
 // ---- `test_track_previous_changes_properly_for_encrypted_attributes` ---------------------------
 
-#[model(table = "api_titled")]
+#[model(table_name = "api_titled")]
 pub struct Titled {
     pub id: Id<Titled>,
     pub name: Option<Encrypted<Rand>>,
@@ -308,14 +308,14 @@ fn untitled() -> Encrypted<Det> {
     Encrypted::new("<untitled>")
 }
 
-#[model(table = "api_defaulted")]
+#[model(table_name = "api_defaulted")]
 pub struct Defaulted {
     pub id: Id<Defaulted>,
     #[column(generate = untitled)]
     pub name: Option<Encrypted<Det>>,
 }
 
-#[model(table = "api_defaulted")]
+#[model(table_name = "api_defaulted")]
 pub struct RawDefaulted {
     pub id: Id<RawDefaulted>,
     pub name: Option<String>,

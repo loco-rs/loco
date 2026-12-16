@@ -1,14 +1,14 @@
 use loco_orm::prelude::*;
 use loco_orm::Graph;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,

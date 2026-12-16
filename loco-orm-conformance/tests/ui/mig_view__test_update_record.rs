@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(view, table = "printed_books")]
+#[model(view, table_name = "printed_books")]
 pub struct PrintedBook {
     pub name: String,
     pub status: i32,

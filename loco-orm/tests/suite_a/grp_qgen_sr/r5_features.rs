@@ -13,7 +13,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "r5_things")]
+#[model(table_name = "r5_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,
@@ -21,9 +21,9 @@ pub struct Thing {
 }
 
 /// Keyed on a string, so `create_or_find_by` has a unique index to collide with.
-#[model(table = "r5_subs")]
+#[model(table_name = "r5_subs")]
 pub struct Sub {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub note: Option<String>,
 }

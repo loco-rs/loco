@@ -28,7 +28,7 @@ fn near_99_99() -> Decimal {
 }
 
 /// `attribute :price, :decimal, precision: 4, scale: 2` with `less_than_or_equal_to: 99.99`.
-#[model(table = "vi_prices")]
+#[model(table_name = "vi_prices")]
 pub struct Price {
     pub id: Id<Price>,
     #[transient(decimal(precision = 4, scale = 2))]
@@ -37,28 +37,28 @@ pub struct Price {
 }
 
 /// A table keyed on a string, whose `find` message names the column.
-#[model(table = "vi_cars")]
+#[model(table_name = "vi_cars")]
 pub struct Car {
-    #[key]
+    #[primary_key]
     pub name: String,
     pub wheels: i32,
 }
 
 /// A composite key.
-#[model(table = "vi_pairs", key = (a, b))]
+#[model(table_name = "vi_pairs", primary_key = (a, b))]
 pub struct Pair {
     pub a: i32,
     pub b: i32,
 }
 
-#[model(table = "vi_notes")]
+#[model(table_name = "vi_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub body: Option<String>,
 }
 
 /// `validates_presence_of :title, on: :audit`.
-#[model(table = "vi_posts")]
+#[model(table_name = "vi_posts")]
 #[has_many(notes: Reviewed, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
@@ -67,7 +67,7 @@ pub struct Post {
 }
 
 /// `validates_presence_of :body, on: :audit`.
-#[model(table = "vi_reviews")]
+#[model(table_name = "vi_reviews")]
 pub struct Reviewed {
     pub id: Id<Reviewed>,
     pub post_id: Option<i64>,

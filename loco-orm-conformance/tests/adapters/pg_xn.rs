@@ -7,7 +7,7 @@ use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "xml_data_type")]
+#[model(table_name = "xml_data_type")]
 pub struct XmlDataType {
     pub id: Id<XmlDataType>,
     pub payload: Option<Xml>,
@@ -92,7 +92,7 @@ async fn adapters__postgresql__xml__test_update_all() {
     check("L43", &text(&again.payload));
 }
 
-#[model(table = "ts_topics")]
+#[model(table_name = "ts_topics")]
 pub struct TsTopic {
     pub id: Id<TsTopic>,
     pub created_at: Timestamp,

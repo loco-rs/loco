@@ -110,7 +110,7 @@ pub struct Listing {
     pub listed_at: Timestamp,
 }
 
-#[model(table = "price_history")]
+#[model(table_name = "price_history")]
 pub struct PriceChange {
     pub id: Id<PriceChange>,
     pub listing_id: Id<Listing>,
@@ -118,7 +118,7 @@ pub struct PriceChange {
     pub changed_at: Timestamp,
 }
 
-#[model(table = "saved_searches")]
+#[model(table_name = "saved_searches")]
 pub struct SavedSearch {
     pub id: Id<SavedSearch>,
     pub owner: String,
@@ -137,9 +137,9 @@ pub struct Availability {
 }
 
 /// PostgreSQL only: where a listing is, and the box its neighbourhood covers.
-#[model(table = "listing_geo")]
+#[model(table_name = "listing_geo")]
 pub struct ListingGeo {
-    #[key]
+    #[primary_key]
     pub listing_id: Id<Listing>,
     pub loc: Point,
     pub area: Box2D,

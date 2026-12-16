@@ -199,13 +199,13 @@ pub struct Ticket {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Event, Customer, Order)]
+    #[polymorphic(Event, Customer, Order)]
     pub noteable: Noteable,
     pub body: String,
     pub created_at: Timestamp,
 }
 
-#[model(table = "section_stats")]
+#[model(table_name = "section_stats")]
 pub struct SectionStat {
     pub id: Id<SectionStat>,
     pub event_id: Id<Event>,

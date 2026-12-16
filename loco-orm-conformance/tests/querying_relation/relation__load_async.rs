@@ -558,7 +558,7 @@ async fn relation__load_async__test_empty_3() {
 // ---- LoadAsyncMixedThreadPoolExecutorTest: two databases -------------------------------------
 
 /// `OtherDog` (`arunit2`'s `dogs`): a model of the second database.
-#[loco_orm::model(table = "dogs")]
+#[loco_orm::model(table_name = "dogs")]
 pub struct OtherDog {
     pub id: Id<OtherDog>,
 }

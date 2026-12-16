@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1612_shifts")]
+#[model(table_name = "d1612_shifts")]
 pub struct Shift {
     pub id: Id<Shift>,
     pub name: String,

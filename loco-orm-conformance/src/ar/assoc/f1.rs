@@ -67,7 +67,7 @@ fn pwc_after_remove(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person
 
 /// `Author` (`author.rb`): `posts`, `comments through posts`, `categorizations`,
 /// `categories through categorizations`, `author_favorites`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
@@ -85,7 +85,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `AuthorFavorite` (`author_favorite.rb`).
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 #[belongs_to(author: Author)]
 pub struct AuthorFavorite {
     pub id: Id<AuthorFavorite>,
@@ -96,7 +96,7 @@ crate::ser_model!(AuthorFavorite);
 
 /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`, `:categorizations`,
 /// `:readers`, `:people through readers`, `:taggings, as: :taggable`, `:tags through taggings`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(categorizations: Categorization, foreign_key = post_id)]
@@ -134,7 +134,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `Comment` (`comment.rb`): `belongs_to :post`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -166,7 +166,7 @@ crate::ser_model!(Comment);
 
 /// `Category` (`category.rb`): `has_many :categorizations`, `:authors through categorizations`.
 /// `categorizations_count` is the counter cache of `Categorization#category`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: Categorization, foreign_key = category_id)]
 #[has_many(authors: Author, through = categorizations, source = author)]
 pub struct Category {
@@ -181,7 +181,7 @@ crate::ser_model!(Category);
 
 /// `Categorization` (`categorization.rb`): `belongs_to :post`, `:category, counter_cache: true`,
 /// `:author`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: Category, counter_cache = categorizations_count)]
 #[belongs_to(author: Author)]
 #[belongs_to(post: Post)]
@@ -199,7 +199,7 @@ crate::ser_model!(Categorization);
 
 /// `Tag` (`tag.rb`): `has_many :taggings`, `has_one :tagging`. The taggings are plain rows:
 /// `taggable_type` holds `FakeModel` and `Item` as well as `Post`.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 #[has_many(taggings: Tagging, foreign_key = tag_id)]
 #[has_many(post_taggings: PostTagging, foreign_key = tag_id)]
 #[has_many(tagged_posts: Post, through = post_taggings, source = taggable, source_type = Post)]
@@ -212,7 +212,7 @@ pub struct Tag {
 crate::ser_model!(Tag);
 
 /// `Tagging` (`tagging.rb`) with `taggable` left as the two columns.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
@@ -227,13 +227,13 @@ pub struct Tagging {
 crate::ser_model!(Tagging);
 
 /// `Tagging` seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed over `Post`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct PostTagging {
     pub id: Id<PostTagging>,
     pub tag_id: Option<Id<Tag>>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(Post)]
+    #[polymorphic(Post)]
     pub taggable: PostTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -244,7 +244,7 @@ crate::ser_model!(PostTagging);
 // ---- people, readers --------------------------------------------------------------------
 
 /// `Person` (`person.rb`): `readers`, `posts through readers`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(readers: Reader, foreign_key = person_id)]
 #[has_many(posts: Post, through = readers, source = post)]
 pub struct Person {
@@ -276,7 +276,7 @@ pub struct Person {
 crate::ser_model!(Person);
 
 /// `Reader` (`reader.rb`): `belongs_to :post`, `belongs_to :person`.
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[belongs_to(post: Post)]
 #[belongs_to(person: Person)]
 pub struct Reader {
@@ -293,7 +293,7 @@ crate::ser_model!(Reader);
 
 /// `Vertex` (`vertex.rb`): `has_many :sink_edges`, `:sinks through sink_edges`. The
 /// `sources` habtm is not declared (GAPS-PP `relation-habtm`).
-#[model(table = "vertices")]
+#[model(table_name = "vertices")]
 #[has_many(sink_edges: Edge, foreign_key = source_id)]
 #[has_many(sinks: Vertex, through = sink_edges, source = sink)]
 #[has_many(sink_sink_edges: Edge, through = sinks, source = sink_edges)]
@@ -304,7 +304,7 @@ pub struct Vertex {
 crate::ser_model!(Vertex);
 
 /// `Edge` (`edge.rb`): a join row with no key of its own.
-#[model(table = "edges", key = none)]
+#[model(table_name = "edges", primary_key = none)]
 #[belongs_to(source: Vertex, foreign_key = source_id)]
 #[belongs_to(sink: Vertex, foreign_key = sink_id)]
 pub struct Edge {

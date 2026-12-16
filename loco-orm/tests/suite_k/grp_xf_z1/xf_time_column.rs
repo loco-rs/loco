@@ -9,14 +9,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xf_times")]
+#[model(table_name = "xf_times")]
 pub struct Slot {
     pub id: Id<Slot>,
     pub name: String,
     pub at: Option<Time>,
 }
 
-#[model(table = "xf_times")]
+#[model(table_name = "xf_times")]
 pub struct Stored {
     pub id: Id<Stored>,
     pub at: Option<String>,

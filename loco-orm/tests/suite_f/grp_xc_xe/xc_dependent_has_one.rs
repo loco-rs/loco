@@ -11,7 +11,7 @@ use loco_orm::raw;
 static WRITES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static SERIAL: scratch::Serial = scratch::Serial::new("xc_dependent_has_one_SERIAL");
 
-#[model(table = "xc_dho_people")]
+#[model(table_name = "xc_dho_people")]
 #[has_one(badge: Badge, foreign_key = person_id, dependent = nullify)]
 #[has_one(avatar: Avatar, foreign_key = person_id, dependent = delete_all)]
 #[has_many(notes: Note, foreign_key = person_id, dependent = delete_all)]
@@ -22,7 +22,7 @@ pub struct Person {
 
 macro_rules! child {
     ($($m:ident => $t:literal),+) => {$(
-        #[model(table = $t)]
+        #[model(table_name = $t)]
         pub struct $m {
             pub id: Id<$m>,
             pub name: String,

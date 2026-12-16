@@ -4,12 +4,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
 }
 
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct Category {
     pub id: Id<Category>,
 }

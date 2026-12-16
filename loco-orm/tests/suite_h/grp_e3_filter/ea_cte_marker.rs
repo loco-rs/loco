@@ -9,7 +9,7 @@ use loco_orm::raw;
 use loco_orm::sql::{row_number, select, val};
 use loco_orm::Dialect;
 
-#[model(table = "ea_cte_posts")]
+#[model(table_name = "ea_cte_posts")]
 pub struct CtePost {
     pub id: Id<CtePost>,
     pub author: i64,

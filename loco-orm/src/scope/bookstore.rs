@@ -66,7 +66,7 @@ pub struct Book {
     pub id: Id<Book>,
     pub author_id: Id<Author>,
     pub supplier_id: Id<Supplier>,
-    #[validate(length(min = 1, max = 200))]
+    #[validate(length(minimum = 1, maximum = 200))]
     pub title: String,
     pub year_published: i32,
     pub isbn: String,
@@ -141,7 +141,7 @@ pub struct Review {
 #[model]
 pub struct Picture {
     pub id: Id<Picture>,
-    #[morph_to(Author, Book)]
+    #[polymorphic(Author, Book)]
     pub imageable: Imageable,
     pub name: String,
 }
@@ -163,7 +163,7 @@ pub struct Tag {
     pub name: String,
 }
 
-#[model(key = (book_id, tag_id))]
+#[model(primary_key = (book_id, tag_id))]
 #[belongs_to(book: Book)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -172,14 +172,14 @@ pub struct Tagging {
 }
 
 // `Shop` and `Item` of `tests/q_features.rs`, used by querying.md §3.5 onwards.
-#[model(table = "q_shops")]
+#[model(table_name = "q_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "q_items")]
+#[model(table_name = "q_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,

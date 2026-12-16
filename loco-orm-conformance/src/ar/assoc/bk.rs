@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 
 /// `NewlyContractedCompany < Company` (`company.rb`): `has_many :new_contracts,
 /// foreign_key: "company_id"` and `before_save { self.new_contracts << NewContract.new }`.
-#[model(table = "companies", callbacks)]
+#[model(table_name = "companies", callbacks)]
 #[has_many(new_contracts: BkNewContract, foreign_key = company_id)]
 pub struct BkCompany {
     pub id: Id<BkCompany>,
@@ -14,7 +14,7 @@ pub struct BkCompany {
 crate::ser_model!(BkCompany);
 
 /// `NewContract < Contract`: `validates :company_id, presence: true`.
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 pub struct BkNewContract {
     pub id: Id<BkNewContract>,
     pub developer_id: Option<i64>,
@@ -36,7 +36,7 @@ impl Callbacks for BkCompany {
 }
 
 /// `Developer` (`developer.rb`): `before_create { |d| d.audit_logs.build message: "Computer created" }`.
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 #[has_many(audit_logs: BkAuditLog, foreign_key = developer_id)]
 pub struct BkDeveloper {
     pub id: Id<BkDeveloper>,
@@ -46,7 +46,7 @@ pub struct BkDeveloper {
 }
 crate::ser_model!(BkDeveloper);
 
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 #[belongs_to(developer: BkDeveloper)]
 pub struct BkAuditLog {
     pub id: Id<BkAuditLog>,
@@ -69,7 +69,7 @@ impl Callbacks for BkDeveloper {
 
 /// A company whose hook builds a child that fails validation (`company_id` is never set to
 /// anything but the owner's key, so the child's own rule fails on `message`).
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 #[has_many(audit_logs: BkStrictLog, foreign_key = developer_id)]
 pub struct BkFailing {
     pub id: Id<BkFailing>,
@@ -77,10 +77,10 @@ pub struct BkFailing {
 }
 crate::ser_model!(BkFailing);
 
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 pub struct BkStrictLog {
     pub id: Id<BkStrictLog>,
-    #[validate(length(min = 100))]
+    #[validate(length(minimum = 100))]
     pub message: String,
     pub developer_id: Id<BkFailing>,
 }

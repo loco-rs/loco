@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_firms")]
+#[model(table_name = "ag_firms")]
 #[has_many(clients: Client, dependent = restrict_with_error)]
 #[has_one(account: Account, dependent = restrict_with_error)]
 pub struct Firm {
@@ -17,14 +17,14 @@ pub struct Firm {
     pub name: String,
 }
 
-#[model(table = "ag_clients")]
+#[model(table_name = "ag_clients")]
 #[belongs_to(firm: Firm)]
 pub struct Client {
     pub id: Id<Client>,
     pub firm_id: Id<Firm>,
 }
 
-#[model(table = "ag_accounts")]
+#[model(table_name = "ag_accounts")]
 #[belongs_to(firm: Firm)]
 pub struct Account {
     pub id: Id<Account>,
@@ -32,19 +32,19 @@ pub struct Account {
 }
 
 /// `has_many :tags, through: :links, dependent: :restrict_with_error`.
-#[model(table = "ag_docs")]
+#[model(table_name = "ag_docs")]
 #[has_many(links: Link)]
 #[has_many(tags: Tag, through = links, source = tag, dependent = restrict_with_error)]
 pub struct Doc {
     pub id: Id<Doc>,
 }
 
-#[model(table = "ag_tags")]
+#[model(table_name = "ag_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
 }
 
-#[model(table = "ag_links")]
+#[model(table_name = "ag_links")]
 #[belongs_to(doc: Doc)]
 #[belongs_to(tag: Tag)]
 pub struct Link {

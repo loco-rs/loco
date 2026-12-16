@@ -7,7 +7,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "st_dist_posts")]
+#[model(table_name = "st_dist_posts")]
 pub struct DPost {
     pub id: Id<DPost>,
     pub title: String,

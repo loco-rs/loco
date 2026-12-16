@@ -190,6 +190,6 @@ pub struct Video {
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Post, Video)]
+    #[polymorphic(Post, Video)]
     pub taggable: TaggingTaggable,
 }

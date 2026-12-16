@@ -1,7 +1,7 @@
 use loco_orm::prelude::*;
 use loco_orm::Composed;
 
-#[model(table = "places")]
+#[model(table_name = "places")]
 pub struct Place {
     pub id: Id<Place>,
     pub street: Option<String>,

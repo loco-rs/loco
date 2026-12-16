@@ -9,13 +9,13 @@ use loco_orm::prelude::*;
 use loco_orm::rails_time::Zone;
 use loco_orm::raw;
 
-#[model(table = "d1838_zoned")]
+#[model(table_name = "d1838_zoned")]
 pub struct Zoned {
     pub id: Id<Zoned>,
     pub at: Timestamp,
 }
 
-#[model(table = "d1838_zoned_arr")]
+#[model(table_name = "d1838_zoned_arr")]
 pub struct ZonedArr {
     pub id: Id<ZonedArr>,
     pub ats: Vec<Timestamp>,

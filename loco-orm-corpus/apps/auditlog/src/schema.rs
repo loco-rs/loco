@@ -96,7 +96,7 @@ pub struct Event {
 #[model]
 #[belongs_to(stream: Stream)]
 pub struct Snapshot {
-    #[key]
+    #[primary_key]
     pub stream_id: Id<Stream>,
     pub balance: i64,
     pub version: i32,
@@ -105,7 +105,7 @@ pub struct Snapshot {
 
 /// The shape of the causation CTEs: an event, the event that caused it, the event the walk
 /// started from (`root`) and how many hops away it is.
-#[model(table = "chain")]
+#[model(table_name = "chain")]
 pub struct Chain {
     pub id: Id<Event>,
     pub caused_by: Option<Id<Event>>,
@@ -114,7 +114,7 @@ pub struct Chain {
 }
 
 /// The shape of the "newest event per stream" derived table.
-#[model(table = "ranked")]
+#[model(table_name = "ranked")]
 pub struct Ranked {
     pub id: Id<Event>,
     pub stream: Id<Stream>,

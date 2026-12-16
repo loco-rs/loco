@@ -39,7 +39,7 @@ async fn ddl(db: &Db, statements: &[&str]) {
 
 // ---------------------------------------------------------------- UUIDType (uuid_data_type)
 
-#[model(table = "cw_uuid_types")]
+#[model(table_name = "cw_uuid_types")]
 pub struct UuidType {
     pub id: Id<UuidType>,
     pub guid: Option<Uuid>,
@@ -171,10 +171,10 @@ async fn uuid_change_format_does_not_mark_dirty() {
 
 // ---------------------------------------------------------------- uniqueness
 
-#[model(table = "cw_uuid_uniq")]
+#[model(table_name = "cw_uuid_uniq")]
 pub struct UuidUniq {
     pub id: Id<UuidUniq>,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub guid: Uuid,
 }
 
@@ -225,9 +225,9 @@ async fn uniqueness_validation_ignores_uuid() {
 
 // ---------------------------------------------------------------- id default override
 
-#[model(table = "cw_uuid_nodef")]
+#[model(table_name = "cw_uuid_nodef")]
 pub struct NoDefault {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
 }
@@ -282,30 +282,30 @@ async fn id_allows_default_override_via_nil() {
 
 // ---------------------------------------------------------------- disable_joins with uuid keys
 
-#[model(table = "cw_uuid_forums")]
+#[model(table_name = "cw_uuid_forums")]
 #[has_many(posts: Post)]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(comments_without_joins: Comment, through = posts, source = comments, disable_joins)]
 pub struct Forum {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: Option<String>,
 }
 
-#[model(table = "cw_uuid_posts")]
+#[model(table_name = "cw_uuid_posts")]
 #[belongs_to(forum: Forum)]
 #[has_many(comments: Comment)]
 pub struct Post {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub forum_id: Option<Uuid>,
     pub title: Option<String>,
 }
 
-#[model(table = "cw_uuid_comments")]
+#[model(table_name = "cw_uuid_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub post_id: Option<Uuid>,
     pub content: Option<String>,
@@ -400,7 +400,7 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
 
 // ---------------------------------------------------------------- numbers
 
-#[model(table = "cw_numbers")]
+#[model(table_name = "cw_numbers")]
 pub struct Number {
     pub id: Id<Number>,
     pub single: f32,

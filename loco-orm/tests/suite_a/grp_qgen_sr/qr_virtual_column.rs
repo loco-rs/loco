@@ -12,7 +12,7 @@ use loco_orm::{raw, Db, Dialect};
 use super::common;
 use common::{UpOnly, F};
 
-#[model(table = "qrv_virtual_columns")]
+#[model(table_name = "qrv_virtual_columns")]
 pub struct VirtualColumn {
     pub id: i64,
     pub name: Option<String>,
@@ -21,7 +21,7 @@ pub struct VirtualColumn {
     pub upper_name: Option<String>,
 }
 
-#[model(table = "qrv_regular_columns")]
+#[model(table_name = "qrv_regular_columns")]
 pub struct RegularColumn {
     pub id: i64,
     pub name: Option<String>,

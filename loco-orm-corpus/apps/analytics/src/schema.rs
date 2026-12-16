@@ -291,7 +291,7 @@ pub struct Event {
     pub is_bot: bool,
 }
 
-#[model(table = "daily_rollups", key = (property_id, day, metric, dimension))]
+#[model(table_name = "daily_rollups", primary_key = (property_id, day, metric, dimension))]
 pub struct Rollup {
     pub property_id: i64,
     pub day: Date,

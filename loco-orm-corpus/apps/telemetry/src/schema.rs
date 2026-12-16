@@ -83,7 +83,7 @@ pub struct Reading {
     pub created_at: Timestamp,
 }
 
-#[model(table = "device_states")]
+#[model(table_name = "device_states")]
 #[belongs_to(device: Device)]
 pub struct DeviceState {
     pub id: Id<DeviceState>,

@@ -242,7 +242,7 @@ impl<'a> Generator<'a> {
                     }
                 });
             }
-            // `#[morph_to(.., required)]` (D260): the row the reference names exists.
+            // `#[polymorphic(.., required)]` (D260): the row the reference names exists.
             for field in self.fields.iter() {
                 let FieldKind::Morph(morph) = &field.kind else {
                     continue;
@@ -446,7 +446,7 @@ impl<'a> Generator<'a> {
                 })
             })
             .chain(self.fields.iter().filter_map(|field| {
-                // `#[morph_to(.., counter_cache = col)]`: the count column every target shares.
+                // `#[polymorphic(.., counter_cache = col)]`: the count column every target shares.
                 let FieldKind::Morph(morph) = &field.kind else {
                     return None;
                 };

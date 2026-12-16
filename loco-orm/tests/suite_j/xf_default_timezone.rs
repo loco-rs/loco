@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, DefaultTimezone, Dialect};
 
-#[model(table = "xfz_events")]
+#[model(table_name = "xfz_events")]
 pub struct Ev {
     pub id: Id<Ev>,
     pub at: Timestamp,

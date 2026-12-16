@@ -216,7 +216,7 @@ pub struct Hold {
     pub updated_at: Timestamp,
 }
 
-#[model(key = (account_id, as_of))]
+#[model(primary_key = (account_id, as_of))]
 pub struct BalanceSnapshot {
     pub account_id: i64,
     pub as_of: Date,
@@ -224,7 +224,7 @@ pub struct BalanceSnapshot {
     pub entries_count: i32,
 }
 
-#[model(key = (base, quote, as_of))]
+#[model(primary_key = (base, quote, as_of))]
 pub struct ExchangeRate {
     pub base: String,
     pub quote: String,
@@ -234,7 +234,7 @@ pub struct ExchangeRate {
 
 #[model]
 pub struct Currency {
-    #[key]
+    #[primary_key]
     pub code: String,
     pub name: String,
     pub minor_units: i16,

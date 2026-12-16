@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::rr::RrAcceptedTopic;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "no_such_table")]
+#[model(table_name = "no_such_table")]
 pub struct Incorporeal {
     pub id: Id<Incorporeal>,
     #[validate(acceptance)]

@@ -908,7 +908,7 @@ pub fn unique_value<M: Model>(
     })
 }
 
-/// [`unique_taken`], the failing check of `#[validate(unique)]`.
+/// [`unique_taken`], the failing check of `#[validate(uniqueness)]`.
 #[doc(hidden)]
 pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
@@ -4066,7 +4066,7 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
     Ok(())
 }
 
-/// A `#[morph_to(.., dependent = delete)]` target: found by its key and deleted through its own delete, not as a
+/// A `#[polymorphic(.., dependent = delete)]` target: found by its key and deleted through its own delete, not as a
 /// `destroyed_by_association` (Rails `belongs_to polymorphic dependent: :destroy`). A target already gone is skipped.
 #[doc(hidden)]
 pub async fn delete_target<M: Keyed, E: Executor>(key: M::Key, db: &E) -> Result<()> {
@@ -4714,7 +4714,9 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
 pub(crate) async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let mut query = SelectAst::new(M::TABLE, Vec::new());
     query.filter = Some(filter_of(record, None, false));
-    delete_matching_mode::<M, E>(query, db, false).await.map(|_| ())
+    delete_matching_mode::<M, E>(query, db, false)
+        .await
+        .map(|_| ())
 }
 
 /// `force_delete_all`: a real `DELETE` on a `#[soft_delete]` model. The query's own
@@ -5133,14 +5135,14 @@ mod tests {
         }
     }
 
-    #[model(table = "write_vaults")]
+    #[model(table_name = "write_vaults")]
     pub struct Vault {
         pub id: Id<Vault>,
         pub secret: Option<crate::encryption::Encrypted<NoKeys>>,
         pub note: String,
     }
 
-    #[model(table = "write_badges")]
+    #[model(table_name = "write_badges")]
     pub struct Badge {
         pub id: Id<Badge>,
         #[validate(presence, strict)]
@@ -5313,7 +5315,7 @@ mod tests {
         q.filter(Memo::owner.eq("me"))
     }
 
-    #[model(table = "write_memos", default_scope = mine)]
+    #[model(table_name = "write_memos", default_scope = mine)]
     pub struct Memo {
         pub id: Id<Memo>,
         pub owner: String,
@@ -5332,7 +5334,7 @@ mod tests {
         assert!(given.is_empty());
     }
 
-    #[model(table = "write_spans")]
+    #[model(table_name = "write_spans")]
     pub struct Span {
         pub id: Id<Span>,
         pub span: crate::pg_value::PgRange<i32>,

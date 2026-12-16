@@ -11,7 +11,7 @@ use loco_orm_conformance::ar::assoc::bm_a::BmDeveloper;
 use loco_orm_conformance::prelude::*;
 
 /// `Developer` with `ignored_columns = [:name]` only (`base_test.rb:1885`).
-#[model(table = "developers", ignored_columns = ["name"])]
+#[model(table_name = "developers", ignored_columns = ["name"])]
 pub struct R10Developer {
     pub id: Id<R10Developer>,
     pub first_name: Option<String>,

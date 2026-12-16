@@ -55,7 +55,7 @@ pub async fn migrate(db: &Db) {
 #[has_many(posts: Post, dependent = delete)]
 #[has_many(comments: Comment, as = subject)]
 pub struct Account {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
     pub created_at: Timestamp,
@@ -68,7 +68,7 @@ pub struct Account {
 #[has_many(post_tags: PostTag)]
 #[has_many(tags: Tag, through = post_tags, source = tag)]
 pub struct Post {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub account_id: Uuid,
     pub title: String,
@@ -79,7 +79,7 @@ pub struct Post {
 #[model]
 #[has_many(post_tags: PostTag)]
 pub struct Tag {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub label: String,
 }
@@ -88,7 +88,7 @@ pub struct Tag {
 #[belongs_to(post: Post)]
 #[belongs_to(tag: Tag)]
 pub struct PostTag {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub post_id: Uuid,
     pub tag_id: Uuid,
@@ -96,17 +96,17 @@ pub struct PostTag {
 
 #[model]
 pub struct Comment {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
-    #[morph_to(Post, Account, no_from)]
+    #[polymorphic(Post, Account, no_from)]
     pub subject: CommentSubject,
     pub body: String,
 }
 
 /// The accounts table ordered by `created_at` for `first` / `last` (Rails `implicit_order_column`).
-#[model(table = "accounts", implicit_order = [created_at])]
+#[model(table_name = "accounts", implicit_order_column = [created_at])]
 pub struct DatedAccount {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub name: String,
     pub created_at: Timestamp,

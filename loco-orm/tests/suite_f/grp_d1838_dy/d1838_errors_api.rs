@@ -6,7 +6,7 @@
 use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::prelude::*;
 
-#[model(table = "d1838_ea")]
+#[model(table_name = "d1838_ea")]
 pub struct Item {
     pub id: Id<Item>,
     pub title: String,

@@ -9,11 +9,11 @@
 //! # use loco_orm::prelude::*;
 //! # use loco_orm::{Serializable, Spec};
 //! # #[derive(serde::Serialize)]
-//! # #[model(table = "authors")]
+//! # #[model(table_name = "authors")]
 //! # #[has_many(posts: Post, foreign_key = author_id)]
 //! # pub struct Author { pub id: Id<Author>, pub name: String }
 //! # #[derive(serde::Serialize)]
-//! # #[model(table = "posts")]
+//! # #[model(table_name = "posts")]
 //! # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
 //! # async fn run<E: Executor>(db: &E) -> Result<()> {
 //! let author = Author::query().includes(Author::posts).find(Id::new(1), db).await?;

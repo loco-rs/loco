@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ef_authors")]
+#[model(table_name = "ef_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
@@ -23,13 +23,13 @@ pub struct Author {
     pub active: bool,
 }
 
-#[model(table = "ef_topics")]
+#[model(table_name = "ef_topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub label: String,
 }
 
-#[model(table = "ef_posts", default_eager_load = [author])]
+#[model(table_name = "ef_posts", default_eager_load = [author])]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
@@ -38,7 +38,7 @@ pub struct Post {
 }
 
 /// Two eager relations: both tables are in the scope of `query()`.
-#[model(table = "ef_notes", default_eager_load = [author, topic])]
+#[model(table_name = "ef_notes", default_eager_load = [author, topic])]
 #[belongs_to(author: Author)]
 #[belongs_to(topic: Topic)]
 pub struct Note {

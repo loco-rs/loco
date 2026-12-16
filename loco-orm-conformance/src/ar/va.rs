@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 
 /// `Topic`: `has_many :replies, foreign_key: "parent_id"`, `validates_associated :replies`
 /// (checked by `ValidationErrors::associated`); no rule of its own.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: VaReply, foreign_key = parent_id)]
 pub struct VaTopic {
     pub id: Id<VaTopic>,
@@ -16,7 +16,7 @@ pub struct VaTopic {
 }
 
 /// `Topic.validates_presence_of(:content)`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaTopicContent {
     pub id: Id<VaTopicContent>,
     pub title: Option<String>,
@@ -25,7 +25,7 @@ pub struct VaTopicContent {
 }
 
 /// `Topic.validates_presence_of :content, on: :custom`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaTopicCustom {
     pub id: Id<VaTopicCustom>,
     pub title: Option<String>,
@@ -34,7 +34,7 @@ pub struct VaTopicCustom {
 }
 
 /// `Topic.validates_presence_of :content, on: :create`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaTopicCreate {
     pub id: Id<VaTopicCreate>,
     pub title: Option<String>,
@@ -43,7 +43,7 @@ pub struct VaTopicCreate {
 }
 
 /// `Reply.validates_presence_of(:content)`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaReply {
     pub id: Id<VaReply>,
     pub title: Option<String>,
@@ -53,7 +53,7 @@ pub struct VaReply {
 }
 
 /// `Reply` over `topics` with `belongs_to :topic` (the target of `validates_associated :topic`).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic: VaTopicContent, foreign_key = parent_id, validate)]
 pub struct VaReplyOf {
     pub id: Id<VaReplyOf>,
@@ -63,28 +63,28 @@ pub struct VaReplyOf {
 }
 
 /// `Owner.validates_size_of :pets, minimum: 1`.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_many(pets: VaPet, foreign_key = owner_id, size(min = 1))]
 pub struct VaOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<VaOwner>,
     pub name: Option<String>,
 }
 
 /// `Owner.validates_size_of :pets, within: 1..2`.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_many(pets: VaPet, foreign_key = owner_id, size(min = 1, max = 2))]
 pub struct VaOwnerWithin {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<VaOwnerWithin>,
     pub name: Option<String>,
 }
 
 /// `Pet`: `belongs_to :owner`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[belongs_to(owner: VaOwner, foreign_key = owner_id)]
 pub struct VaPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<VaPet>,
     pub name: Option<String>,
     pub owner_id: Option<Id<VaOwner>>,
@@ -95,14 +95,14 @@ pub struct VaPet {
 }
 
 /// `Interest`, no rules.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct VaInterest {
     pub id: Id<VaInterest>,
     pub topic: Option<String>,
 }
 
 /// `Interest.validates_presence_of(:topic)`.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct VaInterestRequired {
     pub id: Id<VaInterestRequired>,
     #[validate(presence)]
@@ -110,18 +110,18 @@ pub struct VaInterestRequired {
 }
 
 /// `Topic.validates_uniqueness_of :title, message: "custom"`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaMsgTopic {
     pub id: Id<VaMsgTopic>,
-    #[validate(unique(message = "custom"))]
+    #[validate(uniqueness(message = "custom"))]
     pub title: Option<String>,
 }
 
 /// `Topic.validates_uniqueness_of :title, conditions: -> { where(approved: true) }`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaCondTopic {
     pub id: Id<VaCondTopic>,
-    #[validate(unique(conditions = approved_only))]
+    #[validate(uniqueness(conditions = approved_only))]
     pub title: Option<String>,
     pub approved: Option<bool>,
 }
@@ -131,10 +131,10 @@ fn approved_only(_: &Draft<'_, VaCondTopic>) -> Cond<VaCondTopic> {
 }
 
 /// `Topic.validates_uniqueness_of :title, conditions: ->(record) { where(written_on: the day) }`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct VaDayTopic {
     pub id: Id<VaDayTopic>,
-    #[validate(unique(conditions = same_day))]
+    #[validate(uniqueness(conditions = same_day))]
     pub title: Option<String>,
     pub written_on: Option<NaiveDateTime>,
 }
@@ -152,7 +152,7 @@ fn same_day(record: &Draft<'_, VaDayTopic>) -> Cond<VaDayTopic> {
 }
 
 /// `Parrot.validates_presence_of :name`.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct VaParrot {
     pub id: Id<VaParrot>,
     #[validate(presence)]
@@ -160,7 +160,7 @@ pub struct VaParrot {
 }
 
 /// `Company.validates_presence_of :name`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct VaCompany {
     pub id: Id<VaCompany>,
     #[validate(presence)]
@@ -168,9 +168,9 @@ pub struct VaCompany {
 }
 
 /// `Subscriber` (`subscriber.rb`), keyed on `nick`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
 }

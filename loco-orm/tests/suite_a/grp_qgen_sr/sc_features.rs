@@ -15,7 +15,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, sql, Clause, Dialect};
 
-#[model(table = "sc_items")]
+#[model(table_name = "sc_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

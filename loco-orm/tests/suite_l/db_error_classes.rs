@@ -15,9 +15,9 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, Lockable, Primary};
 use tokio::sync::Barrier;
 
-#[model(table = "dec_samples")]
+#[model(table_name = "dec_samples")]
 pub struct Sample {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub value: i32,
 }

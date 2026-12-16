@@ -66,7 +66,7 @@ pub struct Tag {
 /// `self.strict_loading_by_default = true; self.strict_loading_mode = :n_plus_one_only`, over the
 /// `authors` table (D2114).
 #[model(
-    table = "authors",
+    table_name = "authors",
     strict_loading_by_default,
     strict_loading_mode = "n_plus_one_only"
 )]
