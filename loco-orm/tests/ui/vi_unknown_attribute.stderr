@@ -1,4 +1,4 @@
-error[E0599]: no method named `non_existent_decimal` found for struct `NewUnoverloaded<State>` in the current scope
+error[E0599]: no method named `non_existent_decimal` found for struct `NewUnoverloaded<__State>` in the current scope
   --> tests/ui/vi_unknown_attribute.rs:12:33
    |
  5 | #[model(table = "overloaded_types")]

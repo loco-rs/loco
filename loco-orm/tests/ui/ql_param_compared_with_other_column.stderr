@@ -6,16 +6,22 @@ warning: unused imports: `QueryContext`, `QueryLogs`, `TagName`, and `Tag`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-error[E0277]: column `item::id` is `Id<Item>`; it cannot be compared with `loco_orm::statement_cache::Param<std::string::String>`
+error[E0277]: column `__names::id` is `loco_orm::Id<Item>`; it cannot be compared with `loco_orm::statement_cache::Param<std::string::String>`
   --> tests/ui/ql_param_compared_with_other_column.rs:14:77
    |
 14 |     StatementCache::<Item, (String,)>::new(|(owner,)| Item::filter(Item::id.eq(owner)));
-   |                                                                             ^^ expected `Id<Item>` or an expression of that type
+   |                                                                             ^^ expected `loco_orm::Id<Item>` or an expression of that type
    |
-   = help: the trait `__id_ordered<_, _>` is not implemented for `loco_orm::statement_cache::Param<std::string::String>`
-note: required by a bound in `item::id::eq`
-  --> tests/ui/ql_param_compared_with_other_column.rs:7:1
+   = help: the trait `loco_orm::col::ColOrdered<__names::id, loco_orm::Id<Item>, loco_orm::col::Col<Item, __names::id, 0, 0>, _, _>` is not implemented for `loco_orm::statement_cache::Param<std::string::String>`
+note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
+  --> src/col.rs
    |
- 7 | #[model(table = "items")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `id::eq`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
+...
+   |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
+   |     ------------------------------------------------------
+   |     |            |
+   |     |            required by a bound in this associated function
+   |     in this macro invocation
+   = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)

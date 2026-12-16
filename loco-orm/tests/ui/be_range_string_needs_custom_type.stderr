@@ -1,8 +1,8 @@
 error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
- --> tests/ui/be_range_string_needs_custom_type.rs:9:30
+ --> tests/ui/be_range_string_needs_custom_type.rs:6:1
   |
-9 |     pub string_range: Option<PgRange<String>>,
-  |                              ^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+6 | #[model(table = "ranges")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
   |
   = help: the following other types implement trait `loco_orm::pg::RangeBound`:
             CustomRange<R>
@@ -14,12 +14,43 @@ error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is
             chrono::datetime::DateTime<chrono::offset::utc::Utc>
             chrono::naive::date::NaiveDate
           and $N others
-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
-note: required by a bound in `loco_orm::Column::Type`
- --> src/model.rs
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
+  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
+note: required by a bound in `loco_orm::expr::Assign`
+ --> src/expr.rs
   |
-  |     type Type: SqlType;
-  |                ^^^^^^^ required by this bound in `Column::Type`
+  | pub trait Assign<C: Column, W> {
+  |                     ^^^^^^ required by this bound in `Assign`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:6:1
+  |
+6 | #[model(table = "ranges")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::Decimal>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+          and $N others
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
+  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
+note: required by a bound in `loco_orm::expr::AssignExpr`
+ --> src/expr.rs
+  |
+  | pub trait AssignExpr<C: Column, W> {
+  |                         ^^^^^^ required by this bound in `AssignExpr`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
  --> tests/ui/be_range_string_needs_custom_type.rs:9:30
@@ -37,7 +68,7 @@ error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is
             chrono::datetime::DateTime<chrono::offset::utc::Utc>
             chrono::naive::date::NaiveDate
           and $N others
-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
 
 error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
  --> tests/ui/be_range_string_needs_custom_type.rs:9:30
@@ -55,7 +86,7 @@ error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is
             chrono::datetime::DateTime<chrono::offset::utc::Utc>
             chrono::naive::date::NaiveDate
           and $N others
-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
 note: required by a bound in `loco_orm::types::decode_nullable`
  --> src/types.rs
   |
@@ -78,5 +109,71 @@ error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is
             chrono::datetime::DateTime<chrono::offset::utc::Utc>
             chrono::naive::date::NaiveDate
           and $N others
-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:7:12
+  |
+7 |   pub struct Row {
+  |  ____________^
+8 | |     pub id: Id<Row>,
+9 | |     pub string_range: Option<PgRange<String>>,
+  | |____________________^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::Decimal>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+          and $N others
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
+  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
+note: required by a bound in `loco_orm::expr::Assign::assign_bind`
+ --> src/expr.rs
+  |
+  | pub trait Assign<C: Column, W> {
+  |                     ^^^^^^ required by this bound in `Assign::assign_bind`
+  |     #[doc(hidden)]
+  |     fn assign_bind(self) -> Bind;
+  |        ----------- required by a bound in this associated function
+
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:7:12
+  |
+6 |   #[model(table = "ranges")]
+  |   -------------------------- required by a bound introduced by this call
+7 |   pub struct Row {
+  |  ____________^
+8 | |     pub id: Id<Row>,
+9 | |     pub string_range: Option<PgRange<String>>,
+  | |____________________^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::Decimal>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+          and $N others
+  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
+  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
+note: required by a bound in `loco_orm::write::Changes::<M, T>::__assign`
+ --> src/write.rs
+  |
+  |     pub fn __assign<C, V, W, I>(self, value: V) -> Self
+  |            -------- required by a bound in this associated function
+  |     where
+  |         C: Column<Model = M>,
+  |            ^^^^^^^^^^^^^^^^^ required by this bound in `Changes::<M, T>::__assign`

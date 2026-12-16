@@ -5,21 +5,6 @@ error: `disable_joins` goes with `through`: a plain relation has no join to disa
   |            ^^^^^^^^
 
 error[E0425]: cannot find type `Post` in this scope
-  --> tests/ui/dj_without_through.rs:14:21
-   |
-10 | #[model(table = "dj_comments")]
-   | ------------------------------- similarly named struct `post` defined here
-...
-14 |     pub post_id: Id<Post>,
-   |                     ^^^^
-   |
-help: a struct with a similar name exists
-   |
-14 -     pub post_id: Id<Post>,
-14 +     pub post_id: Id<post>,
-   |
-
-error[E0425]: cannot find type `Post` in this scope
   --> tests/ui/dj_without_through.rs:11:20
    |
 10 | #[model(table = "dj_comments")]
