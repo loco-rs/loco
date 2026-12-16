@@ -461,15 +461,21 @@ pub async fn create_app<H: Hooks>(
     environment: &Environment,
     config: Config,
 ) -> Result<BootResult> {
-    let app_context = create_context::<H>(environment, config).await?;
+    // Each step is boxed: inline, their futures add up to more than clippy's
+    // `large_futures` limit, and every app awaits this one in `app.rs`.
+    let app_context = Box::pin(create_context::<H>(environment, config)).await?;
     #[cfg(loco_db)]
-    db::converge::<H>(&app_context, &app_context.config.database).await?;
+    Box::pin(db::converge::<H>(
+        &app_context,
+        &app_context.config.database,
+    ))
+    .await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
-        bgworker::converge(queue, config).await?;
+        Box::pin(bgworker::converge(queue, config)).await?;
     }
 
-    run_app::<H>(&mode, app_context).await
+    Box::pin(run_app::<H>(&mode, app_context)).await
 }
 
 /// Run the application with the  given mode
@@ -867,5 +873,21 @@ mod tests {
             shutdown_hook_fired.load(Ordering::SeqCst),
             "on_shutdown should fire after shutdown resolves"
         );
+    }
+}
+
+#[cfg(all(test, loco_db))]
+mod create_app_future {
+    /// Every app awaits `create_app` in `app.rs`: its future stays under
+    /// clippy's `large_futures` limit (16 KiB).
+    #[test]
+    fn stays_small() {
+        let env = crate::environment::Environment::Test;
+        let future = super::create_app::<crate::tests_cfg::db::AppHook>(
+            super::StartMode::ServerOnly,
+            &env,
+            crate::tests_cfg::config::test_config(),
+        );
+        assert!(std::mem::size_of_val(&future) < 16 * 1024);
     }
 }
