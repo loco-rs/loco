@@ -4,11 +4,8 @@
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "../w4_support/common.rs"]
-mod common;
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::common;
+use crate::scratch;
 
 use common::{pg, F};
 

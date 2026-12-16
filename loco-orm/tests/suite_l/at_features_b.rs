@@ -9,8 +9,7 @@
     clippy::too_many_lines
 )]
 
-#[path = "../w4_support/common.rs"]
-mod common;
+use crate::common;
 
 use std::sync::Mutex;
 
