@@ -87,8 +87,8 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 # Optimised dependencies make `cargo test` and request handling several times
-# faster in dev, at the cost of a slower first build. Uncomment to opt in:
-# opt-level = 1
+# faster in dev, at the cost of a slower first build. Remove to opt out:
+opt-level = 1
 
 # Full debug info for stepping through code in a debugger.
 [profile.debugging]
