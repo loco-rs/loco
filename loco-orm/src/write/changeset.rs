@@ -244,8 +244,25 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
 
 impl<C> ChangeSetOne for C where C: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {}
 
+/// Never implemented: names what `rekey` on many rows should be.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`rekey` changes one row's key; on many rows use `rekey_with`",
+    label = "a query matches many rows, which have no single key to set"
+)]
+pub trait RekeyNeedsOneRow {}
+
 /// The changeset of every row a query matches (`PostChanges<ManyRows>`).
 pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
+    /// Not available on many rows: it exists to say so.
+    #[doc(hidden)]
+    fn rekey<K>(self, _key: K) -> Self
+    where
+        Self: RekeyNeedsOneRow + Sized,
+    {
+        unreachable!()
+    }
+
     /// `SET key = <expr>` on every row of the query (Rails `update_all("id = id + 1")`): a
     /// single-column key.
     #[must_use]
