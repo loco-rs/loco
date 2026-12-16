@@ -1764,87 +1764,136 @@ impl ValidationErrors {
 
 // ---- the attached records ---------------------------------------------------------------------
 
+/// The provided methods [`Kids`] and [`Kid`] share: what an attachment does when it holds nothing.
+macro_rules! attachment_defaults {
+    () => {
+        /// Take the first new record attached under `name` with exactly these columns off the graph.
+        #[doc(hidden)]
+        fn __detach(&mut self, _name: &str, _shape: &[(&'static str, Bind)]) -> bool {
+            false
+        }
+        /// How many records are attached under the relation called `name`.
+        #[doc(hidden)]
+        fn __count(&self, _name: &str) -> usize {
+            0
+        }
+        /// Whether a stored record with this key is attached under the relation called `name`.
+        #[doc(hidden)]
+        fn __holds(&self, _name: &str, _key: &Bind) -> bool {
+            false
+        }
+        /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet (D434).
+        #[doc(hidden)]
+        fn __link_pending(&self, _name: &str) -> bool {
+            false
+        }
+        /// The records attached under the relation called `name`, oldest first (D264).
+        #[doc(hidden)]
+        fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+        /// The records a `through` relation reaches: those attached under the `source` relation of each record attached under the
+        /// join relation `joins`.
+        #[doc(hidden)]
+        fn __through_targets<'a>(
+            &'a self,
+            _join: &str,
+            _source: &str,
+            _out: &mut Vec<RawTarget<'a>>,
+        ) {
+        }
+        /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
+        #[doc(hidden)]
+        fn __morph_targets<'a>(
+            &'a self,
+            _type_column: &str,
+            _stored: &str,
+            _out: &mut Vec<RawTarget<'a>>,
+        ) {
+        }
+        /// The keys a [`Graph::set_ids`] names for the relation called `name` (D1350).
+        #[doc(hidden)]
+        fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
+        /// The parents saved by `belongs_to` attachments (D205).
+        #[doc(hidden)]
+        fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
+        /// See the attachment.
+        #[doc(hidden)]
+        fn __attach(&mut self) -> Result<()> {
+            Ok(())
+        }
+        /// See [`Kid::__after_at`].
+        #[doc(hidden)]
+        fn __after_at<E: Executor>(
+            &mut self,
+            _relation: &'static str,
+            _record: &M,
+            _fresh: bool,
+            _skip: bool,
+            _db: &E,
+        ) -> impl Future<Output = Result<()>> + Send {
+            async { Ok(()) }
+        }
+        /// Checks that need no query and run before anything is written (a `limit`).
+        #[doc(hidden)]
+        fn __precheck(&self) -> Result<()> {
+            Ok(())
+        }
+        /// One entry per attached record of a relation with `size(..)`: name, min, max (D221).
+        #[doc(hidden)]
+        fn __sizes(&self, _out: &mut Vec<Sized>) {}
+        /// For a stored owner: per relation with `size(..)`, the rows the table holds and how many
+        /// of them this attachment names (they are counted among the attached ones).
+        #[doc(hidden)]
+        fn __rest<E: Executor>(
+            &mut self,
+            _owner: &M,
+            _db: &E,
+            _out: &mut Vec<(&'static str, usize, usize)>,
+        ) -> impl Future<Output = Result<()>> + Send {
+            async { Ok(()) }
+        }
+        /// Whether `__resolve` reads the database (then validation happens inside the transaction).
+        #[doc(hidden)]
+        fn __reads(&self) -> bool {
+            false
+        }
+        /// Reads what the attached records need and files their failures, before the first write.
+        #[doc(hidden)]
+        fn __resolve<E: Executor>(
+            &mut self,
+            _current: Option<&M>,
+            _fresh: bool,
+            _errors: &mut ValidationErrors,
+            _db: &E,
+        ) -> impl Future<Output = Result<()>> + Send {
+            async { Ok(()) }
+        }
+        #[doc(hidden)]
+        fn __before<E: Executor>(
+            &mut self,
+            _current: Option<&M>,
+            _values: &mut Vec<(&'static str, Bind)>,
+            _skip: bool,
+            _db: &E,
+        ) -> impl Future<Output = Result<()>> + Send {
+            async { Ok(()) }
+        }
+        #[doc(hidden)]
+        fn __after<E: Executor>(
+            &mut self,
+            _record: &M,
+            _fresh: bool,
+            _skip: bool,
+            _db: &E,
+        ) -> impl Future<Output = Result<()>> + Send {
+            async { Ok(()) }
+        }
+    };
+}
+
 /// The cons list of what is attached to a graph.
 #[doc(hidden)]
 pub trait Kids<M: Keyed + Writable>: Send {
-    /// Take the first new record attached under `name` with exactly these columns off the graph.
-    #[doc(hidden)]
-    fn __detach(&mut self, _name: &str, _shape: &[(&'static str, Bind)]) -> bool {
-        false
-    }
-    /// How many records are attached under the relation called `name`.
-    #[doc(hidden)]
-    fn __count(&self, _name: &str) -> usize {
-        0
-    }
-    /// Whether a stored record with this key is attached under the relation called `name`.
-    #[doc(hidden)]
-    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
-        false
-    }
-    /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet (D434).
-    #[doc(hidden)]
-    fn __link_pending(&self, _name: &str) -> bool {
-        false
-    }
-    /// The records attached under the relation called `name`, oldest first (D264).
-    #[doc(hidden)]
-    fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
-    /// The records a `through` relation reaches: those attached under the `source` relation of each record attached under the
-    /// join relation `joins`.
-    #[doc(hidden)]
-    fn __through_targets<'a>(&'a self, _join: &str, _source: &str, _out: &mut Vec<RawTarget<'a>>) {}
-    /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
-    #[doc(hidden)]
-    fn __morph_targets<'a>(
-        &'a self,
-        _type_column: &str,
-        _stored: &str,
-        _out: &mut Vec<RawTarget<'a>>,
-    ) {
-    }
-    /// The keys a [`Graph::set_ids`] names for the relation called `name` (D1350).
-    #[doc(hidden)]
-    fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
-    /// The parents saved by `belongs_to` attachments (D205).
-    #[doc(hidden)]
-    fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
-    /// See [`Kid::__attach`].
-    #[doc(hidden)]
-    fn __attach(&mut self) -> Result<()> {
-        Ok(())
-    }
-    /// See [`Kid::__after_at`].
-    #[doc(hidden)]
-    fn __after_at<E: Executor>(
-        &mut self,
-        _relation: &'static str,
-        _record: &M,
-        _fresh: bool,
-        _skip: bool,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-    /// Checks that need no query and run before anything is written (a `limit`).
-    #[doc(hidden)]
-    fn __precheck(&self) -> Result<()> {
-        Ok(())
-    }
-    /// One entry per attached record of a relation with `size(..)`: name, min, max (D221).
-    #[doc(hidden)]
-    fn __sizes(&self, _out: &mut Vec<Sized>) {}
-    /// For a stored owner: per relation with `size(..)`, the rows the table holds and how many
-    /// of them this attachment names (they are counted among the attached ones).
-    #[doc(hidden)]
-    fn __rest<E: Executor>(
-        &mut self,
-        _owner: &M,
-        _db: &E,
-        _out: &mut Vec<(&'static str, usize, usize)>,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
+    attachment_defaults!();
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -1852,42 +1901,6 @@ pub trait Kids<M: Keyed + Writable>: Send {
         indexed: bool,
         seen: &mut Vec<(&'static str, usize)>,
     );
-    /// Whether `__resolve` reads the database (then validation happens inside the transaction).
-    #[doc(hidden)]
-    fn __reads(&self) -> bool {
-        false
-    }
-    /// Reads what the attached records need and files their failures, before the first write.
-    #[doc(hidden)]
-    fn __resolve<E: Executor>(
-        &mut self,
-        _current: Option<&M>,
-        _fresh: bool,
-        _errors: &mut ValidationErrors,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-    #[doc(hidden)]
-    fn __before<E: Executor>(
-        &mut self,
-        _current: Option<&M>,
-        _values: &mut Vec<(&'static str, Bind)>,
-        _skip: bool,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-    #[doc(hidden)]
-    fn __after<E: Executor>(
-        &mut self,
-        _record: &M,
-        _fresh: bool,
-        _skip: bool,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
 }
 
 impl<M: Keyed + Writable> Kids<M> for () {
@@ -2046,83 +2059,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
 /// One attachment.
 #[doc(hidden)]
 pub trait Kid<M: Keyed + Writable>: Send {
-    /// See [`Kids::__detach`].
-    #[doc(hidden)]
-    fn __detach(&mut self, _name: &str, _shape: &[(&'static str, Bind)]) -> bool {
-        false
-    }
-    /// How many records this attachment holds under the relation called `name`.
-    #[doc(hidden)]
-    fn __count(&self, _name: &str) -> usize {
-        0
-    }
-    /// See [`Kids::__kept`].
-    #[doc(hidden)]
-    fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
-    /// See [`Kids::__holds`].
-    #[doc(hidden)]
-    fn __holds(&self, _name: &str, _key: &Bind) -> bool {
-        false
-    }
-    /// See [`Kids::__link_pending`].
-    #[doc(hidden)]
-    fn __link_pending(&self, _name: &str) -> bool {
-        false
-    }
-    /// The records attached under the relation called `name`, oldest first (D264).
-    #[doc(hidden)]
-    fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
-    /// See [`Kids::__through_targets`].
-    #[doc(hidden)]
-    fn __through_targets<'a>(&'a self, _join: &str, _source: &str, _out: &mut Vec<RawTarget<'a>>) {}
-    /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.
-    #[doc(hidden)]
-    fn __morph_targets<'a>(
-        &'a self,
-        _type_column: &str,
-        _stored: &str,
-        _out: &mut Vec<RawTarget<'a>>,
-    ) {
-    }
-    /// See [`Kids::__ids`].
-    #[doc(hidden)]
-    fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
-    /// The owner is new: run the add callbacks now, as Rails does at `build` (D209).
-    #[doc(hidden)]
-    fn __attach(&mut self) -> Result<()> {
-        Ok(())
-    }
-    /// Save the attached records of `relation` now (its `autosave` marker was reached); a
-    /// kid of another relation does nothing.
-    #[doc(hidden)]
-    fn __after_at<E: Executor>(
-        &mut self,
-        _relation: &'static str,
-        _record: &M,
-        _fresh: bool,
-        _skip: bool,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-    #[doc(hidden)]
-    fn __precheck(&self) -> Result<()> {
-        Ok(())
-    }
-    /// One entry for a relation with `size(..)`: name, min, max (D221).
-    #[doc(hidden)]
-    fn __sizes(&self, _out: &mut Vec<Sized>) {}
-    /// For a stored owner: per relation with `size(..)`, the rows the table holds and how many
-    /// of them this attachment names (they are counted among the attached ones).
-    #[doc(hidden)]
-    fn __rest<E: Executor>(
-        &mut self,
-        _owner: &M,
-        _db: &E,
-        _out: &mut Vec<(&'static str, usize, usize)>,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
+    attachment_defaults!();
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -2130,42 +2067,6 @@ pub trait Kid<M: Keyed + Writable>: Send {
         indexed: bool,
         seen: &mut Vec<(&'static str, usize)>,
     );
-    /// Whether `__resolve` reads the database (then validation happens inside the transaction).
-    #[doc(hidden)]
-    fn __reads(&self) -> bool {
-        false
-    }
-    /// Reads what the attached records need and files their failures, before the first write.
-    #[doc(hidden)]
-    fn __resolve<E: Executor>(
-        &mut self,
-        _current: Option<&M>,
-        _fresh: bool,
-        _errors: &mut ValidationErrors,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-    #[doc(hidden)]
-    fn __before<E: Executor>(
-        &mut self,
-        _current: Option<&M>,
-        _values: &mut Vec<(&'static str, Bind)>,
-        _skip: bool,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
-    #[doc(hidden)]
-    fn __after<E: Executor>(
-        &mut self,
-        _record: &M,
-        _fresh: bool,
-        _skip: bool,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
-    }
 }
 
 fn check_validity<R, T, G>(child: &G, errors: &mut ValidationErrors, index: Option<usize>)
