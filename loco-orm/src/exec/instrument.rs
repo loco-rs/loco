@@ -574,7 +574,7 @@ impl Hooks {
             statement.binds.clear();
         }
         if crate::driver::is_cached_read(statement.sql.as_str())
-            && !has_in_list_of_binds(statement.sql.as_str())
+            && (statement.binds.len() < 2 || !has_in_list_of_binds(statement.sql.as_str()))
         {
             self.note_prepared(statement.sql.as_str());
         }
