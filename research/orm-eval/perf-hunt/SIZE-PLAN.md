@@ -55,3 +55,12 @@ conformance, corpus, bench): 286 lines in all. Largest: `migrate/drift.rs::check
 `database_url.rs::rename_databases` (16). Several are Rails-named API (`check_schema`,
 `rename_databases`), so they need a Rails mapping check before any delete. Unused fns are
 not where the big numbers are.
+
+## Outcome: size hunt closed
+
+The helper batch was tried on write/graph.rs (shared `detach` and `push_target` for the
+Has, HabtmKid, Through and Belongs kids): 30 lines added, 36 removed, net -6, because the
+helpers cost almost as much as the copies they replace. Reverted. The remaining repeats are
+trait impl boilerplate that cannot be shared without a macro, and a macro does not shorten
+the output once doc comments stay. Rows 2-20 above are withdrawn as dedup targets; no
+feature is removed.
