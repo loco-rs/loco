@@ -2559,7 +2559,10 @@ pub trait Record: Keyed {
     /// SQLite locks the database for the write transaction instead) and answer it. Run it
     /// inside a transaction, where the lock holds until the commit; `with_lock` on the
     /// transaction opens one for you.
-    fn lock<E: Executor + crate::query::Lockable>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+    fn lock<E: Executor + crate::query::Lockable>(
+        &self,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send {
         let key = self.key();
         async move { Query::<Self>::new().for_update().find(key, db).await }
     }

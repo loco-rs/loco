@@ -322,7 +322,11 @@ pub(crate) fn added<M: Model>(record: &M, column: &'static str, by: i64) -> Resu
         _ => 0,
     };
     let sum = now.checked_add(by).ok_or_else(too_big)?;
-    match M::COLUMNS.iter().find(|c| c.name == column).map(|c| c.logical) {
+    match M::COLUMNS
+        .iter()
+        .find(|c| c.name == column)
+        .map(|c| c.logical)
+    {
         Some(LogicalType::SmallInt) => i16::try_from(sum).map(Bind::I16).map_err(|_| too_big()),
         Some(LogicalType::BigInt) => Ok(Bind::I64(sum)),
         _ => i32::try_from(sum).map(Bind::I32).map_err(|_| too_big()),

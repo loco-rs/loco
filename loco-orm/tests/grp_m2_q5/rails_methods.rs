@@ -30,7 +30,8 @@ const POSTGRES_DDL: [&str; 2] = [
     "CREATE TABLE rm_posts (id bigserial PRIMARY KEY, title text NOT NULL, votes integer NOT NULL, published boolean NOT NULL)",
 ];
 
-const COLUMNS: &str = r#""rm_posts"."id", "rm_posts"."title", "rm_posts"."votes", "rm_posts"."published""#;
+const COLUMNS: &str =
+    r#""rm_posts"."id", "rm_posts"."title", "rm_posts"."votes", "rm_posts"."published""#;
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -97,7 +98,10 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn finders(db: &Db, log: &Log) -> Result<()> {
     // `pluck` and `pick`: the selected column of every row, and of the first.
     take(log);
-    let all = Post::query().order_by(Post::id.asc()).pluck(Post::title, db).await?;
+    let all = Post::query()
+        .order_by(Post::id.asc())
+        .pluck(Post::title, db)
+        .await?;
     assert_eq!(all, ["a", "b", "c", "d", "e", "f"]);
     assert_eq!(
         sent(log),
@@ -219,7 +223,10 @@ async fn calculations(db: &Db, log: &Log) -> Result<()> {
 }
 
 async fn counters(db: &Db, log: &Log) -> Result<()> {
-    let post = Post::query().filter(Post::title.eq("a")).take_required(db).await?;
+    let post = Post::query()
+        .filter(Post::title.eq("a"))
+        .take_required(db)
+        .await?;
     take(log);
 
     // In memory: a pending change, written with `update`.
@@ -275,7 +282,10 @@ async fn counters(db: &Db, log: &Log) -> Result<()> {
 }
 
 async fn locks(db: &Db, log: &Log) -> Result<()> {
-    let post = Post::query().filter(Post::title.eq("b")).take_required(db).await?;
+    let post = Post::query()
+        .filter(Post::title.eq("b"))
+        .take_required(db)
+        .await?;
     take(log);
     let tx = db.begin().await?;
     let locked = post.lock(&tx).await?;
@@ -321,10 +331,7 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(n, 1);
     assert_eq!(
         sent(log),
-        ph(
-            db,
-            r#"DELETE FROM "rm_posts" WHERE "rm_posts"."title" = ?"#
-        )
+        ph(db, r#"DELETE FROM "rm_posts" WHERE "rm_posts"."title" = ?"#)
     );
     let n = Post::query()
         .filter(Post::votes.gt(99))
@@ -347,8 +354,14 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
             .as_str()
         )
     );
-    assert!(sql.iter().any(|s| s.starts_with(r#"DELETE FROM "rm_posts""#)));
-    assert!(Post::query().filter(Post::title.eq("e")).first(db).await?.is_none());
+    assert!(sql
+        .iter()
+        .any(|s| s.starts_with(r#"DELETE FROM "rm_posts""#)));
+    assert!(Post::query()
+        .filter(Post::title.eq("e"))
+        .first(db)
+        .await?
+        .is_none());
 
     // On a query.
     let low = Post::query()
@@ -358,7 +371,10 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
         .await?;
     // "a" is at 0 votes after the counter checks.
     assert_eq!(titles(low), ["a", "c"]);
-    let left = Post::query().order_by(Post::id.asc()).pluck(Post::title, db).await?;
+    let left = Post::query()
+        .order_by(Post::id.asc())
+        .pluck(Post::title, db)
+        .await?;
     assert_eq!(left, ["b", "d"]);
 
     // `destroy_all` on the model: every row, one DELETE each.
