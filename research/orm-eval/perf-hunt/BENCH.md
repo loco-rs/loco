@@ -54,7 +54,7 @@ Status: working in a spike worktree, delivered as three patches on this branch, 
 ### What it does
 `Pool::fetch` / `fetch_waited` first call `Handle::try_direct`. It runs the SELECT on a `ReadConn` (own `sqlite3*`, `OPEN_READONLY|NOMUTEX`, statement cache of 128, `prepare/bind/step` on the caller's thread, cells copied into one `Rows` per query) and returns `Row`s backed by `SRow::Direct`. Anything else returns `None` and the unchanged sqlx path runs. `Conn::fetch` and `Tx::fetch` are untouched, so a read in a transaction or on an acquired connection still sees its own writes.
 
-### Measured (spike worktree, same machine, 3 passes each, µs/op; `LOCO_ORM_DIRECT_READS=0` is the A/B baseline)
+### Measured (spike worktree, same machine, 3 passes each, µs/op; the env switch used for that A/B has since been removed from the library)
 | | pinned sqlx | pinned direct | unpinned sqlx | unpinned direct |
 |---|---|---|---|---|
 | b1 find_by_pk | 8.7-8.9 | 8.4-8.6 | 33.4-33.9 | 32.3-33.9 |
@@ -97,7 +97,7 @@ The `gauge()` gate costs nothing visible (same as the `stat()` numbers above, wi
 2. Pool statistics: a direct read does not count as a checkout, so `pool_status().busy`/checkout counters under-report reads on a warm pool.
 3. Text-coercion parity is covered by `direct_and_sqlx_rows_decode_alike` (15 shapes), not by an exhaustive `atoi_prefix`/`atof_prefix` fuzz.
 4. 3-level eager loads, `has_many through`, and a >100-row read are not measured on this path.
-5. `LOCO_ORM_DIRECT_READS=0` is a spike A/B env knob; a real config field would replace it.
+5. The A/B env knob is gone: direct reads and writes are always on where they apply, with sqlx as the fallback.
 6. CORE's `install_strict_strings_hook` (sqlite3_auto_extension) will touch `loco-orm-sqlite-ffi/src/lib.rs`; `ReadConn` lives in `direct.rs` and sets strict strings per connection, so the two should merge without overlap, but a global auto-extension would also apply to ReadConn connections and make that call redundant.
 
 ## P13 / P14 (read-only judgment, not measured)
@@ -772,3 +772,23 @@ Write guards name the column through `WriteOk<M, L>`. Two cases (`at_serialized_
 `be_range_string_needs_custom_type`) now print an extra E0277, and the bool unary
 message prints the `Col<..>` form; both accepted. The conformance ui expected files
 are not regenerated yet.
+
+## Autocommit writes on their own connection
+
+Single INSERT/UPDATE/DELETE (RETURNING included) outside a transaction run on a read-write
+connection of the pool's own (cap 2, no busy wait). BUSY or any error falls back to sqlx, which
+reruns the statement. Not used: transactions, `:memory:`, pools of one connection, non-WAL,
+synchronous other than Normal/Off, or once a read has used `last_insert_rowid()`/`changes()`.
+
+Median of 3 passes, µs/op, same machine (before = reads-only build; sea = SeaORM 2.0):
+
+| scenario | pinned before→after | sea÷loco | unpinned before→after | sea÷loco |
+|---|---|---|---|---|
+| b3 insert (RETURNING) | 30.9→20.6 | 8.6 | 71.3→20.6 | 12.1 |
+| b4 update one column | 13.8→8.0 | 9.6 | 47.7→8.2 | 16.7 |
+| c6 update all | 10.9→4.7 | 4.1 | 36.8→4.7 | 17.0 |
+| c7 delete 100 | 115.6→102.2 | 1.9 | 151.1→108.8 | 2.2 |
+| c5 insert 1k | 1802→1379 | 1.5 | 1688→1387 | 1.8 |
+| b5 eager 100 | 727→629 | 6.3 | 716→617 | 8.3 |
+
+Writes now sit at 1.2–1.3x the C-API floor (b3, b4, c6).
