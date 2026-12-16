@@ -19,7 +19,7 @@ impl Change for CreateMuseum {
         });
         s.create_table("artworks", |t| {
             t.id();
-            t.big_integer("gallery_id");
+            t.bigint("gallery_id");
             t.string("title").limit(60);
             t.string("kind").limit(12);
             t.enum_text("status", ["draft", "on_view", "loaned", "retired"]);
@@ -29,14 +29,14 @@ impl Change for CreateMuseum {
             t.timestamp("created_at");
             t.timestamp("updated_at");
             t.index(&["gallery_id"][..]);
-            t.foreign_key("gallery_id", "galleries", "id");
+            t.foreign_key("galleries").column("gallery_id");
         });
         s.create_table("loans", |t| {
             t.id();
-            t.big_integer("artwork_id");
+            t.bigint("artwork_id");
             t.string("borrower").limit(30);
             t.integer("days");
-            t.foreign_key("artwork_id", "artworks", "id");
+            t.foreign_key("artworks").column("artwork_id");
         });
         s.create_table("notes", |t| {
             t.id();

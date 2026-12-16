@@ -25,52 +25,58 @@ impl Change for CreateSocial {
         });
         s.create_table("follows", |t| {
             t.id();
-            t.big_integer("follower_id");
-            t.big_integer("followee_id");
+            t.bigint("follower_id");
+            t.bigint("followee_id");
             t.string("status").limit(16);
             t.timestamp("accepted_at").null();
             t.timestamp("created_at");
             t.unique(&["follower_id", "followee_id"][..]);
             t.index(&["followee_id", "status", "created_at", "id"][..]);
-            t.foreign_key("follower_id", "users", "id")
+            t.foreign_key("users")
+                .column("follower_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("followee_id", "users", "id")
+            t.foreign_key("users")
+                .column("followee_id")
                 .on_delete(OnDelete::Cascade);
-            t.check("status", "status IN ('pending','accepted')");
-            t.check("not_self", "follower_id <> followee_id");
+            t.check_constraint("status", "status IN ('pending','accepted')");
+            t.check_constraint("not_self", "follower_id <> followee_id");
         });
         s.create_table("blocks", |t| {
-            t.big_integer("blocker_id");
-            t.big_integer("blocked_id");
+            t.bigint("blocker_id");
+            t.bigint("blocked_id");
             t.timestamp("created_at");
             t.primary_key(&["blocker_id", "blocked_id"][..]);
             t.index("blocked_id");
-            t.foreign_key("blocker_id", "users", "id")
+            t.foreign_key("users")
+                .column("blocker_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("blocked_id", "users", "id")
+            t.foreign_key("users")
+                .column("blocked_id")
                 .on_delete(OnDelete::Cascade);
-            t.check("not_self", "blocker_id <> blocked_id");
+            t.check_constraint("not_self", "blocker_id <> blocked_id");
         });
         s.create_table("mutes", |t| {
             t.id();
-            t.big_integer("user_id");
-            t.big_integer("muted_user_id");
+            t.bigint("user_id");
+            t.bigint("muted_user_id");
             t.timestamp("expires_at").null();
             t.timestamp("created_at");
             t.unique(&["user_id", "muted_user_id"][..]);
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("muted_user_id", "users", "id")
+            t.foreign_key("users")
+                .column("muted_user_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("body").limit(500).null();
-            t.big_integer("reply_to_id").null();
-            t.big_integer("root_id").null();
-            t.big_integer("repost_of_id").null();
-            t.big_integer("quote_of_id").null();
+            t.bigint("reply_to_id").null();
+            t.bigint("root_id").null();
+            t.bigint("repost_of_id").null();
+            t.bigint("quote_of_id").null();
             t.small_integer("visibility").default(0);
             t.integer("likes_count").default(0);
             t.integer("replies_count").default(0);
@@ -82,28 +88,30 @@ impl Change for CreateSocial {
             t.index("reply_to_id");
             t.index(&["created_at", "id"][..]);
             t.unique(&["author_id", "repost_of_id"][..]);
-            t.foreign_key("author_id", "users", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("reply_to_id", "posts", "id").on_delete(OnDelete::SetNull);
-            t.foreign_key("root_id", "posts", "id").on_delete(OnDelete::SetNull);
-            t.foreign_key("repost_of_id", "posts", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("quote_of_id", "posts", "id").on_delete(OnDelete::SetNull);
-            t.check("visibility", "visibility IN (0,1,2)");
-            t.check("tombstone", "deleted_at IS NULL OR body IS NULL");
-            t.check(
+            t.foreign_key("users").column("author_id").on_delete(OnDelete::Cascade);
+            t.foreign_key("posts").column("reply_to_id").on_delete(OnDelete::SetNull);
+            t.foreign_key("posts").column("root_id").on_delete(OnDelete::SetNull);
+            t.foreign_key("posts").column("repost_of_id").on_delete(OnDelete::Cascade);
+            t.foreign_key("posts").column("quote_of_id").on_delete(OnDelete::SetNull);
+            t.check_constraint("visibility", "visibility IN (0,1,2)");
+            t.check_constraint("tombstone", "deleted_at IS NULL OR body IS NULL");
+            t.check_constraint(
                 "repost_shape",
                 "repost_of_id IS NULL OR (body IS NULL AND reply_to_id IS NULL AND quote_of_id IS NULL)",
             );
         });
         s.create_table("likes", |t| {
             t.id();
-            t.big_integer("user_id");
-            t.big_integer("post_id");
+            t.bigint("user_id");
+            t.bigint("post_id");
             t.timestamp("created_at");
             t.unique(&["user_id", "post_id"][..]);
             t.index(&["post_id", "created_at", "id"][..]);
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("post_id", "posts", "id")
+            t.foreign_key("posts")
+                .column("post_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("hashtags", |t| {
@@ -114,57 +122,66 @@ impl Change for CreateSocial {
             t.unique("name");
         });
         s.create_table("post_hashtags", |t| {
-            t.big_integer("post_id");
-            t.big_integer("hashtag_id");
+            t.bigint("post_id");
+            t.bigint("hashtag_id");
             t.primary_key(&["post_id", "hashtag_id"][..]);
             t.index(&["hashtag_id", "post_id"][..]);
-            t.foreign_key("post_id", "posts", "id")
+            t.foreign_key("posts")
+                .column("post_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("hashtag_id", "hashtags", "id")
+            t.foreign_key("hashtags")
+                .column("hashtag_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("mentions", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("user_id");
+            t.bigint("post_id");
+            t.bigint("user_id");
             t.timestamp("created_at");
             t.unique(&["post_id", "user_id"][..]);
-            t.foreign_key("post_id", "posts", "id")
+            t.foreign_key("posts")
+                .column("post_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("notifications", |t| {
             t.id();
-            t.big_integer("recipient_id");
-            t.big_integer("actor_id");
+            t.bigint("recipient_id");
+            t.bigint("actor_id");
             t.string("kind").limit(16);
-            t.big_integer("post_id").null();
+            t.bigint("post_id").null();
             t.timestamp("read_at").null();
             t.timestamp("created_at");
             t.index(&["recipient_id", "read_at", "created_at", "id"][..]);
-            t.foreign_key("recipient_id", "users", "id")
+            t.foreign_key("users")
+                .column("recipient_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("actor_id", "users", "id")
+            t.foreign_key("users")
+                .column("actor_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("post_id", "posts", "id")
+            t.foreign_key("posts")
+                .column("post_id")
                 .on_delete(OnDelete::Cascade);
-            t.check(
+            t.check_constraint(
                 "kind",
                 "kind IN ('follow','follow_request','like','reply','repost','mention','quote')",
             );
-            t.check("not_self", "actor_id <> recipient_id");
+            t.check_constraint("not_self", "actor_id <> recipient_id");
         });
         s.create_table("timeline_entries", |t| {
-            t.big_integer("user_id");
-            t.big_integer("post_id");
-            t.big_integer("author_id");
+            t.bigint("user_id");
+            t.bigint("post_id");
+            t.bigint("author_id");
             t.timestamp("created_at");
             t.primary_key(&["user_id", "post_id"][..]);
             t.index(&["user_id", "created_at", "post_id"][..]);
-            t.foreign_key("user_id", "users", "id")
+            t.foreign_key("users")
+                .column("user_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("post_id", "posts", "id")
+            t.foreign_key("posts")
+                .column("post_id")
                 .on_delete(OnDelete::Cascade);
         });
     }

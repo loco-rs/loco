@@ -15,7 +15,7 @@ impl Change for CreateAttributes {
             t.id();
             t.string("name").limit(40);
             t.string("sku").limit(20);
-            t.big_integer("price").default(0);
+            t.bigint("price").default(0);
             t.text("tags");
             t.json("settings");
             t.enum_text("status", ["draft", "live", "retired"])

@@ -15,13 +15,13 @@ impl Change for CreateScopes {
         });
         s.create_table("articles", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(30);
             t.string("status").limit(10);
             t.integer("views");
             t.boolean("deleted");
             t.timestamp("created_at");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
     }
 }

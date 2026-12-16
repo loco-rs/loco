@@ -17,10 +17,11 @@ impl Change for Make {
         });
         s.create_table("xc_cn_posts", |t| {
             t.id();
-            t.big_integer("author_id").null();
+            t.bigint("author_id").null();
         });
-        s.add_foreign_key("xc_cn_posts", "author_id", "xc_cn_people", "id");
-        s.add_check("xc_cn_people", "age_nonneg", "age >= 0");
+        s.add_foreign_key("xc_cn_posts", "xc_cn_people")
+            .column("author_id");
+        s.add_check_constraint("xc_cn_people", "age_nonneg", "age >= 0");
     }
 }
 

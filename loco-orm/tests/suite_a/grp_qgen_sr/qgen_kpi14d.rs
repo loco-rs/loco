@@ -165,9 +165,9 @@ fn index(s: &mut Schema, t: &str, ix: &Ix, add: bool) {
 
 fn fk(s: &mut Schema, t: &str, f: &Fk, add: bool) {
     let b = if add {
-        s.add_foreign_key(t, f.col.as_str(), &f.parent, "id")
+        s.add_foreign_key(t, &f.parent).column(f.col.as_str())
     } else {
-        s.remove_foreign_key(t, f.col.as_str(), &f.parent, "id")
+        s.remove_foreign_key(t, &f.parent).column(f.col.as_str())
     };
     if f.cascade {
         b.on_delete(OnDelete::Cascade);
@@ -201,21 +201,21 @@ impl Change for Step {
                     .from(|b| cdef(b, c))
                     .using_back(&format!("\"{}\"::integer", c.name));
             }
-            Self::Default(t, c, to) => s.change_default(
+            Self::Default(t, c, to) => s.change_column_default(
                 t,
                 &c.name,
                 dv(c.int, c.def.as_deref()),
                 dv(c.int, to.as_deref()),
             ),
             Self::Null(t, c, nullable) => {
-                s.change_null(t, c, *nullable);
+                s.change_column_null(t, c, *nullable);
             }
             Self::AddIdx(t, ix) => index(s, t, ix, true),
             Self::RemoveIdx(t, ix) => index(s, t, ix, false),
             Self::AddFk(t, f) => fk(s, t, f, true),
             Self::RemoveFk(t, f) => fk(s, t, f, false),
-            Self::AddCheck(t, n, _, sql) => s.add_check(t, n, sql),
-            Self::RemoveCheck(t, n, sql) => s.remove_check(t, n, sql),
+            Self::AddCheck(t, n, _, sql) => s.add_check_constraint(t, n, sql),
+            Self::RemoveCheck(t, n, sql) => s.remove_check_constraint(t, n, sql),
         }
     }
 }

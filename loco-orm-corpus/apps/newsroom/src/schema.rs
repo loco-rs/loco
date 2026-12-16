@@ -23,8 +23,8 @@ impl Change for CreateNewsroom {
         });
         s.create_table("articles", |t| {
             t.id();
-            t.big_integer("section_id");
-            t.big_integer("author_id");
+            t.bigint("section_id");
+            t.bigint("author_id");
             t.string("slug").limit(64);
             t.string("title").limit(200);
             t.text("body");
@@ -35,21 +35,21 @@ impl Change for CreateNewsroom {
             t.integer("revision_no").default(0);
             t.unique("slug");
             t.index(&["status", "publish_at"][..]);
-            t.foreign_key("section_id", "sections", "id");
-            t.foreign_key("author_id", "authors", "id");
-            t.check(
+            t.foreign_key("sections").column("section_id");
+            t.foreign_key("authors").column("author_id");
+            t.check_constraint(
                 "chk_articles_status",
                 "status IN ('draft','scheduled','published','archived')",
             );
         });
         s.create_table("revisions", |t| {
             t.id();
-            t.big_integer("article_id");
+            t.bigint("article_id");
             t.integer("number");
             t.jsonb("diff");
             t.timestamp("created_at");
             t.unique(&["article_id", "number"][..]).name("ux_revisions");
-            t.foreign_key("article_id", "articles", "id");
+            t.foreign_key("articles").column("article_id");
         });
         s.create_table("tags", |t| {
             t.id();
@@ -57,11 +57,11 @@ impl Change for CreateNewsroom {
             t.unique("name");
         });
         s.create_table("taggings", |t| {
-            t.big_integer("article_id");
-            t.big_integer("tag_id");
+            t.bigint("article_id");
+            t.bigint("tag_id");
             t.primary_key(&["article_id", "tag_id"][..]);
-            t.foreign_key("article_id", "articles", "id");
-            t.foreign_key("tag_id", "tags", "id");
+            t.foreign_key("articles").column("article_id");
+            t.foreign_key("tags").column("tag_id");
         });
         // Full-text search is PostgreSQL's: a tsvector kept by the database from title (weight A)
         // and body (B), with a GIN index. SQLite has no such column; the search steps fall back

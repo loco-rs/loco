@@ -145,7 +145,7 @@ async fn migration__schema_definitions__test_build_change_column_default_definit
     }
     let _cx = Cx::new(&[]).await;
     let mut s = Schema::new();
-    s.change_default("test", "foo", DefaultValue::none(), "new");
+    s.change_column_default("test", "foo", DefaultValue::none(), "new");
     match only(&s) {
         RecordedOp::ChangeDefault { column, to, .. } => {
             let default = if to == DefaultValue::from("new") {

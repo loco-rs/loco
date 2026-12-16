@@ -27,7 +27,7 @@ impl Change for CreateGeodataPg {
         s.create_enum("geo_mood", ["calm", "busy", "closed"]);
         s.create_table("sites", |t| {
             t.id();
-            t.big_integer("region_id");
+            t.bigint("region_id");
             t.string("label").limit(32);
             t.array("tags", |e| {
                 e.text();
@@ -40,7 +40,7 @@ impl Change for CreateGeodataPg {
             t.uuid("token");
             t.json("attrs");
             t.enum_native("mood", "geo_mood");
-            t.foreign_key("region_id", "regions", "id");
+            t.foreign_key("regions").column("region_id");
         });
     }
 }

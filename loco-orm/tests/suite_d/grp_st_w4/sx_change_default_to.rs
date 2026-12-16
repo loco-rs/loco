@@ -1,4 +1,4 @@
-//! `change_default_to` (Rails' one-value `change_column_default(table, column, value)`,
+//! `change_column_default_to` (Rails' one-value `change_column_default(table, column, value)`,
 //! D1126): sets the default without saying what it was, so it is irreversible. SQLite
 //! rebuilds the table, PostgreSQL runs `ALTER COLUMN .. SET/DROP DEFAULT`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -34,10 +34,14 @@ async fn votes_of_new_row(db: &loco_orm::Db) -> i64 {
 #[tokio::test]
 async fn schema_form_sets_and_drops_the_default_on_both_dialects() {
     for db in dbs("sx_cdt_a").await {
-        let migrations = two(F(base), F(|s| s.change_default_to("posts", "votes", 5))).add(
+        let migrations = two(
+            F(base),
+            F(|s| s.change_column_default_to("posts", "votes", 5)),
+        )
+        .add(
             3,
             "drop",
-            F(|s| s.change_default_to("posts", "title", DefaultValue::none())),
+            F(|s| s.change_column_default_to("posts", "title", DefaultValue::none())),
         );
         let m = Migrator::new(&db, migrations);
         m.up_to(1).await.unwrap();
@@ -63,7 +67,7 @@ async fn table_form_and_irreversibility() {
         let Err(Error::Irreversible { operation, .. }) = migrations.check_reversible() else {
             panic!("a one-value change_default must be irreversible");
         };
-        assert_eq!(operation, "change_default posts.votes");
+        assert_eq!(operation, "change_column_default posts.votes");
         let m = Migrator::new(&db, migrations);
         m.up().await.unwrap();
         assert_eq!(votes_of_new_row(&db).await, 9);
@@ -75,7 +79,11 @@ async fn table_form_and_irreversibility() {
 #[test]
 fn recorded_op_has_no_from() {
     let ops = Migrations::new()
-        .add(1, "m", F(|s| s.change_default_to("posts", "votes", 1)))
+        .add(
+            1,
+            "m",
+            F(|s| s.change_column_default_to("posts", "votes", 1)),
+        )
         .recorded(1, Direction::Up)
         .unwrap();
     assert_eq!(

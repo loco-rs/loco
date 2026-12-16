@@ -11,9 +11,9 @@ impl Change for CreateSelfref {
         s.create_table("categories", |t| {
             t.id();
             t.string("name").limit(16);
-            t.big_integer("parent_id").null();
+            t.bigint("parent_id").null();
             t.integer("children_count").default(0);
-            t.foreign_key("parent_id", "categories", "id");
+            t.foreign_key("categories").column("parent_id");
         });
         s.create_table("users", |t| {
             t.id();
@@ -21,10 +21,10 @@ impl Change for CreateSelfref {
         });
         s.create_table("follows", |t| {
             t.id();
-            t.big_integer("follower_id");
-            t.big_integer("followed_id");
-            t.foreign_key("follower_id", "users", "id");
-            t.foreign_key("followed_id", "users", "id");
+            t.bigint("follower_id");
+            t.bigint("followed_id");
+            t.foreign_key("users").column("follower_id");
+            t.foreign_key("users").column("followed_id");
         });
     }
 }

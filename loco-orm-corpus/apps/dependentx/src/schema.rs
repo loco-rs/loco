@@ -24,28 +24,28 @@ impl Change for CreateDependentx {
         ] {
             s.create_table(table, |t| {
                 t.id();
-                t.big_integer(parent_col);
+                t.bigint(parent_col);
                 t.string(extra).limit(16);
-                t.foreign_key(parent_col, "companies", "id");
+                t.foreign_key("companies").column(parent_col);
             });
         }
         s.create_table("memos", |t| {
             t.id();
-            t.big_integer("company_id").null();
+            t.bigint("company_id").null();
             t.string("body").limit(16);
-            t.foreign_key("company_id", "companies", "id");
+            t.foreign_key("companies").column("company_id");
         });
         s.create_table("tasks", |t| {
             t.id();
-            t.big_integer("project_id");
+            t.bigint("project_id");
             t.string("name").limit(16);
-            t.foreign_key("project_id", "projects", "id");
+            t.foreign_key("projects").column("project_id");
         });
         s.create_table("subtasks", |t| {
             t.id();
-            t.big_integer("task_id");
+            t.bigint("task_id");
             t.string("name").limit(16);
-            t.foreign_key("task_id", "tasks", "id");
+            t.foreign_key("tasks").column("task_id");
         });
         s.create_table("skills", |t| {
             t.id();
@@ -53,16 +53,16 @@ impl Change for CreateDependentx {
         });
         s.create_table("assignments", |t| {
             t.id();
-            t.big_integer("employee_id");
-            t.big_integer("skill_id");
-            t.foreign_key("employee_id", "employees", "id");
-            t.foreign_key("skill_id", "skills", "id");
+            t.bigint("employee_id");
+            t.bigint("skill_id");
+            t.foreign_key("employees").column("employee_id");
+            t.foreign_key("skills").column("skill_id");
         });
         s.create_table("badges", |t| {
             t.id();
-            t.big_integer("holder_id");
+            t.bigint("holder_id");
             t.string("label").limit(16);
-            t.foreign_key("holder_id", "companies", "id");
+            t.foreign_key("companies").column("holder_id");
         });
     }
 }

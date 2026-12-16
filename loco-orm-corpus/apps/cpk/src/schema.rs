@@ -10,24 +10,24 @@ pub struct CreateCpk;
 impl Change for CreateCpk {
     fn change(&self, s: &mut Schema) {
         s.create_table("orders", |t| {
-            t.big_integer("shop_id");
-            t.big_integer("id");
+            t.bigint("shop_id");
+            t.bigint("id");
             t.string("status").limit(10);
             t.integer("total");
             t.primary_key(&["shop_id", "id"][..]);
         });
         s.create_table("books", |t| {
-            t.big_integer("author_id");
-            t.big_integer("id");
+            t.bigint("author_id");
+            t.bigint("id");
             t.string("title").limit(20);
-            t.big_integer("shop_id");
-            t.big_integer("order_id");
+            t.bigint("shop_id");
+            t.bigint("order_id");
             t.primary_key(&["author_id", "id"][..]);
             t.index(&["shop_id", "order_id"][..]);
         });
         s.create_table("items", |t| {
             t.id();
-            t.big_integer("shop_id");
+            t.bigint("shop_id");
             t.string("name").limit(20);
         });
     }

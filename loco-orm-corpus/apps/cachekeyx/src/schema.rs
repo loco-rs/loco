@@ -14,7 +14,7 @@ impl Change for CreateCachekeyx {
         });
         s.create_table("notes", |t| {
             t.id();
-            t.big_integer("shop_id");
+            t.bigint("shop_id");
             t.string("title").limit(20);
             t.timestamp("created_at");
             t.timestamp("updated_at").null();

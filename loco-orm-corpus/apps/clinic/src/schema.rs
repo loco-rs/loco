@@ -26,19 +26,19 @@ impl Change for CreateClinic {
         });
         s.create_table("slots", |t| {
             t.id();
-            t.big_integer("provider_id");
+            t.bigint("provider_id");
             t.small_integer("weekday");
             t.small_integer("start_min");
             t.small_integer("end_min");
             t.unique(&["provider_id", "weekday", "start_min"][..]);
-            t.foreign_key("provider_id", "providers", "id");
-            t.check("chk_slots_weekday", "weekday BETWEEN 0 AND 6");
-            t.check("chk_slots_span", "end_min > start_min");
+            t.foreign_key("providers").column("provider_id");
+            t.check_constraint("chk_slots_weekday", "weekday BETWEEN 0 AND 6");
+            t.check_constraint("chk_slots_span", "end_min > start_min");
         });
         s.create_table("appointments", |t| {
             t.id();
-            t.big_integer("provider_id");
-            t.big_integer("patient_id");
+            t.bigint("provider_id");
+            t.bigint("patient_id");
             t.timestamp("starts_at");
             t.timestamp("ends_at");
             t.string("status").limit(10).default("booked");
@@ -46,13 +46,13 @@ impl Change for CreateClinic {
             t.timestamp("cancelled_at").null();
             t.string("cancel_reason").limit(64).null();
             t.timestamp("created_at");
-            t.foreign_key("provider_id", "providers", "id");
-            t.foreign_key("patient_id", "patients", "id");
-            t.check(
+            t.foreign_key("providers").column("provider_id");
+            t.foreign_key("patients").column("patient_id");
+            t.check_constraint(
                 "chk_appt_status",
                 "status IN ('booked','completed','cancelled','no_show')",
             );
-            t.check("chk_appt_span", "ends_at > starts_at");
+            t.check_constraint("chk_appt_span", "ends_at > starts_at");
             t.index(&["provider_id", "starts_at"][..])
                 .unique()
                 .name("ux_appt_live_slot")

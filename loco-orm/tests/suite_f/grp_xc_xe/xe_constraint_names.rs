@@ -17,28 +17,25 @@ impl Change for Create {
         });
         s.create_table("xe_cn_posts", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.integer("views").default(0);
-            t.check("posts_views_nonneg", "views >= 0");
-            t.check("", "views >= 0");
-            t.foreign_key("account_id", "xe_cn_accounts", "id");
+            t.check_constraint("posts_views_nonneg", "views >= 0");
+            t.check_constraint("", "views >= 0");
+            t.foreign_key("xe_cn_accounts").column("account_id");
         });
         s.create_table("xe_cn_pairs", |t| {
-            t.big_integer("a");
-            t.big_integer("b");
+            t.bigint("a");
+            t.bigint("b");
             t.primary_key(["a", "b"]);
         });
         s.create_table("xe_cn_links", |t| {
-            t.big_integer("post_id");
-            t.big_integer("tag_id");
+            t.bigint("post_id");
+            t.bigint("tag_id");
             t.unique(["post_id", "tag_id"]);
         });
-        s.add_foreign_key(
-            "xe_cn_links",
-            ["post_id", "tag_id"],
-            "xe_cn_pairs",
-            ["a", "b"],
-        );
+        s.add_foreign_key("xe_cn_links", "xe_cn_pairs")
+            .column(["post_id", "tag_id"])
+            .primary_key(["a", "b"]);
     }
 }
 

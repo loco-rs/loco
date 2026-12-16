@@ -31,7 +31,7 @@ async fn setup() -> Mig {
 async fn add_other(m: &mut Mig) {
     m.apply(|s| {
         s.add_column("testing_parents", "other_id", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
         s.add_index("testing_parents", "other_id").unique();
     })
@@ -111,8 +111,10 @@ async fn migration__references_foreign_key__test_options_hash_can_be_passed() {
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.big_integer("testing_parent_id").null().index();
-            t.foreign_key("testing_parent_id", "testing_parents", "other_id");
+            t.bigint("testing_parent_id").null().index();
+            t.foreign_key("testing_parents")
+                .column("testing_parent_id")
+                .primary_key("other_id");
         });
     })
     .await
@@ -259,8 +261,10 @@ async fn migration__references_foreign_key__test_foreign_keys_accept_options_whe
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testings", |t| {
-            t.big_integer("testing_parent_id").null().index();
-            t.foreign_key("testing_parent_id", "testing_parents", "other_id");
+            t.bigint("testing_parent_id").null().index();
+            t.foreign_key("testing_parents")
+                .column("testing_parent_id")
+                .primary_key("other_id");
         });
     })
     .await

@@ -17,7 +17,7 @@ impl Change for CreateCountersx2 {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id").null();
+            t.bigint("author_id").null();
             t.string("title").limit(20);
             t.integer("likes_count").null();
             t.integer("comments_count").default(0);
@@ -25,11 +25,11 @@ impl Change for CreateCountersx2 {
             t.timestamp("bumped_at").null();
             t.timestamps();
             t.index("author_id");
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id").null();
+            t.bigint("post_id").null();
             t.string("body").limit(20);
             t.index("post_id");
         });
@@ -39,8 +39,8 @@ impl Change for CreateCountersx2 {
         });
         s.create_table("post_tags", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("tag_id");
+            t.bigint("post_id");
+            t.bigint("tag_id");
         });
     }
 }

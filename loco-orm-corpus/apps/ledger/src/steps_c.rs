@@ -939,7 +939,8 @@ struct DeferHoldFk;
 
 impl Change for DeferHoldFk {
     fn change(&self, s: &mut Schema) {
-        s.add_foreign_key("holds", "journal_id", "journals", "id")
+        s.add_foreign_key("holds", "journals")
+            .column("journal_id")
             .name("fk_holds_journal")
             .deferrable();
     }

@@ -50,7 +50,7 @@ impl Change for CreateTables {
         s.create_table("doc_posts", |t| {
             t.id();
             t.string("title");
-            t.big_integer("views").default(0);
+            t.bigint("views").default(0);
             t.timestamp("published_at").null();
             t.timestamps();
         });

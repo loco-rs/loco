@@ -15,7 +15,7 @@ impl Change for CreateSchool {
             t.string("standing").limit(12).default("good");
             t.timestamps();
             t.unique("email");
-            t.check("chk_students_standing", "standing IN ('good','probation')");
+            t.check_constraint("chk_students_standing", "standing IN ('good','probation')");
         });
         s.create_table("courses", |t| {
             t.id();
@@ -25,39 +25,41 @@ impl Change for CreateSchool {
             t.integer("capacity");
             t.timestamps();
             t.unique("code");
-            t.check("chk_courses_credits", "credits > 0");
-            t.check("chk_courses_capacity", "capacity >= 0");
+            t.check_constraint("chk_courses_credits", "credits > 0");
+            t.check_constraint("chk_courses_capacity", "capacity >= 0");
         });
         s.create_table("prerequisites", |t| {
             t.id();
-            t.big_integer("course_id");
-            t.big_integer("required_id");
+            t.bigint("course_id");
+            t.bigint("required_id");
             t.decimal("min_grade", 3, 2);
             t.unique(&["course_id", "required_id"][..])
                 .name("ux_prerequisites");
-            t.foreign_key("course_id", "courses", "id")
+            t.foreign_key("courses")
+                .column("course_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("required_id", "courses", "id");
-            t.check("chk_prereq_self", "course_id <> required_id");
+            t.foreign_key("courses").column("required_id");
+            t.check_constraint("chk_prereq_self", "course_id <> required_id");
         });
         s.create_table("enrollments", |t| {
             t.id();
-            t.big_integer("student_id");
-            t.big_integer("course_id");
+            t.bigint("student_id");
+            t.bigint("course_id");
             t.string("term").limit(8);
             t.string("status").limit(12);
             t.decimal("grade", 3, 2).null();
             t.timestamps();
             t.unique(&["student_id", "course_id", "term"][..])
                 .name("ux_enrollments");
-            t.foreign_key("student_id", "students", "id")
+            t.foreign_key("students")
+                .column("student_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("course_id", "courses", "id");
-            t.check(
+            t.foreign_key("courses").column("course_id");
+            t.check_constraint(
                 "chk_enroll_status",
                 "status IN ('enrolled','waitlisted','dropped','completed')",
             );
-            t.check(
+            t.check_constraint(
                 "chk_enroll_grade",
                 "grade IS NULL OR (grade >= 0 AND grade <= 4)",
             );

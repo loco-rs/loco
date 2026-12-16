@@ -23,70 +23,71 @@ impl Change for CreateWarehouse {
             t.boolean("active").default(true);
             t.timestamps();
             t.unique("sku");
-            t.check("chk_items_cost", "unit_cost >= 0");
+            t.check_constraint("chk_items_cost", "unit_cost >= 0");
         });
         s.create_table("stock_levels", |t| {
             t.id();
-            t.big_integer("warehouse_id");
-            t.big_integer("item_id");
+            t.bigint("warehouse_id");
+            t.bigint("item_id");
             t.integer("on_hand").default(0);
             t.integer("reserved").default(0);
             t.integer("lock_version").default(0);
             t.timestamps();
             t.unique(&["warehouse_id", "item_id"][..])
                 .name("ux_stock_levels");
-            t.foreign_key("warehouse_id", "warehouses", "id")
+            t.foreign_key("warehouses")
+                .column("warehouse_id")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("item_id", "items", "id");
-            t.check("chk_levels_on_hand", "on_hand >= 0");
-            t.check(
+            t.foreign_key("items").column("item_id");
+            t.check_constraint("chk_levels_on_hand", "on_hand >= 0");
+            t.check_constraint(
                 "chk_levels_reserved",
                 "reserved >= 0 AND reserved <= on_hand",
             );
         });
         s.create_table("stock_moves", |t| {
             t.id();
-            t.big_integer("warehouse_id");
-            t.big_integer("item_id");
+            t.bigint("warehouse_id");
+            t.bigint("item_id");
             t.integer("delta");
             t.string("kind").limit(16);
             t.string("reference").limit(64).null();
             t.timestamp("created_at");
-            t.foreign_key("warehouse_id", "warehouses", "id");
-            t.foreign_key("item_id", "items", "id");
-            t.check(
+            t.foreign_key("warehouses").column("warehouse_id");
+            t.foreign_key("items").column("item_id");
+            t.check_constraint(
                 "chk_moves_kind",
                 "kind IN ('receipt','issue','transfer_in','transfer_out','adjust')",
             );
-            t.check("chk_moves_delta", "delta <> 0");
+            t.check_constraint("chk_moves_delta", "delta <> 0");
         });
         s.create_table("reservations", |t| {
             t.id();
-            t.big_integer("warehouse_id");
-            t.big_integer("item_id");
+            t.bigint("warehouse_id");
+            t.bigint("item_id");
             t.integer("qty");
             t.string("status").limit(12).default("active");
             t.string("order_ref").limit(64).null();
             t.timestamps();
-            t.foreign_key("warehouse_id", "warehouses", "id");
-            t.foreign_key("item_id", "items", "id");
-            t.check("chk_res_qty", "qty > 0");
-            t.check(
+            t.foreign_key("warehouses").column("warehouse_id");
+            t.foreign_key("items").column("item_id");
+            t.check_constraint("chk_res_qty", "qty > 0");
+            t.check_constraint(
                 "chk_res_status",
                 "status IN ('active','released','fulfilled')",
             );
         });
         s.create_table("bom_lines", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.big_integer("component_id");
+            t.bigint("parent_id");
+            t.bigint("component_id");
             t.integer("qty_per");
             t.unique(&["parent_id", "component_id"][..])
                 .name("ux_bom_lines");
-            t.foreign_key("parent_id", "items", "id");
-            t.foreign_key("component_id", "items", "id");
-            t.check("chk_bom_qty", "qty_per > 0");
-            t.check("chk_bom_self", "parent_id <> component_id");
+            t.foreign_key("items").column("parent_id");
+            t.foreign_key("items").column("component_id");
+            t.check_constraint("chk_bom_qty", "qty_per > 0");
+            t.check_constraint("chk_bom_self", "parent_id <> component_id");
         });
     }
 }

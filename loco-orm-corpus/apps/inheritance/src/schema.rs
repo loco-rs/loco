@@ -32,7 +32,7 @@ impl Change for CreateInheritance {
         s.create_table("notes", |t| {
             t.id();
             t.string("subject_type").limit(16);
-            t.big_integer("subject_id");
+            t.bigint("subject_id");
             t.string("body").limit(64);
             t.index(["subject_type", "subject_id"]);
         });
@@ -48,7 +48,7 @@ impl Change for CreateInheritance {
         s.create_table("entries", |t| {
             t.id();
             t.string("entryable_type").limit(16);
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
             t.index(["entryable_type", "entryable_id"]);
         });
     }

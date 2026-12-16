@@ -19,7 +19,7 @@ impl Change for CreateShapes {
             t.string("tag").limit(16);
             t.small_integer("tiny").default(0);
             t.integer("mid").null();
-            t.big_integer("big").null();
+            t.bigint("big").null();
             t.decimal("amt", 18, 6).null();
             t.decimal("wide", 28, 10).null();
             t.double("d").null();

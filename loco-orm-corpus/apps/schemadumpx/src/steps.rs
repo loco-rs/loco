@@ -114,7 +114,7 @@ fn norm_type(m: &str) -> &'static str {
         "string" => "string",
         "text" => "text",
         "integer" => "integer",
-        "big_integer" => "bigint",
+        "bigint" | "big_integer" => "bigint",
         "small_integer" => "smallint",
         "float" | "double" => "float",
         "decimal" => "decimal",
@@ -171,9 +171,11 @@ fn parse(text: &str) -> Map<String, Value> {
             if let Some((_, args, chain)) = call_chain(l) {
                 let mut fk = Map::new();
                 fk.insert("table".into(), json!(unq(&args[0])));
-                fk.insert("column".into(), json!(unq(&args[1])));
-                fk.insert("to".into(), json!(unq(&args[2])));
+                fk.insert("to".into(), json!(unq(&args[1])));
                 for (n, a) in chain {
+                    if n == "column" {
+                        fk.insert("column".into(), json!(unq(&a)));
+                    }
                     if n == "on_delete" {
                         fk.insert(
                             "on_delete".into(),
@@ -223,7 +225,7 @@ fn parse(text: &str) -> Map<String, Value> {
                 }
                 parsed.indexes.push(Value::Object(ix));
             }
-            "check" => {
+            "check_constraint" => {
                 parsed
                     .checks
                     .push(json!({"name": unq(&args[0]), "expr": unq(&args[1]).replace(' ', "")}));

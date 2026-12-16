@@ -56,8 +56,8 @@ async fn test_migrate_revert_add_and_validate_check_constraint() {
         .await
         .unwrap();
     let m = migrate(&db, |s| {
-        s.add_check_not_valid("settings", "positive_value", "value >= 0");
-        s.validate_check("settings", "positive_value");
+        s.add_check_constraint_not_valid("settings", "positive_value", "value >= 0");
+        s.validate_check_constraint("settings", "positive_value");
     })
     .await;
     assert!(db
@@ -87,8 +87,8 @@ async fn test_migrate_revert_add_and_validate_foreign_key() {
         .await
         .unwrap();
     let m = migrate(&db, |s| {
-        s.add_foreign_key_to("bars", "foos").validate(false);
-        s.validate_foreign_key_to("bars", "foos");
+        s.add_foreign_key("bars", "foos").validate(false);
+        s.validate_foreign_key("bars", "foos");
     })
     .await;
     assert!(db

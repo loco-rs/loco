@@ -443,7 +443,7 @@ async fn plan_without_a_database() {
         40,
         "change",
         F(|s| {
-            s.change_null("tags", "label", true);
+            s.change_column_null("tags", "label", true);
             s.add_index("tags", "label").concurrently();
         }),
     );

@@ -67,7 +67,7 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 | Method | PostgreSQL | SQLite |
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
-| `small_integer`, `integer`, `big_integer` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
+| `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
 | `float`, `double` | `real`, `double precision` | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
@@ -116,11 +116,11 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `remove_column(table, name)` | removes a column; irreversible |
 | `rename_column(table, from, to)` | renames a column, keeping its type and data |
 | `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)` |
-| `change_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
-| `change_default(table, name, from, to)` | always reversible; `change_default_to(table, name, v)` is not |
+| `change_column_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
+| `change_column_default(table, name, from, to)` | always reversible; `change_column_default_to(table, name, v)` is not |
 | `add_reference(table, column, ref_table)` / `remove_reference(..)` | a foreign key column on an existing table |
 | `add_index(table, columns)` / `remove_index(..)` | returns an `IndexBuilder` (`.unique()`, `.name(..)`, `.where_(..)`, …) |
-| `add_foreign_key(..)`, `add_foreign_key_to(table, ref_table)` | an explicit constraint |
+| `add_foreign_key(table, ref_table)` (`.column(..)`, `.primary_key(..)`) | an explicit constraint |
 | `add_timestamps(table)` / `remove_timestamps(table)` | `created_at` and `updated_at` |
 | `rename_table(from, to)` | renames, along with conventionally named indexes |
 | `drop_table_with(name, \|t\| ..)` | drops; the definition makes it reversible |

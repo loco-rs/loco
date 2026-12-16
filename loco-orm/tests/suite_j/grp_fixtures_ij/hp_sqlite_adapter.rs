@@ -516,7 +516,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_auto_increment_preserved_on_ta
 // ---- foreign keys survive a rebuild of either table (`foreign_keys` is ON) --------------------
 
 fn cascade(s: &mut loco_orm::migrate::Schema, table: &str, column: &str, ref_table: &str) {
-    s.add_foreign_key(table, column, ref_table, "id")
+    s.add_foreign_key(table, ref_table)
+        .column(column)
         .on_delete(loco_orm::migrate::OnDelete::Cascade);
 }
 
@@ -532,7 +533,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_
             });
             s.create_table("books", |t| {
                 t.id();
-                t.big_integer("author_id");
+                t.bigint("author_id");
                 t.string("title");
             });
             cascade(s, "books", "author_id", "authors");
@@ -571,15 +572,15 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_
             });
             s.create_table("reports", |t| {
                 t.id();
-                t.big_integer("group_id");
+                t.bigint("group_id");
             });
             cascade(s, "reports", "group_id", "groups");
         },
         |s| {
             s.add_column("groups", "owner_id", |c| {
-                c.big_integer().null();
+                c.bigint().null();
             });
-            s.add_foreign_key("groups", "owner_id", "users", "id");
+            s.add_foreign_key("groups", "users").column("owner_id");
         },
     ]);
     steps.up_to(&db, 1).await;
@@ -607,11 +608,11 @@ async fn adapters__sqlite3__sqlite3_adapter__test_alter_table_with_multiple_casc
             });
             s.create_table("books", |t| {
                 t.id();
-                t.big_integer("author_id");
+                t.bigint("author_id");
             });
             s.create_table("articles", |t| {
                 t.id();
-                t.big_integer("author_id");
+                t.bigint("author_id");
             });
             cascade(s, "books", "author_id", "authors");
             cascade(s, "articles", "author_id", "authors");
@@ -651,7 +652,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_p
             });
             s.create_table("books", |t| {
                 t.id();
-                t.big_integer("author_id");
+                t.bigint("author_id");
             });
             cascade(s, "books", "author_id", "authors");
         },

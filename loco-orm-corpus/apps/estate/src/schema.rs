@@ -18,11 +18,11 @@ impl Change for CreateEstate {
         });
         s.create_table("parcels", |t| {
             t.id();
-            t.big_integer("estate_id");
+            t.bigint("estate_id");
             t.string("label").limit(8);
             t.integer("acres");
             t.index(&["estate_id"][..]);
-            t.foreign_key("estate_id", "estates", "id");
+            t.foreign_key("estates").column("estate_id");
         });
         s.create_table("tenants", |t| {
             t.id();
@@ -30,42 +30,42 @@ impl Change for CreateEstate {
         });
         s.create_table("leases", |t| {
             t.id();
-            t.big_integer("parcel_id");
-            t.big_integer("tenant_id");
+            t.bigint("parcel_id");
+            t.bigint("tenant_id");
             t.integer("rent");
             t.boolean("locked").default(false);
             t.index(&["parcel_id"][..]);
             t.index(&["tenant_id"][..]);
-            t.foreign_key("parcel_id", "parcels", "id");
-            t.foreign_key("tenant_id", "tenants", "id");
+            t.foreign_key("parcels").column("parcel_id");
+            t.foreign_key("tenants").column("tenant_id");
         });
         s.create_table("deeds", |t| {
             t.id();
-            t.big_integer("estate_id");
+            t.bigint("estate_id");
             t.string("title").limit(30);
             t.index(&["estate_id"][..]);
-            t.foreign_key("estate_id", "estates", "id");
+            t.foreign_key("estates").column("estate_id");
         });
         s.create_table("notes", |t| {
             t.id();
-            t.big_integer("estate_id").null();
+            t.bigint("estate_id").null();
             t.string("body").limit(30);
             t.index(&["estate_id"][..]);
-            t.foreign_key("estate_id", "estates", "id");
+            t.foreign_key("estates").column("estate_id");
         });
         s.create_table("liens", |t| {
             t.id();
-            t.big_integer("estate_id");
+            t.bigint("estate_id");
             t.integer("amount");
             t.index(&["estate_id"][..]);
-            t.foreign_key("estate_id", "estates", "id");
+            t.foreign_key("estates").column("estate_id");
         });
         s.create_table("heirs", |t| {
             t.id();
-            t.big_integer("estate_id");
+            t.bigint("estate_id");
             t.string("name").limit(20);
             t.index(&["estate_id"][..]);
-            t.foreign_key("estate_id", "estates", "id");
+            t.foreign_key("estates").column("estate_id");
         });
     }
 }

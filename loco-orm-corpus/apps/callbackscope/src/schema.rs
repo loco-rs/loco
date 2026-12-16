@@ -20,10 +20,10 @@ impl Change for CreateCallbackscope {
         });
         s.create_table("parts", |t| {
             t.id();
-            t.big_integer("widget_id");
+            t.bigint("widget_id");
             t.string("label").limit(20);
             t.index(&["widget_id"][..]);
-            t.foreign_key("widget_id", "widgets", "id");
+            t.foreign_key("widgets").column("widget_id");
         });
     }
 }

@@ -19,7 +19,7 @@ impl Change for CreateAll {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30);
-                t.big_integer("person_id").null();
+                t.bigint("person_id").null();
                 t.index("person_id");
             });
         }
@@ -31,7 +31,7 @@ impl Change for CreateAll {
             t.id();
             t.string("name").limit(30);
             t.string("commentable_type").limit(30);
-            t.big_integer("commentable_id");
+            t.bigint("commentable_id");
         });
         s.create_table("groups", |t| {
             t.id();
@@ -39,8 +39,8 @@ impl Change for CreateAll {
         });
         s.create_table("memberships", |t| {
             t.id();
-            t.big_integer("person_id");
-            t.big_integer("group_id");
+            t.bigint("person_id");
+            t.bigint("group_id");
         });
     }
 }

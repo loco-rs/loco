@@ -23,12 +23,12 @@ impl Change for CreateTables {
         s.create_table("receipts", |t| {
             t.id();
             t.string("entryable_type").limit(20);
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
         });
         s.create_table("entries", |t| {
             t.id();
             t.string("entryable_type").limit(20);
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
         });
     }
 }

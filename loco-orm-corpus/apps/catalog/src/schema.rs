@@ -18,7 +18,7 @@ impl Change for CreateCatalog {
         });
         s.create_table("products", |t| {
             t.id();
-            t.big_integer("department_id");
+            t.bigint("department_id");
             t.string("name").limit(30);
             t.string("kind").limit(12).null();
             t.integer("price");
@@ -27,7 +27,7 @@ impl Change for CreateCatalog {
             t.integer("taggings_count").default(0);
             t.timestamps();
             t.index(&["department_id"][..]);
-            t.foreign_key("department_id", "departments", "id");
+            t.foreign_key("departments").column("department_id");
         });
         s.create_table("reviews", |t| {
             t.id();
@@ -42,10 +42,10 @@ impl Change for CreateCatalog {
         });
         s.create_table("taggings", |t| {
             t.id();
-            t.big_integer("tag_id");
+            t.bigint("tag_id");
             t.morph("taggable");
             t.index(&["tag_id"][..]);
-            t.foreign_key("tag_id", "tags", "id");
+            t.foreign_key("tags").column("tag_id");
         });
     }
 }

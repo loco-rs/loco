@@ -140,7 +140,7 @@ async fn migration__references_index__test_creates_polymorphic_index_with_custom
         s.create_table(TABLE, |t| {
             t.id();
             t.string("foo_type");
-            t.big_integer("foo_id");
+            t.bigint("foo_id");
             t.index(["foo_type", "foo_id"]).name("testings_foo_index");
         });
     })
@@ -230,7 +230,7 @@ async fn migration__references_index__test_creates_polymorphic_index_for_existin
     m.apply(|s| {
         s.change_table(TABLE, |t| {
             t.string("foo_type");
-            t.big_integer("foo_id");
+            t.bigint("foo_id");
             t.index(["foo_type", "foo_id"]).name("testings_foo_index");
         });
     })

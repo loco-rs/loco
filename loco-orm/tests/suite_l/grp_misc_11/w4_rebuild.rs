@@ -76,10 +76,10 @@ async fn data_indexes_and_views_survive() {
             3,
             "rebuilds",
             F(|s| {
-                s.change_null("posts", "body", false)
+                s.change_column_null("posts", "body", false)
                     .backfill(String::new());
-                s.change_default("authors", "rank", 1, 5);
-                s.add_check("authors", "rank_positive", "rank > 0");
+                s.change_column_default("authors", "rank", 1, 5);
+                s.add_check_constraint("authors", "rank_positive", "rank > 0");
                 s.remove_column_with("posts", "title_upper", |c| {
                     c.string().null();
                 });
@@ -144,7 +144,7 @@ async fn foreign_keys_are_checked_before_commit() {
         2,
         "rebuild_posts",
         F(|s| {
-            s.change_null("posts", "title", true);
+            s.change_column_null("posts", "title", true);
         }),
     );
     let err = Migrator::new(&db, migrations).up().await.unwrap_err();
@@ -171,7 +171,7 @@ async fn tables_changed_by_execute_are_reflected_live() {
             3,
             "rebuild_posts",
             F(|s| {
-                s.change_null("posts", "title", true);
+                s.change_column_null("posts", "title", true);
             }),
         );
     // D1178: the catalog no longer describes `posts`, so the rebuild reads the live table

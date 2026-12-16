@@ -17,12 +17,12 @@ impl Change for CreateErrors {
             t.string("title").limit(32);
             t.string("code").limit(16);
             t.integer("qty").default(0);
-            t.big_integer("owner_id");
+            t.bigint("owner_id");
             t.string("tag").limit(5);
             t.integer("small").default(0);
             t.unique("code");
-            t.foreign_key("owner_id", "owners", "id");
-            t.check("chk_posts_qty", "qty >= 0");
+            t.foreign_key("owners").column("owner_id");
+            t.check_constraint("chk_posts_qty", "qty >= 0");
         });
     }
 }
