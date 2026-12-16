@@ -75,8 +75,22 @@ serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 
 
-# Dependencies build without debug info. Your own crates keep it, so
-# breakpoints and backtraces in app code work as before; this roughly halves
-# the size of target/.
+# Dev builds keep file and line tables (backtraces, panics, `RUST_BACKTRACE`)
+# but skip full variable debug info. This roughly halves the rebuild time after
+# an edit and the size of `target/`. For a debugger, use the `debugging`
+# profile: `cargo build --profile debugging`.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies build without debug info. Your own crates keep line tables, so
+# backtraces in app code work as before.
 [profile.dev.package."*"]
 debug = false
+# Optimised dependencies make `cargo test` and request handling several times
+# faster in dev, at the cost of a slower first build. Uncomment to opt in:
+# opt-level = 1
+
+# Full debug info for stepping through code in a debugger.
+[profile.debugging]
+inherits = "dev"
+debug = true
