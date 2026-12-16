@@ -1,0 +1,13 @@
+==31286== Callgrind, a call-graph generating cache profiler
+==31286== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==31286== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==31286== Command: ./bench_new
+==31286== 
+==31286== For interactive control, run 'callgrind_control -h'.
+  b1 samples []
+  b2 samples [3431.4]
+==31286== 
+==31286== Events    : Ir
+==31286== Collected : 831209651
+==31286== 
+==31286== I   refs:      831,209,651

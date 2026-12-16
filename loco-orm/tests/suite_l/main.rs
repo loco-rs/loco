@@ -1,0 +1,27 @@
+//! loco-orm integration tests (misc/11, misc/6, misc/7, misc/8, 17 single-file binaries). Each module below was its own test binary; it
+//! keeps its own `scratch`/`common` copies, and `tools/test_units.sh` runs each one as its own
+//! process so they never share a database or process-global state.
+
+#![recursion_limit = "512"]
+
+mod at_features_b;
+mod be_pool_stat;
+mod db_error_classes;
+mod features_pool_config;
+mod grp_misc_11;
+mod grp_misc_6;
+mod grp_misc_7;
+mod grp_misc_8;
+mod kpi12_apps;
+mod kpi15_faults;
+mod p1_direct_reads;
+mod p1_direct_reads_taint;
+mod proof_pg;
+mod qr_pg_unlogged;
+mod qr_pool_runtime;
+mod rr_features;
+mod sr_pool_preconnect;
+mod sr_role_pool_size;
+mod st_db_task_rows;
+mod st_stress_pg;
+mod xd_pool;
