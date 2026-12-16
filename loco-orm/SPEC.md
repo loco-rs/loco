@@ -867,8 +867,15 @@ the same in one line).
 
 A scope is a function. Condition scopes are `fn published() -> Cond<Post>`; query
 scopes are `fn recent(q: Query<Post>) -> Query<Post>` applied with `.scope(recent)`.
-There is no registry and no macro. Rails: `scope :published, -> { … }` adds a class
-method at run time; a Rust associated function already is one.
+Rails `scope :published, -> { … }` is `#[scope]` on such a function inside a
+`#[scopes] impl Post` block: each one becomes a model static (`Post::published()`, from
+`Post::query()`) and a method of one generated `PostScopes` trait on the query type, so
+scopes chain in any order and mix with the builder: `Post::published().recent().limit(5)`,
+`Post::query().min_votes(3)`. The body stays a hidden associated function; there is no
+registry and the expansion is two forwarders and one trait method per scope, with no
+generic impls. All scopes of one block take the same query type; a scope cannot share a
+column's name (both are associated items); callers in another module import `PostScopes`
+to chain. `#[scope]` outside a `#[scopes]` block does not compile.
 
 A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). A model may also name a default load list, `#[model(default_load = [rel, ..])]` (`Model::DefaultLoads`): `query()`, `filter()` and `none()` return `Query<M, M, M::DefaultLoads>`, `unscoped()` and `Query::unscope_loads()` drop it, and a default scope may join: `default_scope = |q| q.join(..).filter(..)` (a closure, or a fn returning `Query<M, impl Sized>`; D1337, guide §355). The join is on every read, `update_all`/`delete_all` rewrite it to a key subselect, `unscoped()` drops it, and a join to a scoped model carries the target's scope join and filter in its ON. Soft delete is built in (§6.7).
 
