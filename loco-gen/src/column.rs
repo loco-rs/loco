@@ -670,7 +670,7 @@ impl Column {
         }
     }
 
-    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `unique`.
+    /// The `#[validate(..)]` the DSL implies: `!` on text is `presence`, `^` is `uniqueness`.
     #[must_use]
     pub fn orm_validate(&self) -> Option<String> {
         let mut rules = Vec::new();
