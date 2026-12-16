@@ -42,7 +42,7 @@ async fn associations__eager__test_eager_with_floating_point_numbers() {
     // table, so the post is preloaded, not joined: two statements.
     let (rows, sql) = capture(
         RComment::filter(condition("123.456 = 123.456"))
-            .with(RComment::post)
+            .includes(RComment::post)
             .all(&tx),
     )
     .await;

@@ -14,8 +14,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let humans = Human::query()
-        .order_by(Human::id.asc())
-        .with(Human::interests)
+        .order(Human::id.asc())
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
@@ -39,8 +39,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let humans = Human::query()
-        .order_by(Human::id.asc())
-        .with(Human::interests)
+        .order(Human::id.asc())
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
@@ -67,7 +67,7 @@ async fn associations__inverse_associations__test_parent_instance_should_find_ch
         .await
         .unwrap();
     let loaded = Human::filter(Human::id.eq(human.id))
-        .with(Human::interests)
+        .includes(Human::interests)
         .all(&tx)
         .await
         .unwrap();
@@ -166,7 +166,7 @@ async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
     let tx = cx.tx().await;
     let _ = take();
     let first = CbHuman::query()
-        .order_by(CbHuman::id.asc())
+        .order(CbHuman::id.asc())
         .limit(1)
         .all(&tx)
         .await
@@ -180,15 +180,15 @@ async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
         saw_owner(rows.len(), take()),
     );
     let humans = CbHuman::query()
-        .order_by(CbHuman::id.asc())
-        .with(CbHuman::interests)
+        .order(CbHuman::id.asc())
+        .includes(CbHuman::interests)
         .all(&tx)
         .await
         .unwrap();
     let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
     check_held(keys[1], &["assert_predicate"], saw_owner(rows, take()));
     let humans = CbHuman::query()
-        .order_by(CbHuman::id.asc())
+        .order(CbHuman::id.asc())
         .eager_load(CbHuman::interests)
         .all(&tx)
         .await
@@ -224,8 +224,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
     let authors = Author::query()
-        .order_by(Author::id.asc())
-        .with(Author::posts)
+        .order(Author::id.asc())
+        .includes(Author::posts)
         .all(&tx)
         .await
         .unwrap();

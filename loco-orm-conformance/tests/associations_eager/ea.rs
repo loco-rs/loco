@@ -1,6 +1,6 @@
 //! Unit EA (D575 re-triage): rows once ruled `na(R04)` for an untyped argument ("`joins([])`,
 //! `includes(nil)`") that now have a typed form: `()` is the empty join / preload list
-//! (`Query::join(())`, `left_join(())`, `with(())`, D61) and joins or loads nothing.
+//! (`Query::joins(())`, `left_joins(())`, `includes(())`, D61) and joins or loads nothing.
 
 use loco_orm_conformance::ar::assoc::ea::{EaShip, EaShipPart};
 use loco_orm_conformance::ar::assoc::{Author as AssocAuthor, Post as AssocPost};
@@ -25,7 +25,7 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
 ) {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Author::query().left_join(()).all(&tx)).await;
+    let (rows, sql) = capture(Author::query().left_joins(()).all(&tx)).await;
     rows.unwrap();
     check_sql("L73", &sql);
     check(
@@ -42,7 +42,7 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
 ) {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Author::query().left_join(()).all(&tx)).await;
+    let (rows, sql) = capture(Author::query().left_joins(()).all(&tx)).await;
     rows.unwrap();
     check_sql("L78", &sql);
     check(
@@ -59,7 +59,7 @@ async fn associations__inner_join_association__test_construct_finder_sql_ignores
 {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let dialect = cx.db().dialect();
-    check_relation_sql("L111", &Sql::of(&Author::query().join(()), dialect));
+    check_relation_sql("L111", &Sql::of(&Author::query().joins(()), dialect));
 }
 
 /// `Author.joins({}).to_sql` has no `JOIN`: an empty hash, like an empty array, is the empty
@@ -69,7 +69,7 @@ async fn associations__inner_join_association__test_construct_finder_sql_ignores
 {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let dialect = cx.db().dialect();
-    check_relation_sql("L106", &Sql::of(&Author::query().join(()), dialect));
+    check_relation_sql("L106", &Sql::of(&Author::query().joins(()), dialect));
 }
 
 /// `Author.includes(nil)`, `includes([:posts, nil])`, `includes(posts: nil)`: `()` loads
@@ -79,17 +79,17 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 ) {
     let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
     let tx = cx.tx().await;
-    let authors = AssocAuthor::query().with(()).all(&tx).await.unwrap();
+    let authors = AssocAuthor::query().includes(()).all(&tx).await.unwrap();
     check("L82", &authors.len());
     let authors = AssocAuthor::query()
-        .with(AssocAuthor::posts)
-        .with(())
+        .includes(AssocAuthor::posts)
+        .includes(())
         .all(&tx)
         .await
         .unwrap();
     check("L85", &authors.len());
     let authors = AssocAuthor::query()
-        .with(AssocAuthor::posts)
+        .includes(AssocAuthor::posts)
         .all(&tx)
         .await
         .unwrap();

@@ -531,7 +531,7 @@ async fn the_remember_cookie_does_not_slide_when_it_rotates() {
 
 // ---- the redis store through a router --------------------------------------
 
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 mod on_redis {
     use bb8_redis::redis;
     use testcontainers::{

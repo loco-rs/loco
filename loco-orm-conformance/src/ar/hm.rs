@@ -79,7 +79,7 @@ pub static RAISING_CLIENT: AtomicI64 = AtomicI64::new(0);
 
 /// `Firm`: `has_many :clients, -> { order "id" }, dependent: :destroy`.
 #[model(table = "companies")]
-#[has_many(clients: HmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HmClient::type_.eq("Client")).order_by(HmClient::id.asc()))]
+#[has_many(clients: HmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HmClient::type_.eq("Client")).order(HmClient::id.asc()))]
 pub struct HmFirm {
     pub id: Id<HmFirm>,
     #[column(name = "type")]

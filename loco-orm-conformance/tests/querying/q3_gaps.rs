@@ -28,7 +28,7 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
 
     // `PostWithPreloadDefaultScope.all.merge(preload(:readers).joins(:readers).where(title: "Uhuu"))`.
     let rel = PostWithPreloadDefaultScope::query()
-        .join(PostWithPreloadDefaultScope::readers)
+        .joins(PostWithPreloadDefaultScope::readers)
         .filter(PostWithPreloadDefaultScope::title.eq("Uhuu"))
         // Rails' `preload_values` is a set: `preload(:readers)` over the default `preload(:readers)`
         // is one load. A typed list names each relation once, so the receiver's list is the one.

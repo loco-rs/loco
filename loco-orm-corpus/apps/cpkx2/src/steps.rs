@@ -33,7 +33,7 @@ fn tkey(t: &Ticket) -> Value {
 async fn d01(db: &Db) -> Value {
     let q = || Order::query().filter_keys([(1, 2), (2, 1), (3, 1), (9, 9)]);
     let hit = q()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap();
@@ -84,7 +84,7 @@ async fn d04(db: &Db) -> Value {
     t.change().status("done").qty(9).update(db).await.unwrap();
     let after = Ticket::find((1, 1, 2), db).await.unwrap();
     let ids = Ticket::query()
-        .order_by((Ticket::region_id, Ticket::shop_id, Ticket::id))
+        .order((Ticket::region_id, Ticket::shop_id, Ticket::id))
         .ids(db)
         .await
         .unwrap();
@@ -95,7 +95,7 @@ async fn d04(db: &Db) -> Value {
         .await
         .unwrap();
     let left = Ticket::query()
-        .order_by((Ticket::region_id, Ticket::shop_id, Ticket::id))
+        .order((Ticket::region_id, Ticket::shop_id, Ticket::id))
         .all(db)
         .await
         .unwrap();
@@ -107,15 +107,15 @@ async fn d05(db: &Db) -> Value {
     let o = Order::find((1, 1), db).await.unwrap();
     let stars: Vec<i32> = o
         .related(Order::reviews)
-        .order_by(Review::id)
+        .order(Review::id)
         .select(Review::stars)
         .all(db)
         .await
         .unwrap();
     let count = o.related(Order::reviews).count(db).await.unwrap();
     let loaded = Order::query()
-        .with(Order::books)
-        .order_by((Order::shop_id, Order::id))
+        .includes(Order::books)
+        .order((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap();
@@ -132,7 +132,7 @@ async fn d06(db: &Db) -> Value {
         .await
         .unwrap();
     let left: Vec<Value> = Order::query()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap()
@@ -181,22 +181,22 @@ async fn d08(db: &Db) -> Value {
 /// D09 pluck, maximum, ordering and grouping over a composite key.
 async fn d09(db: &Db) -> Value {
     let rows: Vec<(i64, i64)> = Order::query()
-        .order_by((Order::shop_id.desc(), Order::id.desc()))
+        .order((Order::shop_id.desc(), Order::id.desc()))
         .select((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap();
     let max = Order::query().maximum(Order::id, db).await.unwrap();
     let by_shop: Vec<(i64, i64)> = Order::query()
-        .group_by(Order::shop_id)
-        .order_by(Order::shop_id)
+        .group(Order::shop_id)
+        .order(Order::shop_id)
         .select((Order::shop_id, count()))
         .all(db)
         .await
         .unwrap();
     let tickets: Vec<(i64, i64)> = Ticket::query()
-        .group_by(Ticket::region_id)
-        .order_by(Ticket::region_id)
+        .group(Ticket::region_id)
+        .order(Ticket::region_id)
         .select((Ticket::region_id, count()))
         .all(db)
         .await

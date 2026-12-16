@@ -47,7 +47,7 @@ async fn record<E: Primary>(label: &str, db: &E) -> Result<Entry> {
 /// A read-only path asks for less: any executor, the replica included.
 async fn labels<E: Executor>(db: &E) -> Result<Vec<String>> {
     Entry::query()
-        .order_by(Entry::id)
+        .order(Entry::id)
         .select(Entry::label)
         .all(db)
         .await

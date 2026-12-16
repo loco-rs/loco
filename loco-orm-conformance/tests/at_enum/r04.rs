@@ -178,7 +178,7 @@ async fn enum__test_find_via_where_should_be_type_casted() {
     check(
         "L151",
         &EBook::filter(EBook::boolean_status.eq(enabled))
-            .order_by(EBook::id.desc())
+            .order(EBook::id.desc())
             .first(&tx)
             .await
             .unwrap(),

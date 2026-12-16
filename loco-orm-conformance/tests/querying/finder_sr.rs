@@ -74,7 +74,7 @@ async fn interpolation(lines: [&str; 4]) {
     let tx = cx.tx().await;
     let by_name = |name: &str| {
         Company::filter(Company::name.eq(name.to_owned()))
-            .order_by(Company::id)
+            .order(Company::id)
             .first(&tx)
     };
     let signals = by_name("37signals").await.unwrap();
@@ -89,7 +89,7 @@ async fn interpolation(lines: [&str; 4]) {
     let injected = by_name("37signals!' OR 1=1").await.unwrap();
     check(lines[2], &injected.as_ref().map(AsClass));
     let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
-        .order_by(Topic::id)
+        .order(Topic::id)
         .first(&tx)
         .await
         .unwrap()
@@ -127,7 +127,7 @@ async fn finder__test_find_by_records() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     let two = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(2)
         .all(&tx)
         .await
@@ -135,7 +135,7 @@ async fn finder__test_find_by_records() {
     let ids: Vec<Id<Post>> = two.iter().map(|p| p.id).collect();
     let rows = || {
         Post::filter(Post::id.in_list(ids.clone()))
-            .order_by(Post::id)
+            .order(Post::id)
             .all(&tx)
     };
     check("L1815", &relation(rows().await));

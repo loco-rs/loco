@@ -34,7 +34,7 @@ async fn fixtures__test_attributes() {
 async fn fixtures__test_no_args_returns_all() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let all = Topic::query().order_by(Topic::id).all(&tx).await.unwrap();
+    let all = Topic::query().order(Topic::id).all(&tx).await.unwrap();
     check("L391", &(all.len() as i64));
     check("L392", &all.first().map(|t| t.title.clone()));
     check("L393", &all.last().map(|t| t.id));

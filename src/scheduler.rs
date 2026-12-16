@@ -450,18 +450,18 @@ fn execute_job(
 mod tests {
     use insta::assert_debug_snapshot;
     use rstest::rstest;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     use tests_cfg::db::AppHook;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     use tokio::time::{self, Duration};
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     use tree_fs::TreeBuilder;
 
     use super::*;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     use crate::tests_cfg;
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     fn setup_scheduler_config() -> (Scheduler, tree_fs::Tree) {
         let tree = TreeBuilder::default()
             .add_file(
@@ -504,21 +504,21 @@ jobs:
         (scheduler, tree)
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     pub fn can_display_scheduler() {
         let (scheduler, _tree) = setup_scheduler_config();
         assert_debug_snapshot!(format!("{scheduler}"));
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     pub fn can_load_from_config_local_config() {
         // Succeeds as long as loading the config doesn't panic or error.
         let (_, _tree) = setup_scheduler_config();
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     pub async fn can_load_from_env_config() {
         let app_context = tests_cfg::app::get_app_context().await;
@@ -530,7 +530,7 @@ jobs:
         assert!(scheduler.is_ok());
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     pub fn can_load_jobs_by_spec_tag_multiple_jobs() {
         let (scheduler, _tree) = setup_scheduler_config();
@@ -542,7 +542,7 @@ jobs:
         assert_eq!(scheduler.jobs.len(), 2);
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     pub fn can_load_jobs_by_spec_tag_single_jobs() {
         let (scheduler, _tree) = setup_scheduler_config();
@@ -555,7 +555,7 @@ jobs:
         assert!(scheduler.jobs.contains_key("print_task"));
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     pub fn can_load_jobs_by_spec_with_job_name() {
         let (scheduler, _tree) = setup_scheduler_config();
@@ -592,7 +592,7 @@ jobs:
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[cfg(unix)]
     #[tokio::test]
     async fn native_task_preserves_arguments_on_start_and_later_ticks() {
@@ -668,7 +668,7 @@ jobs:
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn native_job_validation_uses_quoted_arguments() {
         let (scheduler, _tree) = setup_scheduler_config();
@@ -720,7 +720,7 @@ jobs:
         }
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     pub async fn can_run() {
         let (mut scheduler, _config_tree) = setup_scheduler_config();

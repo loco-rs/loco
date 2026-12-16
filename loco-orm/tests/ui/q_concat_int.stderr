@@ -1,7 +1,7 @@
-error[E0271]: type mismatch resolving `<votes as IntoExpr>::Type == String`
+error[E0271]: type mismatch resolving `<Col<Post, votes, 0, 4> as IntoExpr>::Type == String`
  --> tests/ui/q_concat_int.rs:6:13
   |
 6 |     let _ = concat((Post::title, Post::votes));
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `String`, found `i32`
   |
-  = note: required for `post::votes` to implement `loco_orm::expr::ConcatPart`
+  = note: required for `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` to implement `loco_orm::expr::ConcatPart`

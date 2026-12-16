@@ -71,7 +71,10 @@ fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
 }
 
 async fn by_title(db: &Db, title: &str) -> Entry {
-    Entry::filter(Entry::title.eq(title)).one(db).await.unwrap()
+    Entry::filter(Entry::title.eq(title))
+        .sole(db)
+        .await
+        .unwrap()
 }
 
 /// S01 create stamps the four managed columns.
@@ -117,14 +120,14 @@ async fn s04(_: &Db) -> Value {
 /// S05 `insert_all`: stamped by default, `record_timestamps: false` leaves NULL.
 async fn s05(_: &Db) -> Value {
     let later = at(6000).await;
-    Entry::insert_many([
+    Entry::insert_all([
         Entry::new().title("a").hits(1),
         Entry::new().title("b").hits(2),
     ])
     .run(&later)
     .await
     .unwrap();
-    Entry::insert_many([
+    Entry::insert_all([
         Entry::new().title("c").hits(3),
         Entry::new().title("d").hits(4),
     ])
@@ -142,7 +145,7 @@ async fn s05(_: &Db) -> Value {
 /// S06 `upsert_all`: a changed row moves `updated_*`, an unchanged one keeps them, a new row is stamped whole.
 async fn s06(_: &Db) -> Value {
     let later = at(7500).await;
-    Entry::upsert_many([
+    Entry::upsert_all([
         Entry::new().title("first").hits(9),
         Entry::new().title("second").hits(0),
         Entry::new().title("fifth").hits(1),
@@ -165,11 +168,7 @@ async fn s06(_: &Db) -> Value {
 
 /// S07 every row, in id order.
 async fn s07(db: &Db) -> Value {
-    let rows = Entry::query()
-        .order_by(Entry::id.asc())
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Entry::query().order(Entry::id.asc()).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|e| match e.title.as_str() {

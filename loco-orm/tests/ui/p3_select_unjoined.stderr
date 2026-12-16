@@ -19,7 +19,7 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
             `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
             `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
           and $N others
-  = note: required for `user::email` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+  = note: required for `loco_orm::col::Col<User, user::__names::email, 0, 1>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
 
 error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
  --> tests/ui/p3_select_unjoined.rs:5:34
@@ -44,7 +44,7 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
             `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
             `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
           and $N others
-  = note: required for `user::email` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+  = note: required for `loco_orm::col::Col<User, user::__names::email, 0, 1>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
 note: required by a bound in `Query::<M, S, L>::select`
  --> src/query.rs
   |

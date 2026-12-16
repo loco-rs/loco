@@ -28,9 +28,9 @@ pub const ALL: &[(&str, Step)] = &[
 /// W01 two grouping columns.
 async fn w01(db: &Db) -> Value {
     let rows: Vec<(String, String, i64)> = Order::query()
-        .group_by((Order::status, Order::channel))
+        .group((Order::status, Order::channel))
         .select((Order::status, Order::channel, count()))
-        .order_by((Order::status.asc(), Order::channel.asc()))
+        .order((Order::status.asc(), Order::channel.asc()))
         .all(db)
         .await
         .unwrap();
@@ -40,11 +40,11 @@ async fn w01(db: &Db) -> Value {
 /// W02 having with aggregates: customers with more than one order and over 20000 cents.
 async fn w02(db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, i64, Option<i64>)> = Order::query()
-        .group_by(Order::customer_id)
+        .group(Order::customer_id)
         .having(sum(Order::amount_cents).gt(20000))
         .having(count().gt(1))
         .select((Order::customer_id, count(), sum(Order::amount_cents)))
-        .order_by(Order::customer_id.asc())
+        .order(Order::customer_id.asc())
         .all(db)
         .await
         .unwrap();
@@ -79,13 +79,13 @@ async fn w03(db: &Db) -> Value {
 async fn w04(db: &Db) -> Value {
     let plain = Order::query().sum(Order::amount_cents, db).await.unwrap();
     let joined = Order::query()
-        .join(Order::items)
+        .joins(Order::items)
         .sum(Order::amount_cents, db)
         .await
         .unwrap();
-    let rows = Order::query().join(Order::items).count(db).await.unwrap();
+    let rows = Order::query().joins(Order::items).count(db).await.unwrap();
     let distinct_rows = Order::query()
-        .join(Order::items)
+        .joins(Order::items)
         .distinct()
         .count(db)
         .await
@@ -96,9 +96,9 @@ async fn w04(db: &Db) -> Value {
 /// W05 group, then order by an aggregate.
 async fn w05(db: &Db) -> Value {
     let rows: Vec<(Id<Customer>, Option<i64>)> = Order::query()
-        .group_by(Order::customer_id)
+        .group(Order::customer_id)
         .select((Order::customer_id, sum(Order::amount_cents)))
-        .order_by((sum(Order::amount_cents).desc(), Order::customer_id.asc()))
+        .order((sum(Order::amount_cents).desc(), Order::customer_id.asc()))
         .limit(4)
         .all(db)
         .await
@@ -125,10 +125,10 @@ async fn w06(db: &Db) -> Value {
         .await
         .unwrap();
     let per_rep: Vec<(String, i64, Option<i64>)> = Rep::query()
-        .join(Rep::orders)
-        .group_by(Rep::name)
+        .joins(Rep::orders)
+        .group(Rep::name)
         .select((Rep::name, count(), sum(Order::amount_cents)))
-        .order_by(Rep::name.asc())
+        .order(Rep::name.asc())
         .all(db)
         .await
         .unwrap();
@@ -138,14 +138,14 @@ async fn w06(db: &Db) -> Value {
 /// W07 plucking grouped aggregates.
 async fn w07(db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<i32>, Option<i32>)> = Order::query()
-        .group_by(Order::status)
+        .group(Order::status)
         .select((
             Order::status,
             count(),
             max(Order::amount_cents),
             min(Order::amount_cents),
         ))
-        .order_by(Order::status.asc())
+        .order(Order::status.asc())
         .all(db)
         .await
         .unwrap();
@@ -155,11 +155,11 @@ async fn w07(db: &Db) -> Value {
 /// W08 grouped aggregates over a join with a filter.
 async fn w08(db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<i32>)> = Order::query()
-        .join(Order::customer)
+        .joins(Order::customer)
         .filter(Customer::tier.eq("gold"))
-        .group_by(Order::channel)
+        .group(Order::channel)
         .select((Order::channel, count(), max(Order::qty)))
-        .order_by(Order::channel.asc())
+        .order(Order::channel.asc())
         .all(db)
         .await
         .unwrap();

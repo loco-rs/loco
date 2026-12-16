@@ -205,7 +205,7 @@ crate::ser_model!(AgNestedAuthor);
 
 /// `Post` with `has_one :first_comment, -> { order(:id) }`.
 #[model(table = "posts")]
-#[has_one(first_comment: AgNestedComment, foreign_key = post_id, scope = |q| q.order_by(AgNestedComment::id.asc()))]
+#[has_one(first_comment: AgNestedComment, foreign_key = post_id, scope = |q| q.order(AgNestedComment::id.asc()))]
 pub struct AgNestedPost {
     pub id: Id<AgNestedPost>,
     pub author_id: Option<Id<AgNestedAuthor>>,

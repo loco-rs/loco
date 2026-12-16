@@ -73,7 +73,7 @@ fn join_on_is_target_first() {
     // `Shop.left_joins(:items)` is `ON "items"."shop_id" = "shops"."id"`.
     snap(
         "belongs_to join",
-        |d| Item::query().join(Item::shop).select(Item::id).to_sql(d),
+        |d| Item::query().joins(Item::shop).select(Item::id).to_sql(d),
         r#"SELECT "q5_items"."id" FROM "q5_items" INNER JOIN "q5_shops" ON "q5_shops"."id" = "q5_items"."shop_id""#,
         r#"SELECT "q5_items"."id" FROM "q5_items" INNER JOIN "q5_shops" ON "q5_shops"."id" = "q5_items"."shop_id""#,
     );
@@ -81,7 +81,7 @@ fn join_on_is_target_first() {
         "has_many left join",
         |d| {
             Shop::query()
-                .left_join(Shop::items)
+                .left_joins(Shop::items)
                 .select(Shop::id)
                 .to_sql(d)
         },
@@ -105,7 +105,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `Shop.left_joins(:items).distinct`: three joined rows, two distinct shops.
 async fn guide_exists_page(db: &Db) -> Result<()> {
-    let shops = || Shop::query().left_join(Shop::items).distinct();
+    let shops = || Shop::query().left_joins(Shop::items).distinct();
     assert!(shops().offset(1).exists(db).await?);
     assert!(!shops().offset(2).exists(db).await?);
     Ok(())
@@ -115,12 +115,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_exists_page(db).await?;
     // Without `distinct` the joined rows are counted: three, so the third is there.
-    let joined = || Shop::query().left_join(Shop::items);
+    let joined = || Shop::query().left_joins(Shop::items);
     assert!(joined().offset(2).exists(db).await?);
     assert!(!joined().offset(3).exists(db).await?);
     // The join reads the same rows whichever side it starts from.
     let tea = Item::query()
-        .join(Item::shop)
+        .joins(Item::shop)
         .filter(Shop::name.eq("North"))
         .count(db)
         .await?;

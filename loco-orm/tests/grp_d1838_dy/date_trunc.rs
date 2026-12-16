@@ -25,9 +25,9 @@ const POSTGRES_DDL: [&str; 2] = [
 /// `Hit.group("date_trunc('hour', at)").count`, typed.
 async fn guide_date_trunc(db: &Db) -> Result<Vec<(String, i64)>> {
     let rows: Vec<(Timestamp, i64)> = Hit::query()
-        .group_by(date_trunc(TruncUnit::Hour, Hit::at))
+        .group(date_trunc(TruncUnit::Hour, Hit::at))
         .select((date_trunc(TruncUnit::Hour, Hit::at), count()))
-        .order_by(date_trunc(TruncUnit::Hour, Hit::at))
+        .order(date_trunc(TruncUnit::Hour, Hit::at))
         .all(db)
         .await?;
     Ok(rows
@@ -84,7 +84,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         let got: Vec<Timestamp> = Hit::query()
             .select(date_trunc(unit, Hit::at))
             .distinct()
-            .order_by(date_trunc(unit, Hit::at))
+            .order(date_trunc(unit, Hit::at))
             .all(db)
             .await?;
         let got: Vec<String> = got

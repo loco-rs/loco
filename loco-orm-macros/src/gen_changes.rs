@@ -26,10 +26,10 @@ impl<'a> Generator<'a> {
                         #[doc = #doc]
                         pub fn #ident<V, W, I>(self, value: V) -> Self
                         where
-                            V: #p::AssignExpr<#module::#ident, W>,
-                            <V as #p::AssignExpr<#module::#ident, W>>::Out: #p::Within<#model, I>,
+                            V: #p::AssignExpr<#module::__col::#ident, W>,
+                            <V as #p::AssignExpr<#module::__col::#ident, W>>::Out: #p::Within<#model, I>,
                         {
-                            Self(self.0.__assign::<#module::#ident, V, W, I>(value))
+                            Self(self.0.__assign::<#module::__col::#ident, V, W, I>(value))
                         }
                     });
                 }
@@ -38,11 +38,11 @@ impl<'a> Generator<'a> {
                         #[doc = #doc]
                         pub fn #ident<V, I>(self, value: V) -> Self
                         where
-                            V: #p::Present<#module::#ident, #ty>
-                                + #p::Operand<#module::#ident, #ty, Null = #p::NotNull>,
-                            <V as #p::Operand<#module::#ident, #ty>>::Out: #p::Within<#model, I>,
+                            V: #p::Present<#module::__col::#ident, #ty>
+                                + #p::Operand<#module::__col::#ident, #ty, Null = #p::NotNull>,
+                            <V as #p::Operand<#module::__col::#ident, #ty>>::Out: #p::Within<#model, I>,
                         {
-                            Self(self.0.__put::<#module::#ident, V, I>(value))
+                            Self(self.0.__put::<#module::__col::#ident, V, I>(value))
                         }
                     });
                 }
@@ -65,10 +65,10 @@ impl<'a> Generator<'a> {
                                         let (stored, id) = match key {
                                             #(#arms,)*
                                         };
-                                        Self(self.0.__morph::<#module::#ident>(stored, id))
+                                        Self(self.0.__morph::<#module::__col::#ident>(stored, id))
                                     }
                                     ::core::option::Option::None => Self(
-                                        self.0.__morph_none::<#module::#ident>(#null_logical),
+                                        self.0.__morph_none::<#module::__col::#ident>(#null_logical),
                                     ),
                                 }
                             }
@@ -80,7 +80,7 @@ impl<'a> Generator<'a> {
                                 let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
                                     #(#arms,)*
                                 };
-                                Self(self.0.__morph::<#module::#ident>(stored, id))
+                                Self(self.0.__morph::<#module::__col::#ident>(stored, id))
                             }
                         });
                     }
@@ -108,10 +108,10 @@ impl<'a> Generator<'a> {
                     #[doc = #doc]
                     pub fn #name<V, W, I>(self, value: V) -> Self
                     where
-                        V: #p::AssignExpr<#module::#ident, W>,
-                        <V as #p::AssignExpr<#module::#ident, W>>::Out: #p::Within<#model, I>,
+                        V: #p::AssignExpr<#module::__col::#ident, W>,
+                        <V as #p::AssignExpr<#module::__col::#ident, W>>::Out: #p::Within<#model, I>,
                     {
-                        Self(self.0.__assign::<#module::#ident, V, W, I>(value))
+                        Self(self.0.__assign::<#module::__col::#ident, V, W, I>(value))
                     }
                 });
             } else {
@@ -119,11 +119,11 @@ impl<'a> Generator<'a> {
                     #[doc = #doc]
                     pub fn #name<V, I>(self, value: V) -> Self
                     where
-                        V: #p::Present<#module::#ident, #ty>
-                            + #p::Operand<#module::#ident, #ty, Null = #p::NotNull>,
-                        <V as #p::Operand<#module::#ident, #ty>>::Out: #p::Within<#model, I>,
+                        V: #p::Present<#module::__col::#ident, #ty>
+                            + #p::Operand<#module::__col::#ident, #ty, Null = #p::NotNull>,
+                        <V as #p::Operand<#module::__col::#ident, #ty>>::Out: #p::Within<#model, I>,
                     {
-                        Self(self.0.__put::<#module::#ident, V, I>(value))
+                        Self(self.0.__put::<#module::__col::#ident, V, I>(value))
                     }
                 });
             }
@@ -141,7 +141,7 @@ impl<'a> Generator<'a> {
                                 ::core::option::Option::Some(cast) => #p::SqlType::to_bind(&cast),
                                 ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
                             };
-                            Self(self.0.__set_bind::<#module::#ident>(bind))
+                            Self(self.0.__set_bind::<#module::__col::#ident>(bind))
                         }
                     });
                     continue;
@@ -149,7 +149,7 @@ impl<'a> Generator<'a> {
                 setters.push(quote! {
                     /// `#[transient]`: read by the validations, never stored.
                     pub fn #ident(self, value: impl ::core::convert::Into<#ty>) -> Self {
-                        Self(self.0.__set_bind::<#module::#ident>(
+                        Self(self.0.__set_bind::<#module::__col::#ident>(
                             #p::SqlType::to_bind(&::core::convert::Into::<#ty>::into(value)),
                         ))
                     }
@@ -197,7 +197,7 @@ impl<'a> Generator<'a> {
                 #[must_use]
                 pub fn set_some<C, V>(self, _column: C, value: ::core::option::Option<V>) -> Self
                 where
-                    C: #p::Column<Model = #model> + #module::__settable,
+                    C: #p::Column<Model = #model> + #p::Settable,
                     V: ::core::convert::Into<<C as #p::Column>::Type>,
                 {
                     match value {
@@ -221,18 +221,20 @@ impl<'a> Generator<'a> {
             })
             .map(|f| {
                 let ident = &f.ident;
+                if f.spike_plain() {
+                    return quote! {};
+                }
                 quote! {
-                    impl #module::__settable for #module::#ident {}
-                    impl #module::__willable for #module::#ident {}
-                    impl #p::Assignable for #module::#ident {}
+                    impl #p::Settable for #module::__col::#ident {}
+                    impl #p::Assignable for #module::__col::#ident {}
                 }
             })
             .chain(self.transients.iter().map(|f| {
                 let ident = &f.ident;
                 let forced = format!("~~{}", f.ident.unraw());
                 quote! {
-                    impl #module::__willable for #module::#ident {}
-                    impl #module::__virtual for #module::#ident {
+                    impl #p::Willable for #module::__col::#ident {}
+                    impl #module::__virtual for #module::__col::#ident {
                         const FORCED: &'static str = #forced;
                     }
                 }
@@ -507,7 +509,7 @@ impl<'a> Generator<'a> {
 
                     /// Mark the column changed whatever its value (`attribute_will_change!`).
                     #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model> + #module::__willable>(self, column: C) -> Self {
+                    pub fn will_change<C: #p::Column<Model = #model> + #p::Willable>(self, column: C) -> Self {
                         Self(self.0.will_change(column))
                     }
 
@@ -848,7 +850,7 @@ impl<'a> Generator<'a> {
                     self.model
                 }
 
-                /// The record and what was loaded with it: one value per `with(..)`, nested as
+                /// The record and what was loaded with it: one value per `includes(..)`, nested as
                 /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
                 /// the accessor returns it).
                 pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {

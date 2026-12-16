@@ -143,7 +143,7 @@ async fn sc03(db: &Db) -> Value {
 /// SC04: group by a deterministic encrypted column.
 async fn sc04(db: &Db) -> Value {
     let rows: Vec<(Encrypted<Tier>, i64)> = Account::query()
-        .group_by(Account::tier)
+        .group(Account::tier)
         .select((Account::tier, count()))
         .all(db)
         .await
@@ -156,7 +156,7 @@ async fn sc04(db: &Db) -> Value {
 /// SC05: pluck, distinct, count distinct.
 async fn sc05(db: &Db) -> Value {
     let tokens: Vec<(Id<Account>, Encrypted<Token>, Encrypted<Tier>)> = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .select((Account::id, Account::token, Account::tier))
         .all(db)
         .await
@@ -332,7 +332,7 @@ async fn sc12(db: &Db) -> Value {
 async fn sc13(db: &Db) -> Value {
     let pins = Account::filter(Account::pin.is_not_null()).all(db).await;
     let _ = pins;
-    let rows: Vec<Stored> = Stored::query().order_by(Stored::id).all(db).await.unwrap();
+    let rows: Vec<Stored> = Stored::query().order(Stored::id).all(db).await.unwrap();
     let a = by_name(db, "alice").await;
     let b = by_name(db, "bob").await;
     let (sa, sb) = (stored(db, "alice").await.pin, stored(db, "bob").await.pin);
@@ -342,11 +342,7 @@ async fn sc13(db: &Db) -> Value {
 
 /// SC14: final view.
 async fn sc14(db: &Db) -> Value {
-    let rows = Account::query()
-        .order_by(Account::id)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Account::query().order(Account::id).all(db).await.unwrap();
     json!(rows.iter().map(view).collect::<Vec<_>>())
 }
 

@@ -64,7 +64,7 @@ fn n_a() -> Value {
 async fn r01(db: &Db) -> Value {
     type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
     let rows: Vec<Row> = Listing::filter(Listing::status.eq("active"))
-        .group_by(Listing::city)
+        .group(Listing::city)
         .select((
             Listing::city,
             count(),
@@ -72,7 +72,7 @@ async fn r01(db: &Db) -> Value {
             min(Listing::price_cents),
             max(Listing::price_cents),
         ))
-        .order_by(Listing::city)
+        .order(Listing::city)
         .all(db)
         .await
         .unwrap();
@@ -92,7 +92,7 @@ async fn r02(db: &Db) -> Value {
     };
     let total = Listing::filter(cond()).count(db).await.unwrap();
     let page: Vec<(Id<Listing>, String, i64)> = Listing::filter(cond())
-        .order_by((Listing::price_cents, Listing::id))
+        .order((Listing::price_cents, Listing::id))
         .limit(2)
         .offset(1)
         .select((Listing::id, Listing::title, Listing::price_cents))
@@ -112,7 +112,7 @@ async fn r03(db: &Db) -> Value {
             & Listing::lon.between(-9.21, -9.12)
             & Listing::status.eq("active"),
     )
-    .order_by(Listing::id)
+    .order(Listing::id)
     .select(Listing::id)
     .all(db)
     .await
@@ -142,7 +142,7 @@ async fn r04(db: &Db) -> Value {
     let ok = reprice(db, 5, 59_000_000).await;
     let sold = reprice(db, 6, 140_000_000).await;
     let hist: Vec<(Id<PriceChange>, i64)> = PriceChange::filter(PriceChange::listing_id.eq(lid(5)))
-        .order_by(PriceChange::id)
+        .order(PriceChange::id)
         .select((PriceChange::id, PriceChange::price_cents))
         .all(db)
         .await
@@ -165,10 +165,10 @@ async fn r05(db: &Db) -> Value {
             lag(PriceChange::price_cents).over(
                 Window::new()
                     .partition_by(PriceChange::listing_id)
-                    .order_by((PriceChange::changed_at, PriceChange::id)),
+                    .order((PriceChange::changed_at, PriceChange::id)),
             ),
         ))
-        .order_by((
+        .order((
             PriceChange::listing_id,
             PriceChange::changed_at,
             PriceChange::id,
@@ -201,7 +201,7 @@ async fn r06(db: &Db) -> Value {
     let first = make("lisbon-big").await;
     let dup = make("lisbon-big").await;
     let mine: Vec<SavedSearch> = SavedSearch::filter(SavedSearch::owner.eq("ines"))
-        .order_by(SavedSearch::id)
+        .order(SavedSearch::id)
         .all(db)
         .await
         .unwrap();
@@ -215,7 +215,7 @@ async fn r06(db: &Db) -> Value {
 /// R07 run every saved search: its criteria become typed filters.
 async fn r07(db: &Db) -> Value {
     let all: Vec<SavedSearch> = SavedSearch::query()
-        .order_by(SavedSearch::id)
+        .order(SavedSearch::id)
         .all(db)
         .await
         .unwrap();
@@ -236,7 +236,7 @@ async fn r07(db: &Db) -> Value {
             cond = cond & Listing::beds.ge(b as i32);
         }
         let hits: Vec<Id<Listing>> = Listing::filter(cond)
-            .order_by(Listing::id)
+            .order(Listing::id)
             .select(Listing::id)
             .all(db)
             .await
@@ -250,7 +250,7 @@ async fn r07(db: &Db) -> Value {
 async fn r08(db: &Db) -> Value {
     let by_city: Vec<Id<SavedSearch>> =
         SavedSearch::filter(SavedSearch::criteria.text_at(&["city"]).eq("Barcelona"))
-            .order_by(SavedSearch::id)
+            .order(SavedSearch::id)
             .select(SavedSearch::id)
             .all(db)
             .await
@@ -260,7 +260,7 @@ async fn r08(db: &Db) -> Value {
             .number_at(&["max_price"])
             .le(30_000_000.0),
     )
-    .order_by(SavedSearch::id)
+    .order(SavedSearch::id)
     .select(SavedSearch::id)
     .all(db)
     .await
@@ -268,7 +268,7 @@ async fn r08(db: &Db) -> Value {
     let contains = SavedSearch::filter(
         SavedSearch::criteria.contains(Json(json!({"city": "Porto", "tags": ["lift"]}))),
     )
-    .order_by(SavedSearch::id)
+    .order(SavedSearch::id)
     .select(SavedSearch::id)
     .all(db)
     .await;
@@ -295,7 +295,7 @@ async fn avail_rows(db: &Db) -> Value {
         Option<Timestamp>,
     );
     let rows: Vec<Row> = Availability::query()
-        .order_by(Availability::id)
+        .order(Availability::id)
         .select((
             Availability::id,
             Availability::listing_id,
@@ -348,7 +348,7 @@ async fn r10(db: &Db) -> Value {
     let want = || span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z");
     let clash: Vec<(Id<Availability>, Id<Listing>)> =
         Availability::filter(Availability::period.overlaps(want()))
-            .order_by(Availability::id)
+            .order(Availability::id)
             .select((Availability::id, Availability::listing_id))
             .all(db)
             .await
@@ -357,7 +357,7 @@ async fn r10(db: &Db) -> Value {
     let free: Vec<Id<Listing>> = Listing::filter(
         Listing::city.eq("Lisbon") & Listing::status.eq("active") & Listing::id.not_in_list(busy),
     )
-    .order_by(Listing::id)
+    .order(Listing::id)
     .select(Listing::id)
     .all(db)
     .await
@@ -412,7 +412,7 @@ async fn r12(db: &Db) -> Value {
     }
     let pick = |c: Cond<Availability>| async move {
         let v: Vec<Id<Availability>> = Availability::filter(c)
-            .order_by(Availability::id)
+            .order(Availability::id)
             .select(Availability::id)
             .all(db)
             .await
@@ -432,11 +432,7 @@ async fn r13(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let all: Vec<Listing> = Listing::query()
-        .order_by(Listing::id)
-        .all(db)
-        .await
-        .unwrap();
+    let all: Vec<Listing> = Listing::query().order(Listing::id).all(db).await.unwrap();
     for l in &all {
         ListingGeo::new()
             .listing_id(l.id)
@@ -452,7 +448,7 @@ async fn r13(db: &Db) -> Value {
     let ids_of = |v: Vec<Id<Listing>>| ids(&v);
     let around: Vec<Id<Listing>> =
         ListingGeo::filter(ListingGeo::area.contains_point(Point::new(-9.14, 38.70)))
-            .order_by(ListingGeo::listing_id)
+            .order(ListingGeo::listing_id)
             .select(ListingGeo::listing_id)
             .all(db)
             .await
@@ -462,19 +458,19 @@ async fn r13(db: &Db) -> Value {
         lower_left: Point::new(-9.25, 38.68),
     };
     let inside: Vec<Id<Listing>> = ListingGeo::filter(ListingGeo::loc.lies_in(viewport))
-        .order_by(ListingGeo::listing_id)
+        .order(ListingGeo::listing_id)
         .select(ListingGeo::listing_id)
         .all(db)
         .await
         .unwrap();
     let touching: Vec<Id<Listing>> = ListingGeo::filter(ListingGeo::area.overlaps(viewport))
-        .order_by(ListingGeo::listing_id)
+        .order(ListingGeo::listing_id)
         .select(ListingGeo::listing_id)
         .all(db)
         .await
         .unwrap();
     let nearest: Vec<Id<Listing>> = ListingGeo::query()
-        .order_by((
+        .order((
             ListingGeo::loc.distance(Point::new(-9.14, 38.71)),
             ListingGeo::listing_id,
         ))
@@ -494,9 +490,9 @@ async fn r13(db: &Db) -> Value {
 /// R14 final tallies.
 async fn r14(db: &Db) -> Value {
     let by_status: Vec<(String, i64)> = Listing::query()
-        .group_by(Listing::status)
+        .group(Listing::status)
         .select((Listing::status, count()))
-        .order_by(Listing::status)
+        .order(Listing::status)
         .all(db)
         .await
         .unwrap();

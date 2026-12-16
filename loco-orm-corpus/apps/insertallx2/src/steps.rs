@@ -40,7 +40,7 @@ fn rails_class(e: &Error) -> &'static str {
 }
 
 async fn table(db: &Db) -> Value {
-    let rows = Item::query().order_by(Item::id).all(db).await.unwrap();
+    let rows = Item::query().order(Item::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|r| json!([r.id.into_inner(), r.sku, r.code, r.qty, r.active]))
@@ -49,7 +49,7 @@ async fn table(db: &Db) -> Value {
 
 /// X01 `insert_all!` with a duplicate unique `code`: RecordNotUnique, and nothing is written.
 async fn x01(db: &Db) -> Value {
-    let r = Item::insert_many([item("n1", "c10", 1), item("n2", "c1", 2)])
+    let r = Item::insert_all([item("n1", "c10", 1), item("n2", "c1", 2)])
         .run(db)
         .await;
     json!({"error": r.err().as_ref().map(rails_class), "table": table(db).await})
@@ -57,7 +57,7 @@ async fn x01(db: &Db) -> Value {
 
 /// X02 `insert_all` (skip duplicates) answers only the rows it inserted.
 async fn x02(db: &Db) -> Value {
-    let keys = Item::insert_many([
+    let keys = Item::insert_all([
         item("n1", "c10", 1),
         item("n2", "c1", 2),
         item("n3", "c11", 3),
@@ -71,7 +71,7 @@ async fn x02(db: &Db) -> Value {
 
 /// X03 `insert_all!(returning: [:id, :sku])`.
 async fn x03(db: &Db) -> Value {
-    let rows = Item::insert_many([item("r1", "c20", 7), item("r2", "c21", 8)])
+    let rows = Item::insert_all([item("r1", "c20", 7), item("r2", "c21", 8)])
         .returning(db)
         .await
         .unwrap();
@@ -83,7 +83,7 @@ async fn x03(db: &Db) -> Value {
 
 /// X04 an empty list is refused (Rails: ArgumentError "Empty list of attributes passed").
 async fn x04(db: &Db) -> Value {
-    let r = Item::insert_many(
+    let r = Item::insert_all(
         vec![item("a", "b", 1)]
             .into_iter()
             .take(0)
@@ -96,7 +96,7 @@ async fn x04(db: &Db) -> Value {
 
 /// X05 `upsert_all(unique_by:)` a partial unique index: the conflict only applies to active rows.
 async fn x05(db: &Db) -> Value {
-    Item::upsert_many([item("s1", "c30", 40), item("s9", "c31", 41)])
+    Item::upsert_all([item("s1", "c30", 40), item("s9", "c31", 41)])
         .on_conflict(Item::sku)
         .target_where_sql("active")
         .update((Item::qty,))
@@ -108,7 +108,7 @@ async fn x05(db: &Db) -> Value {
 
 /// X06 `upsert_all(unique_by:)` on the unique `code`, updating every other column, answering the rows.
 async fn x06(db: &Db) -> Value {
-    let rows = Item::upsert_many([item("u1", "c1", 90), item("u2", "c40", 91)])
+    let rows = Item::upsert_all([item("u1", "c1", 90), item("u2", "c40", 91)])
         .on_conflict(Item::code)
         .update_all_columns()
         .returning(db)
@@ -122,7 +122,7 @@ async fn x06(db: &Db) -> Value {
 
 /// X07 `upsert_all(on_duplicate:)` with a computed update.
 async fn x07(db: &Db) -> Value {
-    Item::upsert_many([item("w1", "c2", 10)])
+    Item::upsert_all([item("w1", "c2", 10)])
         .on_conflict(Item::code)
         .set(Item::qty, Item::qty + excluded(Item::qty))
         .run(db)
@@ -148,12 +148,12 @@ async fn x08(db: &Db) -> Value {
 
 /// X09 columns the rows leave out take the column default.
 async fn x09(db: &Db) -> Value {
-    let keys = Item::insert_many([Item::new().code("c50"), Item::new().code("c51")])
+    let keys = Item::insert_all([Item::new().code("c50"), Item::new().code("c51")])
         .returning_keys(db)
         .await
         .unwrap();
     let rows = Item::filter(Item::id.in_list(keys))
-        .order_by(Item::id)
+        .order(Item::id)
         .all(db)
         .await
         .unwrap();
@@ -165,7 +165,7 @@ async fn x09(db: &Db) -> Value {
 
 /// X10 `insert_all` without `returning` answers the count.
 async fn x10(db: &Db) -> Value {
-    let n = Item::insert_many([
+    let n = Item::insert_all([
         item("z1", "c60", 1),
         item("z2", "c61", 2),
         item("z3", "c62", 3),
@@ -179,7 +179,7 @@ async fn x10(db: &Db) -> Value {
 /// X11 `record_timestamps: false` keeps the stamps the rows give; `true` stamps them.
 async fn x11(db: &Db) -> Value {
     let given = chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap();
-    Stamped::insert_many([Stamped::new()
+    Stamped::insert_all([Stamped::new()
         .name("kept")
         .created_at(given)
         .updated_at(given)])
@@ -187,7 +187,7 @@ async fn x11(db: &Db) -> Value {
     .run(db)
     .await
     .unwrap();
-    Stamped::insert_many([Stamped::new()
+    Stamped::insert_all([Stamped::new()
         .name("stamped")
         .created_at(given)
         .updated_at(given)])
@@ -210,7 +210,7 @@ async fn x11(db: &Db) -> Value {
 /// X12 `upsert_all` with `record_timestamps: false` on a conflict leaves `updated_at` as given.
 async fn x12(db: &Db) -> Value {
     let given = chrono::DateTime::from_timestamp(1_600_000_000, 0).unwrap();
-    Stamped::upsert_many([Stamped::new()
+    Stamped::upsert_all([Stamped::new()
         .name("kept")
         .created_at(given)
         .updated_at(given)])

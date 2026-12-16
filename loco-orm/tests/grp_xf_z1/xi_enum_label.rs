@@ -62,7 +62,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let blues = Item::filter(Item::tag.eq(Tag::Blue)).count(db).await?;
     assert_eq!(blues, 2);
-    let read = Item::query().order_by(Item::id).first(db).await?.unwrap();
+    let read = Item::query().order(Item::id).first(db).await?.unwrap();
     assert_eq!(read.tag.map(|t| t.label()), Some("blue"));
     Ok(())
 }

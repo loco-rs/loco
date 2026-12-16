@@ -13,7 +13,7 @@
 //!     cli::main::<App>().await
 //! }
 //! ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use {crate::boot::run_db, crate::db};
 
 mod tree;
@@ -28,7 +28,6 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
-#[cfg(feature = "worker")]
 use crate::bgworker::JobStatus;
 use crate::{
     app::{AppContext, Hooks},
@@ -40,7 +39,7 @@ use crate::{
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
     logger, task, Error,
 };
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 use crate::{config::Config, controller};
 
 #[derive(Parser)]
@@ -92,7 +91,7 @@ enum Commands {
         #[arg(short, long, action = ArgAction::SetTrue)]
         no_banner: bool,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Perform DB operations
     Db {
         #[command(subcommand)]
@@ -117,7 +116,6 @@ enum Commands {
         #[clap(trailing_var_arg = true, allow_hyphen_values = true)]
         params: Vec<String>,
     },
-    #[cfg(feature = "worker")]
     /// Managing jobs queue.
     Jobs {
         #[command(subcommand)]
@@ -142,7 +140,7 @@ enum Commands {
     },
     /// code generation creates a set of files and code templates based on a
     /// predefined set of rules.
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(debug_assertions)]
     #[clap(alias("g"))]
     Generate {
         /// What to generate
@@ -186,10 +184,10 @@ enum Commands {
     },
 }
 
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 #[derive(Subcommand)]
 enum ComponentArg {
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a new model file for defining the data structure of your
     /// application, and test file logic.
     #[command(after_help = format!(
@@ -222,7 +220,7 @@ enum ComponentArg {
         #[clap(value_parser = parse_key_val::<String,String>)]
         fields: Vec<(String, String)>,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a new migration file
     #[command(after_help = format!("{}
   - Create a new table:
@@ -273,7 +271,7 @@ After running the migration, follow these steps to complete the process:
         #[clap(value_parser = parse_key_val::<String,String>, )]
         fields: Vec<(String, String)>,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a CRUD scaffold, model and controller
     #[command(after_help = format!("{}
  $ cargo loco g model posts title:string! user:references
@@ -374,7 +372,7 @@ After running the migration, follow these steps to complete the process:
         name: String,
     },
     /// Generate OAuth sign-in for a provider (github, google, or a generic
-    /// OAuth2/OIDC provider): a controller, its config and the `auth_oauth`
+    /// OAuth2/OIDC provider): a controller, its config and the `oauth`
     /// feature.
     Oauth {
         /// Provider name, e.g. `github`, `google` or `okta`
@@ -421,7 +419,7 @@ After running the migration, follow these steps to complete the process:
 /// cryptic `unexpected argument` error) so existing tutorials, blog posts, and
 /// muscle memory keep working: `--api` is a no-op, `--html`/`--htmx` point at
 /// the React SPA that replaced server-rendered views.
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 // `html` and `htmx` are the flag names users typed; they cannot be renamed apart.
 #[allow(clippy::similar_names)]
 fn warn_legacy_scaffold_kind(api: bool, html: bool, htmx: bool) -> crate::Result<()> {
@@ -442,11 +440,11 @@ fn warn_legacy_scaffold_kind(api: bool, html: bool, htmx: bool) -> crate::Result
     Ok(())
 }
 
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 impl ComponentArg {
     fn into_gen_component(self, config: &Config) -> crate::Result<loco_gen::Component> {
         match self {
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model {
                 name,
                 without_tz,
@@ -456,7 +454,7 @@ impl ComponentArg {
                 with_tz: !without_tz,
                 fields,
             }),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Migration {
                 name,
                 without_tz,
@@ -466,7 +464,7 @@ impl ComponentArg {
                 with_tz: !without_tz,
                 fields,
             }),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Scaffold {
                 name,
                 without_tz,
@@ -535,7 +533,7 @@ enum DbCommands {
         steps: u32,
     },
     /// Roll back the last migrations and apply them again
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     Redo {
         /// The number of migrations to redo
         #[arg(default_value_t = 1)]
@@ -561,7 +559,7 @@ enum DbCommands {
         from: PathBuf,
     },
     /// Dump database schema
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     Schema,
 }
 
@@ -570,7 +568,7 @@ impl From<DbCommands> for RunDbCommand {
         match value {
             DbCommands::Migrate => Self::Migrate,
             DbCommands::Down { steps } => Self::Down(steps),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset => Self::Reset,
             DbCommands::Status => Self::Status,
@@ -579,7 +577,7 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             DbCommands::Schema => Self::Schema,
         }
     }
@@ -593,7 +591,7 @@ pub enum DeploymentKind {
 }
 
 impl DeploymentKind {
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(debug_assertions)]
     fn to_generator_component(&self, config: &Config) -> loco_gen::Component {
         let kind = match self {
             Self::Docker => {
@@ -610,7 +608,7 @@ impl DeploymentKind {
                 port: config.server.port,
             },
             Self::Lambda => loco_gen::DeploymentKind::Lambda {
-                db: cfg!(feature = "with-db"),
+                db: cfg!(loco_db),
                 include_paths: Self::runtime_asset_paths(config),
             },
         };
@@ -623,7 +621,7 @@ impl DeploymentKind {
     /// Lambda generator (bundles them into the zip via cargo-lambda `include`).
     /// `config/` is not listed here — every deployment needs it, so the
     /// templates add it unconditionally.
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(debug_assertions)]
     fn runtime_asset_paths(config: &Config) -> Vec<PathBuf> {
         let mut paths = vec![];
         if let Some(static_assets) = &config.server.middlewares.static_assets {
@@ -647,7 +645,6 @@ impl DeploymentKind {
     }
 }
 
-#[cfg(feature = "worker")]
 /// What `jobs purge` deletes without `--status`: finished jobs only. Queued
 /// and processing jobs are deleted only when named explicitly.
 fn default_purge_statuses() -> Vec<JobStatus> {
@@ -658,7 +655,6 @@ fn default_purge_statuses() -> Vec<JobStatus> {
     ]
 }
 
-#[cfg(feature = "worker")]
 #[derive(Subcommand)]
 enum JobsCommands {
     /// Cancels jobs with the specified names, setting their status to
@@ -719,7 +715,7 @@ enum JobsCommands {
 }
 
 /// Parse a single key-value pair
-#[cfg(all(debug_assertions, feature = "generators", feature = "with-db"))]
+#[cfg(all(debug_assertions, loco_db))]
 fn parse_key_val<T, U>(
     s: &str,
 ) -> std::result::Result<(T, U), Box<dyn std::error::Error + Send + Sync>>
@@ -735,7 +731,7 @@ where
     Ok((s[..pos].parse()?, s[pos + 1..].parse()?))
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 /// run playgroup code
 ///
 /// # Errors
@@ -778,13 +774,13 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 ///     cli::main::<App>().await
 /// }
 /// ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     // Boxed so the app's `main` future stays small (clippy `large_futures` in the starters).
     Box::pin(main_with::<H>(Cli::parse())).await
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
@@ -863,10 +859,10 @@ async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     Ok(())
 }
 
-/// Handles every CLI command whose behavior does not depend on the `with-db`
+/// Handles every CLI command whose behavior does not depend on the database
 /// feature, given an
-/// already-initialized [`AppContext`]. Shared by both the `with-db` and
-/// non-`with-db` flavors of [`main`].
+/// already-initialized [`AppContext`]. Shared by both the database and
+/// no-database flavors of [`main`].
 #[allow(clippy::too_many_lines)]
 #[allow(clippy::cognitive_complexity)]
 async fn dispatch_common<H: Hooks>(
@@ -898,7 +894,6 @@ async fn dispatch_common<H: Hooks>(
             let vars = task::Vars::from_args(params);
             run_task::<H>(&app_context, name.as_ref(), &vars).await?;
         }
-        #[cfg(feature = "worker")]
         Commands::Jobs { command } => {
             handle_job_command(command, &app_context).await?;
         }
@@ -910,7 +905,7 @@ async fn dispatch_common<H: Hooks>(
         } => {
             run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
         }
-        #[cfg(all(debug_assertions, feature = "generators"))]
+        #[cfg(debug_assertions)]
         Commands::Generate { component } => {
             handle_generate_command::<H>(component, &app_context.config)?;
         }
@@ -983,7 +978,7 @@ async fn dispatch_common<H: Hooks>(
                 ))
             })?;
         }
-        // `Start` and (with `with-db`) `Db` are handled by the caller before
+        // `Start` and (with a database) `Db` are handled by the caller before
         // delegating here. Map them to an explicit error instead of a
         // wildcard arm so the match stays exhaustive against future
         // `Commands` variants.
@@ -993,7 +988,7 @@ async fn dispatch_common<H: Hooks>(
                  `dispatch_common`",
             ));
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         Commands::Db { .. } => {
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
@@ -1004,7 +999,7 @@ async fn dispatch_common<H: Hooks>(
     Ok(())
 }
 
-#[cfg(not(feature = "with-db"))]
+#[cfg(not(loco_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     let cli = Cli::parse();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
@@ -1049,7 +1044,7 @@ fn create_root_span(environment: &Environment) -> tracing::Span {
 }
 
 /// Resolves the [`StartMode`] from the `Commands::Start` CLI flags. Shared by
-/// the `with-db` and non-`with-db` flavors of `main`.
+/// the database and no-database flavors of `main`.
 fn start_mode_from_flags(
     all: bool,
     server_and_worker: bool,
@@ -1073,7 +1068,6 @@ fn start_mode_from_flags(
     }
 }
 
-#[cfg(feature = "worker")]
 async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> crate::Result<()> {
     let queue = app_context.queue_provider.clone().unwrap_or_else(|| {
         println!("queue not configured");
@@ -1127,7 +1121,7 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
     }
 }
 
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 fn handle_generate_command<H: Hooks>(
     component: ComponentArg,
     config: &Config,
@@ -1206,7 +1200,7 @@ fn handle_generate_command<H: Hooks>(
 ///
 /// Failure is ignored — rustfmt may not be installed, and a formatting miss is
 /// no reason to fail a generation whose files are already on disk.
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 fn format_generated_code() {
     let _ = std::process::Command::new("cargo")
         .arg("fmt")
@@ -1265,7 +1259,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "generators", feature = "with-db"))]
+    #[cfg(loco_db)]
     #[test]
     fn key_value_pairs_split_on_the_first_colon() {
         assert_eq!(
@@ -1278,7 +1272,6 @@ mod tests {
             .contains("key:value"));
     }
 
-    #[cfg(feature = "generators")]
     #[test]
     fn legacy_api_flag_is_a_noop() {
         // `--api` is the headless default now — accepted, generation proceeds.
@@ -1286,7 +1279,6 @@ mod tests {
         assert!(warn_legacy_scaffold_kind(false, false, false).is_ok());
     }
 
-    #[cfg(feature = "generators")]
     #[test]
     fn legacy_html_htmx_flags_error_with_guidance() {
         let html = warn_legacy_scaffold_kind(false, true, false)
@@ -1303,7 +1295,6 @@ mod tests {
     // controller kind flags, so `--api` (straight from the tutorials) failed
     // clap with `error: unexpected argument '--api' found`. They must still
     // PARSE so existing commands keep working.
-    #[cfg(feature = "generators")]
     #[test]
     fn generate_controller_still_accepts_legacy_kind_flags() {
         for flag in ["--api", "--html", "--htmx"] {
@@ -1317,7 +1308,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn generate_scaffold_still_accepts_legacy_kind_flags() {
         for flag in ["--api", "--html", "--htmx"] {

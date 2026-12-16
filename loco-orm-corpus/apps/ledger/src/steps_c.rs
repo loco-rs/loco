@@ -106,7 +106,7 @@ async fn wallet_locked(
 ) -> std::result::Result<Account, PostError> {
     let q = Account::filter(Account::book_id.eq(book) & Account::code.eq(code));
     let found = if is_pg() {
-        q.for_update().first(tx).await?
+        q.lock().first(tx).await?
     } else {
         q.first(tx).await?
     };
@@ -752,20 +752,20 @@ macro_rules! rate {
     };
 }
 
-/// G47 bulk_rate_import: `insert_many` with `ON CONFLICT DO NOTHING` counts only the rows
-/// inserted; `upsert_many` with `DO UPDATE` counts inserted and updated rows; decimal sum.
+/// G47 bulk_rate_import: `insert_all` with `ON CONFLICT DO NOTHING` counts only the rows
+/// inserted; `upsert_all` with `DO UPDATE` counts inserted and updated rows; decimal sum.
 async fn g47(db: &Db) -> Value {
-    let first = ExchangeRate::insert_many((1..=5).map(|n| rate!(n, "1.2500")).collect::<Vec<_>>())
+    let first = ExchangeRate::insert_all((1..=5).map(|n| rate!(n, "1.2500")).collect::<Vec<_>>())
         .on_conflict_ignore()
         .run(db)
         .await
         .unwrap();
-    let second = ExchangeRate::insert_many((3..=9).map(|n| rate!(n, "1.3000")).collect::<Vec<_>>())
+    let second = ExchangeRate::insert_all((3..=9).map(|n| rate!(n, "1.3000")).collect::<Vec<_>>())
         .on_conflict_ignore()
         .run(db)
         .await
         .unwrap();
-    let third = ExchangeRate::upsert_many((8..=11).map(|n| rate!(n, "1.4000")).collect::<Vec<_>>())
+    let third = ExchangeRate::upsert_all((8..=11).map(|n| rate!(n, "1.4000")).collect::<Vec<_>>())
         .on_conflict((ExchangeRate::base, ExchangeRate::quote, ExchangeRate::as_of))
         .update_all_columns()
         .run(db)
@@ -776,7 +776,7 @@ async fn g47(db: &Db) -> Value {
             ExchangeRate::base.eq("GBP") & ExchangeRate::as_of.ge(day("2030-01-01")),
         )
     };
-    let rows = mine().order_by(ExchangeRate::as_of).all(db).await.unwrap();
+    let rows = mine().order(ExchangeRate::as_of).all(db).await.unwrap();
     let total = mine().sum(ExchangeRate::rate, db).await.unwrap();
     json!({
         "inserted": first, "ignored_batch_inserted": second, "upserted": third,
@@ -795,7 +795,7 @@ async fn g48(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let aid = *crate::steps::wallet(db, book, "W-ALICE").await.id.get();
     let jid = *Journal::filter(Journal::book_id.eq(book))
-        .order_by(Journal::id)
+        .order(Journal::id)
         .first(db)
         .await
         .unwrap()
@@ -857,7 +857,7 @@ async fn g49(db: &Db) -> Value {
             .filter(Journal::book_id.eq(book) & Journal::status.eq("posted"))
     };
     let mut plain = base()
-        .group_by((Account::kind, Entry::currency))
+        .group((Account::kind, Entry::currency))
         .having(count_of(Entry::id).gt(2_i64))
         .select((
             Account::kind,
@@ -872,7 +872,7 @@ async fn g49(db: &Db) -> Value {
     let cell = |(k, c, s, n): &(String, String, Option<Decimal>, i64)| json!({"kind": k, "currency": c, "sum": dec(z(*s), 4), "n": n});
     let rolled = if db.dialect() == loco_orm::Dialect::Postgres {
         let mut rows = base()
-            .group_by(rollup((Account::kind, Entry::currency)))
+            .group(rollup((Account::kind, Entry::currency)))
             .select((
                 coalesce(Account::kind, "ALL"),
                 coalesce(Entry::currency, "ALL"),
@@ -904,13 +904,13 @@ async fn g50(db: &Db) -> Value {
             .filter(Account::code.eq("W-ALICE"))
     };
     let pairs: Vec<(Date, Decimal)> = base()
-        .order_by(Entry::id)
+        .order(Entry::id)
         .select((Journal::effective_date, Entry::amount))
         .all(db)
         .await
         .unwrap();
     let last = base()
-        .order_by(Entry::id.desc())
+        .order(Entry::id.desc())
         .select(Entry::amount)
         .first(db)
         .await
@@ -922,7 +922,7 @@ async fn g50(db: &Db) -> Value {
         .filter(Entry::currency.eq("USD") & Account::kind.eq("liability"))
         .distinct()
         .select(Account::code)
-        .order_by(Account::code)
+        .order(Account::code)
         .all(db)
         .await
         .unwrap();

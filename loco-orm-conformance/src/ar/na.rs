@@ -27,7 +27,7 @@ pub const CURRENT_MEMBERSHIP: i32 = 1;
 #[model(table = "members")]
 #[has_one(current_membership: Membership, foreign_key = member_id,
     scope = |q| q.filter(Membership::type_.eq(CURRENT_MEMBERSHIP)))]
-#[has_one(membership: Membership, foreign_key = member_id, scope = |q| q.order_by(Membership::id.asc()))]
+#[has_one(membership: Membership, foreign_key = member_id, scope = |q| q.order(Membership::id.asc()))]
 #[has_one(favorite_membership: Membership, foreign_key = member_id,
     scope = |q| q.filter(Membership::favorite.eq(true)))]
 #[has_one(club: Club, through = current_membership, source = club)]
@@ -35,7 +35,7 @@ pub const CURRENT_MEMBERSHIP: i32 = 1;
 #[has_one(hairy_club: Club, through = membership, source = club,
     scope = |q| q.filter(Club::name.eq("Moustache and Eyebrow Fancier Club")))]
 #[has_one(general_club: Club, through = current_membership, source = club,
-    scope = |q| q.left_join(Club::category).filter(Category::name.eq("General")))]
+    scope = |q| q.left_joins(Club::category).filter(Category::name.eq("General")))]
 pub struct Member {
     pub id: Id<Member>,
     pub name: Option<String>,

@@ -1,9 +1,9 @@
 //! `INSERT … ON CONFLICT (target) DO UPDATE` (SPEC §6.2, §6.4): `Post::upsert(row)` and
-//! `Post::upsert_many(rows)`, then the unique columns, then what a conflict does.
+//! `Post::upsert_all(rows)`, then the unique columns, then what a conflict does.
 //!
 //! ```ignore
 //! // update every column the rows set, except the conflict target and the key
-//! Book::upsert_many(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run(&tx).await?;
+//! Book::upsert_all(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run(&tx).await?;
 //! // or name the columns, or compute them from the stored and the proposed value
 //! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run(&db).await?;
 //! ```
@@ -68,7 +68,7 @@ pub fn excluded<C: Column>(column: C) -> Expr<C::Model, C::Type, C::Null> {
 /// Cardinality: one row (`Post::upsert`); runs on any executor and returns an `Option`.
 #[derive(Clone, Copy, Debug)]
 pub struct Single(());
-/// Cardinality: many rows (`Post::upsert_many`); runs in a transaction.
+/// Cardinality: many rows (`Post::upsert_all`); runs in a transaction.
 #[derive(Clone, Copy, Debug)]
 pub struct Bulk(());
 
@@ -136,7 +136,7 @@ impl Ready for Copying {}
 impl Ready for Setting {}
 impl Ready for Ignoring {}
 
-/// Rows to upsert, from `Post::upsert(row)` / `Post::upsert_many(rows)`. Name the unique
+/// Rows to upsert, from `Post::upsert(row)` / `Post::upsert_all(rows)`. Name the unique
 /// columns with [`on_conflict`](Self::on_conflict).
 #[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
 pub struct Upsert<M, R> {

@@ -108,7 +108,7 @@ fn emails(users: &[User]) -> Vec<&str> {
 async fn condition_on_its_own_model() -> Result<()> {
     let db = setup().await?;
 
-    let posts = Post::filter(popular()).order_by(Post::id).all(&db).await?;
+    let posts = Post::filter(popular()).order(Post::id).all(&db).await?;
     assert_eq!(titles(&posts), ["A2", "A3", "B1"]);
 
     // The three ways to combine conditions of one scope.
@@ -120,7 +120,7 @@ async fn condition_on_its_own_model() -> Result<()> {
     assert_eq!(titles(&posts), ["A3"]);
 
     let posts = Post::filter(!popular() | has_body())
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await?;
     assert_eq!(titles(&posts), ["A1", "A3"]);
@@ -139,42 +139,42 @@ async fn condition_in_a_joined_scope() -> Result<()> {
 
     // Scope (Post, User): both conditions type-check, separately and combined.
     let posts = Post::query()
-        .join(Post::user)
+        .joins(Post::user)
         .filter(popular())
         .filter(alice())
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
     let posts = Post::query()
-        .join(Post::user)
+        .joins(Post::user)
         .filter(popular() & alice())
-        .order_by(Post::votes.desc())
+        .order(Post::votes.desc())
         .all(&db)
         .await?;
     assert_eq!(titles(&posts), ["A3", "A2"]);
 
     let posts = Post::query()
-        .join(Post::user)
+        .joins(Post::user)
         .filter(has_body() | !alice())
-        .order_by((User::email, Post::id))
+        .order((User::email, Post::id))
         .all(&db)
         .await?;
     assert_eq!(titles(&posts), ["A1", "A3", "B1"]);
 
     // The same two conditions from the other side: scope (User, Post).
     let users = User::query()
-        .join(User::posts)
+        .joins(User::posts)
         .filter(popular())
         .distinct()
-        .order_by(User::id)
+        .order(User::id)
         .all(&db)
         .await?;
     assert_eq!(emails(&users), ["alice@x.test", "bob@x.test"]);
 
     let users = User::query()
-        .join(User::posts)
+        .joins(User::posts)
         .filter(alice() & has_body())
         .distinct()
         .all(&db)
@@ -193,14 +193,14 @@ async fn condition_in_an_explicit_join() -> Result<()> {
         .join_on::<User, _, _>(link)
         .filter(alice())
         .filter(popular())
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
     // A left join keeps the rows without a match; the joined column can be tested.
     let users = User::query()
-        .left_join(User::posts)
+        .left_joins(User::posts)
         .filter(Post::id.is_null())
         .all(&db)
         .await?;
@@ -214,7 +214,7 @@ async fn condition_through_a_relation() -> Result<()> {
 
     // No join: the condition moves into an EXISTS over the relation.
     let users = User::filter(User::posts.any(popular()))
-        .order_by(User::id)
+        .order(User::id)
         .all(&db)
         .await?;
     assert_eq!(emails(&users), ["alice@x.test", "bob@x.test"]);
@@ -239,15 +239,15 @@ async fn condition_through_a_relation() -> Result<()> {
     let posts = alice_row
         .related(User::posts)
         .filter(popular())
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
     // And the filtered preload.
     let users = User::query()
-        .with(User::posts.filter(popular()).order_by(Post::id))
-        .order_by(User::id)
+        .includes(User::posts.filter(popular()).order(Post::id))
+        .order(User::id)
         .all(&db)
         .await?;
     let loaded: Vec<Vec<&str>> = users

@@ -138,7 +138,7 @@ async fn a_keyless_table_is_written_in_bulk() {
             .unwrap();
         assert_eq!(first.name, "signup");
         let tx = db.begin().await.unwrap();
-        Event::insert_many([
+        Event::insert_all([
             Event::new().name("login").hits(1),
             Event::new().name("login").hits(2),
         ])

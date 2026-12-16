@@ -91,7 +91,7 @@ async fn ck03(db: &Db) -> Value {
     json!({
         "all": Note::query().cache_key(db).await.unwrap(),
         "where": Note::filter(Note::shop_id.eq(Id::<Shop>::new(1))).cache_key(db).await.unwrap(),
-        "ordered": Note::query().order_by(Note::title).cache_key(db).await.unwrap(),
+        "ordered": Note::query().order(Note::title).cache_key(db).await.unwrap(),
         "version": Note::query().cache_version(db).await.unwrap(),
         "with_version": Note::query().cache_key_with_version(db).await.unwrap(),
     })
@@ -100,10 +100,10 @@ async fn ck03(db: &Db) -> Value {
 /// CK04: limit / offset / distinct go through a derived table; joins and select change the SQL.
 async fn ck04(db: &Db) -> Value {
     json!({
-        "limit": Note::query().order_by(Note::id).limit(2).cache_key(db).await.unwrap(),
-        "offset": Note::query().order_by(Note::id).limit(2).offset(1).cache_key(db).await.unwrap(),
+        "limit": Note::query().order(Note::id).limit(2).cache_key(db).await.unwrap(),
+        "offset": Note::query().order(Note::id).limit(2).offset(1).cache_key(db).await.unwrap(),
         "distinct": Note::query().distinct().cache_key(db).await.unwrap(),
-        "joins": Note::query().join(Note::shop).cache_key(db).await.unwrap(),
+        "joins": Note::query().joins(Note::shop).cache_key(db).await.unwrap(),
         "select": Note::query().select(Note::id).cache_key(db).await.unwrap(),
     })
 }
@@ -125,13 +125,13 @@ async fn ck06(db: &Db) -> Value {
         "key": VNote::query().cache_key(db).await.unwrap(),
         "version": VNote::query().cache_version(db).await.unwrap(),
         "with_version": VNote::query().cache_key_with_version(db).await.unwrap(),
-        "limited": VNote::query().order_by(VNote::id).limit(2).cache_version(db).await.unwrap(),
+        "limited": VNote::query().order(VNote::id).limit(2).cache_version(db).await.unwrap(),
     })
 }
 
 /// CK07: the table.
 async fn ck07(db: &Db) -> Value {
-    let rows = Note::query().order_by(Note::id).all(db).await.unwrap();
+    let rows = Note::query().order(Note::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|n| json!([

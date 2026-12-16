@@ -37,7 +37,7 @@ fn ts(t: &Timestamp) -> String {
 
 async fn job_counts(db: &Db) -> Value {
     let rows: Vec<(Id<Job>, i32)> = Job::query()
-        .order_by(Job::id)
+        .order(Job::id)
         .select((Job::id, Job::applications_count))
         .all(db)
         .await
@@ -63,23 +63,23 @@ async fn r01(db: &Db) -> Value {
         .unwrap();
     let mine: Vec<String> = cy
         .related(Candidate::skills)
-        .order_by(Skill::name)
+        .order(Skill::name)
         .select(Skill::name)
         .all(db)
         .await
         .unwrap();
     let with_sql: Vec<String> = Candidate::query()
-        .join(Candidate::skills)
+        .joins(Candidate::skills)
         .filter(Skill::name.eq("sql"))
-        .order_by(Candidate::name)
+        .order(Candidate::name)
         .select(Candidate::name)
         .all(db)
         .await
         .unwrap();
     let per_skill: Vec<(String, i64)> = Skill::query()
-        .left_join(Skill::candidates)
-        .order_by(Skill::name)
-        .group_by(Skill::name)
+        .left_joins(Skill::candidates)
+        .order(Skill::name)
+        .group(Skill::name)
         .select((Skill::name, count_of(Candidate::id)))
         .all(db)
         .await
@@ -134,10 +134,10 @@ async fn r03(db: &Db) -> Value {
             rank().over(
                 Window::new()
                     .partition_by(Application::job_id)
-                    .order_by(Application::rating.desc()),
+                    .order(Application::rating.desc()),
             ),
         ))
-        .order_by((Application::job_id, Application::id))
+        .order((Application::job_id, Application::id))
         .all(db)
         .await
         .unwrap();
@@ -152,8 +152,8 @@ async fn r03(db: &Db) -> Value {
 async fn r04(db: &Db) -> Value {
     let rows: Vec<(Id<Job>, i64, Option<i64>)> = Application::query()
         .filter(Application::rating.is_not_null())
-        .order_by(Application::job_id)
-        .group_by(Application::job_id)
+        .order(Application::job_id)
+        .group(Application::job_id)
         .having(count().ge(2))
         .select((Application::job_id, count(), sum(Application::rating)))
         .all(db)
@@ -200,22 +200,22 @@ async fn r06(db: &Db) -> Value {
     let job = Job::find(1, db).await.unwrap();
     let names: Vec<String> = job
         .related(Job::candidates)
-        .order_by(Candidate::name)
+        .order(Candidate::name)
         .select(Candidate::name)
         .all(db)
         .await
         .unwrap();
     let hired: Vec<String> = Job::query()
-        .join(Job::candidates)
+        .joins(Job::candidates)
         .filter(Candidate::stage.eq("hired"))
         .distinct()
-        .order_by(Job::title)
+        .order(Job::title)
         .select(Job::title)
         .all(db)
         .await
         .unwrap();
     let multi: i64 = Candidate::query()
-        .join(Candidate::applications)
+        .joins(Candidate::applications)
         .distinct()
         .select(Candidate::id)
         .count(db)
@@ -227,13 +227,13 @@ async fn r06(db: &Db) -> Value {
 /// recruiting.07 nulls_last: candidates by score descending with unscored last, then ascending nulls first.
 async fn r07(db: &Db) -> Value {
     let desc: Vec<String> = Candidate::query()
-        .order_by((Candidate::score.desc().nulls_last(), Candidate::name))
+        .order((Candidate::score.desc().nulls_last(), Candidate::name))
         .select(Candidate::name)
         .all(db)
         .await
         .unwrap();
     let asc: Vec<String> = Candidate::query()
-        .order_by((Candidate::score.asc().nulls_first(), Candidate::name))
+        .order((Candidate::score.asc().nulls_first(), Candidate::name))
         .select(Candidate::name)
         .all(db)
         .await
@@ -272,7 +272,7 @@ async fn r08(db: &Db) -> Value {
     .await
     .unwrap();
     let rows: Vec<Candidate> = Candidate::query()
-        .order_by(Candidate::id)
+        .order(Candidate::id)
         .all(db)
         .await
         .unwrap();
@@ -304,7 +304,7 @@ async fn r09(db: &Db) -> Value {
     .await
     .unwrap();
     let rows: Vec<Candidate> = Candidate::query()
-        .order_by(Candidate::id)
+        .order(Candidate::id)
         .all(db)
         .await
         .unwrap();
@@ -315,15 +315,15 @@ async fn r09(db: &Db) -> Value {
 /// recruiting.10 interview_totals: points per candidate through the application, and who has none.
 async fn r10(db: &Db) -> Value {
     let rows: Vec<(Id<Candidate>, Option<i64>, i64)> = Interview::query()
-        .join(Interview::application)
-        .order_by(Application::candidate_id)
-        .group_by(Application::candidate_id)
+        .joins(Interview::application)
+        .order(Application::candidate_id)
+        .group(Application::candidate_id)
         .select((Application::candidate_id, sum(Interview::points), count()))
         .all(db)
         .await
         .unwrap();
     let none: Vec<String> = Candidate::filter(!Candidate::applications.exists())
-        .order_by(Candidate::name)
+        .order(Candidate::name)
         .select(Candidate::name)
         .all(db)
         .await

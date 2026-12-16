@@ -28,7 +28,7 @@ pub const ALL: &[(&str, Step)] = &[
 macro_rules! rows {
     ($model:ident, $db:expr) => {{
         let rows = $model::query()
-            .order_by($model::id)
+            .order($model::id)
             .select(($model::id, $model::parent_id))
             .all($db)
             .await
@@ -64,7 +64,7 @@ impl ParentRef for Option<Id<Parent>> {
 
 async fn parents(db: &Db) -> Vec<i64> {
     Parent::query()
-        .order_by(Parent::id)
+        .order(Parent::id)
         .select(Parent::id)
         .all(db)
         .await

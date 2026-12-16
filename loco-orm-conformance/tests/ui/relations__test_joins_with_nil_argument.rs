@@ -1,4 +1,4 @@
-// relations_test.rb:545 `DependentFirm.joins(nil)` is ignored in Rails: `join` takes a relation, `None` is not one.
+// relations_test.rb:545 `DependentFirm.joins(nil)` is ignored in Rails: `joins` takes a relation, `None` is not one.
 
 use loco_orm::prelude::*;
 
@@ -21,7 +21,7 @@ pub struct Post {
 }
 
 fn joins() {
-    let _ = Post::query().join(None);
+    let _ = Post::query().joins(None);
 }
 
 fn main() {}

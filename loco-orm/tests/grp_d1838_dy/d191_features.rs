@@ -137,7 +137,7 @@ fn filters_bind_the_integer() {
     let (postgres, binds) =
         Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read]))
             .select(Book::id)
-            .order_by(Book::last_read.desc())
+            .order(Book::last_read.desc())
             .to_sql_with_binds(Dialect::Postgres)
             .unwrap();
     assert_eq!(
@@ -198,7 +198,7 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(titles, ["B"]);
     let ordered: Vec<LastRead> = Book::query()
         .select(Book::last_read)
-        .order_by(Book::last_read.desc())
+        .order(Book::last_read.desc())
         .all(db)
         .await?;
     assert_eq!(
@@ -207,7 +207,7 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
     );
     let pairs: Vec<(String, LastRead)> = Book::query()
         .select((Book::title, Book::last_read))
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await?;
     assert_eq!(
@@ -295,7 +295,7 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
     assert_eq!(Member::query().count(db).await?, 2);
     let kinds: Vec<Option<Kind>> = Member::query()
         .select(Member::kind)
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await?;
     assert_eq!(kinds, [Some(Kind::Special), Some(Kind::Plain)]);
@@ -308,7 +308,7 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
         .await?;
     // The discriminator of an STI family stays strict even as an `Option` field: an unknown class
     // name is Rails' `SubclassNotFound`, not nil (D1876 reads other `Option` enums as `None`).
-    match Member::query().order_by(Member::id).all(db).await {
+    match Member::query().order(Member::id).all(db).await {
         Err(Error::Decode { message, .. }) => {
             assert_eq!(message, "`9` is not a value of `Kind`");
         }

@@ -232,7 +232,7 @@ async fn guide_cache_keys_page(db: &Db, ddl: &[&str]) -> Result<()> {
     // A limit or offset reads a derived table; an empty window is `-0`.
     take(&log);
     let windowed = Note::query()
-        .order_by(Note::id.desc())
+        .order(Note::id.desc())
         .limit(1)
         .cache_key(db)
         .await?;

@@ -40,9 +40,9 @@ async fn relation__structural_compatibility__test_incompatible_multi_value_relat
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let compatible = Post::query()
-        .order_by(Post::body.asc())
+        .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
-        .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order_by(Post::id.desc()))
+        .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order(Post::id.desc()))
         .all(&tx)
         .await
         .is_ok();
@@ -54,11 +54,11 @@ async fn relation__structural_compatibility__test_incompatible_unscope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let compatible = Post::query()
-        .order_by(Post::body.asc())
+        .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
         .unscope(loco_orm::Clause::Order)
         .or(Post::query()
-            .order_by(Post::body.asc())
+            .order(Post::body.asc())
             .filter(Post::id.eq(Id::new(2))))
         .all(&tx)
         .await

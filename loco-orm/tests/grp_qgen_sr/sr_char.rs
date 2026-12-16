@@ -30,7 +30,7 @@ async fn guide_char(db: &Db) -> Result<()> {
     let part = Part::find("AB", db).await?;
     assert_eq!(part.code, "AB");
     assert_eq!(part.bin.as_deref(), Some("x"));
-    let by_filter = Part::query().filter(Part::code.eq("AB")).one(db).await?;
+    let by_filter = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
     assert_eq!(by_filter.code, "AB");
     assert_eq!(
         Part::query()

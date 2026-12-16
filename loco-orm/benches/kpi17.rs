@@ -333,7 +333,7 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
             1 => {
                 let v = Post::query()
                     .filter(Post::votes.ge(0))
-                    .order_by(Post::id.asc())
+                    .order(Post::id.asc())
                     .limit(100)
                     .all(db)
                     .await
@@ -352,7 +352,7 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
                 black_box(p);
             }
             3 => {
-                let r = Post::insert_many((0..im_rows()).map(|j| {
+                let r = Post::insert_all((0..im_rows()).map(|j| {
                     Post::new()
                         .user_id(Id::<User>::new(1))
                         .title(format!("bulk {j}"))
@@ -373,8 +373,8 @@ async fn loco_op(op: usize, db: &Db, it: usize, n: &mut u64) {
             }
             _ => {
                 let users = User::query()
-                    .with(User::posts.with(Post::comments))
-                    .order_by(User::id.asc())
+                    .includes(User::posts.includes(Post::comments))
+                    .order(User::id.asc())
                     .limit(USERS as u64)
                     .all(db)
                     .await

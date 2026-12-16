@@ -11,7 +11,7 @@ use loco_orm::prelude::*;
 #[model(table = "authors")]
 #[belongs_to(author_address: XdAuthorAddress)]
 #[has_many(posts: XdPost, foreign_key = author_id)]
-#[has_many(posts_by_id: XdPost, foreign_key = author_id, scope = |q| q.order_by(XdPost::id))]
+#[has_many(posts_by_id: XdPost, foreign_key = author_id, scope = |q| q.order(XdPost::id))]
 #[has_many(tags: XdTag, through = posts, source = tags)]
 #[has_many(similar_posts: XdPost, through = tags, source = tagged_posts, scope = |q| q.distinct())]
 #[has_many(author_favorites: XdAuthorFavorite, foreign_key = author_id)]
@@ -19,7 +19,7 @@ use loco_orm::prelude::*;
     favorite_authors: XdAuthor,
     through = author_favorites,
     source = favorite_author,
-    scope = |q| q.order_by(XdAuthor::name)
+    scope = |q| q.order(XdAuthor::name)
 )]
 pub struct XdAuthor {
     pub id: Id<XdAuthor>,
@@ -46,7 +46,7 @@ crate::ser_model!(XdAuthorFavorite);
 /// `Post`: `has_many :comments`, `:taggings, as: :taggable`, `:tags, through: :taggings`.
 #[model(table = "posts")]
 #[belongs_to(author: XdAuthor)]
-#[belongs_to(author_with_address: XdAuthor, foreign_key = author_id, scope = |q| q.with(XdAuthor::author_address))]
+#[belongs_to(author_with_address: XdAuthor, foreign_key = author_id, scope = |q| q.includes(XdAuthor::author_address))]
 #[belongs_to(author_with_the_letter_a: XdAuthor, foreign_key = author_id, scope = |q| q.filter(XdAuthor::name.contains("a")))]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(taggings: XdPostTagging, as = taggable)]
@@ -91,7 +91,7 @@ crate::ser_model!(XdTag);
 
 /// `Tagging`: `belongs_to :tag, -> { includes(:tagging) }`, `belongs_to :taggable, polymorphic: true`.
 #[model(table = "taggings")]
-#[belongs_to(tag: XdTag, scope = |q| q.with(XdTag::tagging))]
+#[belongs_to(tag: XdTag, scope = |q| q.includes(XdTag::tagging))]
 pub struct XdPostTagging {
     pub id: Id<XdPostTagging>,
     pub tag_id: Option<Id<XdTag>>,
@@ -136,7 +136,7 @@ crate::ser_model!(XdPostesque);
     favorite_authors: XdAuthorI,
     through = author_favorites,
     source = favorite_author,
-    scope = |q| q.order_by(XdAuthorI::name)
+    scope = |q| q.order(XdAuthorI::name)
 )]
 pub struct XdAuthorI {
     pub id: Id<XdAuthorI>,
@@ -206,7 +206,7 @@ crate::ser_model!(XdTagI);
 
 /// `Tagging`: `belongs_to :tag, -> { includes(:tagging) }`, `belongs_to :taggable, polymorphic: true`.
 #[model(table = "taggings")]
-#[belongs_to(tag: XdTagI, scope = |q| q.with(XdTagI::tagging), inverse_of = tagging)]
+#[belongs_to(tag: XdTagI, scope = |q| q.includes(XdTagI::tagging), inverse_of = tagging)]
 pub struct XdPostTaggingI {
     pub id: Id<XdPostTaggingI>,
     pub tag_id: Option<Id<XdTagI>>,
@@ -382,7 +382,7 @@ crate::ser_model!(XdBulb);
 
 /// `Firm`: `has_many :clients_sorted_desc, -> { order("id DESC") }, class_name: "Client"`.
 #[model(table = "companies")]
-#[has_many(clients_sorted_desc: XdClient, foreign_key = client_of, scope = |q| q.order_by(XdClient::id.desc()))]
+#[has_many(clients_sorted_desc: XdClient, foreign_key = client_of, scope = |q| q.order(XdClient::id.desc()))]
 pub struct XdFirm {
     pub id: Id<XdFirm>,
     #[column(name = "type")]
@@ -487,7 +487,7 @@ crate::ser_model!(XdOmgSponsor);
 
 /// `Firm`: `has_many :clients, -> { order "id" }` (the key is `firm_id`).
 #[model(table = "companies")]
-#[has_many(clients: crate::ar::assoc::c1::CClient, foreign_key = firm_id, scope = |q| q.filter(crate::ar::assoc::c1::CClient::type_.in_list(["Client", "SpecialClient", "VerySpecialClient"])).order_by(crate::ar::assoc::c1::CClient::id))]
+#[has_many(clients: crate::ar::assoc::c1::CClient, foreign_key = firm_id, scope = |q| q.filter(crate::ar::assoc::c1::CClient::type_.in_list(["Client", "SpecialClient", "VerySpecialClient"])).order(crate::ar::assoc::c1::CClient::id))]
 pub struct XdFirmClients {
     pub id: Id<XdFirmClients>,
     #[column(name = "type")]

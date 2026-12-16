@@ -82,7 +82,7 @@ where
 }
 
 async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
-    query.order_by(Item::id).select(Item::name).all(db).await
+    query.order(Item::id).select(Item::name).all(db).await
 }
 
 /// Tea (40, karma 1), Green tea (55, 5), Sencha (70, 9), Coffee (90, NULL); the
@@ -183,7 +183,7 @@ async fn default_values_checks(db: &Db) -> Result<()> {
     // PostgreSQL it was `VALUES (DEFAULT)`, which names only the first column.
     let seen = capture_statements(db, || Tick::new().insert(db)).await?;
     assert_eq!(seen, [r#"INSERT INTO "a3_ticks" DEFAULT VALUES"#]);
-    let only = Tick::query().one(db).await?;
+    let only = Tick::query().sole(db).await?;
     assert_eq!((only.ticks, only.label.as_deref()), (7, Some("none")));
     Ok(())
 }

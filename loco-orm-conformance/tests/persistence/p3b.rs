@@ -118,7 +118,7 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let t = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .first(&tx)
         .await
         .unwrap()

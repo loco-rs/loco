@@ -55,8 +55,8 @@ loco_orm::alias!(
 #[has_one(reading_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(2))))]
 #[has_one(unread_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(0))))]
 #[has_many(posts: RPost, foreign_key = author_id)]
-#[has_many(top_posts: RPost, foreign_key = author_id, scope = |q| q.order_by(RPost::id.asc()))]
-#[has_many(other_top_posts: RPost, foreign_key = author_id, scope = |q| q.order_by(RPost::id.asc()))]
+#[has_many(top_posts: RPost, foreign_key = author_id, scope = |q| q.order(RPost::id.asc()))]
+#[has_many(other_top_posts: RPost, foreign_key = author_id, scope = |q| q.order(RPost::id.asc()))]
 #[has_many(comments: RComment, through = posts, source = comments)]
 pub struct RAuthor {
     pub id: Id<RAuthor>,
@@ -85,7 +85,7 @@ pub struct RBook {
 #[model(table = "posts")]
 #[belongs_to(author: RAuthor)]
 #[has_many(comments: RComment, foreign_key = post_id)]
-#[has_one(last_comment: RComment, foreign_key = post_id, scope = |q| q.order_by(RComment::id.desc()))]
+#[has_one(last_comment: RComment, foreign_key = post_id, scope = |q| q.order(RComment::id.desc()))]
 #[has_and_belongs_to_many(categories: crate::ar::assoc::s1::Category, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
 pub struct RPost {
     pub id: Id<RPost>,
@@ -122,7 +122,7 @@ impl RPost {
     /// `scope :ranked_by_comments, -> { order(table[:comments_count].desc) }`.
     #[must_use]
     pub fn ranked_by_comments(q: Query<Self>) -> Query<Self> {
-        q.order_by(Self::legacy_comments_count.desc())
+        q.order(Self::legacy_comments_count.desc())
     }
 
     /// `scope :limit_by, lambda { |l| limit(l) }`.

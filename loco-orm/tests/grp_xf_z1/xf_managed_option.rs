@@ -77,8 +77,8 @@ async fn a_nullable_managed_timestamp_is_stamped_and_keyed() {
         assert!(touched.updated_at.is_some());
         assert!(touched.cache_key().contains('-'));
 
-        // Bulk paths stamp it too: `insert_many`, `touch_all`, and an `update_all` that names it.
-        Note::insert_many([Note::new().title("m1"), Note::new().title("m2")])
+        // Bulk paths stamp it too: `insert_all`, `touch_all`, and an `update_all` that names it.
+        Note::insert_all([Note::new().title("m1"), Note::new().title("m2")])
             .run(&db)
             .await
             .unwrap();

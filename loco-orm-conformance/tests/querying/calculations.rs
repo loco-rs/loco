@@ -69,7 +69,7 @@ async fn calculations__test_pluck_and_distinct() {
     let q = Account::query()
         .select(Account::credit_limit)
         .distinct()
-        .order_by(Account::credit_limit.asc());
+        .order(Account::credit_limit.asc());
     let (limits, sql) = capture(q.all(&tx)).await;
     check("L997", &limits);
     check_sql("L997", &sql);
@@ -152,7 +152,7 @@ async fn calculations__test_should_average_distinct_field() {
     check("L86", &avg);
     // `.group(:firm_id).distinct.average`: the grouped hash (SQL differs in its aliases).
     let grouped = Account::filter(Account::firm_id.eq(1))
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, avg_distinct(Account::credit_limit)))
         .all(&tx)
         .await;
@@ -164,7 +164,7 @@ async fn calculations__test_should_average_distinct_field() {
 macro_rules! by_firm {
     ($tx:expr, $filter:expr, $agg:expr) => {
         Account::filter($filter)
-            .group_by(Account::firm_id)
+            .group(Account::firm_id)
             .select((Account::firm_id, $agg))
             .all($tx)
             .await
@@ -210,7 +210,7 @@ async fn calculations__test_should_group_by_multiple_fields() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let rows = Account::query()
-        .group_by((Account::firm_id, Account::credit_limit))
+        .group((Account::firm_id, Account::credit_limit))
         .select((Account::firm_id, Account::credit_limit, count()))
         .all(&tx)
         .await
@@ -282,9 +282,9 @@ async fn calculations__test_should_limit_calculation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let keys = Account::filter(Account::firm_id.is_not_null())
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .order_by(Account::firm_id)
+        .order(Account::firm_id)
         .limit(2)
         .all(&tx)
         .await;
@@ -296,9 +296,9 @@ async fn calculations__test_should_limit_calculation_with_offset() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let keys = Account::filter(Account::firm_id.is_not_null())
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .order_by(Account::firm_id)
+        .order(Account::firm_id)
         .limit(2)
         .offset(1)
         .all(&tx)
@@ -314,7 +314,7 @@ async fn calculations__test_order_should_apply_before_count() {
     // here: the rows with a value in the select's column, counted over the window.
     let accounts = || {
         Account::query()
-            .order_by(Account::id.desc())
+            .order(Account::id.desc())
             .limit(4)
             .select(Account::firm_id)
     };
@@ -332,7 +332,7 @@ async fn calculations__test_limit_should_apply_before_count() {
     let tx = cx.tx().await;
     let accounts = || {
         Account::query()
-            .order_by(Account::id)
+            .order(Account::id)
             .limit(4)
             .select(Account::firm_id)
     };
@@ -347,7 +347,7 @@ async fn calculations__test_limit_should_apply_before_count_arel_attribute() {
     // An Arel attribute is the typed column, as everywhere in loco-orm.
     let accounts = || {
         Account::query()
-            .order_by(Account::id)
+            .order(Account::id)
             .limit(4)
             .select(Account::firm_id)
     };
@@ -407,7 +407,7 @@ async fn calculations__test_no_order_by_when_counting_all() {
     let tx = cx.tx().await;
     let (_, sql) = capture(
         Account::query()
-            .order_by(Account::id.desc())
+            .order(Account::id.desc())
             .limit(10)
             .count(&tx),
     )
@@ -421,7 +421,7 @@ async fn calculations__test_should_group_by_summed_field_having_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .having(sum(Account::credit_limit).gt(50))
         .select((Account::firm_id, sum(Account::credit_limit)))
         .all(&tx)
@@ -461,7 +461,7 @@ async fn calculations__test_should_calculate_grouped_with_invalid_field() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = Account::query()
-        .group_by(Account::firm_id)
+        .group(Account::firm_id)
         .select((Account::firm_id, count()))
         .all(&tx)
         .await
@@ -651,7 +651,7 @@ async fn calculations__test_count_with_column_and_options_parameter() {
 async fn calculations__test_count_with_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let q = Account::query().order_by(Account::credit_limit.asc());
+    let q = Account::query().order(Account::credit_limit.asc());
     let (n, sql) = capture(q.count(&tx)).await;
     check("L771", &n);
     check_sql("L771", &sql);
@@ -662,7 +662,7 @@ async fn calculations__test_count_with_reverse_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `reverse_order` is spelled out: the ordering terms with the direction flipped.
-    let q = Account::query().order_by(Account::credit_limit.desc());
+    let q = Account::query().order(Account::credit_limit.desc());
     let (n, sql) = capture(q.count(&tx)).await;
     check("L775", &n);
     check_sql("L775", &sql);
@@ -674,9 +674,9 @@ async fn calculations__test_count_with_where_and_order() {
     let tx = cx.tx().await;
     let named = || Account::filter(Account::firm_name.eq("37signals"));
     check("L779", &named().count(&tx).await);
-    let ordered = named().order_by(Account::firm_name.asc());
+    let ordered = named().order(Account::firm_name.asc());
     check("L780", &ordered.count(&tx).await);
-    let reversed = named().order_by(Account::firm_name.desc());
+    let reversed = named().order(Account::firm_name.desc());
     check("L781", &reversed.count(&tx).await);
 }
 
@@ -746,7 +746,7 @@ async fn calculations__test_sum_with_grouped_calculation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let grouped = Post::query()
-        .group_by(Post::tags_count)
+        .group(Post::tags_count)
         .select((Post::tags_count, sum(val(0))))
         .all(&tx)
         .await;
@@ -758,7 +758,7 @@ async fn calculations__test_distinct_is_honored_when_used_with_count_operation_a
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, count_of(Topic::author_name)))
         .all(&tx)
         .await
@@ -768,7 +768,7 @@ async fn calculations__test_distinct_is_honored_when_used_with_count_operation_a
         &all.as_ref().ok().and_then(|v| v.get("true")).cloned(),
     );
     let distinct = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, count_distinct(Topic::author_name)))
         .all(&tx)
         .await
@@ -785,7 +785,7 @@ async fn calculations__test_pluck() {
     let tx = cx.tx().await;
     // `async_pluck` is the same call.
     let ids = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .select(Topic::id)
         .all(&tx)
         .await;
@@ -813,7 +813,7 @@ async fn calculations__test_pluck_with_empty_in() {
 async fn calculations__test_pluck_multiple_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ordered = || Topic::query().order_by(Topic::id.asc());
+    let ordered = || Topic::query().order(Topic::id.asc());
     let two = ordered().select((Topic::id, Topic::title)).all(&tx).await;
     check("L1271", &two);
     let three = ordered()
@@ -828,7 +828,7 @@ async fn calculations__test_pluck_replaces_select_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `pluck` replaces the select list: `select` again does the same.
-    let takes = || Topic::query().order_by(Topic::id.asc());
+    let takes = || Topic::query().order(Topic::id.asc());
     check("L1310", &takes().select(Topic::id).all(&tx).await);
     check("L1311", &takes().select(Topic::approved).all(&tx).await);
 }
@@ -839,7 +839,7 @@ async fn calculations__test_pick_one() {
     let tx = cx.tx().await;
     // `pick(col)` is `select(col).first`; `heading` is an alias of `title`.
     let pick = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .select(Topic::title)
         .first(&tx)
         .await;
@@ -855,7 +855,7 @@ async fn calculations__test_pick_two() {
     let tx = cx.tx().await;
     let columns = || (Topic::author_name, Topic::author_email_address);
     let pick = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .select(columns())
         .first(&tx)
         .await;
@@ -903,13 +903,13 @@ async fn calculations__test_minimum_and_maximum_on_non_numeric_type() {
     let max_read = Topic::query().select(max(Topic::last_read)).one(&tx).await;
     check("L1557", &max_read);
     let grouped_min = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, min(Topic::last_read)))
         .all(&tx)
         .await;
     check("L1558", &grouped_min.map(grouped::map));
     let grouped_max = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, max(Topic::last_read)))
         .all(&tx)
         .await;
@@ -935,13 +935,13 @@ async fn calculations__test_minimum_and_maximum_on_time_attributes() {
     let max_at = Topic::query().select(max(Topic::written_on)).one(&tx).await;
     check("L1581", &max_at);
     let grouped_min = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, min(Topic::written_on)))
         .all(&tx)
         .await;
     check("L1589", &grouped_min.map(grouped::map));
     let grouped_max = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, max(Topic::written_on)))
         .all(&tx)
         .await;
@@ -952,7 +952,7 @@ async fn calculations__test_minimum_and_maximum_on_time_attributes() {
 
 /// `Account.joins(:firm)`: `INNER JOIN "companies" ON "companies"."id" = "accounts"."firm_id"`.
 fn accounts_with_firm() -> Query<assoc::Account, (assoc::Account, assoc::Company)> {
-    assoc::Account::query().join(assoc::Account::firm)
+    assoc::Account::query().joins(assoc::Account::firm)
 }
 
 #[tokio::test]
@@ -1002,7 +1002,7 @@ async fn calculations__test_should_count_field_in_joined_table_with_group_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = accounts_with_firm()
-        .group_by(assoc::Account::firm_id)
+        .group(assoc::Account::firm_id)
         .select((assoc::Account::firm_id, count_of(assoc::Company::id)))
         .all(&tx)
         .await;
@@ -1022,8 +1022,8 @@ async fn calculations__test_should_count_field_in_joined_table_with_group_by_whe
     let tx = cx.tx().await;
     // `Company.joins(:account).group("accounts.status").count`.
     let counts = assoc::Company::query()
-        .join(assoc::Company::account)
-        .group_by(assoc::Account::status)
+        .joins(assoc::Company::account)
+        .group(assoc::Account::status)
         .select((assoc::Account::status, count()))
         .all(&tx)
         .await;
@@ -1079,7 +1079,7 @@ async fn calculations__test_should_group_by_scoped_field() {
     // statement differs by column order: value only.
     let rows = core
         .related(assoc::Company::companies)
-        .group_by(assoc::Company::name)
+        .group(assoc::Company::name)
         .select((assoc::Company::name, sum(assoc::Company::id.raw())))
         .all(&tx)
         .await;
@@ -1124,7 +1124,7 @@ async fn calculations__test_distinct_count_with_order_and_limit() {
     let tx = cx.tx().await;
     let q = assoc::Account::query()
         .distinct()
-        .order_by(assoc::Account::firm_id)
+        .order(assoc::Account::firm_id)
         .limit(4);
     let (n, sql) = capture(q.count(&tx)).await;
     check("L409", &n);
@@ -1137,7 +1137,7 @@ async fn calculations__test_distinct_count_with_order_and_offset() {
     let tx = cx.tx().await;
     let q = assoc::Account::query()
         .distinct()
-        .order_by(assoc::Account::firm_id)
+        .order(assoc::Account::firm_id)
         .offset(2);
     let (n, sql) = capture(q.count(&tx)).await;
     check("L413", &n);
@@ -1150,7 +1150,7 @@ async fn calculations__test_distinct_count_with_order_and_limit_and_offset() {
     let tx = cx.tx().await;
     let q = assoc::Account::query()
         .distinct()
-        .order_by(assoc::Account::firm_id)
+        .order(assoc::Account::firm_id)
         .limit(4)
         .offset(2);
     let (n, sql) = capture(q.count(&tx)).await;
@@ -1164,7 +1164,7 @@ async fn calculations__test_distinct_joins_count_with_order_and_limit() {
     let tx = cx.tx().await;
     let q = accounts_with_firm()
         .distinct()
-        .order_by(assoc::Account::firm_id)
+        .order(assoc::Account::firm_id)
         .limit(3);
     let (n, sql) = capture(q.count(&tx)).await;
     check("L421", &n);
@@ -1177,7 +1177,7 @@ async fn calculations__test_distinct_joins_count_with_order_and_offset() {
     let tx = cx.tx().await;
     let q = accounts_with_firm()
         .distinct()
-        .order_by(assoc::Account::firm_id)
+        .order(assoc::Account::firm_id)
         .offset(2);
     let (n, sql) = capture(q.count(&tx)).await;
     check("L425", &n);
@@ -1190,7 +1190,7 @@ async fn calculations__test_distinct_joins_count_with_order_and_limit_and_offset
     let tx = cx.tx().await;
     let q = accounts_with_firm()
         .distinct()
-        .order_by(assoc::Account::firm_id)
+        .order(assoc::Account::firm_id)
         .limit(3)
         .offset(2);
     let (n, sql) = capture(q.count(&tx)).await;
@@ -1204,12 +1204,12 @@ async fn calculations__test_distinct_joins_count_with_order_and_limit_and_offset
 async fn calculations__test_should_not_perform_joined_include_by_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `includes(:firm)` without a reference to the firm's table preloads: `with` never
+    // `includes(:firm)` without a reference to the firm's table preloads: `includes` never
     // joins, and a count runs no preload at all.
     let (n, sql) = capture(async {
         let all = assoc::Account::query().count(&tx).await;
         let included = assoc::Account::query()
-            .with(assoc::Account::firm)
+            .includes(assoc::Account::firm)
             .count(&tx)
             .await;
         all.and(included)
@@ -1226,9 +1226,9 @@ async fn calculations__test_should_perform_joined_include_when_referencing_inclu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `where(companies: { name: ... })` references the table, so Rails eager-loads with a
-    // LEFT JOIN. loco-orm says so: `left_join` filters, `with` loads.
+    // LEFT JOIN. loco-orm says so: `left_joins` filters, `includes` loads.
     let q = assoc::Account::query()
-        .left_join(assoc::Account::firm)
+        .left_joins(assoc::Account::firm)
         .filter(assoc::Company::name.eq("37signals"));
     let (n, sql) = capture(q.select(count_distinct(assoc::Account::id)).one(&tx)).await;
     check("L652", &n);
@@ -1345,7 +1345,7 @@ async fn calculations__test_skip_query_cache_for_a_grouped_calculation() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let grouped = |q: Query<Account>| {
-        q.group_by(Account::firm_id)
+        q.group(Account::firm_id)
             .select((Account::firm_id, sum(Account::credit_limit)))
             .all(&cache)
     };
@@ -1368,7 +1368,7 @@ async fn calculations__test_should_group_by_multiple_fields_having_functions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let c = Topic::query()
-        .group_by((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
+        .group((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
         .select((
             Topic::author_name,
             coalesce_of(Topic::type_, Topic::title),
@@ -1398,7 +1398,7 @@ async fn companies_by_upper_type(
     tx: &impl Executor,
 ) -> Result<std::collections::HashMap<Option<String>, i64>> {
     Company::query()
-        .group_by(upper(Company::type_))
+        .group(upper(Company::type_))
         .select((upper(Company::type_), count()))
         .all(tx)
         .await
@@ -1544,7 +1544,7 @@ async fn calculations__test_should_group_by_summed_field_through_association_and
     let core = rails_core(&tx).await;
     let by_name = core
         .related(assoc::Company::companies)
-        .group_by(assoc::Company::name)
+        .group(assoc::Company::name)
         .having(sum(assoc::Company::id.raw()).gt(7))
         .select((assoc::Company::name, sum(assoc::Company::id.raw())))
         .all(&tx)
@@ -1571,7 +1571,7 @@ async fn calculations__test_should_return_type_casted_values_with_group_and_expr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let by_firm = Account::query()
-        .group_by(Account::firm_name)
+        .group(Account::firm_name)
         .select((
             Account::firm_name,
             sum(cast::<f64, _>(Account::credit_limit) * 0.01),
@@ -1597,7 +1597,7 @@ async fn calculations__test_distinct_count_all_with_custom_select_and_order() {
     let q = Account::query()
         .select(Account::credit_limit % 10)
         .distinct()
-        .order_by((Account::credit_limit % 10).asc());
+        .order((Account::credit_limit % 10).asc());
     // Both lines are `assert_queries_count(1) { count }`: the keyed value is the number of
     // statements the count sent (loco counts with `COUNT(DISTINCT expr)`, not Rails' derived
     // table, so the SQL text is not compared), and the first inner `assert_equal` is the count (3).

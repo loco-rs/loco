@@ -58,7 +58,7 @@ async fn arel__visitors__dot__test_klass_name_gsub_2() {
         ),
         (User::query().offset(1).to_dot(), "Arel::Nodes::Offset"),
         (
-            User::query().order_by(User::id.desc()).to_dot(),
+            User::query().order(User::id.desc()).to_dot(),
             "Arel::Nodes::Descending",
         ),
         (

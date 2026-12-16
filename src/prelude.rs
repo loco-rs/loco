@@ -18,30 +18,30 @@ pub use include_dir::{include_dir, Dir};
 // query is exported a second time as `ModelQuery` (`fn published() ->
 // ModelQuery<Post>`), and the other shadowed names stay reachable as `orm::Error`,
 // `orm::Result`, `orm::Json` and `orm::Query`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::orm;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::prelude::*;
 /// The ORM's query builder (`loco_orm::Query`) under a name that does not clash
 /// with axum's `Query` extractor: `fn published() -> ModelQuery<Post>`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::Query as ModelQuery;
 // `select` is also the HTML selector helper of `testing-html` (`loco_rs::testing::select`):
 // with a database the query builder's `select` is the one the prelude means.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::sql::select;
 // The SQL functions (`count`, `sum`, `coalesce`, ...) and `excluded`: `sql::count()`, or
 // `use loco_rs::prelude::sql::*` where a select list is built.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::sql;
 // sugar for controller views to use `data!({"item": ..})` instead of `json!`
 pub use serde_json::json as data;
 
-#[cfg(feature = "auth_session_encrypted")]
+#[cfg(feature = "auth")]
 pub use crate::auth::cookies::EncryptedCookies;
-#[cfg(feature = "auth_oauth")]
+#[cfg(feature = "oauth")]
 pub use crate::auth::oauth::{Identity, OAuthFailure, OAuthHandler, SignIn};
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use crate::auth::{
     cookies::SignedCookies,
     session::{CurrentUser, Flash, MaybeCurrentUser, Session, SessionUser},
@@ -57,11 +57,11 @@ pub use crate::controller::extractor::shared_store::SharedStore;
 // Deprecated in favour of `Valid<Json<T>>`; in the prelude until 2.0.
 #[allow(deprecated)]
 pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::model::{Authenticable, ModelError, ModelResult};
-#[cfg(feature = "multi-tenancy")]
+#[cfg(loco_db)]
 pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
@@ -94,17 +94,17 @@ pub use crate::notifications::{self, Notifier};
 // `Query(p): Query<PaginationQuery>` in, `ModelQuery::paginate(p.page, p.page_size, &db)`
 // for a `Page<T>`, and `Pager::from(page)` out.
 //
-// Gated to match the module it re-exports: `views::pagination` is `with-db`,
+// Gated to match the module it re-exports: `views::pagination` needs a database,
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
-#[cfg(feature = "testing-core")]
+#[cfg(feature = "testing")]
 pub use crate::testing::prelude::*;
 pub use validator::Validate;
 
 pub use crate::controller::extractor::valid::{Invalid, Valid};
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
 // Typed access to what the app registered: `Service(svc): Service<Arc<Svc>>`,
 // `Settings(s): Settings<AppSettings>`. The database handle is the ORM's `Db`
@@ -120,7 +120,6 @@ pub use crate::controller::extractor::app::{Service, Settings};
 pub use crate::errors::{HttpError, OrNotFound};
 // What `HttpError::status` returns.
 pub use axum::http::StatusCode;
-#[cfg(feature = "macros")]
 pub use loco_macros::HttpError;
 
 // URLs from routes: `path(posts::show, id)` in a handler. A renamed handler
@@ -189,6 +188,6 @@ mod tests {
 ///     X::query()
 /// }
 /// ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[doc(hidden)]
 pub mod orm_prelude_guard {}

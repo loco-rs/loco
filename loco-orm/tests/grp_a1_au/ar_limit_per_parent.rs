@@ -1,4 +1,4 @@
-//! `Author::books.order_by(..).limit_per_parent(n)` (D1325): the first `n` rows of each parent in
+//! `Author::books.order(..).limit_per_parent(n)` (D1325): the first `n` rows of each parent in
 //! one windowed preload statement. SQLite always, Postgres when `ORM_PG_URL` is set. Guide
 //! `querying.md` §352.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -79,8 +79,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // The newest two books of each author, in one statement for the books.
     seen.lock().unwrap().clear();
     let authors = Author::query()
-        .with(Author::books.order_by(Book::id.desc()).limit_per_parent(2))
-        .order_by(Author::id)
+        .includes(Author::books.order(Book::id.desc()).limit_per_parent(2))
+        .order(Author::id)
         .all(db)
         .await?;
     let titles: Vec<Vec<String>> = authors
@@ -98,21 +98,21 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `n` larger than the rows there are: everything. `0`: nothing.
     let authors = Author::query()
-        .with(Author::books.order_by(Book::id).limit_per_parent(10))
-        .order_by(Author::id)
+        .includes(Author::books.order(Book::id).limit_per_parent(10))
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(authors[0].books().len(), 4);
     let authors = Author::query()
-        .with(Author::books.order_by(Book::id).limit_per_parent(0))
+        .includes(Author::books.order(Book::id).limit_per_parent(0))
         .all(db)
         .await?;
     assert!(authors.iter().all(|a| a.books().is_empty()));
 
     // A `through` relation: the key is a joined column, carried out of the derived table.
     let authors = Author::query()
-        .with(Author::reviews.limit_per_parent(2))
-        .order_by(Author::id)
+        .includes(Author::reviews.limit_per_parent(2))
+        .order(Author::id)
         .all(db)
         .await?;
     let counts: Vec<usize> = authors.iter().map(|a| a.reviews().len()).collect();
@@ -120,12 +120,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Nested loads and a filter ride on the windowed rows.
     let authors = Author::query()
-        .with(
+        .includes(
             Author::books
                 .filter(Book::title.ne("a4"))
-                .order_by(Book::id.desc())
+                .order(Book::id.desc())
                 .limit_per_parent(1)
-                .with(Book::reviews),
+                .includes(Book::reviews),
         )
         .filter(Author::name.eq("Ann"))
         .all(db)
@@ -137,7 +137,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Beside a `with_count`: the count is not limited.
     let authors = Author::query()
-        .with(Author::books.order_by(Book::id.desc()).limit_per_parent(1))
+        .includes(Author::books.order(Book::id.desc()).limit_per_parent(1))
         .with_count(Author::books)
         .filter(Author::name.eq("Ann"))
         .all(db)

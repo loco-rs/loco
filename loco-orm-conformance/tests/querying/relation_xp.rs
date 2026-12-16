@@ -16,7 +16,7 @@ async fn relation__where__test_where_with_table_name() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -33,7 +33,7 @@ async fn relation__where__test_where_with_blank_conditions() {
     // Ruby blanks are one Rust spelling.
     for _ in 0..4 {
         let rows = Edge::filter(condition(""))
-            .order_by(Edge::sink_id.asc())
+            .order(Edge::sink_id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -46,7 +46,7 @@ async fn relation__select__test_select_with_hash_argument_without_aliases() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let (title, post_title) = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((Post::title, raw_expr::<String>("title as post_title")))
         .first(&tx)
         .await
@@ -73,7 +73,7 @@ async fn aliased_keys(key: &str) {
     let tx = cx.tx().await;
     // `.joins(:comments).includes(:comments).first.attributes.keys`
     let first = RPost::query()
-        .join(RPost::comments)
+        .joins(RPost::comments)
         .select_as::<FieldAlias>()
         .first(&tx)
         .await
@@ -103,7 +103,7 @@ async fn relation__select__test_star_select_with_joins_and_includes() {
     let tx = cx.tx().await;
     // `select("posts.*").joins(:comments).includes(:comments).first.attributes.keys`: every
     // column of posts, which is the model itself.
-    let first = RPost::query().join(RPost::comments).first(&tx).await;
+    let first = RPost::query().joins(RPost::comments).first(&tx).await;
     let keys: Vec<&str> = match first {
         Ok(Some(_)) => <RPost as loco_orm::model::Model>::COLUMNS
             .iter()
@@ -180,7 +180,7 @@ async fn relation__predicate_builder__test_registering_new_handlers_for_associat
     let _cx = Cx::new(&[]).await;
     // `Reply.joins(:topic).where(topics: { title: /rails/ })`
     let sql = Reply::query()
-        .join(Reply::topic)
+        .joins(Reply::topic)
         .filter(T3Topic::title.regexp("rails"))
         .to_sql_inline(PG)
         .unwrap();
@@ -193,7 +193,7 @@ async fn relation__predicate_builder__test_registering_new_handlers_for_joins() 
     // `Reply.belongs_to :regexp_topic, -> { where(title: /rails/) }`, then `Reply.joins(:regexp_topic)`:
     // the association's own scope is the `scope =` of its declaration.
     let sql = Reply::query()
-        .join(Reply::regexp_topic)
+        .joins(Reply::regexp_topic)
         .to_sql_inline(PG)
         .unwrap();
     // Rails aliases the join `regexp_topic`; loco-orm names a self-join `<relation plural>_<parent table>`

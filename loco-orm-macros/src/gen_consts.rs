@@ -263,8 +263,8 @@ impl<'a> Generator<'a> {
                 #krate::DelegatedInfo {
                     role: #role_text,
                     types: &[#(#names),*],
-                    foreign_type: <#module::#ident as #p::Morph>::TYPE_COLUMN,
-                    foreign_key: <#module::#ident as #p::Morph>::ID_COLUMN,
+                    foreign_type: <#module::__col::#ident as #p::Morph>::TYPE_COLUMN,
+                    foreign_key: <#module::__col::#ident as #p::Morph>::ID_COLUMN,
                 }
             });
         }
@@ -350,7 +350,7 @@ impl<'a> Generator<'a> {
             .map(|i| i.unraw().to_string())
             .collect();
         let mut consts: Vec<Tokens> = names
-            .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
+            .map(|name| quote! { pub const #name: #module::__col::#name = #module::#name; })
             .collect();
         // `alias_attribute :heading, :title` (D1897): a second const of the same column, so a
         // condition, an order, a select or a group by the alias is the column.
@@ -364,7 +364,7 @@ impl<'a> Generator<'a> {
             taken.insert(alias.clone());
             let own = &field.ident;
             let alias = format_ident!("{}", alias);
-            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+            consts.push(quote! { pub const #alias: #module::__col::#own = #module::#own; });
         }
         // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
         // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
@@ -404,7 +404,7 @@ impl<'a> Generator<'a> {
             }
             taken.insert(alias.clone());
             let alias = format_ident!("{}", alias);
-            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+            consts.push(quote! { pub const #alias: #module::__col::#own = #module::#own; });
         }
         let stored_attrs = self
             .fields
@@ -544,7 +544,7 @@ impl<'a> Generator<'a> {
 
                 /// A bulk insert of finished create shapes: `.run(tx)` sends them in
                 /// as few statements as possible and returns the number inserted.
-                pub fn insert_many<R>(rows: R) -> #p::InsertMany<#model>
+                pub fn insert_all<R>(rows: R) -> #p::InsertMany<#model>
                 where
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,
@@ -563,7 +563,7 @@ impl<'a> Generator<'a> {
                 }
 
                 /// `upsert` for many rows, in a transaction.
-                pub fn upsert_many<R>(rows: R) -> #p::Upsert<#model, #p::Bulk>
+                pub fn upsert_all<R>(rows: R) -> #p::Upsert<#model, #p::Bulk>
                 where
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,
@@ -614,7 +614,7 @@ impl<'a> Generator<'a> {
                 let length = f.secure_token?;
                 let ident = &f.ident;
                 Some(quote! {
-                    impl #p::SecureToken for #module::#ident {
+                    impl #p::SecureToken for #module::__col::#ident {
                         const LENGTH: usize = #length;
                     }
                 })
@@ -628,14 +628,14 @@ impl<'a> Generator<'a> {
             let name = format!("{attribute}_reset");
             let reset = f.secure_reset_expires.map(|secs| {
                 quote! {
-                    impl #p::ResetsPassword for #module::#ident {
+                    impl #p::ResetsPassword for #module::__col::#ident {
                         const RESET_NAME: &'static str = #name;
                         const RESET_EXPIRES_IN: u64 = #secs;
                     }
                 }
             });
             Some(quote! {
-                impl #p::SecurePassword for #module::#ident {
+                impl #p::SecurePassword for #module::__col::#ident {
                     const COST: u32 = #cost;
                 }
                 #reset
@@ -736,7 +736,7 @@ impl<'a> Generator<'a> {
                     quote! {}
                 };
                 Some(quote! {
-                    impl #module::#ident {
+                    impl #module::__col::#ident {
                         /// `where(col: value)` through `#[column(normalize = ..)]` (Rails normalizes
                         /// the value of a finder): a blank value that normalizes to nothing is `IS NULL`.
                         #[must_use]

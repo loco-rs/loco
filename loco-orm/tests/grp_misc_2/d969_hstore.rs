@@ -111,14 +111,14 @@ async fn key_tests_and_edits() -> Result<()> {
         .update_all(&db)
         .await?;
     assert_eq!(n, 1);
-    let a = Store::filter(Store::name.eq("a")).one(&db).await?;
+    let a = Store::filter(Store::name.eq("a")).sole(&db).await?;
     assert_eq!(a.attrs.unwrap().get("z"), Some("9"));
     Store::filter(Store::name.eq("ab"))
         .change()
         .attrs(Store::attrs.without_key("b"))
         .update_all(&db)
         .await?;
-    let ab = Store::filter(Store::name.eq("ab")).one(&db).await?;
+    let ab = Store::filter(Store::name.eq("ab")).sole(&db).await?;
     assert!(!ab.attrs.unwrap().contains_key("b"));
     raw::execute("DROP TABLE d969_stores").run(&db).await?;
     // Leave the shared database as found: the schema-dump tests expect no extensions.

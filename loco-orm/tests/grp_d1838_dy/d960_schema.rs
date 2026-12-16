@@ -105,7 +105,7 @@ async fn serial_collation_generated(db: &Db) -> Result<()> {
         .run(db)
         .await?;
     }
-    let people = Person::query().order_by(Person::id.asc()).all(db).await?;
+    let people = Person::query().order(Person::id.asc()).all(db).await?;
     let (a, b) = (people[0].clone(), people[1].clone());
     assert_eq!(*b.id.get(), *a.id.get() + 1);
     let table = db.schema().table("d960_s_people").await?.unwrap();

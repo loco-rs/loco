@@ -12,6 +12,7 @@ impl<'a> Generator<'a> {
         let module = &self.module;
         let mut items = Vec::new();
         let mut decoys = Vec::new();
+        let mut col_aliases = Vec::new();
         let null_of = |nullable: bool| {
             if nullable {
                 quote!(#p::Nullable)
@@ -22,6 +23,7 @@ impl<'a> Generator<'a> {
 
         for field in self.transients {
             let ident = &field.ident;
+            col_aliases.push(quote! { pub type #ident = super::#ident; });
             let ty = &field.ty;
             let column = format!("~{}", field.ident.unraw());
             let null = null_of(field.nullable);
@@ -42,7 +44,25 @@ impl<'a> Generator<'a> {
             let ty = &field.ty;
             let column = &field.column;
             decoys.push(quote! { pub enum #ident {} });
+            if !field.spike_plain() {
+                col_aliases.push(quote! { pub type #ident = super::#ident; });
+            }
             match &field.kind {
+                FieldKind::Plain if field.spike_plain() => {
+                    let index = self
+                        .fields
+                        .iter()
+                        .filter(|f| f.spike_plain())
+                        .position(|f| std::ptr::eq(f, field))
+                        .unwrap_or(0);
+                    let (group, slot) = (index / 32, index % 32);
+                    col_aliases.push(quote! { pub type #ident = super::#ident; });
+                    items.push(quote! {
+                        pub type #ident = #p::Col<#model, __names::#ident, #group, #slot>;
+                        #[allow(non_upper_case_globals)]
+                        pub const #ident: #ident = #p::Col::new();
+                    });
+                }
                 FieldKind::Plain => {
                     let null = null_of(field.nullable);
                     // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
@@ -343,7 +363,19 @@ impl<'a> Generator<'a> {
         }
 
         let mut checks: Vec<Tokens> = Vec::new();
+        let decoys_before = decoys.len();
         self.relation_markers(&mut items, &mut decoys, &mut checks)?;
+        for d in decoys.iter().skip(decoys_before) {
+            let name: syn::Ident = syn::parse2(
+                d.clone()
+                    .into_iter()
+                    .nth(2)
+                    .map(|t| t.into())
+                    .unwrap_or_default(),
+            )
+            .expect("relation marker name");
+            col_aliases.push(quote! { pub type #name = super::#name; });
+        }
 
         Ok(quote! {
             #[allow(non_camel_case_types, non_snake_case, dead_code)]
@@ -351,7 +383,7 @@ impl<'a> Generator<'a> {
                 use super::*;
 
                 /// The row type of a query with the relations `R` loaded, in the order of
-                /// the `with` calls: `With<(author, comments)>`.
+                /// the `includes` calls: `With<(author, comments)>`.
                 pub type With<R> = #p::With<#model, R>;
 
                 /// The columns `set_some` may write: the ones the typed setters write (not the
@@ -445,6 +477,13 @@ impl<'a> Generator<'a> {
                 #[doc(hidden)]
                 pub mod __names {
                     #(#decoys)*
+                }
+
+                // The column types under the column's own name, for the code the macro writes.
+                #[doc(hidden)]
+                pub mod __col {
+                    use super::*;
+                    #(#col_aliases)*
                 }
 
                 #(#items)*

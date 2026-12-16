@@ -59,7 +59,7 @@ fn failed<T>(r: &Result<T>) -> Value {
 
 async fn names(e: &impl Executor) -> Vec<String> {
     Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .all(e)
         .await
         .unwrap()
@@ -90,13 +90,13 @@ async fn r02(_db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
     let big = Item::filter(Item::qty.ge(5))
-        .order_by(Item::name)
+        .order(Item::name)
         .select(Item::name)
         .all(&rd)
         .await
         .unwrap();
     json!({"big": big, "count": Item::query().count(&rd).await.unwrap(),
-           "first": Item::query().order_by(Item::id).first(&rd).await.unwrap().map(|i| i.name)})
+           "first": Item::query().order(Item::id).first(&rd).await.unwrap().map(|i| i.name)})
 }
 
 /// R03 `create` through the reading role raises `ReadOnlyError` and stores nothing.
@@ -318,7 +318,7 @@ async fn r17(_db: &Db) -> Value {
 async fn r18(_db: &Db) -> Value {
     let r = registry().await;
     let rd = r.route(APP, &reading()).unwrap();
-    let all = Item::query().order_by(Item::id).all(&rd).await.unwrap();
+    let all = Item::query().order(Item::id).all(&rd).await.unwrap();
     json!(all
         .iter()
         .map(|i| json!([i.name, i.qty]))

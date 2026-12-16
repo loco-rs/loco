@@ -16,7 +16,7 @@ async fn relations__test_finding_with_cross_table_order_and_limit() {
     let tx = cx.tx().await;
     let tags = Tag::query()
         .eager_load(Tag::taggings)
-        .order_by((
+        .order((
             raw_expr::<String>("tags.name asc"),
             raw_expr::<String>("taggings.taggable_id asc"),
             raw_expr::<String>(REPLACE),
@@ -34,7 +34,7 @@ async fn relations__test_finding_with_complex_order_and_limit() {
     let tx = cx.tx().await;
     let tags = Tag::query()
         .eager_load(Tag::taggings)
-        .order_by(raw_expr::<String>(REPLACE))
+        .order(raw_expr::<String>(REPLACE))
         .limit(1)
         .all(&tx)
         .await
@@ -48,7 +48,7 @@ async fn relations__test_finding_with_complex_order() {
     let tx = cx.tx().await;
     let tags = Tag::query()
         .eager_load(Tag::taggings)
-        .order_by(raw_expr::<String>(REPLACE))
+        .order(raw_expr::<String>(REPLACE))
         .all(&tx)
         .await
         .expect("tags");
@@ -64,7 +64,7 @@ async fn relations__test_finding_with_sanitized_order() {
     let dialect = cx.tx().await.dialect();
     let order = |c: raw::RawCond| {
         Tag::query()
-            .order_by(c.expr::<i64>())
+            .order(c.expr::<i64>())
             .to_sql_inline(dialect)
             .expect("sql")
     };
@@ -82,7 +82,7 @@ async fn relations__test_finding_with_arel_sql_order() {
     let dialect = cx.tx().await.dialect();
     let order = |c: raw::RawCond| {
         Tag::query()
-            .order_by(c.expr::<i64>())
+            .order(c.expr::<i64>())
             .to_sql_inline(dialect)
             .expect("sql")
     };
@@ -126,7 +126,7 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
     let posts = || {
         Post::query()
             .eager_load(Post::comments)
-            .order_by(raw_expr::<i64>("comments.id"))
+            .order(raw_expr::<i64>("comments.id"))
             .select(Post::type_)
     };
     let (n, sql, control) = capture_counted(posts().count(&tx)).await;
@@ -137,7 +137,7 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
     let loaded = || {
         Post::query()
             .eager_load(Post::comments)
-            .order_by(raw_expr::<i64>("comments.id"))
+            .order(raw_expr::<i64>("comments.id"))
     };
     let (rows, sql, control) = capture_counted(loaded().all(&tx)).await;
     check("L1092", &(sql.statements.len() + control));
@@ -162,27 +162,39 @@ mod references {
     async fn relations__test_automatically_added_where_references() {
         let _cx = Cx::new(&[]).await;
         // `Post.where(comments: { body: "Bla" })` and `Post.where("comments.body" => "Bla")`: the condition is on a column of `comments`.
-        let scope = posts().join(Post::comments).filter(Comment::body.eq("Bla"));
+        let scope = posts()
+            .joins(Post::comments)
+            .filter(Comment::body.eq("Bla"));
         check("L1937", &scope.references_values());
-        let scope = posts().join(Post::comments).filter(Comment::body.eq("Bla"));
+        let scope = posts()
+            .joins(Post::comments)
+            .filter(Comment::body.eq("Bla"));
         check("L1940", &scope.references_values());
     }
 
     #[tokio::test]
     async fn relations__test_automatically_added_where_not_references() {
         let _cx = Cx::new(&[]).await;
-        let scope = posts().join(Post::comments).filter(Comment::body.ne("Bla"));
+        let scope = posts()
+            .joins(Post::comments)
+            .filter(Comment::body.ne("Bla"));
         check("L1945", &scope.references_values());
-        let scope = posts().join(Post::comments).filter(Comment::body.ne("Bla"));
+        let scope = posts()
+            .joins(Post::comments)
+            .filter(Comment::body.ne("Bla"));
         check("L1948", &scope.references_values());
     }
 
     #[tokio::test]
     async fn relations__test_automatically_added_having_references() {
         let _cx = Cx::new(&[]).await;
-        let scope = posts().join(Post::comments).having(Comment::body.eq("Bla"));
+        let scope = posts()
+            .joins(Post::comments)
+            .having(Comment::body.eq("Bla"));
         check("L1953", &scope.references_values());
-        let scope = posts().join(Post::comments).having(Comment::body.eq("Bla"));
+        let scope = posts()
+            .joins(Post::comments)
+            .having(Comment::body.eq("Bla"));
         check("L1956", &scope.references_values());
     }
 
@@ -191,37 +203,35 @@ mod references {
         let _cx = Cx::new(&[]).await;
         check(
             "L1961",
-            &posts().order_by(text("comments.body")).references_values(),
+            &posts().order(text("comments.body")).references_values(),
         );
         check(
             "L1965",
             &posts()
-                .order_by(text("\"comments\".\"id\""))
+                .order(text("\"comments\".\"id\""))
                 .references_values(),
         );
         check(
             "L1968",
             &posts()
-                .order_by((text("comments.body"), text("yaks.body")))
+                .order((text("comments.body"), text("yaks.body")))
                 .references_values(),
         );
         // Not inferring `yaks`: one text, one table.
         check(
             "L1972",
             &posts()
-                .order_by(text("comments.body, yaks.body"))
+                .order(text("comments.body, yaks.body"))
                 .references_values(),
         );
         check(
             "L1975",
-            &posts()
-                .order_by(text("comments.body asc"))
-                .references_values(),
+            &posts().order(text("comments.body asc")).references_values(),
         );
         check(
             "L1978",
             &posts()
-                .order_by(text("foo(comments.body)"))
+                .order(text("foo(comments.body)"))
                 .references_values(),
         );
     }
@@ -276,8 +286,8 @@ async fn relations__test_group_with_select_and_includes() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let rows = Post::query()
-        .group_by(Post::author_id)
-        .order_by(Post::author_id)
+        .group(Post::author_id)
+        .order(Post::author_id)
         .select((Post::author_id, count_of(Post::author_id)))
         .with_related(Post::author, |(author_id, _)| *author_id, &tx)
         .await

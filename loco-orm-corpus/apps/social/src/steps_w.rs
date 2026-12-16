@@ -227,7 +227,7 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         Post::filter(
             Post::author_id.eq(uid(b)) & vis(a) & (Post::repost_of_id.is_null() | reposted_visible),
         )
-        .order_by((Post::created_at.desc(), Post::id.desc()))
+        .order((Post::created_at.desc(), Post::id.desc()))
         .limit(20)
         .select((val(uid(a)), Post::id, Post::author_id, Post::created_at)),
     )
@@ -627,7 +627,7 @@ pub async fn s37(db: &Db) -> Value {
 pub async fn s38(db: &Db) -> Value {
     in_tx!(db, tx => {
         let top = Notification::filter(Notification::recipient_id.eq(uid(1)))
-            .order_by(Notification::id.desc())
+            .order(Notification::id.desc())
             .first(&tx)
             .await?
             .map_or(0, |n| *n.id.get());
@@ -657,7 +657,7 @@ type Counters = (i32, i32, i32, i32);
 
 async fn user_snapshot(db: &Db) -> Vec<(i64, Counters)> {
     User::query()
-        .order_by(User::id)
+        .order(User::id)
         .all(db)
         .await
         .unwrap()
@@ -673,7 +673,7 @@ async fn user_snapshot(db: &Db) -> Vec<(i64, Counters)> {
 
 async fn post_snapshot(db: &Db) -> Vec<(i64, Counters)> {
     Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap()
@@ -791,7 +791,7 @@ pub async fn s42(db: &Db) -> Value {
                             & not_exists(blocks)
                             & (Post::visibility.ne(2) | exists(mentioned)))),
             )
-            .order_by((Post::created_at.desc(), Post::id.desc()))
+            .order((Post::created_at.desc(), Post::id.desc()))
             .limit(800)
             .select((val(uid(9)), Post::id, Post::author_id, Post::created_at)),
         )
@@ -822,7 +822,7 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
     let mut old_tags: Vec<Hashtag> = Hashtag::filter(Hashtag::id.in_query(
         PostHashtag::filter(PostHashtag::post_id.eq(p.id)).select(PostHashtag::hashtag_id),
     ))
-    .order_by(Hashtag::name)
+    .order(Hashtag::name)
     .all(e)
     .await?;
     old_tags.sort_by(|a, b| a.name.cmp(&b.name));

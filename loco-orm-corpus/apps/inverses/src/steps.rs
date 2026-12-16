@@ -55,8 +55,8 @@ fn titles<'a>(v: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
 async fn v01(db: &Db) -> Value {
     let before = selects(db);
     let authors = Author::query()
-        .with(Author::books)
-        .order_by(Author::id)
+        .includes(Author::books)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -79,7 +79,7 @@ async fn v02(db: &Db) -> Value {
     let books = author.related(Author::plain_books).all(db).await.unwrap();
     let mut names = vec![];
     for b in &books {
-        names.push(b.related(Book::author).one(db).await.unwrap().name);
+        names.push(b.related(Book::author).sole(db).await.unwrap().name);
     }
     json!({"books": books.len(), "parents": names, "statements": selects(db) - before, "has_inverse": has_inverse(Author::plain_books)})
 }
@@ -90,7 +90,7 @@ async fn v03(db: &Db) -> Value {
     let before = selects(db);
     let books = author
         .related(Author::books)
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await
         .unwrap();
@@ -101,8 +101,8 @@ async fn v03(db: &Db) -> Value {
 /// V04 the other direction is not filled (no `has_many_inversing`): `book.author` does not load `author.books`.
 async fn v04(db: &Db) -> Value {
     let books = Book::query()
-        .with(Book::author)
-        .order_by(Book::id)
+        .includes(Book::author)
+        .order(Book::id)
         .all(db)
         .await
         .unwrap();
@@ -114,8 +114,8 @@ async fn v04(db: &Db) -> Value {
 async fn v05(db: &Db) -> Value {
     let before = selects(db);
     let authors = Author::query()
-        .with(Author::profile)
-        .order_by(Author::id)
+        .includes(Author::profile)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -134,7 +134,7 @@ async fn v06(db: &Db) -> Value {
     let recent = author.related(Author::recent_books).all(db).await.unwrap();
     let mut lazily = vec![];
     for b in &recent {
-        lazily.push(b.related(Book::author).one(db).await.unwrap().name);
+        lazily.push(b.related(Book::author).sole(db).await.unwrap().name);
     }
     let scoped_no_inverse = selects(db) - before;
     let before = selects(db);
@@ -156,8 +156,8 @@ async fn v06(db: &Db) -> Value {
 async fn v07(db: &Db) -> Value {
     let before = selects(db);
     let authors = Author::query()
-        .with(Author::notes)
-        .order_by(Author::id)
+        .includes(Author::notes)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -186,7 +186,7 @@ async fn v07(db: &Db) -> Value {
     let ann = Author::find(Id::new(1), db).await.unwrap();
     let lazy = ann
         .related(Author::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .all(db)
         .await
         .unwrap();

@@ -9,7 +9,7 @@ async fn arel__visitors__sqlite__test_does_not_support_locking() {
     // Rails compiles the lock to `""` on SQLite and `FOR UPDATE` on PostgreSQL. loco-orm
     // renders the clause as nothing on SQLite (SPEC §4.8): there the oracle checks that
     // the statement ran with no lock clause, and on PostgreSQL it matches `FOR UPDATE`.
-    let (rows, sql) = capture(User::query().for_update().all(cx.db())).await;
+    let (rows, sql) = capture(User::query().lock().all(cx.db())).await;
     rows.expect("locked select");
     check_sql("L25", &sql);
 }

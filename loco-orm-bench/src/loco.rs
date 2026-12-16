@@ -1,5 +1,5 @@
-//! loco-orm, written the way its guide says: `find`, `query().order_by().limit().all()`,
-//! `Post::new()...create()`, `post.change()...update()`, `with(User::posts)`.
+//! loco-orm, written the way its guide says: `find`, `query().order().limit().all()`,
+//! `Post::new()...create()`, `post.change()...update()`, `includes(User::posts)`.
 
 use loco_orm::prelude::*;
 use loco_orm::ConnectOptions;
@@ -78,7 +78,7 @@ impl Bench {
                 .filter(Post::id.eq(Id::<Post>::new(id)))
                 .limit(1)
         };
-        let list = |n: u64| Post::query().order_by(Post::id).limit(n);
+        let list = |n: u64| Post::query().order(Post::id).limit(n);
         // Queries are built outside the counted region; only the render is counted.
         let queries: Vec<_> = (1..=1000).map(find).collect();
         // reason: `queries` was just built from `1..=1000`, so index 0 exists.
@@ -141,7 +141,7 @@ impl Bench {
             }),
             1 => timed!(iters, |_i| {
                 let posts = Post::query()
-                    .order_by(Post::id)
+                    .order(Post::id)
                     .limit(100)
                     .all(db)
                     .await
@@ -177,8 +177,8 @@ impl Bench {
             }),
             _ => timed!(iters, |_i| {
                 let users = User::query()
-                    .with(User::posts)
-                    .order_by(User::id)
+                    .includes(User::posts)
+                    .order(User::id)
                     .limit(USERS as u64)
                     .all(db)
                     .await

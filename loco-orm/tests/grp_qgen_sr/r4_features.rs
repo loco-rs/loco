@@ -115,7 +115,7 @@ async fn guide_inline_and_grouped(
     let ids: Vec<Id<Item>> = Item::query().select(Item::id).all(db).await?;
     let (n, statements) = sent(log, async {
         Item::filter(Item::id.in_list(ids.clone()))
-            .group_by(Item::id)
+            .group(Item::id)
             .having(max(Item::score).ge(3))
             .change()
             .name("kept")
@@ -144,7 +144,7 @@ async fn guide_inline_and_grouped(
     // `Tag.joins(:item).update_all("label = items.name")`: a SET value reads the joined table.
     let (n, statements) = sent(log, async {
         Tag::query()
-            .join(Tag::item)
+            .joins(Tag::item)
             .all_rows()
             .change()
             .label(joined::<Tag, _>(Item::name))
@@ -161,7 +161,7 @@ async fn guide_inline_and_grouped(
     assert_eq!(statements, [alias]);
     let labels: Vec<String> = Tag::query()
         .select(Tag::label)
-        .order_by(Tag::id.asc())
+        .order(Tag::id.asc())
         .all(db)
         .await?;
     assert_eq!(labels, ["Tea", "kept", "kept"]);

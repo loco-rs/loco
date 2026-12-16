@@ -52,17 +52,14 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     // row order is not part of what is compared (`reverse_unordered_selects` flips it).
     let rows = Subscription::query()
         .filter(Subscription::subscriber_id.eq("webster132"))
-        .order_by(Subscription::id)
+        .order(Subscription::id)
         .all(&tx)
         .await;
     // Both reads return the same two rows; each is checked against the recorded relation.
     check("L72#0", &relation("Subscription", &rows));
     check(
         "L72#0",
-        &relation(
-            "Subscription",
-            &subs.order_by(Subscription::id).all(&tx).await,
-        ),
+        &relation("Subscription", &subs.order(Subscription::id).all(&tx).await),
     );
 }
 
@@ -80,7 +77,7 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
     check("L79/0:assert_equal", &size.unwrap());
     check(
         "L83",
-        &relation("Essay", &essays.order_by(Essay::id).all(&tx).await),
+        &relation("Essay", &essays.order(Essay::id).all(&tx).await),
     );
 }
 
@@ -272,7 +269,7 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
         .unwrap();
     let authors = post
         .related(CrPost::authors_using_custom_pk)
-        .order_by(loco_orm_conformance::ar::assoc::t4::Author::id)
+        .order(loco_orm_conformance::ar::assoc::t4::Author::id)
         .all(&tx)
         .await;
     check("L329", &relation("Author", &authors));

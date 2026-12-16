@@ -28,11 +28,11 @@ fn seen(db: &Db) -> Arc<Mutex<Vec<String>>> {
 async fn names(db: &Db) {
     let seen = seen(db);
     db.transaction(async |tx| {
-        Book::insert_many([Book::new().name("a")])
-            .single()
+        Book::insert_all([Book::new().name("a")])
+            .insert()
             .run(tx)
             .await?;
-        Book::insert_many([Book::new().name("b"), Book::new().name("c")])
+        Book::insert_all([Book::new().name("b"), Book::new().name("c")])
             .run(tx)
             .await?;
         Book::upsert(Book::new().id(Id::new(1)).name("d"))
@@ -40,7 +40,7 @@ async fn names(db: &Db) {
             .update_all_columns()
             .run(tx)
             .await?;
-        Book::upsert_many([
+        Book::upsert_all([
             Book::new().id(Id::new(2)).name("e"),
             Book::new().id(Id::new(3)).name("f"),
         ])

@@ -276,7 +276,7 @@ async fn attribute_methods__test_case_sensitive_attributes_hash() {
     let tx = cx.tx().await;
     // `Computer.first.attributes.keys.sort`
     let computer = Computer::query()
-        .order_by(Computer::id.asc())
+        .order(Computer::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -377,7 +377,7 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = AtTopic::query()
-        .order_by(AtTopic::id.asc())
+        .order(AtTopic::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -451,7 +451,7 @@ async fn attribute_methods__test_attribute_names_on_a_queried_record() {
     let tx = cx.tx().await;
     // `@target.last!`: the attributes the row holds, in table order.
     let row = AtTopic::query()
-        .order_by(AtTopic::id.desc())
+        .order(AtTopic::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -472,7 +472,7 @@ async fn attribute_methods__test_attribute_names_with_a_custom_select() {
     let tx = cx.tx().await;
     // `@target.select("id").last!`: a row that carries only the selected column.
     let row = AtTopic::query()
-        .order_by(AtTopic::id.desc())
+        .order(AtTopic::id.desc())
         .select_partial(AtTopic::id)
         .first(&tx)
         .await
@@ -491,7 +491,7 @@ async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribu
     let tx = cx.tx().await;
     // `topic = Topic.select(:id).first; topic[:title] = "Hello!"`: the write adds the attribute.
     let mut topic = AtTopic::query()
-        .order_by(AtTopic::id.asc())
+        .order(AtTopic::id.asc())
         .select_partial(AtTopic::id)
         .first(&tx)
         .await

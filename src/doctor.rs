@@ -110,6 +110,8 @@ pub enum Resource {
     Dotenv,
     /// Route conflicts (which stop the boot) and suspicious routes.
     Routes,
+    /// A toolchain that links slowly on this platform.
+    Linker,
 }
 
 /// The boot-time route check, without booting: every conflict the router
@@ -203,12 +205,12 @@ pub async fn run_all<H: crate::app::Hooks>(
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         [(
             Resource::Database,
             check_db(&app_context.config.database).await,
         )],
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_db))]
         [],
     );
 
@@ -238,6 +240,9 @@ pub async fn run_all<H: crate::app::Hooks>(
         );
     } else {
         checks.insert(Resource::Deps, check_deps()?);
+        if let Some(check) = check_linker() {
+            checks.insert(Resource::Linker, check);
+        }
         checks.insert(
             Resource::PublishedLocoVersion,
             check_published_loco_version()?,
@@ -320,7 +325,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     {
         if config.database.dangerously_truncate {
             problems
@@ -339,7 +344,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         problems.push("the queue is configured to flush all jobs on startup.".to_string());
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     {
         let secret = config
             .auth
@@ -482,8 +487,56 @@ pub fn check_deps() -> Result<Check> {
     })
 }
 
+/// The first stable release that links with `rust-lld` by default on
+/// `x86_64-unknown-linux-gnu`.
+const RUST_LLD_DEFAULT_MINOR: u32 = 90;
+
+/// Advice for a toolchain whose default linker is slow, `None` when there is
+/// nothing to say. Only x86_64 Linux with a stable older than 1.90 is
+/// affected: newer releases link with `rust-lld`, and other platforms already
+/// use a fast linker.
+fn linker_advice(os: &str, arch: &str, rustc_minor: Option<u32>) -> Option<String> {
+    if os != "linux" || arch != "x86_64" {
+        return None;
+    }
+    let minor = rustc_minor?;
+    (minor < RUST_LLD_DEFAULT_MINOR).then(|| {
+        format!(
+            "rustc 1.{minor} links with the system linker. Run `rustup update stable` \
+             (1.{RUST_LLD_DEFAULT_MINOR}+ uses rust-lld), or install lld or mold and add \
+             `rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]` under `[target.x86_64-unknown-linux-gnu]` \
+             in .cargo/config.toml"
+        )
+    })
+}
+
+fn rustc_minor() -> Option<u32> {
+    let out = std::process::Command::new("rustc")
+        .arg("-V")
+        .output()
+        .ok()?;
+    let text = String::from_utf8(out.stdout).ok()?;
+    // "rustc 1.97.0 (...)"
+    text.split_whitespace()
+        .nth(1)?
+        .split('.')
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
+/// Warns when the toolchain's default linker is slow. See [`linker_advice`].
+#[must_use]
+pub fn check_linker() -> Option<Check> {
+    linker_advice(std::env::consts::OS, std::env::consts::ARCH, rustc_minor()).map(|advice| Check {
+        status: CheckStatus::NotConfigure,
+        message: "linker: slow default".to_string(),
+        description: Some(advice),
+    })
+}
+
 /// Checks the database connection.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
@@ -613,7 +666,7 @@ auth:
         }
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn destructive_database_flags_are_reported() {
         let mut cfg = config("");
@@ -638,7 +691,7 @@ auth:
 
     /// Every problem is reported at once, so a deploy is not a sequence of
     /// one-at-a-time discoveries.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn all_problems_are_reported_together() {
         let mut cfg = config("");
@@ -652,7 +705,7 @@ auth:
         assert_eq!(description.lines().count(), 3, "got:\n{description}");
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     #[test]
     fn a_missing_short_or_default_session_secret_is_reported() {
         use crate::config::DEV_SESSION_SECRET;
@@ -719,5 +772,14 @@ auth:
             .description
             .unwrap_or_default()
             .contains("LOCO_DOTENV"));
+    }
+
+    #[test]
+    fn linker_advice_only_for_old_x86_64_linux() {
+        assert!(super::linker_advice("linux", "x86_64", Some(85)).is_some());
+        assert!(super::linker_advice("linux", "x86_64", Some(90)).is_none());
+        assert!(super::linker_advice("linux", "x86_64", None).is_none());
+        assert!(super::linker_advice("macos", "aarch64", Some(70)).is_none());
+        assert!(super::linker_advice("windows", "x86_64", Some(70)).is_none());
     }
 }

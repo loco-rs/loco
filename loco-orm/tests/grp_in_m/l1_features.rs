@@ -122,7 +122,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
     );
     // A query with an order of its own can refuse to drop it.
     let refused = Post::query()
-        .order_by(Post::title)
+        .order(Post::title)
         .in_batches(2)
         .error_on_ignore(true);
     assert!(matches!(
@@ -139,7 +139,7 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
 /// `Post.where(..).load_async`: a handle that is read later.
 async fn guide_load_async(db: &Db) -> Result<()> {
     let mut posts = Post::filter(Post::author_id.eq(1))
-        .order_by(Post::id)
+        .order(Post::id)
         .load_async(db);
     assert!(posts.is_scheduled() && posts.is_loaded() && posts.is_async());
     // Two queries in flight together, read together.
@@ -230,7 +230,7 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
     let db = Db::connect(&url).await?;
     assert!(db.supports_concurrent_connections());
     seed(&db, &SQLITE_DDL).await?;
-    let mut posts = Post::query().order_by(Post::id).load_async(&db);
+    let mut posts = Post::query().order(Post::id).load_async(&db);
     assert!(posts.is_background() && posts.is_scheduled());
     assert_eq!(posts.size().await?, 5);
     assert!(!posts.is_scheduled());

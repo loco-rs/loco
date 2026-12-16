@@ -640,7 +640,7 @@ async fn http_client_is_shared_per_context() {
     assert!(ctx.shared_store.get::<HttpClient>().is_some());
 }
 
-#[cfg(all(feature = "worker", feature = "db-sqlite"))]
+#[cfg(feature = "sqlite")]
 #[tokio::test]
 async fn deliveries_go_through_a_real_queue_as_one_job_per_channel() {
     use crate::bgworker::{sqlt, JobStatus};

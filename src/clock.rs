@@ -14,7 +14,7 @@
 //! let expired = loco_rs::clock::now() > self.expires_at;
 //! ```
 //!
-//! and move it in tests (feature `testing-core`):
+//! and move it in tests (feature `testing`):
 //!
 //! ```rust,ignore
 //! ctx.clock.travel(chrono::Duration::hours(2));
@@ -59,7 +59,7 @@ pub fn now() -> DateTime<Utc> {
 
 /// A source of the current time that tests can stop and move.
 ///
-/// In production it is the system clock. With the `testing-core` feature it
+/// In production it is the system clock. With the `testing` feature it
 /// gains [`freeze`](Self::freeze), [`travel`](Self::travel),
 /// [`travel_to`](Self::travel_to) and [`travel_back`](Self::travel_back). As
 /// in Rails, a clock that has travelled stands still until
@@ -132,7 +132,7 @@ impl Clock {
     }
 }
 
-#[cfg(any(test, feature = "testing-core"))]
+#[cfg(any(test, feature = "testing"))]
 impl Clock {
     /// Stops the clock at the current time (Rails: `freeze_time`). A frozen
     /// clock stays where it is.
@@ -183,7 +183,7 @@ impl Clock {
 
 /// `instant` moved by `by`, or left alone when that is outside what the
 /// platform's `Instant` can hold (before boot, say).
-#[cfg(any(test, feature = "testing-core"))]
+#[cfg(any(test, feature = "testing"))]
 fn shift(instant: Instant, by: chrono::Duration) -> Instant {
     if by < chrono::Duration::zero() {
         (-by)

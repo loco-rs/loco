@@ -1,6 +1,6 @@
 //! `find_each` / `find_in_batches` with loaded relations (D1841): Rails `Document.includes(:reviews)
 //! .find_each(batch_size: 2)` hands over records whose association is preloaded, one preload per batch.
-//! Here the closure receives the loaded value (`with(..)`, `eager_load(..)`); with nothing loaded it is the
+//! Here the closure receives the loaded value (`includes(..)`, `eager_load(..)`); with nothing loaded it is the
 //! plain model as before. SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -62,7 +62,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // find_each over a preload: every row arrives with its reviews, batch by batch, in key order.
     let seen = Mutex::new(Vec::new());
     let n = Doc::query()
-        .with(Doc::reviews)
+        .includes(Doc::reviews)
         .find_each(2, db, async |doc| {
             seen.lock()
                 .unwrap()
@@ -93,8 +93,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // find_in_batches with a condition and two loads.
     let batches = Mutex::new(Vec::new());
     Doc::filter(Doc::published.eq(true))
-        .with(Doc::reviews)
-        .with(Doc::owner)
+        .includes(Doc::reviews)
+        .includes(Doc::owner)
         .find_in_batches(2, db, async |batch| {
             batches.lock().unwrap().push(
                 batch

@@ -32,7 +32,7 @@ pub struct Part {
 
 async fn part_names(db: &Db) -> Vec<String> {
     Part::query()
-        .order_by(Part::id)
+        .order(Part::id)
         .all(db)
         .await
         .unwrap()
@@ -65,7 +65,7 @@ async fn run(db: &Db, ddl: &[&str]) {
         .unwrap()
         .unwrap();
     let parts = Part::filter(Part::bird_id.eq(rio.id))
-        .order_by(Part::id)
+        .order(Part::id)
         .all(db)
         .await
         .unwrap();

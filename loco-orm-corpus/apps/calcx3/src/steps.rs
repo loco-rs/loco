@@ -111,7 +111,7 @@ async fn e01(db: &Db) -> Value {
         "sum": o(zero(items().sum(LineItem::qty, db).await.unwrap())),
         "max": o(items().maximum(LineItem::qty, db).await.unwrap()),
         "avg": o(items().average(LineItem::qty, db).await.unwrap()),
-        "ids": items().order_by(LineItem::id).ids(db).await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
+        "ids": items().order(LineItem::id).ids(db).await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
         "empty_count": four.related(Order::line_items).count(db).await.unwrap(),
         "empty_sum": o(zero(four.related(Order::line_items).sum(LineItem::qty, db).await.unwrap())),
         "empty_max": o(four.related(Order::line_items).maximum(LineItem::qty, db).await.unwrap()),
@@ -122,7 +122,7 @@ async fn e01(db: &Db) -> Value {
 async fn e02(db: &Db) -> Value {
     let joined = || {
         Order::query()
-            .join(Order::line_items)
+            .joins(Order::line_items)
             .filter(LineItem::qty.le(5))
     };
     json!({
@@ -145,32 +145,32 @@ async fn e03(db: &Db) -> Value {
         "count_where": eager().filter(LineItem::qty.eq(10)).count(db).await.unwrap(),
         "sum": o(zero(eager().sum(LineItem::qty, db).await.unwrap())),
         "limit": eager().limit(2).count(db).await.unwrap(),
-        "ids": eager().order_by(Order::id).ids(db).await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
+        "ids": eager().order(Order::id).ids(db).await.unwrap().iter().map(|i| *i.get()).collect::<Vec<_>>(),
     })
 }
 
 /// E04 group, having, order by the aggregate, limit.
 async fn e04(db: &Db) -> Value {
     let rows = Product::query()
-        .group_by(Product::category)
+        .group(Product::category)
         .having(count().gt(1))
-        .order_by(sum(Product::qty).desc())
+        .order(sum(Product::qty).desc())
         .limit(2)
         .select((Product::category, sum(Product::qty)))
         .all(db)
         .await
         .unwrap();
     let by_count = Product::query()
-        .group_by(Product::category)
-        .order_by(count().desc())
-        .order_by(Product::category.asc())
+        .group(Product::category)
+        .order(count().desc())
+        .order(Product::category.asc())
         .select((Product::category, count()))
         .all(db)
         .await
         .unwrap();
     let offset = Product::query()
-        .group_by(Product::category)
-        .order_by(Product::category.asc())
+        .group(Product::category)
+        .order(Product::category.asc())
         .limit(1)
         .offset(1)
         .select((Product::category, count_of(Product::qty)))
@@ -188,7 +188,7 @@ async fn e04(db: &Db) -> Value {
 async fn e05(db: &Db) -> Value {
     let none = || Product::filter(Product::id.lt(Id::new(0)));
     let grouped_count = none()
-        .group_by(Product::category)
+        .group(Product::category)
         .select((Product::category, count()))
         .all(db)
         .await
@@ -210,7 +210,7 @@ async fn e05(db: &Db) -> Value {
 
 /// E06 `count(:all)` against `count(col)` over a left join that has NULLs.
 async fn e06(db: &Db) -> Value {
-    let left = || Order::query().left_join(Order::line_items);
+    let left = || Order::query().left_joins(Order::line_items);
     json!({
         "count": left().count(db).await.unwrap(),
         "all": left().select(count()).first(db).await.unwrap(),

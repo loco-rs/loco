@@ -178,7 +178,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        self.query.one(db).await.map(Readonly::new)
+        self.query.sole(db).await.map(Readonly::new)
     }
 }
 

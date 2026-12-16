@@ -30,8 +30,8 @@ async fn r01(db: &Db) -> Value {
     let plain = Book::find(Id::new(1), db).await.unwrap();
     let readonly = Book::query().readonly().first(db).await.unwrap().unwrap();
     let joined = Book::query()
-        .join(Book::author)
-        .order_by(Book::id)
+        .joins(Book::author)
+        .order(Book::id)
         .first(db)
         .await
         .unwrap()
@@ -73,8 +73,8 @@ async fn r01(db: &Db) -> Value {
 /// R02 a record loaded through a join is writable, as is a `readonly(false)` one.
 async fn r02(db: &Db) -> Value {
     let joined = Book::query()
-        .join(Book::author)
-        .order_by(Book::id)
+        .joins(Book::author)
+        .order(Book::id)
         .first(db)
         .await
         .unwrap()
@@ -83,7 +83,7 @@ async fn r02(db: &Db) -> Value {
     let writable = Book::query()
         .readonly()
         .writable()
-        .order_by(Book::id)
+        .order(Book::id)
         .first(db)
         .await
         .unwrap()
@@ -101,7 +101,7 @@ async fn r03(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let err = both.related(Book::author).one(db).await.err();
+    let err = both.related(Book::author).sole(db).await.err();
     json!({
         "readonly": is_readonly(&both),
         "error": err.as_ref().map(|e| json!({"label": e.label(), "message": e.to_string()})),

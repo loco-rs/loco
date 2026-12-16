@@ -22,7 +22,7 @@ async fn associations__belongs_to_associations__test_save_of_record_with_loaded_
         let plain = AuAccount::find(1, tx).await.expect("account");
         let loaded = AuAccount::query()
             .filter(AuAccount::id.eq(plain.id))
-            .with(AuAccount::firm)
+            .includes(AuAccount::firm)
             .first(tx)
             .await
             .expect("account with firm")
@@ -217,7 +217,7 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
         let plain = AuLoadedFirm::find(1, tx).await.expect("firm");
         let loaded = AuLoadedFirm::query()
             .filter(AuLoadedFirm::id.eq(plain.id))
-            .with(AuLoadedFirm::account)
+            .includes(AuLoadedFirm::account)
             .first(tx)
             .await
             .expect("firm with account")
@@ -293,7 +293,7 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
         let plain = Club::find(club.id, tx).await.expect("club");
         let loaded = Club::query()
             .filter(Club::id.eq(club.id))
-            .with(Club::sponsored_member)
+            .includes(Club::sponsored_member)
             .first(tx)
             .await
             .expect("club with member")
@@ -381,7 +381,7 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
             .expect("count"),
     );
     let last = f1::Comment::query()
-        .order_by(f1::Comment::id)
+        .order(f1::Comment::id)
         .last(&tx)
         .await
         .expect("last")

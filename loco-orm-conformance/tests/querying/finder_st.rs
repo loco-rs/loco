@@ -135,13 +135,13 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
     // `klazz.to.since.to_a == klazz.since.to.to_a`: the scopes commute.
     let a = Topic::filter(to())
         .filter(since())
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .all(&tx)
         .await
         .unwrap();
     let second = Topic::filter(since())
         .filter(to())
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .all(&tx)
         .await
         .unwrap();

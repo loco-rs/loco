@@ -88,7 +88,7 @@ pub enum Error {
     #[error(transparent)]
     Validation(#[from] ModelValidationErrors),
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     // Model
     #[error(transparent)]
     Model(#[from] crate::model::ModelError),
@@ -163,7 +163,7 @@ pub enum Error {
     /// A loco-orm error. Maps to a status in the response (`NotFound` 404,
     /// `UniqueViolation` 409, ...); see `controller::orm_error_response`.
     /// Boxed so `Error` stays small; `?` on a `loco_orm::Error` still works.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[error(transparent)]
     Orm(Box<loco_orm::Error>),
 
@@ -180,11 +180,11 @@ pub enum Error {
     #[error(transparent)]
     InvalidMethod(#[from] InvalidMethod),
 
-    #[cfg(feature = "worker_redis")]
+    #[cfg(feature = "redis")]
     #[error(transparent)]
     Redis(#[from] redis::RedisError),
 
-    #[cfg(feature = "worker")]
+    #[cfg(loco_db)]
     #[error(transparent)]
     Sqlx(#[from] sqlx::Error),
 
@@ -194,7 +194,7 @@ pub enum Error {
     #[error(transparent)]
     Cache(#[from] crate::cache::CacheError),
 
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(all(debug_assertions, feature = "cli"))]
     #[error(transparent)]
     Generators(#[from] loco_gen::Error),
 
@@ -205,7 +205,7 @@ pub enum Error {
     Any(#[from] Box<dyn std::error::Error + Send + Sync>),
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl From<loco_orm::Error> for Error {
     fn from(err: loco_orm::Error) -> Self {
         Self::Orm(Box::new(err))

@@ -35,8 +35,8 @@ fn seed_stamp() -> Timestamp {
 /// and `[id, author, likes, comments, post_tags, bumped?, touched?]`.
 async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
     let value = step.await;
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
-    let posts = Post::query().order_by(Post::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
+    let posts = Post::query().order(Post::id).all(db).await.unwrap();
     json!({"result": value,
         "authors": authors.iter().map(|a| json!([*a.id.get(), a.posts_count, a.bumped_at.is_some(), a.updated_at != seed_stamp()])).collect::<Vec<_>>(),
         "posts": posts.iter().map(|p| json!([*p.id.get(), p.author_id.map(|a| *a.get()), p.likes_count, p.comments_count,

@@ -1,8 +1,8 @@
 error[E0599]: no associated function or constant named `commentz` found for struct `Post` in the current scope
- --> tests/ui/p2_unknown_relation.rs:5:38
+ --> tests/ui/p2_unknown_relation.rs:5:42
   |
-5 |     let _ = Post::query().with(Post::commentz);
-  |                                      ^^^^^^^^ associated function or constant not found in `Post`
+5 |     let _ = Post::query().includes(Post::commentz);
+  |                                          ^^^^^^^^ associated function or constant not found in `Post`
   |
  ::: tests/ui/support/models.rs
   |
@@ -11,6 +11,6 @@ error[E0599]: no associated function or constant named `commentz` found for stru
   |
 help: there is an associated constant `comments` with a similar name
   |
-5 -     let _ = Post::query().with(Post::commentz);
-5 +     let _ = Post::query().with(Post::comments);
+5 -     let _ = Post::query().includes(Post::commentz);
+5 +     let _ = Post::query().includes(Post::comments);
   |

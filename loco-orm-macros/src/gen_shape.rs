@@ -15,23 +15,31 @@ impl<'a> Generator<'a> {
             .map(|i| format_ident!("S{}", i))
             .collect();
         let mut impls = Vec::new();
+        let mut wide_impls: Vec<Tokens> = Vec::new();
 
         for (position, field) in required.iter().enumerate() {
             let ident = &field.ident;
             let ty = &field.ty;
+            // Past 32 required columns the state tuple is longer than `SetAt` covers: each setter
+            // then gets its own impl on the exact tuple.
+            let wide = required.len() > 32;
             let others: Vec<&Ident> = slots
                 .iter()
                 .enumerate()
                 .filter(|(i, _)| *i != position)
                 .map(|(_, s)| s)
                 .collect();
-            let before = slots.iter().enumerate().map(|(i, slot)| {
-                if i == position {
-                    quote!(#p::Unset)
-                } else {
-                    quote!(#slot)
-                }
-            });
+            let before: Vec<Tokens> = slots
+                .iter()
+                .enumerate()
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Unset)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
+                .collect();
             let after: Vec<Tokens> = slots
                 .iter()
                 .enumerate()
@@ -43,6 +51,14 @@ impl<'a> Generator<'a> {
                     }
                 })
                 .collect();
+            let (out, bound) = if wide {
+                (quote!(#new_shape<(#(#after,)*)>), quote!())
+            } else {
+                (
+                    quote!(#new_shape<<__State as #p::SetAt<#position>>::Out>),
+                    quote!(where __State: #p::SetAt<#position>),
+                )
+            };
             let push = match &field.kind {
                 FieldKind::Plain => {
                     let column = &field.column;
@@ -65,11 +81,13 @@ impl<'a> Generator<'a> {
                         quote! {
                             pub fn #name(
                                 mut self,
-                                value: impl #p::Value<#module::#ident, #ty>,
-                            ) -> #new_shape<(#(#after,)*)> {
+                                value: impl #p::Value<#module::__col::#ident, #ty>,
+                            ) -> #out
+                            #bound
+                            {
                                 self.values.push((
                                     #column,
-                                    #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                    #p::Value::<#module::__col::#ident, #ty>::into_bind(value),
                                 ));
                                 #new_shape { values: self.values, state: ::core::marker::PhantomData }
                             }
@@ -109,7 +127,9 @@ impl<'a> Generator<'a> {
                         pub fn #ident(
                             mut self,
                             value: impl ::core::convert::Into<#key_enum>,
-                        ) -> #new_shape<(#(#after,)*)> {
+                        ) -> #out
+                            #bound
+                            {
                             let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
                                 #(#arms,)*
                             };
@@ -123,41 +143,14 @@ impl<'a> Generator<'a> {
                     }
                 }
             };
-            impls.push(quote! {
-                impl<#(#others,)*> #new_shape<(#(#before,)*)> {
-                    #push
-                }
-            });
-            // A required column that is already set (a `new_from` copy, or a second call) takes a
-            // new value: Rails' `dup` then `title = ..`. The earlier value is replaced.
-            if matches!(field.kind, FieldKind::Plain) {
-                let column = &field.column;
-                let already: Vec<Tokens> = slots
-                    .iter()
-                    .enumerate()
-                    .map(|(i, slot)| {
-                        if i == position {
-                            quote!(#p::Set)
-                        } else {
-                            quote!(#slot)
-                        }
-                    })
-                    .collect();
-                impls.push(quote! {
-                    impl<#(#others,)*> #new_shape<(#(#already,)*)> {
-                        pub fn #ident(
-                            mut self,
-                            value: impl #p::Value<#module::#ident, #ty>,
-                        ) -> #new_shape<(#(#already,)*)> {
-                            self.values.retain(|(name, _)| *name != #column);
-                            self.values.push((
-                                #column,
-                                #p::Value::<#module::#ident, #ty>::into_bind(value),
-                            ));
-                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
-                        }
+            if wide {
+                wide_impls.push(quote! {
+                    impl<#(#others,)*> #new_shape<(#(#before,)*)> {
+                        #push
                     }
                 });
+            } else {
+                impls.push(push);
             }
         }
 
@@ -223,20 +216,20 @@ impl<'a> Generator<'a> {
                 let name = format_ident!("{}", name);
                 if field.nullable {
                     optional.push(quote! {
-                        pub fn #name<W, V: #p::Assign<#module::#ident, W>>(mut self, value: V) -> Self {
+                        pub fn #name<W, V: #p::Assign<#module::__col::#ident, W>>(mut self, value: V) -> Self {
                             self.values.push((
                                 #column,
-                                #p::Assign::<#module::#ident, W>::assign_bind(value),
+                                #p::Assign::<#module::__col::#ident, W>::assign_bind(value),
                             ));
                             self
                         }
                     });
                 } else {
                     optional.push(quote! {
-                        pub fn #name(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                        pub fn #name(mut self, value: impl #p::Value<#module::__col::#ident, #ty>) -> Self {
                             self.values.push((
                                 #column,
-                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                #p::Value::<#module::__col::#ident, #ty>::into_bind(value),
                             ));
                             self
                         }
@@ -245,20 +238,20 @@ impl<'a> Generator<'a> {
             }
             if field.nullable {
                 optional.push(quote! {
-                    pub fn #ident<W, V: #p::Assign<#module::#ident, W>>(mut self, value: V) -> Self {
+                    pub fn #ident<W, V: #p::Assign<#module::__col::#ident, W>>(mut self, value: V) -> Self {
                         self.values.push((
                             #column,
-                            #p::Assign::<#module::#ident, W>::assign_bind(value),
+                            #p::Assign::<#module::__col::#ident, W>::assign_bind(value),
                         ));
                         self
                     }
                 });
             } else {
                 optional.push(quote! {
-                    pub fn #ident(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                    pub fn #ident(mut self, value: impl #p::Value<#module::__col::#ident, #ty>) -> Self {
                         self.values.push((
                             #column,
-                            #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            #p::Value::<#module::__col::#ident, #ty>::into_bind(value),
                         ));
                         self
                     }
@@ -298,6 +291,10 @@ impl<'a> Generator<'a> {
             .iter()
             .zip(&slots)
             .map(|(field, slot)| {
+                if field.spike_plain() {
+                    let ident = &field.ident;
+                    return quote! { #slot: #p::IsSet<#module::__names::#ident> };
+                }
                 let marker = format_ident!("__{}_is_set", field.ident.unraw());
                 quote! { #slot: #module::#marker }
             })
@@ -430,20 +427,22 @@ impl<'a> Generator<'a> {
             /// The create shape: one setter per column; `create` exists once every
             /// required column is set.
             #[must_use = "a create shape does nothing until `.create(db)` is awaited"]
-            #vis struct #new_shape<State> {
+            #vis struct #new_shape<__State> {
                 values: ::std::vec::Vec<(&'static str, #p::Bind)>,
-                state: ::core::marker::PhantomData<fn() -> State>,
+                state: ::core::marker::PhantomData<fn() -> __State>,
             }
 
-            #(#impls)*
-
-            impl<State> ::core::clone::Clone for #new_shape<State> {
+            impl<__State> ::core::clone::Clone for #new_shape<__State> {
                 fn clone(&self) -> Self {
                     Self { values: self.values.clone(), state: ::core::marker::PhantomData }
                 }
             }
 
-            impl<State> #new_shape<State> {
+            #(#wide_impls)*
+
+            impl<__State> #new_shape<__State> {
+                #(#impls)*
+
                 #(#optional)*
 
                 #context_new
@@ -660,7 +659,7 @@ impl<'a> Generator<'a> {
 
             #record_valid
 
-            impl<State> #p::PartialRow<#model> for #new_shape<State> {
+            impl<__State> #p::PartialRow<#model> for #new_shape<__State> {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     Self::__generated(self.values)
                 }

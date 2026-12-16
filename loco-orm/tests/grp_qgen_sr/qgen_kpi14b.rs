@@ -1,7 +1,7 @@
 //! KPI 14, second generator (D1402): random relation reads over a parent and a child table,
 //! checked against a plain-Rust oracle on the loaded rows and across dialects (SQLite vs
 //! PostgreSQL when `ORM_PG_URL` is set). Per tree: `IN` / `NOT IN` / `EXISTS` subqueries and
-//! `any` over a relation, `with` (preload) and `eager_load` trees, `distinct` + `count`,
+//! `any` over a relation, `includes` (preload) and `eager_load` trees, `distinct` + `count`,
 //! and `pluck` / `pick` shaped reads. `QGEN_TREES` (default 600) and `QGEN_SEED` set the round;
 //! run it with `--test-threads=1`: the tests share the Postgres tables.
 
@@ -310,7 +310,7 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
         distinct_a.dedup();
         let got: Vec<i64> = sub()
             .distinct()
-            .order_by(Kid::a.asc())
+            .order(Kid::a.asc())
             .select(Kid::a)
             .all(db)
             .await
@@ -338,21 +338,21 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
         // pluck / pick
         let want_b: Vec<Option<i64>> = hit.iter().map(|r| r.3).collect();
         let got: Vec<Option<i64>> = sub()
-            .order_by(Kid::id.asc())
+            .order(Kid::id.asc())
             .select(Kid::b)
             .all(db)
             .await
             .unwrap();
         assert_eq!(got, want_b, "pluck b; {tag}");
         let got: Option<Option<i64>> = sub()
-            .order_by(Kid::id.asc())
+            .order(Kid::id.asc())
             .select(Kid::b)
             .first(db)
             .await
             .unwrap();
         assert_eq!(got, want_b.first().copied(), "pick b; {tag}");
         let got: Vec<(loco_orm::Id<Kid>, Option<i64>)> = sub()
-            .order_by(Kid::id.asc())
+            .order(Kid::id.asc())
             .select((Kid::id, Kid::b))
             .all(db)
             .await
@@ -365,15 +365,15 @@ async fn round(db: &Db, dialect: Dialect, trees: usize, base: u64) -> Vec<(Strin
         // includes: preload and eager_load of the kids of the parents with a matching kid
         let by_preload = Parent::query()
             .filter(Parent::kids.any(cond(&k)))
-            .with(Parent::kids.order_by(Kid::id))
-            .order_by(Parent::id)
+            .includes(Parent::kids.order(Kid::id))
+            .order(Parent::id)
             .all(db)
             .await
             .unwrap();
         let by_join = Parent::query()
             .filter(Parent::kids.any(cond(&k)))
             .eager_load(Parent::kids)
-            .order_by(Parent::id)
+            .order(Parent::id)
             .all(db)
             .await
             .unwrap();

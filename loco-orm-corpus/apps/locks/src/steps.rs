@@ -61,7 +61,7 @@ async fn entry(note: &str, tx: &impl Writes<Entry>) -> Result<()> {
 
 async fn notes(prefix: &str, db: &Db) -> Value {
     let rows: Vec<Entry> = Entry::filter(Entry::note.starts_with(prefix))
-        .order_by(Entry::id)
+        .order(Entry::id)
         .all(db)
         .await
         .unwrap();
@@ -86,7 +86,7 @@ async fn k02(db: &Db) -> Value {
     let d = db.dialect();
     let update = Query::<Account>::new()
         .filter(Account::id.eq(aid(1)))
-        .for_update()
+        .lock()
         .to_sql(d)
         .unwrap();
     let share = Query::<Account>::new()
@@ -112,7 +112,7 @@ async fn k03(db: &Db) -> Value {
         .unwrap();
     let before = a.balance;
     let locked = db
-        .transaction(async |tx| Query::<Account>::new().for_update().find(a.id, tx).await)
+        .transaction(async |tx| Query::<Account>::new().lock().find(a.id, tx).await)
         .await
         .unwrap();
     json!({"before": before, "locked": acct(&locked)})

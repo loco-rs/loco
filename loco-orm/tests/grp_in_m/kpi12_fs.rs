@@ -158,7 +158,7 @@ macro_rules! shape {
                     );
                     // order.by, find.first, find.last, select.columns
                     let asc: Vec<$ty> = $M::query()
-                        .order_by($M::v.asc())
+                        .order($M::v.asc())
                         .all(&db)
                         .await?
                         .into_iter()
@@ -166,7 +166,7 @@ macro_rules! shape {
                         .collect();
                     assert_eq!(asc, v.to_vec(), "{d}: order asc");
                     let desc: Vec<$ty> = $M::query()
-                        .order_by($M::v.desc())
+                        .order($M::v.desc())
                         .all(&db)
                         .await?
                         .into_iter()
@@ -175,12 +175,12 @@ macro_rules! shape {
                     let mut rev = v.to_vec();
                     rev.reverse();
                     assert_eq!(desc, rev, "{d}: order desc");
-                    let first = $M::query().order_by($M::v.asc()).first(&db).await?;
+                    let first = $M::query().order($M::v.asc()).first(&db).await?;
                     assert_eq!(first.map(|r| r.v), Some(v[0].clone()), "{d}: first");
-                    let last = $M::query().order_by($M::v.asc()).last(&db).await?;
+                    let last = $M::query().order($M::v.asc()).last(&db).await?;
                     assert_eq!(last.map(|r| r.v), Some(v[3].clone()), "{d}: last");
                     let projected: Vec<$ty> = $M::query()
-                        .order_by($M::v.asc())
+                        .order($M::v.asc())
                         .select($M::v)
                         .all(&db)
                         .await?;
@@ -221,13 +221,13 @@ macro_rules! shape {
                         2,
                         "{d}: update_all"
                     );
-                    // bulk.insert_many on an emptied table
+                    // bulk.insert_all on an emptied table
                     $M::filter($M::v.in_list(v.clone())).delete_all(&db).await?;
                     let rows = [3usize, 1, 0, 2].map(|i| $M::new().v(v[i].clone()));
-                    let wrote = $M::insert_many(rows).run(&db).await?;
+                    let wrote = $M::insert_all(rows).run(&db).await?;
                     assert_eq!(wrote, 4, "{d}: insert_many");
                     let all: Vec<$ty> = $M::query()
-                        .order_by($M::v.asc())
+                        .order($M::v.asc())
                         .all(&db)
                         .await?
                         .into_iter()

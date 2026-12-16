@@ -78,7 +78,7 @@ async fn ship_of(pirate: &Pirate, tx: &Transaction<'_>) -> Option<Ship> {
 async fn bird_names(pirate: &Pirate, tx: &Transaction<'_>) -> Vec<String> {
     pirate
         .related(Pirate::birds)
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(tx)
         .await
         .unwrap()

@@ -82,7 +82,6 @@ async fn jwt_expires_when_the_clock_travels() {
     handle.abort();
 }
 
-#[cfg(feature = "cache_inmem")]
 #[tokio::test]
 async fn cache_entries_expire_when_the_clock_travels() {
     let ctx = tests_cfg::app::get_app_context().await;
@@ -113,7 +112,7 @@ async fn cache_entries_expire_when_the_clock_travels() {
 /// Sessions end when the clock passes their expiry: the cookie store's
 /// sealed expiry (`max_age`) and the database store's `ttl` alike, seen by
 /// `CurrentUser` and `MaybeCurrentUser` on a real request.
-#[cfg(all(feature = "auth_session", feature = "with-db"))]
+#[cfg(all(feature = "auth", loco_db))]
 mod session_expiry {
     use loco_rs::{
         auth::session::{CurrentUser, MaybeCurrentUser, Session},

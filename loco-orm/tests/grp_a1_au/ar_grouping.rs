@@ -37,7 +37,7 @@ where
 fn snapshots() {
     let rolled = |d| {
         Sale::query()
-            .group_by(rollup((Sale::region, Sale::product)))
+            .group(rollup((Sale::region, Sale::product)))
             .select(count_of(Sale::id))
             .to_sql(d)
     };
@@ -53,7 +53,7 @@ fn snapshots() {
 
     let cubed = |d| {
         Sale::query()
-            .group_by(cube((
+            .group(cube((
                 together((Sale::region,)),
                 together((Sale::region, Sale::product)),
             )))
@@ -68,7 +68,7 @@ fn snapshots() {
 
     let sets = |d| {
         Sale::query()
-            .group_by(grouping_sets((Sale::region, Sale::product)))
+            .group(grouping_sets((Sale::region, Sale::product)))
             .select(count_of(Sale::id))
             .to_sql(d)
     };
@@ -83,7 +83,7 @@ fn snapshots() {
 /// a grand total.
 async fn guide_page(db: &Db) -> Result<()> {
     let counts = Sale::query()
-        .group_by(rollup((Sale::region, Sale::product)))
+        .group(rollup((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
         .all(db)
         .await?;
@@ -91,7 +91,7 @@ async fn guide_page(db: &Db) -> Result<()> {
     assert_eq!(counts.len(), 6);
     assert_eq!(counts.iter().max(), Some(&4));
     let cells = Sale::query()
-        .group_by(grouping_sets((Sale::region, Sale::product)))
+        .group(grouping_sets((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
         .all(db)
         .await?;
@@ -107,7 +107,7 @@ async fn sqlite_is_unsupported() -> Result<()> {
         .run(&db)
         .await?;
     let outcome = Sale::query()
-        .group_by(cube((Sale::region, Sale::product)))
+        .group(cube((Sale::region, Sale::product)))
         .select(count_of(Sale::id))
         .all(&db)
         .await;

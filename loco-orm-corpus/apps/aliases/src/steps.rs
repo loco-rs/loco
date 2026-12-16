@@ -53,32 +53,32 @@ async fn a01(db: &Db) -> Value {
 /// A02 conditions, order, pluck, group and select with the alias.
 async fn a02(db: &Db) -> Value {
     let by_heading = Article::filter(Article::heading.eq("Alpha"))
-        .order_by(Article::id)
+        .order(Article::id)
         .ids(db)
         .await
         .unwrap();
     let in_list = Article::filter(Article::heading.in_list(["Beta", "Gamma"]))
-        .order_by(Article::id)
+        .order(Article::id)
         .ids(db)
         .await
         .unwrap();
     let ordered = Article::query()
-        .order_by(Article::reads.desc())
-        .order_by(Article::id)
+        .order(Article::reads.desc())
+        .order(Article::id)
         .limit(3)
         .ids(db)
         .await
         .unwrap();
     let plucked: Vec<(String, i32)> = Article::query()
-        .order_by(Article::id)
+        .order(Article::id)
         .limit(3)
         .select((Article::heading, Article::reads))
         .all(db)
         .await
         .unwrap();
     let grouped: Vec<(String, i64)> = Article::query()
-        .group_by(Article::heading)
-        .order_by(Article::heading)
+        .group(Article::heading)
+        .order(Article::heading)
         .select((Article::heading, count()))
         .all(db)
         .await
@@ -112,7 +112,7 @@ async fn a03(db: &Db) -> Value {
         .await
         .unwrap();
     let between = Article::filter(Article::reads.between(2, 6))
-        .order_by(Article::id)
+        .order(Article::id)
         .ids(db)
         .await
         .unwrap();

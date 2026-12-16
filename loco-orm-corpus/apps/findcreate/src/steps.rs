@@ -457,7 +457,7 @@ async fn f09(db: &Db) -> Value {
     let boss_again = created(r, v);
     let (r, v) = logged(
         db,
-        User::query().order_by(User::age.desc()).first_or_create(
+        User::query().order(User::age.desc()).first_or_create(
             User::new().email("unused2@x.io").name("Unused").role("x"),
             db,
         ),
@@ -617,8 +617,8 @@ async fn f13(db: &Db) -> Value {
         "offset6_any": one_of!(db, User::query().offset(6), exists),
         "limit0_any": one_of!(db, User::query().limit(0), exists),
         "limit0_none": one_of!(db, User::query().limit(0), has_none),
-        "ordered_many": one_of!(db, User::query().order_by(User::age), many),
-        "ordered_one": one_of!(db, User::filter(User::role.eq("guest")).order_by(User::age), exactly_one),
+        "ordered_many": one_of!(db, User::query().order(User::age), many),
+        "ordered_one": one_of!(db, User::filter(User::role.eq("guest")).order(User::age), exactly_one),
         "distinct_roles_many": one_of!(db, User::query().select(User::role).distinct(), many),
         "distinct_guest_one": one_of!(db, User::filter(User::role.eq("guest")).select(User::role).distinct(), exactly_one),
         "notes_beta_many": one_of!(db, Note::filter(Note::body.eq("beta")), many),
@@ -683,7 +683,7 @@ async fn f14(db: &Db) -> Value {
 
 macro_rules! sole {
     ($db:expr, $q:expr, $f:expr) => {{
-        let (r, v) = logged($db, $q.one($db)).await;
+        let (r, v) = logged($db, $q.sole($db)).await;
         let value = match r {
             Ok(row) => json!($f(&row)),
             Err(e) => raised(&e),
@@ -709,7 +709,7 @@ async fn f15(db: &Db) -> Value {
         "note_all": sole!(db, Note::query(), |n: &Note| n.id.into_inner()),
         "tag_sql": sole!(db, Tag::filter(Tag::kind.is_null()), |t: &Tag| t.name.clone()),
         "nil_attr": sole!(db, User::filter(User::age.is_null()), name),
-        "ordered": sole!(db, User::filter(User::role.eq("guest")).order_by(User::name), name),
+        "ordered": sole!(db, User::filter(User::role.eq("guest")).order(User::name), name),
     })
 }
 
@@ -745,8 +745,8 @@ async fn f16(db: &Db) -> Value {
         .name
         .clone());
     let roles: Vec<(String, i64)> = User::query()
-        .group_by(User::role)
-        .order_by(User::role)
+        .group(User::role)
+        .order(User::role)
         .select((User::role, count()))
         .all(db)
         .await

@@ -1,5 +1,5 @@
 //! CSS selector assertions over rendered HTML. Needs the `testing-html`
-//! feature (included in `testing`, not in `testing-core`).
+//! feature.
 
 use scraper::{Html, Selector};
 

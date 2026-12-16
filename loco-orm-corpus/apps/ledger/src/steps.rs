@@ -116,7 +116,7 @@ pub(crate) fn display(kind: &str, v: Decimal) -> Decimal {
 async fn g01(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let rows = Account::filter(Account::book_id.eq(book))
-        .order_by(Account::code)
+        .order(Account::code)
         .all(db)
         .await
         .unwrap();
@@ -137,26 +137,26 @@ async fn g02(db: &Db) -> Value {
     let asof = day("2026-02-28");
     let rows = posted!(book)
         .filter(Journal::effective_date.le(asof))
-        .group_by((Account::code, Entry::currency))
+        .group((Account::code, Entry::currency))
         .select((
             Account::code,
             Entry::currency,
             sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO)),
             sum(Entry::amount).filter(Entry::amount.lt(Decimal::ZERO)),
         ))
-        .order_by(Account::code)
+        .order(Account::code)
         .all(db)
         .await
         .unwrap();
     let totals = posted!(book)
         .filter(Journal::effective_date.le(asof))
-        .group_by(Entry::currency)
+        .group(Entry::currency)
         .select((
             Entry::currency,
             sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO)),
             sum(Entry::amount).filter(Entry::amount.lt(Decimal::ZERO)),
         ))
-        .order_by(Entry::currency)
+        .order(Entry::currency)
         .all(db)
         .await
         .unwrap();
@@ -191,13 +191,13 @@ async fn g03(db: &Db) -> Value {
             Entry::journal_id,
             Entry::line_no,
             Entry::amount,
-            sum(Entry::amount).over(Window::new().order_by((
+            sum(Entry::amount).over(Window::new().order((
                 Journal::effective_date,
                 Entry::journal_id,
                 Entry::line_no,
             ))),
         ))
-        .order_by((Journal::effective_date, Entry::journal_id, Entry::line_no))
+        .order((Journal::effective_date, Entry::journal_id, Entry::line_no))
         .all(db)
         .await
         .unwrap();
@@ -219,9 +219,9 @@ async fn g04(db: &Db) -> Value {
     let rows = posted!(book)
         .filter(Journal::effective_date.le(day("2025-12-31")))
         .filter(Account::kind.in_list(vec!["asset", "liability", "equity"]))
-        .group_by(Account::kind)
+        .group(Account::kind)
         .select((Account::kind, sum(Entry::amount)))
-        .order_by(Account::kind)
+        .order(Account::kind)
         .all(db)
         .await
         .unwrap();
@@ -248,9 +248,9 @@ async fn g05(db: &Db) -> Value {
                 & Journal::effective_date.le(day("2025-12-31")),
         )
         .filter(Account::kind.in_list(vec!["revenue", "expense"]))
-        .group_by((Account::code, Account::kind))
+        .group((Account::code, Account::kind))
         .select((Account::code, Account::kind, sum(Entry::amount)))
-        .order_by(Account::code)
+        .order(Account::code)
         .all(db)
         .await
         .unwrap();
@@ -279,7 +279,7 @@ async fn g06(db: &Db) -> Value {
         .unwrap();
     let accts = accounts(db, book).await;
     let es = Entry::filter(Entry::journal_id.eq(*j.id.get()))
-        .order_by(Entry::line_no)
+        .order(Entry::line_no)
         .all(db)
         .await
         .unwrap();
@@ -296,10 +296,10 @@ async fn g06(db: &Db) -> Value {
 /// G07 unbalanced_journals: `GROUP BY journal, currency HAVING SUM(amount) <> 0`.
 async fn g07(db: &Db) -> Value {
     let rows = Entry::query()
-        .group_by((Entry::journal_id, Entry::currency))
+        .group((Entry::journal_id, Entry::currency))
         .having(sum(Entry::amount).ne(Decimal::ZERO))
         .select(Entry::journal_id)
-        .order_by(Entry::journal_id)
+        .order(Entry::journal_id)
         .all(db)
         .await
         .unwrap();
@@ -351,7 +351,7 @@ async fn g09(db: &Db) -> Value {
         let r = ExchangeRate::filter(ExchangeRate::base.eq(a.currency.as_str()))
             .filter(ExchangeRate::quote.eq("USD"))
             .filter(ExchangeRate::as_of.le(asof))
-            .order_by(ExchangeRate::as_of.desc())
+            .order(ExchangeRate::as_of.desc())
             .first(db)
             .await
             .unwrap()
@@ -373,9 +373,9 @@ async fn g10(db: &Db) -> Value {
             Journal::effective_date.ge(day("2025-01-01"))
                 & Journal::effective_date.le(day("2025-12-31")),
         )
-        .group_by(Journal::id)
+        .group(Journal::id)
         .select((Journal::id, total()))
-        .order_by((total().desc(), Journal::id))
+        .order((total().desc(), Journal::id))
         .limit(10)
         .all(db)
         .await
@@ -394,7 +394,7 @@ async fn g11(db: &Db) -> Value {
     let ps = Period::filter(Period::book_id.eq(book))
         .filter(Period::starts_on.ge(day("2026-01-01")))
         .filter(Period::starts_on.le(day("2026-12-31")))
-        .order_by(Period::starts_on)
+        .order(Period::starts_on)
         .all(db)
         .await
         .unwrap();
@@ -410,7 +410,7 @@ async fn g12(db: &Db) -> Value {
             Journal::effective_date.ge(day("2025-01-01"))
                 & Journal::effective_date.le(day("2025-12-31")),
         )
-        .group_by(Journal::effective_date)
+        .group(Journal::effective_date)
         .select((
             Journal::effective_date,
             count_distinct(Journal::id),
@@ -447,14 +447,14 @@ async fn g13(db: &Db) -> Value {
                 & Journal::status.eq("posted")
                 & Journal::effective_date.le(BalanceSnapshot::as_of),
         )
-        .group_by((
+        .group((
             Account::code,
             BalanceSnapshot::as_of,
             BalanceSnapshot::balance,
         ))
         .having(round(sum(Entry::amount), 4).ne(BalanceSnapshot::balance))
         .select((Account::code, BalanceSnapshot::as_of))
-        .order_by((Account::code, BalanceSnapshot::as_of))
+        .order((Account::code, BalanceSnapshot::as_of))
         .all(db)
         .await
         .unwrap();
@@ -472,7 +472,7 @@ async fn g14(db: &Db) -> Value {
         posted!(book)
             .filter(Account::code.eq("W-ALICE"))
             .select((Entry::id, Journal::effective_date, Entry::amount))
-            .order_by((Journal::effective_date.desc(), Entry::id.desc()))
+            .order((Journal::effective_date.desc(), Entry::id.desc()))
             .limit(50)
             .offset(offset)
     };
@@ -485,7 +485,7 @@ async fn g14(db: &Db) -> Value {
                     | (Journal::effective_date.eq(*last_date) & Entry::id.lt(*last_id)),
             )
             .select((Entry::id, Journal::effective_date, Entry::amount))
-            .order_by((Journal::effective_date.desc(), Entry::id.desc()))
+            .order((Journal::effective_date.desc(), Entry::id.desc()))
             .limit(50)
             .all(db)
             .await
@@ -507,7 +507,7 @@ async fn g15(db: &Db) -> Value {
     let a = accts.values().find(|a| a.code == "W-ALICE").unwrap();
     let hs = Hold::filter(Hold::account_id.eq(*a.id.get()))
         .filter(Hold::status.eq("active"))
-        .order_by((Hold::expires_at, Hold::reference))
+        .order((Hold::expires_at, Hold::reference))
         .all(db)
         .await
         .unwrap();
@@ -688,7 +688,7 @@ async fn reverse(db: &Db, book: i64, reference: &str) -> Result<(String, i64), P
         .await?
         .unwrap();
     let entries = Entry::filter(Entry::journal_id.eq(*orig.id.get()))
-        .order_by(Entry::line_no)
+        .order(Entry::line_no)
         .all(db)
         .await?;
     let legs: Vec<(&str, Decimal)> = entries
@@ -721,7 +721,7 @@ async fn g23(db: &Db) -> Value {
         Ok((_, jid)) => {
             let by_id = accounts(db, book).await;
             let es = Entry::filter(Entry::journal_id.eq(jid))
-                .order_by(Entry::line_no)
+                .order(Entry::line_no)
                 .all(db)
                 .await
                 .unwrap();
@@ -761,7 +761,7 @@ async fn close_period(db: &Db, book: i64, starts: &str) -> Result<i64, PostError
         }
         let rows: Vec<(i64, Option<Decimal>, i64)> = posted!(book)
             .filter(Journal::effective_date.le(period.ends_on) & Account::is_header.eq(false))
-            .group_by(Entry::account_id)
+            .group(Entry::account_id)
             .select((Entry::account_id, sum(Entry::amount), count_of(Entry::id)))
             .all(tx)
             .await?;
@@ -1016,7 +1016,7 @@ async fn g31(db: &Db) -> Value {
                         .await?;
                         let sums: Vec<(String, Option<Decimal>)> =
                             Entry::filter(Entry::journal_id.eq(jid))
-                                .group_by(Entry::currency)
+                                .group(Entry::currency)
                                 .select((Entry::currency, sum(Entry::amount)))
                                 .all(sp)
                                 .await?;
@@ -1196,7 +1196,7 @@ async fn g34(db: &Db) -> Value {
                             .reverses_id(None)
                     })
                     .collect();
-                journals += Journal::insert_many(rows).run(tx).await?;
+                journals += Journal::insert_all(rows).run(tx).await?;
             }
             let ids: BTreeMap<String, i64> = Journal::filter(
                 Journal::book_id.eq(book) & Journal::external_ref.starts_with("bf-"),
@@ -1231,7 +1231,7 @@ async fn g34(db: &Db) -> Value {
                             .currency("USD".to_string()),
                     );
                 }
-                entries += Entry::insert_many(rows).run(tx).await?;
+                entries += Entry::insert_all(rows).run(tx).await?;
             }
             code("5000")
                 .change()
@@ -1263,7 +1263,7 @@ async fn g34(db: &Db) -> Value {
 async fn g35(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let sums: BTreeMap<i64, (Decimal, i64)> = posted!(book)
-        .group_by(Entry::account_id)
+        .group(Entry::account_id)
         .select((Entry::account_id, sum(Entry::amount), count_of(Entry::id)))
         .all(db)
         .await

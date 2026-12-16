@@ -44,7 +44,7 @@ async fn name_of(db: &Db, id: i64) -> String {
 }
 
 async fn titles(q: Query<Ticket>, db: &Db) -> Vec<String> {
-    q.order_by(Ticket::id)
+    q.order(Ticket::id)
         .all(db)
         .await
         .unwrap()
@@ -103,7 +103,7 @@ async fn w04(db: &Db) -> Value {
         .await
         .unwrap();
     let balances: Vec<i32> = Account::unscoped()
-        .order_by(Account::id)
+        .order(Account::id)
         .all(db)
         .await
         .unwrap()

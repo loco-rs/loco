@@ -73,7 +73,7 @@ async fn guide_collate(db: &Db) -> Result<()> {
         Name::new().id(id).word(word).create(db).await?;
     }
     let by_binary: Vec<String> = Name::query()
-        .order_by(sql::collate(Name::word, Collation::Binary).asc())
+        .order(sql::collate(Name::word, Collation::Binary).asc())
         .all(db)
         .await?
         .into_iter()
@@ -82,7 +82,7 @@ async fn guide_collate(db: &Db) -> Result<()> {
     assert_eq!(by_binary, ["A", "b", "c"]);
     if db.dialect() == Dialect::Sqlite {
         let by_nocase: Vec<String> = Name::query()
-            .order_by(sql::collate(Name::word, Collation::NoCase).desc())
+            .order(sql::collate(Name::word, Collation::NoCase).desc())
             .all(db)
             .await?
             .into_iter()
@@ -96,7 +96,7 @@ async fn guide_collate(db: &Db) -> Result<()> {
         assert_eq!(matched, 1);
     } else {
         let refused = Name::query()
-            .order_by(sql::collate(Name::word, Collation::NoCase).asc())
+            .order(sql::collate(Name::word, Collation::NoCase).asc())
             .all(db)
             .await;
         assert!(matches!(refused, Err(Error::Unsupported { .. })));

@@ -47,7 +47,7 @@ async fn ledger() -> Result<Response> {
 
 /// A view engine holding exactly `templates`. The directory (if any) must
 /// outlive the requests, so it is returned alongside.
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 fn view(templates: &[(&str, &str)]) -> (TeraView, Option<tree_fs::Tree>) {
     let mut builder = tree_fs::TreeBuilder::default().drop(true);
     // `from_custom_dir` wants the directory to exist even with no templates.
@@ -61,7 +61,7 @@ fn view(templates: &[(&str, &str)]) -> (TeraView, Option<tree_fs::Tree>) {
     (view, Some(tree))
 }
 
-#[cfg(feature = "embedded_assets")]
+#[cfg(feature = "embedded-assets")]
 fn view(templates: &[(&str, &str)]) -> (TeraView, Option<tree_fs::Tree>) {
     let mut tera = tera::Tera::default();
     tera.add_raw_templates(templates.iter().copied())

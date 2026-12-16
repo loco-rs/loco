@@ -39,15 +39,15 @@ pub enum CacheError {
     #[error("cache key `{0}` does not hold an integer that can take the increment")]
     NotAnInteger(String),
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[error(transparent)]
     Database(#[from] loco_orm::Error),
 
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     #[error(transparent)]
     Redis(#[from] bb8_redis::redis::RedisError),
 
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     #[error(transparent)]
     RedisConnectionError(#[from] bb8_redis::bb8::RunError<bb8_redis::redis::RedisError>),
 }
@@ -74,17 +74,16 @@ pub(crate) fn needs_real_cache(_config: &config::Config) -> Vec<&'static str> {
 #[allow(clippy::unused_async)]
 pub async fn create_cache_provider(config: &config::Config) -> crate::Result<Arc<Cache>> {
     match &config.cache {
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         config::CacheConfig::Database(_) => Err(crate::Error::string(
             "cache.kind `Database` needs the app's database connection; use \
              `create_cache_provider_with_db`",
         )),
-        #[cfg(feature = "cache_redis")]
+        #[cfg(feature = "redis")]
         config::CacheConfig::Redis(config) => {
             let cache = crate::cache::drivers::redis::new(config).await?;
             Ok(Arc::new(cache))
         }
-        #[cfg(feature = "cache_inmem")]
         config::CacheConfig::InMem(config) => {
             let cache = crate::cache::drivers::inmem::new(config);
             Ok(Arc::new(cache))
@@ -108,7 +107,7 @@ pub async fn create_cache_provider(config: &config::Config) -> crate::Result<Arc
 /// # Errors
 ///
 /// This function will return an error if fails to build
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn create_cache_provider_with_db(
     config: &config::Config,
     db: &loco_orm::Db,
@@ -129,22 +128,19 @@ pub async fn create_cache_provider_with_db(
 /// This function will return an error if fails to build
 pub(crate) async fn create_cache_provider_with_clock(
     config: &config::Config,
-    #[cfg(feature = "with-db")] db: &loco_orm::Db,
+    #[cfg(loco_db)] db: &loco_orm::Db,
     clock: &crate::clock::Clock,
 ) -> crate::Result<Arc<Cache>> {
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     if let config::CacheConfig::Database(cfg) = &config.cache {
         let driver = drivers::db::Database::new(db.clone(), cfg.sweep_every, cfg.sweep_batch)
             .with_clock(clock.clone());
         return Ok(Arc::new(Cache::new(Box::new(driver))));
     }
-    #[cfg(feature = "cache_inmem")]
     if let config::CacheConfig::InMem(cfg) = &config.cache {
         let driver = drivers::inmem::Inmem::new(cfg.max_capacity).with_clock(clock.clone());
         return Ok(Arc::new(Cache::new(Box::new(driver))));
     }
-    #[cfg(not(any(feature = "with-db", feature = "cache_inmem")))]
-    let _ = clock;
     create_cache_provider(config).await
 }
 
@@ -978,7 +974,6 @@ fn negate(key: &str, delta: i64) -> CacheResult<i64> {
 mod tests {
 
     use crate::tests_cfg;
-    #[cfg(feature = "cache_inmem")]
     use serde::{Deserialize, Serialize};
 
     #[test]
@@ -1002,7 +997,6 @@ mod tests {
         assert!(super::needs_real_cache(&tests_cfg::config::test_config()).is_empty());
     }
 
-    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_get_or_insert() {
         let app_ctx = tests_cfg::app::get_app_context().await;
@@ -1023,14 +1017,12 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "cache_inmem")]
     #[derive(Debug, Serialize, Deserialize, PartialEq)]
     struct TestUser {
         name: String,
         age: u32,
     }
 
-    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_serialize_deserialize() {
         let app_ctx = tests_cfg::app::get_app_context().await;
@@ -1051,7 +1043,6 @@ mod tests {
         assert_eq!(retrieved.unwrap(), user);
     }
 
-    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn can_get_or_insert_generic() {
         let app_ctx = tests_cfg::app::get_app_context().await;

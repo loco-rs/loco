@@ -63,7 +63,7 @@ async fn x01(db: &Db) -> Value {
     watch(db);
     let a = Author::query()
         .eager_load(Author::posts)
-        .order_by(Author::id)
+        .order(Author::id)
         .limit(2)
         .all(db)
         .await
@@ -75,7 +75,7 @@ async fn x02(db: &Db) -> Value {
     watch(db);
     let a = Author::query()
         .eager_load(Author::posts)
-        .order_by(Author::id)
+        .order(Author::id)
         .limit(2)
         .offset(1)
         .all(db)
@@ -89,7 +89,7 @@ async fn x03(db: &Db) -> Value {
     let a = Author::query()
         .eager_load(Author::posts)
         .filter(Post::status.eq("draft"))
-        .order_by(Author::id)
+        .order(Author::id)
         .limit(2)
         .all(db)
         .await
@@ -101,7 +101,7 @@ async fn x04(db: &Db) -> Value {
     watch(db);
     let a = Author::query()
         .eager_load(Author::posts)
-        .order_by(Author::name.desc())
+        .order(Author::name.desc())
         .limit(2)
         .all(db)
         .await
@@ -113,7 +113,7 @@ async fn x05(db: &Db) -> Value {
     watch(db);
     let a = Author::query()
         .eager_load(Author::published_posts)
-        .order_by(Author::id)
+        .order(Author::id)
         .limit(3)
         .all(db)
         .await
@@ -125,7 +125,7 @@ async fn x06(db: &Db) -> Value {
     watch(db);
     let a = Author::query()
         .eager_load(Author::posts)
-        .order_by(Author::id)
+        .order(Author::id)
         .first(db)
         .await
         .unwrap()
@@ -140,7 +140,7 @@ async fn x07(db: &Db) -> Value {
     watch(db);
     let r = Author::query()
         .eager_load(Author::posts)
-        .order_by(Post::title)
+        .order(Post::title)
         .limit(2)
         .all(db)
         .await;

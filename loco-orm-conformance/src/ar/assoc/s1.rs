@@ -87,7 +87,7 @@ use super::t1::hmt::Person;
 /// `Owner` (`owner.rb`), keyed on `owner_id`: `has_many :pets, -> { order "pets.name desc" }`,
 /// `has_many :persons, through: :pets`.
 #[model(table = "owners")]
-#[has_many(pets: Pet, foreign_key = owner_id, scope = |q| q.order_by(Pet::name.desc()))]
+#[has_many(pets: Pet, foreign_key = owner_id, scope = |q| q.order(Pet::name.desc()))]
 #[has_many(persons: Person, through = pets, source = persons)]
 pub struct Owner {
     #[key]

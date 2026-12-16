@@ -60,16 +60,16 @@ const POSTGRES_DDL: [&str; 6] = [
 ///         .select("sku, COALESCE(stock.available, 0)")`, typed.
 async fn guide_left_join_subquery(db: &Db) -> Result<Vec<(String, i64)>> {
     let stock = Level::query()
-        .join(Level::warehouse)
+        .joins(Level::warehouse)
         .filter(Warehouse::active.eq(true))
-        .group_by(Level::variant_id)
+        .group(Level::variant_id)
         .select((
             Level::variant_id.as_(Stock::variant),
             coalesce(sum(Level::on_hand - Level::reserved), 0).as_(Stock::available),
         ));
     Variant::query()
         .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
-        .order_by(Variant::id.asc())
+        .order(Variant::id.asc())
         .select((Variant::sku, coalesce_joined(Stock::available, 0)))
         .all(db)
         .await

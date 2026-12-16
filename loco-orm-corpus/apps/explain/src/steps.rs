@@ -192,9 +192,9 @@ async fn x01(db: &Db) -> Value {
 
 async fn x02(db: &Db) -> Value {
     let q = Author::query()
-        .join(Author::posts)
+        .joins(Author::posts)
         .filter(Post::title.eq("a"))
-        .order_by(Author::name)
+        .order(Author::name)
         .limit(2);
     shape(db.dialect(), &q.explain(db).await.unwrap())
 }
@@ -202,7 +202,7 @@ async fn x02(db: &Db) -> Value {
 async fn x03(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
         Author::filter(Author::id.eq(Id::new(1)))
-            .with(Author::posts)
+            .includes(Author::posts)
             .all(db)
             .await
             .unwrap();
@@ -213,8 +213,8 @@ async fn x03(db: &Db) -> Value {
 async fn x04(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new(), async || {
         Author::query()
-            .with(Author::posts)
-            .order_by(Author::id)
+            .includes(Author::posts)
+            .order(Author::id)
             .all(db)
             .await
             .unwrap();
@@ -237,7 +237,7 @@ async fn x06(db: &Db) -> Value {
     let none = ExplainOptions::new();
     json!({
         "count": run_explained(db, &none, async || { Post::filter(Post::author_id.eq(Id::new(1))).count(db).await.unwrap(); }).await,
-        "pluck": run_explained(db, &none, async || { Post::query().order_by(Post::id).select(Post::title).all(db).await.unwrap(); }).await,
+        "pluck": run_explained(db, &none, async || { Post::query().order(Post::id).select(Post::title).all(db).await.unwrap(); }).await,
         "first": run_explained(db, &none, async || { Author::query().first(db).await.unwrap(); }).await,
         "sum": run_explained(db, &none, async || { Post::query().sum(Post::likes, db).await.unwrap(); }).await,
         "maximum": run_explained(db, &none, async || {
@@ -247,7 +247,7 @@ async fn x06(db: &Db) -> Value {
 }
 
 async fn x07(db: &Db) -> Value {
-    let rel = || Post::filter(Post::author_id.eq(Id::new(1))).order_by(Post::id);
+    let rel = || Post::filter(Post::author_id.eq(Id::new(1))).order(Post::id);
     let go = async |options: ExplainOptions| {
         shape(
             db.dialect(),
@@ -267,7 +267,7 @@ async fn x07(db: &Db) -> Value {
 async fn x08(db: &Db) -> Value {
     run_explained(db, &ExplainOptions::new().analyze(), async || {
         Author::filter(Author::id.eq(Id::new(1)))
-            .with(Author::posts)
+            .includes(Author::posts)
             .all(db)
             .await
             .unwrap();

@@ -66,8 +66,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A preload reads it, and the rows are not marked: they read their own associations.
     let authors = Author::query()
-        .with(Author::books)
-        .with(Author::notes)
+        .includes(Author::books)
+        .includes(Author::notes)
         .all(db)
         .await?;
     assert_eq!(authors[0].books().len(), 1);
@@ -76,7 +76,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         authors[0].books()[0]
             .related(Book::author)
-            .one(db)
+            .sole(db)
             .await?
             .name,
         "Ann"

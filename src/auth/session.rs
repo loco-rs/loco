@@ -134,7 +134,7 @@ fn without_secrets(value: Value) -> Value {
     }
 }
 
-/// The flash cookie's value: sealed, and with `auth_session_encrypted` also
+/// The flash cookie's value: sealed, and also
 /// encrypted, so old input is unreadable by the browser too. The cookie is
 /// signed on top, like every cookie in the jar.
 fn encode_flash(flash: &FlashData, key: &Key, cookie: &str) -> Result<String> {
@@ -146,7 +146,6 @@ fn decode_flash(value: &str, key: &Key, cookie: &str) -> Option<FlashData> {
     cookies::unseal(&decrypt_flash(value, key, cookie)?)
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 fn encrypt_flash(sealed: String, key: &Key, cookie: &str) -> Result<String> {
     let mut jar = ::cookie::CookieJar::new();
     jar.private_mut(key)
@@ -156,24 +155,11 @@ fn encrypt_flash(sealed: String, key: &Key, cookie: &str) -> Result<String> {
         .ok_or_else(|| Error::Message("the flash cookie could not be encrypted".to_string()))
 }
 
-#[cfg(not(feature = "auth_session_encrypted"))]
-#[allow(clippy::unnecessary_wraps)] // the encrypting twin can fail
-fn encrypt_flash(sealed: String, _key: &Key, _cookie: &str) -> Result<String> {
-    Ok(sealed)
-}
-
-#[cfg(feature = "auth_session_encrypted")]
 fn decrypt_flash(value: &str, key: &Key, cookie: &str) -> Option<String> {
     ::cookie::CookieJar::new()
         .private(key)
         .decrypt(cookies::Cookie::new(cookie.to_string(), value.to_string()))
         .map(|c| c.value().to_string())
-}
-
-#[cfg(not(feature = "auth_session_encrypted"))]
-#[allow(clippy::unnecessary_wraps)] // the decrypting twin can fail
-fn decrypt_flash(value: &str, _key: &Key, _cookie: &str) -> Option<String> {
-    Some(value.to_string())
 }
 
 /// Adds the flash cookie `cookie` carrying `flash` to `jar`.
@@ -641,7 +627,7 @@ impl Session {
     /// handler.
     ///
     /// Flash data lives in its own signed cookie (encrypted too with the
-    /// `auth_session_encrypted` feature), so it works the same on every
+    /// `auth` feature), so it works the same on every
     /// session store and never rewrites a stored session. It holds about
     /// 2 KB: a few messages and one form's input.
     ///
@@ -1703,7 +1689,6 @@ mod tests {
         assert!(!data.contains("password"), "{data}");
     }
 
-    #[cfg(feature = "auth_session_encrypted")]
     #[test]
     fn the_flash_cookie_is_encrypted() {
         use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};

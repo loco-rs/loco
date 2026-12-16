@@ -1284,8 +1284,8 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "with-db")]
-    #[cfg(feature = "testing-core")]
+    #[cfg(loco_db)]
+    #[cfg(feature = "testing")]
     #[tokio::test]
     async fn conflicts_fail_the_boot_with_one_error_and_no_panic() {
         let routes = AppRoutes::empty().add_route(

@@ -344,7 +344,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_pri
         .unwrap();
     let loaded = ToySponsor::query()
         .filter(ToySponsor::id.eq(sponsor.id))
-        .with(ToySponsor::sponsorable)
+        .includes(ToySponsor::sponsorable)
         .first(&tx)
         .await
         .unwrap()
@@ -474,7 +474,7 @@ fn watch(cx: &Cx) -> Uses {
 /// `@car = DATS::Car.first; @bulb = @car.create_bulb!(..)`.
 async fn bulb_setup(tx: &Transaction<'_>) -> (Car, DBulb) {
     let car = Car::query()
-        .order_by(Car::id)
+        .order(Car::id)
         .first(tx)
         .await
         .unwrap()
@@ -549,7 +549,7 @@ async fn associations__belongs_to_associations__test_polymorphic_setting_foreign
         .unwrap();
     let loaded = MemberSponsor::query()
         .filter(MemberSponsor::id.eq(sponsor.id))
-        .with(MemberSponsor::sponsorable)
+        .includes(MemberSponsor::sponsorable)
         .first(&tx)
         .await
         .unwrap()

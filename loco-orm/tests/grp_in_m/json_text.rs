@@ -56,7 +56,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Selected back as text; absent key, JSON null and SQL NULL are all NULL.
     let got: Vec<Option<String>> = Ev::query()
         .select(json_text(Ev::props, "plan"))
-        .order_by(Ev::id)
+        .order(Ev::id)
         .all(db)
         .await?;
     assert_eq!(

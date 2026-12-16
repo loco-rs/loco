@@ -248,7 +248,7 @@ async fn a05(db: &Db) -> Value {
 async fn a06(db: &Db) -> Value {
     let full = find(db, 1).await;
     let partial = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .select_partial((Account::id, Account::name))
         .first(db)
         .await
@@ -271,11 +271,7 @@ async fn a06(db: &Db) -> Value {
 
 /// attrassign.07 attribute_present? and the predicate form over blank values.
 async fn a07(db: &Db) -> Value {
-    let rows = Account::query()
-        .order_by(Account::id)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Account::query().order(Account::id).all(db).await.unwrap();
     Value::Array(
         rows.iter()
             .map(|a| {
@@ -325,7 +321,7 @@ async fn a08(db: &Db) -> Value {
 macro_rules! first_partial {
     ($db:expr, $cols:expr) => {
         Account::query()
-            .order_by(Account::id)
+            .order(Account::id)
             .select_partial($cols)
             .first($db)
             .await
@@ -337,7 +333,7 @@ macro_rules! first_partial {
 /// attrassign.09 the attributes of records read with a `select` subset.
 async fn a09(db: &Db) -> Value {
     let rows = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .select_partial((Account::id, Account::name))
         .all(db)
         .await
@@ -349,7 +345,7 @@ async fn a09(db: &Db) -> Value {
         .collect();
     let reversed = first_partial!(db, (Account::name, Account::id)).attribute_names();
     let age: Vec<Value> = Account::filter(Account::age.is_not_null())
-        .order_by(Account::id)
+        .order(Account::id)
         .select_partial((Account::id, Account::age))
         .all(db)
         .await

@@ -120,7 +120,7 @@ async fn guide_p1(db: &Db) -> Result<()> {
         .updated_at(old)
         .create(db)
         .await?;
-    let gadget = Gadget::query().one(db).await?;
+    let gadget = Gadget::query().sole(db).await?;
     let upsert = |stock: i32| {
         Gadget::upsert(Gadget::new().id(gadget.id).name("lamp").stock(stock))
             .on_conflict(Gadget::id)
@@ -191,7 +191,7 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
 async fn returning_keys_checks(db: &Db) -> Result<()> {
     let rows = ["a", "b", "c"].map(|name| Gadget::new().name(name).stock(0));
     let (keys, sql) = statements(db, || {
-        db.transaction(async |tx| Gadget::insert_many(rows).returning_keys(tx).await)
+        db.transaction(async |tx| Gadget::insert_all(rows).returning_keys(tx).await)
     })
     .await?;
     assert_eq!(keys.len(), 3);

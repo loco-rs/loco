@@ -55,8 +55,8 @@ async fn associations__eager_load_nested_include__test_include_query() {
     // `ShapeExpression.all.merge!(includes: [:shape, { paint: :non_poly }]).to_a`
     let (res, sql) = capture(async {
         MpShapeExpression::query()
-            .with(MpShapeExpression::shape)
-            .with(
+            .includes(MpShapeExpression::shape)
+            .includes(
                 MpShapeExpression::paint
                     .under::<MpPaintColor, _>(MpPaintColor::non_poly)
                     .under::<MpPaintTexture, _>(MpPaintTexture::non_poly),
@@ -125,7 +125,7 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .await
         .unwrap();
     let category = NiCategory::query()
-        .order_by(NiCategory::id)
+        .order(NiCategory::id)
         .first(&tx)
         .await
         .unwrap();
@@ -138,12 +138,12 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .unwrap();
     let authors = NiAuthor::query()
         .filter(NiAuthor::name.eq("Davey McDave"))
-        .eager_load(NiAuthor::posts.with(NiPost::comments))
-        .eager_load(NiAuthor::categorizations.with(NiCategorization::category))
-        .eager_load(NiAuthor::author_favorites.with(NiAuthorFavorite::favorite_author))
+        .eager_load(NiAuthor::posts.includes(NiPost::comments))
+        .eager_load(NiAuthor::categorizations.includes(NiCategorization::category))
+        .eager_load(NiAuthor::author_favorites.includes(NiAuthorFavorite::favorite_author))
         // Rails orders by `categories.name`, a nested-include table; the query scope offers only
         // the top level, and the one author makes any order the same.
-        .order_by(NiAuthor::id)
+        .order(NiAuthor::id)
         .all(&tx)
         .await
         .unwrap();

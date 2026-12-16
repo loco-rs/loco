@@ -8,7 +8,7 @@ use loco_orm_conformance::models::Post;
 async fn loaded(db: &Db) {
     let relation = Post::query();
     let _rows = relation.all(db).await;
-    let _ = relation.order_by(Post::id);
+    let _ = relation.order(Post::id);
 }
 
 fn main() {}

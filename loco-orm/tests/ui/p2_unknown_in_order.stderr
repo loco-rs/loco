@@ -1,8 +1,8 @@
 error[E0599]: no associated function or constant named `publishd_at` found for struct `Post` in the current scope
- --> tests/ui/p2_unknown_in_order.rs:5:42
+ --> tests/ui/p2_unknown_in_order.rs:5:39
   |
-5 |     let _ = Post::query().order_by(Post::publishd_at);
-  |                                          ^^^^^^^^^^^ associated function or constant not found in `Post`
+5 |     let _ = Post::query().order(Post::publishd_at);
+  |                                       ^^^^^^^^^^^ associated function or constant not found in `Post`
   |
  ::: tests/ui/support/models.rs
   |
@@ -11,5 +11,5 @@ error[E0599]: no associated function or constant named `publishd_at` found for s
   |
 help: there is an associated constant `published_at` with a similar name
   |
-5 |     let _ = Post::query().order_by(Post::published_at);
-  |                                                 +
+5 |     let _ = Post::query().order(Post::published_at);
+  |                                              +

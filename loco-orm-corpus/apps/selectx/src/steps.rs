@@ -47,7 +47,7 @@ fn comments(sql: &str) -> Vec<String> {
 /// SX01: aliases read back as attributes.
 async fn sx01(db: &Db) -> Value {
     let rows: Vec<(String, Decimal, String)> = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .select((
             Book::title,
             (Book::price * Book::pages).as_(Line::total),
@@ -57,13 +57,13 @@ async fn sx01(db: &Db) -> Value {
         .await
         .unwrap();
     let grouped: Vec<(Id<Author>, i64, Option<i64>)> = Book::query()
-        .group_by(Book::author_id)
+        .group(Book::author_id)
         .select((
             Book::author_id,
             count().as_(Line::n),
             sum(Book::pages).as_(Line::pages_sum),
         ))
-        .order_by(Book::author_id)
+        .order(Book::author_id)
         .all(db)
         .await
         .unwrap();
@@ -76,16 +76,16 @@ async fn sx01(db: &Db) -> Value {
 /// SX02: select across a join.
 async fn sx02(db: &Db) -> Value {
     let rows: Vec<(String, String, i32)> = Book::query()
-        .join(Book::author)
-        .order_by(Book::id)
+        .joins(Book::author)
+        .order(Book::id)
         .select((Book::title, Author::name, Author::born))
         .all(db)
         .await
         .unwrap();
     let old: Vec<(String, String)> = Book::query()
-        .join(Book::author)
+        .joins(Book::author)
         .filter(Author::born.lt(1986))
-        .order_by(Book::id)
+        .order(Book::id)
         .select((Book::title, Author::name))
         .all(db)
         .await
@@ -98,12 +98,12 @@ async fn sx03(db: &Db) -> Value {
     let inner = || {
         Book::query()
             .filter(Book::pages.gt(60))
-            .order_by(Book::price)
+            .order(Book::price)
             .limit(4)
     };
     let titles: Vec<(i64, String)> = Book::query()
         .from_query(inner())
-        .order_by(Book::id)
+        .order(Book::id)
         .select((Book::id.raw(), Book::title))
         .all(db)
         .await
@@ -124,9 +124,9 @@ async fn sx04(db: &Db) -> Value {
     }
     let rows: Vec<(i64, i64, String)> = Book::query()
         .distinct_on(Book::author_id)
-        .order_by(Book::author_id)
-        .order_by(Book::price.desc())
-        .order_by(Book::id)
+        .order(Book::author_id)
+        .order(Book::price.desc())
+        .order(Book::id)
         .select((Book::id.raw(), Book::author_id.raw(), Book::title))
         .all(db)
         .await
@@ -142,7 +142,7 @@ async fn sx05(db: &Db) -> Value {
         .annotate("report: books")
         .optimizer_hints("MAX_EXECUTION_TIME(1000)")
         .filter(Book::pages.gt(60))
-        .order_by(Book::id);
+        .order(Book::id);
     let sql = q.clone().to_sql_inline(db.dialect()).unwrap();
     let rows = q.count(db).await.unwrap();
     json!({"comments": comments(&sql), "hint_after_select": sql.contains("SELECT /*+ MAX_EXECUTION_TIME(1000) */"), "rows": rows})
@@ -185,14 +185,14 @@ async fn sx06(db: &Db) -> Value {
 /// SX07: a partial select reads only what it selected; the rest is `MissingAttributeError`.
 async fn sx07(db: &Db) -> Value {
     let row = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .select_partial((Book::title, Book::price))
         .first(db)
         .await
         .unwrap()
         .unwrap();
     let title_only = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .select_partial(Book::title)
         .first(db)
         .await
@@ -214,14 +214,14 @@ async fn sx07(db: &Db) -> Value {
 /// SX08: `reselect` replaces the select list.
 async fn sx08(db: &Db) -> Value {
     let ids: Vec<i64> = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .select(Book::title)
         .reselect(Book::id.raw())
         .all(db)
         .await
         .unwrap();
     let pairs: Vec<(i64, String)> = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .select(Book::title)
         .reselect((Book::id.raw(), Book::title))
         .all(db)
@@ -234,7 +234,7 @@ async fn sx08(db: &Db) -> Value {
 async fn sx09(db: &Db) -> Value {
     let rows: Result<Vec<Option<String>>> = Book::query()
         .distinct()
-        .order_by(Book::price)
+        .order(Book::price)
         .select(Book::label)
         .all(db)
         .await;

@@ -23,6 +23,8 @@ compile_error!("loco-orm needs at least one of the features `sqlite` and `postgr
 extern crate self as loco_orm;
 
 mod ast;
+#[doc(hidden)]
+pub mod col;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
@@ -307,6 +309,9 @@ pub mod sql {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
+    pub use crate::col::{
+        Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, SetAt, Settable, Spec, Willable, Yes,
+    };
     pub use crate::driver::Row;
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};

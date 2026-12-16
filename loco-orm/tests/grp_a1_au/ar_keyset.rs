@@ -140,7 +140,7 @@ async fn rows(db: &Db) -> Result<Vec<Item>> {
             None => create.create(db).await?,
         };
     }
-    Item::query().order_by(Item::id).all(db).await
+    Item::query().order(Item::id).all(db).await
 }
 
 /// `key` sorts like the keyset: a list of components, each with its direction and

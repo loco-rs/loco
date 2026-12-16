@@ -16,7 +16,7 @@ pub struct Bar {
 async fn arel__visitors__postgres__test_locking_defaults_to_for_update() {
     let cx = Cx::arel().await;
     // On SQLite the clause renders as nothing, as in Rails, and the oracle checks that.
-    let (rows, sql) = capture(User::query().for_update().all(cx.db())).await;
+    let (rows, sql) = capture(User::query().lock().all(cx.db())).await;
     rows.expect("locked select");
     check_sql("L15", &sql);
 }
@@ -217,7 +217,7 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
         return;
     }
     let q = User::query()
-        .group_by(cube((User::name, User::bool_)))
+        .group(cube((User::name, User::bool_)))
         .select(count_of(User::id));
     // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
     let cx = Cx::arel().await;
@@ -232,7 +232,7 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
         return;
     }
     let q = User::query()
-        .group_by(cube((User::name, User::bool_)))
+        .group(cube((User::name, User::bool_)))
         .select(count_of(User::id));
     // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
     let cx = Cx::arel().await;
@@ -247,7 +247,7 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_p
         return;
     }
     let q = User::query()
-        .group_by(cube((
+        .group(cube((
             together((User::name,)),
             together((User::bool_, User::created_at)),
         )))
@@ -265,7 +265,7 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
         return;
     }
     let q = User::query()
-        .group_by(grouping_sets((User::name, User::bool_)))
+        .group(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
     // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
     let cx = Cx::arel().await;
@@ -280,7 +280,7 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
         return;
     }
     let q = User::query()
-        .group_by(grouping_sets((User::name, User::bool_)))
+        .group(grouping_sets((User::name, User::bool_)))
         .select(count_of(User::id));
     // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
     let cx = Cx::arel().await;
@@ -295,7 +295,7 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_gen
         return;
     }
     let q = User::query()
-        .group_by(grouping_sets((
+        .group(grouping_sets((
             together((User::name,)),
             together((User::bool_, User::created_at)),
         )))
@@ -313,7 +313,7 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
         return;
     }
     let q = User::query()
-        .group_by(rollup((User::name, User::bool_)))
+        .group(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
     // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
     let cx = Cx::arel().await;
@@ -328,7 +328,7 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
         return;
     }
     let q = User::query()
-        .group_by(rollup((User::name, User::bool_)))
+        .group(rollup((User::name, User::bool_)))
         .select(count_of(User::id));
     // PostgreSQL only: SQLite refuses the grouping element, as Arel raises there.
     let cx = Cx::arel().await;
@@ -343,7 +343,7 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate
         return;
     }
     let q = User::query()
-        .group_by(rollup((
+        .group(rollup((
             together((User::name,)),
             together((User::bool_, User::created_at)),
         )))

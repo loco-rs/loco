@@ -1,6 +1,6 @@
 // strict_loading_test.rb:42 in `n_plus_one_only` mode `developer.projects.detect { .. }.firm` raises `StrictLoadingViolationError`: the projects
 // load, but each project is strict about its own relations. A project read from `dev.projects()` carries no `firm()` reader: the nested read must be
-// asked for with `.with((Developer::projects, Project::firm))`, so the lazy read the Rails test provokes does not compile.
+// asked for with `.includes((Developer::projects, Project::firm))`, so the lazy read the Rails test provokes does not compile.
 
 use loco_orm::prelude::*;
 
@@ -23,7 +23,7 @@ pub struct Firm {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().with(Developer::projects).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::projects).first(db).await?.unwrap();
     let _ = dev.projects()[0].firm();
     Ok(())
 }

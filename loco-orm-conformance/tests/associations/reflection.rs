@@ -187,8 +187,8 @@ async fn reflection__test_includes_accepts_symbols() {
         .unwrap();
     // `Hotel.includes([departments: :chefs]).first.chefs` against `department.chefs`.
     let included = Hotel::query()
-        .with(Hotel::departments.with(Department::chefs))
-        .order_by(Hotel::id)
+        .includes(Hotel::departments.includes(Department::chefs))
+        .order(Hotel::id)
         .first(&tx)
         .await
         .unwrap()
@@ -321,14 +321,14 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         .unwrap();
     let held = author
         .related(DtAuthor::best_hardbacks)
-        .order_by(DtHardback::id)
+        .order(DtHardback::id)
         .all(&tx)
         .await;
     check("L409", &relation("BestHardback", &held));
     let author = author.reload(&tx).await.unwrap();
     let held = author
         .related(DtAuthor::best_hardbacks)
-        .order_by(DtHardback::id)
+        .order(DtHardback::id)
         .all(&tx)
         .await;
     check("L410", &relation("BestHardback", &held));
@@ -339,7 +339,7 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         .unwrap();
     let held = author
         .related(DtAuthor::best_hardbacks)
-        .order_by(DtHardback::id)
+        .order(DtHardback::id)
         .all(&tx)
         .await;
     check("L414", &relation("BestHardback", &held));

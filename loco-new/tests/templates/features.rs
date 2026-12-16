@@ -47,48 +47,33 @@ fn test_cargo_toml_with_features() {
         &[
             toml::Value::String("foo".to_string()),
             toml::Value::String("bar".to_string()),
-            toml::Value::String("macros".to_string()),
         ],
     );
 }
 
-/// `macros` (`#[derive(HttpError)]`) is always on, whatever else is picked.
 #[test]
 fn test_cargo_toml_without_features() {
     let generator = run_generator(false, &[]);
     let content = assertion::toml::load(generator.path("Cargo.toml"));
-    assertion::toml::assert_path_value_eq_array(
-        &content,
-        &["dependencies", "loco-rs", "features"],
-        &[toml::Value::String("macros".to_string())],
+    assert!(
+        content["dependencies"]["loco-rs"]
+            .as_table()
+            .is_some_and(|t| !t.contains_key("features")),
+        "{content:?}"
     );
 }
 
-#[test]
-fn test_cargo_toml_does_not_repeat_macros() {
-    let generator = run_generator(false, &["macros", "foo"]);
-    let content = assertion::toml::load(generator.path("Cargo.toml"));
-    assertion::toml::assert_path_value_eq_array(
-        &content,
-        &["dependencies", "loco-rs", "features"],
-        &[
-            toml::Value::String("macros".to_string()),
-            toml::Value::String("foo".to_string()),
-        ],
-    );
-}
-
-/// Generated apps test with `testing-core`. The full `testing` feature pulls in
+/// Generated apps test with `testing`. `testing-html` pulls in
 /// `scraper`, and the first `cargo test` then recompiles sea-orm, sqlx and url
 /// with different features than `cargo build` used.
 #[test]
-fn test_dev_dependency_uses_testing_core() {
+fn test_dev_dependency_uses_testing() {
     let generator = run_generator(true, &[]);
     let content = assertion::toml::load(generator.path("Cargo.toml"));
     assertion::toml::assert_path_value_eq_array(
         &content,
         &["dev-dependencies", "loco-rs", "features"],
-        &[toml::Value::String("testing-core".to_string())],
+        &[toml::Value::String("testing".to_string())],
     );
 }
 
@@ -103,23 +88,11 @@ fn test_dependencies_build_without_debug_info() {
     );
 }
 
-// `kind: InMem` does not deserialize without the `cache_inmem` feature, so the
-// generated configs only select it when the feature is compiled in.
 #[test]
-fn test_cache_block_is_omitted_without_cache_inmem() {
+fn test_cache_block_is_present() {
     let generator = run_generator(false, &[]);
     for config_file in ["config/development.yaml", "config/test.yaml"] {
         let content = assertion::yaml::load(generator.path(config_file));
-        assert!(
-            assertion::yaml::get_value_at_path(&content, &["cache"]).is_none(),
-            "{config_file} selects a cache the app was not compiled with"
-        );
+        assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], "InMem");
     }
-}
-
-#[test]
-fn test_cache_block_is_present_with_cache_inmem() {
-    let generator = run_generator(false, &["cache_inmem"]);
-    let content = assertion::yaml::load(generator.path("config/development.yaml"));
-    assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], "InMem");
 }

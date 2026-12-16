@@ -62,13 +62,13 @@ fn item_json(i: &Item) -> Value {
 /// stockroom.01 json_reads: key reads, numeric and boolean paths, a replaced document.
 async fn i01(db: &Db) -> Value {
     let grey: Vec<String> = Item::filter(json_text(Item::attrs, "color").eq("grey"))
-        .order_by(Item::sku)
+        .order(Item::sku)
         .select(Item::sku)
         .all(db)
         .await
         .unwrap();
     let no_color: Vec<String> = Item::filter(json_text(Item::attrs, "color").is_null())
-        .order_by(Item::sku)
+        .order(Item::sku)
         .select(Item::sku)
         .all(db)
         .await
@@ -78,18 +78,18 @@ async fn i01(db: &Db) -> Value {
         .await
         .unwrap();
     let hazardous: Vec<String> = Item::filter(Item::attrs.bool_at(&["hazard"]).eq(true))
-        .order_by(Item::sku)
+        .order(Item::sku)
         .select(Item::sku)
         .all(db)
         .await
         .unwrap();
     let widest: Vec<String> = Item::filter(Item::attrs.number_at(&["dims", "w"]).is_not_null())
-        .order_by((Item::attrs.number_at(&["dims", "w"]).desc(), Item::sku))
+        .order((Item::attrs.number_at(&["dims", "w"]).desc(), Item::sku))
         .select(Item::sku)
         .all(db)
         .await
         .unwrap();
-    let ham = Item::filter(Item::sku.eq("HAM-1")).one(db).await.unwrap();
+    let ham = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
     ham.change()
         .attrs(Json(
             json!({"color":"green","tags":["steel","hand","new"],"dims":{"w":31,"h":4}}),
@@ -97,7 +97,7 @@ async fn i01(db: &Db) -> Value {
         .update(db)
         .await
         .unwrap();
-    let after = Item::filter(Item::sku.eq("HAM-1")).one(db).await.unwrap();
+    let after = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
     json!({"grey": grey, "no_color": no_color, "heavy": heavy, "hazardous": hazardous,
            "widest": widest, "ham": after.attrs.0})
 }
@@ -111,7 +111,7 @@ pub struct Tree {
 /// stockroom.02 recursive_cte: every location under the warehouse with its depth.
 async fn i02(db: &Db) -> Value {
     let root = Location::filter(Location::name.eq("Warehouse"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let tree = Query::<Tree>::recursive_cte(
@@ -124,7 +124,7 @@ async fn i02(db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Location::query()
         .with_cte(&tree)
         .join_on::<Tree, _, _>(Tree::id.eq(Location::id))
-        .order_by((Tree::depth, Location::name))
+        .order((Tree::depth, Location::name))
         .select((Location::name, Tree::depth))
         .all(db)
         .await
@@ -142,7 +142,7 @@ pub struct ItemTotal {
 
 /// stockroom.03 cte_join: per-item move totals as a CTE, joined back to items.
 async fn i03(db: &Db) -> Value {
-    let totals = Query::<ItemTotal>::cte(StockMove::query().group_by(StockMove::item_id).select((
+    let totals = Query::<ItemTotal>::cte(StockMove::query().group(StockMove::item_id).select((
         StockMove::item_id,
         sum(StockMove::delta),
         count(),
@@ -151,7 +151,7 @@ async fn i03(db: &Db) -> Value {
         .with_cte(&totals)
         .join_on::<ItemTotal, _, _>(ItemTotal::item_id.eq(Item::id))
         .filter(ItemTotal::net.gt(100))
-        .order_by(Item::sku)
+        .order(Item::sku)
         .select((Item::sku, ItemTotal::net, ItemTotal::n))
         .all(db)
         .await
@@ -164,7 +164,7 @@ async fn i04(db: &Db) -> Value {
         () => {
             Window::new()
                 .partition_by(StockMove::item_id)
-                .order_by(StockMove::id)
+                .order(StockMove::id)
         };
     }
     type Row = (
@@ -179,7 +179,7 @@ async fn i04(db: &Db) -> Value {
         Option<i64>,
     );
     let rows: Vec<Row> = StockMove::query()
-        .order_by(StockMove::id)
+        .order(StockMove::id)
         .select((
             StockMove::id,
             StockMove::item_id,
@@ -187,14 +187,14 @@ async fn i04(db: &Db) -> Value {
             sum(StockMove::delta).over(per_item!()),
             lag(StockMove::delta).over(per_item!()),
             row_number().over(per_item!()),
-            ntile(4).over(Window::new().order_by(StockMove::id)),
+            ntile(4).over(Window::new().order(StockMove::id)),
             first_value(StockMove::delta).over(per_item!().frame(Frame::rows(
                 Bound::UnboundedPreceding,
                 Bound::UnboundedFollowing,
             ))),
             sum(StockMove::delta).over(
                 Window::new()
-                    .order_by(StockMove::id)
+                    .order(StockMove::id)
                     .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
             ),
         ))
@@ -206,12 +206,12 @@ async fn i04(db: &Db) -> Value {
 /// stockroom.05 insert_many_returning: items and moves inserted in a transaction, read back.
 async fn i05(db: &Db) -> Value {
     let shelf = Location::filter(Location::name.eq("Shelf A1"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let out = db
         .transaction(async |tx| {
-            let items = Item::insert_many([
+            let items = Item::insert_all([
                 Item::new()
                     .sku("TAP-1")
                     .name("Tape")
@@ -240,7 +240,7 @@ async fn i05(db: &Db) -> Value {
             ])
             .returning(tx)
             .await?;
-            let moves = StockMove::insert_many(items.iter().enumerate().map(|(n, i)| {
+            let moves = StockMove::insert_all(items.iter().enumerate().map(|(n, i)| {
                 let m = StockMove::new()
                     .item_id(i.id)
                     .location_id(shelf.id)
@@ -292,7 +292,7 @@ async fn i06(db: &Db) -> Value {
             .qty(3)
             .attrs(Json(json!({"color":"white","tags":["led"]}))),
     ];
-    let back = Item::upsert_many(rows)
+    let back = Item::upsert_all(rows)
         .on_conflict(Item::sku)
         .set(Item::price, excluded(Item::price))
         .set(Item::qty, Item::qty + excluded(Item::qty))
@@ -307,7 +307,7 @@ async fn i06(db: &Db) -> Value {
 /// expression update_all.
 async fn i07(db: &Db) -> Value {
     let repriced = StockMove::query()
-        .join(StockMove::item)
+        .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Packaging))
         .change()
         .unit_cost(joined::<StockMove, _>(Item::price))
@@ -315,7 +315,7 @@ async fn i07(db: &Db) -> Value {
         .await
         .unwrap();
     let removed = StockMove::query()
-        .join(StockMove::item)
+        .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Fluid))
         .delete_all(db)
         .await
@@ -327,9 +327,9 @@ async fn i07(db: &Db) -> Value {
         .await
         .unwrap();
     let costs: Vec<(i32, String)> = StockMove::query()
-        .join(StockMove::item)
+        .joins(StockMove::item)
         .filter(Item::kind.eq(Kind::Packaging))
-        .order_by(StockMove::id)
+        .order(StockMove::id)
         .all(db)
         .await
         .unwrap()
@@ -337,7 +337,7 @@ async fn i07(db: &Db) -> Value {
         .map(|m| (m.delta, dec(&m.unit_cost, 4)))
         .collect();
     let parts: Vec<(String, i32)> = Item::filter(Item::kind.eq(Kind::Part))
-        .order_by(Item::sku)
+        .order(Item::sku)
         .all(db)
         .await
         .unwrap()
@@ -351,11 +351,11 @@ async fn i07(db: &Db) -> Value {
 /// transaction undoes everything.
 async fn i08(db: &Db) -> Value {
     let shelf = Location::filter(Location::name.eq("Shelf A2"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
-    let ham = Item::filter(Item::sku.eq("HAM-1")).one(db).await.unwrap();
-    let saw = Item::filter(Item::sku.eq("SAW-1")).one(db).await.unwrap();
+    let ham = Item::filter(Item::sku.eq("HAM-1")).sole(db).await.unwrap();
+    let saw = Item::filter(Item::sku.eq("SAW-1")).sole(db).await.unwrap();
     let (kept, failed) = db
         .transaction(async |tx| {
             Item::filter(Item::sku.eq("HAM-1"))
@@ -425,7 +425,7 @@ async fn i08(db: &Db) -> Value {
 /// stockroom.09 enums: filter, IN list, grouped counts, a change, an ordered read.
 async fn i09(db: &Db) -> Value {
     let tools: Vec<String> = Item::filter(Item::kind.eq(Kind::Tool))
-        .order_by(Item::sku)
+        .order(Item::sku)
         .select(Item::sku)
         .all(db)
         .await
@@ -439,8 +439,8 @@ async fn i09(db: &Db) -> Value {
         .await
         .unwrap();
     let before: Vec<(Kind, i64)> = Item::query()
-        .group_by(Item::kind)
-        .order_by(Item::kind)
+        .group(Item::kind)
+        .order(Item::kind)
         .select((Item::kind, count()))
         .all(db)
         .await
@@ -452,8 +452,8 @@ async fn i09(db: &Db) -> Value {
         .await
         .unwrap();
     let after: Vec<(Kind, i64)> = Item::query()
-        .group_by(Item::kind)
-        .order_by(Item::kind)
+        .group(Item::kind)
+        .order(Item::kind)
         .select((Item::kind, count()))
         .all(db)
         .await
@@ -468,8 +468,8 @@ async fn i09(db: &Db) -> Value {
 /// arithmetic with half-away-from-zero rounding.
 async fn i10(db: &Db) -> Value {
     let by_kind: Vec<(Kind, Option<Decimal>)> = Item::query()
-        .group_by(Item::kind)
-        .order_by(Item::kind)
+        .group(Item::kind)
+        .order(Item::kind)
         .select((Item::kind, sum(Item::price * cast::<Decimal, _>(Item::qty))))
         .all(db)
         .await
@@ -479,8 +479,8 @@ async fn i10(db: &Db) -> Value {
         .map(|(k, v)| json!([kind_str(k), v.as_ref().map(|d| dec(d, 2))]))
         .collect();
     let avg_cost: Vec<(Id<Item>, Option<Decimal>)> = StockMove::filter(StockMove::delta.gt(0))
-        .group_by(StockMove::item_id)
-        .order_by(StockMove::item_id)
+        .group(StockMove::item_id)
+        .order(StockMove::item_id)
         .select((StockMove::item_id, avg_decimal(StockMove::unit_cost)))
         .all(db)
         .await
@@ -489,7 +489,7 @@ async fn i10(db: &Db) -> Value {
         .iter()
         .map(|(i, v)| json!([i.get(), v.as_ref().map(|d| dec(d, 4))]))
         .collect();
-    let items = Item::query().order_by(Item::sku).all(db).await.unwrap();
+    let items = Item::query().order(Item::sku).all(db).await.unwrap();
     let tax = Decimal::new(1075, 3);
     let gross: Vec<Value> = items
         .iter()
@@ -505,7 +505,7 @@ async fn i10(db: &Db) -> Value {
         .iter()
         .fold(Decimal::ZERO, |acc, i| acc + i.price * Decimal::from(i.qty));
     let cheapest = Item::query()
-        .order_by(Item::price)
+        .order(Item::price)
         .limit(2)
         .all(db)
         .await

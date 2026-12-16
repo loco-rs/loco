@@ -119,7 +119,7 @@ async fn infinity_and_endless_values() {
     .await
     .unwrap();
     let last = Rng::query()
-        .order_by(Rng::id.desc())
+        .order(Rng::id.desc())
         .first(&db)
         .await
         .unwrap()

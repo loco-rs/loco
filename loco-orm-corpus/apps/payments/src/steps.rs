@@ -85,7 +85,7 @@ async fn p01(db: &Db) -> Value {
         Option<Decimal>,
     );
     let rows: Vec<Row> = Payment::query()
-        .group_by(Payment::currency)
+        .group(Payment::currency)
         .select((
             Payment::currency,
             count(),
@@ -94,7 +94,7 @@ async fn p01(db: &Db) -> Value {
             max(Payment::amount),
             avg_decimal(Payment::amount),
         ))
-        .order_by(Payment::currency)
+        .order(Payment::currency)
         .all(db)
         .await
         .unwrap();
@@ -121,13 +121,13 @@ async fn latest(db: &Db, date: &str) -> Vec<Latest> {
                 .over(
                     Window::new()
                         .partition_by(FxRate::currency)
-                        .order_by(FxRate::as_of.desc()),
+                        .order(FxRate::as_of.desc()),
                 )
                 .as_(Latest::rn),
         )),
     )
     .filter(Latest::rn.eq(1))
-    .order_by(Latest::currency)
+    .order(Latest::currency)
     .all(db)
     .await
     .unwrap()
@@ -161,7 +161,7 @@ async fn p03(db: &Db) -> Value {
             round_mode(usd!(), 2, RoundMode::HalfEven),
             round_mode(usd!(), 2, RoundMode::Floor),
         ))
-        .order_by(Payment::reference)
+        .order(Payment::reference)
         .all(db)
         .await
         .unwrap();
@@ -176,7 +176,7 @@ async fn p03(db: &Db) -> Value {
 async fn p04(db: &Db) -> Value {
     let mut out = Vec::new();
     for c in Currency::query()
-        .order_by(Currency::code)
+        .order(Currency::code)
         .all(db)
         .await
         .unwrap()
@@ -190,7 +190,7 @@ async fn p04(db: &Db) -> Value {
                     round_mode(Payment::amount, digits, RoundMode::HalfEven),
                     round_mode(Payment::amount, digits, RoundMode::TowardZero),
                 ))
-                .order_by(Payment::reference)
+                .order(Payment::reference)
                 .all(db)
                 .await
                 .unwrap();
@@ -360,9 +360,9 @@ async fn p09(db: &Db) -> Value {
             .await
             .unwrap();
     let rows: Vec<(String, i64)> = Payment::query()
-        .group_by(Payment::status)
+        .group(Payment::status)
         .select((Payment::status, count()))
-        .order_by(Payment::status)
+        .order(Payment::status)
         .all(db)
         .await
         .unwrap();
@@ -380,10 +380,10 @@ async fn p10(db: &Db) -> Value {
             sum(Capture::amount).over(
                 Window::new()
                     .partition_by(Capture::payment_id)
-                    .order_by(Capture::id),
+                    .order(Capture::id),
             ),
         ))
-        .order_by(Capture::id)
+        .order(Capture::id)
         .all(db)
         .await
         .unwrap();
@@ -423,7 +423,7 @@ async fn p11(db: &Db) -> Value {
         )
         .filter(Payment::reference.in_list(["p-001", "p-013", "p-005"]))
         .select((Payment::reference, usd!()))
-        .order_by(Payment::reference)
+        .order(Payment::reference)
         .all(db)
         .await
         .unwrap();

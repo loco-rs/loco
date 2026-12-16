@@ -108,7 +108,7 @@ async fn primary_keys__test_update_with_non_primary_key_id_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = PkSubscriber::query()
-        .order_by(PkSubscriber::nick.asc())
+        .order(PkSubscriber::nick.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -123,7 +123,7 @@ async fn primary_keys__test_update_columns_with_non_primary_key_id_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = PkSubscriber::query()
-        .order_by(PkSubscriber::nick.asc())
+        .order(PkSubscriber::nick.asc())
         .first(&tx)
         .await
         .unwrap()

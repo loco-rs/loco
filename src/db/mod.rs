@@ -5,8 +5,8 @@
 //! the boot-time convergence switches, seeding from YAML fixtures and dumping the
 //! schema.
 //!
-//! Loco supports **PostgreSQL** and **SQLite** (features `db-postgres` and
-//! `db-sqlite`).
+//! Loco supports **PostgreSQL** and **SQLite** (features `postgres` and
+//! `sqlite`).
 
 use std::{collections::HashMap, path::Path, time::Duration};
 
@@ -298,7 +298,7 @@ where
 
 /// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
-/// `M::insert_many(rows).run(db)`, then the key sequence moves past the largest key on
+/// `M::insert_all(rows).run(db)`, then the key sequence moves past the largest key on
 /// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
 ///
 /// # Errors

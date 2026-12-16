@@ -33,7 +33,7 @@ async fn create_draft_slugs_and_tags() {
     assert_eq!(Tag::query().count(db).await.unwrap(), 2);
     let tags = one
         .related(Post::tags)
-        .order_by(Tag::name)
+        .order(Tag::name)
         .all(db)
         .await
         .unwrap();
@@ -242,7 +242,7 @@ async fn prune_drafts_deletes_only_old_drafts() {
     draft(&ctx.db, &ada, "Fresh draft", &[]).await;
     assert_eq!(Post::prune_drafts(30, &ctx.db).await.unwrap(), 1);
     let titles: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&ctx.db)
         .await
         .unwrap()

@@ -1,6 +1,6 @@
 //! `associations/has_one_through_associations_test.rb`.
 //!
-//! `has_one … through` is `related(..).first(..)`; `includes` is `.with(..)`. Rails counts a
+//! `has_one … through` is `related(..).first(..)`; `includes` is `.includes(..)`. Rails counts a
 //! through preload as three statements (owners, join rows, targets); loco-orm loads one
 //! relation in one statement joined back along the links (D95), so the
 //! `assert_queries_count(3)` half of the eager rows is not compared. `assert_no_queries`
@@ -81,7 +81,7 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
     let tx = cx.tx().await;
     let members = Na::query()
         .filter(Na::name.eq("Groucho Marx"))
-        .with(Na::club)
+        .includes(Na::club)
         .all(&tx)
         .await
         .unwrap();
@@ -98,7 +98,7 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
     let tx = cx.tx().await;
     let members = Member::query()
         .filter(Member::name.eq("Groucho Marx"))
-        .with(Member::sponsor_club)
+        .includes(Member::sponsor_club)
         .all(&tx)
         .await
         .unwrap();
@@ -116,7 +116,7 @@ async fn associations__has_one_through_associations__test_has_one_through_with_c
     let favorite = |tx| async move {
         let member = Na::query()
             .filter(Na::id.eq(groucho))
-            .with(Na::favorite_club)
+            .includes(Na::favorite_club)
             .first(tx)
             .await
             .unwrap()
@@ -138,7 +138,7 @@ async fn associations__has_one_through_associations__test_has_one_through_with_c
     let hairy = |tx| async move {
         let member = Na::query()
             .filter(Na::id.eq(groucho))
-            .with(Na::hairy_club)
+            .includes(Na::hairy_club)
             .first(tx)
             .await
             .unwrap()
@@ -178,7 +178,7 @@ async fn associations__has_one_through_associations__test_eager_has_one_through_
     let tx = cx.tx().await;
     let clubs = Club::query()
         .filter(Club::name.eq("Moustache and Eyebrow Fancier Club"))
-        .with(Club::sponsored_member)
+        .includes(Club::sponsored_member)
         .all(&tx)
         .await
         .unwrap();
@@ -218,7 +218,7 @@ async fn associations__has_one_through_associations__test_preloading_has_one_thr
         .unwrap();
     // The `assert_queries_count(3)` is not compared (see the file header).
     let details = MemberDetail::query()
-        .with(MemberDetail::member_type)
+        .includes(MemberDetail::member_type)
         .all(&tx)
         .await
         .unwrap();
@@ -260,9 +260,9 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
             .unwrap(),
     );
     let by_category = NaAuthor::query()
-        .join(NaAuthor::essay_category)
+        .joins(NaAuthor::essay_category)
         .filter(Category::id.eq(general.id))
-        .order_by(NaAuthor::id)
+        .order(NaAuthor::id)
         .first(&tx)
         .await
         .unwrap();
@@ -276,9 +276,9 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
             .unwrap(),
     );
     let by_owner = NaAuthor::query()
-        .join(NaAuthor::essay_owner)
+        .joins(NaAuthor::essay_owner)
         .filter(Owner::name.eq("blackbeard"))
-        .order_by(NaAuthor::id)
+        .order(NaAuthor::id)
         .first(&tx)
         .await
         .unwrap();
@@ -306,9 +306,9 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
             .unwrap(),
     );
     let by_category = NaAuthor::query()
-        .join(NaAuthor::essay_category_2)
+        .joins(NaAuthor::essay_category_2)
         .filter(Category::id.eq(general.id))
-        .order_by(NaAuthor::id)
+        .order(NaAuthor::id)
         .first(&tx)
         .await
         .unwrap();
@@ -560,7 +560,7 @@ async fn associations__has_one_through_associations__test_creating_multiple_asso
 // ---- unit DT (D235): `includes` that Rails reads through the JOIN ("force fallback") -----------
 //
 // `order: "clubs.name"` names the joined table, so Rails drops the preload for one JOINed
-// statement. The typed spelling is `eager_load` plus an `order_by` on the joined column.
+// statement. The typed spelling is `eager_load` plus an `order` on the joined column.
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading()
@@ -571,7 +571,7 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
         Na::query()
             .filter(Na::name.eq("Groucho Marx"))
             .eager_load(Na::club)
-            .order_by(NaClub::name)
+            .order(NaClub::name)
             .all(&tx),
     )
     .await;
@@ -590,7 +590,7 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
         Member::query()
             .filter(Member::name.eq("Groucho Marx"))
             .eager_load(Member::sponsor_club)
-            .order_by(Club::name)
+            .order(Club::name)
             .all(&tx),
     )
     .await;
@@ -621,7 +621,7 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
         Member::query()
             .filter(Member::name.eq("Groucho Marx"))
             .eager_load(Member::sponsor_club)
-            .order_by(Club::name.desc())
+            .order(Club::name.desc())
             .all(&tx),
     )
     .await;

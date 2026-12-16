@@ -21,7 +21,7 @@ async fn eager_explain(cx: &Cx, tx: &Transaction<'_>, options: &ExplainOptions) 
     cx.db().collect_explainable(&registry);
     registry.set_collect(true);
     Author::filter(Author::id.eq(Id::new(1)))
-        .with(Author::posts)
+        .includes(Author::posts)
         .all(tx)
         .await
         .unwrap_or_else(|e| panic!("load: {e}"));

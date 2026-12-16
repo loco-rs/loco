@@ -1,8 +1,8 @@
 error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
- --> tests/ui/p3_order_unjoined.rs:5:36
+ --> tests/ui/p3_order_unjoined.rs:5:33
   |
-5 |     let _ = Post::query().order_by(User::email);
-  |                           -------- ^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+5 |     let _ = Post::query().order(User::email);
+  |                           ----- ^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
   |                           |
   |                           required by a bound introduced by this call
   |
@@ -21,12 +21,12 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
             `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
             `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
             `Sort<T, K>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
-  = note: required for `user::email` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
-note: required by a bound in `Query::<M, S, L>::order_by`
+  = note: required for `loco_orm::col::Col<User, user::__names::email, 0, 1>` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Query::<M, S, L>::order`
  --> src/query.rs
   |
-  |     pub fn order_by<O, I>(mut self, order: O) -> Self
-  |            -------- required by a bound in this associated function
+  |     pub fn order<O, I>(mut self, order: O) -> Self
+  |            ----- required by a bound in this associated function
   |     where
   |         O: IntoOrder<S, I>,
-  |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order_by`
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order`

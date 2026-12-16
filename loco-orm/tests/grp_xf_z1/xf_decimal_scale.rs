@@ -1,5 +1,5 @@
 //! Unit XF (D2503): `#[column(decimal(p, s))]` rounds an assigned `Decimal` to the column's scale, half away from zero,
-//! as Rails' decimal cast does (`BigDecimal#round`), on create, update and `insert_many`; NULL is left alone.
+//! as Rails' decimal cast does (`BigDecimal#round`), on create, update and `insert_all`; NULL is left alone.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -101,7 +101,7 @@ async fn an_assigned_decimal_is_rounded_to_the_column_scale_half_away_from_zero(
         assert_eq!((up.amount, up.tax), (d("10.00"), Some(d("0.002"))));
 
         // insert_many.
-        Price::insert_many([
+        Price::insert_all([
             Price::new().amount(d("0.015")).tax(None),
             Price::new().amount(d("0.025")).tax(None),
         ])

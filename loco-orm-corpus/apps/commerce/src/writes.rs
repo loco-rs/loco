@@ -107,10 +107,10 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
     for (variant, qty) in lines {
         let mut remaining = *qty;
         let levels = InventoryLevel::query()
-            .join(InventoryLevel::warehouse)
+            .joins(InventoryLevel::warehouse)
             .filter(InventoryLevel::variant_id.eq(Id::<Variant>::new(*variant)))
             .filter(Warehouse::active.eq(true))
-            .order_by((
+            .order((
                 Warehouse::priority.asc(),
                 InventoryLevel::warehouse_id.asc(),
             ))
@@ -207,7 +207,7 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
     let mut lines = Vec::new(); // (variant_id, sku, title, qty, unit)
     for (sku, q) in &merged {
         let (id, over, price, title) = Variant::query()
-            .join(Variant::product)
+            .joins(Variant::product)
             .filter(Variant::sku.eq(sku.clone()))
             .select((
                 Variant::id,
@@ -340,18 +340,18 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
 async fn load_placed(db: &Db, id: i64) -> Value {
     let o = Order::find(Id::new(id), db).await.unwrap();
     let lines = LineItem::filter(LineItem::order_id.eq(o.id))
-        .order_by(LineItem::sku.asc())
+        .order(LineItem::sku.asc())
         .all(db)
         .await
         .unwrap();
     let allocs = StockMovement::query()
-        .join(StockMovement::inventory_level)
+        .joins(StockMovement::inventory_level)
         .join_on::<Variant, _, _>(Variant::id.eq(InventoryLevel::variant_id))
         .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
         .filter(StockMovement::order_id.eq(o.id) & StockMovement::reason.eq("reserve"))
-        .group_by((Variant::sku, Warehouse::code, Warehouse::priority))
+        .group((Variant::sku, Warehouse::code, Warehouse::priority))
         .select((Variant::sku, Warehouse::code, sum(StockMovement::delta)))
-        .order_by((Variant::sku.asc(), Warehouse::priority.asc()))
+        .order((Variant::sku.asc(), Warehouse::priority.asc()))
         .all(db)
         .await
         .unwrap();
@@ -563,7 +563,7 @@ async fn payment_of<E: Executor>(db: &E, order: i64, kind: &str) -> R<Option<(i6
             & Payment::kind.eq(kind.to_string())
             & Payment::status.eq("succeeded".to_string()),
     )
-    .order_by(Payment::id.asc())
+    .order(Payment::id.asc())
     .select((Payment::id, Payment::gateway))
     .first(db)
     .await?;
@@ -735,7 +735,7 @@ pub async fn s27(db: &Db) -> Value {
             let lines = LineItem::filter(
                 LineItem::order_id.eq(Id::new(4)) & LineItem::variant_id.is_not_null(),
             )
-            .order_by(LineItem::id.asc())
+            .order(LineItem::id.asc())
             .all(tx)
             .await?;
             let mut restocked = Vec::new();
@@ -744,9 +744,9 @@ pub async fn s27(db: &Db) -> Value {
                     continue;
                 };
                 let Some((level, wh)) = InventoryLevel::query()
-                    .join(InventoryLevel::warehouse)
+                    .joins(InventoryLevel::warehouse)
                     .filter(InventoryLevel::variant_id.eq(variant) & Warehouse::active.eq(true))
-                    .order_by((
+                    .order((
                         Warehouse::priority.asc(),
                         InventoryLevel::warehouse_id.asc(),
                     ))
@@ -796,14 +796,14 @@ async fn outstanding<E: Executor>(tx: &E, order: i64) -> R<Vec<(i64, String, Str
             .otherwise(0))
     };
     let rows = StockMovement::query()
-        .join(StockMovement::inventory_level)
+        .joins(StockMovement::inventory_level)
         .join_on::<Variant, _, _>(Variant::id.eq(InventoryLevel::variant_id))
         .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
         .filter(StockMovement::order_id.eq(Id::new(order)))
-        .group_by((InventoryLevel::id, Variant::sku, Warehouse::code))
+        .group((InventoryLevel::id, Variant::sku, Warehouse::code))
         .having(net().gt(0))
         .select((InventoryLevel::id, Variant::sku, Warehouse::code, net()))
-        .order_by(InventoryLevel::id.asc())
+        .order(InventoryLevel::id.asc())
         .all(tx)
         .await?;
     Ok(rows
@@ -986,10 +986,7 @@ pub async fn s33(db: &Db) -> Value {
                         std::sync::Mutex::new(Some(done_rx)),
                     );
                     db.transaction(async |tx| {
-                        InventoryLevel::query()
-                            .for_update()
-                            .find(Id::new(1), tx)
-                            .await?;
+                        InventoryLevel::query().lock().find(Id::new(1), tx).await?;
                         if let Some(t) = ready_tx.lock().unwrap().take() {
                             let _ = t.send(());
                         }
@@ -1006,7 +1003,7 @@ pub async fn s33(db: &Db) -> Value {
             let t2: R<_> = db
                 .transaction(async |tx| {
                     Ok(InventoryLevel::query()
-                        .for_update()
+                        .lock()
                         .nowait()
                         .find(Id::new(1), tx)
                         .await?)
@@ -1085,7 +1082,7 @@ pub async fn s35(db: &Db) -> Value {
             .barcode(None)
             .discontinued_at(None)
     });
-    Variant::upsert_many(rows)
+    Variant::upsert_all(rows)
         .on_conflict(Variant::sku)
         .update((Variant::title, Variant::price_override))
         .run(db)
@@ -1185,8 +1182,8 @@ pub async fn s37(db: &Db) -> Value {
 
 async fn receive<E: Primary>(sp: &E, sku: &str, wh: &str, qty: i64) -> R<()> {
     let level = InventoryLevel::query()
-        .join(InventoryLevel::variant)
-        .join(InventoryLevel::warehouse)
+        .joins(InventoryLevel::variant)
+        .joins(InventoryLevel::warehouse)
         .filter(Variant::sku.eq(sku) & Warehouse::code.eq(wh))
         .first(sp)
         .await?
@@ -1267,7 +1264,7 @@ pub async fn s42(db: &Db) -> Value {
         sum(case()
             .when(StockMovement::reason.in_list(reasons), StockMovement::delta)
             .otherwise(0))
-        .over(Window::new().order_by((StockMovement::created_at, StockMovement::id)))
+        .over(Window::new().order((StockMovement::created_at, StockMovement::id)))
     };
     let rows = StockMovement::filter(StockMovement::inventory_level_id.eq(Id::new(5)))
         .select((
@@ -1277,7 +1274,7 @@ pub async fn s42(db: &Db) -> Value {
             run(["receive", "ship", "adjust", "return"]),
             run(["reserve", "release", "release", "release"]),
         ))
-        .order_by((StockMovement::created_at, StockMovement::id))
+        .order((StockMovement::created_at, StockMovement::id))
         .all(db)
         .await
         .unwrap();
@@ -1300,7 +1297,7 @@ pub async fn s43(db: &Db) -> Value {
                 .filter(not_exists(Payment::query().correlate::<Order>().filter(
                     Payment::order_id.eq(Order::id) & Payment::status.eq("succeeded"),
                 )))
-                .order_by(Order::id)
+                .order(Order::id)
                 .limit(200)
                 .select(Order::id)
                 .all(db)
@@ -1329,7 +1326,7 @@ pub async fn s44(db: &Db) -> Value {
     let mut hasher = Sha256::new();
     loop {
         let page = Customer::filter(Customer::id.gt(Id::<Customer>::new(last)))
-            .order_by(Customer::id.asc())
+            .order(Customer::id.asc())
             .limit(1000)
             .all(db)
             .await
@@ -1351,7 +1348,7 @@ pub async fn s44(db: &Db) -> Value {
 
 pub async fn s45(db: &Db) -> Value {
     let counts: BTreeMap<i64, i64> = Order::filter(Order::status.ne("cancelled"))
-        .group_by(Order::customer_id)
+        .group(Order::customer_id)
         .select((Order::customer_id, count()))
         .all(db)
         .await
@@ -1365,7 +1362,7 @@ pub async fn s45(db: &Db) -> Value {
         "partially_refunded",
         "refunded",
     ]))
-    .group_by(Order::customer_id)
+    .group(Order::customer_id)
     .select((
         Order::customer_id,
         sum(Order::total - Order::refunded_total),
@@ -1376,11 +1373,7 @@ pub async fn s45(db: &Db) -> Value {
     .into_iter()
     .filter_map(|(c, t)| c.map(|c| (*c.get(), t.unwrap_or(Decimal::ZERO))))
     .collect();
-    let customers = Customer::query()
-        .order_by(Customer::id)
-        .all(db)
-        .await
-        .unwrap();
+    let customers = Customer::query().order(Customer::id).all(db).await.unwrap();
     let want = |c: &Customer| {
         let id = *c.id.get();
         (
@@ -1408,10 +1401,6 @@ pub async fn s45(db: &Db) -> Value {
             .unwrap();
     }
     let updated = Customer::query().count(db).await.unwrap();
-    let after_rows = Customer::query()
-        .order_by(Customer::id)
-        .all(db)
-        .await
-        .unwrap();
+    let after_rows = Customer::query().order(Customer::id).all(db).await.unwrap();
     json!({"mismatched_before": before, "updated": updated, "mismatched_after": mismatched(&after_rows)})
 }

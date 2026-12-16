@@ -739,7 +739,7 @@ mod tests {
         assert!(RECORDER.try_with(|_| ()).is_err());
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn the_hooks_are_called_to_see_what_they_register() {
         let ctx = crate::tests_cfg::app::get_app_context().await;
@@ -755,7 +755,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn without_a_src_directory_it_asks_for_the_app_root() {
         let ctx = crate::tests_cfg::app::get_app_context().await;

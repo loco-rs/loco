@@ -41,7 +41,7 @@ async fn validations__test_exception_on_create_bang_many() {
         WrongReply::new().title("OK"),
         WrongReply::new().title("Wrong Create"),
     ];
-    check_err("L105", &WrongReply::insert_many(rows).run(&tx).await);
+    check_err("L105", &WrongReply::insert_all(rows).run(&tx).await);
 }
 
 #[tokio::test]
@@ -60,7 +60,7 @@ async fn validations__test_exception_on_create_bang_many_with_block() {
         WrongReply::new().title("OK"),
         WrongReply::new().title("Wrong Create"),
     ];
-    check_err("L119", &WrongReply::insert_many(rows).run(&tx).await);
+    check_err("L119", &WrongReply::insert_all(rows).run(&tx).await);
 }
 
 #[tokio::test]

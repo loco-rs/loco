@@ -1,4 +1,4 @@
-//! Signed (and, with `auth_session_encrypted`, encrypted) cookies keyed off
+//! Signed and encrypted cookies keyed off
 //! `auth.session.secret` — Rails' `cookies.signed` / `cookies.encrypted`.
 //!
 //! A **signed** cookie is readable by the browser but tamper-evident: any
@@ -35,7 +35,6 @@ use axum::{
     http::request::Parts,
     response::{IntoResponseParts, ResponseParts},
 };
-#[cfg(feature = "auth_session_encrypted")]
 pub use axum_extra::extract::cookie::PrivateCookieJar;
 pub use axum_extra::extract::cookie::{Cookie, Key, SameSite, SignedCookieJar};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
@@ -313,14 +312,12 @@ impl IntoResponseParts for SignedCookies {
 
 /// An encrypted (AES-256-GCM) cookie jar keyed off `auth.session.secret`:
 /// the browser can neither read nor alter the values.
-#[cfg(feature = "auth_session_encrypted")]
 #[derive(Debug, Clone)]
 pub struct EncryptedCookies {
     jar: PrivateCookieJar,
     options: CookieOptions,
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 impl EncryptedCookies {
     /// A jar over `headers`' cookies, decrypted with `key`.
     #[must_use]
@@ -364,7 +361,6 @@ impl EncryptedCookies {
     }
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 impl<S> FromRequestParts<S> for EncryptedCookies
 where
     AppContext: FromRef<S>,
@@ -382,7 +378,6 @@ where
     }
 }
 
-#[cfg(feature = "auth_session_encrypted")]
 impl IntoResponseParts for EncryptedCookies {
     type Error = std::convert::Infallible;
 
@@ -571,7 +566,6 @@ pub(crate) mod tests {
         assert!(key_for(&config, &Environment::Production).is_ok());
     }
 
-    #[cfg(feature = "auth_session_encrypted")]
     #[test]
     fn an_encrypted_cookie_round_trips_and_hides_its_value() {
         let key = derive_key("encryption-secret");

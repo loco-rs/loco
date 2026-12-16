@@ -37,7 +37,7 @@ where
     C: loco_orm::expr::IntoCond<Item, I>,
 {
     Item::filter(filter)
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::kind)
         .all(db)
         .await

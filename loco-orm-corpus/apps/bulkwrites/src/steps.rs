@@ -29,11 +29,7 @@ fn stamp(t: Timestamp) -> String {
 }
 
 async fn accounts(db: &Db) -> Value {
-    let rows = Account::query()
-        .order_by(Account::id)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Account::query().order(Account::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|a| json!([
@@ -47,7 +43,7 @@ async fn accounts(db: &Db) -> Value {
 }
 
 async fn orders(db: &Db) -> Value {
-    let rows = Order::query().order_by(Order::id).all(db).await.unwrap();
+    let rows = Order::query().order(Order::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|o| json!([
@@ -61,7 +57,7 @@ async fn orders(db: &Db) -> Value {
 }
 
 async fn topics(db: &Db) -> Value {
-    let rows = Topic::query().order_by(Topic::id).all(db).await.unwrap();
+    let rows = Topic::query().order(Topic::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|t| json!([
@@ -110,7 +106,7 @@ async fn b01(db: &Db) -> Value {
 /// B02 `update_all` with `order` and `limit`: the rows are named by key in a subquery.
 async fn b02(db: &Db) -> Value {
     let n = Account::query()
-        .order_by(Account::balance)
+        .order(Account::balance)
         .limit(2)
         .change()
         .kind("poorest")
@@ -119,8 +115,8 @@ async fn b02(db: &Db) -> Value {
         .await
         .unwrap();
     let m = Account::filter(Account::balance.ge(0))
-        .order_by(Account::balance.desc())
-        .order_by(Account::id)
+        .order(Account::balance.desc())
+        .order(Account::id)
         .limit(1)
         .offset(1)
         .change()
@@ -135,7 +131,7 @@ async fn b02(db: &Db) -> Value {
 /// B03 `update_all` through a join: the rows of one table filtered by another.
 async fn b03(db: &Db) -> Value {
     let n = Order::query()
-        .join(Order::account)
+        .joins(Order::account)
         .filter(Account::kind.eq("vip"))
         .change()
         .status("vip order")
@@ -144,9 +140,9 @@ async fn b03(db: &Db) -> Value {
         .await
         .unwrap();
     let m = Order::query()
-        .join(Order::account)
+        .joins(Order::account)
         .filter(Account::kind.eq("vip"))
-        .order_by(Order::total.desc())
+        .order(Order::total.desc())
         .limit(1)
         .change()
         .total(0)
@@ -164,13 +160,13 @@ async fn b04(db: &Db) -> Value {
         .await
         .unwrap();
     let limited = Order::query()
-        .order_by(Order::total.desc())
+        .order(Order::total.desc())
         .limit(2)
         .delete_all(db)
         .await
         .unwrap();
     let joined = Order::query()
-        .join(Order::account)
+        .joins(Order::account)
         .filter(Account::kind.eq("std"))
         .delete_all(db)
         .await

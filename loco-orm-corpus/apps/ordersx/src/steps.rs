@@ -36,40 +36,40 @@ macro_rules! ids {
 /// OR01: `nulls_first` and `nulls_last`.
 async fn or01(db: &Db) -> Value {
     json!({
-        "year_first": ids!(Book::query().order_by(Book::year.asc().nulls_first()).order_by(Book::id), db),
-        "year_last": ids!(Book::query().order_by(Book::year.asc().nulls_last()).order_by(Book::id), db),
-        "desc_first": ids!(Book::query().order_by(Book::year.desc().nulls_first()).order_by(Book::id), db),
-        "desc_last": ids!(Book::query().order_by(Book::year.desc().nulls_last()).order_by(Book::id), db),
-        "label_last": ids!(Book::query().order_by(Book::label.asc().nulls_last()).order_by(Book::id.desc()), db),
+        "year_first": ids!(Book::query().order(Book::year.asc().nulls_first()).order(Book::id), db),
+        "year_last": ids!(Book::query().order(Book::year.asc().nulls_last()).order(Book::id), db),
+        "desc_first": ids!(Book::query().order(Book::year.desc().nulls_first()).order(Book::id), db),
+        "desc_last": ids!(Book::query().order(Book::year.desc().nulls_last()).order(Book::id), db),
+        "label_last": ids!(Book::query().order(Book::label.asc().nulls_last()).order(Book::id.desc()), db),
     })
 }
 
 /// OR02: several columns, each with its direction.
 async fn or02(db: &Db) -> Value {
     json!({
-        "year_desc_title": ids!(Book::query().order_by(Book::year.desc().nulls_last()).order_by(Book::title.asc()).order_by(Book::id), db),
-        "mixed": ids!(Book::query().order_by((Book::label.asc().nulls_first(), Book::title.desc())).order_by(Book::id), db),
-        "reordered": ids!(Book::query().order_by(Book::year).reorder((Book::title.desc(), Book::id)), db),
+        "year_desc_title": ids!(Book::query().order(Book::year.desc().nulls_last()).order(Book::title.asc()).order(Book::id), db),
+        "mixed": ids!(Book::query().order((Book::label.asc().nulls_first(), Book::title.desc())).order(Book::id), db),
+        "reordered": ids!(Book::query().order(Book::year).reorder((Book::title.desc(), Book::id)), db),
     })
 }
 
 /// OR03: order by a column of the joined table.
 async fn or03(db: &Db) -> Value {
     json!({
-        "author_desc": ids!(Book::query().join(Book::author).order_by(Author::name.desc()).order_by(Book::id), db),
-        "author_asc": ids!(Book::query().join(Book::author).order_by(Author::name.asc()).order_by(Book::id.desc()), db),
-        "author_then_year": ids!(Book::query().join(Book::author).order_by(Author::id.desc()).order_by(Book::year.asc().nulls_last()).order_by(Book::id), db),
+        "author_desc": ids!(Book::query().joins(Book::author).order(Author::name.desc()).order(Book::id), db),
+        "author_asc": ids!(Book::query().joins(Book::author).order(Author::name.asc()).order(Book::id.desc()), db),
+        "author_then_year": ids!(Book::query().joins(Book::author).order(Author::id.desc()).order(Book::year.asc().nulls_last()).order(Book::id), db),
     })
 }
 
 /// OR04: `in_order_of`, a nil among the values, with and without the filter.
 async fn or04(db: &Db) -> Value {
     json!({
-        "filtered": ids!(Book::query().in_order_of(Book::label, [Some("old"), None, Some("new")]).order_by(Book::id), db),
-        "unfiltered": ids!(Book::query().in_order_of_unfiltered(Book::label, [Some("old"), None, Some("new")]).order_by(Book::id), db),
-        "no_nil": ids!(Book::query().in_order_of(Book::label, [Some("rare"), Some("new")]).order_by(Book::id), db),
-        "unfiltered_one": ids!(Book::query().in_order_of_unfiltered(Book::label, [Some("rare")]).order_by(Book::id), db),
-        "years": ids!(Book::query().in_order_of(Book::year, [Some(2000), Some(1980)]).order_by(Book::id), db),
+        "filtered": ids!(Book::query().in_order_of(Book::label, [Some("old"), None, Some("new")]).order(Book::id), db),
+        "unfiltered": ids!(Book::query().in_order_of_unfiltered(Book::label, [Some("old"), None, Some("new")]).order(Book::id), db),
+        "no_nil": ids!(Book::query().in_order_of(Book::label, [Some("rare"), Some("new")]).order(Book::id), db),
+        "unfiltered_one": ids!(Book::query().in_order_of_unfiltered(Book::label, [Some("rare")]).order(Book::id), db),
+        "years": ids!(Book::query().in_order_of(Book::year, [Some(2000), Some(1980)]).order(Book::id), db),
     })
 }
 
@@ -82,17 +82,17 @@ async fn or05(db: &Db) -> Value {
         .await
         .map_err(|e| matches!(e, loco_orm::Error::IrreversibleOrder { .. }));
     let ordered_keyless: Vec<String> = Log::query()
-        .order_by(Log::name)
+        .order(Log::name)
         .reverse_order()
         .select(Log::name)
         .all(db)
         .await
         .unwrap();
     json!({
-        "terms": ids!(Book::query().order_by(Book::year).order_by(Book::title.desc()).reverse_order(), db),
-        "nulls": ids!(Book::query().order_by(Book::year.asc().nulls_first()).order_by(Book::id).reverse_order(), db),
+        "terms": ids!(Book::query().order(Book::year).order(Book::title.desc()).reverse_order(), db),
+        "nulls": ids!(Book::query().order(Book::year.asc().nulls_first()).order(Book::id).reverse_order(), db),
         "no_order": ids!(Book::query().reverse_order(), db),
-        "twice": ids!(Book::query().order_by(Book::year.desc()).order_by(Book::id).reverse_order().reverse_order(), db),
+        "twice": ids!(Book::query().order(Book::year.desc()).order(Book::id).reverse_order().reverse_order(), db),
         "keyless": match keyless { Ok(v) => json!(v), Err(irreversible) => json!({"irreversible": irreversible}) },
         "keyless_ordered": ordered_keyless,
     })
@@ -101,9 +101,9 @@ async fn or05(db: &Db) -> Value {
 /// OR06: order by a function.
 async fn or06(db: &Db) -> Value {
     json!({
-        "lower": ids!(Book::query().order_by(lower(Book::title)).order_by(Book::id), db),
-        "plain": ids!(Book::query().order_by(Book::title).order_by(Book::id), db),
-        "length_desc": ids!(Book::query().order_by(length(Book::title).desc()).order_by(Book::id), db),
-        "lower_desc_reversed": ids!(Book::query().order_by(lower(Book::title).desc()).reverse_order(), db),
+        "lower": ids!(Book::query().order(lower(Book::title)).order(Book::id), db),
+        "plain": ids!(Book::query().order(Book::title).order(Book::id), db),
+        "length_desc": ids!(Book::query().order(length(Book::title).desc()).order(Book::id), db),
+        "lower_desc_reversed": ids!(Book::query().order(lower(Book::title).desc()).reverse_order(), db),
     })
 }

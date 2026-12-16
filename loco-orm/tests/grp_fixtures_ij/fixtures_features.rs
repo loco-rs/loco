@@ -233,7 +233,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         assert_eq!(author.name, "David david");
         let tags = welcome
             .related(Post::tags)
-            .order_by(Tag::name)
+            .order(Tag::name)
             .all(&tx)
             .await?;
         assert_eq!(

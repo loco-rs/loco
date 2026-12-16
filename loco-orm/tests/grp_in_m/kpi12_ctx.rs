@@ -45,7 +45,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
     let two = mine(owner).find_many([a.id, c.id], ex).await?;
     assert_eq!(two.len(), 2);
     assert_eq!(
-        mine(owner).order_by(Note::id).ids(ex).await?,
+        mine(owner).order(Note::id).ids(ex).await?,
         [a.id, b.id, c.id]
     );
 
@@ -57,20 +57,20 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
         .await?
         .is_none());
     assert_eq!(
-        mine(owner).order_by(Note::id).first(ex).await?.unwrap().id,
+        mine(owner).order(Note::id).first(ex).await?.unwrap().id,
         a.id
     );
     assert_eq!(
-        mine(owner).order_by(Note::id).last(ex).await?.unwrap().id,
+        mine(owner).order(Note::id).last(ex).await?.unwrap().id,
         c.id
     );
-    assert_eq!(mine(owner).filter(Note::qty.eq(2)).one(ex).await?.id, b.id);
+    assert_eq!(mine(owner).filter(Note::qty.eq(2)).sole(ex).await?.id, b.id);
     assert!(matches!(
-        mine(owner).one(ex).await,
+        mine(owner).sole(ex).await,
         Err(loco_orm::Error::MultipleRows { .. })
     ));
     assert!(matches!(
-        mine(owner).filter(Note::qty.eq(99)).one(ex).await,
+        mine(owner).filter(Note::qty.eq(99)).sole(ex).await,
         Err(loco_orm::Error::NotFound { .. })
     ));
     assert!(mine(owner).filter(Note::qty.eq(3)).exists(ex).await?);
@@ -79,7 +79,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
 
     // find.pluck
     let bodies: Vec<String> = mine(owner)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(ex)
         .await?;
@@ -153,10 +153,10 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
     use loco_orm::sql::{count, count_distinct};
     let own = format!("{owner}-more");
     let mine = || Note::filter(Note::owner.eq(&own));
-    // bulk.insert_many
+    // bulk.insert_all
     let rows = [("p", 2), ("q", 4), ("r", 4), ("s", 10)]
         .map(|(b, q)| Note::new().owner(&own).body(b).qty(q));
-    assert_eq!(Note::insert_many(rows).run(ex).await?, 4);
+    assert_eq!(Note::insert_all(rows).run(ex).await?, 4);
     // agg.count, sum, avg, min, max, count_distinct
     assert_eq!(mine().count(ex).await?, 4);
     assert_eq!(mine().sum(Note::qty, ex).await?, Some(20));
@@ -166,28 +166,28 @@ async fn battery_more(ex: &(impl Writes<Note> + Transact + Lockable), owner: &st
     let kinds = mine().select(count_distinct(Note::qty)).first(ex).await?;
     assert_eq!(kinds, Some(3));
     let per: Vec<(i32, i64)> = mine()
-        .group_by(Note::qty)
+        .group(Note::qty)
         .select((Note::qty, count()))
-        .order_by(Note::qty)
+        .order(Note::qty)
         .all(ex)
         .await?;
     assert_eq!(per, [(2, 1), (4, 2), (10, 1)]);
     // page.paginate
-    let page = mine().order_by(Note::id).paginate(2, 3, ex).await?;
+    let page = mine().order(Note::id).paginate(2, 3, ex).await?;
     assert_eq!((page.page, page.total_items, page.items.len()), (2, 4, 1));
     // batch.find_each, batch.in_batches, batch.stream
-    let mut rows = mine().order_by(Note::id).stream(ex).await?;
+    let mut rows = mine().order(Note::id).stream(ex).await?;
     let mut streamed = 0;
     while rows.next().await?.is_some() {
         streamed += 1;
     }
     drop(rows);
     assert_eq!(streamed, 4);
-    // lock.for_update, for_share, skip_locked, nowait (SQLite renders no lock)
-    assert_eq!(mine().for_update().all(ex).await?.len(), 4);
+    // lock.lock, for_share, skip_locked, nowait (SQLite renders no lock)
+    assert_eq!(mine().lock().all(ex).await?.len(), 4);
     assert_eq!(mine().for_share().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_update().skip_locked().all(ex).await?.len(), 4);
-    assert_eq!(mine().for_update().nowait().all(ex).await?.len(), 4);
+    assert_eq!(mine().lock().skip_locked().all(ex).await?.len(), 4);
+    assert_eq!(mine().lock().nowait().all(ex).await?.len(), 4);
     // conn.raw_query, conn.raw_execute
     let (one,) = raw::query::<(i64,)>("SELECT 1").first(ex).await?.unwrap();
     assert_eq!(one, 1);
@@ -212,7 +212,7 @@ async fn reads(ex: &impl Executor, owner: &str) -> Result<()> {
         owner
     );
     assert!(mine(owner).filter(Note::body.eq("b")).exists(ex).await?);
-    assert_eq!(mine(owner).order_by(Note::id).ids(ex).await?.len(), 3);
+    assert_eq!(mine(owner).order(Note::id).ids(ex).await?.len(), 3);
     assert_eq!(
         mine(owner)
             .find_many([mine(owner).first(ex).await?.unwrap().id], ex)
@@ -221,11 +221,14 @@ async fn reads(ex: &impl Executor, owner: &str) -> Result<()> {
         1
     );
     assert!(mine(owner).find_by(Note::body.eq("c"), ex).await?.is_some());
-    assert_eq!(mine(owner).filter(Note::qty.eq(2)).one(ex).await?.body, "b");
+    assert_eq!(
+        mine(owner).filter(Note::qty.eq(2)).sole(ex).await?.body,
+        "b"
+    );
     assert_eq!(mine(owner).all(ex).await?.len(), 3);
-    assert!(mine(owner).order_by(Note::id).last(ex).await?.is_some());
+    assert!(mine(owner).order(Note::id).last(ex).await?.is_some());
     let bodies: Vec<String> = mine(owner)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(ex)
         .await?;

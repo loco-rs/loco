@@ -35,7 +35,7 @@ async fn relation__mutation__test_reverse_order() {
             .map(|t| t.replace("\"posts\".", "").replace('"', ""))
             .collect()
     };
-    let q = Post::query().order_by(raw_expr::<String>("title ASC, comments_count DESC"));
+    let q = Post::query().order(raw_expr::<String>("title ASC, comments_count DESC"));
     let flipped = q.reverse_order();
     check("L99", &order(&flipped).first().cloned());
     check("L100", &order(&flipped).last().cloned());
@@ -67,7 +67,7 @@ mod named {
     }
 
     fn base() -> Query<Topic> {
-        Topic::query().order_by(Topic::id.asc())
+        Topic::query().order(Topic::id.asc())
     }
 
     /// `Topic.all` is not empty and equals `Topic.base`, its array, its first row and its `map { |i| i }`.

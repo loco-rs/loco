@@ -78,7 +78,7 @@ fn abs_and_merge_unscope_sql() {
     snap(
         "or of grouped queries",
         |d| {
-            let groups = || Item::query().group_by(Item::name);
+            let groups = || Item::query().group(Item::name);
             let q = groups()
                 .having(count().gt(1))
                 .or(groups().having(Item::name.starts_with("a")))
@@ -115,7 +115,7 @@ async fn guide_composition(db: &Db) -> Result<()> {
     let kept = Item::filter(Item::name.eq("a")).merge(Item::filter(Item::delta.eq(5)));
     assert_eq!(kept.count(db).await?, 1);
     // `or` over two groupings: names seen more than once, or starting with `b`.
-    let groups = || Item::query().group_by(Item::name);
+    let groups = || Item::query().group(Item::name);
     let mut names: Vec<(String, i64)> = groups()
         .having(count().gt(1))
         .or(groups().having(Item::name.starts_with("b")))
@@ -130,7 +130,7 @@ async fn guide_composition(db: &Db) -> Result<()> {
         .skips_query_cache());
     assert!(!Item::query().merge(Item::query()).skips_query_cache());
     // A lock set before `merge` is still there after it.
-    let locked = Item::query().for_update().merge(Item::query().limit(2));
+    let locked = Item::query().lock().merge(Item::query().limit(2));
     assert!(locked.is_locked());
     Ok(())
 }
@@ -139,12 +139,7 @@ async fn guide_composition(db: &Db) -> Result<()> {
 fn locked_merge_sql() {
     snap(
         "lock survives merge",
-        |d| {
-            Item::query()
-                .for_update()
-                .merge(Item::query().limit(2))
-                .to_sql(d)
-        },
+        |d| Item::query().lock().merge(Item::query().limit(2)).to_sql(d),
         r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items" LIMIT ?"#,
         r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items" LIMIT $1 FOR UPDATE"#,
     );

@@ -85,7 +85,7 @@ fn ids<T>(v: &[Id<T>]) -> Vec<i64> {
 
 async fn site_ids(db: &Db, c: Cond<Site>) -> Vec<i64> {
     let v: Vec<Id<Site>> = Site::filter(c)
-        .order_by(Site::id)
+        .order(Site::id)
         .select(Site::id)
         .all(db)
         .await
@@ -126,9 +126,9 @@ async fn gd01(db: &Db) -> Value {
             .unwrap();
     }
     let rows: Vec<(Kind, i64)> = Region::query()
-        .group_by(Region::kind)
+        .group(Region::kind)
         .select((Region::kind, count()))
-        .order_by(Region::kind)
+        .order(Region::kind)
         .all(db)
         .await
         .unwrap();
@@ -141,10 +141,10 @@ async fn gd01(db: &Db) -> Value {
 /// GD02: group by kind having count > 1.
 async fn gd02(db: &Db) -> Value {
     let rows: Vec<(Kind, i64, Option<i64>)> = Region::query()
-        .group_by(Region::kind)
+        .group(Region::kind)
         .having(count().gt(1))
         .select((Region::kind, count(), sum(Region::pop)))
-        .order_by(Region::kind)
+        .order(Region::kind)
         .all(db)
         .await
         .unwrap();
@@ -157,7 +157,7 @@ async fn gd02(db: &Db) -> Value {
 /// GD03: pluck name and population for a band; distinct kinds.
 async fn gd03(db: &Db) -> Value {
     let band: Vec<(String, i32)> = Region::filter(Region::pop.between(10, 100000))
-        .order_by((Region::pop.desc(), Region::name.asc()))
+        .order((Region::pop.desc(), Region::name.asc()))
         .select((Region::name, Region::pop))
         .all(db)
         .await
@@ -165,7 +165,7 @@ async fn gd03(db: &Db) -> Value {
     let kinds: Vec<Kind> = Region::query()
         .distinct()
         .select(Region::kind)
-        .order_by(Region::kind)
+        .order(Region::kind)
         .all(db)
         .await
         .unwrap();
@@ -195,7 +195,7 @@ async fn gd04(db: &Db) -> Value {
 async fn gd05(db: &Db) -> Value {
     let names = |c: Cond<Region>| async move {
         let v: Vec<String> = Region::filter(c)
-            .order_by(Region::id)
+            .order(Region::id)
             .select(Region::name)
             .all(db)
             .await
@@ -302,7 +302,7 @@ async fn gd06(db: &Db) -> Value {
             .await
             .unwrap();
     }
-    let all = Site::query().order_by(Site::id).all(db).await.unwrap();
+    let all = Site::query().order(Site::id).all(db).await.unwrap();
     json!(all.iter().map(site_row).collect::<Vec<_>>())
 }
 
@@ -326,7 +326,7 @@ async fn gd08(db: &Db) -> Value {
         return n_a();
     }
     let masks: Vec<(Id<Site>, i32)> = Site::query()
-        .order_by(Site::id)
+        .order(Site::id)
         .select((Site::id, Site::net.masklen()))
         .all(db)
         .await
@@ -345,10 +345,10 @@ async fn gd09(db: &Db) -> Value {
         return n_a();
     }
     let tiers: Vec<(Option<String>, i64)> = Site::query()
-        .group_by(Site::attrs.text_at(&["tier"]))
+        .group(Site::attrs.text_at(&["tier"]))
         .having(count().ge(2))
         .select((Site::attrs.text_at(&["tier"]), count()))
-        .order_by(Site::attrs.text_at(&["tier"]))
+        .order(Site::attrs.text_at(&["tier"]))
         .all(db)
         .await
         .unwrap();
@@ -365,14 +365,14 @@ async fn gd10(db: &Db) -> Value {
         return n_a();
     }
     let rows: Vec<(Mood, i64, i64)> = Site::query()
-        .group_by(Site::mood)
+        .group(Site::mood)
         .having(count().ge(2))
         .select((
             Site::mood,
             count(),
             loco_orm::expr::count_distinct(Site::region_id),
         ))
-        .order_by(Site::mood)
+        .order(Site::mood)
         .all(db)
         .await
         .unwrap();
@@ -388,7 +388,7 @@ async fn gd11(db: &Db) -> Value {
         return n_a();
     }
     let rows: Vec<(Uuid, Inet, Vec<String>, Vec<i32>)> = Site::query()
-        .order_by(Site::token)
+        .order(Site::token)
         .select((Site::token, Site::addr, Site::tags, Site::scores))
         .all(db)
         .await
@@ -417,7 +417,7 @@ async fn gd12(db: &Db) -> Value {
         .update_all(db)
         .await
         .unwrap();
-    let all = Site::query().order_by(Site::id).all(db).await.unwrap();
+    let all = Site::query().order(Site::id).all(db).await.unwrap();
     json!({"updated": n, "moods": all.iter().map(|s| json!([s.id.into_inner(), mood_s(&s.mood), s.scores])).collect::<Vec<_>>()})
 }
 
@@ -427,9 +427,9 @@ async fn gd13(db: &Db) -> Value {
         return n_a();
     }
     let rows: Vec<(String, String, Mood)> = Site::query()
-        .join(Site::region)
-        .order_by(Region::name)
-        .order_by(Site::label)
+        .joins(Site::region)
+        .order(Region::name)
+        .order(Site::label)
         .select((Region::name, Site::label, Site::mood))
         .all(db)
         .await
@@ -446,10 +446,10 @@ async fn gd14(db: &Db) -> Value {
         return n_a();
     }
     let rows: Vec<(Mood, Option<i64>, i64)> = Site::query()
-        .join(Site::region)
-        .group_by(Site::mood)
+        .joins(Site::region)
+        .group(Site::mood)
         .select((Site::mood, sum(Region::pop), count()))
-        .order_by(Site::mood)
+        .order(Site::mood)
         .all(db)
         .await
         .unwrap();
@@ -476,9 +476,9 @@ async fn gd15(db: &Db) -> Value {
 /// GD16: final tallies.
 async fn gd16(db: &Db) -> Value {
     let by_kind: Vec<(Kind, i64)> = Region::query()
-        .group_by(Region::kind)
+        .group(Region::kind)
         .select((Region::kind, count()))
-        .order_by(Region::kind)
+        .order(Region::kind)
         .all(db)
         .await
         .unwrap();

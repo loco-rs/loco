@@ -1,6 +1,6 @@
 //! `insert_all_test.rb`.
 //!
-//! Worked examples for bulk writes. `Book.insert_all!(rows)` is `Book::insert_many(rows)`
+//! Worked examples for bulk writes. `Book.insert_all!(rows)` is `Book::insert_all(rows)`
 //! over finished create shapes (`Book::new().name(..)`) and `.run(&tx)`, which answers the
 //! number inserted; `insert_all` (skip duplicates) adds `.on_conflict_ignore()`. Rails'
 //! `assert_difference "Book.count", n` is a count before and after, and the port checks
@@ -56,7 +56,7 @@ async fn insert_all__test_insert_all() {
         "Eloquent Ruby",
     ]
     .map(book);
-    Book::insert_many(rows).run(&tx).await.unwrap();
+    Book::insert_all(rows).run(&tx).await.unwrap();
     let after = book_count(&tx).await.unwrap();
     check("L62", &(after - before));
 }
@@ -71,9 +71,7 @@ async fn insert_all__test_insert_all_returns_primary_key_if_returning_is_support
     // `insert_all!` answers the key by default; `returning_keys` is that answer.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let keys = Book::insert_many([book("Rework")])
-        .returning_keys(&tx)
-        .await;
+    let keys = Book::insert_all([book("Rework")]).returning_keys(&tx).await;
     let columns = keys.map(|keys| {
         vec![column_name(Book::id); keys.len().min(1)]
             .into_iter()
@@ -88,7 +86,7 @@ async fn insert_all__test_insert_all_returns_nothing_if_returning_is_false() {
     // `run` selects nothing back: no `RETURNING`, only the count.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let inserted = Book::insert_many([book("Rework")]).run(&tx).await;
+    let inserted = Book::insert_all([book("Rework")]).run(&tx).await;
     // One row went in and nothing came back: no column is listed.
     let columns = inserted.map(|count| vec![String::from("unexpected"); usize::from(count != 1)]);
     check("L119", &columns);
@@ -105,7 +103,7 @@ async fn insert_all__test_insert_all_raises_on_duplicate_records() {
         "Agile Web Development with Rails",
     ]
     .map(book);
-    let inserted = Book::insert_many(rows).run(&tx).await;
+    let inserted = Book::insert_all(rows).run(&tx).await;
     check_err("L87", &inserted);
 }
 
@@ -118,7 +116,7 @@ async fn insert_all__test_insert_all_can_skip_duplicate_records() {
     let row = Book::new()
         .id(Id::new(1))
         .name("Agile Web Development with Rails");
-    Book::insert_many([row])
+    Book::insert_all([row])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -135,7 +133,7 @@ async fn insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_give
     // Two ids, one `(author_id, name)`: the second is skipped.
     let rows = [(200, "Refactoring"), (201, "Refactoring")]
         .map(|(id, name)| Book::new().id(Id::new(id)).author_id(8).name(name));
-    Book::insert_many(rows)
+    Book::insert_all(rows)
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -151,7 +149,7 @@ async fn insert_all__test_insert_all_only_applies_last_value_when_given_duplicat
     // Despite the name, the first row wins: the second one is skipped as a duplicate.
     let rows = [(111, "expected_new_name"), (111, "unexpected_new_name")]
         .map(|(id, name)| Book::new().id(Id::new(id)).name(name));
-    Book::insert_many(rows)
+    Book::insert_all(rows)
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -176,7 +174,7 @@ async fn insert_all__test_skip_duplicates_strategy_does_not_secretly_upsert() {
         .format("UNEXPECTED")
         .author_id(8)
         .name("Refactoring");
-    Book::insert_many([row])
+    Book::insert_all([row])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -186,7 +184,7 @@ async fn insert_all__test_skip_duplicates_strategy_does_not_secretly_upsert() {
     check("L207", &created.reload(&tx).await.map(|b| b.format));
 }
 
-// `upsert_all` (D82): `Book::upsert(row).on_conflict(target)` and `upsert_many` in a transaction.
+// `upsert_all` (D82): `Book::upsert(row).on_conflict(target)` and `upsert_all` in a transaction.
 // Rails' default target is the primary key; `unique_by:` names the columns of an index.
 
 #[tokio::test]
@@ -237,7 +235,7 @@ async fn insert_all__test_upsert_all_only_applies_last_value_when_given_duplicat
     let rows = ["unexpected_new_name", "expected_new_name"]
         .map(|name| Book::new().id(Id::new(112)).name(name));
     tx.transaction(async |sp| {
-        Book::upsert_many(rows)
+        Book::upsert_all(rows)
             .on_conflict(Book::id)
             .update_all_columns()
             .run(sp)
@@ -274,7 +272,7 @@ async fn insert_all__test_upsert_all_does_not_update_primary_keys() {
         .unwrap();
     let book = Book::query()
         .filter(Book::name.eq("Perelandra"))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     check("L509", &book.id);
@@ -363,7 +361,7 @@ async fn insert_all__test_insert() {
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
     let id = Id::<Book, i32>::new(1_000_000);
-    Book::insert_many([Book::new().id(id).name("Rework").author_id(1)])
+    Book::insert_all([Book::new().id(id).name("Rework").author_id(1)])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -387,7 +385,7 @@ async fn insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_not_
     let before = book_count(&tx).await.unwrap();
     // Same `(author_id, name)`, no ids: the unique index skips the second.
     let rows = [(); 2].map(|()| Book::new().author_id(8).name("Refactoring"));
-    Book::insert_many(rows)
+    Book::insert_all(rows)
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -402,7 +400,7 @@ async fn insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil() {
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
     // `{ id: nil, .. }` is a row with no key: the database numbers it.
-    Book::insert_many([Book::new().name("New edition")])
+    Book::insert_all([Book::new().name("New edition")])
         .run(&tx)
         .await
         .unwrap();
@@ -427,9 +425,9 @@ async fn insert_all__test_insert_all_with_enum_values() {
             .name("Remote")
             .author_id(2),
     ];
-    Book::insert_many(rows).run(&tx).await.unwrap();
+    Book::insert_all(rows).run(&tx).await.unwrap();
     let found = Book::filter(Book::isbn.in_list(["1234566", "1234567"]))
-        .order_by(Book::id.asc())
+        .order(Book::id.asc())
         .all(&tx)
         .await;
     check(
@@ -475,7 +473,7 @@ async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary
     let tx = cx.tx().await;
     let before = CkCart::query().count(&tx).await.unwrap();
     // `insert_all [..], unique_by: [:shop_id, :id]`, then `upsert_all` over the same index.
-    CkCart::upsert_many([CkCart::new().id(1).shop_id(1).title("My cart")])
+    CkCart::upsert_all([CkCart::new().id(1).shop_id(1).title("My cart")])
         .on_conflict((CkCart::shop_id, CkCart::id))
         .ignore()
         .run(&tx)
@@ -497,7 +495,7 @@ async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let before = CkCart::query().count(&tx).await.unwrap();
-    CkCart::insert_many([CkCart::new().id(2).shop_id(1).title("My cart")])
+    CkCart::insert_all([CkCart::new().id(2).shop_id(1).title("My cart")])
         .run(&tx)
         .await
         .unwrap();
@@ -553,7 +551,7 @@ async fn insert_all__test_upsert_all_does_not_touch_updated_at_when_values_do_no
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let updated_at = years_ago(5);
-    StampedBook::insert_many([first_edition!().updated_at(updated_at)])
+    StampedBook::insert_all([first_edition!().updated_at(updated_at)])
         .run(&tx)
         .await
         .unwrap();
@@ -567,7 +565,7 @@ async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_valu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let long_ago = years_ago(5);
-    StampedBook::insert_many([first_edition!()
+    StampedBook::insert_all([first_edition!()
         .updated_at(long_ago)
         .updated_on(long_ago.date())])
     .run(&tx)
@@ -588,7 +586,7 @@ async fn insert_all__test_upsert_all_respects_updated_at_precision_when_touched_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let long_ago = years_ago(5);
-    StampedBook::insert_many([first_edition!()
+    StampedBook::insert_all([first_edition!()
         .updated_at(long_ago)
         .updated_on(long_ago.date())])
     .run(&tx)
@@ -615,7 +613,7 @@ async fn insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let updated_at = years_ago(1);
-    StampedBook::insert_many([first_edition!().updated_at(years_ago(5))])
+    StampedBook::insert_all([first_edition!().updated_at(years_ago(5))])
         .run(&tx)
         .await
         .unwrap();
@@ -635,7 +633,7 @@ async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated
     let tx = cx.tx().await;
     // `Time.now.utc.to_date - 30`, on the day Rails recorded the trace (2026-12-02).
     let updated_on = chrono::NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
-    StampedBook::insert_many([first_edition!().updated_on(years_ago(5).date())])
+    StampedBook::insert_all([first_edition!().updated_on(years_ago(5).date())])
         .run(&tx)
         .await
         .unwrap();
@@ -739,18 +737,18 @@ mod sti {
         let cx = Cx::new(&["categories"]).await;
         let tx = cx.tx().await;
         let before = Category::query().count(&tx).await.unwrap();
-        SpecialCategory::insert_many([SpecialCategory::new().name("First")])
+        SpecialCategory::insert_all([SpecialCategory::new().name("First")])
             .run(&tx)
             .await
             .unwrap();
-        Category::insert_many([Category::new().name("Second").type_(None)])
+        Category::insert_all([Category::new().name("Second").type_(None)])
             .run(&tx)
             .await
             .unwrap();
         let after = Category::query().count(&tx).await.unwrap();
         check("L375", &(after - before));
         let mut last = Category::query()
-            .order_by(Category::id.desc())
+            .order(Category::id.desc())
             .limit(2)
             .all(&tx)
             .await
@@ -783,7 +781,7 @@ async fn insert_all__test_insert_all_returns_requested_sql_fields() {
     // `returning: Arel.sql("UPPER(name) as name")`: an expression in `RETURNING`, typed.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let names = Book::insert_many([book("Rework")])
+    let names = Book::insert_all([book("Rework")])
         .returning_with(upper(Book::name), &tx)
         .await;
     check("L133", &names);
@@ -822,7 +820,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
     let tx = cx.tx().await;
     // `unique_by: :cats` names no column: it does not compile (occurrence 0 of each check).
     // `[:author_id, :isbn]` and `:author_id` are columns with no unique index of their own.
-    let by_pair = Book::upsert_many([book("Rework")])
+    let by_pair = Book::upsert_all([book("Rework")])
         .on_conflict((Book::author_id, Book::isbn))
         .ignore()
         .run(&tx)
@@ -833,7 +831,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
         &by_pair.unwrap_err().to_string(),
         "No unique index found for \\[:author_id, :isbn\\]",
     );
-    let by_pair = Book::upsert_many([book("Rework")])
+    let by_pair = Book::upsert_all([book("Rework")])
         .on_conflict((Book::author_id, Book::isbn))
         .update_all_columns()
         .run(&tx)
@@ -844,7 +842,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
         &by_pair.unwrap_err().to_string(),
         "No unique index found for \\[:author_id, :isbn\\]",
     );
-    let by_one = Book::upsert_many([book("Rework")])
+    let by_one = Book::upsert_all([book("Rework")])
         .on_conflict(Book::author_id)
         .ignore()
         .run(&tx)
@@ -855,7 +853,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
         &by_one.unwrap_err().to_string(),
         "No unique index found for author_id",
     );
-    let by_one = Book::upsert_many([book("Rework")])
+    let by_one = Book::upsert_all([book("Rework")])
         .on_conflict(Book::author_id)
         .update_all_columns()
         .run(&tx)
@@ -875,7 +873,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let row = || CkCart::new().id(2).shop_id(1).title("My cart");
-    let inserted = CkCart::upsert_many([row()])
+    let inserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .ignore()
         .run(&tx)
@@ -886,7 +884,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
         &inserted.unwrap_err().to_string(),
         "No unique index found for id",
     );
-    let upserted = CkCart::upsert_many([row()])
+    let upserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .update_all_columns()
         .run(&tx)

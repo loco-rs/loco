@@ -103,7 +103,7 @@ macro_rules! build_row {
             );
             let stored = devel
                 .related(Developer::projects)
-                .order_by(Project::id)
+                .order(Project::id)
                 .all(&tx)
                 .await
                 .unwrap();
@@ -191,7 +191,7 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
 /// `Project` with `has_and_belongs_to_many :developers, -> { order "developers.name desc, developers.id desc" }`: one text.
 #[model(table = "projects")]
 #[has_and_belongs_to_many(developers: SymDeveloper, join_table = "developers_projects", foreign_key = "project_id", association_foreign_key = "developer_id",
-    scope = |q| q.order_by(loco_orm::sql::raw_expr::<i64>("developers.name desc, developers.id desc")))]
+    scope = |q| q.order(loco_orm::sql::raw_expr::<i64>("developers.name desc, developers.id desc")))]
 pub struct OrdProject {
     pub id: Id<OrdProject>,
     pub name: Option<String>,
@@ -207,7 +207,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_should_ap
     // `projects(:active_record).developers.order("projects.id")`: the association's own order, then the one asked for.
     let ordered = active_record
         .related(OrdProject::developers)
-        .order_by(raw_expr::<i64>("projects.id"));
+        .order(raw_expr::<i64>("projects.id"));
     check("L584", &ordered.order_values(tx.dialect()).unwrap());
 }
 
@@ -224,7 +224,7 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
         .unwrap();
     let projects = marcel
         .related(Developer::projects)
-        .order_by(Project::id)
+        .order(Project::id)
         .all(&tx)
         .await
         .unwrap();
@@ -239,7 +239,7 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
         "L344",
         &found
             .related(Developer::projects)
-            .order_by(Project::id)
+            .order(Project::id)
             .all(&tx)
             .await
             .unwrap()

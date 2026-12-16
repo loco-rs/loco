@@ -123,7 +123,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ids.push(note.id);
     }
     let page = Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .limit(2)
         .paginate(1, 3, db)
         .await?;
@@ -181,17 +181,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // archived, in a preload and through `related` (class: default-scope-dropped-by-relation-scope).
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
     assert_eq!(
-        titles(
-            shelf
-                .related(Shelf::pinned)
-                .order_by(Note::id)
-                .all(db)
-                .await?
-        ),
+        titles(shelf.related(Shelf::pinned).order(Note::id).all(db).await?),
         ["a", "d"]
     );
     let loaded = Shelf::query()
-        .with(Shelf::pinned)
+        .includes(Shelf::pinned)
         .filter(Shelf::id.eq(shelf.id))
         .first(db)
         .await?

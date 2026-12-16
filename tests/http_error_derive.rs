@@ -4,7 +4,6 @@
 //! the trybuild half only runs when `LOCO_UI_TESTS=1` is set (as in
 //! `tests/ui.rs`). Regenerate with
 //! `LOCO_UI_TESTS=1 TRYBUILD=overwrite cargo test --features macros --test http_error_derive`.
-#![cfg(feature = "macros")]
 
 use axum::http::StatusCode;
 use loco_rs::{prelude::*, Error};

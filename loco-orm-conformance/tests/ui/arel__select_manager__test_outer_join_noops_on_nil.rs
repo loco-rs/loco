@@ -6,5 +6,5 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::arel::User;
 
 fn main() {
-    let _ = User::query().left_join();
+    let _ = User::query().left_joins();
 }

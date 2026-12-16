@@ -20,7 +20,7 @@ async fn associations__has_many_associations__test_attributes_are_being_set_when
     let tx = cx.tx().await;
     let welcome = Post::query()
         .filter(Post::id.eq(Id::new(WELCOME)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let new_comment = welcome
@@ -39,7 +39,7 @@ async fn associations__has_many_associations__test_attributes_are_being_set_when
     let tx = cx.tx().await;
     let welcome = Post::query()
         .filter(Post::id.eq(Id::new(WELCOME)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let new_comment = welcome
@@ -60,7 +60,7 @@ async fn associations__has_many_associations__test_creation_respects_hash_condit
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     // `has_many :clients_like_ms_with_hash_conditions, -> { where name: "Microsoft" }`.
@@ -82,7 +82,7 @@ async fn associations__has_one_associations__test_build_respects_hash_condition(
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     // `has_one :account_limit_500_with_hash_conditions, -> { where credit_limit: 500 }`.
@@ -101,7 +101,7 @@ async fn associations__has_one_associations__test_create_respects_hash_condition
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let account = firm
@@ -120,7 +120,7 @@ async fn associations__has_one_associations__test_attributes_are_being_set_when_
     let tx = cx.tx().await;
     let firm = WFirm::query()
         .filter(WFirm::id.eq(Id::new(FIRST_FIRM)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     let account = firm

@@ -5,5 +5,5 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::arel::User;
 
 fn main() {
-    let _ = User::query().group_by("posts.id");
+    let _ = User::query().group("posts.id");
 }

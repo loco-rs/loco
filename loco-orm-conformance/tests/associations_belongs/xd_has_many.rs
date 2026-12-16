@@ -62,7 +62,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .unwrap();
     topic
         .assoc(Topic::replies)
-        .create_many(
+        .create_all(
             [
                 Reply::new().title("re: zoom"),
                 Reply::new().title("re: zoom 2"),

@@ -198,7 +198,7 @@ async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_
                     .body(Encrypted::new(format!("Body {index} (thread {label})")))
             })
             .collect();
-        EncPost::insert_many(rows).run(tx).await.unwrap();
+        EncPost::insert_all(rows).run(tx).await.unwrap();
     }
     // The ten newest posts belong to the last thread; each thread reads its own ten by its position.
     let all = EncPost::query().last_n(30, tx).await.unwrap();

@@ -20,7 +20,7 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn names(q: Query<Category>, db: &Db) -> Vec<String> {
-    q.order_by(Category::id)
+    q.order(Category::id)
         .select(Category::name)
         .all(db)
         .await
@@ -29,7 +29,7 @@ async fn names(q: Query<Category>, db: &Db) -> Vec<String> {
 
 async fn counts(db: &Db) -> Vec<Value> {
     let rows: Vec<(Id<Category>, i32)> = Category::query()
-        .order_by(Category::id)
+        .order(Category::id)
         .select((Category::id, Category::children_count))
         .all(db)
         .await
@@ -100,11 +100,7 @@ async fn z03(db: &Db) -> Value {
 }
 
 async fn user_names(q: Query<User>, db: &Db) -> Vec<String> {
-    q.order_by(User::id)
-        .select(User::name)
-        .all(db)
-        .await
-        .unwrap()
+    q.order(User::id).select(User::name).all(db).await.unwrap()
 }
 
 /// Z04 followers and following through the join table.
@@ -113,8 +109,8 @@ async fn z04(db: &Db) -> Value {
     let following = user_names(u1.related(User::following), db).await;
     let followers = user_names(u1.related(User::followers), db).await;
     let loaded = User::query()
-        .with(User::following)
-        .order_by(User::id)
+        .includes(User::following)
+        .order(User::id)
         .all(db)
         .await
         .unwrap();
@@ -150,8 +146,8 @@ async fn z05(db: &Db) -> Value {
 async fn z06(db: &Db) -> Value {
     let d = db.dialect();
     json!({
-        "children": Category::query().join(Category::children).to_sql_inline(d).unwrap(),
-        "parent": Category::query().left_join(Category::parent).to_sql_inline(d).unwrap(),
-        "following": User::query().join(User::following).to_sql_inline(d).unwrap(),
+        "children": Category::query().joins(Category::children).to_sql_inline(d).unwrap(),
+        "parent": Category::query().left_joins(Category::parent).to_sql_inline(d).unwrap(),
+        "following": User::query().joins(User::following).to_sql_inline(d).unwrap(),
     })
 }

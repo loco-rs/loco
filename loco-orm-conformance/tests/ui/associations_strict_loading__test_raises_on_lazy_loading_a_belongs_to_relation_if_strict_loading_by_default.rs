@@ -1,5 +1,5 @@
 // strict_loading_test.rb:473 `developer.mentor` with `strict_loading_by_default` raises `StrictLoadingViolationError`. A relation is read only from a record loaded with it: `mentor` on a record whose query did
-// not ask for it with `.with(..)` does not compile ("relation ... is not loaded"), so there is no lazy load to forbid.
+// not ask for it with `.includes(..)` does not compile ("relation ... is not loaded"), so there is no lazy load to forbid.
 
 use loco_orm::prelude::*;
 
@@ -33,7 +33,7 @@ pub struct Mentor {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().with(Developer::audit_logs).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::audit_logs).first(db).await?.unwrap();
     let _ = dev.mentor();
     Ok(())
 }

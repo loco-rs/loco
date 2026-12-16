@@ -63,7 +63,7 @@ async fn bird(db: &Db, name: &str) -> Bird {
 
 async fn birds(db: &Db) -> Vec<String> {
     Bird::query()
-        .order_by(Bird::id)
+        .order(Bird::id)
         .all(db)
         .await
         .unwrap()

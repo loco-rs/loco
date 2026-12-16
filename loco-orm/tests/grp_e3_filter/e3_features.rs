@@ -144,10 +144,14 @@ async fn guide_primary_key_page(db: &Db) -> Result<()> {
     let item = Item::new().category_name("books").create(db).await?;
     assert_eq!(Category::find(books.id, db).await?.items_count, 1);
 
-    let found = Item::query().with(Item::category).first(db).await?.unwrap();
+    let found = Item::query()
+        .includes(Item::category)
+        .first(db)
+        .await?
+        .unwrap();
     assert_eq!(found.category().unwrap().id, books.id);
     let owned = Category::query()
-        .with(Category::items)
+        .includes(Category::items)
         .filter(Category::id.eq(books.id))
         .first(db)
         .await?
@@ -167,7 +171,7 @@ async fn guide_primary_key_page(db: &Db) -> Result<()> {
     );
     assert_eq!(
         Item::query()
-            .join(Item::category)
+            .joins(Item::category)
             .filter(Category::name.eq("music"))
             .count(db)
             .await?,
@@ -188,7 +192,7 @@ async fn touch_reaches_the_child_inserted_by_the_same_save(db: &Db) -> Result<()
         .save(db)
         .await?;
     let member = Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await?
         .pop()
@@ -217,7 +221,7 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
 
     clubs[0].clone().change().name("renamed").update(db).await?;
     let after: Vec<_> = Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await?
         .iter()
@@ -230,7 +234,7 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
         .await?;
     clubs[1].touch(db).await?;
     let after: Vec<_> = Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await?
         .iter()
@@ -256,7 +260,7 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
     item.change().label("x").update(db).await?;
     let stamps: Vec<_> = Category::query()
         .filter(Category::id.in_list([by_id_two.id, named.id]))
-        .order_by(Category::id)
+        .order(Category::id)
         .all(db)
         .await?
         .iter()
@@ -278,7 +282,7 @@ async fn chunked_preload(db: &Db, many: &str) -> Result<()> {
     raw::execute("INSERT INTO e3_parts (owner_id) SELECT id FROM e3_owners WHERE name = 'many'")
         .run(db)
         .await?;
-    let parts = Part::query().with(Part::owner).all(db).await?;
+    let parts = Part::query().includes(Part::owner).all(db).await?;
     let many_rows = parts.iter().filter(|p| p.owner().name == "many").count();
     assert_eq!(many_rows, 10_050);
     Ok(())
@@ -292,7 +296,7 @@ fn primary_key_join_sql() {
         (loco_orm::Dialect::Postgres, '"'),
     ] {
         let sql = Item::query()
-            .join(Item::category)
+            .joins(Item::category)
             .select(Item::id)
             .to_sql(dialect)
             .unwrap();

@@ -97,7 +97,7 @@ async fn s01(db: &Db) -> Value {
         .await
         .unwrap();
     let products = Product::filter(Product::status.eq("active"))
-        .order_by((
+        .order((
             Product::published_at.desc().nulls_last(),
             Product::id.desc(),
         ))
@@ -107,7 +107,7 @@ async fn s01(db: &Db) -> Value {
         .unwrap();
     let ids: Vec<Id<Product>> = products.iter().map(|p| p.id).collect();
     let variants = Variant::filter(Variant::product_id.in_list(ids))
-        .order_by((Variant::position, Variant::id))
+        .order((Variant::position, Variant::id))
         .all(db)
         .await
         .unwrap();
@@ -128,19 +128,19 @@ async fn s01(db: &Db) -> Value {
 /// 02 product_stock: available per variant of `classic-tee`, grouped in SQL.
 async fn s02(db: &Db) -> Value {
     let stock = InventoryLevel::query()
-        .join(InventoryLevel::warehouse)
+        .joins(InventoryLevel::warehouse)
         .filter(Warehouse::active.eq(true))
-        .group_by(InventoryLevel::variant_id)
+        .group(InventoryLevel::variant_id)
         .select((
             InventoryLevel::variant_id.as_(Stock::variant),
             coalesce(sum(InventoryLevel::on_hand - InventoryLevel::reserved), 0)
                 .as_(Stock::available),
         ));
     let rows: Vec<(String, i64)> = Variant::query()
-        .join(Variant::product)
+        .joins(Variant::product)
         .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
         .filter(Product::handle.eq("classic-tee"))
-        .order_by((Variant::position.asc(), Variant::id.asc()))
+        .order((Variant::position.asc(), Variant::id.asc()))
         .select((Variant::sku, coalesce_joined(Stock::available, 0)))
         .all(db)
         .await
@@ -160,7 +160,7 @@ async fn s03(db: &Db) -> Value {
             cast::<Decimal, _>(Product::compare_at_price_cents)
                 .gt(Product::price * Decimal::from(100)),
         )
-        .order_by(Product::id.asc())
+        .order(Product::id.asc())
         .select(Product::handle)
         .all(db)
         .await
@@ -171,18 +171,18 @@ async fn s03(db: &Db) -> Value {
 /// 04 customer_order_history: orders with lines and payments for customer 1.
 async fn s04(db: &Db) -> Value {
     let orders = Order::filter(Order::customer_id.eq(Id::<Customer>::new(1)))
-        .order_by((Order::placed_at.desc().nulls_last(), Order::id.desc()))
+        .order((Order::placed_at.desc().nulls_last(), Order::id.desc()))
         .all(db)
         .await
         .unwrap();
     let ids: Vec<Id<Order>> = orders.iter().map(|o| o.id).collect();
     let lines = LineItem::filter(LineItem::order_id.in_list(ids.clone()))
-        .order_by(LineItem::id)
+        .order(LineItem::id)
         .all(db)
         .await
         .unwrap();
     let pays = Payment::filter(Payment::order_id.in_list(ids))
-        .order_by(Payment::id)
+        .order(Payment::id)
         .all(db)
         .await
         .unwrap();
@@ -231,14 +231,14 @@ async fn s06(db: &Db) -> Value {
         .filter(Order::status.in_list(CAPTURED_L))
         .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(14)))
         .filter(Order::placed_at.lt(now_ts()))
-        .group_by(date(Order::placed_at))
+        .group(date(Order::placed_at))
         .select((
             date(Order::placed_at),
             count(),
             sum(Order::total),
             sum(Order::refunded_total),
         ))
-        .order_by(date(Order::placed_at).asc())
+        .order(date(Order::placed_at).asc())
         .all(db)
         .await
         .unwrap();
@@ -262,14 +262,14 @@ async fn s07(db: &Db) -> Value {
         .filter(Order::status.in_list(CAPTURED_L))
         .filter(Order::placed_at.ge(now_ts() - chrono::Duration::days(30)))
         .filter(Order::placed_at.lt(now_ts()))
-        .group_by((Product::id, Product::handle))
+        .group((Product::id, Product::handle))
         .select((
             Product::id,
             Product::handle,
             sum(LineItem::quantity),
             sum(LineItem::line_total),
         ))
-        .order_by((sum(LineItem::quantity).desc(), Product::id))
+        .order((sum(LineItem::quantity).desc(), Product::id))
         .limit(10)
         .all(db)
         .await
@@ -286,14 +286,14 @@ async fn s07(db: &Db) -> Value {
 /// 08 customer_ltv_rank: RANK() over total_spent.
 async fn s08(db: &Db) -> Value {
     let rows = Customer::filter(Customer::orders_count.gt(0))
-        .order_by((
-            rank().over(Window::new().order_by(Customer::total_spent.desc())),
+        .order((
+            rank().over(Window::new().order(Customer::total_spent.desc())),
             Customer::id,
         ))
         .select((
             Customer::id,
             Customer::total_spent,
-            rank().over(Window::new().order_by(Customer::total_spent.desc())),
+            rank().over(Window::new().order(Customer::total_spent.desc())),
         ))
         .limit(20)
         .all(db)
@@ -334,7 +334,7 @@ async fn s10(db: &Db) -> Value {
         .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
         .filter(Warehouse::active.eq(true))
         .filter((InventoryLevel::on_hand - InventoryLevel::reserved).lt(5))
-        .order_by((
+        .order((
             InventoryLevel::on_hand - InventoryLevel::reserved,
             InventoryLevel::variant_id,
             InventoryLevel::warehouse_id,
@@ -410,7 +410,7 @@ async fn s12(db: &Db) -> Value {
     let rows = Order::filter(Order::status.eq("pending"))
         .filter(Order::placed_at.lt(now_ts() - chrono::Duration::hours(1)))
         .filter(exists(auth) & not_exists(captured))
-        .order_by(Order::id)
+        .order(Order::id)
         .select(Order::number)
         .all(db)
         .await
@@ -453,7 +453,7 @@ async fn s14(db: &Db) -> Value {
 async fn s15(db: &Db) -> Value {
     let rows = Payment::filter(Payment::status.eq("succeeded"))
         .join_on::<Order, _, _>(Order::id.eq(Payment::order_id))
-        .group_by((Order::status, Payment::kind))
+        .group((Order::status, Payment::kind))
         .select((Order::status, Payment::kind, sum(Payment::amount)))
         .all(db)
         .await
@@ -500,7 +500,7 @@ async fn s16(db: &Db) -> Value {
             }
         };
         let page = q
-            .order_by((Order::placed_at.desc(), Order::id.desc()))
+            .order((Order::placed_at.desc(), Order::id.desc()))
             .limit(100)
             .all(db)
             .await
