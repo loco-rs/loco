@@ -456,3 +456,10 @@ loco-orm is behind on every row. These are whole-app numbers, and the loco-rs ve
 - CORE step 4, transactions (b98618b6): one boxed `end_block`/`end_savepoint`. `transaction` 13,339 → 9,382 lines (×13 copies), −14.6k IR (−0.6%). Ir b3 +0.17%, b4 +0.25%, c5 −0.06%, c6 +0.55%, c7 +0.13%; wall ranges overlap.
 - APPS load.rs stage 3 (977133ae3): one instance of each load core via `Erased`. C2 lib −33.3k IR (stages 1–3: −80.4k, −4.7%). Callgrind `nested` −1.0% vs original. Conformance 8865/0, plain and reversed.
 - Totals: c2app IR 2,715,751 → 2,431,181 (−10.5%, includes merges between steps). Both lines closed: what remains is on hot paths the ≤2% Ir gate keeps typed (est. 0.2–0.4% left). Detail: perf-hunt/CORE.md §(F), perf-hunt/APPS.md §Phase 3 summary.
+
+## BENCH: c5/c7 on SQLite (2026-12-16)
+
+- P1 (own-connection reads) was already merged (D3804); this row's "blocked" status above is stale.
+- Matrix (current tree, release, `BENCH_RAW_TUNED=1`, median of 3, loco/raw): before the fix, pinned c5 1.07 and c7 1.21; after it, pinned c5 0.97 and c7 1.04, unpinned c5 0.96 and c7 0.81. Every other scenario is below 1.0 in both modes. Data: `/home/user/orm-bench-work/ph/*.json`.
+- Cause: `format_naive` built its `String` one char at a time (17M of 625M Ir in the c7 profile). It now copies the 26-byte buffer once.
+- c7 pinned remains ~4% above raw (callgrind, per timed run: loco 243M Ir vs raw 232M). Remaining loco-only cost is spread out: `write::stored_row_into` 7.6M, `format_naive` 4.7M, `prepare` 3.8M, `bind_owned` 3.3M, `render::insert_owned` 3.2M, `InsertMany::statements` 2M. Raw pays 6M for chrono's `DateTime` encode instead of `format_naive`. No single item is worth a code change on its own.
