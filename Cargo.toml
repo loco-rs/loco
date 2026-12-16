@@ -251,6 +251,14 @@ sha2 = { version = "0.10", optional = true }
 base64 = { version = "0.22", optional = true }
 validator = { version = "0.20.0", features = ["derive"] }
 futures-util = "0.3"
+# Not used directly. The test harness (`axum-test`) turns these features on,
+# and a feature that only `cargo test` enables makes the first test run
+# recompile hyper, axum, sqlx, loco-orm and loco-rs (about 25 crates) that
+# `cargo build` already built. Turning them on here keeps both builds on one
+# feature set; they add two small crates and no measurable build time.
+hyper = { version = "1", default-features = false, features = ["client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy"] }
+futures-channel = { version = "0.3", features = ["default"] }
 # `util` is already on through axum; named here for `ServiceExt::oneshot`.
 tower = { workspace = true, features = ["util"] }
 http-body-util = "0.1"
