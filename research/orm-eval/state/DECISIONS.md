@@ -3070,3 +3070,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3806 | Owner (15 Dec) | Postgres stays on sqlx: its client overhead is the accepted floor; no custom Postgres driver | decisions/D3806.md |
 | D3807 | Owner (15 Dec) | The results page is not made public for now; it stays a private draft for the owner | decisions/D3807.md |
 | D3808 | Owner (15 Dec) | APPS may install the Ruby `pg` gem so the Rails app runs on Postgres in the three-way comparison | decisions/D3808.md |
+| D3809 | Coordinator (16 Dec) | layers.py classifies the col and set_at modules | decisions/D3809.md |
+| D3810 | Coordinator (16 Dec) | A full verify.sh run ends with the bench and kpi.py | decisions/D3810.md |
+| D3811 | Coordinator (16 Dec) | loco-orm tests are 12 suites plus ui; verify/mutants run one module per process | decisions/D3811.md |
