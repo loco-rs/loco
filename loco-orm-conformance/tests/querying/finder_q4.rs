@@ -37,7 +37,7 @@ async fn finder__test_exists_with_order_and_distinct() {
     check(
         "L364",
         &Topic::query()
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .distinct()
             .exists(&tx)
             .await,
@@ -70,7 +70,7 @@ async fn finder__test_exists_with_order() {
     // `order(Arel.sql("invalid sql here"))` is dropped by `exists?`; a typed order is dropped too.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(Topic::query().order_by(Topic::id.desc()).exists(&tx)).await;
+    let (found, sql) = capture(Topic::query().order(Topic::id.desc()).exists(&tx)).await;
     check("L369", &found);
     // The statement has no `ORDER BY`: `exists?` drops the order.
     check_sql("L369", &sql);
@@ -81,7 +81,7 @@ async fn finder__test_include_on_unloaded_relation_with_limit() {
     // `limit(2).include?(record)`: membership in the limited page.
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    let page = || Customer::query().order_by(Customer::id.desc()).limit(2);
+    let page = || Customer::query().order(Customer::id.desc()).limit(2);
     check("L514", &page().contains(Id::<Customer>::new(1), &tx).await);
     check("L515", &page().contains(Id::<Customer>::new(3), &tx).await);
     check("L516", &page().contains(Id::<Customer>::new(4), &tx).await);
@@ -91,7 +91,7 @@ async fn finder__test_include_on_unloaded_relation_with_limit() {
 async fn finder__test_member_on_unloaded_relation_with_limit() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    let page = || Customer::query().order_by(Customer::id.desc()).limit(2);
+    let page = || Customer::query().order(Customer::id.desc()).limit(2);
     check("L594", &page().contains(Id::<Customer>::new(1), &tx).await);
     check("L595", &page().contains(Id::<Customer>::new(3), &tx).await);
     check("L596", &page().contains(Id::<Customer>::new(4), &tx).await);
@@ -126,7 +126,7 @@ async fn finder__test_find_with_ids_and_order_clause() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let by_author = Topic::query()
-        .order_by(Topic::author_name.asc())
+        .order(Topic::author_name.asc())
         .find_many(ids_of(&[5, 3, 1]), &tx)
         .await
         .unwrap();
@@ -134,7 +134,7 @@ async fn finder__test_find_with_ids_and_order_clause() {
         check(&format!("L{}", 107 + i), &title(r));
     }
     let by_id = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .find_many(ids_of(&[5, 3, 1]), &tx)
         .await
         .unwrap();
@@ -149,7 +149,7 @@ async fn finder__test_find_with_ids_with_limit_and_order_clause() {
     let tx = cx.tx().await;
     let rows = Topic::query()
         .limit(2)
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .find_many(ids_of(&[5, 3, 1]), &tx)
         .await
         .unwrap();
@@ -292,7 +292,7 @@ async fn finder__test_find_with_order_and_offset_past_the_ids_returns_empty() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let ids = Developer::query()
-        .order_by(Developer::id.asc())
+        .order(Developer::id.asc())
         .limit(3)
         .ids(&tx)
         .await
@@ -304,13 +304,13 @@ async fn finder__test_find_with_order_and_offset_past_the_ids_returns_empty() {
         .await;
     check("L664", &unordered);
     let ordered = Developer::query()
-        .order_by(Developer::id.asc())
+        .order(Developer::id.asc())
         .offset(9999)
         .find_many(ids.clone(), &tx)
         .await;
     check("L667", &ordered);
     let equal = Developer::query()
-        .order_by(Developer::id.asc())
+        .order(Developer::id.asc())
         .offset(3)
         .find_many(ids, &tx)
         .await;
@@ -353,7 +353,7 @@ async fn finder__test_nth_to_last_with_order_uses_limit() {
     check_sql("L1045", &sql);
     let (_, sql) = capture(
         Topic::query()
-            .order_by(Topic::updated_at.asc())
+            .order(Topic::updated_at.asc())
             .nth_last(1, &tx),
     )
     .await;
@@ -364,7 +364,7 @@ async fn finder__test_nth_to_last_with_order_uses_limit() {
 async fn finder__test_last_with_integer_and_order_should_use_sql_limit() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(Topic::query().order_by(Topic::title.asc()).last_n(5, &tx)).await;
+    let (_, sql) = capture(Topic::query().order(Topic::title.asc()).last_n(5, &tx)).await;
     check("L1086", &sql.statements.len());
     check_sql("L1086", &sql);
 }
@@ -478,7 +478,7 @@ async fn finder__test_find_with_nil_inside_set_passed_for_attribute() {
     let tx = cx.tx().await;
     let rows = Company::filter(Company::client_of.is_null())
         .filter(Company::client_of.in_list([0i64; 0]))
-        .order_by(Company::client_of.desc())
+        .order(Company::client_of.desc())
         .all(&tx)
         .await
         .map(|v| {

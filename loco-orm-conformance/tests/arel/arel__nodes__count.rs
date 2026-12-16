@@ -8,7 +8,7 @@ use loco_orm_conformance::prelude::*;
 async fn arel__nodes__count__test_eq_should_compare_the_count() {
     let cx = Cx::arel().await;
     let q = User::query()
-        .group_by(User::id)
+        .group(User::id)
         .having(count_of(User::id).eq(2_i64))
         .select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;

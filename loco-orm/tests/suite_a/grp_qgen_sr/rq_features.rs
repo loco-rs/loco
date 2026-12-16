@@ -114,18 +114,18 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `Book.excluding(..)`, `Order.excluding(..)`, `Book.excluding(query)`.
 async fn guide_excluding_page(db: &Db) -> Result<()> {
-    let books = Book::query().order_by(Book::id).all(db).await?;
+    let books = Book::query().order(Book::id).all(db).await?;
     let titles = |rows: Vec<Book>| rows.into_iter().map(|b| b.title).collect::<Vec<_>>();
 
     // One record: `id != ?`. Several: `id NOT IN (..)`. None: every row.
     let one = Book::query().excluding([&books[0]]);
     assert_eq!(
-        titles(one.clone().order_by(Book::id).all(db).await?),
+        titles(one.clone().order(Book::id).all(db).await?),
         ["B", "C", "D"]
     );
     assert!(!one.contains(books[0].id, db).await?);
     let two = Book::query().excluding([&books[0], &books[1]]);
-    assert_eq!(titles(two.order_by(Book::id).all(db).await?), ["C", "D"]);
+    assert_eq!(titles(two.order(Book::id).all(db).await?), ["C", "D"]);
     let none = Book::query().excluding(Vec::<&Book>::new());
     assert_eq!(none.count(db).await?, 4);
     let nothing = Book::query().excluding(None);
@@ -133,12 +133,12 @@ async fn guide_excluding_page(db: &Db) -> Result<()> {
 
     // Another query: the rows it selects, in the one statement.
     let ebooks = Book::filter(Book::format.eq("ebook"));
-    let rest = Book::query().excluding_query(ebooks).order_by(Book::id);
+    let rest = Book::query().excluding_query(ebooks).order(Book::id);
     assert_eq!(titles(rest.all(db).await?), ["A", "C", "D"]);
 
     // A composite key: `NOT (shop_id = ? AND id = ?)`.
     let orders = Order::query()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .all(db)
         .await?;
     let others = Order::filter(Order::shop_id.eq(1))
@@ -174,7 +174,7 @@ async fn guide_in_order_of_page(db: &Db) -> Result<()> {
     // Unfiltered: the unlisted rows stay, after the listed ones.
     let all = Book::query()
         .in_order_of_unfiltered(Book::format, ["hardcover", "paperback"])
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await?;
     assert_eq!(titles(all), ["D", "A", "B", "C"]);
@@ -186,7 +186,7 @@ async fn guide_in_order_of_page(db: &Db) -> Result<()> {
     assert!(nothing.is_empty());
     // After an order that is already set.
     let after = Book::query()
-        .order_by(Book::title.desc())
+        .order(Book::title.desc())
         .in_order_of(Book::format, ["paperback", "ebook"])
         .all(db)
         .await?;
@@ -205,7 +205,7 @@ async fn guide_composite_delete_page(db: &Db) -> Result<()> {
     // both match the join (it compares `id` only); every row of the key goes.
     assert_eq!(signed_by_ada().delete_all(db).await?, 2);
     let left = Order::query()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .all(db)
         .await?;
     assert_eq!(left.len(), 1);
@@ -232,7 +232,7 @@ async fn guide_unpermitted_delete_page(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `update_all` over a composite key through a join, then `group_by(..).having(..).delete_all`
+/// `update_all` over a composite key through a join, then `group(..).having(..).delete_all`
 /// (run after `guide_composite_delete_page`, which leaves the order `(1, 2)`).
 async fn guide_grouped_and_composite_page(db: &Db) -> Result<()> {
     // `(shop_id, id) IN (SELECT shop_id, id FROM .. JOIN ..)` writes the one order bob signed.
@@ -249,7 +249,7 @@ async fn guide_grouped_and_composite_page(db: &Db) -> Result<()> {
     assert_eq!(after[0].status, "shipped");
     // Grouped by the whole key and kept when `MAX(id) >= 2`: that order goes.
     let grouped = Order::query()
-        .group_by((Order::shop_id, Order::id))
+        .group((Order::shop_id, Order::id))
         .having(max(Order::id).ge(2));
     assert_eq!(grouped.delete_all(db).await?, 1);
     assert_eq!(Order::query().count(db).await?, 0);
@@ -291,9 +291,9 @@ fn in_order_of_sql() {
 async fn excluding_sql() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
-    let books = Book::query().order_by(Book::id).all(&db).await?;
+    let books = Book::query().order(Book::id).all(&db).await?;
     let orders = Order::query()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .all(&db)
         .await?;
     same(

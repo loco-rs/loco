@@ -263,7 +263,7 @@ async fn c07(db: &Db) -> Value {
     let cheap = s
         .related(Shelf::books)
         .cheap()
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await
         .unwrap();

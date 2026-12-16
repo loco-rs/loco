@@ -378,7 +378,7 @@ pub(crate) struct Generator<'a> {
     pub(crate) composite: Vec<&'a FieldInfo>,
     /// The fields of `query_constraints = (..)`, in the order declared (D251).
     pub(crate) constraints: Vec<&'a FieldInfo>,
-    /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
+    /// Not a view: `new`, `insert_all`, setters and bulk writes are generated.
     pub(crate) writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
     pub(crate) callbacks: bool,

@@ -1,0 +1,22 @@
+==1205== Callgrind, a call-graph generating cache profiler
+==1205== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1205== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==1205== Command: ./bench_new
+==1205== 
+==1205== For interactive control, run 'callgrind_control -h'.
+  c1 samples []
+  c2 samples []
+  c3 samples []
+  c4 samples []
+  c5 samples []
+  c6 samples []
+  c7 samples []
+  c8 samples []
+  c9 samples []
+  c10 samples []
+  c11 samples [219.0, 221.5, 222.1]
+==1205== 
+==1205== Events    : Ir
+==1205== Collected : 678499547
+==1205== 
+==1205== I   refs:      678,499,547

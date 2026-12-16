@@ -496,7 +496,12 @@ async fn associations__has_many_through_disable_joins_associations__test_preload
     // L133 (`preload(:good_ratings)`, 3 statements) counts Rails' separate join-model read of a
     // `through` preload; loco-orm loads one relation in one statement (D95), so only the
     // `disable_joins` count, which reads one statement per link as Rails does, is compared.
-    let (_, sql) = capture(Author::query().with(Author::no_joins_good_ratings).all(&tx)).await;
+    let (_, sql) = capture(
+        Author::query()
+            .includes(Author::no_joins_good_ratings)
+            .all(&tx),
+    )
+    .await;
     check("L134", &sql.statements.len());
     check("L134/1:assert_equal", &sql.statements.len());
 }

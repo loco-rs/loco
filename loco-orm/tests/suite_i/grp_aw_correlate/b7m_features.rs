@@ -299,7 +299,7 @@ fn guide_rule_messages() {
     );
 }
 
-/// `generate = path`: unset gets a value, a given value wins, `insert_many` fills too.
+/// `generate = path`: unset gets a value, a given value wins, `insert_all` fills too.
 async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
     let first = Doc::new().title("a").create(db).await?;
     let second = Doc::new().title("b").create(db).await?;
@@ -311,7 +311,7 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
     assert_eq!(Doc::find(kept.id, db).await?.pid, given);
     let many = db
         .transaction(async |tx| {
-            Doc::insert_many([
+            Doc::insert_all([
                 Doc::new().title("d"),
                 Doc::new().title("e").pid(Uuid::from_u128(8)),
             ])
@@ -586,7 +586,7 @@ async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
         .create(db)
         .await?;
     let articles = [one, two];
-    let loaded = Author::query().with(Author::articles).one(db).await?;
+    let loaded = Author::query().includes(Author::articles).sole(db).await?;
     let json = serde_json::to_value(&loaded).unwrap();
     let ids: Vec<i64> = articles.iter().map(|a| a.id.into_inner()).collect();
     let expected = serde_json::json!({
@@ -599,7 +599,7 @@ async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
     });
     assert_eq!(json, expected);
     let article = Article::query()
-        .with(Article::author)
+        .includes(Article::author)
         .first(db)
         .await?
         .unwrap();

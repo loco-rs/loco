@@ -372,7 +372,7 @@ async fn guide_example(db: &Db) -> Result<Post> {
 async fn names(post: &Post, db: &Db) -> Result<Vec<Option<String>>> {
     Ok(post
         .related(Post::people)
-        .order_by(Person::id)
+        .order(Person::id)
         .all(db)
         .await?
         .into_iter()
@@ -510,7 +510,7 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         ["before_add new owner", "after_add new owner"]
     );
     let reader = Reader::query()
-        .order_by(Reader::id)
+        .order(Reader::id)
         .last(db)
         .await?
         .expect("a reader");

@@ -1,10 +1,10 @@
 error[E0277]: `Comment` is not part of this query (scope `(Post, User)`); join it or use a relation condition
- --> tests/ui/p3_third_table_after_join.rs:5:51
+ --> tests/ui/p3_third_table_after_join.rs:5:52
   |
-5 |     let _ = Post::query().join(Post::user).filter(Comment::body.eq("x"));
-  |                                            ------ ^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `Comment`, which the query does not
-  |                                            |
-  |                                            required by a bound introduced by this call
+5 |     let _ = Post::query().joins(Post::user).filter(Comment::body.eq("x"));
+  |                                             ------ ^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `Comment`, which the query does not
+  |                                             |
+  |                                             required by a bound introduced by this call
   |
 help: the trait `loco_orm::scope::Within<(Post, User), _>` is not implemented for `Comment`
  --> tests/ui/support/models.rs

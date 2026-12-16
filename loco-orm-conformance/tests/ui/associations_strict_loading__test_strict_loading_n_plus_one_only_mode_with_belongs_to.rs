@@ -1,6 +1,6 @@
 // strict_loading_test.rb:74 in `n_plus_one_only` mode `developer.ship.parts.first.trinkets.to_a` raises `StrictLoadingViolationError`: the ship's parts
 // load, but each part is strict about its own relations. A ship read from `dev.ship()` has `parts()` only when the query asked for it with
-// `.with((Developer::ship, Ship::parts))`, and a part has `trinkets()` only likewise: the lazy chain the Rails test provokes does not compile.
+// `.includes((Developer::ship, Ship::parts))`, and a part has `trinkets()` only likewise: the lazy chain the Rails test provokes does not compile.
 
 use loco_orm::prelude::*;
 
@@ -34,7 +34,7 @@ pub struct Trinket {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().with(Developer::ship).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::ship).first(db).await?.unwrap();
     let _ = dev.ship().unwrap().parts();
     Ok(())
 }

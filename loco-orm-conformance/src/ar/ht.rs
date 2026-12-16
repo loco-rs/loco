@@ -20,9 +20,9 @@ use loco_orm::prelude::*;
 #[has_many(essays_2: HtEssay, foreign_key = author_id, primary_key = name)]
 #[has_many(essay_categories_2: HtCategory, through = essays_2, source = category)]
 #[has_many(comments_for_first_author: t3::Comment, through = posts, source = comments,
-    scope = |q| q.join(t3::Comment::post).filter(t3::Post::author_id.eq(Id::<t3::Author>::new(1))))]
+    scope = |q| q.joins(t3::Comment::post).filter(t3::Post::author_id.eq(Id::<t3::Author>::new(1))))]
 #[has_many(posts_sorted_by_id_limited: t3::Post, foreign_key = author_id,
-    scope = |q| q.order_by(t3::Post::id).limit(1))]
+    scope = |q| q.order(t3::Post::id).limit(1))]
 #[has_many(unordered_comments: t3::Comment, through = posts_sorted_by_id_limited, source = comments,
     scope = |q| q.unscope(loco_orm::Clause::Order).distinct())]
 #[has_many(posts_with_where_default_scope: HtPostWd, foreign_key = author_id)]
@@ -391,7 +391,7 @@ fn tenant_scope(q: Query<HtTenantMembership>) -> Query<HtTenantMembership> {
 
 /// `Owner`: `has_many :pets, -> { order "pets.name desc" }`, `has_many :toys, through: :pets`.
 #[model(table = "owners")]
-#[has_many(pets: HtPet, foreign_key = owner_id, scope = |q| q.order_by(HtPet::name.desc()))]
+#[has_many(pets: HtPet, foreign_key = owner_id, scope = |q| q.order(HtPet::name.desc()))]
 #[has_many(toys: HtToy, through = pets, source = toys)]
 pub struct HtOwner {
     #[key]

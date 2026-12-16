@@ -40,7 +40,7 @@ async fn q01(db: &Db) -> Value {
     let ids: Vec<Id<Employee>> = Employee::query()
         .with_cte(&rich)
         .join_on::<Rich, _, _>(Rich::id.eq(Employee::id))
-        .order_by(Employee::id)
+        .order(Employee::id)
         .select(Employee::id)
         .all(db)
         .await
@@ -53,7 +53,7 @@ async fn q02(db: &Db) -> Value {
     let eng = || Dept::filter(Dept::name.eq("eng")).select(Dept::id);
     let list = |q: Query<Employee>| async move {
         nums(
-            q.order_by(Employee::id)
+            q.order(Employee::id)
                 .select(Employee::id)
                 .all(db)
                 .await
@@ -71,8 +71,8 @@ async fn q03(db: &Db) -> Value {
     let inner = Employee::filter(Employee::active.eq(true));
     let rel = || Employee::query().from_query(inner.clone());
     let sums: Vec<(Id<Dept>, Option<i64>)> = rel()
-        .group_by(Employee::dept_id)
-        .order_by(Employee::dept_id)
+        .group(Employee::dept_id)
+        .order(Employee::dept_id)
         .select((Employee::dept_id, sum(Employee::salary)))
         .all(db)
         .await
@@ -92,7 +92,7 @@ fn tree_walk(anchor: Select<Employee, (Id<Employee>, i32)>) -> Query<Tree> {
 
 async fn tree_rows(q: Query<Tree>, db: &Db) -> Value {
     let rows: Vec<(Id<Employee>, i32)> = q
-        .order_by((Tree::depth, Tree::id))
+        .order((Tree::depth, Tree::id))
         .select((Tree::id, Tree::depth))
         .all(db)
         .await
@@ -124,7 +124,7 @@ fn pair_rows<A: serde::Serialize>(rows: Vec<(A, String, i64)>) -> Value {
 /// Q06 group by two columns, count.
 async fn q06(db: &Db) -> Value {
     let rows: Vec<(Id<Dept>, String, i64)> = Employee::query()
-        .group_by((Employee::dept_id, Employee::role))
+        .group((Employee::dept_id, Employee::role))
         .select((Employee::dept_id, Employee::role, count()))
         .all(db)
         .await
@@ -139,7 +139,7 @@ async fn q06(db: &Db) -> Value {
 /// Q07 having over a grouped count.
 async fn q07(db: &Db) -> Value {
     let rows: Vec<(Id<Dept>, String, i64)> = Employee::query()
-        .group_by((Employee::dept_id, Employee::role))
+        .group((Employee::dept_id, Employee::role))
         .having(count().gt(1))
         .select((Employee::dept_id, Employee::role, count()))
         .all(db)
@@ -163,25 +163,25 @@ async fn q08(db: &Db) -> Value {
         json!(v)
     };
     let sums: Vec<(Id<Dept>, Option<i64>)> = Employee::query()
-        .group_by(Employee::dept_id)
+        .group(Employee::dept_id)
         .select((Employee::dept_id, sum(Employee::salary)))
         .all(db)
         .await
         .unwrap();
     let maxes: Vec<(Id<Dept>, Option<i32>)> = Employee::query()
-        .group_by(Employee::dept_id)
+        .group(Employee::dept_id)
         .select((Employee::dept_id, max(Employee::salary)))
         .all(db)
         .await
         .unwrap();
     let mins: Vec<(Id<Dept>, Option<i32>)> = Employee::query()
-        .group_by(Employee::dept_id)
+        .group(Employee::dept_id)
         .select((Employee::dept_id, min(Employee::salary)))
         .all(db)
         .await
         .unwrap();
     let by_active: Vec<(Id<Dept>, bool, i64)> = Employee::query()
-        .group_by((Employee::dept_id, Employee::active))
+        .group((Employee::dept_id, Employee::active))
         .select((Employee::dept_id, Employee::active, count()))
         .all(db)
         .await
@@ -202,7 +202,7 @@ async fn q08(db: &Db) -> Value {
 /// Q09 pluck of several columns.
 async fn q09(db: &Db) -> Value {
     let rows: Vec<(String, i32)> = Employee::filter(Employee::active.eq(true))
-        .order_by(Employee::id)
+        .order(Employee::id)
         .select((Employee::name, Employee::salary))
         .limit(5)
         .all(db)
@@ -214,19 +214,19 @@ async fn q09(db: &Db) -> Value {
 /// Q10 pick and ids.
 async fn q10(db: &Db) -> Value {
     let pick = Employee::query()
-        .order_by(Employee::id)
+        .order(Employee::id)
         .select(Employee::name)
         .first(db)
         .await
         .unwrap();
     let pick2 = Employee::query()
-        .order_by(Employee::salary.desc())
+        .order(Employee::salary.desc())
         .select((Employee::name, Employee::salary))
         .first(db)
         .await
         .unwrap();
     let ids = Employee::filter(Employee::dept_id.eq(Id::from(1)))
-        .order_by(Employee::id)
+        .order(Employee::id)
         .ids(db)
         .await
         .unwrap();
@@ -243,7 +243,7 @@ async fn q11(db: &Db) -> Value {
     let roles: Vec<String> = Employee::query()
         .select(Employee::role)
         .distinct()
-        .order_by(Employee::role)
+        .order(Employee::role)
         .all(db)
         .await
         .unwrap();
@@ -359,11 +359,11 @@ async fn q17(db: &Db) -> Value {
 /// Q18 a grouped subquery with having in where.
 async fn q18(db: &Db) -> Value {
     let big = Employee::query()
-        .group_by(Employee::dept_id)
+        .group(Employee::dept_id)
         .having(count().gt(3))
         .select(Employee::dept_id);
     let names: Vec<String> = Dept::filter(Dept::id.in_query(big))
-        .order_by(Dept::id)
+        .order(Dept::id)
         .select(Dept::name)
         .all(db)
         .await

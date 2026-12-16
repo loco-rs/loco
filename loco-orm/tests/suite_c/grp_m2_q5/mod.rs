@@ -45,3 +45,4 @@ mod q4_features;
 mod q4_find_many;
 mod q5_features;
 mod q_features;
+mod rails_methods;

@@ -80,7 +80,7 @@ const POSTGRES_DDL: [&str; 10] = [
 async fn kinds(member: &Member, tx: &Transaction<'_>) -> Result<Vec<(i32, i64)>> {
     let rows = Membership::query()
         .filter(Membership::member_id.eq(*member.id.get()))
-        .order_by(Membership::id)
+        .order(Membership::id)
         .all(tx)
         .await?;
     Ok(rows.iter().map(|m| (m.kind, *m.club_id.get())).collect())

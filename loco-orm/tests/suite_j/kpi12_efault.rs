@@ -83,7 +83,7 @@ async fn rig(name: &str, options: impl FnOnce(ConnectOptions) -> ConnectOptions)
 /// The names stored, in id order.
 async fn names(db: &Db) -> Result<Vec<String>> {
     Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::name)
         .all(db)
         .await
@@ -112,7 +112,7 @@ async fn bulk(db: &Db, prefix: &str, n: usize) -> Result<()> {
     let rows: Vec<_> = (0..n)
         .map(|i| Item::new().name(format!("{prefix}-{i}")))
         .collect();
-    Item::insert_many(rows).run(db).await.map(|_| ())
+    Item::insert_all(rows).run(db).await.map(|_| ())
 }
 
 fn lost(err: &Error, phases: &[Phase]) -> bool {
@@ -429,7 +429,7 @@ async fn e_conn_drop_mid_tx() {
                 let rows: Vec<_> = (0..40)
                     .map(|i| Item::new().name(format!("midtx-bulk-{i}")))
                     .collect();
-                Item::insert_many(rows).run(tx).await?;
+                Item::insert_all(rows).run(tx).await?;
                 Ok(())
             })
             .await
@@ -492,7 +492,7 @@ async fn e_conn_drop_during_commit() {
                     let rows: Vec<_> = (0..30)
                         .map(|i| Item::new().name(format!("cb-{tag}-{i}")))
                         .collect();
-                    Item::insert_many(rows).run(tx).await?;
+                    Item::insert_all(rows).run(tx).await?;
                     r.proxy.mode(Mode::CutOn {
                         pattern: b"COMMIT",
                         forward,

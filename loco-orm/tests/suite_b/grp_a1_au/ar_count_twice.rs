@@ -79,7 +79,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Whole and filtered, one query: each answered by its own accessor.
     let seen = capture(db);
     let authors = Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .with_count(Author::books)
         .with_count_as::<Published, _, _>(Author::books.filter(Book::published.eq(true)))
         .all(db)
@@ -101,7 +101,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // Neither order of the two calls changes which accessor answers what.
     let swapped = Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .with_count_as::<Published, _, _>(Author::books.filter(Book::published.eq(true)))
         .with_count(Author::books)
         .all(db)
@@ -116,10 +116,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Under an include.
     let authors = Author::query()
-        .order_by(Author::id)
-        .with(
+        .order(Author::id)
+        .includes(
             Author::books
-                .order_by(Book::id)
+                .order(Book::id)
                 .with_count(Book::notes)
                 .with_count_as::<Pinned, _, _>(Book::notes.filter(Note::pinned.eq(true))),
         )

@@ -51,15 +51,15 @@ async fn relation__test_relation_merging_with_merged_joins_as_symbols() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = CdAuthor::find(Id::new(1), &tx).await.unwrap();
-    let special_comments_with_ratings = CdSpecialComment::query().join(CdSpecialComment::ratings);
+    let special_comments_with_ratings = CdSpecialComment::query().joins(CdSpecialComment::ratings);
     let posts_with_special_comments_with_ratings = CdPost::query()
-        .join(CdPost::special_comments)
+        .joins(CdPost::special_comments)
         .merge_joined(special_comments_with_ratings);
     // `.group("posts.id")` is applied to the merged relation (a `Grouped` is not merged).
     let counted = david
         .related(CdAuthor::posts)
         .merge(posts_with_special_comments_with_ratings)
-        .group_by(CdPost::id)
+        .group(CdPost::id)
         .select((CdPost::id, count()))
         .all(&tx)
         .await;
@@ -74,14 +74,14 @@ async fn relation__test_relation_merging_with_merged_joins_as_strings() {
     let tx = cx.tx().await;
     let david = CdAuthor::find(Id::new(1), &tx).await.unwrap();
     let special_comments_with_ratings = CdSpecialComment::query()
-        .join_sql(r#"LEFT OUTER JOIN "ratings" ON "comments"."id" = "ratings"."comment_id""#);
+        .joins_sql(r#"LEFT OUTER JOIN "ratings" ON "comments"."id" = "ratings"."comment_id""#);
     let posts_with_special_comments_with_ratings = CdPost::query()
-        .join(CdPost::special_comments)
+        .joins(CdPost::special_comments)
         .merge_joined(special_comments_with_ratings);
     let counted = david
         .related(CdAuthor::posts)
         .merge(posts_with_special_comments_with_ratings)
-        .group_by(CdPost::id)
+        .group(CdPost::id)
         .select((CdPost::id, count()))
         .all(&tx)
         .await;
@@ -94,8 +94,8 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_jo
     let tx = cx.tx().await;
     let (rows, sql) = capture(
         Author::query()
-            .join(Author::posts)
-            .merge_joined(Post::query().join(Post::comments))
+            .joins(Author::posts)
+            .merge_joined(Post::query().joins(Post::comments))
             .all(&tx),
     )
     .await;
@@ -115,12 +115,12 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_has_correct_si
     let tx = cx.tx().await;
     let merged = || {
         Author::query()
-            .join(Author::posts)
-            .merge_joined(Post::query().join(Post::comments))
+            .joins(Author::posts)
+            .merge_joined(Post::query().joins(Post::comments))
     };
     // `Comment.where(post_id: post_ids_with_author).pluck(:id)`: one entry per comment.
     let with_author = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .select(Post::id)
         .all(&tx)
         .await
@@ -143,9 +143,9 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_is_aliased() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(
         CdPost::query()
-            .join(CdPost::author)
-            .join(CdPost::categorizations)
-            .merge_joined(CdCategorization::query().join(CdCategorization::author))
+            .joins(CdPost::author)
+            .joins(CdPost::categorizations)
+            .merge_joined(CdCategorization::query().joins(CdCategorization::author))
             .all(&tx),
     )
     .await;
@@ -170,26 +170,26 @@ async fn relation__test_relation_with_merged_joins_aliased_works() {
     let tx = cx.tx().await;
     let merged = || {
         CdPost::query()
-            .join(CdPost::author)
-            .join(CdPost::categorizations)
-            .merge_joined(CdCategorization::query().join(CdCategorization::author))
+            .joins(CdPost::author)
+            .joins(CdPost::categorizations)
+            .merge_joined(CdCategorization::query().joins(CdCategorization::author))
     };
     // `Author.joins(:posts).pluck(:id)`, `Categorization.joins(:author).pluck(:id)` and the posts
     // that join a categorization among them.
     let author_with_posts = CdAuthor::query()
-        .join(CdAuthor::posts)
+        .joins(CdAuthor::posts)
         .select(CdAuthor::id)
         .all(&tx)
         .await
         .unwrap();
     let categorizations_with_author = CdCategorization::query()
-        .join(CdCategorization::author)
+        .joins(CdCategorization::author)
         .select(CdCategorization::id)
         .all(&tx)
         .await
         .unwrap();
     let posts_with_author_and_categorizations = CdPost::query()
-        .join(CdPost::categorizations)
+        .joins(CdPost::categorizations)
         .filter(CdPost::author_id.in_list(author_with_posts))
         .filter(CdCategorization::id.in_list(categorizations_with_author))
         .select(CdPost::id)
@@ -230,8 +230,8 @@ async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_prop
             .unwrap();
     }
     let relation = Post::query()
-        .join(Post::comments)
-        .merge_joined(Comment::query().join(Comment::ratings))
+        .joins(Post::comments)
+        .merge_joined(Comment::query().joins(Comment::ratings))
         .filter(Post::id.eq(post.id));
     check(
         "L293",
@@ -244,10 +244,10 @@ async fn relation__test_relation_merging_keeps_joining_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = || Author::filter(Author::id.eq(Id::new(1)));
-    let posts = || Post::query().join(Post::author).merge_joined(authors());
-    let comments = || Comment::query().join(Comment::post).merge_joined(posts());
+    let posts = || Post::query().joins(Post::author).merge_joined(authors());
+    let comments = || Comment::query().joins(Comment::post).merge_joined(posts());
     let ratings = Rating::query()
-        .join(Rating::comment)
+        .joins(Rating::comment)
         .merge_joined(comments());
     check("L342", &ratings.count(&tx).await.unwrap());
 }
@@ -340,12 +340,12 @@ async fn relation__test_no_queries_on_empty_condition_exists() {
 }
 
 /// `Post.select(:join).from(Post.select("id as join"))`: the derived table has a column
-/// (`join`) the model has not; `from_query` keeps the model's columns (`from-derived-columns`).
+/// (`joins`) the model has not; `from_query` keeps the model's columns (`from-derived-columns`).
 #[tokio::test]
 async fn relation__test_select_quotes_when_using_from_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The derived table `subquery` carries `join`, a column the posts do not have.
+    // The derived table `subquery` carries `joins`, a column the posts do not have.
     let mut selected: Vec<i64> =
         Query::<MsJoined>::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
             .select(MsJoined::join_id)

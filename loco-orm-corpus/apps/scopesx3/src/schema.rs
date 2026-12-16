@@ -55,7 +55,7 @@ fn not_archived(q: Query<Post>) -> Query<Post> {
 }
 
 fn by_id(q: Query<Post>) -> Query<Post> {
-    q.order_by(Post::id)
+    q.order(Post::id)
 }
 
 #[model(default_scope = not_archived, default_scope = by_id)]

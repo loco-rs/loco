@@ -90,7 +90,7 @@ async fn network_columns_and_round_trip() {
         .create(&db)
         .await
         .unwrap();
-    let row = Net::query().one(&db).await.unwrap();
+    let row = Net::query().sole(&db).await.unwrap();
     assert_eq!(row.cidr_address, Some(cidr("192.168.0.0/24")));
     assert_eq!(row.inet_address, Some(inet("172.16.1.254")));
     assert_eq!(row.mac_address.unwrap().to_string(), "01:23:45:67:89:0a");

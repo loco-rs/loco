@@ -96,7 +96,7 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
         );
 
         // One handle read twice is one statement.
-        let mut h = Item::query().order_by(Item::id).load_async(&db);
+        let mut h = Item::query().order(Item::id).load_async(&db);
         let a = h.get().await.unwrap().len();
         let b = h.get().await.unwrap().len();
         assert_eq!((a, b), (3, 3));
@@ -217,7 +217,7 @@ async fn reverse_order_with_nothing_to_reverse_is_irreversible() {
         .starts_with("Relation has no order values, and Loose has no order columns"));
     // With an order it reverses, key or not.
     assert!(Loose::query()
-        .order_by(Loose::name)
+        .order(Loose::name)
         .reverse_order()
         .all(&db)
         .await

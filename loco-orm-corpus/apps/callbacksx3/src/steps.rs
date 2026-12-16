@@ -46,7 +46,7 @@ fn outcome<T>(r: &Result<T>) -> Value {
 
 async fn task_titles(db: &Db) -> Vec<String> {
     Task::query()
-        .order_by(Task::id)
+        .order(Task::id)
         .all(db)
         .await
         .unwrap()
@@ -99,8 +99,8 @@ async fn x05(db: &Db) -> Value {
 
 async fn stamps(db: &Db) -> Value {
     let publisher = Publisher::find(1, db).await.unwrap();
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
-    let books = Book::query().order_by(Book::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
+    let books = Book::query().order(Book::id).all(db).await.unwrap();
     json!({
         "publisher": publisher.updated_at.to_string(),
         "authors": authors.iter().map(|a| a.updated_at.to_string()).collect::<Vec<_>>(),

@@ -20,7 +20,11 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|f| {
                 let ty = &f.ty;
-                let null = if f.nullable { quote!(#p::Nullable) } else { quote!(#p::NotNull) };
+                let null = if f.nullable {
+                    quote!(#p::Nullable)
+                } else {
+                    quote!(#p::NotNull)
+                };
                 if self.writable && !f.key && !f.lock_version && !f.readonly {
                     quote!(#p::Rw<#ty, #null>)
                 } else {

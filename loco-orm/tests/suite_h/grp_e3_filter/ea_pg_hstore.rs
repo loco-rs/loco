@@ -192,7 +192,7 @@ async fn defaults_and_migrations() {
     .unwrap();
     assert_eq!((users.as_str(), articles.as_str()), ("read", "write"));
     // The store column's default is the empty store (`tags`, `default: ""`).
-    let tags = Row::query().one(&db).await.unwrap().tags;
+    let tags = Row::query().sole(&db).await.unwrap().tags;
     assert_eq!(tags, Some(Hstore::new()));
     // test_change_table_supports_hstore: a column added through change_table.
     run(&db, 20_241_000_000_011, |s| {
@@ -320,7 +320,7 @@ async fn arrays_and_selects() {
         .run(&db)
         .await
         .unwrap();
-    let x = Row::query().one(&db).await.unwrap();
+    let x = Row::query().sole(&db).await.unwrap();
     // test_select
     assert_eq!(x.tags, Some(h(&[("1", "2")])));
     let saved = x.change().tags(h(&[("\"a'", "b")])).update(&db).await;
@@ -334,7 +334,7 @@ async fn arrays_and_selects() {
         .run(&db)
         .await
         .unwrap();
-    let x = Row::query().one(&db).await.unwrap();
+    let x = Row::query().sole(&db).await.unwrap();
     assert_eq!(x.tags, Some(h(&[("1", "2"), ("2", "3")])));
     teardown(&db).await;
 }
@@ -351,7 +351,7 @@ async fn store_accessors_and_dirty() {
         .create(&db)
         .await
         .unwrap();
-    let x = Row::query().one(&db).await.unwrap();
+    let x = Row::query().sole(&db).await.unwrap();
     let doc = x.settings.clone().unwrap();
     assert_eq!(
         (doc.get("language"), doc.get("timezone")),
@@ -572,7 +572,7 @@ async fn hstore_with_serialized_attributes() {
         .create(&db)
         .await
         .unwrap();
-    let x = HstoreWithSerialize::query().one(&db).await.unwrap();
+    let x = HstoreWithSerialize::query().sole(&db).await.unwrap();
     assert_eq!(
         x.tags.as_ref().unwrap().0.to_hash(),
         coded(&[("one", "two")]).0.to_hash()

@@ -32,12 +32,24 @@ impl<'a> Generator<'a> {
             let before: Vec<Tokens> = slots
                 .iter()
                 .enumerate()
-                .map(|(i, slot)| if i == position { quote!(#p::Unset) } else { quote!(#slot) })
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Unset)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
                 .collect();
             let after: Vec<Tokens> = slots
                 .iter()
                 .enumerate()
-                .map(|(i, slot)| if i == position { quote!(#p::Set) } else { quote!(#slot) })
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Set)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
                 .collect();
             let (out, bound) = if wide {
                 (quote!(#new_shape<(#(#after,)*)>), quote!())
@@ -73,11 +85,10 @@ impl<'a> Generator<'a> {
                             ) -> #out
                             #bound
                             {
-                                self.values.push((
+                                self.__set(
                                     #column,
                                     #p::Value::<#module::__col::#ident, #ty>::into_bind(value),
-                                ));
-                                #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                                )
                             }
                         }
                     };
@@ -429,6 +440,12 @@ impl<'a> Generator<'a> {
             #(#wide_impls)*
 
             impl<__State> #new_shape<__State> {
+                #[inline]
+                fn __set<__Out>(mut self, column: &'static str, bind: #p::Bind) -> #new_shape<__Out> {
+                    self.values.push((column, bind));
+                    #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                }
+
                 #(#impls)*
 
                 #(#optional)*

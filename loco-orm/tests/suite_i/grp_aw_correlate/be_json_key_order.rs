@@ -16,7 +16,7 @@ pub struct Payload {
 
 async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
     raw::execute(ddl).run(db).await?;
-    Payload::insert_many([
+    Payload::insert_all([
         Payload::new().doc(Json(
             json!({"zeta": 1, "alpha": {"y": 2, "x": 3}, "mid": [1, 2]}),
         )),
@@ -24,7 +24,7 @@ async fn checks(db: &Db, ddl: &str, ordered: bool) -> Result<()> {
     ])
     .run(db)
     .await?;
-    let rows: Vec<Payload> = Payload::query().order_by(Payload::id).all(db).await?;
+    let rows: Vec<Payload> = Payload::query().order(Payload::id).all(db).await?;
     let text: Vec<String> = rows
         .iter()
         .map(|p| serde_json::to_string(&p.doc.0).unwrap())

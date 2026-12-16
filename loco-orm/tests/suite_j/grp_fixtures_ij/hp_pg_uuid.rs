@@ -270,7 +270,7 @@ async fn adapters__postgresql__uuid__test_uuid_formats() {
     ] {
         UuidType::new().guid(guid(valid)).create(&db).await.unwrap();
         let last = UuidType::query()
-            .order_by(UuidType::id.desc())
+            .order(UuidType::id.desc())
             .first(&db)
             .await
             .unwrap()
@@ -384,7 +384,7 @@ async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
     assert_eq!(
         comment
             .related(UuidComment::post)
-            .one(&db)
+            .sole(&db)
             .await
             .unwrap()
             .id,
@@ -445,7 +445,7 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     want.sort();
     let mut got = forum
         .related(UuidForum::comments)
-        .order_by(UuidComment::id)
+        .order(UuidComment::id)
         .select(UuidComment::id)
         .all(&db)
         .await

@@ -1,5 +1,5 @@
 //! Unit SR (D396): the models of the `serializable_hash` ports (`json_serialization_test.rb`,
-//! `serialization_test.rb`). Each derives `serde::Serialize`; a model loaded with `.with(..)`
+//! `serialization_test.rb`). Each derives `serde::Serialize`; a model loaded with `.includes(..)`
 //! serializes as its columns plus one key per loaded relation, and `loco_orm::Serializable`
 //! prunes that output the way Rails' `only:` / `except:` / `include:` do.
 //!

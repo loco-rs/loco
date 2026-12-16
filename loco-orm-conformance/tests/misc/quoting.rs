@@ -472,7 +472,7 @@ async fn reserved_word__test_activerecord_model() {
     let x = x.change().order_("y").update(db).await.unwrap();
     let by_order = RwGroup::query()
         .filter(RwGroup::order_.eq("y"))
-        .order_by(RwGroup::id)
+        .order(RwGroup::id)
         .first(db)
         .await
         .unwrap();
@@ -487,7 +487,7 @@ async fn reserved_word__test_delete_all_with_subselect() {
     reserved_fixtures(&m, &["values"]).await;
     let db = m.db();
     let deleted = RwValues::query()
-        .order_by(RwValues::as_)
+        .order(RwValues::as_)
         .limit(1)
         .offset(1)
         .delete_all(db)
@@ -515,7 +515,7 @@ async fn reserved_word__test_belongs_to_associations() {
     let select = RwSelect::find(Id::new(2), db).await.unwrap();
     let gs = select
         .related(RwSelect::groups)
-        .order_by(RwGroup::id)
+        .order(RwGroup::id)
         .all(db)
         .await
         .unwrap();
@@ -532,7 +532,7 @@ async fn reserved_word__test_has_and_belongs_to_many() {
     let distinct = RwDistinct::find(Id::new(1), db).await.unwrap();
     let s = distinct
         .related(RwDistinct::selects)
-        .order_by(RwSelect::id)
+        .order(RwSelect::id)
         .all(db)
         .await
         .unwrap();
@@ -555,8 +555,8 @@ async fn reserved_word__test_associations_work_with_reserved_words() {
     reserved_fixtures(&m, &["select", "group"]).await;
     let db = m.db();
     let selects = RwSelect::query()
-        .with(RwSelect::groups)
-        .order_by(RwSelect::id)
+        .includes(RwSelect::groups)
+        .order(RwSelect::id)
         .all(db)
         .await
         .unwrap();
@@ -651,7 +651,7 @@ async fn modules__test_module_spanning_associations() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     let firm = ModFirm::query()
-        .order_by(ModFirm::id)
+        .order(ModFirm::id)
         .first(&tx)
         .await
         .unwrap()
@@ -666,7 +666,7 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     let project = ModProject::query()
-        .order_by(ModProject::id)
+        .order(ModProject::id)
         .first(&tx)
         .await
         .unwrap()
@@ -679,7 +679,7 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
         .unwrap();
     let last = project
         .related(ModProject::developers)
-        .order_by(ModDeveloper::id.desc())
+        .order(ModDeveloper::id.desc())
         .first(&tx)
         .await
         .unwrap();
@@ -691,7 +691,7 @@ async fn modules__test_find_account_and_include_company() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     let account = ModAccount::query()
-        .with(ModAccount::firm)
+        .includes(ModAccount::firm)
         .filter(ModAccount::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -721,13 +721,13 @@ async fn modules__test_assign_ids() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     let firm = ModFirm::query()
-        .order_by(ModFirm::id)
+        .order(ModFirm::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let first_client = ModClient::query()
-        .order_by(ModClient::id)
+        .order(ModClient::id)
         .first(&tx)
         .await
         .unwrap()
@@ -748,13 +748,13 @@ async fn modules__test_eager_loading_in_modules() {
     // where: "accounts.id IS NOT NULL")`, a join forced by a raw condition on the nested table;
     // loco-orm has no nested `eager_load` and no raw condition, so both reads are preloads.
     let joined = ModClient::query()
-        .with(ModClient::firm.with(ModFirm::account))
+        .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))
         .first(&tx)
         .await
         .unwrap();
     let preloaded = ModClient::query()
-        .with(ModClient::firm.with(ModFirm::account))
+        .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))
         .first(&tx)
         .await
@@ -851,7 +851,7 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_delet
     let tx = cx.tx().await;
     // `Shop::Collection.first` and its `has_many :products, dependent: :nullify`.
     let collection = ShopCollection::query()
-        .order_by(ShopCollection::id)
+        .order(ShopCollection::id)
         .first(&tx)
         .await
         .unwrap()
@@ -873,7 +873,7 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_nulli
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     let product = ShopProduct::query()
-        .order_by(ShopProduct::id)
+        .order(ShopProduct::id)
         .first(&tx)
         .await
         .unwrap()

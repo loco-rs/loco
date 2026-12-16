@@ -1,4 +1,5 @@
-//! P1 spike (own-connection variant): a read-only `sqlite3*` the caller steps on its own thread.
+//! Own-connection access: a `sqlite3*` the caller steps on its own thread, read-only
+//! ([`ReadConn::open`]) or for single autocommit INSERT/UPDATE/DELETE ([`ReadConn::open_rw`]).
 //!
 //! sqlx runs `sqlite3_step` on a worker thread and sends every row back over a channel, then
 //! `sqlite3_value_dup`s each column. A [`ReadConn`] is opened beside the sqlx pool, read-only,
@@ -12,12 +13,12 @@ use std::ffi::{c_char, c_int, c_void};
 use std::sync::Arc;
 
 /// One bound parameter.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum Param<'a> {
     Null,
     Int(i64),
     Real(f64),
-    Text(&'a str),
+    Text(std::borrow::Cow<'a, str>),
     Blob(&'a [u8]),
 }
 
@@ -38,6 +39,8 @@ pub struct Rows {
     /// `decltype` of each column, lower-cased, or empty.
     pub decl: Arc<[Box<str>]>,
     pub cells: Vec<Cell>,
+    /// Rows a write changed (`sqlite3_changes`); meaningless for a read.
+    pub changed: u64,
 }
 
 impl Rows {
@@ -54,7 +57,60 @@ pub struct Fallback;
 /// A read-only connection to a database file, with a prepared-statement cache.
 pub struct ReadConn {
     db: *mut ffi::sqlite3,
-    cache: std::collections::HashMap<Box<str>, Prepared>,
+    writable: bool,
+    cache: std::collections::HashMap<Box<str>, Prepared, std::hash::BuildHasherDefault<Fx>>,
+    /// [`SEEN_CONNECTION`] / [`SEEN_SESSION`] bits of statements refused for naming connection state.
+    seen: u8,
+}
+
+/// A read that asks for state of the connection that wrote (`last_insert_rowid()` and friends).
+pub const SEEN_CONNECTION: u8 = 1;
+/// A write that touches connection-local objects (TEMP, ATTACH, DETACH).
+pub const SEEN_SESSION: u8 = 2;
+
+/// Which of the two kinds of connection state `sql` names. One pass: only a position starting
+/// with one of these letters can begin a needle. Reads are checked for the first kind, writes
+/// for the second.
+fn state_named(sql: &str, write: bool) -> u8 {
+    let (needles, bit): (&[&[u8]], u8) = if write {
+        (&[b"temp", b"attach", b"detach"], SEEN_SESSION)
+    } else {
+        (
+            &[b"last_insert_rowid", b"changes(", b"total_changes"],
+            SEEN_CONNECTION,
+        )
+    };
+    let b = sql.as_bytes();
+    let hit = (0..b.len()).any(|i| {
+        needles.iter().any(|n| {
+            b[i].eq_ignore_ascii_case(&n[0])
+                && b.get(i..i + n.len())
+                    .is_some_and(|w| w.eq_ignore_ascii_case(n))
+        })
+    });
+    if hit {
+        bit
+    } else {
+        0
+    }
+}
+
+/// FxHash: the statement cache is keyed by SQL text the caller controls, so a fast hash will do.
+#[derive(Default)]
+pub struct Fx(u64);
+
+impl std::hash::Hasher for Fx {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut w = [0u8; 8];
+            w[..chunk.len()].copy_from_slice(chunk);
+            self.0 =
+                (self.0.rotate_left(5) ^ u64::from_le_bytes(w)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
 }
 
 struct Prepared {
@@ -81,6 +137,27 @@ impl ReadConn {
         busy_ms: u32,
         pragmas: &[(&str, &str)],
     ) -> Result<Self, Fallback> {
+        Self::open_with(path, busy_ms, pragmas, false)
+    }
+
+    /// Open `path` read-write (never creating it) for [`ReadConn::execute`].
+    ///
+    /// # Errors
+    /// [`Fallback`] when the file cannot be opened read-write.
+    pub fn open_rw(
+        path: &std::path::Path,
+        busy_ms: u32,
+        pragmas: &[(&str, &str)],
+    ) -> Result<Self, Fallback> {
+        Self::open_with(path, busy_ms, pragmas, true)
+    }
+
+    fn open_with(
+        path: &std::path::Path,
+        busy_ms: u32,
+        pragmas: &[(&str, &str)],
+        writable: bool,
+    ) -> Result<Self, Fallback> {
         let c_path =
             std::ffi::CString::new(path.to_str().ok_or(Fallback)?).map_err(|_| Fallback)?;
         let mut db: *mut ffi::sqlite3 = std::ptr::null_mut();
@@ -89,7 +166,11 @@ impl ReadConn {
             ffi::sqlite3_open_v2(
                 c_path.as_ptr(),
                 &mut db,
-                ffi::SQLITE_OPEN_READONLY | ffi::SQLITE_OPEN_NOMUTEX,
+                if writable {
+                    ffi::SQLITE_OPEN_READWRITE
+                } else {
+                    ffi::SQLITE_OPEN_READONLY
+                } | ffi::SQLITE_OPEN_NOMUTEX,
                 std::ptr::null(),
             )
         };
@@ -102,7 +183,9 @@ impl ReadConn {
         }
         let mut conn = Self {
             db,
-            cache: std::collections::HashMap::new(),
+            writable,
+            cache: std::collections::HashMap::default(),
+            seen: 0,
         };
         // SAFETY: `db` is the open handle just made.
         unsafe { ffi::sqlite3_busy_timeout(db, c_int::try_from(busy_ms).unwrap_or(c_int::MAX)) };
@@ -155,10 +238,21 @@ impl ReadConn {
             if self.cache.len() >= CACHE_CAP {
                 self.clear_cache();
             }
+            // Judged once, when the statement is first seen: a cached statement costs nothing.
+            let seen = state_named(sql, self.writable);
+            if seen != 0 {
+                self.seen |= seen;
+                return Err(Fallback);
+            }
             let p = self.prepare(sql)?;
             self.cache.insert(sql.into(), p);
         }
         self.cache.get(sql).ok_or(Fallback)
+    }
+
+    /// The state bits of statements this connection refused since the last call.
+    pub fn take_seen(&mut self) -> u8 {
+        std::mem::take(&mut self.seen)
     }
 
     fn clear_cache(&mut self) {
@@ -199,18 +293,16 @@ impl ReadConn {
             unsafe { ffi::sqlite3_finalize(g.stmt) };
             Fallback
         };
-        // Only one statement per call, and only a read.
+        // Only one statement per call: a read, or on a writable connection a write.
         let consumed = (tail as usize).wrapping_sub(sql.as_ptr() as usize);
         if consumed < sql.len() && !sql[consumed..].trim().is_empty() {
             return Err(fail(guard));
         }
-        // SAFETY: `raw` is live.
-        if unsafe { ffi::sqlite3_stmt_readonly(raw) } == 0 {
-            return Err(fail(guard));
-        }
+        // SAFETY: `raw` is live. Transaction control reports read-only, so a write is never one.
+        let read_only = unsafe { ffi::sqlite3_stmt_readonly(raw) } != 0;
         // SAFETY: `raw` is live.
         let ncols = usize::try_from(unsafe { ffi::sqlite3_column_count(raw) }).unwrap_or(0);
-        if ncols == 0 {
+        if self.writable == read_only || (read_only && ncols == 0) {
             return Err(fail(guard));
         }
         let mut names = Vec::with_capacity(ncols);
@@ -236,22 +328,30 @@ impl ReadConn {
         })
     }
 
-    /// Run a read statement.
+    /// Run a read statement (or, on a writable connection, one INSERT/UPDATE/DELETE, with
+    /// RETURNING rows if it has them).
     ///
     /// # Errors
-    /// [`Fallback`] on any SQLite error, a non-UTF-8 text value, a statement that is not a single
-    /// read, or a parameter-count mismatch.
+    /// [`Fallback`] on any SQLite error (a busy database included: the statement then changed
+    /// nothing), a non-UTF-8 text value, a statement of the wrong kind for this connection, or a
+    /// parameter-count mismatch.
     pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
         let p = self.prepared(sql)?;
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
         let out = run(stmt, params, &names);
         // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
-        unsafe {
+        let changed = unsafe {
             ffi::sqlite3_reset(stmt);
             ffi::sqlite3_clear_bindings(stmt);
-        }
+            ffi::sqlite3_changes(self.db)
+        };
         match out {
-            Ok(cells) => Ok(Rows { names, decl, cells }),
+            Ok(cells) => Ok(Rows {
+                names,
+                decl,
+                cells,
+                changed: u64::try_from(changed).unwrap_or(0),
+            }),
             Err(e) => {
                 // A statement that failed is not kept.
                 if let Some(p) = self.cache.remove(sql) {
@@ -288,10 +388,10 @@ fn run(
         // SAFETY: `stmt` is live; `idx` is within the parameter count checked above; text and
         // blob are bound SQLITE_TRANSIENT so sqlite copies them before the call returns.
         let rc = unsafe {
-            match *p {
+            match p {
                 Param::Null => ffi::sqlite3_bind_null(stmt, idx),
-                Param::Int(v) => ffi::sqlite3_bind_int64(stmt, idx, v),
-                Param::Real(v) => ffi::sqlite3_bind_double(stmt, idx, v),
+                Param::Int(v) => ffi::sqlite3_bind_int64(stmt, idx, *v),
+                Param::Real(v) => ffi::sqlite3_bind_double(stmt, idx, *v),
                 Param::Text(s) => ffi::sqlite3_bind_text64(
                     stmt,
                     idx,

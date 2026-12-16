@@ -1,11 +1,11 @@
 //! Unit K1: association scopes (D121). The Rails models whose associations carry a scope
 //! lambda (`has_many :hello_posts, -> { where(body: "hello") }, class_name: "Post"`), as
 //! structs over the fixture tables. Rulings:
-//! - A scope lambda is `scope = |q| ..` (`filter`, `order_by`, `distinct`, and for a read of one
-//!   owner `limit`, `offset`, `join`, `left_join`); one that takes the owner is
+//! - A scope lambda is `scope = |q| ..` (`filter`, `order`, `distinct`, and for a read of one
+//!   owner `limit`, `offset`, `joins`, `left_joins`); one that takes the owner is
 //!   `scope_with = |q, owner| ..`. Both are typed: a column is a constant, never a string.
-//! - `includes` / `preload` in a lambda is not declared: loading is explicit (`with`).
-//! - Rails' `where("comments.id" => nil).includes(:comments)` is `left_join` + `is_null` in the
+//! - `includes` / `preload` in a lambda is not declared: loading is explicit (`includes`).
+//! - Rails' `where("comments.id" => nil).includes(:comments)` is `left_joins` + `is_null` in the
 //!   scope, since that is what makes `includes` read the table.
 #![allow(missing_docs)]
 
@@ -19,15 +19,15 @@ use loco_orm::prelude::*;
 #[has_many(hello_post_comments: Comment, through = hello_posts, source = comments)]
 #[has_many(hello_posts_with_hash_conditions: Post, foreign_key = author_id, scope = |q| q.filter(Post::body.eq("hello")))]
 #[has_many(hello_post_comments_with_hash_conditions: Comment, through = hello_posts_with_hash_conditions, source = comments)]
-#[has_many(posts_sorted_by_id: Post, foreign_key = author_id, scope = |q| q.order_by(Post::id))]
-#[has_many(comments_desc: Comment, through = posts_sorted_by_id, source = comments, scope = |q| q.order_by(Comment::id.desc()))]
-#[has_many(special_comments_desc: SpecialComment, through = posts_sorted_by_id, source = special_comments, scope = |q| q.order_by(SpecialComment::id.desc()))]
+#[has_many(posts_sorted_by_id: Post, foreign_key = author_id, scope = |q| q.order(Post::id))]
+#[has_many(comments_desc: Comment, through = posts_sorted_by_id, source = comments, scope = |q| q.order(Comment::id.desc()))]
+#[has_many(special_comments_desc: SpecialComment, through = posts_sorted_by_id, source = special_comments, scope = |q| q.order(SpecialComment::id.desc()))]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(funky_comments: Comment, through = posts, source = comments)]
 #[has_many(comments_with_order_and_conditions: Comment, through = posts, source = comments,
-    scope = |q| q.order_by(Comment::body).filter(Comment::body.like("Thank%")))]
+    scope = |q| q.order(Comment::body).filter(Comment::body.like("Thank%")))]
 #[has_many(posts_with_no_comments: Post, foreign_key = author_id,
-    scope = |q| q.left_join(Post::comments).filter(Comment::id.is_null()))]
+    scope = |q| q.left_joins(Post::comments).filter(Comment::id.is_null()))]
 #[has_many(thinking_posts: Post, foreign_key = author_id, dependent = delete_all,
     scope = |q| q.filter(Post::title.eq("So I was thinking")))]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
@@ -35,7 +35,7 @@ use loco_orm::prelude::*;
     scope = |q| q.filter(Category::name.eq("General")))]
 #[has_many(unique_categorized_posts: Post, through = categorizations, source = post, scope = |q| q.distinct())]
 #[has_many(general_categorizations: Categorization, foreign_key = author_id,
-    scope = |q| q.join(Categorization::category).filter(Category::name.eq("General")))]
+    scope = |q| q.joins(Categorization::category).filter(Category::name.eq("General")))]
 #[has_many(general_posts: Post, through = general_categorizations, source = post)]
 #[has_many(posts_with_signature: Post, foreign_key = author_id,
     scope_with = |q, author| q.filter(Post::title.like(format!("%by {}%", author.name.to_lowercase()))))]
@@ -152,7 +152,7 @@ crate::ser_model!(SpecialComment);
 #[has_and_belongs_to_many(
     posts_with_authors_sorted_by_author_id: Post,
     join_table = "categories_posts",
-    scope = |q| q.left_join(Post::author).order_by(Author::id)
+    scope = |q| q.left_joins(Post::author).order(Author::id)
 )]
 pub struct Category {
     pub id: Id<Category>,
@@ -184,11 +184,11 @@ crate::ser_model!(Categorization);
 /// `-> { includes(:comments).order("comments.id") }`, through the same readers.
 #[model(table = "people")]
 #[has_many(readers: Reader, foreign_key = person_id)]
-#[has_many(posts_desc: Post, through = readers, source = post, scope = |q| q.order_by(Post::id.desc()))]
+#[has_many(posts_desc: Post, through = readers, source = post, scope = |q| q.order(Post::id.desc()))]
 #[has_many(posts_with_no_comments: Post, through = readers, source = post,
-    scope = |q| q.left_join(Post::comments).filter(Comment::id.is_null()))]
+    scope = |q| q.left_joins(Post::comments).filter(Comment::id.is_null()))]
 #[has_many(posts_with_comments_sorted_by_comment_id: Post, through = readers, source = post,
-    scope = |q| q.left_join(Post::comments).order_by(Comment::id))]
+    scope = |q| q.left_joins(Post::comments).order(Comment::id))]
 pub struct Person {
     pub id: Id<Person>,
     pub first_name: String,
@@ -234,7 +234,7 @@ crate::ser_model!(Reader);
 /// `Owner` (`owner.rb`): `has_many :pets, -> { order "pets.name desc" }`, `has_many :toys,
 /// through: :pets`.
 #[model(table = "owners")]
-#[has_many(pets: Pet, foreign_key = owner_id, scope = |q| q.order_by(Pet::name.desc()))]
+#[has_many(pets: Pet, foreign_key = owner_id, scope = |q| q.order(Pet::name.desc()))]
 #[has_many(toys: Toy, through = pets, source = toys)]
 pub struct Owner {
     #[key]
@@ -276,7 +276,7 @@ crate::ser_model!(Toy);
 /// `OrderedTag` (`tag.rb`): `has_many :ordered_taggings, -> { order("taggings.id DESC") }`,
 /// `has_many :tagged_posts, through: :ordered_taggings, source: :taggable, source_type: "Post"`.
 #[model(table = "tags")]
-#[has_many(ordered_taggings: PostTagging, foreign_key = tag_id, scope = |q| q.order_by(PostTagging::id.desc()))]
+#[has_many(ordered_taggings: PostTagging, foreign_key = tag_id, scope = |q| q.order(PostTagging::id.desc()))]
 #[has_many(tagged_posts: Post, through = ordered_taggings, source = taggable, source_type = Post)]
 pub struct OrderedTag {
     pub id: Id<OrderedTag>,
@@ -306,13 +306,13 @@ crate::ser_model!(PostTagging);
 /// with `dependent: :delete_all` (a string, a sanitized and a hash condition are one typed filter).
 #[model(table = "companies")]
 #[has_one(account: WAccount, foreign_key = firm_id, dependent = delete)]
-#[has_many(limited_clients: Client, foreign_key = client_of, scope = |q| q.order_by(Client::id).limit(1))]
+#[has_many(limited_clients: Client, foreign_key = client_of, scope = |q| q.order(Client::id).limit(1))]
 #[has_many(dependent_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
-    scope = |q| q.order_by(Client::id).filter(Client::name.eq("BigShot Inc.")))]
+    scope = |q| q.order(Client::id).filter(Client::name.eq("BigShot Inc.")))]
 #[has_many(dependent_sanitized_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
-    scope = |q| q.order_by(Client::id).filter(Client::name.eq("BigShot Inc.")))]
+    scope = |q| q.order(Client::id).filter(Client::name.eq("BigShot Inc.")))]
 #[has_many(dependent_hash_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
-    scope = |q| q.order_by(Client::id).filter(Client::name.eq("BigShot Inc.")))]
+    scope = |q| q.order(Client::id).filter(Client::name.eq("BigShot Inc.")))]
 pub struct Firm {
     pub id: Id<Firm>,
     #[column(name = "type")]

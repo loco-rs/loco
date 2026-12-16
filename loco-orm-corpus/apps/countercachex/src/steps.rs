@@ -20,13 +20,13 @@ pub const ALL: &[(&str, Step)] = &[
 
 async fn counters(db: &Db) -> (Value, Value) {
     let posts: Vec<(Id<Post>, i32, i32)> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select((Post::id, Post::taggings_count, Post::tags_total))
         .all(db)
         .await
         .unwrap();
     let tags: Vec<(Id<Tag>, i32)> = Tag::query()
-        .order_by(Tag::id)
+        .order(Tag::id)
         .select((Tag::id, Tag::uses))
         .all(db)
         .await

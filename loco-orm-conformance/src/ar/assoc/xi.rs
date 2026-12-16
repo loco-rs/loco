@@ -858,7 +858,7 @@ crate::ser_model!(TightDescendant);
 
 /// `Firm`: `has_many :clients, -> { order "id" }`, `has_many :association_with_references, -> { references(:foo) }`.
 #[model(table = "companies")]
-#[has_many(clients: XiFirmClient, foreign_key = firm_id, scope = |q| q.filter(XiFirmClient::type_.eq("Client")).order_by(XiFirmClient::id.asc()))]
+#[has_many(clients: XiFirmClient, foreign_key = firm_id, scope = |q| q.filter(XiFirmClient::type_.eq("Client")).order(XiFirmClient::id.asc()))]
 #[has_many(rel_foo: XiFoo, foreign_key = firm_id)]
 #[has_many(association_with_references: XiFirmClient, foreign_key = firm_id, scope = |q| q.references(XiClientsFirm::rel_foo))]
 pub struct XiClientsFirm {

@@ -199,7 +199,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
     let customers = || {
         Customer::query()
             .filter(address.matches())
-            .order_by(Customer::id)
+            .order(Customer::id)
     };
     check(
         "L1563",
@@ -208,7 +208,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
     // `unscope(where: [:address_city, :address_country])` keeps the street condition.
     let street = Customer::query()
         .filter(Customer::address_street.eq(address.street.clone()))
-        .order_by(Customer::id);
+        .order(Customer::id);
     check(
         "L1564",
         &street.all(&tx).await.map(|r| Relation("Customer", r)),

@@ -111,32 +111,32 @@ async fn ag04(db: &Db) -> Value {
 /// AG05: groups with `having`, and a group by two columns.
 async fn ag05(db: &Db) -> Value {
     let by_grp: Vec<(String, i64, i64)> = Entry::query()
-        .group_by(Entry::grp)
+        .group(Entry::grp)
         .select((Entry::grp, count(), count_of(Entry::qty)))
-        .order_by(Entry::grp)
+        .order(Entry::grp)
         .all(db)
         .await
         .unwrap();
     let busy: Vec<(String, i64)> = Entry::query()
-        .group_by(Entry::grp)
+        .group(Entry::grp)
         .having(count().gt(2))
         .select((Entry::grp, count()))
-        .order_by(Entry::grp)
+        .order(Entry::grp)
         .all(db)
         .await
         .unwrap();
     let by_qty: Vec<(String, i64)> = Entry::query()
-        .group_by(Entry::grp)
+        .group(Entry::grp)
         .having(count_of(Entry::qty).ge(2))
         .select((Entry::grp, count_of(Entry::qty)))
-        .order_by(Entry::grp)
+        .order(Entry::grp)
         .all(db)
         .await
         .unwrap();
     let pairs: Vec<(String, String, i64)> = Entry::query()
-        .group_by((Entry::grp, Entry::sub))
+        .group((Entry::grp, Entry::sub))
         .select((Entry::grp, Entry::sub, count()))
-        .order_by((Entry::grp, Entry::sub))
+        .order((Entry::grp, Entry::sub))
         .all(db)
         .await
         .unwrap();
@@ -168,7 +168,7 @@ async fn ag07(db: &Db) -> Value {
         Option<Date>,
         Option<i64>,
     )> = Entry::query()
-        .group_by(Entry::grp)
+        .group(Entry::grp)
         .select((
             Entry::grp,
             avg(Entry::qty),
@@ -176,7 +176,7 @@ async fn ag07(db: &Db) -> Value {
             max(Entry::born),
             sum(Entry::qty),
         ))
-        .order_by(Entry::grp)
+        .order(Entry::grp)
         .all(db)
         .await
         .unwrap();

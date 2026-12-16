@@ -73,7 +73,7 @@ async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol() {
 async fn arel__nodes__ascending__test_reverse() {
     let _cx = Cx::arel().await;
     let q = User::query()
-        .order_by(raw_expr::<i64>("zomg").asc())
+        .order(raw_expr::<i64>("zomg").asc())
         .select(User::id)
         .reverse_order();
     let sql = Sql::of(&q, pg());
@@ -86,7 +86,7 @@ async fn arel__nodes__ascending__test_reverse() {
 async fn arel__nodes__descending__test_reverse() {
     let _cx = Cx::arel().await;
     let q = User::query()
-        .order_by(raw_expr::<i64>("zomg").desc())
+        .order(raw_expr::<i64>("zomg").desc())
         .select(User::id)
         .reverse_order();
     let sql = Sql::of(&q, pg());

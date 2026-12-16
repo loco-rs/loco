@@ -366,7 +366,14 @@ impl<'a> Generator<'a> {
         let decoys_before = decoys.len();
         self.relation_markers(&mut items, &mut decoys, &mut checks)?;
         for d in decoys.iter().skip(decoys_before) {
-            let name: syn::Ident = syn::parse2(d.clone().into_iter().nth(2).map(|t| t.into()).unwrap_or_default()).expect("relation marker name");
+            let name: syn::Ident = syn::parse2(
+                d.clone()
+                    .into_iter()
+                    .nth(2)
+                    .map(|t| t.into())
+                    .unwrap_or_default(),
+            )
+            .expect("relation marker name");
             col_aliases.push(quote! { pub type #name = super::#name; });
         }
 
@@ -376,7 +383,7 @@ impl<'a> Generator<'a> {
                 use super::*;
 
                 /// The row type of a query with the relations `R` loaded, in the order of
-                /// the `with` calls: `With<(author, comments)>`.
+                /// the `includes` calls: `With<(author, comments)>`.
                 pub type With<R> = #p::With<#model, R>;
 
                 /// The columns `set_some` may write: the ones the typed setters write (not the

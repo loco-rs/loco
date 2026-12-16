@@ -56,7 +56,7 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
         .update_all(db)
         .await?;
     assert_eq!(n, 1);
-    let b = Counter::filter(Counter::name.eq("b")).one(db).await?;
+    let b = Counter::filter(Counter::name.eq("b")).sole(db).await?;
     assert_eq!((b.hits, b.revision), (15, 0));
 
     raw::execute("DROP TABLE cm_counters").run(db).await?;

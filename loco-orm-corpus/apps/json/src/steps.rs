@@ -44,8 +44,8 @@ fn val(text: loco_orm::Result<String>) -> Value {
 
 /// J01 `as_json` of whole rows: every column, NULLs, decimal, timestamp, boolean, a JSON column.
 async fn j01(db: &Db) -> Value {
-    let posts = Post::query().order_by(Post::id).all(db).await.unwrap();
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
+    let posts = Post::query().order(Post::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
     json!({
         "posts": posts.iter().map(|p| val(Serializable::new(p).to_json())).collect::<Vec<_>>(),
         "authors": authors.iter().map(|a| val(Serializable::new(a).to_json())).collect::<Vec<_>>(),
@@ -88,8 +88,8 @@ async fn j03(db: &Db) -> Value {
 /// J04 `include:` of a belongs_to and a has_many, each with its own only/except.
 async fn j04(db: &Db) -> Value {
     let post = Post::query()
-        .with(Post::author)
-        .with(Post::comments)
+        .includes(Post::author)
+        .includes(Post::comments)
         .find(Id::new(1), db)
         .await
         .unwrap();
@@ -107,7 +107,7 @@ async fn j04(db: &Db) -> Value {
 /// J05 nested `include:` (author -> posts -> comments).
 async fn j05(db: &Db) -> Value {
     let author = Author::query()
-        .with(Author::posts.with(Post::comments))
+        .includes(Author::posts.includes(Post::comments))
         .find(Id::new(1), db)
         .await
         .unwrap();
@@ -128,8 +128,8 @@ async fn j05(db: &Db) -> Value {
 /// columns, a comment without an author.
 async fn j06(db: &Db) -> Value {
     let orphan = Post::query()
-        .with(Post::author)
-        .with(Post::comments)
+        .includes(Post::author)
+        .includes(Post::comments)
         .find(Id::new(4), db)
         .await
         .unwrap();
@@ -140,7 +140,7 @@ async fn j06(db: &Db) -> Value {
         .include(Post::author, Spec::new().only(Author::name))
         .include(Post::comments, Spec::new().only(Comment::id));
     let quiet = Author::query()
-        .with(Author::posts)
+        .includes(Author::posts)
         .find(Id::new(4), db)
         .await
         .unwrap();
@@ -195,7 +195,7 @@ async fn j07(db: &Db) -> Value {
 /// J08 `root:` (`include_root_in_json`) on one record and a list.
 async fn j08(db: &Db) -> Value {
     let posts = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(2)
         .all(db)
         .await
@@ -211,8 +211,8 @@ async fn j08(db: &Db) -> Value {
 /// J09 a list with includes: every author, their posts' titles.
 async fn j09(db: &Db) -> Value {
     let authors = Author::query()
-        .order_by(Author::id)
-        .with(Author::posts)
+        .order(Author::id)
+        .includes(Author::posts)
         .all(db)
         .await
         .unwrap();
@@ -227,7 +227,7 @@ async fn j09(db: &Db) -> Value {
 /// `only` list (Rails: no `only` means every column).
 async fn j10(db: &Db) -> Value {
     let p = Post::query()
-        .with(Post::comments)
+        .includes(Post::comments)
         .find(Id::new(1), db)
         .await
         .unwrap();
@@ -261,8 +261,8 @@ async fn j11(db: &Db) -> Value {
 /// J12 `methods:` inside an `include:` entry, on a has_many and a belongs_to, with `only`.
 async fn j12(db: &Db) -> Value {
     let post = Post::query()
-        .with(Post::author)
-        .with(Post::comments)
+        .includes(Post::author)
+        .includes(Post::comments)
         .find(Id::new(1), db)
         .await
         .unwrap();

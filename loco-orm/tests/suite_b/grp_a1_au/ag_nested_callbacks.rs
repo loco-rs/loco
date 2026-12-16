@@ -100,7 +100,7 @@ async fn nested_callbacks(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(NbItem::query().count(db).await?, 2);
 
     // An update and a destroy entry fire neither callback.
-    let items = NbItem::query().order_by(NbItem::id).all(db).await?;
+    let items = NbItem::query().order(NbItem::id).all(db).await?;
     let json = format!(
         r#"[{{"id": {}, "name": "renamed"}}, {{"id": {}, "_destroy": true}}]"#,
         items[0].id.get(),

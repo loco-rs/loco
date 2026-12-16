@@ -113,7 +113,7 @@ async fn g06(db: &Db) -> Value {
 /// G07 many rows at once: every omitted column takes its default (sequence values in order).
 async fn g07(db: &Db) -> Value {
     let rows = Thing::query()
-        .create_many(
+        .create_all(
             vec![
                 Thing::new().label("a"),
                 Thing::new().label("b"),

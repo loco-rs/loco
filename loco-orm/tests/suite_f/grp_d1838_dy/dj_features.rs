@@ -18,7 +18,7 @@ use loco_orm::Dialect;
 
 #[model(table = "dj_authors")]
 #[has_many(posts: Post)]
-#[has_many(sorted_posts: Post, scope = |q| q.order_by(Post::title.desc()))]
+#[has_many(sorted_posts: Post, scope = |q| q.order(Post::title.desc()))]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
 #[has_many(comments_by_title: Comment, through = sorted_posts, source = comments)]
@@ -26,9 +26,9 @@ use loco_orm::Dialect;
 #[has_many(ratings: Rating, through = comments, source = ratings)]
 #[has_many(no_joins_ratings: Rating, through = no_joins_comments, source = ratings, disable_joins)]
 #[has_many(good_ratings: Rating, through = comments, source = ratings,
-    scope = |q| q.filter(Rating::value.gt(5)).order_by(Rating::id.asc()))]
+    scope = |q| q.filter(Rating::value.gt(5)).order(Rating::id.asc()))]
 #[has_many(no_joins_good_ratings: Rating, through = comments, source = ratings, disable_joins,
-    scope = |q| q.filter(Rating::value.gt(5)).order_by(Rating::id.asc()))]
+    scope = |q| q.filter(Rating::value.gt(5)).order(Rating::id.asc()))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -127,7 +127,7 @@ fn bodies(rows: &[Comment]) -> Vec<&str> {
 async fn guide_page(db: &Db, mary: &Author) -> Result<()> {
     let rows = mary
         .related(Author::no_joins_comments)
-        .order_by(Comment::id.asc())
+        .order(Comment::id.asc())
         .all(db)
         .await?;
     assert_eq!(bodies(&rows), ["c1", "c2", "c3"]);
@@ -144,7 +144,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Two statements, no JOIN, the same rows as the joined read.
     let (rows, sql) = selects(db, || async {
         mary.related(Author::no_joins_comments)
-            .order_by(Comment::id.asc())
+            .order(Comment::id.asc())
             .all(db)
             .await
     })
@@ -159,7 +159,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(key(&sql[1]).starts_with("SELECT dj_comments.id, dj_comments.post_id, dj_comments.body FROM dj_comments WHERE dj_comments.post_id IN ("));
     let (joined, sql) = selects(db, || async {
         mary.related(Author::comments)
-            .order_by(Comment::id.asc())
+            .order(Comment::id.asc())
             .all(db)
             .await
     })
@@ -247,8 +247,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Preloading reads one statement per link for every owner.
     let (loaded, sql) = selects(db, || async {
         Author::query()
-            .with(Author::no_joins_comments)
-            .order_by(Author::id.asc())
+            .includes(Author::no_joins_comments)
+            .order(Author::id.asc())
             .all(db)
             .await
     })

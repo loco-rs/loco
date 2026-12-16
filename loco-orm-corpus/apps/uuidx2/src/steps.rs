@@ -86,7 +86,7 @@ async fn w02(db: &Db) -> Value {
         .await
         .unwrap();
     let titles = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(db)
         .await
@@ -111,7 +111,7 @@ async fn w03(db: &Db) -> Value {
         .map(|p| short(&p.id))
         .collect::<Vec<_>>();
     let ids = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .ids(db)
         .await
         .unwrap()
@@ -119,7 +119,7 @@ async fn w03(db: &Db) -> Value {
         .map(short)
         .collect::<Vec<_>>();
     let plucked = Tag::query()
-        .order_by(Tag::label)
+        .order(Tag::label)
         .select(Tag::label)
         .all(db)
         .await
@@ -139,14 +139,14 @@ async fn w04(db: &Db) -> Value {
         .unwrap();
     let on_alpha = alpha
         .related(Post::comments)
-        .order_by(Comment::body)
+        .order(Comment::body)
         .select(Comment::body)
         .all(db)
         .await
         .unwrap();
     let loaded = Comment::query()
-        .with(Comment::subject)
-        .order_by(Comment::id)
+        .includes(Comment::subject)
+        .order(Comment::id)
         .all(db)
         .await
         .unwrap();
@@ -163,14 +163,14 @@ async fn w04(db: &Db) -> Value {
 /// W05 group and count by a uuid foreign key.
 async fn w05(db: &Db) -> Value {
     let rows: Vec<(Uuid, i64)> = Post::query()
-        .group_by(Post::account_id)
-        .order_by(Post::account_id)
+        .group(Post::account_id)
+        .order(Post::account_id)
         .select((Post::account_id, loco_orm::sql::count()))
         .all(db)
         .await
         .unwrap();
     let owners = Account::query()
-        .join(Account::posts)
+        .joins(Account::posts)
         .distinct()
         .count(db)
         .await
@@ -183,14 +183,14 @@ async fn w06(db: &Db) -> Value {
     let alpha = Post::find(id(100, 1), db).await.unwrap();
     let tags = alpha
         .related(Post::tags)
-        .order_by(Tag::label)
+        .order(Tag::label)
         .select(Tag::label)
         .all(db)
         .await
         .unwrap();
     let preloaded = Post::query()
-        .with(Post::tags)
-        .order_by(Post::id)
+        .includes(Post::tags)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();

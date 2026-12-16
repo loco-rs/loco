@@ -1,7 +1,7 @@
 //! Unit JS (D214): aliases and models for `eager_load_as` over a table the query reads twice,
 //! and for relation scopes that join. `includes(..).where(..)` of a Rails scope is approximated
-//! by a typed `left_join` plus a condition on the joined table (D121 ruling 5); `has_many
-//! :posts_with_no_comments` reads `left_join(comments).filter(comments.id is null)`.
+//! by a typed `left_joins` plus a condition on the joined table (D121 ruling 5); `has_many
+//! :posts_with_no_comments` reads `left_joins(comments).filter(comments.id is null)`.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -47,13 +47,13 @@ crate::ser_model!(JsPost);
 #[model(table = "authors")]
 #[has_many(posts: JsPost, foreign_key = author_id)]
 #[has_many(posts_with_no_comments: JsPost, foreign_key = author_id,
-    scope = |q| q.left_join(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
+    scope = |q| q.left_joins(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
 #[has_many(posts_with_no_comments_2: JsPost, foreign_key = author_id,
-    scope = |q| q.left_join(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
+    scope = |q| q.left_joins(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
 #[has_many(lazy_readers_skimmers_or_not_2: crate::ar::assoc::t4::LazyReader,
     through = posts_with_no_comments, source = lazy_readers_skimmers_or_not)]
 #[has_many(comments_for_first_author: crate::ar::assoc::k1::Comment, through = posts, source = comments,
-    scope = |q| q.join(crate::ar::assoc::k1::Comment::post)
+    scope = |q| q.joins(crate::ar::assoc::k1::Comment::post)
         .filter(crate::ar::assoc::k1::Post::author_id.eq(Id::new(1))))]
 #[has_many(lazy_readers_skimmers_or_not_3: crate::ar::assoc::t4::LazyReader,
     through = posts_with_no_comments_2, source = lazy_readers_skimmers_or_not)]
@@ -117,7 +117,7 @@ use serde_json::{json, Value};
 
 /// `Firm < Company` with `has_many :clients, -> { order "id" }`.
 #[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
-#[has_many(clients: JsClient, foreign_key = firm_id, scope = |q| q.order_by(JsClient::id))]
+#[has_many(clients: JsClient, foreign_key = firm_id, scope = |q| q.order(JsClient::id))]
 pub struct JsFirm {
     pub id: Id<JsFirm>,
     #[column(name = "type")]

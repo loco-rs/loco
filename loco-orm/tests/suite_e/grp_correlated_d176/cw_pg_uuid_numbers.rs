@@ -345,7 +345,7 @@ async fn uuid_primary_key_and_disable_joins_with_delegate_cache() {
         expected.sort();
         let mut got: Vec<Uuid> = forum
             .related(Forum::comments_without_joins)
-            .order_by(Comment::id.asc())
+            .order(Comment::id.asc())
             .all(db)
             .await
             .unwrap()

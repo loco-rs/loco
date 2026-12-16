@@ -41,7 +41,7 @@ fn live(q: Query<Note>) -> Query<Note> {
 }
 
 fn by_title(q: Query<Note>) -> Query<Note> {
-    q.order_by(Note::title.asc())
+    q.order(Note::title.asc())
 }
 
 const SQLITE_DDL: [&str; 2] = [
@@ -146,7 +146,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_default_scope(db).await?;
     // An association load is scoped too.
-    let shelf = Shelf::query().with(Shelf::notes).one(db).await?;
+    let shelf = Shelf::query().includes(Shelf::notes).sole(db).await?;
     assert_eq!(shelf.notes().len(), 2);
     // `update_all` and `delete_all` touch only what the scope leaves in.
     let changed = Note::query()

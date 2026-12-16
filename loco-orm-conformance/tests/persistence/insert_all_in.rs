@@ -7,9 +7,9 @@
 //! write itself succeeds and lands one row for the owner:
 //!
 //! - `author.books.insert_all(rows)` / `.insert(row)` skip duplicates:
-//!   `author.assoc(books).insert_many(rows).on_conflict_ignore()`.
-//! - `author.books.insert_all!(rows)` is `author.assoc(books).insert_many(rows)`.
-//! - `author.books.upsert_all(rows)` / `.upsert(row)` is `author.assoc(books).upsert_many(rows)`.
+//!   `author.assoc(books).insert_all(rows).on_conflict_ignore()`.
+//! - `author.books.insert_all!(rows)` is `author.assoc(books).insert_all(rows)`.
+//! - `author.books.upsert_all(rows)` / `.upsert(row)` is `author.assoc(books).upsert_all(rows)`.
 
 use loco_orm_conformance::ar::assoc::i3::{AuthorI3, BookI3};
 use loco_orm_conformance::prelude::*;
@@ -32,7 +32,7 @@ async fn insert_all__test_insert_all_without_unpersisted_records_has_no_deprecat
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_many([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().name("New Book")])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -48,7 +48,7 @@ async fn insert_all__test_insert_without_unpersisted_records_has_no_deprecation(
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_many([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().name("New Book")])
         .on_conflict_ignore()
         .run(&tx)
         .await
@@ -64,7 +64,7 @@ async fn insert_all__test_insert_all_bang_without_unpersisted_records_has_no_dep
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_many([BookI3::new().name("New Book")])
+        .insert_all([BookI3::new().name("New Book")])
         .run(&tx)
         .await
         .unwrap();
@@ -79,7 +79,7 @@ async fn insert_all__test_upsert_all_without_unpersisted_records_has_no_deprecat
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_many([BookI3::new().name("New Book")])
+        .upsert_all([BookI3::new().name("New Book")])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)
@@ -96,7 +96,7 @@ async fn insert_all__test_upsert_without_unpersisted_records_has_no_deprecation(
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_many([BookI3::new().name("New Book")])
+        .upsert_all([BookI3::new().name("New Book")])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)

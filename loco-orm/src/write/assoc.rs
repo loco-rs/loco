@@ -77,7 +77,7 @@ pub trait PartialRow<M: Model>: Sized {
 
 /// A create shape with the association's key already set: `.create(&db)` inserts it.
 /// `assoc(..).build(new)` returns one; it is also a [`NewRow`], so it goes into
-/// `insert_many`.
+/// `insert_all`.
 #[must_use = "a built row does nothing until `.create(db)` is awaited"]
 pub struct Built<M: Model> {
     values: Vec<(&'static str, Bind)>,
@@ -860,7 +860,7 @@ where
     /// Rails `author.books.insert_all!(rows)`: one bulk insert whose rows all carry this
     /// owner's key (it wins over a key a row names). A has-many-through has no such method
     /// (Rails raises `ArgumentError`).
-    pub fn insert_many<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
+    pub fn insert_all<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
     where
         N: PartialRow<R::Target>,
         I: IntoIterator<Item = N>,
@@ -869,10 +869,7 @@ where
     }
 
     /// Rails `author.books.upsert_all(rows)`; the rows carry this owner's key.
-    pub fn upsert_many<N, I>(
-        &self,
-        rows: I,
-    ) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    pub fn upsert_all<N, I>(&self, rows: I) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
     where
         N: PartialRow<R::Target>,
         I: IntoIterator<Item = N>,
@@ -882,7 +879,7 @@ where
 
     /// One [`create`](Self::create) per shape, in order (`post.comments.create([{..}, {..}])`);
     /// the first error stops the loop and the rows already inserted stay.
-    pub async fn create_many<E, N, I>(&self, rows: I, db: &E) -> Result<Vec<R::Target>>
+    pub async fn create_all<E, N, I>(&self, rows: I, db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
@@ -2292,7 +2289,7 @@ where
 
     /// [`push`](Self::push) with attributes on the join row
     /// (`post.people.where(readers: { skimmer: true }).create(..)` writes `skimmer` on the
-    /// join): `join` is the join model's shape, completed with the two keys.
+    /// join): `joins` is the join model's shape, completed with the two keys.
     pub async fn push_with<E, N>(&self, target: &R::Target, join: N, db: &E) -> Result<R::Join>
     where
         E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
@@ -3093,7 +3090,7 @@ where
 
     /// Rails `collection.insert_all!(rows)`: the rows carry this owner's key. Send it with [`write`](Self::write), which also
     /// keeps the collection's own state right (`loaded?` goes false; a target holding unsaved records is kept and reported).
-    pub fn insert_many<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
+    pub fn insert_all<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
     where
         N: PartialRow<R::Target>,
         I: IntoIterator<Item = N>,
@@ -3101,11 +3098,8 @@ where
         crate::write::InsertMany::new(rows.into_iter().map(|row| self.bulk_shape(row)))
     }
 
-    /// Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_many`](Self::insert_many).
-    pub fn upsert_many<N, I>(
-        &self,
-        rows: I,
-    ) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    /// Rails `collection.upsert_all(rows)`: the rows carry this owner's key; see [`insert_all`](Self::insert_all).
+    pub fn upsert_all<N, I>(&self, rows: I) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
     where
         N: PartialRow<R::Target>,
         I: IntoIterator<Item = N>,
@@ -3113,7 +3107,7 @@ where
         crate::upsert::Upsert::__new(rows.into_iter().map(|row| self.bulk_shape(row)))
     }
 
-    /// Send a bulk write built by [`insert_many`](Self::insert_many) / [`upsert_many`](Self::upsert_many) the way Rails'
+    /// Send a bulk write built by [`insert_all`](Self::insert_all) / [`upsert_all`](Self::upsert_all) the way Rails'
     /// `CollectionProxy` does: with no unsaved record in the target the write runs and the collection is reset (it is no
     /// longer loaded); with unsaved records in the target the write still runs, they are kept, and the deprecation
     /// Rails reports (`ActiveRecord.deprecator`) comes back as `Written::deprecation`.
@@ -3208,7 +3202,7 @@ macro_rules! collection_reads {
             }
 
             /// The collection as a query, for an extension trait implemented on the proxy
-            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order_by(..).last(db)`.
+            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order(..).last(db)`.
             #[must_use]
             pub fn query(&self) -> Query<R::Target> {
                 self.related()
@@ -4100,13 +4094,13 @@ fn run_after_build<M: Model>(values: &[(&'static str, Bind)]) {
 /// The result of [`Collection::write`]: what the bulk write answered and the deprecation Rails would have reported.
 #[derive(Debug)]
 pub struct Written<T> {
-    /// What the write returned (the rows written for `insert_many(..).run`).
+    /// What the write returned (the rows written for `insert_all(..).run`).
     pub output: T,
     /// Set when the collection held unsaved records.
     pub deprecation: Option<crate::error::Deprecation>,
 }
 
-/// A bulk write [`Collection::write`] can send: `insert_many(..)` and `upsert_many(..).on_conflict(..)..`.
+/// A bulk write [`Collection::write`] can send: `insert_all(..)` and `upsert_all(..).on_conflict(..)..`.
 #[allow(async_fn_in_trait)]
 pub trait BulkWrite<M, E> {
     /// What the write answers.

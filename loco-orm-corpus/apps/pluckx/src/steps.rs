@@ -37,7 +37,7 @@ fn ids(v: Vec<Id<Item>>) -> Vec<i64> {
 /// K01 several columns, mixed types and a NULL.
 async fn k01(db: &Db) -> Value {
     let rows: Vec<(String, Option<i32>, bool)> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .select((Item::name, Item::qty, Item::active))
         .all(db)
         .await
@@ -48,7 +48,7 @@ async fn k01(db: &Db) -> Value {
 /// K02 typecast of plucked values.
 async fn k02(db: &Db) -> Value {
     let rows: Vec<(f64, f64, String, Option<String>, bool)> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .limit(5)
         .select((
             Item::price,
@@ -79,23 +79,23 @@ async fn k02(db: &Db) -> Value {
 /// K03 SQL fragments: arithmetic, a function, a grouped aggregate.
 async fn k03(db: &Db) -> Value {
     let doubled: Vec<i32> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .limit(4)
         .select(Item::level * 2)
         .all(db)
         .await
         .unwrap();
     let shout: Vec<(String, i32)> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .limit(3)
         .select((upper(Item::name), Item::level * 10))
         .all(db)
         .await
         .unwrap();
     let grouped: Vec<(String, i64)> = Item::query()
-        .group_by(Item::kind)
+        .group(Item::kind)
         .select((Item::kind, count()))
-        .order_by(Item::kind.asc())
+        .order(Item::kind.asc())
         .all(db)
         .await
         .unwrap();
@@ -105,17 +105,17 @@ async fn k03(db: &Db) -> Value {
 /// K04 across a join.
 async fn k04(db: &Db) -> Value {
     let qualified: Vec<(String, String)> = Item::query()
-        .join(Item::category)
+        .joins(Item::category)
         .filter(Item::active.eq(true))
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .select((Category::name, Item::name))
         .all(db)
         .await
         .unwrap();
     let plain: Vec<String> = Item::query()
-        .join(Item::category)
+        .joins(Item::category)
         .filter(Category::name.eq("toys"))
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .select(Item::name)
         .all(db)
         .await
@@ -127,7 +127,7 @@ async fn k04(db: &Db) -> Value {
 /// `select(:kind)` of the Rails relation has no counterpart: only the plucked column is selected.
 async fn k05(db: &Db) -> Value {
     let rows: Vec<String> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .select(Item::name)
         .limit(4)
         .all(db)
@@ -140,14 +140,14 @@ async fn k05(db: &Db) -> Value {
 async fn k06(db: &Db) -> Value {
     let kinds: Vec<String> = Item::query()
         .distinct()
-        .order_by(Item::kind.asc())
+        .order(Item::kind.asc())
         .select(Item::kind)
         .all(db)
         .await
         .unwrap();
     let page: Vec<String> = Item::query()
         .distinct()
-        .order_by(Item::kind.asc())
+        .order(Item::kind.asc())
         .limit(2)
         .offset(1)
         .select(Item::kind)
@@ -156,7 +156,7 @@ async fn k06(db: &Db) -> Value {
         .unwrap();
     let levels: Vec<i32> = Item::query()
         .distinct()
-        .order_by(Item::level.desc())
+        .order(Item::level.desc())
         .select(Item::level)
         .all(db)
         .await
@@ -167,7 +167,7 @@ async fn k06(db: &Db) -> Value {
 /// K07 pick and ids, including empty relations.
 async fn k07(db: &Db) -> Value {
     let top: Option<String> = Item::query()
-        .order_by(Item::level.desc())
+        .order(Item::level.desc())
         .select(Item::name)
         .first(db)
         .await
@@ -183,12 +183,12 @@ async fn k07(db: &Db) -> Value {
         .await
         .unwrap();
     let active = ids(Item::filter(Item::active.eq(false))
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .ids(db)
         .await
         .unwrap());
     let limited = ids(Item::query()
-        .order_by(Item::id.desc())
+        .order(Item::id.desc())
         .limit(3)
         .ids(db)
         .await
@@ -211,7 +211,7 @@ async fn k08(db: &Db) -> Value {
         .unwrap();
     let names: Vec<String> = toys
         .related(Category::items)
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .select(Item::name)
         .all(db)
         .await
@@ -219,7 +219,7 @@ async fn k08(db: &Db) -> Value {
     let kinds: Vec<String> = toys
         .related(Category::items)
         .distinct()
-        .order_by(Item::kind.asc())
+        .order(Item::kind.asc())
         .select(Item::kind)
         .all(db)
         .await

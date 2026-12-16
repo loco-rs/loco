@@ -15,6 +15,7 @@ serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 anyhow = "1"
+libsqlite3-sys = "0.40"
 
 [[example]]
 name = "p1"
@@ -73,3 +74,7 @@ path = "src/bin/bench_pg.rs"
 [[bin]]
 name = "bench_extra"
 path = "src/bin/bench_extra.rs"
+
+[[bin]]
+name = "bench_floor"
+path = "src/bin/bench_floor.rs"

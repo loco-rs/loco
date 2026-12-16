@@ -49,7 +49,7 @@ async fn f01(db: &Db) -> Value {
         .update(db)
         .await;
     let rows: Vec<(String, bool)> = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .select((Account::email, Account::deleted))
         .all(db)
         .await
@@ -159,13 +159,13 @@ async fn f06(db: &Db) -> Value {
             .collect::<Vec<_>>()
     };
     let under = Node::filter(Node::path.descendant_of(Ltree::parse("top.science").unwrap()))
-        .order_by(Node::id)
+        .order(Node::id)
         .all(db)
         .await
         .unwrap();
     let above =
         Node::filter(Node::path.ancestor_of(Ltree::parse("top.science.astronomy").unwrap()))
-            .order_by(Node::id)
+            .order(Node::id)
             .all(db)
             .await
             .unwrap();

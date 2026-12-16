@@ -1,4 +1,4 @@
-//! A filtered `with_count(rel.filter(..))` and a nested `with(rel.with_count(..))` (D1342): the
+//! A filtered `with_count(rel.filter(..))` and a nested `includes(rel.with_count(..))` (D1342): the
 //! count restricted by a condition, and a count loaded for the rows of a preload. Statements and
 //! rows on SQLite always, Postgres when `ORM_PG_URL` is set. Guide §357.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -77,7 +77,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Filtered: only the memos are counted, whatever the other books.
     let authors = Author::query()
         .with_count(Author::books.filter(Book::kind.eq("memo")))
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     let counts: Vec<i64> = authors.iter().map(|a| a.books_count()).collect();
@@ -91,7 +91,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // The same relation unfiltered is the full count.
     let all = Author::query()
         .with_count(Author::books)
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(
@@ -102,7 +102,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!sql[1].contains("\"kind\""), "{sql:?}");
 
     // `count_for` takes the same filtered form.
-    let plain = Author::query().order_by(Author::id).all(db).await?;
+    let plain = Author::query().order(Author::id).all(db).await?;
     assert_eq!(
         Author::count_for(Author::books.filter(Book::kind.eq("novel")), &plain, db).await?,
         [1, 0, 0]
@@ -111,8 +111,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Nested: each preloaded book carries its review count, one statement for all of them.
     let authors = Author::query()
-        .with(Author::books.with_count(Book::reviews))
-        .order_by(Author::id)
+        .includes(Author::books.with_count(Book::reviews))
+        .order(Author::id)
         .all(db)
         .await?;
     let shape: Vec<Vec<i64>> = authors
@@ -131,7 +131,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Nested and filtered: only the five-star reviews are counted, the books can be filtered too.
     let authors = Author::query()
-        .with(
+        .includes(
             Author::books
                 .filter(Book::kind.eq("novel"))
                 .with_count(Book::reviews.filter(Review::stars.eq(5))),

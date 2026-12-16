@@ -175,7 +175,7 @@ async fn sqlite_decodes_wall_time_with_dst_edges() {
                 .await
                 .unwrap();
         }
-        let rows = Ev::query().order_by(Ev::id).all(&db).await.unwrap();
+        let rows = Ev::query().order(Ev::id).all(&db).await.unwrap();
         let got: Vec<Timestamp> = rows.iter().map(|r| r.at).collect();
         assert_eq!(
             got,

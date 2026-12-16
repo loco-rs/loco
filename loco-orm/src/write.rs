@@ -1,8 +1,10 @@
 //! Writes (SPEC §6): create, update and delete. Every statement is built from the
 //! model's metadata; values are always binds.
 
+mod changeset;
+pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
 mod assoc;
-mod counters;
+pub(crate) mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;
@@ -1068,7 +1070,7 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 }
 
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
-/// rules that need no query, like `insert_many` did for `NOT NULL`).
+/// rules that need no query, like `insert_all` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
     // The first row's keys, as a set and in the order it names them.
     let mut first: Option<(std::collections::BTreeSet<&'static str>, Vec<&'static str>)> = None;
@@ -2405,7 +2407,7 @@ fn column_slots<M: Model>(
 
 /// A finished create shape — every required column set — as one row of
 /// [`InsertMany`]. `#[model]` implements it for `NewPost<..>`; it is what
-/// `Post::insert_many` takes.
+/// `Post::insert_all` takes.
 pub trait NewRow<M: Model> {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
@@ -2497,7 +2499,7 @@ pub(crate) fn plan_statements<M: Model>(
     out.into_iter().map(|(ast, _)| ast).collect()
 }
 
-/// A bulk insert, from `Post::insert_many(rows)`: the rows go out in as few
+/// A bulk insert, from `Post::insert_all(rows)`: the rows go out in as few
 /// statements as the bind limit allows, which is why it runs only inside a
 /// transaction. Managed timestamps are set; hooks do not run (SPEC §6.2).
 #[must_use = "an insert does nothing until `.run(tx)` or `.returning(tx)` is awaited"]
@@ -2520,7 +2522,7 @@ impl<M> InsertMany<M> {
 
 impl<M: Writable> InsertMany<M> {
     /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
-    /// whole records). `Post::insert_many` is this with the model fixed.
+    /// whole records). `Post::insert_all` is this with the model fixed.
     pub fn new<R>(rows: R) -> Self
     where
         R: IntoIterator,
@@ -2544,7 +2546,7 @@ impl<M: Writable> InsertMany<M> {
 
     /// Rails `insert` (one row) rather than `insert_all`: the statement is named `Book Insert`
     /// in logs and events instead of `Book Bulk Insert`. Nothing else changes.
-    pub const fn single(mut self) -> Self {
+    pub const fn insert(mut self) -> Self {
         self.single = true;
         self
     }

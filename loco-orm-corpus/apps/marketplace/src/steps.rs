@@ -61,7 +61,7 @@ fn ids<T: AsRef<[i64]>>(v: T) -> Value {
 }
 
 async fn listing_ids(db: &Db, q: Query<Listing>) -> Value {
-    let rows = q.order_by(Listing::id).all(db).await.unwrap();
+    let rows = q.order(Listing::id).all(db).await.unwrap();
     ids(rows.iter().map(|l| *l.id.get()).collect::<Vec<i64>>())
 }
 
@@ -76,7 +76,7 @@ async fn m01(db: &Db) -> Value {
         Option<Decimal>,
     );
     let rows: Vec<Row> = Listing::query()
-        .group_by(Listing::seller_id)
+        .group(Listing::seller_id)
         .select((
             Listing::seller_id,
             count(),
@@ -85,7 +85,7 @@ async fn m01(db: &Db) -> Value {
             max(Listing::price),
             avg_decimal(Listing::price),
         ))
-        .order_by(Listing::seller_id)
+        .order(Listing::seller_id)
         .all(db)
         .await
         .unwrap();
@@ -129,7 +129,7 @@ async fn m04(db: &Db) -> Value {
 async fn m05(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::filter(Listing::weight.ge(d("1.5")))
         .select((Listing::id, Listing::weight))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
@@ -149,7 +149,7 @@ async fn m06(db: &Db) -> Value {
         Option<Decimal>,
     );
     let rows: Vec<Row> = Order::query()
-        .group_by(Order::listing_id)
+        .group(Order::listing_id)
         .select((
             Order::listing_id,
             count(),
@@ -157,7 +157,7 @@ async fn m06(db: &Db) -> Value {
             avg_decimal(Order::total),
             sum(Order::unit_price),
         ))
-        .order_by(Order::listing_id)
+        .order(Order::listing_id)
         .all(db)
         .await
         .unwrap();
@@ -171,9 +171,9 @@ async fn m06(db: &Db) -> Value {
 async fn m07(db: &Db) -> Value {
     let rows: Vec<(Id<Seller>, Option<Decimal>)> = Order::query()
         .join_on::<Listing, _, _>(Listing::id.eq(Order::listing_id))
-        .group_by(Listing::seller_id)
+        .group(Listing::seller_id)
         .select((Listing::seller_id, sum(Order::total)))
-        .order_by(Listing::seller_id)
+        .order(Listing::seller_id)
         .all(db)
         .await
         .unwrap();
@@ -233,7 +233,7 @@ async fn m10(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = Listing::filter(Listing::seller_id.eq(Id::new(3)))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
@@ -243,7 +243,7 @@ async fn m10(db: &Db) -> Value {
 /// M11 recompute every order total in the application (`qty * unit * (1 - discount)`, cents half
 /// away) and write it back; the SQL sum equals the sum of the written totals.
 async fn m11(db: &Db) -> Value {
-    let orders = Order::query().order_by(Order::id).all(db).await.unwrap();
+    let orders = Order::query().order(Order::id).all(db).await.unwrap();
     let mut written = Decimal::ZERO;
     let mut out = Vec::new();
     for o in orders {
@@ -297,7 +297,7 @@ async fn m13(db: &Db) -> Value {
 /// M14 payout per seller: fee = gross x fee_rate rounded to cents half away from zero and half to
 /// even, net = gross - fee.
 async fn m14(db: &Db) -> Value {
-    let sellers = Seller::query().order_by(Seller::id).all(db).await.unwrap();
+    let sellers = Seller::query().order(Seller::id).all(db).await.unwrap();
     let mut out = Vec::new();
     for s in sellers {
         let gross: Option<Decimal> = Order::query()
@@ -326,7 +326,7 @@ async fn m14(db: &Db) -> Value {
 async fn m15(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::query()
         .select((Listing::id, Listing::price))
-        .order_by((Listing::price.desc(), Listing::id.asc()))
+        .order((Listing::price.desc(), Listing::id.asc()))
         .limit(3)
         .all(db)
         .await
@@ -373,7 +373,7 @@ async fn m17(db: &Db) -> Value {
 async fn m18(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, Decimal)> = Listing::filter(Listing::id.le(Id::new(9)))
         .select((Listing::id, round(Listing::price * Listing::tax_rate, 2)))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
@@ -391,7 +391,7 @@ async fn m18(db: &Db) -> Value {
 /// never the text order).
 async fn m19(db: &Db) -> Value {
     let rows = Listing::query()
-        .order_by((Listing::price.asc(), Listing::id.asc()))
+        .order((Listing::price.asc(), Listing::id.asc()))
         .limit(40)
         .all(db)
         .await
@@ -418,7 +418,7 @@ async fn m21(db: &Db) -> Value {
     let rows: Vec<(Id<Order>, Decimal)> =
         Order::filter((Order::unit_price * Order::discount).lt(Order::total))
             .select((Order::id, round(Order::unit_price * Order::discount, 4)))
-            .order_by(Order::id)
+            .order(Order::id)
             .all(db)
             .await
             .unwrap();

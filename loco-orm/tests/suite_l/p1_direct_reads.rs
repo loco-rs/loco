@@ -229,3 +229,141 @@ async fn direct_and_sqlx_rows_decode_alike() {
         "the pool reads should have been direct"
     );
 }
+
+/// A write on the pool takes a write connection of its own; a write in a transaction does not.
+#[tokio::test]
+async fn autocommit_writes_take_their_own_connection_and_transactions_do_not() {
+    let (url, _guard, path) = file_url("wtake");
+    let db = connect(pool_of(&url, "2")).await;
+    setup(&db).await;
+    let before = open_handles(&path);
+    let tx = db.begin().await.unwrap();
+    for i in 0..5 {
+        raw::execute("INSERT INTO p1_items (n) VALUES (?)")
+            .bind(i)
+            .run(&tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+    assert_eq!(
+        open_handles(&path),
+        before,
+        "a write in a transaction must stay on its sqlx connection"
+    );
+    let changed = raw::execute("UPDATE p1_items SET n = n + 1")
+        .run(&db)
+        .await
+        .unwrap();
+    assert_eq!(changed, 5);
+    assert!(
+        open_handles(&path) > before,
+        "an autocommit write should have opened a connection of its own"
+    );
+}
+
+/// Direct writes, direct reads, sqlx reads and transactions interleaved: every commit is seen at once,
+/// by every kind of reader, and a rolled-back transaction leaves nothing.
+#[tokio::test]
+async fn direct_writes_interleave_with_reads_and_transactions() {
+    let (url, _guard, _path) = file_url("mix");
+    let db = connect(pool_of(&url, "3")).await;
+    setup(&db).await;
+    let mut expect = 0i64;
+    for i in 1..=60i64 {
+        match i % 4 {
+            0 => {
+                let tx = db.begin().await.unwrap();
+                raw::execute("INSERT INTO p1_items (n) VALUES (?)")
+                    .bind(i)
+                    .run(&tx)
+                    .await
+                    .unwrap();
+                assert_eq!(count(&db).await, expect, "uncommitted write seen");
+                tx.commit().await.unwrap();
+                expect += 1;
+            }
+            1 => {
+                let tx = db.begin().await.unwrap();
+                raw::execute("INSERT INTO p1_items (n) VALUES (?)")
+                    .bind(i)
+                    .run(&tx)
+                    .await
+                    .unwrap();
+                tx.rollback().await.unwrap();
+            }
+            _ => {
+                let (id,): (i64,) = raw::query("INSERT INTO p1_items (n) VALUES (?) RETURNING id")
+                    .bind(i)
+                    .one(&db)
+                    .await
+                    .unwrap();
+                assert!(id > 0);
+                expect += 1;
+            }
+        }
+        assert_eq!(count(&db).await, expect, "step {i}");
+    }
+    let sum: (i64,) = raw::query("SELECT sum(n) FROM p1_items")
+        .one(&db)
+        .await
+        .unwrap();
+    assert!(sum.0 > 0);
+}
+
+/// A failed direct write changes nothing, reports the same error as sqlx would, and the next write works.
+#[tokio::test]
+async fn a_failed_direct_write_changes_nothing_and_the_pool_carries_on() {
+    let (url, _guard, _path) = file_url("wfail");
+    let db = connect(pool_of(&url, "2")).await;
+    setup(&db).await;
+    raw::execute("INSERT INTO p1_items (id, n) VALUES (1, 1)")
+        .run(&db)
+        .await
+        .unwrap();
+    let dup = raw::execute("INSERT INTO p1_items (id, n) VALUES (1, 2)")
+        .run(&db)
+        .await;
+    assert!(dup.is_err(), "a duplicate key must fail");
+    let null = raw::execute("INSERT INTO p1_items (n) VALUES (NULL)")
+        .run(&db)
+        .await;
+    assert!(null.is_err(), "a NOT NULL violation must fail");
+    assert_eq!(count(&db).await, 1);
+    raw::execute("INSERT INTO p1_items (id, n) VALUES (2, 2)")
+        .run(&db)
+        .await
+        .unwrap();
+    assert_eq!(count(&db).await, 2);
+}
+
+/// A write on the pool while another connection holds the write lock waits for it (on sqlx) instead of failing.
+#[tokio::test]
+async fn a_direct_write_behind_an_open_transaction_falls_back_and_waits() {
+    let (url, _guard, _path) = file_url("busy");
+    let db = connect(pool_of(&url, "3")).await;
+    setup(&db).await;
+    // Warm both paths.
+    raw::execute("INSERT INTO p1_items (n) VALUES (0)")
+        .run(&db)
+        .await
+        .unwrap();
+    assert_eq!(count(&db).await, 1);
+
+    let tx = db.begin().await.unwrap();
+    raw::execute("INSERT INTO p1_items (n) VALUES (1)")
+        .run(&tx)
+        .await
+        .unwrap();
+    let other = db.clone();
+    let waiting = tokio::spawn(async move {
+        raw::execute("INSERT INTO p1_items (n) VALUES (2)")
+            .run(&other)
+            .await
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!waiting.is_finished(), "the write must wait for the lock");
+    tx.commit().await.unwrap();
+    assert_eq!(waiting.await.unwrap().unwrap(), 1);
+    assert_eq!(count(&db).await, 3);
+}

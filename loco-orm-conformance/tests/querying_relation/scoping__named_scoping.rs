@@ -247,7 +247,7 @@ mod r3 {
         // `scope :calling_merge_at_first_in_scope, Proc.new { merge(Topic.replied) }`.
         let rows = base()
             .merge(replied(base()))
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -272,14 +272,14 @@ mod r3 {
     async fn scoping__named_scoping__test_reload_expires_cache_of_found_items() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let loaded = base().order_by(Topic::id.asc()).all(&tx).await.unwrap();
+        let loaded = base().order(Topic::id.asc()).all(&tx).await.unwrap();
         Topic::new()
             .author_email_address("test@test.com")
             .create(&tx)
             .await
             .unwrap();
         check("L38", &Rel("Topic", &loaded));
-        let reloaded = base().order_by(Topic::id.asc()).all(&tx).await.unwrap();
+        let reloaded = base().order(Topic::id.asc()).all(&tx).await.unwrap();
         check("L39", &Rel("Topic", &reloaded));
     }
 
@@ -290,7 +290,7 @@ mod r3 {
         check_relation_sql("L43", &Sql::of(&base(), cx.db().dialect()));
         check(
             "L45",
-            &base().order_by(Topic::id.asc()).all(&tx).await.unwrap(),
+            &base().order(Topic::id.asc()).all(&tx).await.unwrap(),
         );
         check("L46", &base().first(&tx).await.unwrap());
         check("L47", &base().count(&tx).await.unwrap());
@@ -306,13 +306,13 @@ mod r3 {
         let tx = cx.tx().await;
         // `scope :true` / `scope :false`: two names for approved and rejected.
         let yes = approved(base())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
         check("L68", &yes.iter().all(|t| t.approved == Some(true)));
         let no = rejected(base())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -328,7 +328,7 @@ mod r3 {
             "L79",
             &base()
                 .merge(Topic::filter(Topic::approved.eq(true)))
-                .order_by(Topic::id.asc())
+                .order(Topic::id.asc())
                 .all(&tx)
                 .await
                 .unwrap(),
@@ -339,7 +339,7 @@ mod r3 {
                 "Topic",
                 &base()
                     .merge(Topic::filter(Topic::approved.eq(true)))
-                    .order_by(Topic::id.asc())
+                    .order(Topic::id.asc())
                     .all(&tx)
                     .await
                     .unwrap(),
@@ -362,13 +362,13 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let by_approved = approved(base())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
         check("L92", &Rel("Topic", &by_approved));
         let by_replied = replied(base())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -385,7 +385,7 @@ mod r3 {
             &Rel(
                 "Topic",
                 &approved(replied(base()))
-                    .order_by(Topic::id.asc())
+                    .order(Topic::id.asc())
                     .all(&tx)
                     .await
                     .unwrap(),
@@ -441,7 +441,7 @@ mod r3 {
         let tx = cx.tx().await;
         // `scope :with_object, Class.new(Struct.new(:klass)) { def call; klass.approved ..}`.
         let objects = approved(base())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -456,14 +456,14 @@ mod r3 {
         // `scope :with_kwargs, ->(approved: false) { where(approved: approved) }`.
         let with_kwargs = |approved: bool| base().filter(Topic::approved.eq(approved));
         let topics = with_kwargs(true)
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
         check("L138", &topics.len());
         check("L139", &topics.iter().all(|t| t.approved == Some(true)));
         let topics = with_kwargs(false)
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -478,7 +478,7 @@ mod r3 {
         let david = RAuthor::query().find(1, &tx).await.unwrap();
         let davids = david
             .related(RAuthor::posts)
-            .order_by(RPost::id.asc())
+            .order(RPost::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -539,7 +539,7 @@ mod r3 {
             "L204",
             &Rel(
                 "Topic",
-                &base().order_by(Topic::id.asc()).all(&tx).await.unwrap(),
+                &base().order(Topic::id.asc()).all(&tx).await.unwrap(),
             ),
         );
     }
@@ -774,7 +774,7 @@ mod r3 {
         check(
             "L470",
             &approved(rejected(base()))
-                .order_by(Topic::id.asc())
+                .order(Topic::id.asc())
                 .all(&tx)
                 .await
                 .unwrap(),
@@ -782,7 +782,7 @@ mod r3 {
         check(
             "L471",
             &rejected(approved(base()))
-                .order_by(Topic::id.asc())
+                .order(Topic::id.asc())
                 .all(&tx)
                 .await
                 .unwrap(),
@@ -797,7 +797,7 @@ mod r3 {
         // `scope :ordered, -> { Reply.order(:id) }` is the class's relation: every approved reply.
         let replies = approved(base())
             .filter(Topic::type_.is_not_null())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -832,7 +832,7 @@ mod r3 {
         let tx = cx.tx().await;
         // `Topic.rejected.nested_scoping(Reply.approved)`: the argument's relation, not the receiver's.
         let expected = approved(base().filter(Topic::type_.eq("Reply")))
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -870,9 +870,9 @@ mod r3 {
         // `Comment.for_first_post.for_first_author.to_a`: `where(post_id: 1)` and `joins(:post).where("posts.author_id" => 1)`.
         let rows = RComment::query()
             .filter(RComment::post_id.eq(Id::new(1)))
-            .join(RComment::post)
+            .joins(RComment::post)
             .filter(RPost::author_id.eq(Id::new(1)))
-            .order_by(RComment::id.asc())
+            .order(RComment::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -883,7 +883,7 @@ mod r3 {
     async fn scoping__named_scoping__test_scopes_on_relations() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let approved_topics = || approved(base()).order_by(Topic::id.desc());
+        let approved_topics = || approved(base()).order(Topic::id.desc());
         check("L517", &approved_topics().first(&tx).await.unwrap());
         check(
             "L520",
@@ -896,7 +896,7 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let loaded = approved(base())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .load(&tx)
             .await
             .unwrap();
@@ -927,7 +927,7 @@ mod r3 {
         // `scope :newest, -> { order("id desc").first }` on the comments of a post.
         let _old_last = post
             .related(RPost::comments)
-            .order_by(RComment::id.desc())
+            .order(RComment::id.desc())
             .first(&tx)
             .await
             .unwrap();
@@ -939,7 +939,7 @@ mod r3 {
             .unwrap();
         let newest = post
             .related(RPost::comments)
-            .order_by(RComment::id.desc())
+            .order(RComment::id.desc())
             .first(&tx)
             .await
             .unwrap();
@@ -955,8 +955,8 @@ async fn scoping__named_scoping__test_chaining_with_duplicate_joins() {
     let tx = cx.tx().await;
     let join = "INNER JOIN comments ON comments.post_id = posts.id";
     let size = q2::Post::query()
-        .join_sql(join)
-        .join_sql(join)
+        .joins_sql(join)
+        .joins_sql(join)
         .filter(loco_orm::raw::condition("posts.id = 1"))
         .count(&tx)
         .await

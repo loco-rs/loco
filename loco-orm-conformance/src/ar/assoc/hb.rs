@@ -445,10 +445,7 @@ impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtensio
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<h1::Project>> {
-        self.query()
-            .order_by(h1::Project::id.desc())
-            .first(db)
-            .await
+        self.query().order(h1::Project::id.desc()).first(db).await
     }
 }
 
@@ -471,7 +468,7 @@ impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtensio
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<h1::Project>> {
-        self.query().order_by(h1::Project::id.asc()).first(db).await
+        self.query().order(h1::Project::id.asc()).first(db).await
     }
 }
 
@@ -505,7 +502,7 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<F1Comment>> {
-        self.query().order_by(F1Comment::id.desc()).first(db).await
+        self.query().order(F1Comment::id.desc()).first(db).await
     }
 }
 
@@ -535,7 +532,7 @@ impl CommentsQueryExtension for loco_orm::Query<F1Comment, F1Comment, ()> {
         self,
         db: &E,
     ) -> loco_orm::Result<Option<F1Comment>> {
-        self.order_by(F1Comment::id.desc()).first(db).await
+        self.order(F1Comment::id.desc()).first(db).await
     }
 }
 
@@ -826,7 +823,7 @@ pub static RAISING_RCLIENT: std::sync::atomic::AtomicI64 = std::sync::atomic::At
 
 /// `Firm`: `has_many :clients_of_firm, -> { order "id" }, class_name: "Client", foreign_key: "client_of"`.
 #[model(table = "companies")]
-#[has_many(clients_of_firm: RClient, foreign_key = client_of, scope = |q| q.filter(RClient::type_.eq("Client")).order_by(RClient::id.asc()))]
+#[has_many(clients_of_firm: RClient, foreign_key = client_of, scope = |q| q.filter(RClient::type_.eq("Client")).order(RClient::id.asc()))]
 pub struct RFirm {
     pub id: Id<RFirm>,
     #[column(name = "type")]

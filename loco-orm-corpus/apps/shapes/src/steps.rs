@@ -94,7 +94,7 @@ async fn h01(db: &Db) -> Value {
         ids.push(word(db, n, None, None).await);
     }
     let rows = Word::filter(Word::id.in_list(ids.clone()))
-        .order_by(Word::id)
+        .order(Word::id)
         .all(db)
         .await
         .unwrap();
@@ -130,12 +130,12 @@ async fn h02(db: &Db) -> Value {
     let base = || Word::filter(Word::id.in_list(ids.clone()));
     let il = |pat: &'static str| {
         let q = base().filter(Word::name.ilike(pat));
-        async move { q.order_by(Word::id).all(db).await.unwrap() }
+        async move { q.order(Word::id).all(db).await.unwrap() }
     };
     let apple: Vec<_> = il("apple").await.iter().map(|w| w.name.clone()).collect();
     let apfel: Vec<_> = il("äpfel").await.iter().map(|w| w.name.clone()).collect();
     let low: Vec<String> = base()
-        .order_by(Word::id)
+        .order(Word::id)
         .select(lower(Word::name))
         .all(db)
         .await
@@ -155,8 +155,8 @@ async fn h03(db: &Db) -> Value {
     }
     let base = || Word::filter(Word::id.in_list(ids.clone()));
     let asc: Vec<String> = base()
-        .order_by(Word::name)
-        .order_by(Word::id)
+        .order(Word::name)
+        .order(Word::id)
         .all(db)
         .await
         .unwrap()
@@ -164,8 +164,8 @@ async fn h03(db: &Db) -> Value {
         .map(|w| w.name)
         .collect();
     let desc: Vec<String> = base()
-        .order_by(Word::name.desc())
-        .order_by(Word::id)
+        .order(Word::name.desc())
+        .order(Word::id)
         .all(db)
         .await
         .unwrap()
@@ -173,8 +173,8 @@ async fn h03(db: &Db) -> Value {
         .map(|w| w.name)
         .collect();
     let ci: Vec<String> = base()
-        .order_by(lower(Word::name))
-        .order_by(Word::id)
+        .order(lower(Word::name))
+        .order(Word::id)
         .all(db)
         .await
         .unwrap()
@@ -210,14 +210,14 @@ async fn h04(db: &Db) -> Value {
         .await
         .unwrap();
     let groups: Vec<(Option<String>, i64)> = base()
-        .group_by(Word::alt)
+        .group(Word::alt)
         .select((Word::alt, count()))
-        .order_by(Word::alt.asc().nulls_first())
+        .order(Word::alt.asc().nulls_first())
         .all(db)
         .await
         .unwrap();
     let filled: Vec<String> = base()
-        .order_by(Word::id)
+        .order(Word::id)
         .select(coalesce(Word::alt, "∅"))
         .all(db)
         .await
@@ -296,7 +296,7 @@ async fn h06(db: &Db) -> Value {
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let bigs_back: Vec<Option<i64>> = base()
         .filter(Num::tag.eq("big"))
-        .order_by(Num::big.desc())
+        .order(Num::big.desc())
         .select(Num::big)
         .all(db)
         .await
@@ -446,7 +446,7 @@ async fn h07(db: &Db) -> Value {
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let back: Vec<_> = base()
         .filter(Num::tag.eq("amt"))
-        .order_by(Num::id)
+        .order(Num::id)
         .all(db)
         .await
         .unwrap()
@@ -455,7 +455,7 @@ async fn h07(db: &Db) -> Value {
         .collect();
     let wide_back: Vec<_> = base()
         .filter(Num::tag.eq("wide"))
-        .order_by(Num::id)
+        .order(Num::id)
         .all(db)
         .await
         .unwrap()
@@ -515,7 +515,7 @@ async fn h08(db: &Db) -> Value {
     let base = || Num::filter(Num::id.in_list(ids.clone()));
     let dd: Vec<String> = base()
         .filter(Num::tag.eq("d"))
-        .order_by(Num::id)
+        .order(Num::id)
         .all(db)
         .await
         .unwrap()
@@ -524,7 +524,7 @@ async fn h08(db: &Db) -> Value {
         .collect();
     let rr: Vec<String> = base()
         .filter(Num::tag.eq("r"))
-        .order_by(Num::id)
+        .order(Num::id)
         .all(db)
         .await
         .unwrap()
@@ -569,7 +569,7 @@ async fn h09(db: &Db) -> Value {
     }
     let base = || Moment::filter(Moment::id.in_list(ids.clone()));
     let back: Vec<String> = base()
-        .order_by(Moment::id)
+        .order(Moment::id)
         .all(db)
         .await
         .unwrap()
@@ -577,8 +577,8 @@ async fn h09(db: &Db) -> Value {
         .map(|m| fmt_ts(m.at.unwrap()))
         .collect();
     let sorted: Vec<String> = base()
-        .order_by(Moment::at)
-        .order_by(Moment::id)
+        .order(Moment::at)
+        .order(Moment::id)
         .all(db)
         .await
         .unwrap()
@@ -652,7 +652,7 @@ async fn h10(db: &Db) -> Value {
     let base = || Moment::filter(Moment::id.in_list(ids.clone()));
     let l: Vec<String> = base()
         .filter(Moment::tag.eq("local"))
-        .order_by(Moment::id)
+        .order(Moment::id)
         .all(db)
         .await
         .unwrap()
@@ -661,7 +661,7 @@ async fn h10(db: &Db) -> Value {
         .collect();
     let dys: Vec<String> = base()
         .filter(Moment::tag.eq("day"))
-        .order_by(Moment::on_date)
+        .order(Moment::on_date)
         .all(db)
         .await
         .unwrap()
@@ -670,7 +670,7 @@ async fn h10(db: &Db) -> Value {
         .collect();
     let t: Vec<String> = base()
         .filter(Moment::tag.eq("tod"))
-        .order_by(Moment::tod)
+        .order(Moment::tod)
         .all(db)
         .await
         .unwrap()
@@ -714,7 +714,7 @@ async fn h11(db: &Db) -> Value {
     }
     let base = || Word::filter(Word::id.in_list(ids.clone()));
     let back: Vec<String> = base()
-        .order_by(Word::id)
+        .order(Word::id)
         .all(db)
         .await
         .unwrap()
@@ -771,7 +771,7 @@ async fn h12(db: &Db) -> Value {
         .await
         .unwrap();
     let plus: Vec<Option<i32>> = base()
-        .order_by(Num::id)
+        .order(Num::id)
         .select(Num::mid + 1)
         .all(db)
         .await
@@ -792,8 +792,8 @@ async fn h12(db: &Db) -> Value {
         .await
         .unwrap();
     let ordered: Vec<Option<i32>> = base()
-        .order_by(Num::mid.desc().nulls_last())
-        .order_by(Num::id)
+        .order(Num::mid.desc().nulls_last())
+        .order(Num::id)
         .select(Num::mid)
         .all(db)
         .await
@@ -809,7 +809,7 @@ async fn h13(db: &Db) -> Value {
     for i in 0..5 {
         ids.push(num!("page").mid(i).create(db).await.unwrap().id);
     }
-    let base = || Num::filter(Num::id.in_list(ids.clone())).order_by(Num::mid);
+    let base = || Num::filter(Num::id.in_list(ids.clone())).order(Num::mid);
     let pick = |q: Vec<Num>| q.into_iter().map(|n| n.mid).collect::<Vec<_>>();
     let zero = pick(base().limit(0).all(db).await.unwrap());
     let past = pick(base().offset(10).all(db).await.unwrap());

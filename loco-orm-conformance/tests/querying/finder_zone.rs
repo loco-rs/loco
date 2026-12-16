@@ -79,13 +79,13 @@ async fn finder__test_condition_utc_time_interpolation_with_default_timezone_loc
     let cx = Cx::in_zone(TOPICS, "America/New_York").await;
     let tx = cx.tx().await;
     let topic = LocalTopic::query()
-        .order_by(LocalTopic::id)
+        .order(LocalTopic::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = LocalTopic::filter(LocalTopic::written_on.eq(topic.written_on.unwrap()))
-        .order_by(LocalTopic::id)
+        .order(LocalTopic::id)
         .first(&tx)
         .await
         .unwrap();
@@ -97,13 +97,13 @@ async fn finder__test_hash_condition_utc_time_interpolation_with_default_timezon
     let cx = Cx::in_zone(TOPICS, "America/New_York").await;
     let tx = cx.tx().await;
     let topic = LocalTopic::query()
-        .order_by(LocalTopic::id)
+        .order(LocalTopic::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = LocalTopic::query()
-        .order_by(LocalTopic::id)
+        .order(LocalTopic::id)
         .find_by(LocalTopic::written_on.eq(topic.written_on.unwrap()), &tx)
         .await
         .unwrap();

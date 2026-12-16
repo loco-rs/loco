@@ -46,7 +46,7 @@ fn outcome<T>(r: &Result<T>) -> Value {
 
 async fn titles(db: &Db) -> Vec<String> {
     Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .all(db)
         .await
         .unwrap()

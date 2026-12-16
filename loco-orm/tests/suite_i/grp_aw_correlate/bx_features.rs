@@ -68,7 +68,7 @@ const POSTGRES_DDL: [&str; 9] = [
 const DIRECTIONS: [BatchOrder; 2] = [BatchOrder::Asc, BatchOrder::Desc];
 
 async fn seed(db: &Db) -> Result<()> {
-    Book::insert_many(
+    Book::insert_all(
         [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)].map(|(a, i)| Book::new().author_id(a).id(i)),
     )
     .run(db)
@@ -138,7 +138,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
 
     // `error_on_ignore`: a query with an order of its own is refused instead of reordered.
     let refused = Book::query()
-        .order_by(Book::title)
+        .order(Book::title)
         .in_batches(2)
         .error_on_ignore(true)
         .all(db)
@@ -148,7 +148,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         "configuration: Scoped order is ignored, use :cursor with :order to configure custom order."
     );
     let walked = Book::query()
-        .order_by(Book::title)
+        .order(Book::title)
         .in_batches(2)
         .all(db)
         .await?;
@@ -395,7 +395,7 @@ async fn custom_cursor(db: &Db) -> Result<()> {
     db.clear_schema_cache();
     // `ActiveRecord.error_on_ignored_order`, as a default of the pool; a walk's own setting wins.
     db.set_error_on_ignored_order(true);
-    let ordered = || Author::query().order_by(Author::name).in_batches(1);
+    let ordered = || Author::query().order(Author::name).in_batches(1);
     assert_eq!(
         ordered().all(db).await.unwrap_err().to_string(),
         "configuration: Scoped order is ignored, use :cursor with :order to configure custom order."
@@ -409,7 +409,7 @@ async fn custom_cursor(db: &Db) -> Result<()> {
 /// A join and a bind inside `from_query` keep their place among the binds.
 async fn from_with_join(db: &Db) -> Result<()> {
     let inner = Author::query()
-        .join(Author::notes)
+        .joins(Author::notes)
         .filter(Author::name.eq("David"));
     let count = Author::query()
         .from_query(inner)
@@ -420,7 +420,7 @@ async fn from_with_join(db: &Db) -> Result<()> {
     let none = Author::query()
         .from_query(
             Author::query()
-                .join(Author::notes)
+                .joins(Author::notes)
                 .filter(Author::name.eq("Mary")),
         )
         .filter(Author::id.eq(Id::<Author>::new(1)))

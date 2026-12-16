@@ -21,7 +21,7 @@ use loco_orm::Dialect;
 #[model(table = "eg_authors")]
 #[has_one(post: Post, foreign_key = author_id)]
 #[has_one(last_post: Post, foreign_key = author_id, scope = |q| q.reorder(Post::title.desc()))]
-#[has_one(newest_post: Post, foreign_key = author_id, scope = |q| q.order_by(Post::id.desc()))]
+#[has_one(newest_post: Post, foreign_key = author_id, scope = |q| q.order(Post::id.desc()))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -36,7 +36,7 @@ pub struct Post {
 }
 
 fn by_title(q: Query<Post>) -> Query<Post> {
-    q.order_by(Post::title)
+    q.order(Post::title)
 }
 
 const SQLITE_DDL: [&str; 2] = [
@@ -110,11 +110,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `author.post`, `author.last_post` and `Author.preload(:last_post)`.
 async fn guide_reorder_page(db: &Db) -> Result<()> {
-    let david = Author::query()
-        .order_by(Author::id)
-        .first(db)
-        .await?
-        .unwrap();
+    let david = Author::query().order(Author::id).first(db).await?.unwrap();
     // The default scope orders by title: the first post is "Alpha".
     let post = david.related(Author::post).first(db).await?.unwrap();
     assert_eq!(post.title, "Alpha");
@@ -126,8 +122,8 @@ async fn guide_reorder_page(db: &Db) -> Result<()> {
     assert_eq!(newest.title, "Alpha");
     // A preload reads the same scope.
     let loaded = Author::query()
-        .with(Author::last_post)
-        .order_by(Author::id)
+        .includes(Author::last_post)
+        .order(Author::id)
         .first(db)
         .await?
         .unwrap();

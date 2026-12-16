@@ -12,9 +12,9 @@ pub struct Post {
 #[test]
 fn join_text_follows_the_from_table_and_blank_text_adds_nothing() {
     let q = Post::query()
-        .join_sql("INNER JOIN xc_jt_c ON xc_jt_c.post_id = xc_jt_posts.id")
-        .join_sql("  ")
-        .join_sql(", extra");
+        .joins_sql("INNER JOIN xc_jt_c ON xc_jt_c.post_id = xc_jt_posts.id")
+        .joins_sql("  ")
+        .joins_sql(", extra");
     let sql = q.to_sql(loco_orm::Dialect::Sqlite).unwrap();
     assert!(
         sql.ends_with(
@@ -36,7 +36,7 @@ fn from_text_takes_program_built_text() {
 
 #[test]
 fn last_of_an_irreversible_text_order_names_the_text() {
-    let q = Post::query().order_by(loco_orm::sql::raw_expr::<String>("coalesce(a, b)"));
+    let q = Post::query().order(loco_orm::sql::raw_expr::<String>("coalesce(a, b)"));
     let err = q
         .reverse_order()
         .to_sql(loco_orm::Dialect::Sqlite)

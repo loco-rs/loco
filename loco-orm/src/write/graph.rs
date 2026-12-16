@@ -760,7 +760,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
 
     /// Attach a record to a `has_one … through` over one plain link (Rails `member.club = club` on a member that is
     /// not saved, D2808): the target is saved, then the join row that links the two is written with both keys in the same
-    /// save. `join` gives the join row what the link's scope would (`current_membership`'s `type`).
+    /// save. `joins` gives the join row what the link's scope would (`current_membership`'s `type`).
     pub fn through_one<R, G, I, J>(
         self,
         _relation: R,
@@ -1783,7 +1783,7 @@ pub trait Kids<M: Keyed + Writable>: Send {
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// The records a `through` relation reaches: those attached under the `source` relation of each record attached under the
-    /// join relation `join`.
+    /// join relation `joins`.
     #[doc(hidden)]
     fn __through_targets<'a>(&'a self, _join: &str, _source: &str, _out: &mut Vec<RawTarget<'a>>) {}
     /// The record a polymorphic `belongs_to` attachment of this `type` column and stored name holds.

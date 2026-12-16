@@ -174,7 +174,7 @@ impl Callbacks for BeFrog {
         _op: Op,
         db: &E,
     ) -> Result<()> {
-        Self::query().for_update().find(self.id, db).await?;
+        Self::query().lock().find(self.id, db).await?;
         Ok(())
     }
 }

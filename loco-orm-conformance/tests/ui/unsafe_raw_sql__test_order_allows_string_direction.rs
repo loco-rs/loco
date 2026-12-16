@@ -21,7 +21,7 @@ pub struct Post {
 }
 
 fn order() {
-    let _ = Post::query().order_by((Post::title, "asc"));
+    let _ = Post::query().order((Post::title, "asc"));
 }
 
 fn main() {}

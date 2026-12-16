@@ -66,9 +66,9 @@ fn filter_raw(text: &'static str) -> impl Renders {
 fn order_raw(text: &'static str, desc: bool) -> impl Renders {
     let e = raw_expr::<i64>(text);
     if desc {
-        User::query().select(User::id).order_by(e.desc())
+        User::query().select(User::id).order(e.desc())
     } else {
-        User::query().select(User::id).order_by(e.asc())
+        User::query().select(User::id).order(e.asc())
     }
 }
 
@@ -161,11 +161,11 @@ uniq_rows! {
         User::query().select(User::id).annotate("comment").limit(2),
         User::query().select(User::id).annotate("other").limit(2);
     arel__nodes__select_statement__test_equality_is_equal_with_equal_ivars, "L31", 1,
-        User::query().select(User::id).limit(2).offset(1).order_by(User::id.asc()),
-        User::query().select(User::id).limit(2).offset(1).order_by(User::id.asc());
+        User::query().select(User::id).limit(2).offset(1).order(User::id.asc()),
+        User::query().select(User::id).limit(2).offset(1).order(User::id.asc());
     arel__nodes__select_statement__test_equality_is_not_equal_with_different_ivars, "L48", 2,
-        User::query().select(User::id).limit(2).offset(1).order_by(User::id.asc()),
-        User::query().select(User::id).limit(2).offset(1).order_by(User::id.desc());
+        User::query().select(User::id).limit(2).offset(1).order(User::id.asc()),
+        User::query().select(User::id).limit(2).offset(1).order(User::id.desc());
     arel__nodes__not__test_equality_is_equal_with_equal_ivars, "L21", 1,
         User::filter(!User::id.eq(Id::new(1))).select(User::id), User::filter(!User::id.eq(Id::new(1))).select(User::id);
     arel__nodes__not__test_equality_is_not_equal_with_different_ivars, "L26", 2,
@@ -177,11 +177,11 @@ uniq_rows! {
         User::query().select(count_of(User::id).over(Window::named("foo"))),
         User::query().select(count_of(User::id).over(Window::named("bar")));
     arel__nodes__window__test_currentrow_equality_is_equal_to_other_current_row_nodes, "L71", 1,
-        User::query().select(count_of(User::id).over(Window::new().order_by(User::id).frame(Frame::rows_from(Bound::CurrentRow)))),
-        User::query().select(count_of(User::id).over(Window::new().order_by(User::id).frame(Frame::rows_from(Bound::CurrentRow))));
+        User::query().select(count_of(User::id).over(Window::new().order(User::id).frame(Frame::rows_from(Bound::CurrentRow)))),
+        User::query().select(count_of(User::id).over(Window::new().order(User::id).frame(Frame::rows_from(Bound::CurrentRow))));
     arel__nodes__window__test_currentrow_equality_is_not_equal_with_other_nodes, "L76", 2,
-        User::query().select(count_of(User::id).over(Window::new().order_by(User::id).frame(Frame::rows_from(Bound::CurrentRow)))),
-        User::query().select(count_of(User::id).over(Window::new().order_by(User::id).frame(Frame::rows_from(Bound::UnboundedPreceding))));
+        User::query().select(count_of(User::id).over(Window::new().order(User::id).frame(Frame::rows_from(Bound::CurrentRow)))),
+        User::query().select(count_of(User::id).over(Window::new().order(User::id).frame(Frame::rows_from(Bound::UnboundedPreceding))));
     arel__nodes__bin__test_equality_with_same_ivars, "L26", 1,
         select_raw("zomg"), select_raw("zomg");
     arel__nodes__bin__test_inequality_with_different_ivars, "L31", 2,
@@ -317,7 +317,7 @@ async fn arel__nodes__infix_operation__test_operation_ordering() {
     let ordered = Sql::of(
         &User::query()
             .select(User::id)
-            .order_by(raw_expr::<i64>("1 + 2").desc()),
+            .order(raw_expr::<i64>("1 + 2").desc()),
         pg(),
     );
     check_holds("L26", ordered.only().ends_with("DESC"));
@@ -347,7 +347,7 @@ async fn arel__nodes__unary_operation__test_operation_ordering() {
     let ordered = Sql::of(
         &User::query()
             .select(User::id)
-            .order_by(raw_expr::<i64>(" - 1").desc()),
+            .order(raw_expr::<i64>(" - 1").desc()),
         pg(),
     );
     check_holds("L25", ordered.only().ends_with("DESC"));

@@ -35,7 +35,7 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     // `author.posts_sorted_by_id_limited`: `has_many :posts, -> { order("posts.id").limit(1) }`.
     let limited = || {
         Post::filter(Post::author_id.eq(1))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .limit(1)
     };
     check(

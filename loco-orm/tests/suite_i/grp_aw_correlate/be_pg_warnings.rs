@@ -269,7 +269,7 @@ async fn stream_path() {
         .unwrap();
 }
 
-/// The COPY path: a statement trigger that raises a warning is seen when `insert_many` goes
+/// The COPY path: a statement trigger that raises a warning is seen when `insert_all` goes
 /// through `COPY` (threshold 2), and not when the policy is `Ignore`.
 #[tokio::test]
 async fn copy_path() {
@@ -292,18 +292,18 @@ async fn copy_path() {
     }
     let rows = || ["a", "b", "c"].map(|n| Copied::new().name(n));
     db.warnings(WarningAction::Ignore);
-    Copied::insert_many(rows()).run(&db).await.unwrap();
+    Copied::insert_all(rows()).run(&db).await.unwrap();
 
     let got: Arc<Mutex<Vec<Warning>>> = Arc::default();
     let sink = Arc::clone(&got);
     db.warnings(WarningAction::Custom(Arc::new(move |w| {
         sink.lock().unwrap().push(w.clone());
     })));
-    Copied::insert_many(rows()).run(&db).await.unwrap();
+    Copied::insert_all(rows()).run(&db).await.unwrap();
     assert_eq!(got.lock().unwrap().len(), 1, "COPY saw the warning");
 
     db.warnings(WarningAction::Raise);
-    let err = Copied::insert_many(rows()).run(&db).await.unwrap_err();
+    let err = Copied::insert_all(rows()).run(&db).await.unwrap_err();
     assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
     db.warnings(WarningAction::Ignore);
     raw::execute("drop table bpw_copy").run(&db).await.unwrap();

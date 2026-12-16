@@ -120,7 +120,7 @@ async fn money_ops() -> Result<()> {
     // Comparison and ordering, NULL excluded.
     let pricey: Vec<String> = Price::query()
         .filter(Price::cost.gt(m("5.00")))
-        .order_by(Price::cost)
+        .order(Price::cost)
         .all(&db)
         .await?
         .into_iter()

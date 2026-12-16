@@ -48,8 +48,8 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     // One statement reads the authors of a book and of a post.
     let (_, sql) = capture(async {
         Preloader::on(vec![book])
-            .with(PlBook::author)
-            .also(Preloader::on(vec![welcome]).with(PlPost::author))
+            .includes(PlBook::author)
+            .also(Preloader::on(vec![welcome]).includes(PlPost::author))
             .run(&tx)
             .await
             .unwrap()
@@ -69,7 +69,7 @@ async fn associations__test_preload_with_available_records() {
     // The author is in hand: no statement.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
-            .with(PlPost::author.available([david]))
+            .includes(PlPost::author.available([david]))
             .run(&tx)
             .await
             .unwrap()
@@ -95,7 +95,7 @@ async fn associations__test_preload_with_available_records_sti() {
     let book = PlBook::find(book.id, &tx).await.unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![book])
-            .with(PlBook::essay.available([essay_special.clone()]))
+            .includes(PlBook::essay.available([essay_special.clone()]))
             .run(&tx)
             .await
             .unwrap()
@@ -115,7 +115,7 @@ async fn associations__test_preload_with_only_some_records_available() {
     let bob = author(BOB, &tx).await;
     let (loaded, sql) = capture(async {
         Preloader::on(vec![bob_post, mary_post])
-            .with(PlPost::author.available([bob]))
+            .includes(PlPost::author.available([bob]))
             .run(&tx)
             .await
             .unwrap()
@@ -141,8 +141,8 @@ async fn associations__test_preload_with_available_records_with_multiple_classes
     // A pool holds rows of two classes: one `available` per relation.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![essay])
-            .with(PlEssay::category.available([general]))
-            .with(PlEssay::author.available([david]))
+            .includes(PlEssay::category.available([general]))
+            .includes(PlEssay::author.available([david]))
             .run(&tx)
             .await
             .unwrap()
@@ -163,7 +163,7 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
     // A scope on the preload reads the author: the pool is not used.
     let (_, sql) = capture(async {
         Preloader::on(vec![welcome])
-            .with(
+            .includes(
                 PlPost::author
                     .filter(PlAuthor::name.eq("David"))
                     .available([david]),
@@ -185,7 +185,7 @@ async fn associations__test_preload_with_available_records_queries_when_collecti
     // A `has_many` has no pool (`PlPost::comments.available(..)` does not compile): it is read.
     let (_, sql) = capture(async {
         Preloader::on(vec![welcome])
-            .with(PlPost::comments)
+            .includes(PlPost::comments)
             .run(&tx)
             .await
             .unwrap()
@@ -204,7 +204,7 @@ async fn associations__test_preload_with_available_records_queries_when_incomple
     // The pool holds another author: the key of the post's author is read.
     let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
-            .with(PlPost::author.available([bob]))
+            .includes(PlPost::author.available([bob]))
             .run(&tx)
             .await
             .unwrap()
@@ -322,7 +322,7 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
         .unwrap();
     let (found, sql) = capture(async {
         PlSponsor::query()
-            .with(PlSponsor::sponsorable)
+            .includes(PlSponsor::sponsorable)
             .find(sponsor.id, &tx)
             .await
             .unwrap()
@@ -353,7 +353,7 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
         .unwrap();
     let (found, sql) = capture(async {
         PlSponsor::query()
-            .with(PlSponsor::sponsorable)
+            .includes(PlSponsor::sponsorable)
             .find(sponsor.id, &tx)
             .await
             .unwrap()
@@ -373,13 +373,13 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
     let tx = cx.tx().await;
     // `Comment.where(author: nil).first` and `where(author: [nil])`: no reference.
     let none = PlComment::filter(PlComment::author.none())
-        .order_by(PlComment::id.asc())
+        .order(PlComment::id.asc())
         .first(&tx)
         .await
         .unwrap();
     check("L66", &none);
     let array = PlComment::filter(PlComment::author.any_of([None::<PlCommentAuthor>]))
-        .order_by(PlComment::id.asc())
+        .order(PlComment::id.asc())
         .first(&tx)
         .await
         .unwrap();
@@ -420,7 +420,7 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
     let before = post.tags_count;
     let tagging = post
         .related(PlPostCounted::taggings)
-        .order_by(PlTagging::id.asc())
+        .order(PlTagging::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -444,7 +444,7 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .await
         .unwrap();
     let comment = PlComment::filter(PlComment::post_id.eq(Id::<PlPost>::new(WELCOME)))
-        .order_by(PlComment::id.asc())
+        .order(PlComment::id.asc())
         .first(&tx)
         .await
         .unwrap()

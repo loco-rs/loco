@@ -1,7 +1,7 @@
 //! `associations/has_many_associations_test.rb`: the rows of unit HM (D201).
 //!
 //! `has_many :all_bulbs, -> { unscope(where: :name) }` is a relation `scope` whose `unscope`
-//! acts on the default scope under it (D201); `includes` is `.with(..)` (D61); `post.comments`
+//! acts on the default scope under it (D201); `includes` is `.includes(..)` (D61); `post.comments`
 //! is `post.related(..)`. A relation read whose statement Rails writes with the scope before
 //! the owner key (`WHERE bulbs.name = ? AND bulbs.car_id = ?`) is checked by value (D195 note
 //! on term order).
@@ -119,7 +119,7 @@ async fn associations__has_many_associations__test_has_many_custom_primary_key()
         .unwrap();
     let essays = david
         .related(HmAuthor::essays)
-        .order_by(Essay::id)
+        .order(Essay::id)
         .all(&tx)
         .await;
     check("L88", &relation("Essay", &essays));
@@ -128,7 +128,7 @@ async fn associations__has_many_associations__test_has_many_custom_primary_key()
 #[tokio::test]
 async fn associations__has_many_associations__test_get_ids_ignores_include_option() {
     // `readers_with_person_ids` of `has_many :readers_with_person, -> { includes(:person) }`:
-    // the include is a `.with(..)`, which the id read never carries.
+    // the include is a `.includes(..)`, which the id read never carries.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = F1Post::query()
@@ -139,7 +139,7 @@ async fn associations__has_many_associations__test_get_ids_ignores_include_optio
         .unwrap();
     let ids = welcome
         .related(F1Post::readers)
-        .order_by(F1Reader::id)
+        .order(F1Reader::id)
         .ids(&tx)
         .await
         .map(|ids| ids.iter().map(|id| *id.get()).collect::<Vec<_>>());
@@ -188,21 +188,17 @@ async fn associations__has_many_associations__test_can_unscope_the_default_scope
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs_from(&tx, "other", Some(18)).await;
-    let bulbs = car
-        .related(HmCar::bulbs)
-        .order_by(HmBulb::id)
-        .all(&tx)
-        .await;
+    let bulbs = car.related(HmCar::bulbs).order(HmBulb::id).all(&tx).await;
     check("L2850", &relation("Bulb", &bulbs));
     let all = car
         .related(HmCar::all_bulbs)
-        .order_by(HmBulb::id)
+        .order(HmBulb::id)
         .all(&tx)
         .await
         .unwrap();
     check("L2851", &all);
     let included = HmCar::query()
-        .with(HmCar::all_bulbs)
+        .includes(HmCar::all_bulbs)
         .filter(HmCar::id.eq(car.id))
         .first(&tx)
         .await
@@ -225,15 +221,11 @@ async fn associations__has_many_associations__test_can_unscope_and_where_the_def
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
-    let bulbs = car
-        .related(HmCar::bulbs)
-        .order_by(HmBulb::id)
-        .all(&tx)
-        .await;
+    let bulbs = car.related(HmCar::bulbs).order(HmBulb::id).all(&tx).await;
     check("L2861", &relation("Bulb", &bulbs));
     let other = car
         .related(HmCar::other_bulbs)
-        .order_by(HmBulb::id)
+        .order(HmBulb::id)
         .all(&tx)
         .await;
     check("L2862", &relation("Bulb", &other));
@@ -245,15 +237,11 @@ async fn associations__has_many_associations__test_can_rewhere_the_default_scope
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old").await;
-    let bulbs = car
-        .related(HmCar::bulbs)
-        .order_by(HmBulb::id)
-        .all(&tx)
-        .await;
+    let bulbs = car.related(HmCar::bulbs).order(HmBulb::id).all(&tx).await;
     check("L2870", &relation("Bulb", &bulbs));
     let old = car
         .related(HmCar::old_bulbs)
-        .order_by(HmBulb::id)
+        .order(HmBulb::id)
         .all(&tx)
         .await;
     check("L2871", &relation("Bulb", &old));
@@ -266,7 +254,7 @@ async fn associations__has_many_associations__test_unscopes_the_default_scope_of
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
     let included = HmCar::query()
-        .with(HmCar::all_bulbs2)
+        .includes(HmCar::all_bulbs2)
         .filter(HmCar::id.eq(car.id))
         .first(&tx)
         .await
@@ -306,7 +294,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_o
     let tx = cx.tx().await;
     check("L1522", &has_inverse(HmPost::comments));
     let posts = HmPost::query()
-        .order_by(HmPost::id)
+        .order(HmPost::id)
         .limit(2)
         .all(&tx)
         .await
@@ -315,7 +303,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_o
 
     let first = post1
         .related(HmPost::comments)
-        .order_by(HmComment::id)
+        .order(HmComment::id)
         .first(&tx)
         .await
         .unwrap()
@@ -326,7 +314,7 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_o
 
     let back = post2
         .related(HmPost::comments)
-        .order_by(HmComment::id)
+        .order(HmComment::id)
         .first(&tx)
         .await
         .unwrap()
@@ -381,7 +369,7 @@ async fn associations__has_many_associations__test_dependence_with_transaction_s
     let tx = cx.tx().await;
     let firm = HmFirm::query()
         .filter(HmFirm::type_.eq("Firm"))
-        .order_by(HmFirm::id)
+        .order(HmFirm::id)
         .first(&tx)
         .await
         .unwrap()
@@ -427,7 +415,7 @@ async fn associations__has_many_associations__test_default_select() {
         .unwrap();
     let first = welcome
         .related(HmWelcomePost::comments)
-        .order_by(SComment::id)
+        .order(SComment::id)
         .first(&tx)
         .await
         .unwrap()
@@ -448,7 +436,7 @@ async fn associations__has_many_associations__test_find_all_with_include_and_con
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = HmDeveloper::query()
-        .join(HmDeveloper::audit_logs)
+        .joins(HmDeveloper::audit_logs)
         .filter(HmAuditLog::message.is_null())
         .filter(HmDeveloper::name.eq("Smith"))
         .all(&tx)
@@ -484,7 +472,7 @@ async fn associations__has_many_associations__test_joining_through_a_polymorphic
         .await
         .unwrap();
     let joined = HmCategory::query()
-        .join(HmCategory::human_writers_of_typed_essays)
+        .joins(HmCategory::human_writers_of_typed_essays)
         .count(&tx)
         .await;
     check("L2651", &joined);
@@ -607,8 +595,8 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
     let tx = cx.tx().await;
     HmCar::new().name("honda").create(&tx).await.unwrap();
     let car = HmCar::query()
-        .order_by(HmCar::id)
-        .with(HmCar::bulbs)
+        .order(HmCar::id)
+        .includes(HmCar::bulbs)
         .first(&tx)
         .await
         .unwrap()
@@ -643,7 +631,7 @@ async fn associations__has_many_associations__test_cant_save_has_many_readonly_a
     let tx = cx.tx().await;
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
-        .with(RrAuthor::readonly_comments)
+        .includes(RrAuthor::readonly_comments)
         .first(&tx)
         .await
         .unwrap()
@@ -664,14 +652,14 @@ async fn associations__has_many_associations__test_find_scoped_grouped() {
     // the groups) and `length` loads them.
     let by_firm = || {
         firm.related(MsFirm::clients)
-            .group_by(MsClient::firm_id)
+            .group(MsClient::firm_id)
             .select(MsClient::firm_id)
     };
     check("L990", &by_firm().count(&tx).await.unwrap());
     check("L991", &by_firm().all(&tx).await.unwrap().len());
     let by_name = || {
         firm.related(MsFirm::clients)
-            .group_by(MsClient::name)
+            .group(MsClient::name)
             .select(MsClient::name)
     };
     check("L992", &by_name().count(&tx).await.unwrap());
@@ -686,7 +674,7 @@ async fn associations__has_many_associations__test_find_scoped_grouped_having() 
     let popular = |author: MsAuthor| {
         author
             .related(MsAuthor::posts)
-            .group_by(MsPost::type_)
+            .group(MsPost::type_)
             .having(sum(MsPost::legacy_comments_count).gt(1_i64))
             .select(MsPost::type_)
     };
@@ -704,7 +692,7 @@ async fn associations__has_many_associations__test_select_query_method() {
     // `posts(:welcome).comments.select(:id, :body).first.attributes.keys`
     let first = welcome
         .related(MsPost::comments)
-        .order_by(MsComment::id.asc())
+        .order(MsComment::id.asc())
         .select_partial((MsComment::id, MsComment::body))
         .first(&tx)
         .await
@@ -787,8 +775,8 @@ async fn associations__has_many_associations__test_deleting_models_with_composit
         .unwrap();
     let books = author
         .related(CrAuthor::books)
-        .order_by(CrBook::author_id)
-        .order_by(CrBook::id)
+        .order(CrBook::author_id)
+        .order(CrBook::id)
         .all(&tx)
         .await
         .unwrap();
@@ -825,7 +813,7 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
     );
     let comments = blog_post
         .related(ShBlogPost::delete_comments)
-        .order_by(ShComment::id)
+        .order(ShComment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1045,8 +1033,8 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
         .unwrap();
     let book = author
         .related(CrAuthor::books)
-        .order_by(CrBook::author_id)
-        .order_by(CrBook::id)
+        .order(CrBook::author_id)
+        .order(CrBook::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1111,7 +1099,7 @@ async fn associations__has_many_associations__test_get_ids_for_loaded_associatio
     let company = HmFirm::find(1, &tx).await.unwrap();
     let company = HmFirm::query()
         .filter(HmFirm::id.eq(company.id))
-        .with(HmFirm::clients)
+        .includes(HmFirm::clients)
         .first(&tx)
         .await
         .unwrap()
@@ -1147,7 +1135,7 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
         .unwrap();
     let held = post
         .related(hc::ImagePost::images)
-        .order_by(hc::Image::id)
+        .order(hc::Image::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1156,7 +1144,7 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
         &serde_json::json!({ "__relation": "Image", "records": crate::common::models_of(held).ser() }),
     );
     let image = hc::Image::query()
-        .with(hc::Image::imageable)
+        .includes(hc::Image::imageable)
         .filter(hc::Image::id.eq(image.id))
         .first(&tx)
         .await
@@ -1250,7 +1238,7 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
     let tx = cx.tx().await;
     let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
     let post = PlainPost::filter(PlainPost::author_id.eq(david.id))
-        .order_by(PlainPost::id.asc())
+        .order(PlainPost::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -1262,7 +1250,7 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
         .await
         .unwrap();
     let categorization = PostCategorization::filter(PostCategorization::category_id.eq(post_key))
-        .order_by(PostCategorization::id.asc())
+        .order(PostCategorization::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -1510,7 +1498,7 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
         .unwrap()
         .unwrap();
     let preloaded = CrAuthor::query()
-        .with(CrAuthor::books.order_by(CrBook::id))
+        .includes(CrAuthor::books.order(CrBook::id))
         .find(author.id, &tx)
         .await
         .unwrap();
@@ -1583,7 +1571,7 @@ async fn associations__has_many_associations__test_async_load_has_many() {
     // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
     let mut loading = EgClient::query()
         .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
-        .order_by(EgClient::id)
+        .order(EgClient::id)
         .load_async(db);
     loading.get().await.unwrap();
     // `assert_equal 3, firm.clients.size`, then `assert_no_queries { firm.clients[2] }`.
@@ -1611,13 +1599,13 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
         .unwrap();
     let through_college = college
         .related(SdCollege::students)
-        .order_by(SdStudent::id)
+        .order(SdStudent::id)
         .all(&tx)
         .await;
     let by_where = SdStudent::query()
         .filter(SdStudent::active.eq(true))
         .filter(SdStudent::college_id.eq(college.id))
-        .order_by(SdStudent::id)
+        .order(SdStudent::id)
         .all(&tx)
         .await;
     // Rails L185: `assert_equal college.students, Student.where(active: true, college_id: ..)`

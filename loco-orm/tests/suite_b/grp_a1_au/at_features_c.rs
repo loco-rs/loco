@@ -135,7 +135,7 @@ async fn guide_a_document_is_written_as_the_document() {
         // `where(settings: nil)` finds both NULL rows.
         let ids: Vec<Id<Topic>> = Topic::query()
             .filter(Topic::settings.is_null())
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&db)
             .await
             .unwrap()

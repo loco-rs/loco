@@ -16,7 +16,7 @@ pub struct Ev {
 
 macro_rules! w {
     () => {
-        Window::new().partition_by(Ev::stream_id).order_by(Ev::seq)
+        Window::new().partition_by(Ev::stream_id).order(Ev::seq)
     };
 }
 

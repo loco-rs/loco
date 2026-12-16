@@ -1,10 +1,10 @@
 error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
- --> tests/ui/p3_having_unjoined.rs:5:58
+ --> tests/ui/p3_having_unjoined.rs:5:55
   |
-5 |     let _ = Post::query().group_by(Post::user_id).having(User::name.eq("x"));
-  |                                                   ------ ^^^^^^^^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
-  |                                                   |
-  |                                                   required by a bound introduced by this call
+5 |     let _ = Post::query().group(Post::user_id).having(User::name.eq("x"));
+  |                                                ------ ^^^^^^^^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |                                                |
+  |                                                required by a bound introduced by this call
   |
 help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
  --> tests/ui/support/models.rs

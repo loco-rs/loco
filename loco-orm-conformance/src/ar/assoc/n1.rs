@@ -9,7 +9,7 @@
 //!   all defined here; `Tag`, `Comment`, `Reader` come from F1 and are only ever targets.
 //! - A scope lambda that names another table's column (`where(posts: { title: .. })` on a
 //!   `Tag` target) is a filter on that table's column; it is valid wherever the relation reads
-//!   through the joined table (`related`, `join`).
+//!   through the joined table (`related`, `joins`).
 //! - `Sponsor` is two structs over `sponsors`: `MemberSponsor` closes the polymorphic
 //!   `sponsorable` over `Member` (the fixtures also hold an `Author` row), `Sponsor` has the
 //!   plain columns.
@@ -29,10 +29,10 @@ const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
 #[has_many(taggings: PostTagging, through = posts, source = taggings)]
 #[has_many(tags: Tag, through = posts, source = tags)]
 #[has_many(tagging_tags: Tag, through = taggings, source = tag)]
-#[has_many(distinct_tags: Tag, through = posts, source = tags, scope = |q| q.distinct().order_by(Tag::name))]
+#[has_many(distinct_tags: Tag, through = posts, source = tags, scope = |q| q.distinct().order(Tag::name))]
 #[has_many(subscriptions: Subscription, through = books, source = subscriptions)]
-#[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.order_by(Subscriber::nick))]
-#[has_many(distinct_subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.distinct().order_by(Subscriber::nick))]
+#[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.order(Subscriber::nick))]
+#[has_many(distinct_subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.distinct().order(Subscriber::nick))]
 #[has_many(misc_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
 #[has_many(misc_post_first_blue_tags: Tag, through = misc_posts, source = first_blue_tags)]
 #[has_many(misc_post_first_blue_tags_2: Tag, through = posts, source = first_blue_tags_2, scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
@@ -124,7 +124,7 @@ crate::ser_model!(Categorization);
 #[model(table = "categories")]
 #[has_and_belongs_to_many(posts: Post, join_table = "categories_posts")]
 #[has_many(post_comments: Comment, through = posts, source = comments)]
-#[has_many(ordered_post_comments: Comment, through = posts, source = comments, scope = |q| q.order_by(Comment::id.desc()))]
+#[has_many(ordered_post_comments: Comment, through = posts, source = comments, scope = |q| q.order(Comment::id.desc()))]
 pub struct Category {
     pub id: Id<Category>,
     pub name: String,

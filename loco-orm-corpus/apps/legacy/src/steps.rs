@@ -229,9 +229,9 @@ async fn l03(db: &Db) -> Value {
 /// L04 customers_by_state.
 async fn l04(db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Customer::filter(Customer::status.eq("A"))
-        .group_by(Customer::state)
+        .group(Customer::state)
         .select((Customer::state, count()))
-        .order_by(Customer::state)
+        .order(Customer::state)
         .all(db)
         .await
         .unwrap();
@@ -246,7 +246,7 @@ async fn l04(db: &Db) -> Value {
 async fn l05(db: &Db) -> Value {
     let rows: Vec<String> = Customer::filter(rtrim(Customer::city).eq("SPRINGFIELD"))
         .select(Customer::custno)
-        .order_by(Customer::custno)
+        .order(Customer::custno)
         .all(db)
         .await
         .unwrap();
@@ -257,7 +257,7 @@ async fn l05(db: &Db) -> Value {
 async fn l06(db: &Db) -> Value {
     let o = Order::find(100001, db).await.unwrap();
     let lines = OrdLine::filter(OrdLine::order_no.eq(100001))
-        .order_by(OrdLine::line_no)
+        .order(OrdLine::line_no)
         .all(db)
         .await
         .unwrap();
@@ -284,8 +284,8 @@ async fn l07(db: &Db) -> Value {
 /// L08 recent_orders_with_customer.
 async fn l08(db: &Db) -> Value {
     let orders = Order::query()
-        .order_by(Order::order_date.desc())
-        .order_by(Order::order_no.desc())
+        .order(Order::order_date.desc())
+        .order(Order::order_no.desc())
         .limit(20)
         .all(db)
         .await
@@ -306,10 +306,10 @@ async fn l08(db: &Db) -> Value {
 /// L09 order_matrix_reserved.
 async fn l09(db: &Db) -> Value {
     let rows: Vec<(String, String, i64)> = Order::query()
-        .group_by((Order::kind, Order::status))
+        .group((Order::kind, Order::status))
         .select((Order::kind, Order::status, count()))
-        .order_by(Order::kind)
-        .order_by(Order::status)
+        .order(Order::kind)
+        .order(Order::status)
         .all(db)
         .await
         .unwrap();
@@ -324,7 +324,7 @@ async fn l09(db: &Db) -> Value {
 async fn l10(db: &Db) -> Value {
     let rows: Vec<i32> = Order::filter(Order::descr.contains("50%"))
         .select(Order::order_no)
-        .order_by(Order::order_no)
+        .order(Order::order_no)
         .all(db)
         .await
         .unwrap();
@@ -361,9 +361,9 @@ async fn l12(db: &Db) -> Value {
     ];
     let rows =
         WhseStock::filter((WhseStock::itemno, WhseStock::whse, WhseStock::bin).in_list(keys))
-            .order_by(WhseStock::itemno)
-            .order_by(WhseStock::whse)
-            .order_by(WhseStock::bin)
+            .order(WhseStock::itemno)
+            .order(WhseStock::whse)
+            .order(WhseStock::bin)
             .all(db)
             .await
             .unwrap();
@@ -378,7 +378,7 @@ async fn l13(db: &Db) -> Value {
     let count = q.clone().count(db).await.unwrap();
     let first: Vec<String> = q
         .select(Item::itemno)
-        .order_by(Item::itemno)
+        .order(Item::itemno)
         .limit(25)
         .all(db)
         .await
@@ -444,7 +444,7 @@ async fn l16(db: &Db) -> Value {
     let count = q.clone().count(db).await.unwrap();
     let first: Vec<String> = q
         .select(Customer::custno)
-        .order_by(Customer::custno)
+        .order(Customer::custno)
         .limit(10)
         .all(db)
         .await
@@ -455,7 +455,7 @@ async fn l16(db: &Db) -> Value {
 /// L17 view_over_credit.
 async fn l17(db: &Db) -> Value {
     let rows = CustOpen::filter(CustOpen::open_total.gt(CustOpen::credlim))
-        .order_by(CustOpen::custno)
+        .order(CustOpen::custno)
         .all(db)
         .await
         .unwrap();
@@ -472,7 +472,7 @@ async fn l17(db: &Db) -> Value {
 /// L18 view_single.
 async fn l18(db: &Db) -> Value {
     let r = CustOpen::filter(CustOpen::custno.eq("ACME".to_owned()))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     json!({"CUSTNO": trim(&r.custno), "CUSTNAME": r.custname, "OPEN_TOTAL": dec2(r.open_total),
@@ -482,7 +482,7 @@ async fn l18(db: &Db) -> Value {
 /// L19 notes_for_customer.
 async fn l19(db: &Db) -> Value {
     let rows = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("ACME"))
-        .order_by(Note::seq)
+        .order(Note::seq)
         .all(db)
         .await
         .unwrap();
@@ -497,15 +497,15 @@ async fn l19(db: &Db) -> Value {
 async fn l20(db: &Db) -> Value {
     let orders: Vec<i32> = Order::filter(Order::cust_no.eq("ACME".to_owned()))
         .select(Order::order_no)
-        .order_by(Order::order_no)
+        .order(Order::order_no)
         .all(db)
         .await
         .unwrap();
     let notes = Note::filter(
         Note::note_type.eq("O") & Note::note_key.in_list(orders.iter().map(|o| o.to_string())),
     )
-    .order_by(Note::note_key)
-    .order_by(Note::seq)
+    .order(Note::note_key)
+    .order(Note::seq)
     .all(db)
     .await
     .unwrap();
@@ -565,7 +565,7 @@ async fn l23(db: &Db) -> Value {
         .await
         .unwrap();
     let items = Item::filter(Item::itemno.in_list(ids))
-        .order_by(Item::itemno)
+        .order(Item::itemno)
         .all(db)
         .await
         .unwrap();
@@ -586,7 +586,7 @@ async fn l24(db: &Db) -> Value {
     let s: Vec<String> = Customer::query()
         .select(Customer::state)
         .distinct()
-        .order_by(Customer::state)
+        .order(Customer::state)
         .all(db)
         .await
         .unwrap();
@@ -596,9 +596,9 @@ async fn l24(db: &Db) -> Value {
 /// L25 items_by_group_nulls_first.
 async fn l25(db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> = Item::query()
-        .group_by(Item::group_code)
+        .group(Item::group_code)
         .select((Item::group_code, count()))
-        .order_by(Item::group_code.asc().nulls_first())
+        .order(Item::group_code.asc().nulls_first())
         .all(db)
         .await
         .unwrap();
@@ -617,7 +617,7 @@ async fn l26(db: &Db) -> Value {
         Order::order_date.between(lo, hi)
             & days_between(Order::ship_date, Order::order_date).gt(14),
     )
-    .order_by(Order::order_no)
+    .order(Order::order_no)
     .select(Order::order_no)
     .all(db)
     .await
@@ -630,9 +630,9 @@ async fn l27(db: &Db) -> Value {
     let reps: Vec<(String, Option<Decimal>)> = SalesRep::query()
         .left_join_on::<Customer, _, _>(Customer::rep.eq(SalesRep::rep_code))
         .filter(SalesRep::active.eq("Y"))
-        .group_by(SalesRep::rep_code)
+        .group(SalesRep::rep_code)
         .select((SalesRep::rep_code, sum(Customer::sls01 + Customer::sls02)))
-        .order_by(SalesRep::rep_code)
+        .order(SalesRep::rep_code)
         .all(db)
         .await
         .unwrap();
@@ -672,7 +672,7 @@ fn stock_cond(item: &str, w: &str, b: &str) -> Cond<WhseStock> {
 /// L28 create_order_with_counter.
 async fn l28(db: &Db) -> Value {
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
-        let ctr = NextNum::query().for_update().find("ORDER".to_owned(), tx).await?;
+        let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
         let no = ctr.value_n;
         ctr.change().value_n(no + 1).update(tx).await?;
         let lines = [(1i16, "WIDGET-01", d("3.000"), d("12.3450")), (2, "BOLT-M6x20", d("100.000"), d("0.0725"))];
@@ -752,7 +752,7 @@ async fn l31(db: &Db) -> Value {
         let total = recompute_total(tx, 100001).await?;
         let lines: Vec<i16> = OrdLine::filter(OrdLine::order_no.eq(100001))
             .select(OrdLine::line_no)
-            .order_by(OrdLine::line_no)
+            .order(OrdLine::line_no)
             .all(tx)
             .await?;
         Ok(json!({"lines": lines, "total": dec2(total)}))
@@ -778,7 +778,7 @@ async fn l32(db: &Db) -> Value {
             .qty(d(q))
             .lastcount(today())
     };
-    WhseStock::upsert_many([
+    WhseStock::upsert_all([
         row("MAI", "A01-01", "55.000"),
         row("WST", "C01-01", "5.000"),
     ])
@@ -951,7 +951,7 @@ async fn l38(db: &Db) -> Value {
             .keyval("WIDGET-01")
     });
     let inserted = rows.len();
-    AuditLog::insert_many(rows).run(db).await.unwrap();
+    AuditLog::insert_all(rows).run(db).await.unwrap();
     let purged = AuditLog::filter(AuditLog::ts_date.lt(Date::from_ymd_opt(1999, 1, 1).unwrap()))
         .delete_all(db)
         .await
@@ -984,7 +984,7 @@ async fn l39(db: &Db) -> Value {
         .await?;
         let st: Vec<String> = Order::filter(Order::cust_no.eq("C0000001".to_owned()))
             .select(Order::status)
-            .order_by(Order::order_no)
+            .order(Order::order_no)
             .all(tx)
             .await?;
         Ok(json!({"updated": updated, "statuses": st.iter().map(|s| trim(s)).collect::<Vec<_>>()}))
@@ -1036,10 +1036,7 @@ async fn l42(db: &Db) -> Value {
                     .transaction_with::<_, _, loco_orm::Error>(
                         TxOptions::new().immediate(),
                         async |tx| {
-                            let ctr = NextNum::query()
-                                .for_update()
-                                .find("ORDER".to_owned(), tx)
-                                .await?;
+                            let ctr = NextNum::query().lock().find("ORDER".to_owned(), tx).await?;
                             let no = ctr.value_n;
                             ctr.change().value_n(no + 1).update(tx).await?;
                             Order::new()

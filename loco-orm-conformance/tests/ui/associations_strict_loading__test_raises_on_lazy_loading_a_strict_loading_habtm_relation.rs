@@ -1,5 +1,5 @@
 // strict_loading_test.rb:619 `developer.strict_loading_projects.first` (a habtm) raises `StrictLoadingViolationError`. The habtm accessor exists
-// only on a developer loaded `.with(Developer::projects)`; without it the call does not compile.
+// only on a developer loaded `.includes(Developer::projects)`; without it the call does not compile.
 
 use loco_orm::prelude::*;
 

@@ -104,7 +104,7 @@ async fn adapters__postgresql__uuid__test_treat_blank_uuid_as_nil() {
         .await
         .unwrap();
     let last = UuidType::query()
-        .order_by(UuidType::id.desc())
+        .order(UuidType::id.desc())
         .first(cx.db())
         .await
         .unwrap()
@@ -236,7 +236,7 @@ async fn adapters__postgresql__uuid__test_uuid_formats() {
             .await
             .unwrap();
         let last = UuidType::query()
-            .order_by(UuidType::id.desc())
+            .order(UuidType::id.desc())
             .first(cx.db())
             .await
             .unwrap()
@@ -479,7 +479,7 @@ async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_wit
     expected.sort();
     let got: Vec<Uuid> = forum
         .related(UForum::comments_without_joins)
-        .order_by(UForumComment::id.asc())
+        .order(UForumComment::id.asc())
         .all(cx.db())
         .await
         .unwrap()

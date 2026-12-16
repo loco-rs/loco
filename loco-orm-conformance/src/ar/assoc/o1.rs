@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 
 /// `Author`: `has_many :author_favorites` (the `AuthorFavoriteWithScope` class: a default order).
 #[model(table = "authors")]
-#[has_many(author_favorites: AuthorFavorite, foreign_key = author_id, scope = |q| q.order_by(AuthorFavorite::id))]
+#[has_many(author_favorites: AuthorFavorite, foreign_key = author_id, scope = |q| q.order(AuthorFavorite::id))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,

@@ -50,13 +50,13 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `Group.self_and_descendants` / `self_and_ancestors`, composable with filter and order.
 async fn guide_tree(db: &Db) -> Result<()> {
     let below: Vec<String> = Query::<Grp>::descendants_of(Grp::code, Grp::parent, "HW")
-        .order_by(Grp::code)
+        .order(Grp::code)
         .select(Grp::code)
         .all(db)
         .await?;
     assert_eq!(below, ["BOLT", "HW", "M6", "NUT"]);
     let up: Vec<String> = Query::<Grp>::ancestors_of(Grp::code, Grp::parent, "M6")
-        .order_by(Grp::code)
+        .order(Grp::code)
         .select(Grp::code)
         .all(db)
         .await?;

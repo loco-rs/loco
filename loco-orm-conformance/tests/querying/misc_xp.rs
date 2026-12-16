@@ -96,7 +96,7 @@ async fn relation__field_ordered_values__test_in_order_of_with_associations() {
     // one typed column for both spellings.
     for key in ["L107", "L110"] {
         let books = XpBook::query()
-            .join(XpBook::author)
+            .joins(XpBook::author)
             .in_order_of(RqAuthor::name, order.clone())
             .all(&tx)
             .await

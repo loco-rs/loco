@@ -127,7 +127,7 @@ fn snapshots() {
         "conditions, order, limit, offset",
         |d| {
             Book::filter(popular_or_old())
-                .order_by((Book::year.desc(), Book::id))
+                .order((Book::year.desc(), Book::id))
                 .limit(10)
                 .offset(20)
                 .to_sql(d)
@@ -149,7 +149,7 @@ fn snapshots() {
         "inner join on a relation",
         |d| {
             Book::query()
-                .join(Book::author)
+                .joins(Book::author)
                 .filter(Author::name.eq("Le Guin"))
                 .to_sql(d)
         },
@@ -160,7 +160,7 @@ fn snapshots() {
         "RIGHT OUTER JOIN written as the swapped LEFT OUTER JOIN (D66)",
         |d| {
             Author::query()
-                .left_join(Author::books)
+                .left_joins(Author::books)
                 .filter(Book::id.is_null())
                 .to_sql(d)
         },
@@ -171,7 +171,7 @@ fn snapshots() {
         "group, having, aggregates",
         |d| {
             Book::query()
-                .group_by(Book::author_id)
+                .group(Book::author_id)
                 .having(count().gt(1_i64))
                 .select((Book::author_id, count(), sum(Book::views), max(Book::year)))
                 .to_sql(d)
@@ -183,7 +183,7 @@ fn snapshots() {
         "in_query / not_in_query",
         |d| {
             let prolific = Book::query()
-                .group_by(Book::author_id)
+                .group(Book::author_id)
                 .having(count().gt(1_i64))
                 .select(Book::author_id);
             let banned = Book::filter(Book::views.lt(0)).select(Book::author_id);
@@ -211,12 +211,12 @@ fn snapshots() {
     snap(
         "union / union_all of queries, arms keep their order and limit",
         |d| {
-            let newest = Book::query().order_by(Book::year.desc()).limit(2);
-            let oldest = Book::query().order_by(Book::year).limit(2);
+            let newest = Book::query().order(Book::year.desc()).limit(2);
+            let oldest = Book::query().order(Book::year).limit(2);
             newest
                 .union(oldest)
                 .union_all(Book::filter(Book::views.eq(0)))
-                .order_by(Book::id)
+                .order(Book::id)
                 .to_sql(d)
         },
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM (SELECT * FROM (SELECT * FROM (SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" ORDER BY "w1_books"."year" DESC LIMIT ?) AS "__set0" UNION SELECT * FROM (SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" ORDER BY "w1_books"."year" ASC LIMIT ?) AS "__set1") AS "__set0" UNION ALL SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE "w1_books"."views" = ?) AS "w1_books" ORDER BY "w1_books"."id" ASC"#,
@@ -238,7 +238,7 @@ fn snapshots() {
         |d| {
             let tally = Query::<Tally>::cte(
                 Book::query()
-                    .group_by(Book::author_id)
+                    .group(Book::author_id)
                     .select((Book::author_id, count())),
             );
             tally.filter(Tally::books.ge(2_i64)).to_sql(d)
@@ -256,7 +256,7 @@ fn snapshots() {
                         .select((TreeNode::id, Subtree::depth + 1_i32))
                 },
             )
-            .order_by((Subtree::depth, Subtree::id))
+            .order((Subtree::depth, Subtree::id))
             .to_sql(d)
         },
         r#"WITH RECURSIVE "w1_subtree" ("id", "depth") AS (SELECT "w1_nodes"."id", ? FROM "w1_nodes" WHERE "w1_nodes"."parent_id" IS NULL UNION ALL SELECT "w1_nodes"."id", "w1_subtree"."depth" + ? FROM "w1_subtree" INNER JOIN "w1_nodes" ON "w1_nodes"."parent_id" = "w1_subtree"."id") SELECT "w1_subtree"."id", "w1_subtree"."depth" FROM "w1_subtree" ORDER BY "w1_subtree"."depth" ASC, "w1_subtree"."id" ASC"#,
@@ -267,7 +267,7 @@ fn snapshots() {
         |d| {
             let tally = Query::<Tally>::cte(
                 Book::query()
-                    .group_by(Book::author_id)
+                    .group(Book::author_id)
                     .select((Book::author_id, count())),
             );
             Author::query()
@@ -281,7 +281,7 @@ fn snapshots() {
     );
     snap(
         "for_update",
-        |d| locked_sql(&Book::filter(Book::id.eq(Id::new(1))).for_update(), d),
+        |d| locked_sql(&Book::filter(Book::id.eq(Id::new(1))).lock(), d),
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE "w1_books"."id" = ?"#,
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE "w1_books"."id" = $1 FOR UPDATE"#,
     );
@@ -289,11 +289,7 @@ fn snapshots() {
         "for_update skip_locked, for_share nowait, key-share variants",
         |d| {
             let a = locked_sql(
-                &Book::query()
-                    .order_by(Book::id)
-                    .limit(1)
-                    .for_update()
-                    .skip_locked(),
+                &Book::query().order(Book::id).limit(1).lock().skip_locked(),
                 d,
             )?;
             let b = locked_sql(&Book::query().for_share().nowait(), d)?;
@@ -306,13 +302,13 @@ fn snapshots() {
     );
     snap(
         "for_update with a join locks the queried table",
-        |d| locked_sql(&Book::query().join(Book::author).for_update(), d),
+        |d| locked_sql(&Book::query().joins(Book::author).lock(), d),
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id""#,
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id" FOR UPDATE OF "w1_books""#,
     );
     snap(
         "for_update on a distinct select",
-        |d| locked_sql(&Book::query().distinct().for_update(), d),
+        |d| locked_sql(&Book::query().distinct().lock(), d),
         r#"SELECT DISTINCT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books""#,
         "Unsupported: row lock on a derived, distinct or grouped select",
     );
@@ -320,7 +316,7 @@ fn snapshots() {
         "reverse_order",
         |d| {
             let a = Book::query()
-                .order_by((Book::year.desc().nulls_last(), Book::id))
+                .order((Book::year.desc().nulls_last(), Book::id))
                 .reverse_order()
                 .to_sql(d)?;
             let b = Book::query().reverse_order().to_sql(d)?;
@@ -399,7 +395,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (authors, _books) = seed(db).await?;
 
     // Same-scope conditions and folds.
-    let recent_books = Book::filter(recent()).order_by(Book::id).all(db).await?;
+    let recent_books = Book::filter(recent()).order(Book::id).all(db).await?;
     assert_eq!(titles(&recent_books), ["Lavinia"]);
     let none = Book::filter(Cond::any_of(Vec::<Cond<Book>>::new()))
         .all(db)
@@ -412,7 +408,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // in_query / not_in_query.
     let prolific = Book::query()
-        .group_by(Book::author_id)
+        .group(Book::author_id)
         .having(count().gt(2_i64))
         .select(Book::author_id);
     let found = Author::filter(Author::id.in_query(prolific.clone()))
@@ -420,7 +416,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(found, vec![authors[0].clone()]);
     let others = Author::filter(Author::id.not_in_query(prolific))
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(others, vec![authors[1].clone(), authors[2].clone()]);
@@ -452,19 +448,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // RIGHT OUTER JOIN as the swapped LEFT JOIN: authors with no books.
     let lonely = Author::query()
-        .left_join(Author::books)
+        .left_joins(Author::books)
         .filter(Book::id.is_null())
         .all(db)
         .await?;
     assert_eq!(lonely, vec![authors[2].clone()]);
 
     // Set operations.
-    let newest = Book::query().order_by(Book::year.desc()).limit(2);
-    let oldest = Book::query().order_by(Book::year).limit(2);
+    let newest = Book::query().order(Book::year.desc()).limit(2);
+    let oldest = Book::query().order(Book::year).limit(2);
     let ends = newest
         .clone()
         .union(oldest.clone())
-        .order_by(Book::year)
+        .order(Book::year)
         .all(db)
         .await?;
     assert_eq!(titles(&ends), ["Solaris", "Earthsea", "Fiasco", "Lavinia"]);
@@ -474,19 +470,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(deduped, 2);
     let both = Book::filter(Book::year.lt(1980))
         .intersect(Book::filter(Book::views.ge(50)))
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await?;
     assert_eq!(titles(&both), ["Earthsea", "Solaris"]);
     let rest = Book::query()
         .except(Book::filter(Book::views.ge(40)))
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await?;
     assert_eq!(titles(&rest), ["Lavinia", "Fiasco"]);
     let first_of_union = Book::filter(Book::year.lt(1965))
         .union(Book::filter(Book::year.gt(2000)))
-        .order_by(Book::year.desc())
+        .order(Book::year.desc())
         .first(db)
         .await?;
     assert_eq!(first_of_union.map(|b| b.title), Some("Lavinia".to_string()));
@@ -514,13 +510,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Common table expressions.
     let tally = Query::<Tally>::cte(
         Book::query()
-            .group_by(Book::author_id)
+            .group(Book::author_id)
             .select((Book::author_id, count())),
     );
     let busy = tally
         .clone()
         .filter(Tally::books.ge(2_i64))
-        .order_by(Tally::books.desc())
+        .order(Tally::books.desc())
         .all(db)
         .await?;
     assert_eq!(
@@ -543,7 +539,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .select((TreeNode::id, Subtree::depth + 1_i32))
         },
     )
-    .order_by((Subtree::depth, Subtree::id))
+    .order((Subtree::depth, Subtree::id))
     .all(db)
     .await?;
     assert_eq!(
@@ -552,9 +548,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
 
     // reverse_order.
-    let forward = Book::query().order_by(Book::year).all(db).await?;
+    let forward = Book::query().order(Book::year).all(db).await?;
     let mut backward = Book::query()
-        .order_by(Book::year)
+        .order(Book::year)
         .reverse_order()
         .all(db)
         .await?;
@@ -574,9 +570,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let claimed = db
         .transaction(async |tx| {
             Book::filter(Book::views.ge(0))
-                .order_by(Book::id)
+                .order(Book::id)
                 .limit(1)
-                .for_update()
+                .lock()
                 .skip_locked()
                 .first(tx)
                 .await

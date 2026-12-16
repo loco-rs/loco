@@ -93,8 +93,8 @@ async fn t01(db: &Db) -> Value {
     entry(db, "e5", None, &[], &[], vec![]).await;
     let ordered: Vec<Value> = Entry::query()
         .filter(Entry::mood.is_not_null())
-        .order_by(Entry::mood)
-        .order_by(Entry::id)
+        .order(Entry::mood)
+        .order(Entry::id)
         .all(db)
         .await
         .unwrap()
@@ -118,7 +118,7 @@ async fn t02(db: &Db) -> Value {
         return n_a();
     }
     let labels = |rows: Vec<Entry>| -> Vec<String> { rows.into_iter().map(|e| e.label).collect() };
-    let q = |c: Cond<_>| Entry::filter(c).order_by(Entry::id);
+    let q = |c: Cond<_>| Entry::filter(c).order(Entry::id);
     let any = labels(q(Entry::tags.any("a")).all(db).await.unwrap());
     let all = labels(q(Entry::scores.all(2)).all(db).await.unwrap());
     let contains = labels(
@@ -155,13 +155,13 @@ async fn t03(db: &Db) -> Value {
         .update_all(db)
         .await
         .unwrap();
-    let rows = Entry::query().order_by(Entry::id).all(db).await.unwrap();
+    let rows = Entry::query().order(Entry::id).all(db).await.unwrap();
     let out: Vec<Value> = rows
         .iter()
         .map(|e| json!([e.label, e.tags, e.scores]))
         .collect();
     let sizes: Vec<i32> = Entry::query()
-        .order_by(Entry::id)
+        .order(Entry::id)
         .select(Entry::tags.cardinality())
         .all(db)
         .await
@@ -179,7 +179,7 @@ async fn t04(db: &Db) -> Value {
     entry(db, "m3", None, &[], &[], vec![]).await;
     let names = |rows: Vec<Entry>| -> Vec<String> { rows.into_iter().map(|e| e.label).collect() };
     let rows = Entry::filter(Entry::label.like("m%"))
-        .order_by(Entry::id)
+        .order(Entry::id)
         .all(db)
         .await
         .unwrap();
@@ -194,14 +194,14 @@ async fn t04(db: &Db) -> Value {
         .collect();
     let has_sad = names(
         Entry::filter(Entry::moods.contains(vec![Mood::Sad]))
-            .order_by(Entry::id)
+            .order(Entry::id)
             .all(db)
             .await
             .unwrap(),
     );
     let any_fine = names(
         Entry::filter(Entry::moods.any(Mood::Fine))
-            .order_by(Entry::id)
+            .order(Entry::id)
             .all(db)
             .await
             .unwrap(),
@@ -239,17 +239,17 @@ async fn t05(db: &Db) -> Value {
     let overlap = ids(Stay::filter(
         Stay::during.overlaps(PgRange::from(day("2026-05-04")..day("2026-05-06"))),
     )
-    .order_by(Stay::id)
+    .order(Stay::id)
     .all(db)
     .await
     .unwrap());
     let holds = ids(Stay::filter(Stay::during.contains_value(day("2026-05-05")))
-        .order_by(Stay::id)
+        .order(Stay::id)
         .all(db)
         .await
         .unwrap());
     let big = ids(Stay::filter(Stay::guests.contains_value(4))
-        .order_by(Stay::id)
+        .order(Stay::id)
         .all(db)
         .await
         .unwrap());
@@ -273,7 +273,7 @@ async fn t06(db: &Db) -> Value {
         Timing::new().label(l).span(span).create(db).await.unwrap();
     }
     let back: Vec<Value> = Timing::query()
-        .order_by(Timing::id)
+        .order(Timing::id)
         .all(db)
         .await
         .unwrap()
@@ -281,7 +281,7 @@ async fn t06(db: &Db) -> Value {
         .map(|t| json!([t.label, t.span.months, t.span.days, t.span.micros]))
         .collect();
     let longer: Vec<String> = Timing::filter(Timing::span.gt(PgInterval::days(2)))
-        .order_by(Timing::id)
+        .order(Timing::id)
         .all(db)
         .await
         .unwrap()
@@ -306,7 +306,7 @@ async fn t07(db: &Db) -> Value {
             .unwrap();
     }
     let rows: Vec<Value> = Price::query()
-        .order_by(Price::cost)
+        .order(Price::cost)
         .all(db)
         .await
         .unwrap()
@@ -343,7 +343,7 @@ async fn t08(db: &Db) -> Value {
     let lan: Cidr = "192.168.0.0/16".parse().unwrap();
     let within = names(
         Host::filter(Host::addr.within(lan))
-            .order_by(Host::id)
+            .order(Host::id)
             .all(db)
             .await
             .unwrap(),
@@ -351,21 +351,21 @@ async fn t08(db: &Db) -> Value {
     let one: Inet = "192.168.1.99".parse().unwrap();
     let holds = names(
         Host::filter(Host::net.holds(one))
-            .order_by(Host::id)
+            .order(Host::id)
             .all(db)
             .await
             .unwrap(),
     );
     let v6 = names(
         Host::filter(Host::addr.family().eq(6))
-            .order_by(Host::id)
+            .order(Host::id)
             .all(db)
             .await
             .unwrap(),
     );
     let wide = names(
         Host::filter(Host::net.masklen().lt(24))
-            .order_by(Host::id)
+            .order(Host::id)
             .all(db)
             .await
             .unwrap(),

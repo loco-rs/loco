@@ -68,7 +68,7 @@ async fn postgres_behaviour() -> Result<()> {
     }
     // `= ALL`: every element equals 2 (an empty array is vacuously true, as in PostgreSQL).
     let all: Vec<String> = Bag::filter(Bag::scores.all(2))
-        .order_by(Bag::id)
+        .order(Bag::id)
         .select(Bag::label)
         .all(&db)
         .await?;
@@ -86,13 +86,13 @@ async fn postgres_behaviour() -> Result<()> {
         .scores(Bag::scores.array_cat(vec![7]))
         .update_all(&db)
         .await?;
-    let rows = Bag::query().order_by(Bag::id).all(&db).await?;
+    let rows = Bag::query().order(Bag::id).all(&db).await?;
     assert_eq!(rows[0].tags, ["x", "z"]);
     assert_eq!(rows[0].scores, [0, 2, 2]);
     assert_eq!(rows[1].tags, ["y"]);
     assert_eq!(rows[1].scores, [2, 3, 7]);
     let sizes: Vec<i32> = Bag::query()
-        .order_by(Bag::id)
+        .order(Bag::id)
         .select(Bag::tags.cardinality())
         .all(&db)
         .await?;

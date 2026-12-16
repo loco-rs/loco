@@ -1,5 +1,5 @@
 //! D145: how loco-orm drives sqlx. SQLite file-database pragmas, the pool options, `close`,
-//! `COPY` for large `insert_many`, and migrations serialised by the advisory lock.
+//! `COPY` for large `insert_all`, and migrations serialised by the advisory lock.
 //! SQLite always, Postgres with `ORM_PG_URL`.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -197,7 +197,7 @@ async fn copy_stores_what_insert_stores() {
 
     items_table(&copying).await;
     let n = copying
-        .transaction(async |tx| Item::insert_many(items!(1500)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(1500)).run(tx).await)
         .await
         .unwrap();
     assert_eq!(n, 1500);
@@ -205,7 +205,7 @@ async fn copy_stores_what_insert_stores() {
 
     items_table(&copying).await;
     let n = inserting
-        .transaction(async |tx| Item::insert_many(items!(1500)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(1500)).run(tx).await)
         .await
         .unwrap();
     assert_eq!(n, 1500);
@@ -217,7 +217,7 @@ async fn copy_stores_what_insert_stores() {
             Item::new().name("plain 0").qty(1).note(None::<String>),
         ));
         let err = db
-            .transaction(async |tx| Item::insert_many(dup).run(tx).await)
+            .transaction(async |tx| Item::insert_all(dup).run(tx).await)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::UniqueViolation(_)), "{label}: {err:?}");
@@ -229,7 +229,7 @@ async fn copy_stores_what_insert_stores() {
                 .note(None::<String>)
         });
         let err = db
-            .transaction(async |tx| Item::insert_many(rows).run(tx).await)
+            .transaction(async |tx| Item::insert_all(rows).run(tx).await)
             .await
             .unwrap_err();
         assert!(matches!(err, Error::CheckViolation(_)), "{label}: {err:?}");
@@ -240,7 +240,7 @@ async fn copy_stores_what_insert_stores() {
     // `on_conflict_ignore` and `returning` keep using INSERT.
     let kept = copying
         .transaction(async |tx| {
-            Item::insert_many(items!(1200))
+            Item::insert_all(items!(1200))
                 .on_conflict_ignore()
                 .run(tx)
                 .await
@@ -265,12 +265,12 @@ async fn copy_runs_only_above_the_threshold() {
         .await
         .unwrap();
     let small = db
-        .transaction(async |tx| Item::insert_many(items!(4999)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(4999)).run(tx).await)
         .await
         .unwrap();
     assert_eq!(small, 0, "4999 rows are an INSERT");
     let big = db
-        .transaction(async |tx| Item::insert_many(items!(5000)).run(tx).await)
+        .transaction(async |tx| Item::insert_all(items!(5000)).run(tx).await)
         .await
         .unwrap();
     assert_eq!(big, 5000, "5000 rows are a COPY");
@@ -288,7 +288,7 @@ async fn copy_types_are_cached_until_the_schema_cache_is_cleared() {
     items_table(&db).await;
     let run = || async {
         raw::execute("TRUNCATE d145_items").run(&db).await.unwrap();
-        Item::insert_many(items!(5000)).run(&db).await.unwrap()
+        Item::insert_all(items!(5000)).run(&db).await.unwrap()
     };
     assert_eq!(run().await, 5000);
     assert_eq!(run().await, 5000, "the second COPY reuses the types");
@@ -564,7 +564,7 @@ async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
         .unwrap();
         let rows = (0..1200).map(|i| Mix::new().n(f64::from(i) / 3.0).k(f64::from(i) + 0.5));
         let n = db
-            .transaction(async |tx| Mix::insert_many(rows).run(tx).await)
+            .transaction(async |tx| Mix::insert_all(rows).run(tx).await)
             .await
             .unwrap();
         assert_eq!(n, 1200);
@@ -592,7 +592,7 @@ async fn a_dropped_copy_leaves_the_pool_usable() {
         let tx = db.begin().await.unwrap();
         let timed_out = tokio::time::timeout(
             std::time::Duration::from_micros(micros),
-            Item::insert_many(items!(20_000)).run(&tx),
+            Item::insert_all(items!(20_000)).run(&tx),
         )
         .await
         .is_err();

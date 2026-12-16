@@ -47,7 +47,7 @@ async fn a_subtype_reads_its_toys_by_the_base_class_name() {
     let rex = Dog::find(Id::new(1), &db).await.unwrap();
     let names: Vec<String> = rex
         .related(Dog::toys)
-        .order_by(Toy::id)
+        .order(Toy::id)
         .all(&db)
         .await
         .unwrap()

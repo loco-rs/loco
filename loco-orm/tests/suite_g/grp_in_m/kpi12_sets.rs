@@ -108,9 +108,9 @@ fn strs(v: &[&str]) -> Vec<String> {
 /// savepoint when `ex` is already one).
 async fn bulk(ex: &impl Transact) -> Result<()> {
     ex.transaction(async |tx| -> Result<()> {
-        // bulk.insert_many / bulk.upsert / bulk.upsert_many.
+        // bulk.insert_all / bulk.upsert / bulk.upsert_all.
         Part::filter(Part::code.like("p%")).delete_all(tx).await?;
-        let n = Part::insert_many([
+        let n = Part::insert_all([
             Part::new().code("p1").hits(1),
             Part::new().code("p2").hits(2),
         ])
@@ -122,8 +122,8 @@ async fn bulk(ex: &impl Transact) -> Result<()> {
             .set(Part::hits, Part::hits + excluded(Part::hits))
             .run(tx)
             .await?;
-        assert_eq!(Part::filter(Part::code.eq("p1")).one(tx).await?.hits, 6);
-        Part::upsert_many([
+        assert_eq!(Part::filter(Part::code.eq("p1")).sole(tx).await?.hits, 6);
+        Part::upsert_all([
             Part::new().code("p2").hits(20),
             Part::new().code("p3").hits(30),
         ])
@@ -132,7 +132,7 @@ async fn bulk(ex: &impl Transact) -> Result<()> {
         .run(tx)
         .await?;
         let parts: Vec<(String, i32)> = Part::query()
-            .order_by(Part::code)
+            .order(Part::code)
             .select((Part::code, Part::hits))
             .all(tx)
             .await?;
@@ -148,15 +148,11 @@ async fn bulk(ex: &impl Transact) -> Result<()> {
 /// Every feature of the file once, on one executor over the seeded rows.
 async fn battery(ex: &impl Transact) -> Result<()> {
     // cte.with: a CTE of per-group counts attached to a query and joined.
-    let counts = Query::<Counts>::cte(
-        Item::query()
-            .group_by(Item::grp)
-            .select((Item::grp, count())),
-    );
+    let counts = Query::<Counts>::cte(Item::query().group(Item::grp).select((Item::grp, count())));
     let busy: Vec<i64> = counts
         .clone()
         .filter(Counts::n.ge(2))
-        .order_by(Counts::grp)
+        .order(Counts::grp)
         .select(Counts::grp)
         .all(ex)
         .await?;
@@ -165,7 +161,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .with_cte(&counts)
         .join_on::<Counts, _, _>(Counts::grp.eq(Item::grp))
         .filter(Counts::n.ge(2))
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::name)
         .all(ex)
         .await?;
@@ -182,7 +178,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
     let names: Vec<String> = Node::query()
         .with_cte(&below)
         .filter(Node::id.in_query(Tree::query().select(Tree::id)))
-        .order_by(Node::id)
+        .order(Node::id)
         .select(Node::name)
         .all(ex)
         .await?;
@@ -193,7 +189,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
     let grp1 = || Item::filter(Item::grp.eq(1));
     let either: Vec<String> = low()
         .union(grp1())
-        .order_by(Item::name)
+        .order(Item::name)
         .select(Item::name)
         .all(ex)
         .await?;
@@ -216,14 +212,14 @@ async fn battery(ex: &impl Transact) -> Result<()> {
 
     // window.over: running sum and a rank per group.
     let win: Vec<(String, Option<i64>, i64)> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select((
             Item::name,
-            sum(Item::score).over(Window::new().order_by(Item::id)),
+            sum(Item::score).over(Window::new().order(Item::id)),
             rank().over(
                 Window::new()
                     .partition_by(Item::grp)
-                    .order_by(Item::score.desc()),
+                    .order(Item::score.desc()),
             ),
         ))
         .all(ex)
@@ -244,8 +240,8 @@ async fn battery(ex: &impl Transact) -> Result<()> {
 
     // select.expr / order.by_expr: computed columns and an ordering by an expression.
     let exprs: Vec<(String, i32, String)> = Item::query()
-        .order_by((Item::score + 1).desc())
-        .order_by(Item::id)
+        .order((Item::score + 1).desc())
+        .order(Item::id)
         .select((Item::name, Item::score + 1, upper(Item::name)))
         .all(ex)
         .await?;
@@ -261,7 +257,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
         .map(|(n, s, u)| (n.to_string(), s, u.to_string()))
     );
     let by_len: Vec<String> = Item::query()
-        .order_by((case().when(Item::grp.eq(3), 0).otherwise(1), Item::id))
+        .order((case().when(Item::grp.eq(3), 0).otherwise(1), Item::id))
         .select(Item::name)
         .all(ex)
         .await?;
@@ -286,7 +282,7 @@ async fn battery(ex: &impl Transact) -> Result<()> {
     assert_eq!(listed, strs(&["d", "a", "c"]));
     let unfiltered: Vec<String> = Item::query()
         .in_order_of_unfiltered(Item::name, ["e", "a"])
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::name)
         .all(ex)
         .await?;

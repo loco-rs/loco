@@ -42,13 +42,13 @@ impl crate::ser::Ser for Developer {
 #[has_and_belongs_to_many(
     developers: Developer,
     join_table = "developers_projects",
-    scope = |q| q.distinct().order_by(Developer::name.desc()).order_by(Developer::id.desc())
+    scope = |q| q.distinct().order(Developer::name.desc()).order(Developer::id.desc())
 )]
 // `-> { order "developers.name desc, developers.id desc" }`
 #[has_and_belongs_to_many(
     non_unique_developers: Developer,
     join_table = "developers_projects",
-    scope = |q| q.order_by(Developer::name.desc()).order_by(Developer::id.desc())
+    scope = |q| q.order(Developer::name.desc()).order(Developer::id.desc())
 )]
 // `-> { where("name = 'David'").distinct }` and `-> { where(name: "David").distinct }`
 #[has_and_belongs_to_many(

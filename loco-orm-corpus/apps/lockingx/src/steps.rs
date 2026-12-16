@@ -41,9 +41,9 @@ async fn l01(db: &Db) -> Value {
     let d = db.dialect();
     let base = || Item::query().filter(Item::id.eq(iid(1)));
     json!({
-        "update": clause(&base().for_update().to_sql(d).unwrap()),
-        "skip_locked": clause(&base().for_update().skip_locked().to_sql(d).unwrap()),
-        "nowait": clause(&base().for_update().nowait().to_sql(d).unwrap()),
+        "update": clause(&base().lock().to_sql(d).unwrap()),
+        "skip_locked": clause(&base().lock().skip_locked().to_sql(d).unwrap()),
+        "nowait": clause(&base().lock().nowait().to_sql(d).unwrap()),
         "no_key": clause(&base().for_no_key_update().to_sql(d).unwrap()),
         "key_share": clause(&base().for_key_share().to_sql(d).unwrap()),
         "share": clause(&base().for_share().to_sql(d).unwrap()),
@@ -60,12 +60,12 @@ async fn l02(db: &Db) -> Value {
         .transaction(async |tx| {
             Item::query()
                 .filter(Item::id.eq(iid(1)))
-                .for_update()
+                .lock()
                 .all(tx)
                 .await?;
             let rows: Vec<Item> = Item::query()
-                .order_by(Item::id)
-                .for_update()
+                .order(Item::id)
+                .lock()
                 .skip_locked()
                 .all(db)
                 .await?;
@@ -85,14 +85,14 @@ async fn l03(db: &Db) -> Value {
         .transaction(async |tx| {
             Item::query()
                 .filter(Item::id.eq(iid(1)))
-                .for_update()
+                .lock()
                 .all(tx)
                 .await?;
             let held = db
                 .transaction(async |inner| {
                     Item::query()
                         .filter(Item::id.eq(iid(1)))
-                        .for_update()
+                        .lock()
                         .nowait()
                         .all(inner)
                         .await

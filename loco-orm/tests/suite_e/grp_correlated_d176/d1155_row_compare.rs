@@ -41,8 +41,8 @@ async fn seed(db: &Db) {
 macro_rules! ids {
     ($db:expr, $cond:expr) => {
         Event::filter($cond)
-            .order_by(Event::day)
-            .order_by(Event::seq)
+            .order(Event::day)
+            .order(Event::seq)
             .select((Event::day, Event::seq))
             .all($db)
             .await

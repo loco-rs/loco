@@ -30,9 +30,9 @@ fn ts(t: Option<Timestamp>) -> Value {
 }
 
 async fn state(db: &Db) -> Value {
-    let sites = Site::query().order_by(Site::id).all(db).await.unwrap();
-    let pages = Page::query().order_by(Page::id).all(db).await.unwrap();
-    let notes = Note::query().order_by(Note::id).all(db).await.unwrap();
+    let sites = Site::query().order(Site::id).all(db).await.unwrap();
+    let pages = Page::query().order(Page::id).all(db).await.unwrap();
+    let notes = Note::query().order(Note::id).all(db).await.unwrap();
     json!({
         "sites": sites.iter().map(|s| json!([s.id.get(), s.pages_count, ts(Some(s.updated_at)), ts(s.touched_at)])).collect::<Vec<_>>(),
         "pages": pages.iter().map(|p| json!([p.id.get(), p.notes_count, ts(Some(p.updated_at)), ts(p.edited_at), ts(p.reviewed_at)])).collect::<Vec<_>>(),
@@ -111,7 +111,7 @@ async fn u07(db: &Db) -> Value {
 /// U08 `touch` on a note: the chain page, site; no counter moves.
 async fn u08(db: &Db) -> Value {
     let n = Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .first(db)
         .await
         .unwrap()

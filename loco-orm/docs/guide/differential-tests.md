@@ -39,7 +39,7 @@ exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) &
 Parent::kids.any(cond)
 Kid::query().distinct().select(Kid::a)         // distinct + count / count_distinct
 Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
-Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
+Parent::query().includes(Parent::kids.order(Kid::id)) // preload; .eager_load(Parent::kids)
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -60,7 +60,7 @@ exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) &
 Parent::kids.any(cond.clone());
 Kid::query().distinct().select(Kid::a);         // distinct + count / count_distinct
 Kid::query().filter(cond).select(Kid::b).all(db).await?; // pluck; .first(db) is pick
-Parent::query().with(Parent::kids.order_by(Kid::id)); // preload; .eager_load(Parent::kids)
+Parent::query().includes(Parent::kids.order(Kid::id)); // preload; .eager_load(Parent::kids)
 # Ok(()) }
 ```
 
@@ -69,8 +69,8 @@ Parent::query().with(Parent::kids.order_by(Kid::id)); // preload; .eager_load(Pa
 `tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
 PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
 every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
-`delete_all` (predicate, `IN` subquery, joined), `insert_many` (plain and `on_conflict_ignore`),
-`upsert_many` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
+`delete_all` (predicate, `IN` subquery, joined), `insert_all` (plain and `on_conflict_ignore`),
+`upsert_all` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
 `ignore()`), `counters(..).add`, `touch_all` and `in_batches(n).update_all`.
 
 ```rust,no_run
@@ -90,9 +90,9 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 # let cond: Cond<Item> = any();
 # let rows = vec![Item::new().owner_id(Id::<Owner>::new(1i64)).code("a").hits(1i64)];
 Item::filter(cond).change().hits(Item::hits + 2).update_all(db).await?;
-Item::query().join(Item::owner).filter(Owner::a.lt(3))
+Item::query().joins(Item::owner).filter(Owner::a.lt(3))
     .change().hits(joined::<Item, _>(Owner::a)).update_all(db).await?;
-Item::upsert_many(rows).on_conflict(Item::code)
+Item::upsert_all(rows).on_conflict(Item::code)
     .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
 # Ok(()) }
 ```
@@ -193,7 +193,7 @@ populated tables. The SQLite migrator refuses to rebuild a table that a raw `exe
 
 ## 331. Row locks and optimistic locking across contexts (CM, D928)
 
-`for_update()`, `for_share()`, `.skip_locked()` and `.nowait()` run the same on a `Db`, a transaction, a savepoint and a
+`lock()`, `for_share()`, `.skip_locked()` and `.nowait()` run the same on a `Db`, a transaction, a savepoint and a
 pool of one connection. On PostgreSQL a second session that meets a held row gets `Error::LockTimeout` from
 `nowait`, steps over it with `skip_locked`, and two claimers using `skip_locked` never take the same row. SQLite has
 no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
@@ -202,9 +202,9 @@ row gets `Error::Stale` from `update` and from `delete`.
 
 ## 332. Nested, filtered and counted preloads across contexts (CM, D929)
 
-`.with(Shop::items.order_by(Item::name).with(Item::notes))` loads two levels in one batch per level, and the same
+`.includes(Shop::items.order(Item::name).includes(Item::notes))` loads two levels in one batch per level, and the same
 call gives the same rows on a `Db`, a transaction, a savepoint, a pool of one connection and a current-thread runtime.
-`Shop::items.filter(..)` and `.order_by(..)` shape the loaded rows of each parent; a parent with no match gets an
+`Shop::items.filter(..)` and `.order(..)` shape the loaded rows of each parent; a parent with no match gets an
 empty list, and a missing `has_one` gives `None`. A soft-deleted target is left out unless the preload says
 `with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
 A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.
@@ -244,7 +244,7 @@ binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum ty
 
 ## 336. Joins across contexts (CM, D1700)
 
-`join` and `left_join` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
+`joins` and `left_joins` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
 (a player and their coach), return the same rows on a `Db`, a transaction, a savepoint, a one-connection pool, a
 current-thread runtime, a reader and a non-default PG schema. An inner join drops a parent with no children, a left join
 keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
@@ -262,7 +262,7 @@ moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counte
 ## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
 
 `cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
-`insert_many`, `upsert` and `upsert_many`, expression selects and orderings (`score + 1`, `upper`, `case()`),
+`insert_all`, `upsert` and `upsert_all`, expression selects and orderings (`score + 1`, `upper`, `case()`),
 `Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
 one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
 inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
@@ -278,7 +278,7 @@ with callbacks writes only inside a transaction.
 
 ### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
 
-Polymorphic `has_many`, `belongs_to` (`with(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
+Polymorphic `has_many`, `belongs_to` (`includes(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
 `touch` of a parent on a child write (flushed at commit inside a transaction), `column_cmp`, correlated `exists`, `in_query`,
 tuple `in_list`, `raw::condition(..).bind(..)` and JSON `text_at` / `number_at` filters agree on both dialects. A failed
 block rolls back, a nested failed block undoes only itself, a named savepoint goes through `rollback_to` and `release`,
@@ -302,8 +302,8 @@ are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. 
 
 ## 453. A JSON, CTE, window and bulk-write workout (SX, D1116)
 
-The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_many(..).returning(tx)` and `upsert_many(..).set(col, excluded(col))` with `.returning(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group_by` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
+The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_all(..).returning(tx)` and `upsert_all(..).set(col, excluded(col))` with `.returning(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
 
 Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
-**`insert_many` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+**`insert_all` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.

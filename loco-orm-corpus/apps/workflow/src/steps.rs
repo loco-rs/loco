@@ -60,7 +60,7 @@ async fn pstate(db: &Db, id: i64) -> Value {
 
 async fn tasks_of(db: &Db, id: i64) -> Vec<Value> {
     Task::filter(Task::project_id.eq(Id::<Project>::new(id)))
-        .order_by(Task::id)
+        .order(Task::id)
         .all(db)
         .await
         .unwrap()
@@ -76,8 +76,8 @@ fn task(title: &str, state: State, hours: i32) -> TaskParams {
 /// workflow.01 enum scopes, predicates and groupings.
 async fn w01(db: &Db) -> Value {
     let counts: Vec<Value> = Project::query()
-        .order_by(Project::status)
-        .group_by(Project::status)
+        .order(Project::status)
+        .group(Project::status)
         .select((Project::status, count()))
         .all(db)
         .await
@@ -85,7 +85,7 @@ async fn w01(db: &Db) -> Value {
         .into_iter()
         .map(|(s, n): (Status, i64)| json!([status_s(s), n]))
         .collect();
-    let names = |q: Query<Project>| q.order_by(Project::id).select(Project::name);
+    let names = |q: Query<Project>| q.order(Project::id).select(Project::name);
     let active = names(Project::filter(Project::status.eq(Status::Active)))
         .all(db)
         .await
@@ -95,7 +95,7 @@ async fn w01(db: &Db) -> Value {
         .await
         .unwrap();
     let predicates: Vec<Value> = Project::query()
-        .order_by(Project::id)
+        .order(Project::id)
         .all(db)
         .await
         .unwrap()
@@ -110,8 +110,8 @@ async fn w01(db: &Db) -> Value {
         })
         .collect();
     let task_states: Vec<Value> = Task::query()
-        .order_by(Task::state)
-        .group_by(Task::state)
+        .order(Task::state)
+        .group(Task::state)
         .select((Task::state, count()))
         .all(db)
         .await
@@ -124,7 +124,7 @@ async fn w01(db: &Db) -> Value {
         .await
         .unwrap();
     let not_done: Vec<String> = Task::filter(Task::state.ne(State::Done))
-        .order_by(Task::id)
+        .order(Task::id)
         .select(Task::title)
         .all(db)
         .await
@@ -142,9 +142,9 @@ async fn w01(db: &Db) -> Value {
     .await
     .unwrap();
     let summed: Vec<Value> = Project::query()
-        .join(Project::tasks)
-        .order_by(Project::status)
-        .group_by(Project::status)
+        .joins(Project::tasks)
+        .order(Project::status)
+        .group(Project::status)
         .select((Project::status, sum(Task::hours)))
         .all(db)
         .await
@@ -179,7 +179,7 @@ async fn w02(db: &Db) -> Value {
         .await
         .unwrap();
     let after: Vec<Value> = Project::query()
-        .order_by(Project::id)
+        .order(Project::id)
         .all(db)
         .await
         .unwrap()
@@ -187,7 +187,7 @@ async fn w02(db: &Db) -> Value {
         .map(|x| json!([x.name, status_s(x.status), x.lock_version]))
         .collect();
     let archived: Vec<String> = Project::filter(Project::status.eq(Status::Archived))
-        .order_by(Project::id)
+        .order(Project::id)
         .select(Project::name)
         .all(db)
         .await
@@ -201,7 +201,7 @@ async fn w02(db: &Db) -> Value {
         .await
         .unwrap();
     let doing: Vec<i64> = Task::filter(Task::state.eq(State::Doing))
-        .order_by(Task::id)
+        .order(Task::id)
         .select(Task::id)
         .all(db)
         .await
@@ -339,7 +339,7 @@ async fn w05(db: &Db) -> Value {
         .map(|t| json!([t[1], t[2], t[3]]))
         .collect();
     let task_ids: Vec<i64> = Task::filter(Task::project_id.eq(p.id))
-        .order_by(Task::id)
+        .order(Task::id)
         .select(Task::id)
         .all(db)
         .await
@@ -355,7 +355,7 @@ async fn w05(db: &Db) -> Value {
 async fn w06(db: &Db) -> Value {
     let p = Project::find(4, db).await.unwrap();
     let t: Vec<Id<Task>> = Task::filter(Task::project_id.eq(p.id))
-        .order_by(Task::id)
+        .order(Task::id)
         .select(Task::id)
         .all(db)
         .await
@@ -436,7 +436,7 @@ async fn w07(db: &Db) -> Value {
         Err(e) => panic!("{e}"),
     };
     let titles: Vec<String> = Task::filter(Task::project_id.eq(p.id))
-        .order_by(Task::id)
+        .order(Task::id)
         .select(Task::title)
         .all(db)
         .await
@@ -642,7 +642,7 @@ async fn w14(db: &Db) -> Value {
     .unwrap();
     let log = take_log();
     let names: Vec<String> = Project::filter(Project::name.in_list(["Lambda", "Mu", "Nu"]))
-        .order_by(Project::name)
+        .order(Project::name)
         .select(Project::name)
         .all(db)
         .await
@@ -717,7 +717,7 @@ async fn w16(db: &Db) -> Value {
     .unwrap();
     let log = take_log();
     let names: Vec<String> = Project::filter(Project::name.in_list(["Pi", "Rho", "Sigma"]))
-        .order_by(Project::name)
+        .order(Project::name)
         .select(Project::name)
         .all(db)
         .await
@@ -730,7 +730,7 @@ async fn w17(db: &Db) -> Value {
     let p = Project::find(4, db).await.unwrap();
     let stale = Project::find(4, db).await.unwrap();
     let first = Task::filter(Task::project_id.eq(p.id))
-        .order_by(Task::id)
+        .order(Task::id)
         .select(Task::id)
         .first(db)
         .await
@@ -757,7 +757,7 @@ async fn w17(db: &Db) -> Value {
 /// workflow.18 the end state.
 async fn w18(db: &Db) -> Value {
     let projects: Vec<Value> = Project::query()
-        .order_by(Project::id)
+        .order(Project::id)
         .all(db)
         .await
         .unwrap()
@@ -765,8 +765,8 @@ async fn w18(db: &Db) -> Value {
         .map(|p| json!([p.name, status_s(p.status), p.lock_version]))
         .collect();
     let tasks: Vec<Value> = Task::query()
-        .order_by(Task::state)
-        .group_by(Task::state)
+        .order(Task::state)
+        .group(Task::state)
         .select((Task::state, count()))
         .all(db)
         .await

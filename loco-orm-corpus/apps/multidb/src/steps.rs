@@ -107,7 +107,7 @@ fn registry() -> &'static Registry {
 async fn names(scope: &Scope) -> Vec<String> {
     let routed = registry().route(PRIMARY, scope).unwrap();
     Widget::query()
-        .order_by(Widget::id)
+        .order(Widget::id)
         .all(&routed)
         .await
         .unwrap()
@@ -221,7 +221,7 @@ fn replica_url() -> String {
 
 /// MD08: the primary's table.
 async fn md08(db: &Db) -> Value {
-    let rows = Widget::query().order_by(Widget::id).all(db).await.unwrap();
+    let rows = Widget::query().order(Widget::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|w| json!([w.id.into_inner(), w.name]))

@@ -81,7 +81,7 @@ where
 }
 
 async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
-    query.order_by(Item::id).select(Item::name).all(db).await
+    query.order(Item::id).select(Item::name).all(db).await
 }
 
 /// Tea (40) > Green tea (55) > Sencha (70); Coffee (90); Mug (60) in the other shop.
@@ -152,7 +152,7 @@ fn between_snapshots() {
         "having never",
         |d| {
             Item::query()
-                .group_by(Item::shop_id)
+                .group(Item::shop_id)
                 .having(Cond::<Item>::never())
                 .select(Item::shop_id)
                 .to_sql(d)
@@ -179,14 +179,14 @@ async fn between_checks(db: &Db) -> Result<()> {
     assert_eq!(outside, ["Tea", "Coffee"]);
     // The constants are keywords the database evaluates.
     let none = Item::query()
-        .group_by(Item::shop_id)
+        .group(Item::shop_id)
         .having(Cond::<Item>::never())
         .select(Item::shop_id)
         .all(db)
         .await?;
     assert!(none.is_empty());
     let all = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(case().when(Cond::<Item>::always(), Item::price).end())
         .all(db)
         .await?;
@@ -232,7 +232,7 @@ fn case_of_snapshots() {
 
 async fn case_of_checks(db: &Db) -> Result<()> {
     let codes = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(
             case_of(Item::name)
                 .when("Tea", 1)
@@ -245,7 +245,7 @@ async fn case_of_checks(db: &Db) -> Result<()> {
 
     // No ELSE: NULL when no candidate matches, so the type is an `Option`.
     let labels: Vec<Option<String>> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(
             case_of(Item::price)
                 .when(40, "forty")
@@ -273,7 +273,7 @@ async fn case_of_checks(db: &Db) -> Result<()> {
 
     // A NULL operand matches no candidate, a NULL one included.
     let roots = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(
             case_of(Item::parent_id)
                 .when(Id::<Item>::new(1), "child of tea")
@@ -354,7 +354,7 @@ fn bare_union_snapshots() {
         |d| {
             Item::filter(Item::price.lt(50))
                 .union_all(Item::filter(Item::price.gt(80)))
-                .order_by(Item::price.desc())
+                .order(Item::price.desc())
                 .to_sql(d)
         },
         r#"SELECT {COLS} FROM ({ITEM} WHERE "q2_items"."price" < ? UNION ALL {ITEM} WHERE "q2_items"."price" > ?) AS "q2_items" ORDER BY "q2_items"."price" DESC"#,
@@ -486,7 +486,7 @@ async fn common_table_checks(db: &Db) -> Result<()> {
     let above = Item::query()
         .with_cte(&line)
         .join_on::<Lineage, _, _>(Lineage::id.eq(Item::id));
-    let above: Vec<String> = above.order_by(Item::id).select(Item::name).all(db).await?;
+    let above: Vec<String> = above.order(Item::id).select(Item::name).all(db).await?;
     assert_eq!(above, ["Tea", "Green tea", "Sencha"]);
     // The common table read by name inside a subquery, defined on the statement.
     let within = Item::query()
@@ -523,7 +523,7 @@ fn alias_snapshots() {
             Item::query()
                 .left_join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
                 .filter(Parent::col(Item::price).lt(50))
-                .order_by(Parent::col(Item::name))
+                .order(Parent::col(Item::name))
                 .to_sql(d)
         },
         r#"{ITEM} LEFT OUTER JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < ? ORDER BY "parents"."name" ASC"#,
@@ -534,7 +534,7 @@ fn alias_snapshots() {
 async fn alias_checks(db: &Db) -> Result<()> {
     let pairs: Vec<(String, String)> = Item::query()
         .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
-        .order_by(Item::id)
+        .order(Item::id)
         .select((Item::name, Parent::col(Item::name)))
         .all(db)
         .await?;
@@ -548,7 +548,7 @@ async fn alias_checks(db: &Db) -> Result<()> {
     // A left-joined alias reads as nullable.
     let with_parent: Vec<(String, Option<String>)> = Item::query()
         .left_join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
-        .order_by(Item::id)
+        .order(Item::id)
         .select((Item::name, Parent::col(Item::name)))
         .all(db)
         .await?;
@@ -584,7 +584,7 @@ async fn guide_alias(db: &Db) -> Result<()> {
     // Every item with the name of the item above it, if there is one.
     let rows: Vec<(String, Option<String>)> = Item::query()
         .left_join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
-        .order_by(Item::name)
+        .order(Item::name)
         .select((Item::name, Above::col(Item::name)))
         .all(db)
         .await?;
@@ -659,7 +659,7 @@ async fn tableless_and_scalar_checks(db: &Db) -> Result<()> {
     assert_eq!((any, none), (Some(true), Some(false)));
 
     let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
-    let dearer = Item::filter(Item::price.gt(mug.scalar())).order_by(Item::id);
+    let dearer = Item::filter(Item::price.gt(mug.scalar())).order(Item::id);
     assert_eq!(names(dearer, db).await?, ["Sencha", "Coffee"]);
     // An aggregate select is one value too; here the dearest item.
     let dearest = Item::query().select(max(Item::price));
@@ -671,7 +671,7 @@ async fn tableless_and_scalar_checks(db: &Db) -> Result<()> {
     assert!(names(unknown, db).await?.is_empty());
     // Selected, it is nullable.
     let beside: Vec<(String, Option<i32>)> = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .limit(1)
         .select((Item::name, dearest.scalar()))
         .all(db)

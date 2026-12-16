@@ -117,7 +117,7 @@ async fn guide_example(db: &Db) -> Result<Crew> {
 async fn linked(crew: &Crew, db: &Db) -> Result<Vec<Option<String>>> {
     Ok(crew
         .related(Crew::tags)
-        .order_by(Tag::id)
+        .order(Tag::id)
         .all(db)
         .await?
         .into_iter()

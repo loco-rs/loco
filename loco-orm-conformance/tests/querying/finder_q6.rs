@@ -72,7 +72,7 @@ async fn finder__test_exists_uses_existing_scope() {
         .unwrap();
     let post = david
         .related(Author::posts)
-        .order_by(Post::id)
+        .order(Post::id)
         .first(&tx)
         .await
         .unwrap()
@@ -100,14 +100,14 @@ async fn finder__test_any_with_scope_on_hash_includes() {
         .unwrap();
     let post = david
         .related(j1::Author::posts)
-        .order_by(j1::Post::id)
+        .order(j1::Post::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let categories = j1::Categorization::query()
-        .join(j1::Categorization::author)
-        .join(j1::Author::posts)
+        .joins(j1::Categorization::author)
+        .joins(j1::Author::posts)
         .filter(j1::Post::id.eq(post.id));
     check("L230", &categories.exists(&tx).await);
 }
@@ -170,7 +170,7 @@ async fn finder__test_exists_with_distinct_and_offset_and_eagerload_and_order() 
             .eager_load(Post::comments)
             .distinct()
             .offset(offset)
-            .order_by(loco_orm_conformance::ar::assoc::r1::Comment::post_id.asc())
+            .order(loco_orm_conformance::ar::assoc::r1::Comment::post_id.asc())
     };
     check("L357", &comments(10).exists(&tx).await);
     check("L358", &comments(11).exists(&tx).await);
@@ -195,7 +195,7 @@ async fn finder__test_exists_with_joins() {
         .join_as::<RepliesTopics, _, _>(replies_on!())
         .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
         .filter(RepliesTopics::col(Reply::approved).eq(true))
-        .order_by(RepliesTopics::col(Reply::created_at).desc())
+        .order(RepliesTopics::col(Reply::created_at).desc())
         .exists(&tx)
         .await;
     check("L396", &found);
@@ -209,7 +209,7 @@ async fn finder__test_exists_with_left_joins() {
         .left_join_as::<RepliesTopics, _, _>(replies_on!())
         .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
         .filter(RepliesTopics::col(Reply::approved).eq(true))
-        .order_by(RepliesTopics::col(Reply::created_at).desc())
+        .order(RepliesTopics::col(Reply::created_at).desc())
         .exists(&tx)
         .await;
     check("L400", &found);
@@ -222,7 +222,7 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
     // `assert_no_queries { .. limit(0).exists? }`: a zero limit is answered without a statement.
     let (found, sql) = capture(
         ReplyTopic::query()
-            .with(ReplyTopic::replies)
+            .includes(ReplyTopic::replies)
             .limit(0)
             .exists(&tx),
     )
@@ -232,7 +232,7 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
     // `limit(1).where("0 = 1")`: one probe. A key is never NULL, so `id IS NULL` is the false filter.
     let (found, sql) = capture(
         ReplyTopic::query()
-            .with(ReplyTopic::replies)
+            .includes(ReplyTopic::replies)
             .limit(1)
             .filter(ReplyTopic::id.is_null())
             .exists(&tx),
@@ -255,7 +255,7 @@ async fn finder__test_exists_with_distinct_association_includes_and_limit() {
     .await;
     let tx = cx.tx().await;
     let author = j1::Author::query()
-        .order_by(j1::Author::id)
+        .order(j1::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -283,7 +283,7 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
     .await;
     let tx = cx.tx().await;
     let author = j1::Author::query()
-        .order_by(j1::Author::id)
+        .order(j1::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -298,7 +298,7 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
                     & j1::Comment::post_id.eq(j1::Post::id)
                     & j1::Comment::type_.in_list(["SpecialComment", "SubSpecialComment"]),
             )
-            .order_by(j1::Comment::tags_count.desc())
+            .order(j1::Comment::tags_count.desc())
     };
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
     check("L422", &sql.statements.len());
@@ -337,7 +337,7 @@ async fn finder__test_include_on_unloaded_relation_with_offset() {
     let (found, sql) = capture(
         Customer::query()
             .offset(1)
-            .order_by(Customer::name.asc())
+            .order(Customer::name.asc())
             .contains(Id::<Customer>::new(fixtures::customers::MARY), &tx),
     )
     .await;
@@ -356,7 +356,7 @@ async fn finder__test_member_on_unloaded_relation_with_offset() {
     let (found, sql) = capture(
         Customer::query()
             .offset(1)
-            .order_by(Customer::name.asc())
+            .order(Customer::name.asc())
             .contains(Id::<Customer>::new(fixtures::customers::MARY), &tx),
     )
     .await;
@@ -476,7 +476,7 @@ async fn finder__test_find_with_order_limit_and_offset_matches_unordered_path() 
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let ids = Developer::query()
-        .order_by(Developer::id.asc())
+        .order(Developer::id.asc())
         .ids(&tx)
         .await
         .unwrap();
@@ -484,7 +484,7 @@ async fn finder__test_find_with_order_limit_and_offset_matches_unordered_path() 
     // Rails' `[limit, offset]` pairs; every one runs both paths over the same keys.
     for (limit, offset) in [(3, 2), (4, 7), (3, 9), (5, 9), (2, 11), (3, 15), (11, 0)] {
         let ordered = Developer::query()
-            .order_by(Developer::id.asc())
+            .order(Developer::id.asc())
             .limit(limit)
             .offset(offset)
             .find_many(ids.clone(), &tx)
@@ -644,7 +644,7 @@ async fn finder__test_find_by_association_subquery() {
     // `firm.account`, and `Account.find_by(firm: Firm.where(id: firm))`.
     let own = first_firm
         .related(Company::account)
-        .order_by(Account::id)
+        .order(Account::id)
         .first(&tx)
         .await
         .unwrap()
@@ -706,7 +706,7 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let relation = || Topic::filter(Topic::author_name.eq("Carl"));
-    check_err("L835", &relation().one(&tx).await);
+    check_err("L835", &relation().sole(&tx).await);
     // `error.record` is the relation itself (L839 is its class); its count is the two matches.
     check("L840", &relation().count(&tx).await);
 }
@@ -816,7 +816,7 @@ fn sti_comments() -> Id<t3::Post> {
 /// `post.comments.order(id: :asc)` over the STI post `sti_comments`.
 fn sti_comments_of(post: &t3::Post) -> Query<t3::Comment> {
     post.related(t3::Post::comments)
-        .order_by(t3::Comment::id.asc())
+        .order(t3::Comment::id.asc())
 }
 
 #[tokio::test]
@@ -890,11 +890,11 @@ async fn finder__test_find_with_hash_conditions_on_joined_table() {
     let tx = cx.tx().await;
     let firms = || {
         Company::filter(Company::type_.eq("Firm"))
-            .join(Company::account)
+            .joins(Company::account)
             .filter(Account::credit_limit.eq(50))
     };
     check("L1407", &firms().count(&tx).await);
-    let first = firms().order_by(Company::id).first(&tx).await.unwrap();
+    let first = firms().order(Company::id).first(&tx).await.unwrap();
     check("L1408", &first.as_ref().map(AsClass));
 }
 
@@ -905,11 +905,11 @@ async fn finder__test_find_with_hash_conditions_on_joined_table_and_with_range()
     let firms = || {
         Company::filter(Company::type_.eq("DependentFirm"))
             .filter(Company::name.eq("RailsCore"))
-            .join(Company::account)
+            .joins(Company::account)
             .filter(Account::credit_limit.between(55, 60))
     };
     check("L1413", &firms().count(&tx).await);
-    let first = firms().order_by(Company::id).first(&tx).await.unwrap();
+    let first = firms().order(Company::id).first(&tx).await.unwrap();
     check("L1414", &first.as_ref().map(AsClass));
 }
 
@@ -918,7 +918,7 @@ async fn finder__test_condition_hash_interpolation() {
     let cx = Cx::new(&["companies", "topics"]).await;
     let tx = cx.tx().await;
     let signals = Company::filter(Company::name.eq("37signals"))
-        .order_by(Company::id)
+        .order(Company::id)
         .first(&tx)
         .await
         .unwrap();
@@ -930,13 +930,13 @@ async fn finder__test_condition_hash_interpolation() {
             .map(|c| serde_json::json!({ "__class": c.type_ })),
     );
     let none = Company::filter(Company::name.eq("37signals!"))
-        .order_by(Company::id)
+        .order(Company::id)
         .first(&tx)
         .await
         .unwrap();
     check("L1484", &none.as_ref().map(AsClass));
     let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
-        .order_by(Topic::id)
+        .order(Topic::id)
         .first(&tx)
         .await
         .unwrap()
@@ -956,7 +956,7 @@ async fn finder__test_hash_condition_find_with_escaped_characters() {
     let name = "Ain't noth'n like' #stuff";
     Company::new().name(name).create(&tx).await.unwrap();
     let found = Company::filter(Company::name.eq(name))
-        .order_by(Company::id)
+        .order(Company::id)
         .first(&tx)
         .await
         .unwrap();
@@ -979,13 +979,13 @@ async fn finder__test_condition_local_time_interpolation_with_default_timezone_u
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let topic = ReplyTopic::query()
-        .order_by(ReplyTopic::id)
+        .order(ReplyTopic::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = ReplyTopic::filter(ReplyTopic::written_on.eq(local_written_on(&topic)))
-        .order_by(ReplyTopic::id)
+        .order(ReplyTopic::id)
         .first(&tx)
         .await;
     check("L1614", &found);
@@ -996,13 +996,13 @@ async fn finder__test_hash_condition_local_time_interpolation_with_default_timez
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let topic = ReplyTopic::query()
-        .order_by(ReplyTopic::id)
+        .order(ReplyTopic::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let found = ReplyTopic::query()
-        .order_by(ReplyTopic::id)
+        .order(ReplyTopic::id)
         .find_by(ReplyTopic::written_on.eq(local_written_on(&topic)), &tx)
         .await;
     check("L1623", &found);
@@ -1028,7 +1028,7 @@ async fn finder__test_exists_with_polymorphic_relation() {
         .unwrap();
     let relation = || {
         TPost::query()
-            .join(TPost::taggings)
+            .joins(TPost::taggings)
             .filter(Tagging::comment.eq("tagging comment"))
     };
     check(

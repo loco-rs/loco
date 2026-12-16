@@ -81,7 +81,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(seen.lock().unwrap().is_empty());
     // A belongs_to read is as ever (Rails marks only a has_many's rows).
     let book = Book::find(one.id, db).await?.strict_loading_n_plus_one();
-    assert_eq!(book.related(Book::author).one(db).await?.name, "Ann");
+    assert_eq!(book.related(Book::author).sole(db).await?.name, "Ann");
     assert_eq!(book.related(Book::reviews).all(db).await?.len(), 1);
 
     // The always-strict form is unchanged: a lazy read fails.
@@ -94,25 +94,25 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Propagation: the query's mark reaches the includes it already holds, nested ones too.
     let authors = Author::query()
-        .with(Author::books.with(Book::reviews))
+        .includes(Author::books.includes(Book::reviews))
         .strict_loading()
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     assert!(authors[0].is_strict_loading());
     let book = &authors[0].books()[0];
     assert!(book.is_strict_loading(), "the child is strict too");
-    let error = book.related(Book::author).one(db).await.unwrap_err();
+    let error = book.related(Book::author).sole(db).await.unwrap_err();
     assert!(is_violation(&error, "Book", "author"), "{error:?}");
     let review = &book.reviews()[0];
     assert!(review.is_strict_loading(), "and the grandchildren");
-    let error = review.related(Review::book).one(db).await.unwrap_err();
+    let error = review.related(Review::book).sole(db).await.unwrap_err();
     assert!(is_violation(&error, "Review", "book"), "{error:?}");
 
-    // The mark called before the `with` reaches it too (D1346: call order no longer matters).
+    // The mark called before the `includes` reaches it too (D1346: call order no longer matters).
     let authors = Author::query()
         .strict_loading()
-        .with(Author::books)
+        .includes(Author::books)
         .all(db)
         .await?;
     assert!(authors[0].is_strict_loading());

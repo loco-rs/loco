@@ -120,7 +120,7 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     let company = graph.save(db).await?;
     let linked = company
         .related(UoCompany::contracts)
-        .order_by(UoContract::id)
+        .order(UoContract::id)
         .all(db)
         .await?;
     assert_eq!(

@@ -281,7 +281,7 @@ async fn cache_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     taken(&seen);
 
     let by_owner = StatementCache::<Item, (String,)>::new(|(owner,)| {
-        Item::filter(Item::owner.eq(owner)).order_by(Item::id)
+        Item::filter(Item::owner.eq(owner)).order(Item::id)
     });
     assert_eq!(
         by_owner.renders(),
@@ -313,7 +313,7 @@ async fn cache_checks(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // a parameter may be used twice, and by several types
     let either = StatementCache::<Item, (String, Id<Item>)>::new(|(title, id)| {
-        Item::filter(Item::title.eq(title) | Item::id.eq(id)).order_by(Item::id)
+        Item::filter(Item::title.eq(title) | Item::id.eq(id)).order(Item::id)
     });
     let rows = either.execute(("a".to_owned(), Id::new(3)), db).await?;
     assert_eq!(rows.len(), 2);

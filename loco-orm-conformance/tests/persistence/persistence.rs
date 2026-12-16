@@ -411,7 +411,7 @@ async fn persistence__test_populates_autoincremented_id_pk_regardless_of_its_pos
     // loco-orm counterpart. The row's `published_at` default sits before the key.
     let record = AutoIdTest::new().create(&tx).await.unwrap();
     let last = AutoIdTest::query()
-        .order_by(AutoIdTest::auto_id.desc())
+        .order(AutoIdTest::auto_id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -570,11 +570,7 @@ async fn persistence__test_update_many_with_invalid_id_2() {
 /// `Topic.update(content: "updated")`: every row is loaded and updated one by one.
 async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
     // Rails reads in key order; an unordered read fails the reversed-select run.
-    let topics = Topic::query()
-        .order_by(Topic::id.asc())
-        .all(tx)
-        .await
-        .unwrap();
+    let topics = Topic::query().order(Topic::id.asc()).all(tx).await.unwrap();
     check(keys[0], &topics.len());
     for topic in &topics {
         check(keys[1], &topic.content.as_deref().map(plain));
@@ -1367,7 +1363,7 @@ mod sti {
         let after = Aircraft::query().count(&tx).await.unwrap();
         check("L1582", &(after - before));
         let last = Aircraft::query()
-            .order_by(Aircraft::id.desc())
+            .order(Aircraft::id.desc())
             .first(&tx)
             .await
             .unwrap();
@@ -1510,7 +1506,7 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let t = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .first(&tx)
         .await
         .unwrap()

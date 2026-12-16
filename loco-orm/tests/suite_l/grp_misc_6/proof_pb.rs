@@ -1,5 +1,5 @@
 //! Proof PB (PLAN §3): what a query loaded is part of the result type, two levels
-//! deep. Each `with` adds an accessor; the accessor of a relation that was not asked
+//! deep. Each `includes` adds an accessor; the accessor of a relation that was not asked
 //! for does not type-check (reject half: `tests/ui/p5_*.rs`).
 //!
 //! Primary design: `Model::Loaded<L>` (a generic associated type) with one generated
@@ -108,12 +108,12 @@ async fn has_many_two_levels() -> Result<()> {
     let db = setup().await?;
 
     let users: Vec<UserWithPostsAndComments> = User::query()
-        .with(
+        .includes(
             User::posts
-                .with(Post::comments.order_by(Comment::id))
-                .order_by(Post::id),
+                .includes(Post::comments.order(Comment::id))
+                .order(Post::id),
         )
-        .order_by(User::id)
+        .order(User::id)
         .all(&db)
         .await?;
 
@@ -138,8 +138,8 @@ async fn belongs_to_two_levels() -> Result<()> {
     let db = setup().await?;
 
     let comments = Comment::query()
-        .with(Comment::post.with(Post::user))
-        .order_by(Comment::id)
+        .includes(Comment::post.includes(Post::user))
+        .order(Comment::id)
         .all(&db)
         .await?;
 
@@ -175,10 +175,10 @@ async fn several_relations_on_one_query() -> Result<()> {
     // Three relations of Post, one of them nested and one optional; the accessors
     // are found wherever the relation sits in the list.
     let posts = Post::query()
-        .with(Post::user.with(User::profile))
-        .with(Post::editor)
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::user.includes(User::profile))
+        .includes(Post::editor)
+        .includes(Post::comments)
+        .order(Post::id)
         .all(&db)
         .await?;
 
@@ -208,16 +208,16 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
     let db = setup().await?;
 
     let first = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::comments)
+        .order(Post::id)
         .first(&db)
         .await?;
     let first: PostWithComments = first.ok_or(Error::not_found("Post"))?;
     assert_eq!(first.comments().len(), 2);
 
     let page = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::comments)
+        .order(Post::id)
         .paginate(2, 2, &db)
         .await?;
     assert_eq!(page.total_items, 3);
@@ -225,7 +225,10 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
     assert_eq!(page.items[0].title, "B1");
     assert!(page.items[0].comments().is_empty());
 
-    let found = Post::query().with(Post::user).find(first.id, &db).await?;
+    let found = Post::query()
+        .includes(Post::user)
+        .find(first.id, &db)
+        .await?;
     assert_eq!(found.user().email, "alice@x.test");
     Ok(())
 }

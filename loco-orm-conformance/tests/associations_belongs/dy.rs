@@ -19,7 +19,7 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
     let tx = cx.tx().await;
     // `Client.eager_load(:firm_with_basic_id).first`: the foreign key was loaded, not assigned.
     let eager = Client::query()
-        .order_by(Client::id)
+        .order(Client::id)
         .eager_load_as::<DyFirmCompany, _, _>(Client::firm_with_basic_id)
         .first(&tx)
         .await
@@ -29,8 +29,8 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
     check("L89", &!owner.change().will_save_change_to(Client::firm_id));
     // `Client.preload(:firm_with_basic_id).first`.
     let preloaded = Client::query()
-        .order_by(Client::id)
-        .with(Client::firm_with_basic_id)
+        .order(Client::id)
+        .includes(Client::firm_with_basic_id)
         .first(&tx)
         .await
         .unwrap()
@@ -50,7 +50,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_persis
     let tx = cx.tx().await;
     let node = DyNode::query()
         .filter(DyNode::id.eq(Id::new(CHILD_ONE_OF_A)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     // `assert_not_nil node.parent`.
@@ -94,7 +94,7 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
     let tx = cx.tx().await;
     let node = DyNode::query()
         .filter(DyNode::id.eq(Id::new(GRANDPARENT)))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     check("L1753", &node.parent_id);

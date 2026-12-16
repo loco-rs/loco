@@ -32,7 +32,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     let cx = Cx::isolated(&[]).await;
     with_tables(&cx).await;
     // `Virus.all.merge!(includes: :octopus).to_a`.
-    let loaded = Virus::query().with(Virus::octopus).all(cx.db()).await;
+    let loaded = Virus::query().includes(Virus::octopus).all(cx.db()).await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L108", &loaded);
 }
@@ -42,7 +42,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     let cx = Cx::isolated(&[]).await;
     with_tables(&cx).await;
     // `Octopus.all.merge!(includes: :virus).to_a`.
-    let loaded = Octopus::query().with(Octopus::virus).all(cx.db()).await;
+    let loaded = Octopus::query().includes(Octopus::virus).all(cx.db()).await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L114", &loaded);
 }
@@ -52,7 +52,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     let cx = Cx::isolated(&[]).await;
     with_tables(&cx).await;
     // `Bus.all.merge!(includes: :passes).to_a`.
-    let loaded = Bus::query().with(Bus::passes).all(cx.db()).await;
+    let loaded = Bus::query().includes(Bus::passes).all(cx.db()).await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
     check("L120", &loaded);
 }
@@ -65,7 +65,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     // `Crisis.all.merge!(includes: :successes).to_a`: through `analyses`, whose source is a
     // `belongs_to`.
     let loaded = SingCrisis::query()
-        .with(SingCrisis::successes)
+        .includes(SingCrisis::successes)
         .all(cx.db())
         .await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());
@@ -80,7 +80,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     // `Crisis.all.merge!(includes: :compresses).to_a`: through `dresses`, whose source is a
     // `has_many`.
     let loaded = SingCrisis::query()
-        .with(SingCrisis::compresses)
+        .includes(SingCrisis::compresses)
         .all(cx.db())
         .await;
     let loaded = loaded.map(|rows| rows.iter().map(|r| *r.id.get()).collect::<Vec<i64>>());

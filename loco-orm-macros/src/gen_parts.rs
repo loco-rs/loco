@@ -814,11 +814,11 @@ impl<'a> Generator<'a> {
         let module = &self.module;
         let has = format_ident!("__has_{}", name.unraw());
         let message = format!(
-            "relation `{module}::{}` is not loaded; add `.with({model_name}::{})` to the query",
+            "relation `{module}::{}` is not loaded; add `.includes({model_name}::{})` to the query",
             name.unraw(),
             name.unraw(),
         );
-        let label = format!("`{}` was not asked for with `.with(..)`", name.unraw());
+        let label = format!("`{}` was not asked for with `.includes(..)`", name.unraw());
         let is_include = head.to_string().contains("Include");
         let (generics, loader_generics) = if is_include {
             (quote!(<N, T>), quote!(<N>))

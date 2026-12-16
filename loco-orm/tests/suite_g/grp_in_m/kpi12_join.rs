@@ -72,8 +72,8 @@ async fn setup(db: &Db, ddl: &[&str]) {
 async fn battery(ex: &impl Executor) -> Result<()> {
     // join.inner / join.relation: along the declared belongs_to.
     let inner: Vec<(String, String)> = Player::query()
-        .join(Player::team)
-        .order_by(Player::id)
+        .joins(Player::team)
+        .order(Player::id)
         .select((Player::name, Team::name))
         .all(ex)
         .await?;
@@ -84,16 +84,16 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     );
     // Along has_many: a team with no players drops out of an inner join, stays in a left join.
     let teams_inner: Vec<String> = Team::query()
-        .join(Team::players)
-        .group_by(Team::name)
-        .order_by(Team::name.asc())
+        .joins(Team::players)
+        .group(Team::name)
+        .order(Team::name.asc())
         .select(Team::name)
         .all(ex)
         .await?;
     assert_eq!(teams_inner, ["blue", "red"]);
     let teams_left: Vec<(String, Option<String>)> = Team::query()
-        .left_join(Team::players)
-        .order_by((Team::name.asc(), Player::name.asc()))
+        .left_joins(Team::players)
+        .order((Team::name.asc(), Player::name.asc()))
         .select((Team::name, Player::name))
         .all(ex)
         .await?;
@@ -110,7 +110,7 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     // A filter on the joined table.
     assert_eq!(
         Player::query()
-            .join(Player::team)
+            .joins(Player::team)
             .filter(Team::name.eq("red"))
             .count(ex)
             .await?,
@@ -119,7 +119,7 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     // join.self: the aliased coach, inner and left.
     let coached: Vec<(String, String)> = Player::query()
         .join_alias::<Coach, _, _>(Player::coach)
-        .order_by(Player::id)
+        .order(Player::id)
         .select((Player::name, Coach::col(Player::name)))
         .all(ex)
         .await?;
@@ -129,7 +129,7 @@ async fn battery(ex: &impl Executor) -> Result<()> {
     );
     let all: Vec<(String, Option<String>)> = Player::query()
         .left_join_alias::<Coach, _, _>(Player::coach)
-        .order_by(Player::id)
+        .order(Player::id)
         .select((Player::name, Coach::col(Player::name)))
         .all(ex)
         .await?;

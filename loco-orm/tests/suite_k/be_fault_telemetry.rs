@@ -1,5 +1,5 @@
-//! BE (D1037): KPI 15 faults against the telemetry shapes. A chunked `insert_many` aborted midway
-//! (a unique violation in a later chunk, a dropped connection, a dropped future), an `upsert_many`
+//! BE (D1037): KPI 15 faults against the telemetry shapes. A chunked `insert_all` aborted midway
+//! (a unique violation in a later chunk, a dropped connection, a dropped future), an `upsert_all`
 //! cancelled by a statement timeout or `pg_cancel_backend` while it waits on a row lock, and an
 //! exhausted pool. Every fault leaves no partial rows, the error is typed, and the pool recovers.
 //! SQLite runs the unique-violation case; the rest need `ORM_PG_URL`.
@@ -118,14 +118,14 @@ async fn sqlite_unique_violation_in_a_later_chunk_leaves_no_rows() {
         .await
         .unwrap();
     ddl(&db, false).await;
-    let err = Reading::insert_many(rows!(Some(ROWS - 1)))
+    let err = Reading::insert_all(rows!(Some(ROWS - 1)))
         .run(&db)
         .await
         .unwrap_err();
     assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
     assert_eq!(err.label(), "unique_violation");
     assert_eq!(count(&db, "kt_readings").await, 0, "partial rows");
-    Reading::insert_many(rows!(None)).run(&db).await.unwrap();
+    Reading::insert_all(rows!(None)).run(&db).await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, ROWS);
 }
 
@@ -136,7 +136,7 @@ async fn pg_unique_violation_in_a_later_chunk_leaves_no_rows() {
         return;
     };
     ddl(&db, true).await;
-    let err = Reading::insert_many(rows!(Some(ROWS - 1)))
+    let err = Reading::insert_all(rows!(Some(ROWS - 1)))
         .run(&db)
         .await
         .unwrap_err();
@@ -144,7 +144,7 @@ async fn pg_unique_violation_in_a_later_chunk_leaves_no_rows() {
     assert!(!err.is_retryable());
     assert_eq!(count(&db, "kt_readings").await, 0, "partial rows");
     alive(&db).await;
-    Reading::insert_many(rows!(None)).run(&db).await.unwrap();
+    Reading::insert_all(rows!(None)).run(&db).await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, ROWS);
     raw::execute("DROP TABLE kt_readings")
         .run(&db)
@@ -177,7 +177,7 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
         alive(&through).await;
         proxy.mode(Mode::CutAfter(after));
         let started = Instant::now();
-        let err = Reading::insert_many(rows!(None))
+        let err = Reading::insert_all(rows!(None))
             .run(&through)
             .await
             .unwrap_err();
@@ -199,7 +199,7 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
     }
     proxy.pass();
     alive(&through).await;
-    Reading::insert_many(rows!(None))
+    Reading::insert_all(rows!(None))
         .run(&through)
         .await
         .unwrap();
@@ -214,7 +214,7 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
         .unwrap();
 }
 
-/// The `insert_many` future dropped at several points: no partial rows, no session idle in a
+/// The `insert_all` future dropped at several points: no partial rows, no session idle in a
 /// transaction, the pool whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pg_dropped_insert_many_future_leaves_no_rows() {
@@ -228,7 +228,7 @@ async fn pg_dropped_insert_many_future_leaves_no_rows() {
     for micros in [50u64, 500, 5_000, 20_000] {
         let out = tokio::time::timeout(
             Duration::from_micros(micros),
-            Reading::insert_many(rows!(None)).run(&db),
+            Reading::insert_all(rows!(None)).run(&db),
         )
         .await;
         if out.is_ok() {
@@ -279,7 +279,7 @@ macro_rules! devices {
     };
 }
 
-/// `upsert_many` blocks on a row another transaction holds. A statement timeout cancels it:
+/// `upsert_all` blocks on a row another transaction holds. A statement timeout cancels it:
 /// `StatementTimeout`, none of its rows (new or updated) applied. `pg_cancel_backend` does the
 /// same with a typed error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -310,7 +310,7 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
         .unwrap();
 
     let started = Instant::now();
-    let err = Device::upsert_many(devices!())
+    let err = Device::upsert_all(devices!())
         .on_conflict(Device::serial)
         .update_all_columns()
         .run(&db)
@@ -335,7 +335,7 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
     );
     alive(&db).await;
     // Unblocked, the same upsert lands whole.
-    Device::upsert_many(devices!())
+    Device::upsert_all(devices!())
         .on_conflict(Device::serial)
         .update_all_columns()
         .run(&db)
@@ -398,7 +398,7 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
             false
         })
     };
-    let err = Device::upsert_many(devices!())
+    let err = Device::upsert_all(devices!())
         .on_conflict(Device::serial)
         .update_all_columns()
         .run(&db)
@@ -422,7 +422,7 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
         .unwrap();
 }
 
-/// Every connection held: an `insert_many` waits for the acquire timeout and fails with
+/// Every connection held: an `insert_all` waits for the acquire timeout and fails with
 /// `PoolTimeout` without having stored a row; once the holders end, it lands.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
@@ -446,13 +446,13 @@ async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
     for _ in 0..4 {
         let db = db.clone();
         waiters.push(tokio::spawn(async move {
-            Reading::insert_many(rows!(None)).run(&db).await.map(|_| ())
+            Reading::insert_all(rows!(None)).run(&db).await.map(|_| ())
         }));
     }
     for _ in 0..2 {
         let db = db.clone();
         waiters.push(tokio::spawn(async move {
-            Device::upsert_many(devices!())
+            Device::upsert_all(devices!())
                 .on_conflict(Device::serial)
                 .update_all_columns()
                 .run(&db)
@@ -470,7 +470,7 @@ async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
     b.rollback().await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, 0);
     assert_eq!(count(&db, "kt_devices").await, 0);
-    Reading::insert_many(rows!(None)).run(&db).await.unwrap();
+    Reading::insert_all(rows!(None)).run(&db).await.unwrap();
     assert_eq!(count(&db, "kt_readings").await, ROWS);
     raw::execute("DROP TABLE kt_readings")
         .run(&db)

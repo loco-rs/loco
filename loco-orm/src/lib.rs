@@ -286,6 +286,7 @@ pub mod prelude {
     pub use crate::validate::Holding as _;
     pub use crate::write::CounterCache as _;
     pub use crate::write::PartialRow as _;
+    pub use crate::write::{ChangeSet as _, ChangeSetMany as _, ChangeSetOne as _};
 }
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
@@ -308,8 +309,10 @@ pub mod sql {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::col::{Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, Settable, SetAt, Spec, Willable, Yes};
     pub use crate::ast::{AssociationUse, UseContext};
+    pub use crate::col::{
+        Col, ColOrdered, ColSpec, IsSet, No, Nth, Ro, Rw, SetAt, Settable, Spec, Willable, Yes,
+    };
     pub use crate::driver::Row;
     pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};

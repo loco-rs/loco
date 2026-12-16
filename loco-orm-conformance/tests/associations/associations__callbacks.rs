@@ -74,7 +74,7 @@ async fn associations__callbacks__test_adding_with_proc_callbacks() {
 async fn first_two(david: &CbAuthor, tx: &Transaction<'_>) -> (CbPost, CbPost) {
     let mut posts = david
         .related(CbAuthor::posts_with_callbacks)
-        .order_by(CbPost::id)
+        .order(CbPost::id)
         .all(tx)
         .await
         .expect("posts")

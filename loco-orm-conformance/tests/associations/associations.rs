@@ -188,22 +188,22 @@ async fn associations__test_reset_unloads_target() {
 
 #[tokio::test]
 async fn associations__test_include_with_order_works() {
-    // `order: "id"` and `order: :id` are both the typed `order_by(Account::id)`; with `includes(:firm)` the
+    // `order: "id"` and `order: :id` are both the typed `order(Account::id)`; with `includes(:firm)` the
     // first account loads with its firm in one extra statement.
     use loco_orm_conformance::ar::assoc::a5::Account as A5Account;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = A5Account::query()
-        .order_by(A5Account::id)
-        .with(A5Account::firm)
+        .order(A5Account::id)
+        .includes(A5Account::firm)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L99", &*first);
     let again = A5Account::query()
-        .order_by(A5Account::id)
-        .with(A5Account::firm)
+        .order(A5Account::id)
+        .includes(A5Account::firm)
         .first(&tx)
         .await
         .unwrap()
@@ -235,9 +235,9 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
             .unwrap();
     }
     let liquids = QlLiquid::query()
-        .eager_load(QlLiquid::molecules.with(QlMolecule::electrons))
+        .eager_load(QlLiquid::molecules.includes(QlMolecule::electrons))
         .filter(QlMolecule::id.is_not_null())
-        .order_by(QlLiquid::id)
+        .order(QlLiquid::id)
         .all(&tx)
         .await
         .unwrap();

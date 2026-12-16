@@ -28,7 +28,7 @@ pub fn install(_db: &Db) {}
 macro_rules! ids {
     ($q:expr, $db:expr) => {{
         let v: Vec<i64> = $q
-            .order_by(Book::id)
+            .order(Book::id)
             .select(Book::id.raw())
             .all($db)
             .await
@@ -64,15 +64,15 @@ async fn wh02(db: &Db) -> Value {
 /// WH03: conditions keyed by the joined table.
 async fn wh03(db: &Db) -> Value {
     let both = Book::query()
-        .join(Book::author)
+        .joins(Book::author)
         .filter(Author::name.eq("bob") & Book::status.eq(Status::Published));
     let either = Book::query()
-        .join(Book::author)
+        .joins(Book::author)
         .filter(Author::name.eq("ann") | Book::year.is_null());
     json!({
         "both": ids!(both, db),
         "either": ids!(either, db),
-        "count": Book::query().join(Book::author).filter(Author::name.eq("ann")).count(db).await.unwrap(),
+        "count": Book::query().joins(Book::author).filter(Author::name.eq("ann")).count(db).await.unwrap(),
     })
 }
 

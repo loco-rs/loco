@@ -62,7 +62,7 @@ pub struct Listing {
     pub author: Option<i64>,
 }
 
-/// `Post::query().with(author).with(tags)`: what the index renders.
+/// `Post::query().includes(author).includes(tags)`: what the index renders.
 pub type Listed = post::With<(post::author, post::tags)>;
 
 /// The show page: author, tags and the approved comments with their authors.
@@ -126,8 +126,8 @@ impl Post {
 
     pub async fn find_listed(id: Id<Post>, db: &Db) -> orm::Result<Listed> {
         Self::filter(Self::id.eq(id))
-            .with(Self::author)
-            .with(Self::tags)
+            .includes(Self::author)
+            .includes(Self::tags)
             .first(db)
             .await
             .required()
@@ -146,13 +146,13 @@ impl Post {
         };
         Self::filter(Self::slug.eq(slug))
             .filter(visible)
-            .with(Self::author)
-            .with(Self::tags)
-            .with(
+            .includes(Self::author)
+            .includes(Self::tags)
+            .includes(
                 Self::comments
                     .filter(Comment::approved.eq(true))
-                    .order_by(Comment::id)
-                    .with(Comment::author),
+                    .order(Comment::id)
+                    .includes(Comment::author),
             )
             .first(db)
             .await
@@ -266,10 +266,10 @@ impl Post {
                     .author
                     .map(|author| Self::author_id.eq(Id::<User>::new(author))),
             )
-            .order_by(Self::published_at.desc())
-            .order_by(Self::id.desc())
-            .with(Self::author)
-            .with(Self::tags)
+            .order(Self::published_at.desc())
+            .order(Self::id.desc())
+            .includes(Self::author)
+            .includes(Self::tags)
             .paginate(page, page_size, db)
             .await
     }

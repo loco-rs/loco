@@ -97,7 +97,7 @@ async fn strings_and_integers_round_trip() {
         .await
         .unwrap();
     let d = ArrRow::query()
-        .order_by(ArrRow::id.desc())
+        .order(ArrRow::id.desc())
         .first(&db)
         .await
         .unwrap()

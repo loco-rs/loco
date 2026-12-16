@@ -71,7 +71,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         loco_orm::__private::DbEnum::as_db(&made.kind.unwrap()),
         "Car"
     );
-    let rows = Vehicle::query().order_by(Vehicle::id).all(db).await?;
+    let rows = Vehicle::query().order(Vehicle::id).all(db).await?;
     assert_eq!(
         rows.iter().map(|v| v.kind).collect::<Vec<_>>(),
         [Some(Kind::Car); 3]

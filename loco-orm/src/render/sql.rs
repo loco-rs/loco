@@ -338,11 +338,15 @@ pub(crate) trait SinkExt: Sink {
             return;
         }
         self.push_char('"');
-        for (i, part) in name.split('"').enumerate() {
-            if i > 0 {
-                self.push("\"\"");
+        if name.as_bytes().contains(&b'"') {
+            for (i, part) in name.split('"').enumerate() {
+                if i > 0 {
+                    self.push("\"\"");
+                }
+                self.push(part);
             }
-            self.push(part);
+        } else {
+            self.push(name);
         }
         self.push_char('"');
     }

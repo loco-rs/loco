@@ -318,7 +318,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
     /// primary executor runs it. SQLite has no row locks and renders no clause (as Rails does).
-    pub const fn for_update(self) -> Locked<M, S, L> {
+    pub const fn lock(self) -> Locked<M, S, L> {
         self.locked(LockStrength::Update)
     }
 
@@ -847,7 +847,7 @@ impl<S, T> Select<S, T> {
 /// An executor that can take row locks: the primary, not a `Replica` (D71.5).
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
+    message = "`{Self}` cannot take row locks; `lock` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
     label = "this executor reads a replica"
 )]
 pub trait Lockable: Executor {}
@@ -860,7 +860,7 @@ impl<E: Lockable> Lockable for crate::exec::Cached<'_, E> {}
 impl<E: crate::exec::Executor> Lockable for crate::exec::AsPrimary<'_, E> {}
 impl<E: Lockable> Lockable for crate::exec::PreventWrites<'_, E> {}
 
-/// A query with a row lock (`for_update`, `for_share`, …). Its terminals need a
+/// A query with a row lock (`lock`, `for_share`, …). Its terminals need a
 /// primary executor: on a `Replica` they are a compile error, on SQLite
 /// `Error::Unsupported`.
 pub struct Locked<M, S = M, L = ()> {
@@ -942,7 +942,7 @@ impl<M: Model, S, L> Locked<M, S, L> {
         E: Lockable,
         L: LoadSet<M>,
     {
-        self.query.one(db).await
+        self.query.sole(db).await
     }
 }
 
@@ -1278,7 +1278,7 @@ pub fn aggregate_of<M: Model, V: Composed<M>>() -> AggregateInfo {
 
 impl<S, M> Grouped<S, M> {
     /// The SQL of the grouped query read as whole rows (no projection yet), with the values
-    /// bound to its placeholders. An empty `group_by(())` leaves the plain query.
+    /// bound to its placeholders. An empty `group(())` leaves the plain query.
     pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
         sql_with_binds(&self.ast, dialect)
     }

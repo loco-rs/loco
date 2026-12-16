@@ -1,6 +1,6 @@
 //! `readonly_test.rb`: the rows once ruled n/a(R03) because they scope or join with a string (unit XC, D2223).
 //! Whether a record is readonly is its type: a plain record is writable, `.readonly()` rows are `Readonly<T>` and
-//! `.readonly().writable()` is Rails `readonly(false)`. `joins("  ")` / `joins(", projects")` are `join_sql`.
+//! `.readonly().writable()` is Rails `readonly(false)`. `joins("  ")` / `joins(", projects")` are `joins_sql`.
 use loco_orm::Readonly;
 use loco_orm_conformance::ar::assoc::t3::Post;
 use loco_orm_conformance::models::Developer;
@@ -47,11 +47,11 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     for join in ["  ", ", projects"] {
-        for d in Developer::query().join_sql(join).all(&tx).await.unwrap() {
+        for d in Developer::query().joins_sql(join).all(&tx).await.unwrap() {
             check(if join == "  " { "L90" } else { "L93" }, &d.is_readonly());
         }
         let rows = Developer::query()
-            .join_sql(join)
+            .joins_sql(join)
             .readonly()
             .all(&tx)
             .await
@@ -69,8 +69,8 @@ async fn readonly__test_readonly_scoping() {
     // Each scope is the base query (`where("1=1")`, blank joins, a comma join, `readonly(true)`); `find(1)` reads one record.
     let scopes = [
         ("L124", Post::filter(loco_orm::raw::condition("1=1"))),
-        ("L130", Post::query().join_sql("   ")),
-        ("L136", Post::query().join_sql(", developers")),
+        ("L130", Post::query().joins_sql("   ")),
+        ("L136", Post::query().joins_sql(", developers")),
     ];
     for (key, scope) in scopes {
         let plain = scope.clone().find(1_i64, &tx).await.unwrap();

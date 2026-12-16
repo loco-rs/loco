@@ -22,7 +22,7 @@ pub struct Post {
 }
 
 async fn probe(db: &Db, post: Post, other: Category) -> Result<()> {
-    Preloader::on(vec![post]).with(Post::author.available([other])).run(db).await?;
+    Preloader::on(vec![post]).includes(Post::author.available([other])).run(db).await?;
     Ok(())
 }
 

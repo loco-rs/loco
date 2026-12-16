@@ -140,7 +140,7 @@ async fn d04(db: &Db) -> Value {
         let eq = Doc::filter(Doc::title.eq(needle)).all(db).await.unwrap();
         let like =
             Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
-                .order_by(Doc::id)
+                .order(Doc::id)
                 .all(db)
                 .await
                 .unwrap();
@@ -148,7 +148,7 @@ async fn d04(db: &Db) -> Value {
     }
     let lengths = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
-        .order_by(Doc::id)
+        .order(Doc::id)
         .select((Doc::id, loco_orm::sql::length(Doc::title)))
         .all(db)
         .await
@@ -160,15 +160,15 @@ async fn d04(db: &Db) -> Value {
 async fn d05(db: &Db) -> Value {
     let default = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
-        .order_by(Doc::title)
-        .order_by(Doc::id)
+        .order(Doc::title)
+        .order(Doc::id)
         .all(db)
         .await
         .unwrap();
     let lower = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
-        .order_by(loco_orm::sql::lower(Doc::title))
-        .order_by(Doc::id)
+        .order(loco_orm::sql::lower(Doc::title))
+        .order(Doc::id)
         .all(db)
         .await
         .unwrap();
@@ -182,7 +182,7 @@ async fn d06(db: &Db) -> Value {
     for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe"] {
         let hits =
             Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
-                .order_by(Doc::id)
+                .order(Doc::id)
                 .all(db)
                 .await
                 .unwrap();
@@ -199,7 +199,7 @@ async fn d07(db: &Db) -> Value {
     ] {
         let hits =
             Doc::filter(Doc::title.ilike(LikePattern::new(format!("%{needle}%")).escape('\\')))
-                .order_by(Doc::id)
+                .order(Doc::id)
                 .all(db)
                 .await
                 .unwrap();

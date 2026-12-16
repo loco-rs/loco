@@ -80,7 +80,7 @@ fn like_ids(rows: &[Listing]) -> Value {
 // rentals.01 ILIKE search, multi-column order (city asc, rate desc, id asc)
 async fn s01(db: &Db) -> Value {
     let rows = Listing::filter(Listing::active.eq(true) & Listing::title.ilike("%loft%"))
-        .order_by((
+        .order((
             Listing::city.asc(),
             Listing::nightly_rate.desc(),
             Listing::id.asc(),
@@ -98,22 +98,22 @@ async fn s01(db: &Db) -> Value {
 // rentals.02 LIKE is case-sensitive, ILIKE is not; prefix and suffix forms
 async fn s02(db: &Db) -> Value {
     let like = Listing::filter(Listing::title.like("%LOFT%"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
     let ilike = Listing::filter(Listing::title.ilike("%LOFT%"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
     let starts = Listing::filter(Listing::city.starts_with("San"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
     let ends = Listing::filter(Listing::title.ends_with("view"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
@@ -124,17 +124,17 @@ async fn s02(db: &Db) -> Value {
 // rentals.03 literal % and _ in the search term
 async fn s03(db: &Db) -> Value {
     let pct = Listing::filter(Listing::title.contains("100%"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
     let pct50 = Listing::filter(Listing::title.contains("50%"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
     let under = Listing::filter(Listing::title.contains("_"))
-        .order_by(Listing::id)
+        .order(Listing::id)
         .all(db)
         .await
         .unwrap();
@@ -146,7 +146,7 @@ async fn s04(db: &Db) -> Value {
     let mut out = Vec::new();
     for page in [1u64, 2, 0, 3, 9] {
         let p = Listing::filter(Listing::active.eq(true))
-            .order_by((
+            .order((
                 Listing::bedrooms.desc(),
                 Listing::nightly_rate.asc(),
                 Listing::id.asc(),
@@ -168,7 +168,7 @@ async fn s05(db: &Db) -> Value {
         Listing::amenities.any(Amenity::id.eq(Id::new(1)))
             & Listing::amenities.any(Amenity::id.eq(Id::new(2))),
     )
-    .order_by(Listing::id)
+    .order(Listing::id)
     .all(db)
     .await
     .unwrap();
@@ -176,7 +176,7 @@ async fn s05(db: &Db) -> Value {
         Listing::amenities.any(Amenity::id.eq(Id::new(3)))
             | Listing::amenities.any(Amenity::id.eq(Id::new(6))),
     )
-    .order_by(Listing::id)
+    .order(Listing::id)
     .all(db)
     .await
     .unwrap();
@@ -186,13 +186,13 @@ async fn s05(db: &Db) -> Value {
 // rentals.06 has_many through, and per-amenity counts including the empty one
 async fn s06(db: &Db) -> Value {
     let of4 = Amenity::filter(Amenity::listings.any(Listing::id.eq(Id::new(4))))
-        .order_by(Amenity::name)
+        .order(Amenity::name)
         .all(db)
         .await
         .unwrap();
     let mut counts: Vec<(Id<Amenity>, String, i64)> = Amenity::query()
-        .left_join(Amenity::listing_amenities)
-        .group_by((Amenity::id, Amenity::name))
+        .left_joins(Amenity::listing_amenities)
+        .group((Amenity::id, Amenity::name))
         .select((
             Amenity::id,
             Amenity::name,
@@ -220,7 +220,7 @@ async fn unavailable(
             & AvailabilityBlock::starts_on.lt(to)
             & AvailabilityBlock::ends_on.gt(from),
     )
-    .order_by(AvailabilityBlock::id)
+    .order(AvailabilityBlock::id)
     .all(ex)
     .await?;
     let bookings = Booking::filter(
@@ -229,7 +229,7 @@ async fn unavailable(
             & Booking::check_in.lt(to)
             & Booking::check_out.gt(from),
     )
-    .order_by(Booking::id)
+    .order(Booking::id)
     .all(ex)
     .await?;
     Ok((
@@ -396,9 +396,9 @@ async fn s12(db: &Db) -> Value {
 // rentals.13 revenue by city: join + group + decimal sum, ordered in the app
 async fn s13(db: &Db) -> Value {
     let mut rows: Vec<(String, Option<Decimal>, i64)> = Booking::query()
-        .join(Booking::listing)
+        .joins(Booking::listing)
         .filter(Booking::status.in_list([BookingStatus::Confirmed, BookingStatus::Completed]))
-        .group_by(Listing::city)
+        .group(Listing::city)
         .select((Listing::city, sum(Booking::deposit), count()))
         .all(db)
         .await
@@ -449,7 +449,7 @@ async fn s14(db: &Db) -> Value {
 // rentals.15 average rating per listing from grouped review counts (no floats)
 async fn s15(db: &Db) -> Value {
     let rows: Vec<(Id<Listing>, i64, Option<i64>)> = Review::query()
-        .group_by(Review::listing_id)
+        .group(Review::listing_id)
         .select((Review::listing_id, count(), sum(Review::rating)))
         .all(db)
         .await

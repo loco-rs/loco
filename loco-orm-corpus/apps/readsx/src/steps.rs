@@ -28,7 +28,7 @@ pub const ALL: &[(&str, Step)] = &[
 /// R01 computed columns read back.
 async fn r01(db: &Db) -> Value {
     let rows: Vec<(String, i32, String)> = Book::query()
-        .order_by(Book::id.asc())
+        .order(Book::id.asc())
         .limit(4)
         .select((Book::title, Book::pages * 2, upper(Book::title)))
         .all(db)
@@ -40,9 +40,9 @@ async fn r01(db: &Db) -> Value {
 /// R02 pluck over a join, qualified names.
 async fn r02(db: &Db) -> Value {
     let rows: Vec<(String, String)> = Book::query()
-        .join(Book::author)
+        .joins(Book::author)
         .filter(Author::country.eq("us"))
-        .order_by(Book::id.asc())
+        .order(Book::id.asc())
         .select((Author::name, Book::title))
         .all(db)
         .await
@@ -53,13 +53,13 @@ async fn r02(db: &Db) -> Value {
 /// R03 pick.
 async fn r03(db: &Db) -> Value {
     let one: Option<String> = Book::filter(Book::genre.eq("sci"))
-        .order_by(Book::id.asc())
+        .order(Book::id.asc())
         .select(Book::title)
         .first(db)
         .await
         .unwrap();
     let two: Option<(String, i32)> = Book::query()
-        .order_by(Book::pages.desc())
+        .order(Book::pages.desc())
         .select((Book::title, Book::pages))
         .first(db)
         .await
@@ -75,8 +75,8 @@ async fn r03(db: &Db) -> Value {
 /// R04 ids over a join: duplicated, then distinct.
 async fn r04(db: &Db) -> Value {
     let dup: Vec<i64> = Author::query()
-        .join(Author::books)
-        .order_by(Author::id.asc())
+        .joins(Author::books)
+        .order(Author::id.asc())
         .ids(db)
         .await
         .unwrap()
@@ -84,9 +84,9 @@ async fn r04(db: &Db) -> Value {
         .map(|i| i.into_inner())
         .collect();
     let distinct: Vec<i64> = Author::query()
-        .join(Author::books)
+        .joins(Author::books)
         .distinct()
-        .order_by(Author::id.asc())
+        .order(Author::id.asc())
         .ids(db)
         .await
         .unwrap()
@@ -100,14 +100,14 @@ async fn r04(db: &Db) -> Value {
 async fn r05(db: &Db) -> Value {
     let genres: Vec<String> = Book::query()
         .distinct()
-        .order_by(Book::genre.asc())
+        .order(Book::genre.asc())
         .select(Book::genre)
         .all(db)
         .await
         .unwrap();
     let pairs: Vec<(i64, String)> = Book::query()
         .distinct()
-        .order_by((Book::author_id.asc(), Book::genre.asc()))
+        .order((Book::author_id.asc(), Book::genre.asc()))
         .select((Book::author_id, Book::genre))
         .all(db)
         .await
@@ -121,13 +121,13 @@ async fn r05(db: &Db) -> Value {
 /// R06 an inline async read equals the foreground read.
 async fn r06(db: &Db) -> Value {
     let sync: Vec<String> = Book::query()
-        .order_by(Book::id.asc())
+        .order(Book::id.asc())
         .select(Book::title)
         .all(db)
         .await
         .unwrap();
     let mut loading = Book::query()
-        .order_by(Book::id.asc())
+        .order(Book::id.asc())
         .select(Book::title)
         .load_async(db)
         .unwrap();

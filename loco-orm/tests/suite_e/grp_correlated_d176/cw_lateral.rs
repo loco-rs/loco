@@ -32,7 +32,7 @@ async fn guide_lateral(db: &Db) -> Result<Vec<String>> {
     let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
     Owner::query()
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
-        .order_by(Owner::id.asc())
+        .order(Owner::id.asc())
         .select(Owner::name)
         .all(db)
         .await
@@ -52,7 +52,7 @@ async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
     let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
     let all = Owner::query()
         .left_join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
-        .order_by(Owner::id.asc())
+        .order(Owner::id.asc())
         .select(Owner::name)
         .all(db)
         .await?;

@@ -203,7 +203,7 @@ impl Topic {
 }
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-Topic::query().order_by(Topic::heading.asc());
+Topic::query().order(Topic::heading.asc());
 # Ok(()) }
 ```
 
@@ -266,7 +266,7 @@ Book::filter(Book::last_read.eq(LastRead::Reading)).count(db).await?;    // WHER
 Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
 let states: Vec<LastRead> = Book::query()
     .select(Book::last_read)
-    .order_by(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
+    .order(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
     .all(db)
     .await?;
 ```
@@ -310,8 +310,8 @@ pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Opti
 # let order: Order = any();
 # let item: Item = any();
 # let other: Order = any();
-Order::query().with(Order::items).all(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
-Item::query().join(Item::order).all(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
+Order::query().includes(Order::items).all(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
+Item::query().joins(Item::order).all(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
 Order::query().filter(Order::items.missing()).all(db).await?;
 order.related(Order::items).all(db).await?;                // WHERE shop_id = ? AND order_id = ?
 item.assoc(Item::order).set(&other, db).await?;            // sets both columns; `.clear(db)` nulls both
@@ -386,7 +386,7 @@ counting every joined row. A query is already a future, so Rails' `async_*` prom
 `Future` itself; `load_async` is the handle that starts the query early.
 
 **Rows Rails reads through strings.** `includes` + `joins` that Rails turns into one JOIN is
-`.join(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[morph_to(A = "polymorphic_a", touch = col)]`
+`.joins(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[morph_to(A = "polymorphic_a", touch = col)]`
 touches `col` on the old and the new target. `RelationInfo::foreign_key_columns(Comment::blog_post)` lists every
 column of a composite link; `query_constraints = (..)` on a relation does not compile, with Rails' own
 advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
@@ -646,7 +646,7 @@ before the next hop, so it never reads the rest.
 # fn main() {}
 # #[model(table = "kq_writers")]
 # #[has_many(articles: Article, foreign_key = writer_id)]
-# #[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order_by(Article::id.desc()))]
+# #[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order(Article::id.desc()))]
 # #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
 # pub struct Writer { pub id: Id<Writer> }
 # #[model(table = "kq_articles")]
@@ -1481,7 +1481,7 @@ assert!(!Company::has_attribute("nope"));
 # Ok(()) }
 ```
 
-An alias is the column under a second name: `Topic::heading` in a condition, `order_by`, `group_by`, `select`
+An alias is the column under a second name: `Topic::heading` in a condition, `order`, `group`, `select`
 or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is `Topic::title`, `.heading("x")` on
 `Topic::new()` and on `topic.change()` sets `title`, and an alias in a `Serializable` `only` names the column.
 A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
@@ -1546,7 +1546,7 @@ pub struct BookLine {
 }
 
 # async fn guide_select_as(db: &Db) -> Result<()> {
-let lines: Vec<BookLine> = Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await?;
+let lines: Vec<BookLine> = Book::query().order(Book::title).select_as::<BookLine>().all(db).await?;
 let cheap: Option<BookLine> = Book::filter(Book::price.lt(Decimal::from(10)))
     .select_as::<BookLine>()
     .first(db)
@@ -1577,8 +1577,8 @@ pub struct YearStat {
 
 # async fn guide_select_as_grouped(db: &Db) -> Result<()> {
 let stats: Vec<YearStat> = Book::query()
-    .group_by(Book::year_published)
-    .order_by(Book::year_published)
+    .group(Book::year_published)
+    .order(Book::year_published)
     .select_as::<YearStat>()
     .all(db)
     .await?;
@@ -1630,7 +1630,7 @@ already hold; naming it lets you store it, pass it on or write it in a signature
 
 **`KeysetQuery` and `KeysetTerm`.** `Query::keyset(&k)` returns a `KeysetQuery`; `.after(cursor)` and `.limit(n)` keep it one,
 and `.into_query()` turns it into the ordinary `Query` (the `ORDER BY` and the seek condition are then plain query state, so
-`.filter(..)` and `.with(..)` apply). A `KeysetTerm` (`query::Term`) is one resolved `ORDER BY` term of the keyset.
+`.filter(..)` and `.includes(..)` apply). A `KeysetTerm` (`query::Term`) is one resolved `ORDER BY` term of the keyset.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1765,7 +1765,7 @@ A column the database fills with a function or a sequence (`DEFAULT CURRENT_DATE
 
 `#[column(decimal(12, 2))]` on a `Decimal` (or `Option<Decimal>`) field does what Rails' decimal cast does with the column's
 scale: an assigned value is rounded to `s` digits, half away from zero (`BigDecimal#round`: `2.675` is `2.68`, `-0.005` is `-0.01`,
-not banker's rounding), on `create`, `update` and `insert_many`. The record `create` returns holds the rounded value. NULL stays
+not banker's rounding), on `create`, `update` and `insert_all`. The record `create` returns holds the rounded value. NULL stays
 NULL. Without the attribute a `Decimal` is stored as given (an unbounded `numeric`, `t.decimal_unbounded`).
 
 ```rust,ignore
@@ -1855,7 +1855,7 @@ Rails' `serialize` writes NULL for a value equal to what the coder loads from NU
 ## 568. Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)
 
 A `#[column(decimal(p, s))]` column casts what a projection reads to its scale, as Rails casts a plucked value with the column type:
-`Line::query().select(Line::price)` and a `group_by` tuple read `19.995` (which SQLite keeps when an expression wrote it) as `19.99`
+`Line::query().select(Line::price)` and a `group` tuple read `19.995` (which SQLite keeps when an expression wrote it) as `19.99`
 (the model read already did). `numericality(greater_than = Decimal::ZERO, less_than_or_equal_to = d("99.99"))` works on a `Decimal` column; the
 bound is written as a `Decimal`, and the message names it (`must be greater than 0`). `serializable::decimal_opt` is the `serialize_with` that
 writes a decimal as Rails' `as_json` does (`"20.0"`).
