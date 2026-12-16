@@ -99,7 +99,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     // `pluck` and `pick`: the selected column of every row, and of the first.
     take(log);
     let all = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .pluck(Post::title, db)
         .await?;
     assert_eq!(all, ["a", "b", "c", "d", "e", "f"]);
@@ -109,7 +109,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     );
     let first = Post::query()
         .filter(Post::votes.ge(3))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .pick(Post::title, db)
         .await?;
     assert_eq!(first.as_deref(), Some("c"));
@@ -122,7 +122,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     );
     let pairs = Post::query()
         .filter(Post::votes.le(2))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .pluck((Post::title, Post::votes), db)
         .await?;
     assert_eq!(pairs, [("a".to_owned(), 1), ("b".to_owned(), 2)]);
@@ -166,7 +166,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     assert!(q().fifth(db).await?.is_none());
     assert_eq!(nth(q().second_to_last(db).await?).as_deref(), Some("b"));
     assert_eq!(nth(q().third_to_last(db).await?).as_deref(), Some("a"));
-    let by_votes = Post::query().order_by(Post::votes.desc());
+    let by_votes = Post::query().order(Post::votes.desc());
     assert_eq!(nth(by_votes.second(db).await?).as_deref(), Some("e"));
 
     // `take_n`: up to n rows, in no particular order, and no ORDER BY added.
@@ -178,7 +178,7 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
     );
     let few = Post::query()
         .filter(Post::votes.le(2))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .take_n(5, db)
         .await?;
     assert_eq!(titles(few), ["a", "b"]);
@@ -367,13 +367,13 @@ async fn destroys(db: &Db, log: &Log) -> Result<()> {
     // On a query.
     let low = Post::query()
         .filter(Post::votes.le(3))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .destroy_all(db)
         .await?;
     // "a" is at 0 votes after the counter checks.
     assert_eq!(titles(low), ["a", "c"]);
     let left = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .pluck(Post::title, db)
         .await?;
     assert_eq!(left, ["b", "d"]);

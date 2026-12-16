@@ -2572,7 +2572,7 @@ pub trait Record: Keyed {
         db: &E,
     ) -> impl Future<Output = Result<Self>> + Send {
         let key = self.key();
-        async move { Query::<Self>::new().for_update().find(key, db).await }
+        async move { Query::<Self>::new().lock().find(key, db).await }
     }
 
     /// Rails `record.with_lock { .. }`: begin a transaction, re-read this row `FOR UPDATE`
