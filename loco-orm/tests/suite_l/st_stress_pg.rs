@@ -3,9 +3,7 @@
 //! `JoinSet` tasks in the test only; the library calls are the pool APIs.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 

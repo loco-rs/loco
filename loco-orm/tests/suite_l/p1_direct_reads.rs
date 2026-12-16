@@ -5,9 +5,7 @@
 #![cfg(all(feature = "sqlite", target_os = "linux"))]
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, JournalMode};

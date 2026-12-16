@@ -9,9 +9,7 @@
     clippy::too_many_lines
 )]
 
-#[allow(dead_code)]
-#[path = "../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 use loco_orm::encryption::ErrorKind;
 use loco_orm::encryption_context::without_encryption;
 use loco_orm::prelude::*;

@@ -1,8 +1,6 @@
 //! One test binary for several integration-test files (loco-orm PERF batch 2): each file is a module.
 
-#[allow(dead_code)]
-#[path = "../../w4_support/scratch.rs"]
-mod scratch;
+use crate::scratch;
 
 mod xc_allow_retry;
 mod xc_autosave_validate_false;

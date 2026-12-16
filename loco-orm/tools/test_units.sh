@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test_units.sh [--check] EXE...: the run units of built loco-orm test binaries, one per line, as
-# `EXE<TAB>FILTER`. A binary whose tests/<name>/main.rs is a suite root (only `mod x;` lines) gives
-# one unit per module, FILTER `x::`; any other binary is one unit with an empty FILTER.
+# `EXE<TAB>FILTER`. A binary whose tests/<name>/main.rs is a suite root (`mod x;` lines, no #[test]) gives
+# one unit per module (a `#[path]` helper module is not a unit), FILTER `x::`; any other binary is one unit with an empty FILTER.
 # Run a unit as `EXE FILTER [libtest args]`: each module then runs in its own process, as it did when
 # it was its own test binary (its own Postgres database under pg_isolate.sh, its own process-global
 # state). --check also confirms, through `EXE --list`, that the filters split each suite exactly:
@@ -16,7 +16,8 @@ for exe in "$@"; do
   root="$here/tests/$stem/main.rs"
   mods=()
   if [ -f "$root" ] && ! grep -q '#\[test\]' "$root"; then
-    while IFS= read -r m; do mods+=("$m"); done < <(sed -n 's/^mod \([a-z_0-9]*\);.*/\1/p' "$root")
+    # a `mod` under `#[path = ..]` is a shared helper (scratch, common), not a unit
+    while IFS= read -r m; do mods+=("$m"); done < <(awk '/^#\[path/{p=1;next} /^mod [a-z_0-9]*;/{if(!p){sub(/^mod /,"");sub(/;.*/,"");print}} {p=0}' "$root")
   fi
   if [ ${#mods[@]} -eq 0 ]; then printf '%s\t\n' "$exe"; continue; fi
   for m in "${mods[@]}"; do printf '%s\t%s::\n' "$exe" "$m"; done

@@ -5,8 +5,7 @@
 //! afterwards the pool serves a fresh query and no session is idle in a transaction.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "../faultproxy/mod.rs"]
-mod faultproxy;
+use crate::faultproxy;
 
 use std::time::{Duration, Instant};
 
