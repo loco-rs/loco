@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "cm_prepared_developers")]
+#[model(table_name = "cm_prepared_developers")]
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: String,

@@ -9,7 +9,7 @@ use loco_orm::raw;
 use loco_orm::sql::count_of;
 use loco_orm::Dialect;
 
-#[model(table = "ea_shops")]
+#[model(table_name = "ea_shops")]
 #[has_many(items: Item)]
 #[belongs_to(parent: Shop, foreign_key = parent_id)]
 pub struct Shop {
@@ -18,7 +18,7 @@ pub struct Shop {
     pub parent_id: Option<Id<Shop>>,
 }
 
-#[model(table = "ea_items")]
+#[model(table_name = "ea_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,

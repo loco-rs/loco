@@ -91,7 +91,7 @@ pub struct Options {
     pub sound: Option<bool>,
 }
 
-#[model(table = "profiles")]
+#[model(table_name = "profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub name: String,
@@ -105,7 +105,7 @@ pub struct Profile {
 }
 
 /// The same rows with every serialized column as the text it is stored as.
-#[model(table = "profiles")]
+#[model(table_name = "profiles")]
 pub struct Raw {
     pub id: Id<Raw>,
     pub name: String,

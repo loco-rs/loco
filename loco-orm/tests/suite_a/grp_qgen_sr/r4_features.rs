@@ -18,7 +18,7 @@ use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
 
-#[model(table = "r4_items")]
+#[model(table_name = "r4_items")]
 #[has_many(tags: Tag, foreign_key = item_id)]
 pub struct Item {
     pub id: Id<Item>,
@@ -26,7 +26,7 @@ pub struct Item {
     pub score: i32,
 }
 
-#[model(table = "r4_tags")]
+#[model(table_name = "r4_tags")]
 #[belongs_to(item: Item)]
 pub struct Tag {
     pub id: Id<Tag>,

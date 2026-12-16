@@ -14,7 +14,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "r2_things")]
+#[model(table_name = "r2_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,

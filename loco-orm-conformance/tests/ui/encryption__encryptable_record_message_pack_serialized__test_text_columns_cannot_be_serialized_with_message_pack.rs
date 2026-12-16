@@ -21,7 +21,7 @@ impl BinaryScheme for Binary {
     }
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct EncryptedBook {
     pub id: Id<EncryptedBook>,
     pub name: Encrypted<Text>,

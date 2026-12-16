@@ -21,7 +21,7 @@ pub type Hash = BTreeMap<String, String>;
 
 /// A topic: a Hash document, an Array document, an Array document in a `binary` column, and a
 /// plain `Json` document for contrast.
-#[model(table = "at_topics")]
+#[model(table_name = "at_topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub settings: Option<Serialized<Hash>>,
@@ -31,7 +31,7 @@ pub struct Topic {
 }
 
 /// The same table read with the Array declaration on the Hash column.
-#[model(table = "at_topics")]
+#[model(table_name = "at_topics")]
 pub struct Mismatched {
     pub id: Id<Mismatched>,
     pub settings: Option<Serialized<Vec<String>>>,

@@ -5,7 +5,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Firm {
     pub id: Id<Firm>,
     pub name: Option<String>,

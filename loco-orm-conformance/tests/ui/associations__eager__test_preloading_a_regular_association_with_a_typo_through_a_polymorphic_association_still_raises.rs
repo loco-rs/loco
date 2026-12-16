@@ -5,39 +5,39 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct Sponsor {
     pub id: Id<Sponsor>,
-    #[morph_to(Author, Member)]
+    #[polymorphic(Author, Member)]
     pub sponsorable: Option<SponsorSponsorable>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
 }
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(membership: Membership, foreign_key = member_id)]
 pub struct Member {
     pub id: Id<Member>,
 }
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 pub struct Membership {
     pub id: Id<Membership>,
     pub member_id: Option<Id<Member>>,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(first_comment: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,

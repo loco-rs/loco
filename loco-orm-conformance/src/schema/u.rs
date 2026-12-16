@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `unused_belongs_to` (postgres+sqlite).
-#[model(table = "unused_belongs_to")]
+#[model(table_name = "unused_belongs_to")]
 pub struct UnusedBelongsTo {
     pub id: Id<UnusedBelongsTo>,
     pub unused_destroy_async_id: Option<i64>,
@@ -15,14 +15,14 @@ pub struct UnusedBelongsTo {
 crate::ser_model!(UnusedBelongsTo);
 
 /// Table `unused_destroy_asyncs` (postgres+sqlite).
-#[model(table = "unused_destroy_asyncs")]
+#[model(table_name = "unused_destroy_asyncs")]
 pub struct UnusedDestroyAsync {
     pub id: Id<UnusedDestroyAsync>,
 }
 crate::ser_model!(UnusedDestroyAsync);
 
 /// Table `user_comments_counts` (postgres+sqlite).
-#[model(table = "user_comments_counts")]
+#[model(table_name = "user_comments_counts")]
 pub struct UserCommentsCount {
     pub id: Id<UserCommentsCount>,
     #[column(default)]
@@ -31,7 +31,7 @@ pub struct UserCommentsCount {
 crate::ser_model!(UserCommentsCount);
 
 /// Table `users` (postgres+sqlite).
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
     pub token: Option<String>,
@@ -46,9 +46,9 @@ pub struct User {
 crate::ser_model!(User);
 
 /// Table `uuid_children` (postgres only).
-#[model(table = "uuid_children")]
+#[model(table_name = "uuid_children")]
 pub struct UuidChildren {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: Option<String>,
@@ -57,18 +57,18 @@ pub struct UuidChildren {
 crate::ser_model!(UuidChildren);
 
 /// Table `uuid_comments` (postgres only).
-#[model(table = "uuid_comments")]
+#[model(table_name = "uuid_comments")]
 pub struct UuidComment {
-    #[key]
+    #[primary_key]
     pub uuid: Uuid,
     pub content: Option<String>,
 }
 crate::ser_model!(UuidComment);
 
 /// Table `uuid_entries` (postgres only).
-#[model(table = "uuid_entries")]
+#[model(table_name = "uuid_entries")]
 pub struct UuidEntry {
-    #[key]
+    #[primary_key]
     pub uuid: Uuid,
     pub entryable_type: String,
     pub entryable_uuid: Uuid,
@@ -76,27 +76,27 @@ pub struct UuidEntry {
 crate::ser_model!(UuidEntry);
 
 /// Table `uuid_items` (postgres only).
-#[model(table = "uuid_items")]
+#[model(table_name = "uuid_items")]
 pub struct UuidItem {
-    #[key]
+    #[primary_key]
     pub uuid: Uuid,
     pub title: Option<String>,
 }
 crate::ser_model!(UuidItem);
 
 /// Table `uuid_messages` (postgres only).
-#[model(table = "uuid_messages")]
+#[model(table_name = "uuid_messages")]
 pub struct UuidMessage {
-    #[key]
+    #[primary_key]
     pub uuid: Uuid,
     pub subject: Option<String>,
 }
 crate::ser_model!(UuidMessage);
 
 /// Table `uuid_parents` (postgres only).
-#[model(table = "uuid_parents")]
+#[model(table_name = "uuid_parents")]
 pub struct UuidParent {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: Option<String>,

@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::{DbAction, DbColumnType, DbDefault};
 
-#[model(table = "s2_books")]
+#[model(table_name = "s2_books")]
 pub struct S2Book {
     pub id: Id<S2Book>,
     pub author_id: i64,

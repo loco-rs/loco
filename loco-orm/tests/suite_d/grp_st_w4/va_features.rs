@@ -20,7 +20,7 @@ use loco_orm::{Destroy, Graph};
 /// A booking: the end must come after the start (a rule over two columns), a closed shop takes
 /// none (`base`), and a new booking may not start in the past (`on = create`).
 #[model(
-    table = "va_bookings",
+    table_name = "va_bookings",
     validate = ends_after_start,
     validate(with = not_in_the_past, on = create)
 )]
@@ -29,7 +29,7 @@ pub struct Booking {
     pub shop: String,
     pub starts: i64,
     pub ends: i64,
-    #[validate(length(min = 2))]
+    #[validate(length(minimum = 2))]
     pub note: Option<String>,
 }
 
@@ -52,22 +52,22 @@ fn not_in_the_past(v: &Validator<Booking>) {
 }
 
 /// A `Uuid` primary key the application generates (`#[column(generate = f)]` on a key).
-#[model(table = "va_notes")]
+#[model(table_name = "va_notes")]
 pub struct Note {
-    #[key]
+    #[primary_key]
     #[column(generate = Uuid::new_v4)]
     pub id: Uuid,
     pub body: String,
 }
 
-#[model(table = "va_owners")]
+#[model(table_name = "va_owners")]
 #[has_many(items: Item)]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
-#[model(table = "va_items")]
+#[model(table_name = "va_items")]
 #[belongs_to(owner: Owner)]
 pub struct Item {
     pub id: Id<Item>,
@@ -78,10 +78,10 @@ pub struct Item {
 
 /// `validates_uniqueness_of :title, conditions: -> { where(approved: true) }`: only approved
 /// rows count, whatever the new row's own `approved`.
-#[model(table = "va_topics")]
+#[model(table_name = "va_topics")]
 pub struct Topic {
     pub id: Id<Topic>,
-    #[validate(unique(conditions = approved_only))]
+    #[validate(uniqueness(conditions = approved_only))]
     pub title: String,
     pub approved: bool,
 }
@@ -529,7 +529,7 @@ fn messages_and_human_names() {
 
 /// `validates_associated` and `validates_size_of` declared on the relation, checked over the
 /// children the owner holds.
-#[model(table = "va_teams")]
+#[model(table_name = "va_teams")]
 #[has_many(members: Member, size(min = 1, max = 2))]
 #[has_many(guests: Member, foreign_key = team_id, validate = false)]
 pub struct Team {
@@ -538,7 +538,7 @@ pub struct Team {
     pub name: String,
 }
 
-#[model(table = "va_members")]
+#[model(table_name = "va_members")]
 #[belongs_to(team: Team, validate)]
 pub struct Member {
     pub id: Id<Member>,

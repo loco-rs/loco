@@ -4,21 +4,21 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "sa_authors")]
+#[model(table_name = "sa_authors")]
 #[has_many(posts: Post)]
 #[has_many(specials: Special, through = posts, source = special)]
 pub struct Author {
     pub id: Id<Author>,
 }
 
-#[model(table = "sa_posts")]
+#[model(table_name = "sa_posts")]
 #[has_one(special: Special)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<Author>,
 }
 
-#[model(table = "sa_specials")]
+#[model(table_name = "sa_specials")]
 pub struct Special {
     pub id: Id<Special>,
     pub post_id: Id<Post>,

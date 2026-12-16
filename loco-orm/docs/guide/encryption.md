@@ -173,7 +173,7 @@ assert_eq!(attribute.0, every_byte);
 
 ## 4. Uniqueness and `DOWNCASE`
 
-`#[validate(unique)]` compares the *deterministic ciphertext*, so uniqueness holds on an
+`#[validate(uniqueness)]` compares the *deterministic ciphertext*, so uniqueness holds on an
 encrypted column. `const DOWNCASE: bool = true` folds case before encrypting, so `"Al"` and
 `"al"` collide (and equality queries are case-insensitive). `SUPPORT_UNENCRYPTED:
 Option<bool>` overrides the config per attribute (`Some(false)` rejects plaintext rows).
@@ -236,7 +236,7 @@ and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` fin
 #     const DETERMINISTIC: bool = true;
 #     fn encryptor() -> &'static Encryptor { keys() }
 # }
-# #[model(table = "books")]
+# #[model(table_name = "books")]
 # pub struct Book { pub id: Id<Book>, pub name: Option<Encrypted<Name>> }
 # async fn load(db: &Db) -> Result<()> {
 let fx = Fixtures::new()
@@ -392,7 +392,7 @@ An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The m
 # impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
 # pub struct Rand;
 # impl Scheme for Rand { const DETERMINISTIC: bool = false; fn encryptor() -> &'static Encryptor { keys() } }
-# #[model(table = "qc_enc_people")]
+# #[model(table_name = "qc_enc_people")]
 # pub struct Person {
 #     pub id: Id<Person>,
 #     pub name: String,
@@ -455,7 +455,7 @@ and an `original_name` column that keeps the case. Here that is two typed fields
 # impl Scheme for NameFolded { const DETERMINISTIC: bool = true; const DOWNCASE: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
 # pub struct NameOriginal;
 # impl Scheme for NameOriginal { fn encryptor() -> &'static Encryptor { keys() } }
-# #[model(table = "qc_ic_people")]
+# #[model(table_name = "qc_ic_people")]
 # pub struct Person {
 #     pub id: Id<Person>,
 #     pub name: Option<Encrypted<NameFolded>>,
@@ -613,7 +613,7 @@ protecting_encrypted_data_sync(|| {
 
 ## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
 
-The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(unique)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
 
 Three things to know when the column text must equal Rails':
 

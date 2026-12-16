@@ -18,13 +18,13 @@ async fn connect(url: &str) -> Result<Db> {
     Db::connect_with(ConnectOptions::new(url).clock(FixedClock(at))).await
 }
 
-#[model(table = "e3_owners")]
+#[model(table_name = "e3_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
-#[model(table = "e3_parts")]
+#[model(table_name = "e3_parts")]
 #[belongs_to(owner: Owner)]
 pub struct Part {
     pub id: Id<Part>,
@@ -32,7 +32,7 @@ pub struct Part {
 }
 
 /// `belongs_to :owner, dependent: :destroy`.
-#[model(table = "e3_parts")]
+#[model(table_name = "e3_parts")]
 #[belongs_to(owner: Owner, dependent = delete)]
 pub struct DestroyingPart {
     pub id: Id<DestroyingPart>,
@@ -40,7 +40,7 @@ pub struct DestroyingPart {
 }
 
 /// `belongs_to :owner, dependent: :delete`.
-#[model(table = "e3_parts")]
+#[model(table_name = "e3_parts")]
 #[belongs_to(owner: Owner, dependent = delete_all)]
 pub struct DeletingPart {
     pub id: Id<DeletingPart>,
@@ -48,7 +48,7 @@ pub struct DeletingPart {
 }
 
 /// `Category`: linked by its `name`, not its id.
-#[model(table = "e3_categories")]
+#[model(table_name = "e3_categories")]
 #[has_many(items: Item, foreign_key = category_name, primary_key = name)]
 pub struct Category {
     pub id: Id<Category>,
@@ -60,7 +60,7 @@ pub struct Category {
 }
 
 /// `belongs_to :category, primary_key: :name, foreign_key: :category_name, counter_cache, touch`.
-#[model(table = "e3_items")]
+#[model(table_name = "e3_items")]
 #[belongs_to(category: Category, foreign_key = category_name, primary_key = name, counter_cache = items_count, touch)]
 pub struct Item {
     pub id: Id<Item>,
@@ -69,14 +69,14 @@ pub struct Item {
 }
 
 /// `Club`: `has_one :member, touch: true`.
-#[model(table = "e3_clubs")]
+#[model(table_name = "e3_clubs")]
 #[has_one(member: Member, foreign_key = club_id, touch)]
 pub struct Club {
     pub id: Id<Club>,
     pub name: Option<String>,
 }
 
-#[model(table = "e3_members")]
+#[model(table_name = "e3_members")]
 pub struct Member {
     pub id: Id<Member>,
     pub club_id: Option<i64>,

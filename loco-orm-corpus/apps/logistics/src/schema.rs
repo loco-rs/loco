@@ -98,18 +98,18 @@ pub struct Leg {
 }
 
 /// The recursive CTE of L01 to L03: where a walk from a start has got to.
-#[model(table = "routes")]
+#[model(table_name = "routes")]
 pub struct Route {
-    #[key]
+    #[primary_key]
     pub location_id: Id<Location>,
     pub hops: i32,
     pub hours: i32,
 }
 
 /// The distinct walk of L03.
-#[model(table = "reach")]
+#[model(table_name = "reach")]
 pub struct Reach {
-    #[key]
+    #[primary_key]
     pub location_id: Id<Location>,
 }
 
@@ -133,7 +133,7 @@ pub struct Shipment {
 #[model]
 pub struct Event {
     pub id: Id<Event>,
-    #[morph_to(Shipment, Location)]
+    #[polymorphic(Shipment, Location)]
     pub subject: Subject,
     pub kind: String,
     pub note: Option<String>,

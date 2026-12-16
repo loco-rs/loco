@@ -219,7 +219,7 @@ async fn secure_token__test_generating_token_on_initialize_is_skipped_if_column_
 // ---- persistence_test.rb: a model with no key (unit XB, sprint) ---------------------------------------
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "developers_projects" }`.
-#[model(table = "developers_projects", key = none)]
+#[model(table_name = "developers_projects", primary_key = none)]
 pub struct KeylessLink {
     pub developer_id: i32,
     pub project_id: i32,

@@ -2,7 +2,7 @@
 // no bulk writes.
 use loco_orm::prelude::*;
 
-#[model(view, table = "paperbacks")]
+#[model(view, table_name = "paperbacks")]
 pub struct Paperback {
     pub name: String,
     pub status: i32,

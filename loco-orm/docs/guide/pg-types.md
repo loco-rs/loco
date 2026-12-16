@@ -69,7 +69,7 @@ A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i3
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-#[model(table = "q_tagged")]
+#[model(table_name = "q_tagged")]
 pub struct Tagged {
     pub id: Id<Tagged>,
     pub name: String,
@@ -84,7 +84,7 @@ The `Array` trait gives an array expression three operators:
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "q_tagged")]
+# #[model(table_name = "q_tagged")]
 # pub struct Tagged {
 #     pub id: Id<Tagged>,
 #     pub name: String,
@@ -153,7 +153,7 @@ document, recursively, and an array contains the elements of an array.
 # use loco_orm::sql::*;
 # fn main() {}
 # use serde_json::json;
-# #[model(table = "products")]
+# #[model(table_name = "products")]
 # pub struct Product { pub id: Id<Product>, pub name: String, pub metadata: Json<serde_json::Value> }
 # async fn guide_json_contains(db: &Db) -> Result<()> {
 // Products whose metadata says they are organic and carry the "fair" tag.
@@ -182,7 +182,7 @@ Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLit
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::*;
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub payload: Option<HstoreArray>,   // hstore[]: Vec<Option<Hstore>>
@@ -264,7 +264,7 @@ Range columns already take the containment operators (`contains`, `overlaps`, `a
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::PgRange;
-# #[model(table = "pg_spans")]
+# #[model(table_name = "pg_spans")]
 # pub struct Span { pub id: Id<Span>, pub r: Option<PgRange<i32>> }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::pg::{PgRange, RangeOps};
@@ -294,7 +294,7 @@ Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_
 `Error::Unsupported` on SQLite.
 
 ```rust,ignore
-#[model(table = "bookings")]
+#[model(table_name = "bookings")]
 pub struct Booking {
     pub id: Id<Booking>,
     pub stay: Option<PgRange<Date>>,       // daterange
@@ -338,7 +338,7 @@ same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spe
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
-# #[model(table = "json_events")]
+# #[model(table_name = "json_events")]
 # pub struct Event { pub id: Id<Event>, pub properties: Option<Json<serde_json::Value>> }
 # async fn run(db: &Db) -> Result<()> {
 // Event.where("properties->>'plan' = ?", "pro").count
@@ -368,7 +368,7 @@ because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # use loco_orm::pg::PgInterval;
-#[model(table = "spans")]
+#[model(table_name = "spans")]
 pub struct Span {
     pub id: Id<Span>,
     pub len: Option<PgInterval>,           // interval
@@ -412,7 +412,7 @@ column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_valu
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Thing>(&db).await?; run(&db).await }
 # use loco_orm::pg::Infinitable;
-# #[model(table = "qc_things")]
+# #[model(table_name = "qc_things")]
 # pub struct Thing { pub id: Id<Thing>, pub name: String, pub day: Option<Infinitable<Date>> }
 # async fn run(db: &Db) -> Result<()> {
 Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
@@ -433,7 +433,7 @@ Dates before the common era are written the way PostgreSQL wants them: chrono ye
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::Money;
-# #[model(table = "prices")]
+# #[model(table_name = "prices")]
 # pub struct Price { pub id: Id<Price>, pub cost: Option<Money> }
 # async fn run(db: &Db) -> Result<()> {
 # let t: &mut loco_orm::migrate::TableBuilder = any();
@@ -479,7 +479,7 @@ list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::{Hstore, HstoreEdit, HstoreOps};
-# #[model(table = "qc_stores")]
+# #[model(table_name = "qc_stores")]
 # pub struct Store { pub id: Id<Store>, pub name: String, pub attrs: Option<Hstore> }
 # async fn run(db: &Db) -> Result<()> {
 Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(db).await?;
@@ -507,11 +507,11 @@ A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a d
 
 ```rust
 # use loco_orm::prelude::*;
-#[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
+#[model(table_name = "foreign_professors", primary_key = none)]          // Rails: primary_key is nil
 pub struct ForeignProfessor { pub id: i32, pub name: String }
 
-#[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
-pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+#[model(table_name = "foreign_professors")]                      // Rails: self.primary_key = "id"
+pub struct ForeignProfessorWithPk { #[primary_key] pub id: i32, pub name: String }
 
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
@@ -580,7 +580,7 @@ reject invalid text on write, so there `value` is only `None` for a document tha
 ```rust
 # fn main() {}
 # use loco_orm::prelude::*;
-# #[model(table = "g183_items")]
+# #[model(table_name = "g183_items")]
 # pub struct Item { pub id: Id<Item>, pub payload: Option<LenientJson<serde_json::Value>> }
 # async fn run(db: &Db, id: Id<Item>) -> Result<()> {
 let item = Item::find(id, db).await?;
@@ -607,7 +607,7 @@ PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration colu
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Tree>(&db).await?; run(&db).await }
 # use loco_orm::pg::*;
-# #[model(table = "qc_trees")]
+# #[model(table_name = "qc_trees")]
 # pub struct Tree { pub id: Id<Tree>, pub path: Option<Ltree> }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::pg::{Ltree, LtreeOps};
@@ -677,7 +677,7 @@ Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here 
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # use serde_json::json;
-# #[model(table = "events")]
+# #[model(table_name = "events")]
 # pub struct Event {
 #     pub id: Id<Event>,
 #     pub objects: Option<Vec<Json<serde_json::Value>>>,
@@ -709,7 +709,7 @@ added after the table with `s.add_exclusion_constraint("availabilities", "listin
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::PgRange;
-# #[model(table = "availabilities")]
+# #[model(table_name = "availabilities")]
 # pub struct Availability { pub id: Id<Availability>, pub period: Option<PgRange<Timestamp>> }
 # async fn run(db: &Db) -> Result<()> {
 # let from: Timestamp = any();
@@ -747,7 +747,7 @@ returns `Unsupported`.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::{to_tsquery, TsQuery, Tsvector};
-# #[model(table = "articles")]
+# #[model(table_name = "articles")]
 # pub struct Article { pub id: Id<Article>, pub doc: Option<Tsvector>, pub saved: Option<TsQuery> }
 # async fn run(db: &Db) -> Result<()> {
 Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("english", "cat"))));
@@ -767,7 +767,7 @@ Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("engl
 # fn main() {}
 # use loco_orm::pg::{Cidr, Inet, MacAddr};
 # fn cidr(s: &str) -> Cidr { s.parse().unwrap() }
-# #[model(table = "hosts")]
+# #[model(table_name = "hosts")]
 # pub struct Host { pub id: Id<Host>, pub ip: Option<Inet>, pub net: Option<Cidr>, pub mac: Option<MacAddr> }
 # async fn run(db: &Db) -> Result<()> {
 # let next: Inet = any();
@@ -795,7 +795,7 @@ PostgreSQL only; SQLite returns `Unsupported`.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Span>(&db).await?; run(&db).await }
 # use loco_orm::pg::{IntervalOps, PgInterval, TimestampShift};
-# #[model(table = "spans")]
+# #[model(table_name = "spans")]
 # pub struct Span { pub id: Id<Span>, pub len: Option<PgInterval>, pub at: Option<Timestamp> }
 # async fn run(db: &Db) -> Result<()> {
 Span::query().select((Span::len.plus(PgInterval::days(2)), Span::len.times(2.0f64)));
@@ -817,7 +817,7 @@ ordering and `SUM` work as for any column.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Price>(&db).await?; run(&db).await }
 # use loco_orm::pg::Money;
-# #[model(table = "prices")]
+# #[model(table_name = "prices")]
 # pub struct Price { pub id: Id<Price>, pub cost: Option<Money> }
 # async fn run(db: &Db) -> Result<()> {
 Price::query().select((Price::cost.plus(Money("1.00".parse().unwrap())), Price::cost.times(1.5f64)));
@@ -838,7 +838,7 @@ Price::query().select((Price::cost.cash_words(),));                 // "Two doll
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::BitString;
-# #[model(table = "flags")]
+# #[model(table_name = "flags")]
 # pub struct Flag { pub id: Id<Flag>, pub mask: Option<BitString> }
 # async fn run(db: &Db) -> Result<()> {
 # let zero: BitString = any();
@@ -861,7 +861,7 @@ and DDL; the functions exist only on the shapes PostgreSQL defines them for, so 
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::{Circle, LSeg, Line, Path};
-# #[model(table = "shapes")]
+# #[model(table_name = "shapes")]
 # pub struct Shape {
 #     pub id: Id<Shape>,
 #     pub seg: Option<LSeg>,
@@ -889,7 +889,7 @@ Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Doc>(&db).await?; run(&db).await }
 # use loco_orm::pg::Xml;
-# #[model(table = "docs")]
+# #[model(table_name = "docs")]
 # pub struct Doc { pub id: Id<Doc>, pub body: Option<Xml>, pub raw: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 Doc::query().filter(Doc::body.xpath_exists("/a/b"));
@@ -916,7 +916,7 @@ selects a bare multirange column still fails, so use the typed form. PostgreSQL 
 # fn main() {}
 # use loco_orm::pg::{PgMultirange, PgRange};
 # use std::ops::Not;
-# #[model(table = "shifts")]
+# #[model(table_name = "shifts")]
 # pub struct Shift { pub id: Id<Shift>, pub name: String, pub hours: Option<PgMultirange<i32>> }
 # async fn run(db: &Db) -> Result<()> {
 # let other: PgMultirange<i32> = any();
@@ -948,7 +948,7 @@ an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong va
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::PgRange;
-# #[model(table = "range_spans")]
+# #[model(table_name = "range_spans")]
 # pub struct Span {
 #     pub id: Id<Span>,
 #     pub r4: Option<PgRange<i32>>,
@@ -1005,9 +1005,9 @@ stays exact on PostgreSQL; the `payments` corpus app runs every pattern below ag
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "qc_payments")]
+# #[model(table_name = "qc_payments")]
 # pub struct Payment { pub id: Id<Payment>, pub reference: String, pub currency: String, pub amount: Decimal }
-# #[model(table = "qc_fx_rates")]
+# #[model(table_name = "qc_fx_rates")]
 # pub struct FxRate { pub id: Id<FxRate>, pub currency: String, pub as_of: Date, pub usd_per_unit: Decimal }
 # async fn run(db: &Db) -> Result<()> {
 # let day: Date = any();
@@ -1080,7 +1080,7 @@ Rails' `store_accessor :settings, :language` over an `hstore` is a typed key pro
 # fn main() {}
 # use loco_orm::Key;
 # use loco_orm::pg::Hstore;
-# #[model(table = "hs_rows")]
+# #[model(table_name = "hs_rows")]
 # pub struct Row { pub id: Id<Row>, pub settings: Option<Hstore> }
 # async fn run(db: &Db) -> Result<()> {
 # let row: Row = any();
@@ -1140,7 +1140,7 @@ answers `Error::Unsupported`.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Price>(&db).await?; run(&db).await }
-# #[model(table = "prices")]
+# #[model(table_name = "prices")]
 # pub struct Price {
 #     pub id: Id<Price>,
 #     pub at: Vec<NaiveDateTime>,
@@ -1157,7 +1157,7 @@ answers `Error::Unsupported`.
 It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
 
 ```rust,ignore
-#[model(table = "holes")]
+#[model(table_name = "holes")]
 pub struct Hole {
     pub id: Id<Hole>,
     pub ints: Vec<Option<i32>>,
@@ -1173,7 +1173,7 @@ that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `b
 NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
 
 ```rust,ignore
-#[model(table = "grids")]
+#[model(table_name = "grids")]
 pub struct Grid {
     pub id: Id<Grid>,
     pub cells: Vec<Vec<i32>>,
@@ -1192,7 +1192,7 @@ are `mood[]` columns. Create the type in a migration: the ORM does not issue `CR
 #[db_enum(native = "mood")]
 pub enum Mood { Happy, Sad }
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
 Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
 ```
@@ -1228,7 +1228,7 @@ range has no bound). `RangeOps` (§201) compares a range with a range.
 ```rust
 # use loco_orm::{prelude::*, Dialect};
 # use loco_orm::pg::*;
-# #[model(table = "spans")]
+# #[model(table_name = "spans")]
 # pub struct Span { pub id: Id<Span>, pub r: Option<PgRange<i32>> }
 # fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 let q = Span::query().filter(Span::r.contains_value(5));
@@ -1245,7 +1245,7 @@ assert!(sql.contains("lower("), "{sql}");
 ```rust
 # use loco_orm::{prelude::*, Dialect};
 # use loco_orm::pg::*;
-# #[model(table = "shapes")]
+# #[model(table_name = "shapes")]
 # pub struct Shape {
 #     pub id: Id<Shape>,
 #     pub circle: Option<Circle>,
@@ -1368,7 +1368,7 @@ use loco_orm::error::ValidationErrors;
 #[db_enum(text)]
 pub enum Stage { Open, InProgress, Closed }
 
-#[model(table = "t517_tickets")]
+#[model(table_name = "t517_tickets")]
 pub struct Ticket {
     pub id: Id<Ticket>,
     pub stage: Stage,
@@ -1423,7 +1423,7 @@ let x = change.update(&db).await?;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::pg::Tsvector;
-# #[model(table = "tsv_docs")]
+# #[model(table_name = "tsv_docs")]
 # pub struct Doc { pub id: Id<Doc>, pub body_tsv: Option<Tsvector> }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::pg::Tsvector;

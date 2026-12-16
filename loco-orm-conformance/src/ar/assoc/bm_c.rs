@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 
 /// `Author` (`authors`) with `has_many :posts` and `has_many :serialized_posts` (`author.rb`).
 #[derive(serde::Serialize)]
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: BmcPost, foreign_key = author_id)]
 #[has_many(serialized_posts: BmcSerializedPost, foreign_key = author_id)]
 pub struct BmcAuthor {
@@ -22,7 +22,7 @@ pub struct BmcAuthor {
 
 /// `Post` (`posts`).
 #[derive(serde::Serialize)]
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct BmcPost {
     pub id: Id<BmcPost>,
     pub author_id: Option<i64>,
@@ -49,7 +49,7 @@ pub struct BmcPost {
 }
 
 /// `SerializedPost` (`serialized_posts`): `serialize :title` is a Ruby coder; the title is text here.
-#[model(table = "serialized_posts")]
+#[model(table_name = "serialized_posts")]
 pub struct BmcSerializedPost {
     pub id: Id<BmcSerializedPost>,
     pub author_id: Option<i64>,
@@ -60,7 +60,7 @@ pub struct BmcSerializedPost {
 /// no table-less model, so this is a model over a table the tests never touch; only its serde
 /// shape is used.
 #[derive(serde::Serialize)]
-#[model(table = "contacts")]
+#[model(table_name = "contacts")]
 pub struct BmcContact {
     pub id: Id<BmcContact>,
     pub name: Option<String>,
@@ -86,7 +86,7 @@ fn ser_json<S: serde::Serializer>(
 /// `JSONSharedTestCases::JsonDataType` (`json_data_type`): the table the adapters' `json_test.rb`
 /// setup creates (`payload`, `with_defaults`, `settings`); a test creates it on its scratch
 /// database. `store_accessor :settings, :resolution` is a key of the `settings` document.
-#[model(table = "json_data_type")]
+#[model(table_name = "json_data_type")]
 pub struct BmcJsonDataType {
     pub id: Id<BmcJsonDataType>,
     #[column(default)]
@@ -99,7 +99,7 @@ crate::ser_model!(BmcJsonDataType);
 
 /// The same table with `payload` read leniently (`LenientJson`): stored text that is not JSON is
 /// `nil` with the text kept, as in Rails.
-#[model(table = "json_data_type")]
+#[model(table_name = "json_data_type")]
 pub struct BmcLenientJsonData {
     pub id: Id<BmcLenientJsonData>,
     #[column(default)]
@@ -107,7 +107,7 @@ pub struct BmcLenientJsonData {
 }
 
 /// The PostgreSQL table's `objects` column alone (`json[]` / `jsonb[]`).
-#[model(table = "json_data_type")]
+#[model(table_name = "json_data_type")]
 pub struct BmcJsonArrayData {
     pub id: Id<BmcJsonArrayData>,
     pub objects: Option<Vec<Json<serde_json::Value>>>,
@@ -118,14 +118,14 @@ pub struct BmcJsonArrayData {
 pub struct BmcMySettings(pub std::collections::BTreeMap<String, String>);
 
 /// The same table with `settings` typed as `MySettings`.
-#[model(table = "json_data_type")]
+#[model(table_name = "json_data_type")]
 pub struct BmcTypedJsonData {
     pub id: Id<BmcTypedJsonData>,
     pub settings: Option<Json<BmcMySettings>>,
 }
 
 /// The PostgreSQL table also has `objects` (`json[]` / `jsonb[]`, a `Vec<Json<_>>` here); Rails' record carries it as an attribute.
-#[model(table = "json_data_type")]
+#[model(table_name = "json_data_type")]
 pub struct BmcJsonDataTypePg {
     pub id: Id<BmcJsonDataTypePg>,
     #[column(default)]

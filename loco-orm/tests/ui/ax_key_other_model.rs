@@ -6,13 +6,13 @@ pub struct Settings {
     pub color: Option<String>,
 }
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Member {
     pub id: Id<Member>,
     pub settings: Json<Settings>,
 }
 
-#[model(table = "groups")]
+#[model(table_name = "groups")]
 pub struct Group {
     pub id: Id<Group>,
     pub name: String,

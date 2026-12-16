@@ -7,7 +7,7 @@ use loco_orm_conformance::prelude::*;
 use super::models::Plain;
 
 /// `NamedPirate = Class.new(Pirate) { self.table_name = "pirates" }` with `encrypts :catchphrase`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct NamedPirate {
     pub id: Id<NamedPirate>,
     pub catchphrase: Option<Encrypted<Plain>>,
@@ -34,7 +34,7 @@ async fn encryption__configurable__test_exclude_the_installation_of_autofiltered
 }
 
 /// `Class.new(Book) { encrypts :isbn }`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct IsbnBook {
     pub id: Id<IsbnBook>,
     pub isbn: Option<Encrypted<Plain>>,

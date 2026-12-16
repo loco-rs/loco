@@ -1295,7 +1295,7 @@ fn root_json<S: serde::Serializer>(
 macro_rules! contact_model {
     ($name:ident) => {
         #[derive(serde::Serialize)]
-        #[model(table = "contacts")]
+        #[model(table_name = "contacts")]
         pub struct $name {
             pub id: Id<$name>,
             pub name: Option<String>,

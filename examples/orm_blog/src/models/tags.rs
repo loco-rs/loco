@@ -7,9 +7,9 @@ use super::posts::{slugify, Post};
 #[has_and_belongs_to_many(posts: Post, join_table = "posts_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: String,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub slug: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

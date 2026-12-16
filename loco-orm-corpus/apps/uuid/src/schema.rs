@@ -42,7 +42,7 @@ pub async fn migrate(db: &Db) {
 #[model]
 #[has_many(posts: Post)]
 pub struct Account {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: String,
@@ -51,9 +51,9 @@ pub struct Account {
 }
 
 /// The same table, ordered by `created_at` for `first` / `last` (Rails `implicit_order_column`).
-#[model(table = "accounts", implicit_order = [created_at])]
+#[model(table_name = "accounts", implicit_order_column = [created_at])]
 pub struct DatedAccount {
-    #[key]
+    #[primary_key]
     #[column(default)]
     pub id: Uuid,
     pub name: String,
@@ -64,7 +64,7 @@ pub struct DatedAccount {
 #[model]
 #[belongs_to(account: Account)]
 pub struct Post {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub account_id: Uuid,
     pub title: String,

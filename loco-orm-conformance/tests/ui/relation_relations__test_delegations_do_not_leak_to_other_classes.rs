@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub author_name: Option<String>,
@@ -15,7 +15,7 @@ impl Topic {
     }
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<String>,

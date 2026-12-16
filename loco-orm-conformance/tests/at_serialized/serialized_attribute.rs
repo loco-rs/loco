@@ -977,7 +977,7 @@ impl loco_orm::types::AttributeType for Insure {
 }
 
 /// `SerializedPerson`: `people` with `serialize :insures, coder: Insure`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct SerializedPerson {
     pub id: Id<SerializedPerson>,
     pub first_name: String,

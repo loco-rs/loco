@@ -41,7 +41,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(implicit_order = [position])]
+#[model(implicit_order_column = [position])]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,

@@ -4,14 +4,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i32,
     pub id: i64,
     pub broken_order_id: Option<i64>,
 }
 
-#[model(table = "cpk_orders", key = (shop_id, status))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, status))]
 #[has_one(book: Book, foreign_key = broken_order_id)]
 pub struct BrokenOrder {
     pub shop_id: i32,

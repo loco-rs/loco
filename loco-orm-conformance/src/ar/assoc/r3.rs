@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `Comment` with `has_many :children, class_name: "Comment"` (`comment.rb`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[has_many(children: RComment, foreign_key = parent_id)]
 #[belongs_to(post: RPost)]
 pub struct RComment {
@@ -51,7 +51,7 @@ loco_orm::alias!(
 
 /// `Author` with `has_one :reading_listing, -> { reading }, class_name: "Book", foreign_key: :last_read`
 /// and the `unread_listing` twin (`author.rb`): the enum column is the key.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(reading_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(2))))]
 #[has_one(unread_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(0))))]
 #[has_many(posts: RPost, foreign_key = author_id)]
@@ -71,7 +71,7 @@ crate::ser_model!(RAuthor);
 
 /// `Book` (`book.rb`): `enum :last_read, { unread: 0, reading: 2, read: 3 }`, here the key an
 /// author's listing hangs on.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct RBook {
     pub id: Id<RBook, i32>,
     pub author_id: Option<i64>,
@@ -82,7 +82,7 @@ pub struct RBook {
 
 /// `Post` (`post.rb`) with `has_many :comments`, `has_one :last_comment, -> { order("id desc") }`
 /// and `belongs_to :author`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: RAuthor)]
 #[has_many(comments: RComment, foreign_key = post_id)]
 #[has_one(last_comment: RComment, foreign_key = post_id, scope = |q| q.order(RComment::id.desc()))]
@@ -134,7 +134,7 @@ impl RPost {
 
 /// `Lion < AbstractAnimal`: `default_scope { where(is_vegetarian: false) }` of the abstract
 /// base, here the one shared scope function (`lion.rb`).
-#[model(table = "lions", default_scope = lion_scope)]
+#[model(table_name = "lions", default_scope = lion_scope)]
 pub struct RLion {
     pub id: Id<RLion>,
     pub gender: Option<i32>,
@@ -157,7 +157,7 @@ impl RLion {
 
 /// `Topic` (`topic.rb`) with `serialize :content`: the column holds the YAML text, and the
 /// recorded record shows the decoded value (a plain scalar).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct RTopic {
     pub id: Id<RTopic>,
     #[column(max_len = 250)]

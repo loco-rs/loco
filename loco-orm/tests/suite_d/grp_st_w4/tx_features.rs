@@ -41,7 +41,7 @@ fn set_boom(n: u8) {
     BOOM.with(|b| b.set(n));
 }
 
-#[model(table = "tx_notes", callbacks)]
+#[model(table_name = "tx_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub body: String,

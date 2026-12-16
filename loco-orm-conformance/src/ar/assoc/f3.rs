@@ -11,14 +11,14 @@ use super::{Account, Author, Company};
 use loco_orm::prelude::*;
 
 /// `Book` (`book.rb`), key and name only.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub name: Option<String>,
 }
 
 /// `Citation` (`citation.rb`): `belongs_to :reference_of, class_name: "Book", foreign_key: :book2_id`.
-#[model(table = "citations")]
+#[model(table_name = "citations")]
 #[belongs_to(reference_of: Book, foreign_key = book2_id)]
 pub struct Citation {
     pub id: Id<Citation>,
@@ -30,7 +30,7 @@ crate::ser_model!(Citation);
 
 /// `AuthorFavorite` (`author_favorite.rb`): `belongs_to :author`, `belongs_to :favorite_author,
 /// class_name: "Author"`.
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 #[belongs_to(author: Author)]
 #[belongs_to(favorite_author: Author, foreign_key = favorite_author_id)]
 pub struct AuthorFavorite {
@@ -42,7 +42,7 @@ crate::ser_model!(AuthorFavorite);
 
 /// `Person` (`person.rb`): `belongs_to :primary_contact`, `has_many :agents` over
 /// `primary_contact_id`. `Person.males` is the filter `gender = 'M'`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[belongs_to(primary_contact: Person, foreign_key = primary_contact_id)]
 #[has_many(agents: Person, foreign_key = primary_contact_id)]
 pub struct Person {
@@ -74,7 +74,7 @@ pub struct Person {
 crate::ser_model!(Person);
 
 /// `AuthorAddress` (`author_address.rb`): `has_one :author`.
-#[model(table = "author_addresses")]
+#[model(table_name = "author_addresses")]
 #[has_one(author: AddressedAuthor, foreign_key = author_address_id)]
 pub struct AuthorAddress {
     pub id: Id<AuthorAddress>,
@@ -82,7 +82,7 @@ pub struct AuthorAddress {
 crate::ser_model!(AuthorAddress);
 
 /// `Author` seen from its address: `belongs_to :author_address`, `has_many :posts`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: AddressedPost, foreign_key = author_id)]
 pub struct AddressedAuthor {
     pub id: Id<AddressedAuthor>,
@@ -96,7 +96,7 @@ pub struct AddressedAuthor {
 crate::ser_model!(AddressedAuthor);
 
 /// `Post` of an [`AddressedAuthor`].
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: AddressedAuthor)]
 pub struct AddressedPost {
     pub id: Id<AddressedPost>,
@@ -126,7 +126,7 @@ crate::ser_model!(AddressedPost);
 /// `Client` (`company.rb`) with `has_many :accounts, through: :firm` (`Firm#accounts` is a
 /// `has_many`; the shared `Company` declares the `has_one` over the same key, which reads the
 /// same rows).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 // `belongs_to :firm` reads the STI class `Firm` (and its subclass `Agency`): a company of another type is no firm.
 #[belongs_to(firm: Company, foreign_key = client_of, scope = |q| q.filter(Company::type_.in_list(["Firm", "Agency"])))]
 #[has_many(accounts: Account, through = firm, source = account)]

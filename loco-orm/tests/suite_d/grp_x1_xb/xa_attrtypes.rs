@@ -50,7 +50,7 @@ impl AttributeType for Cents {
     }
 }
 
-#[model(table = "xa_attr_items")]
+#[model(table_name = "xa_attr_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub code: Attr<Caseless>,

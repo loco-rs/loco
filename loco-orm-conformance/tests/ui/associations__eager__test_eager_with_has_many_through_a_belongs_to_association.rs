@@ -2,21 +2,21 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<Author>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post)]
 #[has_many(author_favorites: AuthorFavorite)]
 pub struct Author {
     pub id: Id<Author>,
 }
 
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 #[belongs_to(author: Author)]
 pub struct AuthorFavorite {
     pub id: Id<AuthorFavorite>,

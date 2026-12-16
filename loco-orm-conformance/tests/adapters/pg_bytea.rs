@@ -9,7 +9,7 @@ use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "bytea_data_type")]
+#[model(table_name = "bytea_data_type")]
 pub struct ByteaDataType {
     pub id: Id<ByteaDataType>,
     pub payload: Option<Vec<u8>>,

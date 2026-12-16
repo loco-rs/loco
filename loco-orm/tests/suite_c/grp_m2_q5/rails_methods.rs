@@ -13,7 +13,7 @@ use loco_orm::sql::*;
 use loco_orm::Dialect;
 use std::sync::{Arc, Mutex};
 
-#[model(table = "rm_posts")]
+#[model(table_name = "rm_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

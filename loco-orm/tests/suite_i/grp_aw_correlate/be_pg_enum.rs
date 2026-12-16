@@ -13,7 +13,7 @@ pub enum Mood {
     Happy,
 }
 
-#[model(table = "bpe_enums")]
+#[model(table_name = "bpe_enums")]
 pub struct BpeEnum {
     pub id: Id<BpeEnum>,
     pub current_mood: Option<Mood>,

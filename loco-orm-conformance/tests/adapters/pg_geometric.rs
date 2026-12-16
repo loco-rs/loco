@@ -43,7 +43,7 @@ fn kind_of(column: &DbColumn) -> Sym {
 
 // ----- PostgresqlPointTest ----------------------------------------------------------------
 
-#[model(table = "postgresql_points")]
+#[model(table_name = "postgresql_points")]
 pub struct PgPoint {
     pub id: Id<PgPoint>,
     pub x: Option<Point>,
@@ -378,7 +378,7 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
 
 // ----- PostgresqlGeometricTest -----------------------------------------------------------------
 
-#[model(table = "postgresql_geometrics")]
+#[model(table_name = "postgresql_geometrics")]
 pub struct PgGeometric {
     pub id: Id<PgGeometric>,
     pub a_line_segment: Option<LSeg>,
@@ -533,7 +533,7 @@ async fn adapters__postgresql__geometric__test_schema_dumping_2() {
 
 // ----- PostgreSQLGeometricLineTest ---------------------------------------------------------------
 
-#[model(table = "postgresql_lines")]
+#[model(table_name = "postgresql_lines")]
 pub struct PgLine {
     pub id: Id<PgLine>,
     pub a_line: Option<Line>,

@@ -10,14 +10,14 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, AsyncDestroyer, ConnectOptions, DestroyJob};
 
-#[model(table = "xc_da_yards")]
+#[model(table_name = "xc_da_yards")]
 #[has_many(pegs: Peg, foreign_key = yard_id, dependent = destroy_async)]
 pub struct Yard {
     pub id: Id<Yard>,
     pub name: String,
 }
 
-#[model(table = "xc_da_pegs")]
+#[model(table_name = "xc_da_pegs")]
 pub struct Peg {
     pub id: Id<Peg>,
     pub yard_id: Option<Id<Yard>>,
@@ -32,7 +32,7 @@ fn always(_: &Allow) -> bool {
 }
 
 /// `ensuring_owner_was`: the job leaves the children alone while the owner exists and the answer is false.
-#[model(table = "xc_da_yards")]
+#[model(table_name = "xc_da_yards")]
 #[has_many(pegs: Peg, foreign_key = yard_id, dependent = destroy_async, ensuring_owner_was = never)]
 pub struct Keep {
     pub id: Id<Keep>,
@@ -40,7 +40,7 @@ pub struct Keep {
 }
 
 /// The same, with an answer of true.
-#[model(table = "xc_da_yards")]
+#[model(table_name = "xc_da_yards")]
 #[has_many(pegs: Peg, foreign_key = yard_id, dependent = destroy_async, ensuring_owner_was = always)]
 pub struct Allow {
     pub id: Id<Allow>,

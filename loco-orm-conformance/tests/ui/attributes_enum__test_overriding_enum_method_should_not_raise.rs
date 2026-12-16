@@ -11,7 +11,7 @@ pub enum Status {
     Published = 2,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
     #[column(default)]

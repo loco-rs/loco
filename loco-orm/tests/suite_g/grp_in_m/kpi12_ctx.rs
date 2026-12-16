@@ -15,7 +15,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, Lockable, TxOptions};
 
-#[model(table = "kc_notes")]
+#[model(table_name = "kc_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub owner: String,

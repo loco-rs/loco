@@ -139,7 +139,7 @@ pub struct Account {
 }
 
 /// `accounts` as the pre-rotation code wrote it.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct OldAccount {
     pub id: Id<OldAccount>,
     pub name: String,
@@ -149,7 +149,7 @@ pub struct OldAccount {
 }
 
 /// `accounts` as the database holds it.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Stored {
     pub id: Id<Stored>,
     pub name: String,

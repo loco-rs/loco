@@ -6,7 +6,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "kdo_posts")]
+#[model(table_name = "kdo_posts")]
 pub struct DoPost {
     pub id: Id<DoPost>,
     pub author: i32,

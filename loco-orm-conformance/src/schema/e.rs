@@ -7,8 +7,8 @@
 use loco_orm::prelude::*;
 
 // Table `edges` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "edges")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "edges")]
 // pub struct Edge {
 //     pub source_id: i32,
 //     pub sink_id: i32,
@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 // crate::ser_model!(Edge);
 
 /// Table `editors` (postgres+sqlite).
-#[model(table = "editors")]
+#[model(table_name = "editors")]
 pub struct Editor {
     pub id: Id<Editor>,
     pub name: Option<String>,
@@ -24,7 +24,7 @@ pub struct Editor {
 crate::ser_model!(Editor);
 
 /// Table `editorships` (postgres+sqlite).
-#[model(table = "editorships")]
+#[model(table_name = "editorships")]
 pub struct Editorship {
     pub id: Id<Editorship>,
     pub publication_id: Option<String>,
@@ -33,7 +33,7 @@ pub struct Editorship {
 crate::ser_model!(Editorship);
 
 /// Table `electrons` (postgres+sqlite).
-#[model(table = "electrons")]
+#[model(table_name = "electrons")]
 pub struct Electron {
     pub id: Id<Electron>,
     pub molecule_id: Option<i32>,
@@ -42,7 +42,7 @@ pub struct Electron {
 crate::ser_model!(Electron);
 
 /// Table `encrypted_books` (postgres+sqlite).
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct EncryptedBook {
     pub id: Id<EncryptedBook, i32>,
     pub author_id: Option<i64>,
@@ -60,7 +60,7 @@ pub struct EncryptedBook {
 crate::ser_model!(EncryptedBook);
 
 /// Table `engines` (postgres+sqlite).
-#[model(table = "engines")]
+#[model(table_name = "engines")]
 pub struct Engine {
     pub id: Id<Engine>,
     pub car_id: Option<i64>,
@@ -68,7 +68,7 @@ pub struct Engine {
 crate::ser_model!(Engine);
 
 /// Table `enrollments` (postgres+sqlite).
-#[model(table = "enrollments")]
+#[model(table_name = "enrollments")]
 pub struct Enrollment {
     pub id: Id<Enrollment>,
     pub program_id: Option<i32>,
@@ -77,7 +77,7 @@ pub struct Enrollment {
 crate::ser_model!(Enrollment);
 
 /// Table `entrants` (postgres+sqlite).
-#[model(table = "entrants")]
+#[model(table_name = "entrants")]
 pub struct Entrant {
     pub id: Id<Entrant>,
     pub name: String,
@@ -86,7 +86,7 @@ pub struct Entrant {
 crate::ser_model!(Entrant);
 
 /// Table `entries` (postgres+sqlite).
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 pub struct Entry {
     pub id: Id<Entry>,
     pub entryable_type: String,
@@ -98,7 +98,7 @@ pub struct Entry {
 crate::ser_model!(Entry);
 
 /// Table `essays` (postgres+sqlite).
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct Essay {
     pub id: Id<Essay>,
     #[column(name = "type")]
@@ -113,7 +113,7 @@ pub struct Essay {
 crate::ser_model!(Essay);
 
 /// Table `events` (postgres+sqlite).
-#[model(table = "events")]
+#[model(table_name = "events")]
 pub struct Event {
     pub id: Id<Event>,
     #[column(max_len = 5)]
@@ -122,7 +122,7 @@ pub struct Event {
 crate::ser_model!(Event);
 
 /// Table `eyes` (postgres+sqlite).
-#[model(table = "eyes")]
+#[model(table_name = "eyes")]
 pub struct Eye {
     pub id: Id<Eye>,
 }

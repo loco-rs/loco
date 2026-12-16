@@ -6,12 +6,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct Company {
     pub id: Id<Company>,
 }
 
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(company: Company)]
 pub struct Account {
     pub id: Id<Account>,

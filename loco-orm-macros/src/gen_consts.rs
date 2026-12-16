@@ -26,7 +26,7 @@ impl<'a> Generator<'a> {
                 return Err(Error::new(
                     decl.over.span(),
                     format!(
-                        "`#[delegated_type({})]` reads the `#[morph_to]` field `{}`, which this struct does not have",
+                        "`#[delegated_type({})]` reads the `#[polymorphic]` field `{}`, which this struct does not have",
                         decl.role, decl.over
                     ),
                 ));
@@ -138,7 +138,7 @@ impl<'a> Generator<'a> {
                     return Err(Error::new(
                         path.span(),
                         format!(
-                            "`{}` is not a target of `#[morph_to]` on `{}`: a delegated type reads a closed set the morph field declares",
+                            "`{}` is not a target of `#[polymorphic]` on `{}`: a delegated type reads a closed set the morph field declares",
                             last.ident, decl.over
                         ),
                     ));

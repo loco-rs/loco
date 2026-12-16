@@ -21,7 +21,7 @@ use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, StatementEvent, Value};
 
-#[model(table = "ins_items")]
+#[model(table_name = "ins_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

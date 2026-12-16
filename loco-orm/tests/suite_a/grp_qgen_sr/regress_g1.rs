@@ -28,7 +28,7 @@ use loco_orm::{Dialect, Model, Primary, Transact};
 mod shop {
     use loco_orm::prelude::*;
 
-    #[model(table = "g1_orders")]
+    #[model(table_name = "g1_orders")]
     pub struct Order {
         pub id: Id<Order>,
         pub total: i32,
@@ -36,7 +36,7 @@ mod shop {
 }
 use shop::*;
 
-#[model(table = "g1_items")]
+#[model(table_name = "g1_items")]
 #[has_many(parts: Part)]
 pub struct Item {
     pub id: Id<Item>,
@@ -47,7 +47,7 @@ pub struct Item {
     pub grp: i32,
 }
 
-#[model(table = "g1_parts")]
+#[model(table_name = "g1_parts")]
 #[belongs_to(item: Item)]
 pub struct Part {
     pub id: Id<Part>,

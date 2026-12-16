@@ -15,14 +15,14 @@ use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "authors"];
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(topics: TzTopic, foreign_key = author_name, primary_key = name)]
 pub struct TzAuthor {
     pub id: Id<TzAuthor>,
     pub name: String,
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct TzTopic {
     pub id: Id<TzTopic>,
     pub author_name: Option<String>,

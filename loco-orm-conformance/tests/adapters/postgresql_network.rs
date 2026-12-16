@@ -7,7 +7,7 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-#[model(table = "postgresql_network_addresses")]
+#[model(table_name = "postgresql_network_addresses")]
 pub struct PostgresqlNetworkAddress {
     pub id: Id<PostgresqlNetworkAddress>,
     #[column(default)]

@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `PostWithDefaultScope`: `default_scope { order(:title) }` (`post.rb:279`).
-#[model(table = "posts", default_scope = by_title)]
+#[model(table_name = "posts", default_scope = by_title)]
 pub struct PostWithDefaultScope {
     pub id: Id<PostWithDefaultScope>,
     pub author_id: Option<i64>,
@@ -18,7 +18,7 @@ fn by_title(q: Query<PostWithDefaultScope>) -> Query<PostWithDefaultScope> {
 }
 
 /// `SpecialPostWithDefaultScope`: `default_scope { where(id: [1, 5, 6]) }` (`post.rb:310`).
-#[model(table = "posts", default_scope = special)]
+#[model(table_name = "posts", default_scope = special)]
 pub struct SpecialPostWithDefaultScope {
     pub id: Id<SpecialPostWithDefaultScope>,
     pub author_id: Option<i64>,
@@ -64,7 +64,7 @@ fn special(q: Query<SpecialPostWithDefaultScope>) -> Query<SpecialPostWithDefaul
 }
 
 /// `PostWithDestroyCallback`: `before_destroy { throw :abort if id == 1 }` (`post.rb:357`).
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 pub struct PostWithDestroyCallback {
     pub id: Id<PostWithDestroyCallback>,
     pub author_id: Option<i64>,
@@ -84,7 +84,7 @@ impl Callbacks for PostWithDestroyCallback {
 
 /// `developers` with both legacy update stamps managed, as Rails' `updated_at` /
 /// `updated_on` aliases are (`touch_all` writes both).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct StampedDeveloper {
     pub id: Id<StampedDeveloper>,
     pub name: Option<String>,
@@ -141,23 +141,23 @@ macro_rules! sti_post {
 sti_post! {
     /// The root of the family: `posts` as a table. Rails stores `Post` in `type` for a plain
     /// post, so a row is never the root itself; queries start here.
-    #[model(table = "posts", sti(column = type_))]
+    #[model(table_name = "posts", sti(column = type_))]
     #[has_many(comments: PostComment, foreign_key = post_id)]
     PostBase, Option<WhichPost>
 }
 sti_post! {
     /// `Post`: `type = 'Post'`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::Post]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::Post]))]
     Post, WhichPost
 }
 sti_post! {
     /// `SpecialPost < Post`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::SpecialPost]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SpecialPost]))]
     SpecialPost, WhichPost
 }
 sti_post! {
     /// `StiPost < Post`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::StiPost]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::StiPost]))]
     StiPost, WhichPost
 }
 
@@ -186,7 +186,7 @@ impl crate::ser::Ser for AnyPost {
 // ---- strict loading (`strict_loading_test.rb`): developers and what they own --------------------
 
 /// `Mentor` (`mentor.rb`).
-#[model(table = "mentors")]
+#[model(table_name = "mentors")]
 pub struct Mentor {
     pub id: Id<Mentor>,
     pub name: Option<String>,
@@ -194,7 +194,7 @@ pub struct Mentor {
 crate::ser_model!(Mentor);
 
 /// `Ship` (`ship.rb`), with a typed `developer_id`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct Ship {
     pub id: Id<Ship>,
     pub name: Option<String>,
@@ -213,7 +213,7 @@ pub struct Ship {
 crate::ser_model!(Ship);
 
 /// `AuditLog` (`audit_log.rb`), with a typed `developer_id`.
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 pub struct AuditLog {
     pub id: Id<AuditLog>,
     pub message: String,
@@ -223,7 +223,7 @@ pub struct AuditLog {
 crate::ser_model!(AuditLog);
 
 /// `Project` (`project.rb`), habtm `developers`.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 pub struct Project {
     pub id: Id<Project>,
     pub name: Option<String>,
@@ -237,7 +237,7 @@ crate::ser_model!(Project);
 /// `Developer` with the associations `strict_loading_test.rb` loads: `mentor`, `ship`,
 /// `audit_logs` and `projects`. Rails' `strict_loading: true` association option has no
 /// counterpart: an association that was not asked for with `includes` has no accessor.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[belongs_to(mentor: Mentor)]
 #[has_one(ship: Ship, foreign_key = developer_id)]
 #[has_many(audit_logs: AuditLog, foreign_key = developer_id)]
@@ -258,7 +258,7 @@ pub struct StrictDeveloper {
 crate::ser_model!(StrictDeveloper);
 
 /// `Comment` (`comment.rb`), the `comments` of a post (`belongs_to :post`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct PostComment {
     pub id: Id<PostComment>,
     pub post_id: Id<PostBase>,

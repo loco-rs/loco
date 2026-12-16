@@ -11,7 +11,7 @@ use std::time::Duration;
 use loco_orm::prelude::*;
 use loco_orm::{raw, Base, ConnectOptions, DatabaseSelector, Registry, Role, Scope, ShardKey};
 
-#[model(table = "xc_rr_things")]
+#[model(table_name = "xc_rr_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,

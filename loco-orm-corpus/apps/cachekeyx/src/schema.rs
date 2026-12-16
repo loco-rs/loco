@@ -52,7 +52,7 @@ pub struct Note {
     pub edited_at: Option<Timestamp>,
 }
 
-#[model(table = "notes", cache_versioning, cache_timestamp_format = number, collection_cache_versioning)]
+#[model(table_name = "notes", cache_versioning, cache_timestamp_format = number, collection_cache_versioning)]
 pub struct VNote {
     pub id: Id<VNote>,
     pub shop_id: i64,
@@ -63,7 +63,7 @@ pub struct VNote {
     pub edited_at: Option<Timestamp>,
 }
 
-#[model(table = "notes", cache_key = "docs/notes")]
+#[model(table_name = "notes", cache_key = "docs/notes")]
 pub struct DNote {
     pub id: Id<DNote>,
     pub shop_id: i64,

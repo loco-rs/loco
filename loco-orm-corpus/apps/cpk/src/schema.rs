@@ -43,7 +43,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[model(table = "orders", key = (shop_id, id))]
+#[model(table_name = "orders", primary_key = (shop_id, id))]
 #[has_many(books: Book, foreign_key = (shop_id, order_id), dependent = delete_all)]
 pub struct Order {
     pub shop_id: i64,
@@ -52,7 +52,7 @@ pub struct Order {
     pub total: i32,
 }
 
-#[model(table = "books", key = (author_id, id))]
+#[model(table_name = "books", primary_key = (author_id, id))]
 #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
 pub struct Book {
     pub author_id: i64,
@@ -62,7 +62,7 @@ pub struct Book {
     pub order_id: i64,
 }
 
-#[model(table = "items", query_constraints = (shop_id, id))]
+#[model(table_name = "items", query_constraints = (shop_id, id))]
 pub struct Item {
     pub id: Id<Item>,
     pub shop_id: i64,

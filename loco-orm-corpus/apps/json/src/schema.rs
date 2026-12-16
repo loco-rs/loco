@@ -104,9 +104,9 @@ pub struct Comment {
 
 /// PostgreSQL only: one jsonb document per post.
 #[derive(serde::Serialize)]
-#[model(table = "post_docs")]
+#[model(table_name = "post_docs")]
 pub struct PostDoc {
-    #[key]
+    #[primary_key]
     pub post_id: Id<Post>,
     pub doc: Json<serde_json::Value>,
 }

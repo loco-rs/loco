@@ -6,7 +6,7 @@ use loco_orm::pg::{Cidr, Inet, MacAddr};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "in_nets")]
+#[model(table_name = "in_nets")]
 pub struct Net {
     pub id: Id<Net>,
     pub cidr: Option<Cidr>,

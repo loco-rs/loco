@@ -5,11 +5,11 @@ use crate::*;
 #[derive(Default)]
 pub(crate) struct ModelArgs {
     pub(crate) table: Option<String>,
-    /// `#[model(view)]`: read-only; keyed only by an explicit `#[key]`.
+    /// `#[model(view)]`: read-only; keyed only by an explicit `#[primary_key]`.
     pub(crate) view: bool,
-    /// `#[model(key = none)]`: a writable table without a key.
+    /// `#[model(primary_key = none)]`: a writable table without a key.
     pub(crate) keyless: bool,
-    /// `key = (a, b)`: the fields of a composite primary key, in key order.
+    /// `primary_key = (a, b)`: the fields of a composite primary key, in key order.
     pub(crate) composite: Vec<Ident>,
     /// `query_constraints = (a, b)`: the fields a row is addressed by for `update`, `reload`,
     /// `delete` and `destroy` when that is not its key (D251).
@@ -31,7 +31,7 @@ pub(crate) struct ModelArgs {
     pub(crate) aliases: Vec<(String, String)>,
     /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
     /// `table_name_suffix` and `pluralize_table_names = false`, fixed at the macro. They shape the
-    /// derived table name only; an explicit `table = ".."` is used as written.
+    /// derived table name only; an explicit `table_name = ".."` is used as written.
     pub(crate) table_prefix: Option<String>,
     pub(crate) table_suffix: Option<String>,
     pub(crate) singular: bool,
@@ -53,7 +53,7 @@ pub(crate) struct ModelArgs {
     pub(crate) params: bool,
     /// `#[model(join_hooks)]`: a keyless join model runs `JoinHooks::after_destroy` on each row an association removes (D2808).
     pub(crate) join_hooks: bool,
-    /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
+    /// `#[model(implicit_order_column = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
     /// order by before the key; a trailing `none` leaves the key out.
     pub(crate) implicit: Vec<Ident>,
     pub(crate) implicit_only: bool,
@@ -301,7 +301,7 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             .map(std::string::ToString::to_string)
             .unwrap_or_default();
         match (name.as_str(), &meta) {
-            ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("table_name", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("database", Meta::NameValue(pair)) => out.database = Some(string_value(&pair.value)?),
             ("table_prefix", Meta::NameValue(pair)) => {
                 out.table_prefix = Some(string_value(&pair.value)?);
@@ -486,11 +486,11 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     ))
                 }
             },
-            ("implicit_order", Meta::NameValue(pair)) => {
+            ("implicit_order_column", Meta::NameValue(pair)) => {
                 let Expr::Array(list) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`implicit_order` takes a list of field names: `implicit_order = [title, author_name]`; end it with `none` to leave the key out",
+                        "`implicit_order_column` takes a list of field names: `implicit_order_column = [title, author_name]`; end it with `none` to leave the key out",
                     ));
                 };
                 if !list
@@ -500,7 +500,7 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 {
                     return Err(Error::new(
                         list.span(),
-                        "`implicit_order` needs at least one field before `none`",
+                        "`implicit_order_column` needs at least one field before `none`",
                     ));
                 }
                 for item in &list.elems {
@@ -510,35 +510,33 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                             let Some(ident) = path.path.get_ident() else {
                                 return Err(Error::new(
                                     item.span(),
-                                    "`implicit_order` lists field names; `none` may only come last",
+                                    "`implicit_order_column` lists field names; `none` may only come last",
                                 ));
                             };
                             out.implicit.push(ident.clone());
                         }
-                        _ => {
-                            return Err(Error::new(
-                                item.span(),
-                                "`implicit_order` lists field names; `none` may only come last",
-                            ))
-                        }
+                        _ => return Err(Error::new(
+                            item.span(),
+                            "`implicit_order_column` lists field names; `none` may only come last",
+                        )),
                     }
                 }
             }
-            ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
+            ("primary_key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
             {
                 out.keyless = true;
             }
-            ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Tuple(_)) => {
+            ("primary_key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Tuple(_)) => {
                 let Expr::Tuple(tuple) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),
-                        "a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`",
+                        "a composite key names 2 to 4 fields: `#[model(primary_key = (shop_id, id))]`",
                     ));
                 };
                 if !(2..=4).contains(&tuple.elems.len()) {
                     return Err(Error::new(
                         tuple.span(),
-                        "a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`",
+                        "a composite key names 2 to 4 fields: `#[model(primary_key = (shop_id, id))]`",
                     ));
                 }
                 for item in &tuple.elems {
@@ -547,7 +545,7 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                             let Some(ident) = path.path.get_ident().cloned() else {
                                 return Err(Error::new(
                                     item.span(),
-                                    "a composite key lists field names: `key = (shop_id, id)`",
+                                    "a composite key lists field names: `primary_key = (shop_id, id)`",
                                 ));
                             };
                             if out.composite.contains(&ident) {
@@ -561,7 +559,7 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                         _ => {
                             return Err(Error::new(
                                 item.span(),
-                                "a composite key lists field names: `key = (shop_id, id)`",
+                                "a composite key lists field names: `primary_key = (shop_id, id)`",
                             ))
                         }
                     }
@@ -605,10 +603,10 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     }
                 }
             }
-            ("key", _) => {
+            ("primary_key", _) => {
                 return Err(Error::new(
                     meta.span(),
-                    "`#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`",
+                    "`#[model(primary_key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[primary_key]`",
                 ));
             }
             ("validate", Meta::NameValue(pair)) => {
@@ -631,7 +629,7 @@ pub(crate) fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table_name = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order_column = [..]`, `callbacks`, `enumerate_columns`, `select_star`, `crate = path`, `default_scope = f` or `primary_key = none`",
                 ));
             }
         }

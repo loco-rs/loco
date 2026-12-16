@@ -122,7 +122,7 @@ pub struct Item {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "stock_levels")]
+#[model(table_name = "stock_levels")]
 pub struct StockLevel {
     pub id: Id<StockLevel>,
     pub warehouse_id: i64,
@@ -135,7 +135,7 @@ pub struct StockLevel {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "stock_moves")]
+#[model(table_name = "stock_moves")]
 pub struct StockMove {
     pub id: Id<StockMove>,
     pub warehouse_id: i64,
@@ -158,7 +158,7 @@ pub struct Reservation {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "bom_lines")]
+#[model(table_name = "bom_lines")]
 pub struct BomLine {
     pub id: Id<BomLine>,
     pub parent_id: i64,

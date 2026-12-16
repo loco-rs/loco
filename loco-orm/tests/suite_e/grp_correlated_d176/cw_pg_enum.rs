@@ -33,13 +33,13 @@ pub enum NativeMood {
     Happy,
 }
 
-#[model(table = "cw_pg_enum_nil")]
+#[model(table_name = "cw_pg_enum_nil")]
 pub struct NilMood {
     pub id: Id<NilMood>,
     pub current_mood: Option<Mood>,
 }
 
-#[model(table = "cw_pg_enum_typed")]
+#[model(table_name = "cw_pg_enum_typed")]
 pub struct Typed {
     pub id: Id<Typed>,
     pub current_mood: Option<NativeMood>,

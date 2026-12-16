@@ -2,7 +2,7 @@
 // record does.
 use loco_orm::prelude::*;
 
-#[model(table = "sg_users")]
+#[model(table_name = "sg_users")]
 pub struct User {
     pub id: Id<User>,
     pub name: String,

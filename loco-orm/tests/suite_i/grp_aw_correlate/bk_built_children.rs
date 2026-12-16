@@ -8,14 +8,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bk_parents", callbacks)]
+#[model(table_name = "bk_parents", callbacks)]
 #[has_many(notes: BkNote, foreign_key = parent_id)]
 pub struct BkParent {
     pub id: Id<BkParent>,
     pub name: String,
 }
 
-#[model(table = "bk_notes")]
+#[model(table_name = "bk_notes")]
 pub struct BkNote {
     pub id: Id<BkNote>,
     pub parent_id: Option<Id<BkParent>>,

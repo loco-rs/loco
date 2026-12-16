@@ -6,7 +6,7 @@ use loco_orm::raw;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "pg_ts_devs")]
+#[model(table_name = "pg_ts_devs")]
 pub struct TsDev {
     pub id: Id<TsDev>,
     pub name: String,

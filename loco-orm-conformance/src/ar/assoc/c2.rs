@@ -7,7 +7,7 @@ use super::h1::Developer;
 use loco_orm::prelude::*;
 
 /// `Company`: `has_many :contracts`, `has_many :developers, through: :contracts`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(contracts: CContract, foreign_key = company_id)]
 #[has_many(developers: Developer, through = contracts, source = developer)]
 pub struct CCompany {
@@ -19,7 +19,7 @@ pub struct CCompany {
 crate::ser_model!(CCompany);
 
 /// `Contract`: the join of a company and a developer.
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 #[belongs_to(developer: Developer)]
 #[belongs_to(company: CCompany)]
 pub struct CContract {
@@ -33,7 +33,7 @@ pub struct CContract {
 crate::ser_model!(CContract);
 
 /// A `jobs` row.
-#[model(table = "jobs")]
+#[model(table_name = "jobs")]
 pub struct CJob {
     pub id: Id<CJob>,
     pub ideal_reference_id: Option<i32>,
@@ -41,7 +41,7 @@ pub struct CJob {
 crate::ser_model!(CJob);
 
 /// `Reference`: `belongs_to :person`, `belongs_to :job`.
-#[model(table = "references")]
+#[model(table_name = "references")]
 #[belongs_to(job: CJob, foreign_key = job_id)]
 pub struct CReference {
     pub id: Id<CReference>,
@@ -54,7 +54,7 @@ pub struct CReference {
 crate::ser_model!(CReference);
 
 /// `Person` with the three `jobs_with_dependent_*` through relations and the plain `jobs`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(references: CReference, foreign_key = person_id)]
 #[has_many(jobs: CJob, through = references, source = job)]
 #[has_many(jobs_with_dependent_destroy: CJob, through = references, source = job, dependent = delete)]
@@ -77,7 +77,7 @@ crate::ser_model!(CPerson);
 
 /// `PersonWithDependentNullifyJobs` (`person.rb:63`): `has_many :jobs, through: :references,
 /// dependent: :nullify`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(references: CReference, foreign_key = person_id)]
 #[has_many(jobs: CJob, through = references, source = job, dependent = nullify)]
 pub struct CPersonNullify {
@@ -97,7 +97,7 @@ crate::ser_model!(CPersonNullify);
 use super::t1::hmt::Person as FullPerson;
 
 /// `Post` with `has_many :people, through: :readers` reaching the whole `Person` row.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(readers: CReader, foreign_key = post_id)]
 #[has_many(people: FullPerson, through = readers, source = person)]
 pub struct CPost {
@@ -107,7 +107,7 @@ pub struct CPost {
 }
 crate::ser_model!(CPost);
 
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[belongs_to(post: CPost)]
 #[belongs_to(person: FullPerson)]
 pub struct CReader {
@@ -121,7 +121,7 @@ crate::ser_model!(CReader);
 
 /// `Category`: `has_and_belongs_to_many :post_with_conditions, -> { where(title: "Yet Another
 /// Testing Title") }, class_name: "Post"`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(
     post_with_conditions: CHPost,
     join_table = "categories_posts",
@@ -139,7 +139,7 @@ pub struct CCategory {
 crate::ser_model!(CCategory);
 
 /// A `posts` row reached through a habtm.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct CHPost {
     pub id: Id<CHPost>,
     pub title: String,
@@ -148,7 +148,7 @@ pub struct CHPost {
 crate::ser_model!(CHPost);
 
 /// `Firm` with `has_many :clients, dependent: :destroy` (`dependent = delete`).
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(
     clients: C2Client,
     foreign_key = firm_id,
@@ -164,7 +164,7 @@ pub struct C2Firm {
 crate::ser_model!(C2Firm);
 
 /// A `Client` row.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(firm: C2Firm)]
 pub struct C2Client {
     pub id: Id<C2Client>,
@@ -178,7 +178,7 @@ pub struct C2Client {
 crate::ser_model!(C2Client);
 
 /// `Invoice` with `has_many :line_items`.
-#[model(table = "invoices")]
+#[model(table_name = "invoices")]
 #[has_many(line_items: C2LineItem, foreign_key = invoice_id)]
 pub struct C2Invoice {
     pub id: Id<C2Invoice>,
@@ -190,7 +190,7 @@ pub struct C2Invoice {
 crate::ser_model!(C2Invoice);
 
 /// `LineItem`: `belongs_to :invoice`.
-#[model(table = "line_items")]
+#[model(table_name = "line_items")]
 #[belongs_to(invoice: C2Invoice)]
 pub struct C2LineItem {
     pub id: Id<C2LineItem>,
@@ -203,7 +203,7 @@ crate::ser_model!(C2LineItem);
 
 /// `Club`: `has_many :favorites, -> { where(memberships: { favorite: true }) }, through:
 /// :memberships` is a through over `favorite_memberships`, the link that carries the condition.
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 #[has_many(memberships: CMembership, foreign_key = club_id)]
 #[has_many(
     favorite_memberships: CMembership,
@@ -227,7 +227,7 @@ crate::ser_model!(CClub);
 
 /// `Member`: `has_many :favorite_memberships, -> { where(favorite: true) }`, `has_many :clubs,
 /// through: :favorite_memberships`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_many(
     favorite_memberships: CMembership,
     foreign_key = member_id,
@@ -244,7 +244,7 @@ pub struct CMember {
 crate::ser_model!(CMember);
 
 /// `Membership`: `belongs_to :club`, `belongs_to :member`.
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(club: CClub)]
 #[belongs_to(member: CMember)]
 pub struct CMembership {
@@ -267,7 +267,7 @@ crate::ser_model!(CMembership);
 
 /// `Topic`: `has_many :replies, dependent: :destroy`, `has_many :approved_replies, -> { approved },
 /// class_name: "Reply", counter_cache: "replies_count"`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: CReply, foreign_key = parent_id, dependent = delete)]
 #[has_many(
     approved_replies: CReply,
@@ -283,7 +283,7 @@ pub struct CTopic {
 crate::ser_model!(CTopic);
 
 /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic: CTopic, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct CReply {
     pub id: Id<CReply>,

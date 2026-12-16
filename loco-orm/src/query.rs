@@ -187,16 +187,25 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     } else {
         crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?
     };
+    let out = fetch_statement::<M, E>(statement, db).await?;
+    Ok(match in_memory {
+        Some(shape) => shape.arrange(out),
+        None => out,
+    })
+}
+
+/// Send a rendered select and decode its rows as `M`.
+pub(crate) async fn fetch_statement<M: Model, E: Executor>(
+    statement: crate::ast::Statement,
+    db: &E,
+) -> Result<Vec<M>> {
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
     db.__instantiated(M::NAME, rows.len());
-    Ok(match in_memory {
-        Some(shape) => shape.arrange(out),
-        None => out,
-    })
+    Ok(out)
 }
 
 /// The rows of [`Query::stream`], one at a time.
@@ -2329,7 +2338,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The first row; in primary-key order when the query has no order. A model with no
-    /// key and no `implicit_order` has no such order and is not [`Ordered`]: Rails raises
+    /// key and no `implicit_order_column` has no such order and is not [`Ordered`]: Rails raises
     /// `MissingRequiredOrderError` at run time, here the call does not compile. Read such a
     /// model with [`Query::first_in_order`].
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
@@ -2351,7 +2360,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The first row in the given order, after the query's own order terms. The form of
-    /// `first` for a model with no key (`key = none`, a view): the order is an argument,
+    /// `first` for a model with no key (`primary_key = none`, a view): the order is an argument,
     /// so the query is never unordered.
     pub async fn first_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
     where

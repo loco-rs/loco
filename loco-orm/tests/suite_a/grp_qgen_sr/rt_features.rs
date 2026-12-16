@@ -14,7 +14,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "rt_birds")]
+#[model(table_name = "rt_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]

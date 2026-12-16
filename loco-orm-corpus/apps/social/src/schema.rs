@@ -212,7 +212,7 @@ pub struct Follow {
     pub created_at: Timestamp,
 }
 
-#[model(key = (blocker_id, blocked_id))]
+#[model(primary_key = (blocker_id, blocked_id))]
 pub struct Block {
     pub blocker_id: Id<User>,
     pub blocked_id: Id<User>,
@@ -273,7 +273,7 @@ pub struct Hashtag {
     pub created_at: Timestamp,
 }
 
-#[model(key = (post_id, hashtag_id))]
+#[model(primary_key = (post_id, hashtag_id))]
 #[belongs_to(post: Post, foreign_key = post_id)]
 #[belongs_to(hashtag: Hashtag, foreign_key = hashtag_id)]
 pub struct PostHashtag {
@@ -305,7 +305,7 @@ pub struct Notification {
     pub created_at: Timestamp,
 }
 
-#[model(key = (user_id, post_id))]
+#[model(primary_key = (user_id, post_id))]
 #[belongs_to(user: User, foreign_key = user_id)]
 #[belongs_to(post: Post, foreign_key = post_id)]
 #[belongs_to(author: User, foreign_key = author_id)]

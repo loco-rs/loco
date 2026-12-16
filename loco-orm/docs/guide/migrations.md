@@ -511,7 +511,7 @@ table rebuild copies the values as they are.
 it only records the values for `enum_native` columns); `s.drop_enum(name, values)`
 and `s.add_enum_value(name, value)`. `s.create_view(name, sql)` and
 `s.drop_view(name, sql)`: redefine a view with a `drop_view` of the old SQL followed by a
-`create_view` of the new. A model over a view is `#[model(view, table = "..")]` with a `#[key]`
+`create_view` of the new. A model over a view is `#[model(view, table_name = "..")]` with a `#[primary_key]`
 (`PublishedBook::find` works, `new`, `change` and `delete` do not compile).
 
 `s.create_materialized_view(name, sql)` and `s.drop_materialized_view(name, sql)` are PostgreSQL
@@ -933,9 +933,9 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 ```rust
 # use loco_orm::prelude::*;
 # use loco_orm::raw;
-# #[model(table = "sr_authors")]
+# #[model(table_name = "sr_authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
-# #[model(table = "sr_posts")]
+# #[model(table_name = "sr_posts")]
 # #[belongs_to(author: Author)]
 # pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub slug: String }
 # #[tokio::main]

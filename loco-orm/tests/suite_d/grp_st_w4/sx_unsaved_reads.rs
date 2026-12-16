@@ -2,13 +2,13 @@
 //! author, and the read sends no statement (Rails: `Preloader` over unpersisted records is a no-op).
 use loco_orm::prelude::*;
 
-#[model(table = "sx_ur_authors")]
+#[model(table_name = "sx_ur_authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "sx_ur_posts")]
+#[model(table_name = "sx_ur_posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,

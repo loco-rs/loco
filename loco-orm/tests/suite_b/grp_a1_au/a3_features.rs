@@ -17,7 +17,7 @@ use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
 
-#[model(table = "a3_items")]
+#[model(table_name = "a3_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
@@ -26,7 +26,7 @@ pub struct Item {
 }
 
 /// Every column but the key has a default, so a row can be written with none set.
-#[model(table = "a3_ticks")]
+#[model(table_name = "a3_ticks")]
 pub struct Tick {
     pub id: Id<Tick>,
     #[column(default)]

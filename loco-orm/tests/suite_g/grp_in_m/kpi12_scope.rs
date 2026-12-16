@@ -7,7 +7,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, SessionValue};
 
-#[model(table = "kq_posts")]
+#[model(table_name = "kq_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-#[model(table = "postgresql_moneys")]
+#[model(table_name = "postgresql_moneys")]
 pub struct PostgresqlMoney {
     pub id: Id<PostgresqlMoney>,
     pub wealth: Option<Money>,

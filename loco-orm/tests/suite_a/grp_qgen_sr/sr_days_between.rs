@@ -9,14 +9,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::days_between;
 
-#[model(table = "srd_jobs")]
+#[model(table_name = "srd_jobs")]
 pub struct Job {
     pub id: Id<Job>,
     pub due: Option<Date>,
     pub started: Option<Date>,
 }
 
-#[model(table = "srd_stamps")]
+#[model(table_name = "srd_stamps")]
 pub struct Stamp {
     pub id: Id<Stamp>,
     pub later: Timestamp,

@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::*;
 
-#[model(table = "pj_books")]
+#[model(table_name = "pj_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub title: String,

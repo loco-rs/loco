@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<String>,
@@ -11,13 +11,13 @@ pub struct Post {
     pub author_id: Option<i64>,
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: Option<String>,
 }
 
-#[model(table = "binaries")]
+#[model(table_name = "binaries")]
 pub struct Binary {
     pub id: Id<Binary>,
     pub data: Option<Vec<u8>>,

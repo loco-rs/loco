@@ -165,7 +165,7 @@ async fn tables_indexes_and_keys_across_schemas() {
 mod qualified {
     use loco_orm::prelude::*;
 
-    #[model(table = "ah_q1.things")]
+    #[model(table_name = "ah_q1.things")]
     pub struct Thing {
         pub id: Id<Thing>,
         pub name: String,

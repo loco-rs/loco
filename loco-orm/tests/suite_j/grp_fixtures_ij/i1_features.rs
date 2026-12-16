@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use loco_orm::Dialect;
 use loco_orm::{has_inverse, inverse_of, raw, RelationInfo, StatementEvent};
 
-#[model(table = "i1_posts")]
+#[model(table_name = "i1_posts")]
 #[has_many(comments: Comment, inverse_of = post)]
 #[has_one(profile: Profile, inverse_of = post)]
 #[has_many(plain: Comment)]
@@ -27,7 +27,7 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "i1_comments")]
+#[model(table_name = "i1_comments")]
 #[belongs_to(post: Post, inverse_of = comments)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -35,7 +35,7 @@ pub struct Comment {
     pub body: String,
 }
 
-#[model(table = "i1_profiles")]
+#[model(table_name = "i1_profiles")]
 #[belongs_to(post: Post, inverse_of = profile)]
 pub struct Profile {
     pub id: Id<Profile>,

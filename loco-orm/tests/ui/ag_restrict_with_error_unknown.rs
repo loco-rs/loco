@@ -1,13 +1,13 @@
 // `dependent = restrict_with_error` is accepted; a misspelt word is refused with the list.
 use loco_orm::prelude::*;
 
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 #[has_many(pets: Pet, dependent = restrict_with_errors)]
 pub struct Owner {
     pub id: Id<Owner>,
 }
 
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[belongs_to(owner: Owner)]
 pub struct Pet {
     pub id: Id<Pet>,

@@ -242,8 +242,8 @@ controller is 80 lines, the design is inverted.
 
 ### P3 — Validation and invariants live on the model
 
-`#[validate(..)]` on the field for rules (`email`, `length(min = 2)`,
-`unique`); every `create` and `update` runs them. `#[column(generate = ..)]` for
+`#[validate(..)]` on the field for rules (`email`, `length(minimum = 2)`,
+`uniqueness`); every `create` and `update` runs them. `#[column(generate = ..)]` for
 derived fields (`pid`, `api_key`), and `Callbacks` for anything that needs code.
 Do not duplicate a rule inline in a handler that the model already enforces.
 

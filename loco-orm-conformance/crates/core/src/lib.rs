@@ -75,7 +75,7 @@ pub mod prelude {
 #[path = "../../../src/ar.rs"]
 mod ar_base;
 
-// Modules whose coherence needs force them into this crate (D268): `rt`, `a5` and `s1` have `#[morph_to]` on skeleton
+// Modules whose coherence needs force them into this crate (D268): `rt`, `a5` and `s1` have `#[polymorphic]` on skeleton
 // models of `schema` or on `ar.rs` models; a morph target in another crate breaks the macro's
 // `From<<T as Keyed>::Key>` impl (E0119), so the target and the morph model share a crate.
 #[path = "ar_mods.rs"]

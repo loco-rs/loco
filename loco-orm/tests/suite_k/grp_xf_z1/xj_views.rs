@@ -10,15 +10,15 @@ use loco_orm::migrate::{DumpOptions, Migrations, Migrator};
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
 
-#[model(table = "xjv_items")]
+#[model(table_name = "xjv_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub qty: i32,
 }
 
-#[model(view, table = "xjv_totals")]
+#[model(view, table_name = "xjv_totals")]
 pub struct Total {
-    #[key]
+    #[primary_key]
     pub id: Id<Item>,
     pub doubled: i64,
 }

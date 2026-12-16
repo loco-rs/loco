@@ -2,7 +2,7 @@
 //!
 //! `alias_attribute` is a second const of the same column (`ar::assoc::q3`); `only` and
 //! `except` are `Query::only([..])` and `unscope(..)`; `implicit_order_column` is
-//! `#[model(implicit_order = [..])]`.
+//! `#[model(implicit_order_column = [..])]`.
 
 use loco_orm_conformance::ar::assoc::q3::*;
 use loco_orm_conformance::ar::assoc::Post;

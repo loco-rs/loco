@@ -36,7 +36,7 @@ impl Scheme for Determ {
     }
 }
 
-#[model(table = "enc_people")]
+#[model(table_name = "enc_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub email: Option<Encrypted<Determ>>,
@@ -44,7 +44,7 @@ pub struct Person {
 }
 
 /// The same table read without decryption: what is on disk.
-#[model(table = "enc_people")]
+#[model(table_name = "enc_people")]
 pub struct OnDisk {
     pub id: Id<OnDisk>,
     pub email: Option<String>,

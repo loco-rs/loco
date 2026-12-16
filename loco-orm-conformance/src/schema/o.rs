@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 
 /// Table `old_cars` (postgres+sqlite).
-#[model(table = "old_cars")]
+#[model(table_name = "old_cars")]
 pub struct OldCar {
     pub id: Id<OldCar, i32>,
 }
 crate::ser_model!(OldCar);
 
 /// Table `orders` (postgres+sqlite).
-#[model(table = "orders")]
+#[model(table_name = "orders")]
 pub struct Order {
     pub id: Id<Order>,
     pub name: Option<String>,
@@ -24,7 +24,7 @@ pub struct Order {
 crate::ser_model!(Order);
 
 /// Table `organizations` (postgres+sqlite).
-#[model(table = "organizations")]
+#[model(table_name = "organizations")]
 pub struct Organization {
     pub id: Id<Organization>,
     pub name: Option<String>,
@@ -32,7 +32,7 @@ pub struct Organization {
 crate::ser_model!(Organization);
 
 /// Table `overloaded_types` (postgres+sqlite).
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct OverloadedType {
     pub id: Id<OverloadedType>,
     #[column(default)]
@@ -52,9 +52,9 @@ pub struct OverloadedType {
 crate::ser_model!(OverloadedType);
 
 /// Table `owners` (postgres+sqlite).
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 pub struct Owner {
-    #[key]
+    #[primary_key]
     pub owner_id: i64,
     pub name: Option<String>,
     #[timestamp(none)]

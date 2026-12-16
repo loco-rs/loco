@@ -11,7 +11,7 @@ use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_holds, check_passes, pg18_missing, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "virtual_columns")]
+#[model(table_name = "virtual_columns")]
 pub struct VirtualColumn {
     pub id: i64,
     pub name: Option<String>,
@@ -20,7 +20,7 @@ pub struct VirtualColumn {
     pub upper_name: Option<String>,
 }
 
-#[model(table = "regular_columns")]
+#[model(table_name = "regular_columns")]
 pub struct RegularColumn {
     pub id: i64,
     pub name: Option<String>,

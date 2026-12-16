@@ -9,7 +9,7 @@ use loco_orm::pg::Infinitable;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ea22_infinities")]
+#[model(table_name = "ea22_infinities")]
 pub struct Inf {
     pub id: Id<Inf>,
     pub f: Option<f64>,

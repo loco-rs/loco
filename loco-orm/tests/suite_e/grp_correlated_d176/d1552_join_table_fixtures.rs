@@ -7,14 +7,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "jt_posts")]
+#[model(table_name = "jt_posts")]
 #[has_and_belongs_to_many(cats: Cat, join_table = "jt_cats_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,
 }
 
-#[model(table = "jt_cats")]
+#[model(table_name = "jt_cats")]
 pub struct Cat {
     pub id: Id<Cat>,
     pub name: String,

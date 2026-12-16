@@ -21,7 +21,7 @@ fn bit_text_forms() {
     assert!("0xZ".parse::<BitString>().is_err());
 }
 
-#[model(table = "sr_bits")]
+#[model(table_name = "sr_bits")]
 pub struct Bits {
     pub id: Id<Bits>,
     pub a_bit: Option<BitString>,

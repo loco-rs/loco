@@ -1,5 +1,5 @@
 //! Unit AB (D200): deleting the join rows of a `has_many … through` moves the counter the join
-//! model keeps (`#[morph_to(.., counter_cache = col)]` or `belongs_to(.., counter_cache)`), and
+//! model keeps (`#[polymorphic(.., counter_cache = col)]` or `belongs_to(.., counter_cache)`), and
 //! `#[validate(numericality)]`. Statement snapshots for SQLite and Postgres; the behaviour runs
 //! against SQLite always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §102 is
 //! `guide_through_counter_page`.
@@ -20,7 +20,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "ab_posts")]
+#[model(table_name = "ab_posts")]
 #[has_many(taggings: Tagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 pub struct Post {
@@ -29,24 +29,24 @@ pub struct Post {
     pub tags_count: Option<i32>,
 }
 
-#[model(table = "ab_tags")]
+#[model(table_name = "ab_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
 /// `belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`.
-#[model(table = "ab_taggings")]
+#[model(table_name = "ab_taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Option<Id<Tag>>,
-    #[morph_to(Post, counter_cache = tags_count)]
+    #[polymorphic(Post, counter_cache = tags_count)]
     pub taggable: TaggingTaggable,
 }
 
 /// `validates_numericality_of :pitch`.
-#[model(table = "ab_pegs")]
+#[model(table_name = "ab_pegs")]
 pub struct TuningPeg {
     pub id: Id<TuningPeg>,
     #[validate(numericality)]

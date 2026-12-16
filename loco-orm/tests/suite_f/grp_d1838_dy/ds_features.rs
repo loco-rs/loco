@@ -14,56 +14,56 @@ use loco_orm::raw;
 use loco_orm::sql::count_of;
 use loco_orm::Dialect;
 
-#[model(table = "ds_t1")]
+#[model(table_name = "ds_t1")]
 pub struct T1 {
     pub id: Id<T1>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t2")]
+#[model(table_name = "ds_t2")]
 pub struct T2 {
     pub id: Id<T2>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t3")]
+#[model(table_name = "ds_t3")]
 pub struct T3 {
     pub id: Id<T3>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t4")]
+#[model(table_name = "ds_t4")]
 pub struct T4 {
     pub id: Id<T4>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t5")]
+#[model(table_name = "ds_t5")]
 pub struct T5 {
     pub id: Id<T5>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t6")]
+#[model(table_name = "ds_t6")]
 pub struct T6 {
     pub id: Id<T6>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t7")]
+#[model(table_name = "ds_t7")]
 pub struct T7 {
     pub id: Id<T7>,
     pub k: i32,
     pub v: i32,
 }
 
-#[model(table = "ds_t8")]
+#[model(table_name = "ds_t8")]
 pub struct T8 {
     pub id: Id<T8>,
     pub k: i32,
@@ -71,13 +71,13 @@ pub struct T8 {
 }
 
 /// `belongs_to :bob_firm, -> { where name: "Bob" }`: the link's scope is the new firm's default.
-#[model(table = "ds_firms")]
+#[model(table_name = "ds_firms")]
 pub struct Firm {
     pub id: Id<Firm>,
     pub name: Option<String>,
 }
 
-#[model(table = "ds_clients")]
+#[model(table_name = "ds_clients")]
 #[belongs_to(bob_firm: Firm, foreign_key = firm_id, scope = |q| q.filter(Firm::name.eq("Bob")))]
 pub struct Client {
     pub id: Id<Client>,
@@ -85,7 +85,7 @@ pub struct Client {
 }
 
 /// A default scope on the first table: `where(v: 5)`.
-#[model(table = "ds_t1", default_scope = five)]
+#[model(table_name = "ds_t1", default_scope = five)]
 pub struct Scoped {
     pub id: Id<Scoped>,
     pub k: i32,

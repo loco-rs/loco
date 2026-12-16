@@ -10,7 +10,7 @@ use std::time::Duration;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Dialect, Retry, TransactionEvent};
 
-#[model(table = "to_items")]
+#[model(table_name = "to_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

@@ -2,7 +2,7 @@ use loco_orm::prelude::*;
 
 macro_rules! table {
     ($($name:ident = $t:literal),+) => {$(
-        #[model(table = $t)]
+        #[model(table_name = $t)]
         pub struct $name {
             pub id: Id<$name>,
             pub k: i32,

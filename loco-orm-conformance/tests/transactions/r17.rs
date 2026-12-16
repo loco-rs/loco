@@ -17,9 +17,9 @@ const FIXTURES: &[&str] = &[
     "posts",
 ];
 
-#[model(table = "movies")]
+#[model(table_name = "movies")]
 pub struct ValidatedMovie {
-    #[key]
+    #[primary_key]
     pub movieid: i64,
     #[validate(presence)]
     pub name: Option<String>,

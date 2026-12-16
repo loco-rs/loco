@@ -8,14 +8,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "cwl_owners")]
+#[model(table_name = "cwl_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
 /// The alias of the lateral select; no table of this name exists.
-#[model(table = "bar", key = none)]
+#[model(table_name = "bar", primary_key = none)]
 pub struct Bar {
     pub id: Id<Owner>,
 }

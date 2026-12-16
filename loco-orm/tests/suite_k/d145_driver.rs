@@ -28,7 +28,7 @@ use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Db, Error, JournalMode, Synchronous};
 
-#[model(table = "d145_items")]
+#[model(table_name = "d145_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
@@ -527,7 +527,7 @@ async fn copy_declines_when_a_bind_does_not_match_its_column() {
     db.close().await;
 }
 
-#[model(table = "d145_mix")]
+#[model(table_name = "d145_mix")]
 pub struct Mix {
     pub id: Id<Mix>,
     pub n: f64,

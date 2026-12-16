@@ -1,7 +1,7 @@
 // A readonly row has no changeset: Rails' `ReadOnlyRecord` on save is a compile error here.
 use loco_orm::prelude::*;
 
-#[model(table = "rr_widgets")]
+#[model(table_name = "rr_widgets")]
 pub struct Widget {
     pub id: Id<Widget>,
     pub name: String,

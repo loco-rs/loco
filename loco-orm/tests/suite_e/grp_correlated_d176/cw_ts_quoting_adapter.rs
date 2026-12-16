@@ -41,7 +41,7 @@ async fn run_ddl(db: &Db, ddl: &[&str]) -> Result<()> {
 
 // ----- (a) pg/timestamp ----------------------------------------------------------------
 
-#[model(table = "cw_ts_stamps")]
+#[model(table_name = "cw_ts_stamps")]
 pub struct Stamp {
     pub id: Id<Stamp>,
     pub name: String,
@@ -223,14 +223,14 @@ async fn sqlite3_quoting_test_quoted_time_normalizes_date_qualified_time() -> Re
 
 // ----- (c) ar/adapter_test -------------------------------------------------------------
 
-#[model(table = "cw_ts_authors")]
+#[model(table_name = "cw_ts_authors")]
 #[has_many(posts: Post)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "cw_ts_posts")]
+#[model(table_name = "cw_ts_posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,
@@ -239,7 +239,7 @@ pub struct Post {
     pub body: String,
 }
 
-#[model(table = "cw_ts_staff")]
+#[model(table_name = "cw_ts_staff")]
 pub struct Staff {
     pub id: Id<Staff>,
     pub manager_id: Option<Id<Staff>>,

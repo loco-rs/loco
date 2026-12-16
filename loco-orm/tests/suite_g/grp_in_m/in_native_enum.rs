@@ -18,7 +18,7 @@ pub enum SetMood {
     Sad,
 }
 
-#[model(table = "in_moods")]
+#[model(table_name = "in_moods")]
 pub struct Person {
     pub id: Id<Person>,
     pub mood: Mood,
@@ -89,7 +89,7 @@ pub enum ArrMood {
     Sad,
 }
 
-#[model(table = "in_mood_sets")]
+#[model(table_name = "in_mood_sets")]
 pub struct MoodSet {
     pub id: Id<MoodSet>,
     pub moods: Vec<SetMood>,

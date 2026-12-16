@@ -3,24 +3,24 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 #[has_many(taggings: Tagging)]
 #[has_many(taggables: Post, through = taggings, source = taggable)]
 pub struct Tag {
     pub id: Id<Tag>,
 }
 
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
-    #[morph_to(Post)]
+    #[polymorphic(Post)]
     pub taggable: Taggable,
 }
 

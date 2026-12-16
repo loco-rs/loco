@@ -5,9 +5,9 @@ use loco_orm::prelude::*;
 
 /// `Subscriber` (`subscriber.rb`): `self.primary_key = "nick"`; the table also carries an
 /// `id` column and two counters, which the whole-record serialisation lists.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct RSubscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     #[column(name = "id")]
@@ -36,7 +36,7 @@ impl crate::ser::Ser for DependentFirm {
 
 /// `Developer` (`developer.rb`): `ignored_columns = [:first_name, :last_name]`, so the whole
 /// record has the columns Rails reads.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct RDeveloper {
     pub id: Id<RDeveloper>,
     pub name: Option<String>,

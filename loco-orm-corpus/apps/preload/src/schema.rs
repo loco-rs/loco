@@ -133,14 +133,14 @@ pub struct Tagging {
 #[model]
 pub struct Picture {
     pub id: Id<Picture>,
-    #[morph_to(Author, Post)]
+    #[polymorphic(Author, Post)]
     pub imageable: PictureImageable,
     pub url: String,
 }
 
 /// Model-level strict loading (Rails `self.strict_loading_by_default = true`): the same tables read through
 /// a model that refuses every lazy association read.
-#[model(table = "posts", strict_loading_by_default)]
+#[model(table_name = "posts", strict_loading_by_default)]
 #[belongs_to(author: Author, foreign_key = author_id)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct StrictPost {
@@ -152,7 +152,7 @@ pub struct StrictPost {
 }
 
 /// `has_many :posts, strict_loading: true` on one association.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id, strict_loading)]
 pub struct StrictAuthor {
     pub id: Id<StrictAuthor>,

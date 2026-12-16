@@ -17,7 +17,7 @@ use loco_orm::sql::*;
 use loco_orm::{raw, Locked};
 use loco_orm::{Dialect, Model};
 
-#[model(table = "w1_authors")]
+#[model(table_name = "w1_authors")]
 #[has_many(books: Book)]
 pub struct Author {
     pub id: Id<Author>,
@@ -25,7 +25,7 @@ pub struct Author {
     pub country: Option<String>,
 }
 
-#[model(table = "w1_books")]
+#[model(table_name = "w1_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,
@@ -36,7 +36,7 @@ pub struct Book {
 }
 
 /// A tree, for the recursive common table expression.
-#[model(table = "w1_nodes")]
+#[model(table_name = "w1_nodes")]
 pub struct TreeNode {
     pub id: Id<TreeNode>,
     pub parent_id: Option<Id<TreeNode>>,
@@ -44,15 +44,15 @@ pub struct TreeNode {
 }
 
 /// The shape of a common table expression: books per author.
-#[model(table = "w1_tally")]
+#[model(table_name = "w1_tally")]
 pub struct Tally {
-    #[key]
+    #[primary_key]
     pub author_id: Id<Author>,
     pub books: i64,
 }
 
 /// The shape of a recursive common table expression: a node and its depth.
-#[model(table = "w1_subtree")]
+#[model(table_name = "w1_subtree")]
 pub struct Subtree {
     pub id: Id<TreeNode>,
     pub depth: i32,

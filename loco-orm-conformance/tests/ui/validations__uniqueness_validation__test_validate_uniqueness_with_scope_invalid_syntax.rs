@@ -4,10 +4,10 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "replies")]
+#[model(table_name = "replies")]
 pub struct Reply {
     pub id: Id<Reply>,
-    #[validate(unique(scope = false))]
+    #[validate(uniqueness(scope = false))]
     pub content: String,
     pub parent_id: i64,
 }

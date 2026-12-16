@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
 /// `Author` (`author.rb`): `has_many :posts`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: RqPost, foreign_key = author_id)]
 pub struct RqAuthor {
     pub id: Id<RqAuthor>,
@@ -21,7 +21,7 @@ pub struct RqAuthor {
 crate::ser_model!(RqAuthor);
 
 /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: RqAuthor)]
 #[has_many(comments: RqComment, foreign_key = post_id)]
 pub struct RqPost {
@@ -58,7 +58,7 @@ impl Ser for RqPost {
 }
 
 /// `Comment` (`comment.rb`): `belongs_to :post`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: RqPost)]
 pub struct RqComment {
     pub id: Id<RqComment>,
@@ -97,10 +97,10 @@ impl Ser for RqComment {
 }
 
 /// `Pet` (`pet.rb`), keyed on `pet_id`: `has_many :toys`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[has_many(toys: RqToy, foreign_key = pet_id)]
 pub struct RqPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<RqPet>,
     pub name: Option<String>,
     pub owner_id: Option<i64>,
@@ -114,10 +114,10 @@ pub struct RqPet {
 crate::ser_model!(RqPet);
 
 /// `Toy` (`toy.rb`), keyed on `toy_id`: `belongs_to :pet`.
-#[model(table = "toys")]
+#[model(table_name = "toys")]
 #[belongs_to(pet: RqPet, foreign_key = pet_id)]
 pub struct RqToy {
-    #[key]
+    #[primary_key]
     pub toy_id: Id<RqToy>,
     pub name: Option<String>,
     pub pet_id: Option<Id<RqPet>>,
@@ -132,7 +132,7 @@ crate::ser_model!(RqToy);
 
 /// `Cpk::Order` (`cpk/order.rb`): keyed by `(shop_id, id)`. `has_many :order_agreements` is not
 /// built over a composite key (D187): the join is written out (`join_on`).
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 pub struct RqCpkOrder {
     pub shop_id: i32,
     pub id: i64,
@@ -147,7 +147,7 @@ pub struct RqCpkOrder {
 crate::ser_model!(RqCpkOrder);
 
 /// `Cpk::OrderAgreement`: `belongs_to :order`.
-#[model(table = "cpk_order_agreements")]
+#[model(table_name = "cpk_order_agreements")]
 pub struct RqOrderAgreement {
     pub id: Id<RqOrderAgreement>,
     pub order_id: Option<i64>,
@@ -190,7 +190,7 @@ impl Ser for RqStatus {
 }
 
 /// `Book` (`book.rb`), every column of its table.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct RqBook {
     pub id: Id<RqBook, i32>,
     pub author_id: Option<i64>,
@@ -235,9 +235,9 @@ crate::ser_model!(RqBook);
 
 /// `Book.with(cte_books: Book.select(:id, format: :book_format))`: the common table
 /// `cte_books (id, book_format)`.
-#[model(table = "cte_books")]
+#[model(table_name = "cte_books")]
 pub struct RqCteBook {
-    #[key]
+    #[primary_key]
     pub id: Id<RqBook, i32>,
     pub book_format: Option<String>,
 }
@@ -249,9 +249,9 @@ pub struct RqCteBook {
 macro_rules! post_cte {
     ($($(#[$doc:meta])* $name:ident = $table:literal;)+) => {$(
         $(#[$doc])*
-        #[model(table = $table)]
+        #[model(table_name = $table)]
         pub struct $name {
-            #[key]
+            #[primary_key]
             pub id: Id<RqPost>,
             pub tags_count: Option<i32>,
             pub legacy_comments_count: Option<i32>,
@@ -277,14 +277,14 @@ post_cte! {
 }
 
 /// `commented_posts`: `Comment.select(:post_id).distinct`.
-#[model(table = "commented_posts")]
+#[model(table_name = "commented_posts")]
 pub struct RqCommentedPosts {
-    #[key]
+    #[primary_key]
     pub post_id: Id<RqPost>,
 }
 
 /// `Company` (`company.rb`): `firm_id` points at a `Company`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct RqCompany {
     pub id: Id<RqCompany>,
     #[column(name = "type")]
@@ -304,9 +304,9 @@ pub struct RqCompany {
 crate::ser_model!(RqCompany);
 
 /// `top_companies_and_children`: the companies with no firm, and their children.
-#[model(table = "top_companies_and_children")]
+#[model(table_name = "top_companies_and_children")]
 pub struct RqTopCompaniesAndChildren {
-    #[key]
+    #[primary_key]
     pub id: Id<RqCompany>,
     pub firm_id: Option<Id<RqCompany>>,
 }

@@ -4,17 +4,17 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Author {
     pub id: Id<Author>,
 }
 
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct Category {
     pub id: Id<Category>,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,

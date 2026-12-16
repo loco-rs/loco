@@ -9,7 +9,7 @@ pub enum Kind {
     Dog,
 }
 
-#[model(table = "d1903_animals", sti(column = kind))]
+#[model(table_name = "d1903_animals", sti(column = kind))]
 #[has_many(toys: Toy, as = owner)]
 pub struct Animal {
     pub id: Id<Animal>,
@@ -17,7 +17,7 @@ pub struct Animal {
     pub name: String,
 }
 
-#[model(table = "d1903_animals", sti(column = kind, kinds = [Kind::Dog], within = [Animal]))]
+#[model(table_name = "d1903_animals", sti(column = kind, kinds = [Kind::Dog], within = [Animal]))]
 #[has_many(toys: Toy, as = owner)]
 pub struct Dog {
     pub id: Id<Dog>,
@@ -25,11 +25,11 @@ pub struct Dog {
     pub name: String,
 }
 
-#[model(table = "d1903_toys")]
+#[model(table_name = "d1903_toys")]
 pub struct Toy {
     pub id: Id<Toy>,
     pub name: String,
-    #[morph_to(Animal)]
+    #[polymorphic(Animal)]
     pub owner: Owner,
 }
 

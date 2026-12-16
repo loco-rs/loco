@@ -72,7 +72,7 @@ impl<'a> Generator<'a> {
                 };
                 let via = quote!(<#through_ty::Target>::#source_name);
                 let (last, check) = if let Some(source_type) = &relation.source_type {
-                    // A `#[morph_to]` source reaches one row, so a `has_one` only needs
+                    // A `#[polymorphic]` source reaches one row, so a `has_one` only needs
                     // its `through` to be single (T1).
                     let single = (relation.kind == RelationKind::HasOne)
                         .then(|| quote! { #p::check_single(#through); });
@@ -551,7 +551,7 @@ impl<'a> Generator<'a> {
                                 if let Some(column) = stated {
                                     let text = column.unraw().to_string();
                                     let message = format!(
-                                        "`{}`: `{column}` is not the {what} column the `#[morph_to]` field `{field}` stores",
+                                        "`{}`: `{column}` is not the {what} column the `#[polymorphic]` field `{field}` stores",
                                         relation.name,
                                     );
                                     checks.push(quote! {
@@ -565,7 +565,7 @@ impl<'a> Generator<'a> {
                         }
                         let hops = if let Some(field) = &relation.morph_as {
                             // `dependent = nullify` clears the reference: its field must be
-                            // an optional `#[morph_to]` (D207).
+                            // an optional `#[polymorphic]` (D207).
                             let nullifies = relation
                                 .dependent
                                 .as_ref()

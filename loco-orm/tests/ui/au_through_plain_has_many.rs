@@ -2,13 +2,13 @@
 use loco_orm::prelude::*;
 use loco_orm::Graph;
 
-#[model(table = "au_posts")]
+#[model(table_name = "au_posts")]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "au_comments")]
+#[model(table_name = "au_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Option<Id<Post>>,

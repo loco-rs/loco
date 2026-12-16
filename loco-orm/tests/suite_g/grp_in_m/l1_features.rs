@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Batch, BatchOrder, Dialect};
 
-#[model(table = "l1_posts")]
+#[model(table_name = "l1_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

@@ -10,16 +10,16 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// `ForeignProfessor`: no key declared (Rails reports `primary_key` nil).
-#[model(table = "foreign_professors", key = none)]
+#[model(table_name = "foreign_professors", primary_key = none)]
 pub struct ForeignProfessor {
     pub id: i32,
     pub name: String,
 }
 
 /// `ForeignProfessorWithPk`: `self.primary_key = "id"`.
-#[model(table = "foreign_professors")]
+#[model(table_name = "foreign_professors")]
 pub struct ForeignProfessorWithPk {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: String,
 }

@@ -9,7 +9,7 @@ fn refunding(d: &Draft<Item>) -> bool {
     d.get(Item::status).as_deref() == Some("refund")
 }
 
-#[model(table = "xc_vo_items")]
+#[model(table_name = "xc_vo_items")]
 pub struct Item {
     pub id: Id<Item>,
     #[validate(numericality(odd, greater_than = 0, allow_nil))]

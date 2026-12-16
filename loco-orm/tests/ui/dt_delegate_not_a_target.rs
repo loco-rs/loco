@@ -1,21 +1,21 @@
-// A delegated type reads a closed set the `#[morph_to]` field declares: `Other` is not one of its targets.
+// A delegated type reads a closed set the `#[polymorphic]` field declares: `Other` is not one of its targets.
 use loco_orm::prelude::*;
 
-#[model(table = "messages")]
+#[model(table_name = "messages")]
 pub struct Message {
     pub id: Id<Message>,
 }
 
-#[model(table = "others")]
+#[model(table_name = "others")]
 pub struct Other {
     pub id: Id<Other>,
 }
 
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 #[delegated_type(entryable(Message, Other))]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message)]
+    #[polymorphic(Message)]
     pub entryable: EntryEntryable,
 }
 

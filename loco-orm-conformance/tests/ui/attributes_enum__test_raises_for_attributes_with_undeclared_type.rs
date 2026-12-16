@@ -10,7 +10,7 @@ pub enum Genre {
     Comic = 1,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
 }

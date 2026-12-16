@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, StatementEvent};
 
-#[model(table = "in_rf_edges")]
+#[model(table_name = "in_rf_edges")]
 pub struct Edge {
     pub id: Id<Edge>,
     pub sink_id: i32,

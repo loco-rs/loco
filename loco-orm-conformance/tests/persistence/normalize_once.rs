@@ -11,7 +11,7 @@ fn succ(name: String) -> Option<String> {
     Some((n + 1).to_string())
 }
 
-#[model(table = "aircraft")]
+#[model(table_name = "aircraft")]
 pub struct CountApplied {
     pub id: Id<CountApplied>,
     #[column(normalize = succ)]
@@ -59,7 +59,7 @@ fn downcase_keys(
     )))
 }
 
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct NormalizedAdminUser {
     pub id: Id<NormalizedAdminUser>,
     #[column(normalize = downcase_keys)]

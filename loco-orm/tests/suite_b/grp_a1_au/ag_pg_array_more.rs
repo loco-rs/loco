@@ -5,10 +5,10 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "ag_arr_more")]
+#[model(table_name = "ag_arr_more")]
 pub struct ArrMore {
     pub id: Id<ArrMore>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub tags: Vec<String>,
     pub grid: Vec<Vec<String>>,
     pub nums: Vec<Vec<i32>>,

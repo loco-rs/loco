@@ -114,7 +114,7 @@ pub enum Status {
     Cancelled,
 }
 
-#[model(table = "people", sti(column = kind))]
+#[model(table_name = "people", sti(column = kind))]
 pub struct Person {
     pub id: Id<Person>,
     pub kind: Option<PersonKind>,
@@ -127,7 +127,7 @@ pub struct Person {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "people", sti(column = kind, kinds = [PersonKind::Patient]), callbacks)]
+#[model(table_name = "people", sti(column = kind, kinds = [PersonKind::Patient]), callbacks)]
 #[has_many(visits: Visit, foreign_key = patient_id, counter_cache = visits_count)]
 #[has_many(notes: Note, as = noteable, counter_cache = notes_count)]
 #[has_many(diagnoses: Diagnosis, foreign_key = patient_id)]
@@ -139,9 +139,9 @@ pub struct Person {
 pub struct Patient {
     pub id: Id<Patient>,
     pub kind: PersonKind,
-    #[validate(presence, length(min = 3, max = 40))]
+    #[validate(presence, length(minimum = 3, maximum = 40))]
     pub name: String,
-    #[validate(unique(allow_null))]
+    #[validate(uniqueness(allow_null))]
     pub ssn: Option<Encrypted<Ssn>>,
     #[column(default)]
     pub visits_count: i32,
@@ -164,7 +164,7 @@ impl Callbacks for Patient {
     }
 }
 
-#[model(table = "people", sti(column = kind, kinds = [PersonKind::Physician]))]
+#[model(table_name = "people", sti(column = kind, kinds = [PersonKind::Physician]))]
 #[has_many(visits: Visit, foreign_key = physician_id)]
 pub struct Physician {
     pub id: Id<Physician>,
@@ -252,7 +252,7 @@ impl Callbacks for Visit {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Patient = "Person", Visit, counter_cache = notes_count)]
+    #[polymorphic(Patient = "Person", Visit, counter_cache = notes_count)]
     pub noteable: NoteNoteable,
     pub body: String,
     pub created_at: Timestamp,

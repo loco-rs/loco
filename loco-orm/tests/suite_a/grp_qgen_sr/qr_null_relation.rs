@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
 
-#[model(table = "qr_devs")]
+#[model(table_name = "qr_devs")]
 pub struct Dev {
     pub id: Id<Dev>,
     pub salary: i64,

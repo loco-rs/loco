@@ -12,7 +12,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, Dialect};
 
-#[model(table = "frs_books")]
+#[model(table_name = "frs_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub title: String,

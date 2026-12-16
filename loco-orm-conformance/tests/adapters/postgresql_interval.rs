@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
-#[model(table = "interval_data_types")]
+#[model(table_name = "interval_data_types")]
 pub struct IntervalDataType {
     pub id: Id<IntervalDataType>,
     pub maximum_term: Option<PgInterval>,

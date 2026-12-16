@@ -6,7 +6,7 @@ use chrono::{NaiveDate, NaiveTime, TimeZone, Utc};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xb_dt_events")]
+#[model(table_name = "xb_dt_events")]
 pub struct Ev {
     pub id: Id<Ev>,
     pub at: Option<Timestamp>,

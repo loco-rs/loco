@@ -71,7 +71,7 @@ pub struct Profile {
 #[model]
 pub struct Note {
     pub id: Id<Note>,
-    #[morph_to(Author, Book)]
+    #[polymorphic(Author, Book)]
     pub subject: NoteSubject,
     pub body: String,
 }

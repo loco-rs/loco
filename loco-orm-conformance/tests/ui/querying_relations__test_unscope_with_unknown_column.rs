@@ -5,7 +5,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub comments: Option<i32>,

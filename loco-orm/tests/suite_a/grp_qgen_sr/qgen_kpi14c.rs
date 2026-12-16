@@ -23,14 +23,14 @@ use loco_orm::sql::joined;
 use loco_orm::write::Set;
 use loco_orm::{excluded, Dialect};
 
-#[model(table = "qgc_owners")]
+#[model(table_name = "qgc_owners")]
 #[has_many(items: Item)]
 pub struct Owner {
     pub id: Id<Owner>,
     pub a: i64,
 }
 
-#[model(table = "qgc_items")]
+#[model(table_name = "qgc_items")]
 #[belongs_to(owner: Owner)]
 pub struct Item {
     pub id: Id<Item>,

@@ -5,7 +5,7 @@
 use loco_orm::prelude::*;
 use loco_orm::pg::PgRange;
 
-#[model(table = "postgresql_ranges")]
+#[model(table_name = "postgresql_ranges")]
 pub struct PostgresqlRange {
     pub id: Id<PostgresqlRange>,
     pub int8_range: Option<PgRange<i64>>,

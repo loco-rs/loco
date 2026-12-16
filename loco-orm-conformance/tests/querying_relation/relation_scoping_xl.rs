@@ -9,7 +9,7 @@ use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture;
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct XAuthor {
     pub id: Id<XAuthor>,
     pub name: String,
@@ -17,14 +17,14 @@ pub struct XAuthor {
     pub owned_essay_id: Option<String>,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: XComment, foreign_key = post_id)]
 pub struct XPost {
     pub id: Id<XPost>,
     pub title: String,
 }
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct XComment {
     pub id: Id<XComment>,
     pub post_id: Id<XPost>,
@@ -33,7 +33,7 @@ pub struct XComment {
 }
 
 /// `Developer` with the columns Rails' `developers` table lists (no `first_name`).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct DevPlain {
     pub id: Id<DevPlain>,
     pub name: Option<String>,

@@ -17,14 +17,14 @@ use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::{Dialect, LikePattern};
 
-#[model(table = "q_shops")]
+#[model(table_name = "q_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "q_items")]
+#[model(table_name = "q_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,
@@ -287,9 +287,9 @@ async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
 // -- 3: projection aliases -----------------------------------------------------------
 
 /// The shape of a per-shop summary: its columns name the select-list entries.
-#[model(table = "q_shop_totals")]
+#[model(table_name = "q_shop_totals")]
 pub struct ShopTotal {
-    #[key]
+    #[primary_key]
     pub shop_id: Id<Shop>,
     pub items: i64,
     pub worth: i64,
@@ -1314,7 +1314,7 @@ async fn guide_limited_write(db: &Db) -> Result<()> {
 
 // -- 10: PostgreSQL array columns ---------------------------------------------------------
 
-#[model(table = "q_tagged")]
+#[model(table_name = "q_tagged")]
 pub struct Tagged {
     pub id: Id<Tagged>,
     pub name: String,

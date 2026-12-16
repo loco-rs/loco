@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, Graph};
 
-#[model(table = "ag_uo_companies")]
+#[model(table_name = "ag_uo_companies")]
 #[has_many(clients: UoClient, foreign_key = company_id)]
 #[has_many(contracts: UoContract, foreign_key = company_id)]
 pub struct UoCompany {
@@ -19,7 +19,7 @@ pub struct UoCompany {
     pub name: Option<String>,
 }
 
-#[model(table = "ag_uo_clients")]
+#[model(table_name = "ag_uo_clients")]
 #[belongs_to(company: UoCompany, foreign_key = company_id)]
 pub struct UoClient {
     pub id: Id<UoClient>,
@@ -27,7 +27,7 @@ pub struct UoClient {
     pub name: Option<String>,
 }
 
-#[model(table = "ag_uo_contracts")]
+#[model(table_name = "ag_uo_contracts")]
 #[belongs_to(company: UoCompany, foreign_key = company_id)]
 pub struct UoContract {
     pub id: Id<UoContract>,

@@ -1,4 +1,4 @@
-//! Unit V1 (D102): `#[validate(unique)]`, `unique(scope = ..)`, `case_insensitive`,
+//! Unit V1 (D102): `#[validate(uniqueness)]`, `unique(scope = ..)`, `case_insensitive`,
 //! `allow_null`, and validation contexts (`on = create|update|name`). The uniqueness
 //! rule queries the database on the write's own executor (so inside its transaction),
 //! and leaves the record itself out on an update. SQL snapshots and behaviour run on
@@ -21,17 +21,17 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "v1_users")]
+#[model(table_name = "v1_users")]
 pub struct User {
     pub id: Id<User>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: String,
     pub org: i64,
-    #[validate(unique(scope = org))]
+    #[validate(uniqueness(scope = org))]
     pub handle: String,
-    #[validate(unique(case_insensitive))]
+    #[validate(uniqueness(case_insensitive))]
     pub nick: String,
-    #[validate(unique(allow_null))]
+    #[validate(uniqueness(allow_null))]
     pub code: Option<String>,
     #[validate(presence, on = create)]
     pub password: Option<String>,
@@ -39,7 +39,7 @@ pub struct User {
     pub note: Option<String>,
     #[validate(presence, on = import)]
     pub source: Option<String>,
-    #[validate(unique(scope = (org, handle), message = "is taken here"))]
+    #[validate(uniqueness(scope = (org, handle), message = "is taken here"))]
     pub badge: Option<String>,
 }
 

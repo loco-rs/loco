@@ -95,16 +95,16 @@ kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a
 #[db_enum]
 pub enum Kind { #[stored("Dog")] Dog, #[stored("Puppy")] Puppy, #[stored("Cat")] Cat }
 
-#[model(table = "animals", sti(column = kind))]
+#[model(table_name = "animals", sti(column = kind))]
 pub struct Animal { pub id: Id<Animal>, pub kind: Option<Kind>, pub name: String }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
 pub struct Dog { pub id: Id<Dog>, pub kind: Kind, pub name: String }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Puppy]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Puppy]))]
 pub struct Puppy { pub id: Id<Puppy>, pub kind: Kind, pub name: String }
 
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat]))]
+#[model(table_name = "animals", sti(column = kind, kinds = [Kind::Cat]))]
 pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 
 #[sti_enum(base = Animal, kind = Kind, column = kind)]
@@ -181,9 +181,9 @@ leaves the key out (Rails' `["author_name", nil]`), which is also how a composit
 `nth` and `paginate` use when the query has none. A keyless table (`key = none`) can order by one.
 
 ```rust,ignore
-#[model(table = "notes", implicit_order = [title, author])]   // ORDER BY title, author, id
+#[model(table_name = "notes", implicit_order_column = [title, author])]   // ORDER BY title, author, id
 pub struct Note { /* .. */ }
-#[model(table = "plain", implicit_order = [title, none])]     // ORDER BY title
+#[model(table_name = "plain", implicit_order_column = [title, none])]     // ORDER BY title
 pub struct Plain { /* .. */ }
 ```
 
@@ -195,7 +195,7 @@ more const of the same type; the SQL names the real column. `#[model(alias_attri
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic { pub id: Id<Topic>, pub title: String }
 
 impl Topic {
@@ -217,7 +217,7 @@ the struct's field order. The key of such a model is the tuple of its field type
 method that takes a key takes the plain tuple:
 
 ```rust,ignore
-#[model(table = "books", key = (author_id, id))]
+#[model(table_name = "books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i64,
     pub id: i64,
@@ -253,7 +253,7 @@ pub enum LastRead {
     Read = 3,
 }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book>,
     pub title: String,
@@ -294,15 +294,15 @@ component's type, or the model does not compile:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[model(table = "receipts")]
+# #[model(table_name = "receipts")]
 # #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
 # pub struct Receipt { pub id: Id<Receipt>, pub shop_id: i32, pub order_id: i32, pub total: i32 }
-#[model(table = "orders", key = (shop_id, id))]
+#[model(table_name = "orders", primary_key = (shop_id, id))]
 #[has_many(items: Item, foreign_key = (shop_id, order_id), dependent = nullify)]
 #[has_one(receipt: Receipt, foreign_key = (shop_id, order_id))]
 pub struct Order { pub shop_id: i32, pub id: i32, pub status: Option<String> }
 
-#[model(table = "items")]
+#[model(table_name = "items")]
 #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]   // nullable fields: an optional relation
 pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Option<i32>, pub name: String }
 # fn main() {}
@@ -330,7 +330,7 @@ writes every column of both links (§133, §350); `query_constraints` stays the 
 ## 128. Delegated types, typed events, and what Rails reads from strings (DT, D235)
 
 **`delegated_type`.** Rails' `delegated_type :entryable, types: %w[Message Comment]` is a polymorphic
-`belongs_to` plus a set of methods over a string type column. Here the set is typed: the `#[morph_to]`
+`belongs_to` plus a set of methods over a string type column. Here the set is typed: the `#[polymorphic]`
 field is the closed key enum, and `#[delegated_type(role(A, B), over = field)]` on the model names which
 of its targets a role delegates to. The two columns are the morph field's (Rails'
 `foreign_type:`/`foreign_key:`); a second declaration over the same field is Rails' second
@@ -339,18 +339,18 @@ of its targets a role delegates to. The two columns are the morph field's (Rails
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "messages")]
+# #[model(table_name = "messages")]
 # pub struct Message { pub id: Id<Message>, pub subject: String }
-# #[model(table = "comments")]
+# #[model(table_name = "comments")]
 # pub struct Comment { pub id: Id<Comment>, pub body: String }
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String }
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 #[delegated_type(entryable(Message, Comment))]
 #[delegated_type(thing(Post), over = entryable)]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message, Comment, Post)]
+    #[polymorphic(Message, Comment, Post)]
     pub entryable: EntryEntryable,
 }
 # async fn guide_delegated_page(db: &Db, message: Message) -> Result<()> {
@@ -386,7 +386,7 @@ counting every joined row. A query is already a future, so Rails' `async_*` prom
 `Future` itself; `load_async` is the handle that starts the query early.
 
 **Rows Rails reads through strings.** `includes` + `joins` that Rails turns into one JOIN is
-`.joins(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[morph_to(A = "polymorphic_a", touch = col)]`
+`.joins(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[polymorphic(A = "polymorphic_a", touch = col)]`
 touches `col` on the old and the new target. `RelationInfo::foreign_key_columns(Comment::blog_post)` lists every
 column of a composite link; `query_constraints = (..)` on a relation does not compile, with Rails' own
 advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
@@ -428,7 +428,7 @@ record" and `UnknownPrimaryKey` do not compile.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::purpose;
-# #[model(table = "sg_users")]
+# #[model(table_name = "sg_users")]
 # pub struct User { pub id: Id<User>, pub name: Option<String>, pub digest: Option<String>, pub active: bool }
 # async fn run(db: &Db) -> Result<()> {
 # let user: User = any();
@@ -461,7 +461,7 @@ is embedded and checked again on use, so a changed password digest ends a passwo
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::token_for;
-# #[model(table = "sg_users")]
+# #[model(table_name = "sg_users")]
 # pub struct User { pub id: Id<User>, pub name: Option<String>, pub digest: Option<String>, pub active: bool }
 # async fn run(db: &Db) -> Result<()> {
 # let user: User = any();
@@ -512,7 +512,7 @@ associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "kq_clothing", query_constraints = (clothing_type, color))]
+# #[model(table_name = "kq_clothing", query_constraints = (clothing_type, color))]
 # pub struct Clothing {
 #     pub id: i64,
 #     pub clothing_type: String,
@@ -521,7 +521,7 @@ associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 # }
 # async fn run(db: &Db) -> Result<()> {
 # let shirt: Clothing = any();
-// #[model(table = "clothing_items", query_constraints = (clothing_type, color))]
+// #[model(table_name = "clothing_items", query_constraints = (clothing_type, color))]
 let shirt = Clothing::find(1, db).await?;                         // WHERE id = 1  (the key)
 shirt.clone().reload(db).await?;                                  // WHERE clothing_type = ? AND color = ?
 shirt.clone().change().description("Lovely").update(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
@@ -542,7 +542,7 @@ loses its `blog_id` when it is taken off its post; the row stays addressable, ma
 `IS NULL`:
 
 ```rust,ignore
-#[model(table = "sharded_comments", query_constraints = (blog_id, id))]
+#[model(table_name = "sharded_comments", query_constraints = (blog_id, id))]
 pub struct Comment {
     pub id: Id<Comment>,
     pub blog_id: Option<i32>,
@@ -573,15 +573,15 @@ holds the columns the relation's first link reads; a column it does not set reac
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Chapter>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
-# #[model(table = "kq_cbooks", query_constraints = (author_id, id))]
+# #[model(table_name = "kq_cbooks", query_constraints = (author_id, id))]
 # #[has_many(chapters: Chapter)]
 # pub struct Book { pub id: Id<Book>, pub author_id: i32 }
-# #[model(table = "kq_cchapters")]
+# #[model(table_name = "kq_cchapters")]
 # pub struct Chapter { pub id: Id<Chapter>, pub author_id: i32, pub book_id: Id<Book> }
-# #[model(table = "kq_authors")]
+# #[model(table_name = "kq_authors")]
 # #[has_many(notes: Note, foreign_key = author_id)]
 # pub struct Author { pub id: Id<Author>, pub name: Option<String> }
-# #[model(table = "kq_notes")]
+# #[model(table_name = "kq_notes")]
 # #[belongs_to(author: Author)]
 # pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub body: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
@@ -610,15 +610,15 @@ column of the link moved.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "kq_cr_orders", query_constraints = (shop_id, id))]
+# #[model(table_name = "kq_cr_orders", query_constraints = (shop_id, id))]
 # #[has_many(book: CrBook)]
 # pub struct CrOrder {
-#     #[key]
+#     #[primary_key]
 #     #[column(default)]
 #     pub id: i64,
 #     pub shop_id: i32,
 # }
-# #[model(table = "kq_cr_books")]
+# #[model(table_name = "kq_cr_books")]
 # pub struct CrBook { pub id: Id<CrBook>, pub shop_id: i32, pub cr_order_id: i64 }
 # async fn run(db: &Db) -> Result<()> {
 # let order: CrOrder = any();
@@ -644,15 +644,15 @@ before the next hop, so it never reads the rest.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "kq_writers")]
+# #[model(table_name = "kq_writers")]
 # #[has_many(articles: Article, foreign_key = writer_id)]
 # #[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order(Article::id.desc()))]
 # #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
 # pub struct Writer { pub id: Id<Writer> }
-# #[model(table = "kq_articles")]
+# #[model(table_name = "kq_articles")]
 # #[has_many(remarks: Remark, foreign_key = article_id)]
 # pub struct Article { pub id: Id<Article>, pub writer_id: Id<Writer> }
-# #[model(table = "kq_remarks")]
+# #[model(table_name = "kq_remarks")]
 # pub struct Remark { pub id: Id<Remark>, pub article_id: Id<Article> }
 # async fn run(db: &Db) -> Result<()> {
 # let writer: Writer = any();
@@ -683,7 +683,7 @@ shape or any value. The column is its typed marker, never a string.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
-# #[model(table = "at_items")]
+# #[model(table_name = "at_items")]
 # pub struct Item {
 #     pub id: Id<Item>,
 #     pub title: Option<String>,
@@ -713,7 +713,7 @@ assert!(!spaces.predicate(Item::title));           // title? does
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
-# #[model(table = "at_items")]
+# #[model(table_name = "at_items")]
 # pub struct Item {
 #     pub id: Id<Item>,
 #     pub title: Option<String>,
@@ -770,7 +770,7 @@ and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` write
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::{ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
-# #[model(table = "at_customers")]
+# #[model(table_name = "at_customers")]
 # pub struct Customer {
 #     pub id: Id<Customer>,
 #     pub name: Option<String>,
@@ -847,7 +847,7 @@ let cleared = saved.change().compose_none::<Address>().update(db).await?;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::{ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
-# #[model(table = "at_customers")]
+# #[model(table_name = "at_customers")]
 # pub struct Customer {
 #     pub id: Id<Customer>,
 #     pub name: Option<String>,
@@ -950,7 +950,7 @@ as a const next to the model. `prefix:` and `suffix:` are the const's name.
 #     #[serde(default, skip_serializing_if = "Option::is_none")]
 #     pub name: Option<String>,
 # }
-# #[model(table = "at_users")]
+# #[model(table_name = "at_users")]
 # pub struct Member {
 #     pub id: Id<Member>,
 #     pub name: Option<String>,
@@ -963,7 +963,7 @@ as a const next to the model. `prefix:` and `suffix:` are the const's name.
 #     pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
 # }
 # async fn run(db: &Db) -> Result<()> {
-// #[model(table = "users")]
+// #[model(table_name = "users")]
 // pub struct Member { id, settings: Option<Json<Settings>>, spouse: Option<Json<Spouse>> }
 // Member::COLOR, Member::HOMEPAGE and Member::PARTNER_NAME are `Key` constants over those columns.
 let _ = (Member::COLOR, Member::HOMEPAGE, Member::PARTNER_NAME);
@@ -1003,7 +1003,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 #     #[serde(default, skip_serializing_if = "Option::is_none")]
 #     pub name: Option<String>,
 # }
-# #[model(table = "at_users")]
+# #[model(table_name = "at_users")]
 # pub struct Member {
 #     pub id: Id<Member>,
 #     pub name: Option<String>,
@@ -1053,7 +1053,7 @@ assigning the stored value back changes neither. A NULL document reads as `T::de
 #     #[serde(default, skip_serializing_if = "Option::is_none")]
 #     pub name: Option<String>,
 # }
-# #[model(table = "at_users")]
+# #[model(table_name = "at_users")]
 # pub struct Member {
 #     pub id: Id<Member>,
 #     pub name: Option<String>,
@@ -1088,7 +1088,7 @@ default; `filter_attributes = []` filters nothing.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # #[model(
-#     table = "at_logins",
+#     table_name = "at_logins",
 #     filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
 # )]
 # pub struct Login {
@@ -1099,7 +1099,7 @@ default; `filter_attributes = []` filters nothing.
 # }
 # async fn run(db: &Db) -> Result<()> {
 # let login: Login = any();
-// #[model(table = "logins", filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")])]
+// #[model(table_name = "logins", filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")])]
 let shown = format!("{login:?}");   // Login { id: .., name: Some("David"), password: [FILTERED], auth_token: [FILTERED] }
 assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 # Ok(()) }
@@ -1119,7 +1119,7 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::filter;
-# #[model(table = "at_plain", filter_attributes)]
+# #[model(table_name = "at_plain", filter_attributes)]
 # pub struct Plain { pub id: Id<Plain>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 # let plain: Plain = any();
@@ -1158,7 +1158,7 @@ float is `Error::Decode`, and a value is found by exact equality as Rails' hash 
 #     #[stored(0.5)] Medium,
 #     #[stored(1.0)] High,
 # }
-# #[model(table = "at_rated_books")]
+# #[model(table_name = "at_rated_books")]
 # pub struct Book { pub id: Id<Book>, pub rating: Option<Rating> }
 # async fn run(db: &Db) -> Result<()> {
 let book = Book::new().rating(Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
@@ -1172,7 +1172,7 @@ An enum default (`enum :status, .., default: :published`) and `attribute :status
 ```rust,ignore
 fn published() -> Status { Status::Published }
 
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
     #[column(initial = published)]
@@ -1196,9 +1196,9 @@ setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "bm_notes")]
+# #[model(table_name = "bm_notes")]
 # pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
-# #[model(table = "bm_notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
+# #[model(table_name = "bm_notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
 # pub struct VersionedNote { pub id: Id<VersionedNote>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # async fn run(db: &Db) -> Result<()> {
 # let note: Note = any();
@@ -1231,9 +1231,9 @@ characters on a hyphen, and a composite key joins its parts with `param_delimite
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "bm_firms", to_param = name)]
+# #[model(table_name = "bm_firms", to_param = name)]
 # pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
-# #[model(table = "bm_orders", key = (shop_id, id))]
+# #[model(table_name = "bm_orders", primary_key = (shop_id, id))]
 # pub struct Order {
 #     pub shop_id: i64,
 #     #[column(default)]
@@ -1251,7 +1251,7 @@ Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_1
 empty password answers `None` without a statement; a call with no conditions or no password does not compile:
 
 ```rust,ignore
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
     pub token: String,
@@ -1281,7 +1281,7 @@ nullable in the table); a row that is read is always `Some`.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Topic>(&db).await?; run(&db).await }
 # pub type Hash = BTreeMap<String, String>;
-# #[model(table = "at_topics")]
+# #[model(table_name = "at_topics")]
 # pub struct Topic {
 #     pub id: Id<Topic>,
 #     pub settings: Option<Serialized<Hash>>,
@@ -1314,7 +1314,7 @@ in Rails, so `where(settings: nil)` finds both.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Topic>(&db).await?; run(&db).await }
 # pub type Hash = BTreeMap<String, String>;
-# #[model(table = "at_topics")]
+# #[model(table_name = "at_topics")]
 # pub struct Topic {
 #     pub id: Id<Topic>,
 #     pub settings: Option<Serialized<Hash>>,
@@ -1356,7 +1356,7 @@ rejects more than six digits with Rails' message.
 #         .and_then(|d| d.and_hms_nano_opt(10, 20, 30, n))
 #         .expect("a valid time")
 # }
-# #[model(table = "vi2_events")]
+# #[model(table_name = "vi2_events")]
 # pub struct Event {
 #     pub id: Id<Event>,
 #     #[column(precision = 3)]
@@ -1383,7 +1383,7 @@ is the user-input cast. A `#[transient]` field takes `initial` too and is not st
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # use loco_orm::types::{Attr, IntegerAttr, StringAttr};
 # fn five_hundred() -> Attr<IntegerAttr<f64>> { Attr(500) }
-# #[model(table = "vi2_events")]
+# #[model(table_name = "vi2_events")]
 # pub struct Event {
 #     pub id: Id<Event>,
 #     #[column(initial = five_hundred)]
@@ -1418,11 +1418,11 @@ A model has no `to_json`: derive `serde::Serialize` and, when a response needs f
 # fn main() {}
 # use loco_orm::{Serializable, Spec};
 # #[derive(serde::Serialize)]
-# #[model(table = "qc_s_authors")]
+# #[model(table_name = "qc_s_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # pub struct Author { pub id: Id<Author>, pub name: String }
 # #[derive(serde::Serialize)]
-# #[model(table = "qc_s_posts")]
+# #[model(table_name = "qc_s_posts")]
 # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
 # async fn run(db: &Db) -> Result<()> {
 # let author: Author = any();
@@ -1469,10 +1469,10 @@ true for a column, a `#[transient]` field or an alias, and false for anything el
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Company>(&db).await?; run(&db).await }
-# #[model(table = "companies", alias_attribute(new_name = "name"))]
+# #[model(table_name = "companies", alias_attribute(new_name = "name"))]
 # pub struct Company { pub id: Id<Company>, pub name: String, #[transient] pub metadata: String }
 # async fn run(db: &Db) -> Result<()> {
-// #[model(table = "companies", alias_attribute(new_name = "name"))]
+// #[model(table_name = "companies", alias_attribute(new_name = "name"))]
 // pub struct Company { /* .. */ #[transient] pub metadata: String }
 
 assert!(Company::has_attribute("name"));

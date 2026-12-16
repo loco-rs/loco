@@ -87,7 +87,7 @@ async fn postgres_money_values_and_string_update() {
     raw::execute("DROP TABLE in_wealth").run(&db).await.unwrap();
 }
 
-#[model(table = "in_wealth")]
+#[model(table_name = "in_wealth")]
 pub struct Wealth {
     pub id: Id<Wealth>,
     pub wealth: Option<Money>,

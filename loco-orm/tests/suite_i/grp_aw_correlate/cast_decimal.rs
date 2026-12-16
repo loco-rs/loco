@@ -11,7 +11,7 @@ use loco_orm::raw;
 use loco_orm::sql::cast;
 use rust_decimal::Decimal;
 
-#[model(table = "cd_products")]
+#[model(table_name = "cd_products")]
 pub struct Product {
     pub id: Id<Product>,
     pub handle: String,

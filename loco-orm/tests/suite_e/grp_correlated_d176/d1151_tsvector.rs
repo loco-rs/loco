@@ -7,7 +7,7 @@ use loco_orm::pg::Tsvector;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "d1151_tsvectors")]
+#[model(table_name = "d1151_tsvectors")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub text_vector: Option<Tsvector>,

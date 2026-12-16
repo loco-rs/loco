@@ -1,4 +1,4 @@
-//! Unit CD (D197): `counter_cache = column` on a `#[morph_to]` field. Statement snapshots for
+//! Unit CD (D197): `counter_cache = column` on a `#[polymorphic]` field. Statement snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`
 //! is set. `docs/guide/querying.md` §99 is `guide_morph_counter_page`.
 
@@ -18,7 +18,7 @@ use loco_orm::sql::count;
 use loco_orm::Dialect;
 
 /// `has_many :wheels, as: :wheelable`.
-#[model(table = "cd_aircraft")]
+#[model(table_name = "cd_aircraft")]
 #[has_many(wheels: Wheel, as = wheelable, counter_cache = wheels_count)]
 pub struct Aircraft {
     pub id: Id<Aircraft>,
@@ -26,7 +26,7 @@ pub struct Aircraft {
     pub wheels_count: i32,
 }
 
-#[model(table = "cd_cars")]
+#[model(table_name = "cd_cars")]
 pub struct Car {
     pub id: Id<Car>,
     pub wheels_count: Option<i32>,
@@ -34,22 +34,22 @@ pub struct Car {
 
 /// `belongs_to :wheelable, polymorphic: true, counter_cache: true`: the count column is the one
 /// both targets carry.
-#[model(table = "cd_wheels")]
+#[model(table_name = "cd_wheels")]
 pub struct Wheel {
     pub id: Id<Wheel>,
-    #[morph_to(Aircraft, Car, counter_cache = wheels_count)]
+    #[polymorphic(Aircraft, Car, counter_cache = wheels_count)]
     pub wheelable: WheelWheelable,
 }
 
 /// `Author`, `Post` and `Categorization` of `relation_test.rb`: the post joins its author and its
 /// notes; a note joins its author again.
-#[model(table = "cd_writers")]
+#[model(table_name = "cd_writers")]
 #[has_many(authored: Note, foreign_key = writer_id, scope = |q| q.filter(Note::label.eq("a")))]
 pub struct Writer {
     pub id: Id<Writer>,
 }
 
-#[model(table = "cd_entries")]
+#[model(table_name = "cd_entries")]
 #[belongs_to(writer: Writer)]
 #[has_many(notes: Note, foreign_key = entry_id)]
 pub struct Entry {
@@ -57,7 +57,7 @@ pub struct Entry {
     pub writer_id: Option<Id<Writer>>,
 }
 
-#[model(table = "cd_notes")]
+#[model(table_name = "cd_notes")]
 #[belongs_to(writer: Writer)]
 pub struct Note {
     pub id: Id<Note>,

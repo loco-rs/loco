@@ -17,14 +17,14 @@ use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
 
-#[model(table = "q2_shops")]
+#[model(table_name = "q2_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "q2_items")]
+#[model(table_name = "q2_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,
@@ -404,25 +404,25 @@ async fn bare_union_checks(db: &Db) -> Result<()> {
 // -- 5: common tables: no column list when the select names its columns; UNION -----
 
 /// Common table: the cheap items, under the names the select already gives.
-#[model(table = "q2_cheap")]
+#[model(table_name = "q2_cheap")]
 pub struct Cheap {
-    #[key]
+    #[primary_key]
     pub id: Id<Item>,
     pub name: String,
 }
 
 /// Common table: an item and what it costs, a name the select does not give.
-#[model(table = "q2_priced")]
+#[model(table_name = "q2_priced")]
 pub struct Priced {
-    #[key]
+    #[primary_key]
     pub id: Id<Item>,
     pub cost: i32,
 }
 
 /// Common table: an item and the item above it.
-#[model(table = "q2_lineage")]
+#[model(table_name = "q2_lineage")]
 pub struct Lineage {
-    #[key]
+    #[primary_key]
     pub id: Id<Item>,
     pub parent_id: Option<Id<Item>>,
 }
@@ -602,9 +602,9 @@ async fn guide_alias(db: &Db) -> Result<()> {
 // -- 7: a select with no FROM, and a select as one value ----------------------------
 
 /// The names of a row of answers.
-#[model(table = "q2_found")]
+#[model(table_name = "q2_found")]
 pub struct Found {
-    #[key]
+    #[primary_key]
     pub id: Id<Item>,
     pub any: bool,
 }

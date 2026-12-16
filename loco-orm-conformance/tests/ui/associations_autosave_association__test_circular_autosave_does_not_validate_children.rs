@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "readers")]
+#[model(table_name = "readers")]
 #[has_many(children: Reader, foreign_key = person_id, autosave)]
 pub struct Reader {
     pub id: Id<Reader>,

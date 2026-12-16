@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Decimal, NaiveDateTime, Timestamp};
 
-#[model(table = "in_arr_elems")]
+#[model(table_name = "in_arr_elems")]
 pub struct Elems {
     pub id: Id<Elems>,
     pub at: Vec<NaiveDateTime>,
@@ -82,7 +82,7 @@ async fn sqlite_has_no_arrays() {
     );
 }
 
-#[model(table = "in_arr_nulls")]
+#[model(table_name = "in_arr_nulls")]
 pub struct Holes {
     pub id: Id<Holes>,
     pub ints: Vec<Option<i32>>,

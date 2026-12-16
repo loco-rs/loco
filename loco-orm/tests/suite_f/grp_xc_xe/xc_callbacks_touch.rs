@@ -13,7 +13,7 @@ use loco_orm::raw;
 static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 static SERIAL: scratch::Serial = scratch::Serial::new("xc_callbacks_touch_SERIAL");
 
-#[model(table = "xc_ct_posts", callbacks)]
+#[model(table_name = "xc_ct_posts", callbacks)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

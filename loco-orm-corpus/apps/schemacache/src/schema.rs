@@ -65,7 +65,7 @@ pub struct Item {
     pub qty: i32,
 }
 
-#[model(table = "legacies", ignored_columns = ["secret"])]
+#[model(table_name = "legacies", ignored_columns = ["secret"])]
 pub struct Legacy {
     pub id: Id<Legacy>,
     pub name: String,

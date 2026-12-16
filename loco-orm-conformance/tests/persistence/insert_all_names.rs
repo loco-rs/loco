@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 const FIXTURES: &[&str] = &["books"];
 
 /// A model with another name over `books` (`Class.new(Book) { def self.name = "AnonymousBook" }`).
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct AnonymousBook {
     pub id: Id<AnonymousBook, i32>,
     pub author_id: Option<i64>,

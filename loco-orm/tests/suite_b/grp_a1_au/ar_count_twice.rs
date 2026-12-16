@@ -10,14 +10,14 @@ use loco_orm::prelude::*;
 use loco_orm::{count_alias, raw};
 
 #[derive(serde::Serialize)]
-#[model(table = "ct_authors")]
+#[model(table_name = "ct_authors")]
 #[has_many(books: Book)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "ct_books")]
+#[model(table_name = "ct_books")]
 #[belongs_to(author: Author)]
 #[has_many(notes: Note)]
 pub struct Book {
@@ -27,7 +27,7 @@ pub struct Book {
     pub published: bool,
 }
 
-#[model(table = "ct_notes")]
+#[model(table_name = "ct_notes")]
 #[belongs_to(book: Book)]
 pub struct Note {
     pub id: Id<Note>,

@@ -7,14 +7,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::write::HasManyOf;
 
-#[model(table = "d1927_authors")]
+#[model(table_name = "d1927_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "d1927_posts")]
+#[model(table_name = "d1927_posts")]
 #[belongs_to(author: Author)]
 pub struct Post {
     pub id: Id<Post>,

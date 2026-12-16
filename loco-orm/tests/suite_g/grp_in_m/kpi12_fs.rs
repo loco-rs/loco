@@ -69,7 +69,7 @@ fn dec(s: &str) -> Decimal {
 
 macro_rules! shape {
     ($test:ident, $name:literal, $M:ident, $table:literal, $ty:ty, $sq:literal, $pg:literal, $vals:expr) => {
-        #[model(table = $table)]
+        #[model(table_name = $table)]
         pub struct $M {
             pub id: Id<$M>,
             pub v: $ty,

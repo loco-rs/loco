@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d1030_things")]
+#[model(table_name = "d1030_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub tags: Option<Hstore>,

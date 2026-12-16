@@ -55,7 +55,7 @@ macro_rules! topic {
     };
     (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty, $bin:ty $(, $gen:ident)?) => {
         $(#[$doc])*
-        #[model(table = "topics")]
+        #[model(table_name = "topics")]
         pub struct $name {
             pub id: Id<$name>,
             pub title: Option<String>,
@@ -255,7 +255,7 @@ macro_rules! ser_text_content {
 ser_text_content!(TextArrayTopic, TextHashTopic);
 
 /// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct AliasObjectTopic {
     pub id: Id<AliasObjectTopic>,
     #[column(name = "content")]
@@ -263,7 +263,7 @@ pub struct AliasObjectTopic {
 }
 
 /// `alias_attribute :object, :content; serialize :object, type: Hash`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct AliasHashTopic {
     pub id: Id<AliasHashTopic>,
     #[column(name = "content")]
@@ -272,7 +272,7 @@ pub struct AliasHashTopic {
 
 /// `TrafficLight`: `serialize :state, type: Array` and `serialize :long_state, type: Array`
 /// (`long_state` is `text`, `NOT NULL`).
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct LightTopic {
     pub id: Id<LightTopic>,
     pub location: Option<String>,

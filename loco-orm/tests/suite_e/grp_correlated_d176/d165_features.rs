@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "d165_topics")]
+#[model(table_name = "d165_topics")]
 #[has_many(replies: Reply, foreign_key = topic_id, counter_cache = replies_count)]
 pub struct Topic {
     pub id: Id<Topic>,
@@ -29,7 +29,7 @@ pub struct Topic {
     pub written_on: Option<NaiveDateTime>,
 }
 
-#[model(table = "d165_replies")]
+#[model(table_name = "d165_replies")]
 #[belongs_to(topic: Topic, counter_cache = replies_count)]
 pub struct Reply {
     pub id: Id<Reply>,

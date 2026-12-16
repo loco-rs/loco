@@ -17,7 +17,7 @@ use loco_orm::raw;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "postgresql_moneys")]
+#[model(table_name = "postgresql_moneys")]
 pub struct PostgresqlMoney {
     pub id: Id<PostgresqlMoney>,
     pub wealth: Option<Money>,

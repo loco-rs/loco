@@ -146,7 +146,7 @@ fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let k = crate_tokens(krate.as_ref());
     let crate_arg = krate.as_ref().map(|path| quote!(, crate = #path));
-    let model_args = quote!(table = #name, view #crate_arg);
+    let model_args = quote!(table_name = #name, view #crate_arg);
     let model = model_impl(model_args, input)?;
     let ident = &item.ident;
     let p = quote!(#k::__private);
@@ -376,7 +376,7 @@ mod tests {
 
     const POST: &str = "pub struct Post { pub id: Id<Post>, \
         #[column(generate = Uuid::new_v4)] pub pid: Uuid, \
-        #[validate(email, length(min = 1, message = \"x\"))] pub title: String }";
+        #[validate(email, length(minimum = 1, message = \"x\"))] pub title: String }";
 
     /// `#[model(crate = ..)]`: the generated code names the ORM only through the given path.
     #[test]

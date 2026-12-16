@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{count, date_trunc, TruncUnit};
 
-#[model(table = "dt_hits")]
+#[model(table_name = "dt_hits")]
 pub struct Hit {
     pub id: Id<Hit>,
     pub at: Timestamp,

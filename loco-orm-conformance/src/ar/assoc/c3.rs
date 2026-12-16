@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `Developer` with `has_many :audit_logs` (`developer.rb`).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(audit_logs: AuditLog, foreign_key = developer_id)]
 pub struct Developer {
     pub id: Id<Developer>,
@@ -13,7 +13,7 @@ pub struct Developer {
 crate::ser_model!(Developer);
 
 /// `AuditLog`: `belongs_to :developer`.
-#[model(table = "audit_logs")]
+#[model(table_name = "audit_logs")]
 #[belongs_to(developer: Developer)]
 pub struct AuditLog {
     pub id: Id<AuditLog>,
@@ -23,7 +23,7 @@ pub struct AuditLog {
 crate::ser_model!(AuditLog);
 
 /// `ShipPart` with `has_many :trinkets, class_name: "Treasure", as: :looter` (`ship_part.rb`).
-#[model(table = "ship_parts")]
+#[model(table_name = "ship_parts")]
 #[has_many(trinkets: Trinket, as = looter)]
 pub struct ShipPart {
     pub id: Id<ShipPart>,
@@ -32,17 +32,17 @@ pub struct ShipPart {
 crate::ser_model!(ShipPart);
 
 /// `Treasure` as a trinket: `belongs_to :looter, polymorphic: true`, closed over `ShipPart`.
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct Trinket {
     pub id: Id<Trinket>,
     pub name: Option<String>,
-    #[morph_to(ShipPart)]
+    #[polymorphic(ShipPart)]
     pub looter: TrinketLooter,
 }
 crate::ser_model!(Trinket);
 
 /// `Company` with `has_many :contracts` and `has_many :comments, foreign_key: "company"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(contracts: ContractRow, foreign_key = company_id)]
 #[has_many(comments: CompanyComment, foreign_key = company)]
 pub struct CompanyRow {
@@ -53,7 +53,7 @@ pub struct CompanyRow {
 crate::ser_model!(CompanyRow);
 
 /// `Contract`, read through `company_id`.
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 pub struct ContractRow {
     pub id: Id<ContractRow>,
     pub company_id: Option<Id<CompanyRow>>,
@@ -61,7 +61,7 @@ pub struct ContractRow {
 crate::ser_model!(ContractRow);
 
 /// `Comment` seen from a company (`comments.company`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct CompanyComment {
     pub id: Id<CompanyComment>,
     pub company: Option<Id<CompanyRow>>,

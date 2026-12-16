@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `User` (top level): the class `Admin::User`'s `has_one :user` finds.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
     pub name: Option<String>,
@@ -16,13 +16,13 @@ pub mod my_application {
     pub mod business {
         use loco_orm::prelude::*;
 
-        #[model(table = "companies")]
+        #[model(table_name = "companies")]
         pub struct Company {
             pub id: Id<Company>,
             pub name: Option<String>,
         }
 
-        #[model(table = "companies")]
+        #[model(table_name = "companies")]
         pub struct Client {
             pub id: Id<Client>,
             pub name: Option<String>,
@@ -30,7 +30,7 @@ pub mod my_application {
     }
 }
 
-#[model(table = "customers")]
+#[model(table_name = "customers")]
 #[has_many(companies: my_application::business::Company, foreign_key = id)]
 pub struct Customer {
     pub id: Id<Customer>,
@@ -41,7 +41,7 @@ pub mod admin {
     use loco_orm::prelude::*;
 
     /// `Admin::User`: `has_one :user` reads the top-level `User` (`has_one`, no `class_name`).
-    #[model(table = "users")]
+    #[model(table_name = "users")]
     #[has_one(user: crate::ar::assoc::xc_reflection::User, foreign_key = id)]
     #[has_one(nested_user: crate::ar::assoc::xc_reflection::nested::User, foreign_key = id)]
     pub struct User {
@@ -53,14 +53,14 @@ pub mod admin {
 pub mod nested {
     use loco_orm::prelude::*;
 
-    #[model(table = "users")]
+    #[model(table_name = "users")]
     pub struct User {
         pub id: Id<User>,
         pub name: Option<String>,
     }
 
     /// `Nested::NestedUser`: `has_many :nested_users` reads its own module's class.
-    #[model(table = "users")]
+    #[model(table_name = "users")]
     #[has_many(nested_users: NestedUser, foreign_key = id)]
     pub struct NestedUser {
         pub id: Id<NestedUser>,
@@ -68,7 +68,7 @@ pub mod nested {
     }
 
     /// `Nested::Child`: `has_many :children` reads its own module's class.
-    #[model(table = "users")]
+    #[model(table_name = "users")]
     #[has_many(children: Child, foreign_key = id)]
     pub struct Child {
         pub id: Id<Child>,

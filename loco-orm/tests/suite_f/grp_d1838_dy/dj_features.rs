@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "dj_authors")]
+#[model(table_name = "dj_authors")]
 #[has_many(posts: Post)]
 #[has_many(sorted_posts: Post, scope = |q| q.order(Post::title.desc()))]
 #[has_many(comments: Comment, through = posts, source = comments)]
@@ -34,7 +34,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "dj_posts")]
+#[model(table_name = "dj_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
 pub struct Post {
@@ -43,7 +43,7 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "dj_comments")]
+#[model(table_name = "dj_comments")]
 #[belongs_to(post: Post)]
 #[has_many(ratings: Rating)]
 pub struct Comment {
@@ -52,7 +52,7 @@ pub struct Comment {
     pub body: String,
 }
 
-#[model(table = "dj_ratings")]
+#[model(table_name = "dj_ratings")]
 #[belongs_to(comment: Comment)]
 pub struct Rating {
     pub id: Id<Rating>,

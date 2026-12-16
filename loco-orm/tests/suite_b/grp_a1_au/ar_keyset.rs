@@ -17,7 +17,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "ar_ks_items")]
+#[model(table_name = "ar_ks_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub score: i64,

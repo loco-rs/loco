@@ -10,7 +10,7 @@ use loco_orm::{raw, Dialect};
 use super::common;
 
 #[model(
-    table = "fi_devices",
+    table_name = "fi_devices",
     filter_attributes = [AttrFilter::column(Car::secret_attribute), AttrFilter::column(Car::car_key)]
 )]
 pub struct Car {
@@ -21,7 +21,7 @@ pub struct Car {
 }
 
 #[model(
-    table = "fi_devices",
+    table_name = "fi_devices",
     filter_attributes = [AttrFilter::column(Computer::secret_attribute), AttrFilter::column(Computer::computer_key)]
 )]
 pub struct Computer {

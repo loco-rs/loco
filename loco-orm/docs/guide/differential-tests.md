@@ -46,10 +46,10 @@ Parent::query().includes(Parent::kids.order(Kid::id)) // preload; .eager_load(Pa
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "cs_parents")]
+# #[model(table_name = "cs_parents")]
 # #[has_many(kids: Kid)]
 # pub struct Parent { pub id: Id<Parent> }
-# #[model(table = "cs_kids")]
+# #[model(table_name = "cs_kids")]
 # #[belongs_to(parent: Parent)]
 # pub struct Kid { pub id: Id<Kid>, pub parent_id: Id<Parent>, pub a: i32, pub b: i32 }
 # async fn run(db: &Db) -> Result<()> {
@@ -80,10 +80,10 @@ every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
 # use loco_orm::sql::joined;
-# #[model(table = "qgc_owners")]
+# #[model(table_name = "qgc_owners")]
 # #[has_many(items: Item)]
 # pub struct Owner { pub id: Id<Owner>, pub a: i64 }
-# #[model(table = "qgc_items")]
+# #[model(table_name = "qgc_items")]
 # #[belongs_to(owner: Owner)]
 # pub struct Item { pub id: Id<Item>, pub owner_id: Id<Owner>, pub code: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
@@ -142,7 +142,7 @@ Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d --
 
 `loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
 the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
-after `create`/`update_all`, `#[model(table = "editorial.bylines")]` qualified models, `Error::label()` for the
+after `create`/`update_all`, `#[model(table_name = "editorial.bylines")]` qualified models, `Error::label()` for the
 `unique_violation`/`foreign_key_violation`/`not_null_violation`/`check_violation` classes, `deadlock` from two
 transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
 `is_retryable() == false`).
@@ -176,7 +176,7 @@ strings, astral and bidi Unicode, blobs, JSON null versus SQL NULL, time precisi
 odd and reserved identifiers, NULL-heavy rows, `IN` with empty, single and NULL members, NULL ordering,
 tie-stable paging, duplicate values, arrays and database defaults. Known differences: PostgreSQL raises
 `ValueOutOfRange` on `i64` overflow in `update_all` and `sum`, SQLite clamps both; SQLite does not
-enforce `varchar(n)` (`#[validate(length(max = n))]` works on both); SQLite refuses NaN as a NOT NULL
+enforce `varchar(n)` (`#[validate(length(maximum = n))]` works on both); SQLite refuses NaN as a NOT NULL
 violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
 `nulls_first` / `nulls_last` to be portable.
 

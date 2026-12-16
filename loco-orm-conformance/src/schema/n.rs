@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `nodes` (postgres+sqlite).
-#[model(table = "nodes")]
+#[model(table_name = "nodes")]
 pub struct Node {
     pub id: Id<Node>,
     pub tree_id: Option<i32>,
@@ -19,22 +19,22 @@ pub struct Node {
 crate::ser_model!(Node);
 
 /// Table `non_poly_ones` (postgres+sqlite).
-#[model(table = "non_poly_ones")]
+#[model(table_name = "non_poly_ones")]
 pub struct NonPolyOne {
     pub id: Id<NonPolyOne>,
 }
 crate::ser_model!(NonPolyOne);
 
 /// Table `non_poly_twos` (postgres+sqlite).
-#[model(table = "non_poly_twos")]
+#[model(table_name = "non_poly_twos")]
 pub struct NonPolyTwo {
     pub id: Id<NonPolyTwo>,
 }
 crate::ser_model!(NonPolyTwo);
 
 // Table `non_primary_keys` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "non_primary_keys")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "non_primary_keys")]
 // pub struct NonPrimaryKey {
 //     pub id: Option<i32>,
 //     #[timestamp(none)]
@@ -43,7 +43,7 @@ crate::ser_model!(NonPolyTwo);
 // crate::ser_model!(NonPrimaryKey);
 
 /// Table `notifications` (postgres+sqlite).
-#[model(table = "notifications")]
+#[model(table_name = "notifications")]
 pub struct Notification {
     pub id: Id<Notification>,
     pub message: Option<String>,
@@ -51,7 +51,7 @@ pub struct Notification {
 crate::ser_model!(Notification);
 
 /// Table `numeric_data` (postgres+sqlite).
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct NumericData {
     pub id: Id<NumericData>,
     #[column(decimal(10, 2))]

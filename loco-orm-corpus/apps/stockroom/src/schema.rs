@@ -85,7 +85,7 @@ pub struct Item {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "moves")]
+#[model(table_name = "moves")]
 #[belongs_to(item: Item)]
 #[belongs_to(location: Location)]
 pub struct StockMove {

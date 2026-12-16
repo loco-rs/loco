@@ -93,7 +93,7 @@ pub struct JsonOptions {
 }
 
 /// `Admin::User` over `admin_users`.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct StoreUser {
     pub id: Id<StoreUser>,
     pub name: Option<String>,
@@ -255,7 +255,7 @@ pub struct NestedSettings {
 }
 
 /// `Admin::User` over `admin_users`, with the nested `settings` document.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct NestedStoreUser {
     pub id: Id<NestedStoreUser>,
     pub name: Option<String>,
@@ -264,7 +264,7 @@ pub struct NestedStoreUser {
 }
 
 /// `Class.new(ActiveRecord::Base) { store_accessor :data, :color }`: one model, one list of keys.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct StoreFirst {
     pub id: Id<StoreFirst>,
     #[column(max_len = 1024, stored(color))]
@@ -272,7 +272,7 @@ pub struct StoreFirst {
 }
 
 /// `Class.new(ActiveRecord::Base) { store_accessor :data, :width, :height }`.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct StoreSecond {
     pub id: Id<StoreSecond>,
     #[column(max_len = 1024, stored(width, height))]
@@ -280,7 +280,7 @@ pub struct StoreSecond {
 }
 
 /// `Class.new(first_model) { store_accessor :data, :width, :height }`: the parent's keys, then its own.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct StoreSub2 {
     pub id: Id<StoreSub2>,
     #[column(max_len = 1024, stored(..StoreFirst, width, height))]
@@ -288,7 +288,7 @@ pub struct StoreSub2 {
 }
 
 /// `Class.new(first_model) { store_accessor :data, :area, :volume }`.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 pub struct StoreSub3 {
     pub id: Id<StoreSub3>,
     #[column(max_len = 1024, stored(..StoreFirst, area, volume))]

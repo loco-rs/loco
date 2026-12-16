@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 use loco_orm::{Member, Owner};
 
 /// `Ship`: `has_many :parts, autosave`, `has_many :treasures`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[has_many(parts: XfShipPart, foreign_key = ship_id)]
 #[has_many(treasures: XfTreasure, foreign_key = ship_id)]
 pub struct XfShip {
@@ -14,7 +14,7 @@ pub struct XfShip {
     pub name: Option<String>,
 }
 
-#[model(table = "ship_parts")]
+#[model(table_name = "ship_parts")]
 pub struct XfShipPart {
     pub id: Id<XfShipPart>,
     #[validate(presence)]
@@ -23,10 +23,10 @@ pub struct XfShipPart {
 }
 
 /// `Treasure`: `belongs_to :looter, polymorphic: true` (here always a ship part).
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct XfTreasure {
     pub id: Id<XfTreasure>,
-    #[morph_to(XfShipPart = "ShipPart")]
+    #[polymorphic(XfShipPart = "ShipPart")]
     pub looter: XfTreasureLooter,
     pub ship_id: Option<Id<XfShip>>,
 }
@@ -42,7 +42,7 @@ fn destroyed_then_raise(_: Owner<'_, XfCycPirate>, _: Member<'_, XfParrot>) -> R
 
 /// `Pirate`: `has_one :ship, autosave`, `has_and_belongs_to_many :parrots, autosave` (and the same
 /// with a `destroy` that raises).
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_one(ship: XfCycShip, foreign_key = pirate_id, autosave)]
 #[has_and_belongs_to_many(parrots: XfParrot, join_table = "parrots_pirates", foreign_key = "pirate_id", association_foreign_key = "parrot_id", autosave)]
 #[has_and_belongs_to_many(parrots_raising: XfParrot, join_table = "parrots_pirates", foreign_key = "pirate_id", association_foreign_key = "parrot_id", autosave, after_remove = destroyed_then_raise)]
@@ -52,7 +52,7 @@ pub struct XfCycPirate {
     pub catchphrase: Option<String>,
 }
 
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 #[belongs_to(pirate: XfCycPirate, foreign_key = pirate_id, autosave)]
 pub struct XfCycShip {
     pub id: Id<XfCycShip>,
@@ -61,7 +61,7 @@ pub struct XfCycShip {
     pub pirate_id: Option<Id<XfCycPirate>>,
 }
 
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct XfParrot {
     pub id: Id<XfParrot>,
     #[validate(presence)]
@@ -73,10 +73,10 @@ pub static XF_FACE_SAVES: std::sync::atomic::AtomicUsize = std::sync::atomic::At
 
 /// `Face`: `belongs_to :polymorphic_human, polymorphic: true`; the STI `SuperHuman` stores its
 /// base class name.
-#[model(table = "faces", callbacks)]
+#[model(table_name = "faces", callbacks)]
 pub struct XfFace {
     pub id: Id<XfFace>,
-    #[morph_to(XfHuman = "Human")]
+    #[polymorphic(XfHuman = "Human")]
     pub polymorphic_human: Option<XfFacePolymorphicHuman>,
 }
 
@@ -90,7 +90,7 @@ impl Callbacks for XfFace {
 }
 
 /// The `faces` table as plain columns.
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 pub struct XfFaceRow {
     pub id: Id<XfFaceRow>,
     pub polymorphic_human_id: Option<i64>,
@@ -98,7 +98,7 @@ pub struct XfFaceRow {
 }
 
 /// `SuperHuman` (`humans`): `has_one :polymorphic_face, as: :polymorphic_human`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_one(polymorphic_face: XfFace, as = polymorphic_human)]
 pub struct XfHuman {
     pub id: Id<XfHuman>,

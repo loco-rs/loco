@@ -324,9 +324,9 @@ pub struct Variant {
 }
 
 /// Derived-table shape for step 02: stock per variant (a subquery, never a table).
-#[model(table = "variant_stock")]
+#[model(table_name = "variant_stock")]
 pub struct Stock {
-    #[key]
+    #[primary_key]
     pub variant: Id<Variant>,
     pub available: i64,
 }
@@ -343,7 +343,7 @@ pub struct Warehouse {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "inventory_levels")]
+#[model(table_name = "inventory_levels")]
 #[belongs_to(variant: Variant)]
 #[belongs_to(warehouse: Warehouse)]
 pub struct InventoryLevel {
@@ -355,7 +355,7 @@ pub struct InventoryLevel {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "stock_movements")]
+#[model(table_name = "stock_movements")]
 #[belongs_to(inventory_level: InventoryLevel)]
 pub struct StockMovement {
     pub id: Id<StockMovement>,
@@ -418,7 +418,7 @@ pub struct Order {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "line_items")]
+#[model(table_name = "line_items")]
 #[belongs_to(order: Order)]
 #[belongs_to(variant: Variant)]
 pub struct LineItem {
@@ -459,7 +459,7 @@ pub struct Payment {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "order_discounts", key = (order_id, discount_code_id))]
+#[model(table_name = "order_discounts", primary_key = (order_id, discount_code_id))]
 #[belongs_to(order: Order)]
 #[belongs_to(discount_code: DiscountCode)]
 pub struct OrderDiscount {

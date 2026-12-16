@@ -15,14 +15,14 @@ fn declared(v: &Validator<ValidatedBook>) {
 }
 
 /// `enum :status, [:proposed, :written], validate: true`: nil (and so an unknown name) is invalid.
-#[model(table = "books", validate = declared)]
+#[model(table_name = "books", validate = declared)]
 pub struct ValidatedBook {
     pub id: Id<ValidatedBook, i32>,
     pub status: Option<Status1>,
 }
 
 /// `enum :status, [:proposed, :written], validate: { allow_nil: true }`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct NilOkBook {
     pub id: Id<NilOkBook, i32>,
     pub status: Option<Status1>,

@@ -2,7 +2,7 @@
 // declare the attribute has no setter for it.
 use loco_orm::prelude::*;
 
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct Unoverloaded {
     pub id: Id<Unoverloaded>,
     pub string_with_default: Option<String>,

@@ -5,7 +5,7 @@
 use loco_orm_conformance::models::Author;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct ReadonlyAuthorPost {
     pub id: Id<ReadonlyAuthorPost>,
     #[column(readonly)]

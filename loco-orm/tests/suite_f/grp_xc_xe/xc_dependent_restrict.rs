@@ -9,7 +9,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xc_dr_yards")]
+#[model(table_name = "xc_dr_yards")]
 #[has_many(locks: Lock, foreign_key = yard_id, dependent = restrict_with_error)]
 #[has_many(docks: Dock, foreign_key = yard_id, dependent = restrict_with_exception)]
 pub struct Yard {
@@ -17,13 +17,13 @@ pub struct Yard {
     pub name: String,
 }
 
-#[model(table = "xc_dr_locks")]
+#[model(table_name = "xc_dr_locks")]
 pub struct Lock {
     pub id: Id<Lock>,
     pub yard_id: Option<Id<Yard>>,
 }
 
-#[model(table = "xc_dr_docks")]
+#[model(table_name = "xc_dr_docks")]
 pub struct Dock {
     pub id: Id<Dock>,
     pub yard_id: Option<Id<Yard>>,

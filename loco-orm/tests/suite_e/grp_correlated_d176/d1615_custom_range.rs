@@ -30,7 +30,7 @@ impl CustomRangeType for StringRange {
 type Floats = PgRange<CustomRange<FloatRange>>;
 type Strings = PgRange<CustomRange<StringRange>>;
 
-#[model(table = "d1615_ranges")]
+#[model(table_name = "d1615_ranges")]
 pub struct Rng {
     pub id: Id<Rng>,
     pub name: String,

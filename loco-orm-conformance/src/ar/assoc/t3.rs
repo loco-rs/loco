@@ -83,14 +83,14 @@ pub(crate) use topic as topic_row;
 
 topic! {
     /// `Topic`: the base class; `has_many :replies, foreign_key: "parent_id"`.
-    #[model(table = "topics", sti(column = type_))]
+    #[model(table_name = "topics", sti(column = type_))]
     #[has_many(replies: Reply, foreign_key = parent_id)]
     Topic, Option<WhichTopic>
 }
 
 topic! {
     /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::Reply], within = [Topic]))]
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
     #[belongs_to(regexp_topic: Topic, foreign_key = parent_id, scope = |q| q.filter(Topic::title.regexp("rails")))]
     Reply, WhichTopic
@@ -98,7 +98,7 @@ topic! {
 
 topic! {
     /// `BlankTopic < Topic` (`def blank? = true`; finder_test, D820).
-    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::BlankTopic], within = [Topic]))]
+    #[model(table_name = "topics", sti(column = type_, kinds = [WhichTopic::BlankTopic], within = [Topic]))]
     BlankTopic, WhichTopic
 }
 
@@ -164,7 +164,7 @@ pub enum WhichComment {
 }
 
 /// `Author`: `has_many :posts`, `:special_posts`, and the comments through them.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(special_posts: SpecialPost, foreign_key = author_id)]
 #[has_many(very_special_comments: VerySpecialComment, through = posts, source = very_special_comment)]
@@ -225,7 +225,7 @@ macro_rules! post {
 post! {
     /// `Post`: `belongs_to :author`, `has_many :comments`, `:special_comments`, `has_one
     /// :very_special_comment`.
-    #[model(table = "posts", sti(column = type_))]
+    #[model(table_name = "posts", sti(column = type_))]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
@@ -244,7 +244,7 @@ post! {
 
 post! {
     /// `SpecialPost < Post`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::SpecialPost], within = [Post]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SpecialPost], within = [Post]))]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(taggings: Tagging, as = taggable)]
@@ -255,7 +255,7 @@ post! {
 
 post! {
     /// `StiPost < Post`: `has_one :special_comment`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::StiPost, WhichPost::SubStiPost], within = [Post]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::StiPost, WhichPost::SubStiPost], within = [Post]))]
     #[belongs_to(author: Author)]
     #[has_one(special_comment: SpecialComment, foreign_key = post_id)]
     #[has_many(comments: Comment, foreign_key = post_id)]
@@ -264,7 +264,7 @@ post! {
 
 post! {
     /// `SubStiPost < StiPost`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::SubStiPost], within = [Post, StiPost]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SubStiPost], within = [Post, StiPost]))]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(taggings: Tagging, as = taggable)]
@@ -274,7 +274,7 @@ post! {
 post! {
     /// `SubAbstractStiPost < AbstractStiPost < Post`: `AbstractStiPost` is `abstract_class` with
     /// `self.base_class` of its own, so a polymorphic reference stores `SubAbstractStiPost`.
-    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::SubAbstractStiPost], within = [Post]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SubAbstractStiPost], within = [Post]))]
     #[has_many(taggings: Tagging, as = taggable)]
     SubAbstractStiPost, WhichPost
 }
@@ -282,7 +282,7 @@ post! {
 post! {
     /// `ConditionalStiPost < Post`: `default_scope { where(title: "Untitled") }`.
     #[model(
-        table = "posts",
+        table_name = "posts",
         default_scope = untitled,
         sti(column = type_, kinds = [WhichPost::ConditionalStiPost, WhichPost::SubConditionalStiPost], within = [Post])
     )]
@@ -296,7 +296,7 @@ fn untitled(q: Query<ConditionalStiPost>) -> Query<ConditionalStiPost> {
 post! {
     /// `SubConditionalStiPost < ConditionalStiPost`: the same default scope.
     #[model(
-        table = "posts",
+        table_name = "posts",
         default_scope = sub_untitled,
         sti(column = type_, kinds = [WhichPost::SubConditionalStiPost], within = [Post, ConditionalStiPost])
     )]
@@ -371,7 +371,7 @@ macro_rules! comment {
 
 comment! {
     /// `Comment`: `belongs_to :post`.
-    #[model(table = "comments", sti(column = type_))]
+    #[model(table_name = "comments", sti(column = type_))]
     #[belongs_to(post: Post)]
     Comment, Option<WhichComment>
 }
@@ -379,7 +379,7 @@ comment! {
 comment! {
     /// `SpecialComment < Comment` (`SubSpecialComment < SpecialComment` is a descendant).
     #[model(
-        table = "comments",
+        table_name = "comments",
         default_scope = not_deleted,
         sti(column = type_, kinds = [WhichComment::SpecialComment, WhichComment::SubSpecialComment], within = [Comment])
     )]
@@ -394,7 +394,7 @@ fn not_deleted(q: Query<SpecialComment>) -> Query<SpecialComment> {
 
 comment! {
     /// `VerySpecialComment < Comment`.
-    #[model(table = "comments", sti(column = type_, kinds = [WhichComment::VerySpecialComment], within = [Comment]))]
+    #[model(table_name = "comments", sti(column = type_, kinds = [WhichComment::VerySpecialComment], within = [Comment]))]
     #[belongs_to(post: Post)]
     VerySpecialComment, WhichComment
 }
@@ -402,7 +402,7 @@ comment! {
 comment! {
     /// `SpecialComment` with `has_one :author, through: :post` (`comment.rb`).
     #[model(
-        table = "comments",
+        table_name = "comments",
         sti(column = type_, kinds = [WhichComment::SpecialComment, WhichComment::SubSpecialComment])
     )]
     #[belongs_to(post: Post)]
@@ -440,7 +440,7 @@ macro_rules! category {
 
 category! {
     /// `Category`: `has_many :authors, through: :categorizations`.
-    #[model(table = "categories", sti(column = type_))]
+    #[model(table_name = "categories", sti(column = type_))]
     #[has_many(categorizations: Categorization, foreign_key = category_id)]
     #[has_many(authors: Author, through = categorizations, source = author)]
     Category, Option<WhichCategory>
@@ -448,7 +448,7 @@ category! {
 
 category! {
     /// `SpecialCategory < Category`.
-    #[model(table = "categories", sti(column = type_, kinds = [WhichCategory::SpecialCategory], within = [Category]))]
+    #[model(table_name = "categories", sti(column = type_, kinds = [WhichCategory::SpecialCategory], within = [Category]))]
     SpecialCategory, WhichCategory
 }
 
@@ -462,7 +462,7 @@ pub enum WhichProject {
 
 /// `Developer`: `has_and_belongs_to_many :projects` and `:special_projects`;
 /// `has_many :firms, through: :contracts, source: :firm`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(contracts: Contract, foreign_key = developer_id)]
 #[has_many(firms: crate::ar::assoc::t2::Firm, through = contracts, source = firm)]
 #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects")]
@@ -513,20 +513,20 @@ macro_rules! project {
 
 project! {
     /// `Project`.
-    #[model(table = "projects", sti(column = type_))]
+    #[model(table_name = "projects", sti(column = type_))]
     #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
     Project, Option<WhichProject>
 }
 
 project! {
     /// `SpecialProject < Project`.
-    #[model(table = "projects", sti(column = type_, kinds = [WhichProject::SpecialProject], within = [Project]))]
+    #[model(table_name = "projects", sti(column = type_, kinds = [WhichProject::SpecialProject], within = [Project]))]
     #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
     SpecialProject, WhichProject
 }
 
 /// `Categorization`: `belongs_to :category`, `:author`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: Category)]
 #[belongs_to(author: Author)]
 pub struct Categorization {
@@ -542,7 +542,7 @@ crate::ser_model!(Categorization);
 // ---- tags and taggings -------------------------------------------------------------------------
 
 /// `Tag`: `has_many :taggings`, `has_one :tagging`.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 #[has_many(taggings: Tagging, foreign_key = tag_id)]
 #[has_one(tagging: Tagging, foreign_key = tag_id)]
 pub struct Tag {
@@ -555,14 +555,14 @@ crate::ser_model!(Tag);
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true`. A `SpecialPost` is stored as its base
 /// class, `Post`, as Rails' `polymorphic_name` writes it.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 #[belongs_to(super_tag: Tag, foreign_key = super_tag_id)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Option<Id<Tag>>,
     pub super_tag_id: Option<Id<Tag>>,
-    #[morph_to(Post, SpecialPost = "Post", SubStiPost = "Post", SubAbstractStiPost)]
+    #[polymorphic(Post, SpecialPost = "Post", SubStiPost = "Post", SubAbstractStiPost)]
     pub taggable: TaggingTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -571,7 +571,7 @@ pub struct Tagging {
 crate::ser_model!(Tagging);
 
 /// `Contract`: `belongs_to :firm, foreign_key: "company_id"`, `belongs_to :developer`.
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 #[belongs_to(firm: crate::ar::assoc::t2::Firm, foreign_key = company_id)]
 #[belongs_to(developer: Developer)]
 pub struct Contract {
@@ -596,7 +596,7 @@ pub enum WhichNamespaced {
 }
 
 /// `Namespaced::Firm < ::Company`: `has_many :clients, class_name: "Namespaced::Client"`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichNamespaced::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichNamespaced::Firm]))]
 #[has_many(clients: NamespacedClient, foreign_key = firm_id)]
 pub struct NamespacedFirm {
     pub id: Id<NamespacedFirm>,
@@ -608,7 +608,7 @@ pub struct NamespacedFirm {
 crate::ser_model!(NamespacedFirm);
 
 /// `Namespaced::Client < ::Company`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichNamespaced::Client]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichNamespaced::Client]))]
 #[belongs_to(firm: NamespacedFirm, foreign_key = firm_id)]
 pub struct NamespacedClient {
     pub id: Id<NamespacedClient>,
@@ -622,7 +622,7 @@ crate::ser_model!(NamespacedClient);
 // ---- pirates -------------------------------------------------------------------------------------
 
 /// `Ship`: `validates_presence_of :name`.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct DependentShip {
     pub id: Id<DependentShip>,
     #[validate(presence)]
@@ -632,7 +632,7 @@ pub struct DependentShip {
 crate::ser_model!(DependentShip);
 
 /// `DestructivePirate < Pirate`: `has_one :dependent_ship, foreign_key: :pirate_id, dependent: :destroy`.
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_one(dependent_ship: DependentShip, foreign_key = pirate_id, dependent = delete)]
 pub struct DestructivePirate {
     pub id: Id<DestructivePirate>,

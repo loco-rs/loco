@@ -11,19 +11,19 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Retry, TxOptions};
 
-#[model(table = "st_sx_wallets")]
+#[model(table_name = "st_sx_wallets")]
 pub struct Wallet {
     pub id: i64,
     pub balance: i64,
 }
 
-#[model(table = "st_sx_tags")]
+#[model(table_name = "st_sx_tags")]
 pub struct Tag {
     pub id: i64,
     pub slug: String,
 }
 
-#[model(table = "st_sx_docs")]
+#[model(table_name = "st_sx_docs")]
 pub struct Doc {
     pub id: i64,
     pub hits: i32,
@@ -31,14 +31,14 @@ pub struct Doc {
     pub lock_version: i32,
 }
 
-#[model(table = "st_sx_shops")]
+#[model(table_name = "st_sx_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: i64,
     pub name: String,
 }
 
-#[model(table = "st_sx_items")]
+#[model(table_name = "st_sx_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: i64,

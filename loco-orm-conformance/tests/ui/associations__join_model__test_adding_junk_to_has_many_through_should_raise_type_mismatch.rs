@@ -2,12 +2,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct Tag {
     pub id: Id<Tag>,
 }
 
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(post: Post)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -16,7 +16,7 @@ pub struct Tagging {
     pub tag_id: Id<Tag>,
 }
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: Tagging)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 pub struct Post {

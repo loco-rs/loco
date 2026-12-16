@@ -5,7 +5,7 @@ use loco_orm_conformance::prelude::*;
 
 use super::models::*;
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxBook {
     pub id: Id<FxBook, i32>,
     pub name: Option<Encrypted<DetDown>>,
@@ -13,14 +13,14 @@ pub struct FxBook {
 }
 
 /// `encrypted_books` with its `json` column: `encrypts :metadata` stores the encrypted message as a JSON value.
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxJsonBook {
     pub id: Id<FxJsonBook, i32>,
     pub name: Option<Encrypted<DetDown>>,
     pub metadata: Option<EncryptedDocument<serde_json::Value, Plain>>,
 }
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxJsonRaw {
     pub id: Id<FxJsonRaw, i32>,
     pub metadata: Option<loco_orm::Json<serde_json::Value>>,
@@ -34,7 +34,7 @@ pickaxe:
     edition: 4
 ";
 
-#[model(table = "encrypted_books")]
+#[model(table_name = "encrypted_books")]
 pub struct FxRaw {
     pub id: Id<FxRaw, i32>,
     pub name: Option<String>,

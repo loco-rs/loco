@@ -10,21 +10,21 @@ use loco_orm_conformance::prelude::*;
 const PRIMARY: Base = Base("ActiveRecord::Base");
 
 /// `Entrant`: no database declared, so the primary one.
-#[model(table = "entrants")]
+#[model(table_name = "entrants")]
 pub struct MdEntrant {
     pub id: Id<MdEntrant>,
     pub name: String,
 }
 
 /// `Bird`: no database declared either.
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 pub struct MdBird {
     pub id: Id<MdBird>,
     pub name: String,
 }
 
 /// `Course < ARUnit2Model`: `establish_connection :arunit2`.
-#[model(table = "courses", database = "arunit2")]
+#[model(table_name = "courses", database = "arunit2")]
 pub struct MdCourse {
     pub id: Id<MdCourse>,
     pub name: String,
@@ -185,24 +185,24 @@ async fn multiple_db__test_exception_contains_correct_pool() {
 // ---- `associations_test.rb`: a polymorphic preload across two databases ----------------------------
 
 /// `Dog`: the primary database's `dogs`.
-#[model(table = "dogs")]
+#[model(table_name = "dogs")]
 pub struct MdDog {
     pub id: Id<MdDog>,
 }
 
 /// `OtherDog < ARUnit2Model`: a table named `dogs` in the second database.
-#[model(table = "dogs", database = "arunit2")]
+#[model(table_name = "dogs", database = "arunit2")]
 pub struct MdOtherDog {
     pub id: Id<MdOtherDog>,
 }
 
 /// `Comment`: `belongs_to :origin, polymorphic: true`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct MdComment {
     pub id: Id<MdComment>,
     pub post_id: i64,
     pub body: String,
-    #[morph_to(MdDog = "Dog", MdOtherDog = "OtherDog")]
+    #[polymorphic(MdDog = "Dog", MdOtherDog = "OtherDog")]
     pub origin: Option<MdCommentOrigin>,
 }
 

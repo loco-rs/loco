@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Json};
 use serde_json::json;
 
-#[model(table = "be_payloads")]
+#[model(table_name = "be_payloads")]
 pub struct Payload {
     pub id: Id<Payload>,
     pub doc: Json<serde_json::Value>,

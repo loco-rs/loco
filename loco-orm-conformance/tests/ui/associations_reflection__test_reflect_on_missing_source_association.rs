@@ -5,20 +5,20 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "hotels")]
+#[model(table_name = "hotels")]
 #[has_many(departments: Department, foreign_key = hotel_id)]
 #[has_many(lost_items: LostItem, through = departments, source = lost_items)]
 pub struct Hotel {
     pub id: Id<Hotel>,
 }
 
-#[model(table = "departments")]
+#[model(table_name = "departments")]
 pub struct Department {
     pub id: Id<Department>,
     pub hotel_id: i64,
 }
 
-#[model(table = "lost_items")]
+#[model(table_name = "lost_items")]
 pub struct LostItem {
     pub id: Id<LostItem>,
 }

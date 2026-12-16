@@ -10,7 +10,7 @@ use loco_orm::raw;
 use loco_orm::reflect::PgKind;
 use std::net::IpAddr;
 
-#[model(table = "ea22_net")]
+#[model(table_name = "ea22_net")]
 pub struct Net {
     pub id: Id<Net>,
     pub inet_address: Option<Inet>,

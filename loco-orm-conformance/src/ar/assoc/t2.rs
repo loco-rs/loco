@@ -39,7 +39,7 @@ pub enum WhichCompany {
 }
 
 /// `Company`: the base class. `type` is NULL for a plain company.
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 pub struct Company {
     pub id: Id<Company>,
     #[column(name = "type")]
@@ -59,7 +59,7 @@ pub struct Company {
 crate::ser_model!(Company);
 
 /// `Firm < Company`, with `has_many :clients`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_many(clients: Client, foreign_key = firm_id)]
 pub struct Firm {
     pub id: Id<Firm>,
@@ -82,7 +82,7 @@ crate::ser_model!(Firm);
 /// `Client < Company` (`VerySpecialClient < SpecialClient < Client` is a descendant), with
 /// `belongs_to :firm`.
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(
         column = type_,
         kinds = [WhichCompany::Client, WhichCompany::SpecialClient, WhichCompany::VerySpecialClient]
@@ -109,7 +109,7 @@ crate::ser_model!(Client);
 
 /// `SpecialClient < Client`, with `VerySpecialClient` below it.
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [WhichCompany::SpecialClient, WhichCompany::VerySpecialClient])
 )]
 pub struct SpecialClient {
@@ -131,7 +131,7 @@ pub struct SpecialClient {
 crate::ser_model!(SpecialClient);
 
 /// `VerySpecialClient < SpecialClient < Client`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::VerySpecialClient]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::VerySpecialClient]))]
 pub struct VerySpecialClient {
     pub id: Id<VerySpecialClient>,
     #[column(name = "type")]
@@ -151,7 +151,7 @@ pub struct VerySpecialClient {
 crate::ser_model!(VerySpecialClient);
 
 /// `DependentFirm < Company`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::DependentFirm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::DependentFirm]))]
 pub struct DependentFirm {
     pub id: Id<DependentFirm>,
     #[column(name = "type")]
@@ -172,7 +172,7 @@ crate::ser_model!(DependentFirm);
 
 /// `ExclusivelyDependentFirm < Company`.
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [WhichCompany::ExclusivelyDependentFirm])
 )]
 pub struct ExclusivelyDependentFirm {
@@ -194,7 +194,7 @@ pub struct ExclusivelyDependentFirm {
 crate::ser_model!(ExclusivelyDependentFirm);
 
 /// `Namespaced::Company < Company` (D404); the virtual `metadata` is added by the test's `company_record`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::NamespacedCompany]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::NamespacedCompany]))]
 pub struct NamespacedCompany {
     pub id: Id<NamespacedCompany>,
     #[column(name = "type")]
@@ -255,7 +255,7 @@ pub enum VegetableKind {
 }
 
 /// `Vegetable`: `inheritance_column` is `custom_type`.
-#[model(table = "vegetables", sti(column = custom_type))]
+#[model(table_name = "vegetables", sti(column = custom_type))]
 pub struct Vegetable {
     pub id: Id<Vegetable>,
     pub name: Option<String>,
@@ -279,13 +279,13 @@ macro_rules! vegetable {
 
 vegetable! {
     /// `Cucumber < Vegetable`.
-    #[model(table = "vegetables", sti(column = custom_type, kinds = [VegetableKind::Cucumber]))]
+    #[model(table_name = "vegetables", sti(column = custom_type, kinds = [VegetableKind::Cucumber]))]
     Cucumber
 }
 vegetable! {
     /// `Cabbage < Vegetable`, with `GreenCabbage`, `KingCole` and `RedCabbage` below it.
     #[model(
-        table = "vegetables",
+        table_name = "vegetables",
         sti(column = custom_type, kinds = [
             VegetableKind::Cabbage,
             VegetableKind::GreenCabbage,
@@ -298,19 +298,19 @@ vegetable! {
 vegetable! {
     /// `GreenCabbage < Cabbage`.
     #[model(
-        table = "vegetables",
+        table_name = "vegetables",
         sti(column = custom_type, kinds = [VegetableKind::GreenCabbage, VegetableKind::KingCole])
     )]
     GreenCabbage
 }
 vegetable! {
     /// `KingCole < GreenCabbage`.
-    #[model(table = "vegetables", sti(column = custom_type, kinds = [VegetableKind::KingCole]))]
+    #[model(table_name = "vegetables", sti(column = custom_type, kinds = [VegetableKind::KingCole]))]
     KingCole
 }
 vegetable! {
     /// `RedCabbage < Cabbage`.
-    #[model(table = "vegetables", sti(column = custom_type, kinds = [VegetableKind::RedCabbage]))]
+    #[model(table_name = "vegetables", sti(column = custom_type, kinds = [VegetableKind::RedCabbage]))]
     RedCabbage
 }
 

@@ -155,7 +155,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals
     assert_eq!(r.rows(), [vec![Cast::Int(1), Cast::Text("foo".into())]]);
 }
 
-#[model(table = "dual_encodings")]
+#[model(table_name = "dual_encodings")]
 pub struct DualEncoding {
     pub id: Id<DualEncoding>,
     pub name: Option<String>,

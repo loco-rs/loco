@@ -12,7 +12,7 @@ use loco_orm::Dialect;
 
 use super::common;
 
-#[model(table = "xb_ex_posts")]
+#[model(table_name = "xb_ex_posts")]
 #[has_many(taggings: Tagging, as = taggable)]
 pub struct Post {
     pub id: Id<Post>,
@@ -20,17 +20,17 @@ pub struct Post {
     pub body: String,
 }
 
-#[model(table = "xb_ex_items")]
+#[model(table_name = "xb_ex_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
 }
 
-#[model(table = "xb_ex_taggings")]
+#[model(table_name = "xb_ex_taggings")]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub comment: Option<String>,
-    #[morph_to(Post, Item)]
+    #[polymorphic(Post, Item)]
     pub taggable: Option<Taggable>,
 }
 

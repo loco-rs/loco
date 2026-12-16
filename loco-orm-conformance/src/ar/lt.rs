@@ -6,9 +6,9 @@
 use loco_orm::prelude::*;
 
 /// `StringKeyObject`: a string primary key with an optimistic lock.
-#[model(table = "string_key_objects")]
+#[model(table_name = "string_key_objects")]
 pub struct LtStringKey {
-    #[key]
+    #[primary_key]
     pub id: String,
     pub name: Option<String>,
     #[lock_version]
@@ -17,7 +17,7 @@ pub struct LtStringKey {
 crate::ser_model!(LtStringKey);
 
 /// `Reference`: `references` is a reserved word; the row locks on `lock_version`.
-#[model(table = "references")]
+#[model(table_name = "references")]
 pub struct LtReference {
     pub id: Id<LtReference>,
     pub person_id: Option<i32>,
@@ -29,7 +29,7 @@ pub struct LtReference {
 crate::ser_model!(LtReference);
 
 /// `Person` after `add_column :people, :test_count` (`counter_test`).
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct LtCountedPerson {
     pub id: Id<LtCountedPerson>,
     pub first_name: String,
@@ -46,7 +46,7 @@ crate::ser_model!(LtCountedPerson);
 
 /// `Person` after `add_column :people, :personal_legacy_things_count`, with its
 /// `has_many :personal_legacy_things, dependent: :destroy`.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[has_many(personal_legacy_things: LtLegacyThing, foreign_key = person_id, dependent = delete)]
 pub struct LtDependentPerson {
     pub id: Id<LtDependentPerson>,
@@ -78,7 +78,7 @@ pub struct LtDependentPerson {
 crate::ser_model!(LtDependentPerson);
 
 /// `PersonalLegacyThing`: `locking_column = :version`, `belongs_to :person, counter_cache: true`.
-#[model(table = "personal_legacy_things")]
+#[model(table_name = "personal_legacy_things")]
 #[belongs_to(person: LtDependentPerson, foreign_key = person_id, counter_cache = personal_legacy_things_count)]
 pub struct LtLegacyThing {
     pub id: Id<LtLegacyThing>,
@@ -90,7 +90,7 @@ pub struct LtLegacyThing {
 crate::ser_model!(LtLegacyThing);
 
 /// `Car` with the optimistic lock and `has_many :wheels, as: :wheelable, dependent: :destroy`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(wheels: LtWheel, as = wheelable, dependent = delete)]
 pub struct LtCar {
     pub id: Id<LtCar>,
@@ -108,11 +108,11 @@ pub struct LtCar {
 crate::ser_model!(LtCar);
 
 /// `Wheel`: `belongs_to :wheelable, polymorphic: true`.
-#[model(table = "wheels")]
+#[model(table_name = "wheels")]
 pub struct LtWheel {
     pub id: Id<LtWheel>,
     pub size: Option<i32>,
-    #[morph_to(LtCar)]
+    #[polymorphic(LtCar)]
     pub wheelable: LtWheelWheelable,
 }
 crate::ser_model!(LtWheel);
@@ -125,7 +125,7 @@ pub fn lt_time_now() -> NaiveDateTime {
 
 /// `Car` for `test_counter_cache_with_touch_and_lock_version`: the optimistic lock and
 /// `has_many :wheels, as: :wheelable`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(wheels: LtCtWheel, as = wheelable)]
 pub struct LtCtCar {
     pub id: Id<LtCtCar>,
@@ -145,11 +145,11 @@ crate::ser_model!(LtCtCar);
 
 /// `Wheel`: `belongs_to :wheelable, polymorphic: true, counter_cache: true, touch:
 /// :wheels_owned_at` (counter, stamp and lock in one `UPDATE`).
-#[model(table = "wheels")]
+#[model(table_name = "wheels")]
 pub struct LtCtWheel {
     pub id: Id<LtCtWheel>,
     pub size: Option<i32>,
-    #[morph_to(LtCtCar, counter_cache = wheels_count, touch = wheels_owned_at)]
+    #[polymorphic(LtCtCar, counter_cache = wheels_count, touch = wheels_owned_at)]
     pub wheelable: Option<LtCtWheelable>,
 }
 crate::ser_model!(LtCtWheel);
@@ -158,7 +158,7 @@ crate::ser_model!(LtCtWheel);
 
 /// `developers` with `Developer::TimestampAliases` (`created_at`/`updated_at` are the
 /// `legacy_` columns) managed, and a `before_update` hook that changes nothing.
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct LtNoopDeveloper {
     pub id: Id<LtNoopDeveloper>,
     pub name: Option<String>,
@@ -176,9 +176,9 @@ impl Callbacks for LtNoopDeveloper {
 }
 
 /// `Owner` with `updated_at` managed (Rails stamps it; the shared skeleton does not).
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 pub struct LtOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<LtOwner>,
     pub name: Option<String>,
     #[timestamp(updated)]
@@ -188,10 +188,10 @@ pub struct LtOwner {
 crate::ser_model!(LtOwner);
 
 /// `Pet`: `belongs_to :owner, touch: true`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[belongs_to(owner: LtOwner, foreign_key = owner_id, touch)]
 pub struct LtPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<LtPet>,
     pub name: Option<String>,
     pub owner_id: Option<Id<LtOwner>>,
@@ -203,10 +203,10 @@ pub struct LtPet {
 crate::ser_model!(LtPet);
 
 /// `Toy`: `belongs_to :pet, touch: true`.
-#[model(table = "toys")]
+#[model(table_name = "toys")]
 #[belongs_to(pet: LtPet, foreign_key = pet_id, touch)]
 pub struct LtToy {
-    #[key]
+    #[primary_key]
     pub toy_id: Id<LtToy>,
     pub name: Option<String>,
     pub pet_id: Option<Id<LtPet>>,
@@ -218,7 +218,7 @@ pub struct LtToy {
 crate::ser_model!(LtToy);
 
 /// `people` with `born_at` set from `created_at` in a `before_create` hook.
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 pub struct LtBornPerson {
     pub id: Id<LtBornPerson>,
     pub first_name: String,
@@ -242,7 +242,7 @@ impl Callbacks for LtBornPerson {
 }
 
 /// `people` with `born_at` set from `created_at` in a `before_update` hook.
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 pub struct LtBornOnUpdate {
     pub id: Id<LtBornOnUpdate>,
     pub first_name: String,
@@ -267,9 +267,9 @@ impl Callbacks for LtBornOnUpdate {
 }
 
 /// `Owner` after `add_column :owners, :use_count` (`counter_cache: :use_count`).
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 pub struct LtCountedOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<LtCountedOwner>,
     pub name: Option<String>,
     #[column(default)]
@@ -281,10 +281,10 @@ pub struct LtCountedOwner {
 crate::ser_model!(LtCountedOwner);
 
 /// `Pet` with `belongs_to :owner, counter_cache: :use_count, touch: true`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[belongs_to(owner: LtCountedOwner, foreign_key = owner_id, counter_cache = use_count, touch)]
 pub struct LtCountedPet {
-    #[key]
+    #[primary_key]
     pub pet_id: Id<LtCountedPet>,
     pub name: Option<String>,
     pub owner_id: Option<Id<LtCountedOwner>>,
@@ -296,18 +296,18 @@ pub struct LtCountedPet {
 crate::ser_model!(LtCountedPet);
 
 /// `Wheel`: `belongs_to :wheelable, polymorphic: true, touch: true`, closed over `Car` and `Toy`.
-#[model(table = "wheels")]
+#[model(table_name = "wheels")]
 pub struct LtTouchWheel {
     pub id: Id<LtTouchWheel>,
     pub size: Option<i32>,
-    #[morph_to(LtCar, LtToy, touch)]
+    #[polymorphic(LtCar, LtToy, touch)]
     pub wheelable: LtTouchWheelWheelable,
 }
 crate::ser_model!(LtTouchWheel);
 
 /// `developers` with `before_save :change_name` (an existing row's name becomes "Jack Bauer")
 /// and the aliased stamps managed (`timestamp_test`).
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct LtSaveMutating {
     pub id: Id<LtSaveMutating>,
     pub name: Option<String>,
@@ -331,7 +331,7 @@ impl Callbacks for LtSaveMutating {
 }
 
 /// `developers` with `before_update :change_name`, the stamps managed.
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct LtUpdateMutating {
     pub id: Id<LtUpdateMutating>,
     pub name: Option<String>,
@@ -350,7 +350,7 @@ impl Callbacks for LtUpdateMutating {
 }
 
 /// `people` with `before_create` through the save chain (`before_save` on a new record).
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 pub struct LtBornSaved {
     pub id: Id<LtBornSaved>,
     pub first_name: String,

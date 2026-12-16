@@ -3,12 +3,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "author_addresses")]
+#[model(table_name = "author_addresses")]
 pub struct AuthorAddress {
     pub id: Id<AuthorAddress>,
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[belongs_to(special_author_address: AuthorAddress, dependent = nullify)]
 pub struct Author {
     pub id: Id<Author>,

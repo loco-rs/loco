@@ -14,7 +14,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
 
-#[model(table = "kp_shops")]
+#[model(table_name = "kp_shops")]
 #[has_many(items: Item)]
 #[has_one(card: Card)]
 pub struct Shop {
@@ -23,7 +23,7 @@ pub struct Shop {
     pub name: String,
 }
 
-#[model(table = "kp_items")]
+#[model(table_name = "kp_items")]
 #[belongs_to(shop: Shop)]
 #[has_many(notes: Note)]
 pub struct Item {
@@ -35,7 +35,7 @@ pub struct Item {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "kp_notes")]
+#[model(table_name = "kp_notes")]
 #[belongs_to(item: Item)]
 pub struct Note {
     pub id: Id<Note>,
@@ -43,7 +43,7 @@ pub struct Note {
     pub body: String,
 }
 
-#[model(table = "kp_cards")]
+#[model(table_name = "kp_cards")]
 #[belongs_to(shop: Shop)]
 pub struct Card {
     pub id: Id<Card>,

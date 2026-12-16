@@ -18,14 +18,14 @@ pub enum Kind {
     Truck,
 }
 
-#[model(table = "xfa_vehicles", sti(column = kind))]
+#[model(table_name = "xfa_vehicles", sti(column = kind))]
 pub struct Vehicle {
     pub id: Id<Vehicle>,
     pub kind: Option<Kind>,
     pub name: String,
 }
 
-#[model(table = "xfa_vehicles", sti(column = kind, kinds = [Kind::Car]))]
+#[model(table_name = "xfa_vehicles", sti(column = kind, kinds = [Kind::Car]))]
 pub struct Car {
     pub id: Id<Car>,
     pub kind: Kind,

@@ -37,7 +37,7 @@ impl Codec for RoundTrip {
 }
 
 /// `attribute :body, EnsureRoundTripTypeCasting.new` over `posts`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct UpdateAllTestModel {
     pub id: Id<UpdateAllTestModel>,
     pub body: Option<Coded<RoundTrip>>,

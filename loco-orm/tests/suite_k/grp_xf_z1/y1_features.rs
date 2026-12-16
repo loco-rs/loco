@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, StatementEvent};
 
-#[model(table = "y1_birds")]
+#[model(table_name = "y1_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     pub name: String,

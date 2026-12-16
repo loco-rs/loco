@@ -9,7 +9,7 @@ use loco_orm::raw;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "d1152_postgresql_domains")]
+#[model(table_name = "d1152_postgresql_domains")]
 pub struct Domain {
     pub id: Id<Domain>,
     pub price: Option<Decimal>,

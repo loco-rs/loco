@@ -2,20 +2,20 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "firms")]
+#[model(table_name = "firms")]
 #[has_one(account: Account)]
 pub struct Firm {
     pub id: Id<Firm>,
 }
 
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(firm: Firm)]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<Id<Firm>>,
 }
 
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 pub struct Project {
     pub id: Id<Project>,
 }

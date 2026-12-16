@@ -120,7 +120,7 @@ async fn associations__has_and_belongs_to_many_associations__test_proper_usage_o
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_data_for_habtm_case(&tx).await;
-    // `Country.primary_key` / `Treaty.primary_key`: the declared `#[key]` column.
+    // `Country.primary_key` / `Treaty.primary_key`: the declared `#[primary_key]` column.
     check("L164", &<Country as Keyed>::KEY_COLUMN);
     check("L165", &<Treaty as Keyed>::KEY_COLUMN);
     let country = Country::query().first(&tx).await.unwrap().unwrap();
@@ -1539,7 +1539,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
 
 /// The computed column of `select_testing_posts`, named as Rails names it.
-#[model(table = "posts", key = none)]
+#[model(table_name = "posts", primary_key = none)]
 pub struct Marked {
     pub correctness_marker: i64,
 }

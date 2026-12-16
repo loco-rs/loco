@@ -305,7 +305,7 @@ struct TableSet {
         Vec<(&'static str, &'static str)>,
         &'static str,
     )>,
-    /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
+    /// `#[polymorphic]`: `(key in the YAML, type column, id column)`.
     morphs: Vec<(&'static str, &'static str, &'static str)>,
     /// Integer enum names: `(column, [(name, stored)])`.
     enums: Vec<(&'static str, Vec<(&'static str, EnumStored)>)>,
@@ -891,7 +891,7 @@ impl Fixtures {
 
     /// Make the YAML key `key` a polymorphic reference written `label (Type)`, as Rails'
     /// `commentable: ann (Post)`: the id column gets [`identify`]`("ann")` and the type column
-    /// gets `Type` as written. The `#[morph_to]` field's model must already be a table of the set.
+    /// gets `Type` as written. The `#[polymorphic]` field's model must already be a table of the set.
     #[must_use]
     pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
         let _ = morph;

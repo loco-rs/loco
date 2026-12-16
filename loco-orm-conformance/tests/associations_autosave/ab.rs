@@ -1,6 +1,6 @@
 //! Unit AB (D200): the `autosave_association_test` and `belongs_to_associations_test`
-//! remainders that a feature of this unit (a counter cache on a `#[morph_to]`) or an earlier
-//! one (`touch` on a `#[morph_to]`, D189) made portable, and the two `should_not_load_the_
+//! remainders that a feature of this unit (a counter cache on a `#[polymorphic]`) or an earlier
+//! one (`touch` on a `#[polymorphic]`, D189) made portable, and the two `should_not_load_the_
 //! associated_model` rows that never had a function.
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::ab::*;

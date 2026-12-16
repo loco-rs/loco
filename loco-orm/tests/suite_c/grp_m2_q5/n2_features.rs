@@ -21,7 +21,7 @@ fn no_blank_name(bird: &BirdParams) -> bool {
     bird.name.as_ref().and_then(Option::as_deref) == Some("skip me")
 }
 
-#[model(table = "n2f_captains", params)]
+#[model(table_name = "n2f_captains", params)]
 #[has_one(ship: Ship, foreign_key = captain_id, nested(allow_destroy, reject_all_blank))]
 #[has_one(solo_ship: Ship, foreign_key = captain_id, nested(update_only))]
 #[has_many(birds: Bird, foreign_key = captain_id, nested(allow_destroy, limit = 2, reject_if = no_blank_name, index_errors))]
@@ -31,7 +31,7 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
-#[model(table = "n2f_ships", params)]
+#[model(table_name = "n2f_ships", params)]
 #[belongs_to(captain: Captain, nested(allow_destroy))]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -40,7 +40,7 @@ pub struct Ship {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "n2f_birds", params)]
+#[model(table_name = "n2f_birds", params)]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]

@@ -98,7 +98,7 @@ async fn persistence__test_update_columns_changing_id() {
 
 // ---- dirty state of a record that failed to save ---------------------------------------------
 
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct DirtyPirate {
     pub id: Id<DirtyPirate>,
     #[validate(presence)]

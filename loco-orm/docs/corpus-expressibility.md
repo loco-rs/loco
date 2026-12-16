@@ -377,7 +377,7 @@ Classes:
 | L03 | `wide_row_read` | A | `Customer::find`; 120 `#[column(name = "..")]` fields |
 | L04 | `customers_by_state` | A | `filter(status.eq("A")).group_by(state)` + `count()` |
 | L05 | `city_trimmed_equality` | A | `filter(city.eq("SPRINGFIELD"))`; a `char = N` column pads the value it compares (D1965), or `rtrim(city)` explicitly |
-| L06 | `order_with_lines` | A | `Order::all().with(lines.order_by(line_no)).find(db, 100001)`; `#[model(table = "order")]`, identifiers always quoted |
+| L06 | `order_with_lines` | A | `Order::all().with(lines.order_by(line_no)).find(db, 100001)`; `#[model(table_name = "order")]`, identifiers always quoted |
 | L07 | `cash_sales_2025` | A | `filter(cust_no.is_null() & order_date.between(..)).select((count(), coalesce(sum(total), 0)))` |
 | L08 | `recent_orders_with_customer` | A | `.left_join(customer).select((order_no, order_date, customer::custname))`; join on a `char = N` key compares padded (D1965) |
 | L09 | `order_matrix_reserved` | A | `group_by((r#type, status))` + `count()`; reserved names are plain quoted columns |
@@ -388,11 +388,11 @@ Classes:
 | L14 | `group_path` | A | `Query::<Group>::ancestors_of(..)` (D1964), reversed |
 | L15 | `rep_hierarchy` | A | `descendants_of(SalesRep::rep_code, SalesRep::manager, root)`, depth read off the parent links (D1964) |
 | L16 | `customers_without_orders` | A | `filter(orders.none())` (NOT EXISTS) |
-| L17 | `view_over_credit` | A | `#[model(view, table = "V_CUST_OPEN")]`; `filter(open_total.gt(credlim))`, column-to-column comparison |
+| L17 | `view_over_credit` | A | `#[model(view, table_name = "V_CUST_OPEN")]`; `filter(open_total.gt(credlim))`, column-to-column comparison |
 | L18 | `view_single` | A | `CustOpen::all().filter(custno.eq("ACME")).one` |
 | L19 | `notes_for_customer` | A | `filter(note_type.eq("C") & note_key.eq("ACME")).order_by(seq)` |
 | L20 | `notes_for_customer_orders` | A | order ids read, `note_key.in_list(ids.map(to_string))`; no FK, so no declared relation |
-| L21 | `audit_trail_no_pk` | A | `#[model(key = none)]`: `filter(..).all`; keyless models have reads and `insert_many` only |
+| L21 | `audit_trail_no_pk` | A | `#[model(primary_key = none)]`: `filter(..).all`; keyless models have reads and `insert_many` only |
 | L22 | `weight_buckets` | A | four `count().filter(..)` in one select; `-0.0 = 0` holds in SQL on both dialects |
 | L23 | `customer_prices` | A | typed reads of list price and discount; rounding in application with `Decimal` |
 | L24 | `distinct_states` | A | `select(state).distinct().order_by(state)` |
@@ -411,7 +411,7 @@ Classes:
 | L37 | `rename_item_key` | A | `transaction`: copy `create`, `update_all` on referencing tables, old row `delete` |
 | L38 | `audit_append_and_purge` | A | `AuditLog::insert_many(rows).run`, `filter(..).delete_all` |
 | L39 | `hold_customer_orders` | A | `filter(status.eq("OP") & cust_no.in_query(Customer::all().filter(status.eq("H")).select(custno))).update_all()` |
-| L40 | `user_login` | A | `#[model(table = "user")]`; `change().last_login(today).update`; `count` |
+| L40 | `user_login` | A | `#[model(table_name = "user")]`; `change().last_login(today).update`; `count` |
 | L41 | `update_one_wide_column` | A | `change().bal03(..).udf17(..).update`: only the two changed columns are in the SET list |
 | L42 | `counter_race` | A | L28 on eight tasks; the counter row lock serialises (SQLite: `immediate()`) |
 | L43 | `stock_transfer_race` | A | `transaction_with(TxOptions::new().retry(..), ..)`; a real PostgreSQL deadlock (`tests/sr_deadlock.rs`, D789) aborts one transfer with `Error::Deadlock` and the retry lands it. SQLite has no row locks: dialect skip, the corpus step runs the two transfers back to back |
@@ -484,7 +484,7 @@ Classes:
 | saas.10 | `label_usage` | A | `Label` `left_join` issues through `issue_labels` (live filter in the ON clause), `count_of(issue::id)` |
 | saas.11 | `overdue_by_assignee` | A | `filter(due_on.lt(today) & status.in_list(..)).group_by(assignee_id)` |
 | saas.12 | `activity_feed_keyset` | A | `.order_by((created_at.desc(), id.desc())).keyset(50)` |
-| saas.13 | `audit_for_issue_polymorphic` | A | `#[morph_to(User, ApiKey)] actor`; `.with(actor)` loads one query per type into `ActorRecord` |
+| saas.13 | `audit_for_issue_polymorphic` | A | `#[polymorphic(User, ApiKey)] actor`; `.with(actor)` loads one query per type into `ActorRecord` |
 | saas.14 | `members_with_roles` | A | `.with(user)`; `accepted_at.is_some()` in application |
 | saas.15 | `seat_usage` | A | `filter(account_id.in_list(ids) & role.ne(Guest) & accepted_at.is_not_null()).group_by(account_id)` |
 | saas.16 | `in_list_bounds` | A | `id.in_list(list)` |
@@ -552,7 +552,7 @@ Classes:
 | social.25 | `follow_self_rejected` | A | `Error::Check { constraint }` |
 | social.26 | `block_cascade` | A | `transaction`: `create`, `delete_all` with row counts driving counter updates |
 | social.27 | `create_post` | A | `transaction`: `create`, `Hashtag::upsert_many(..).on_conflict(name).set(posts_count, posts_count + 1).returning`, join rows `insert_many` |
-| social.28 | `create_post_too_long` | A | `#[validate(length(max = 500))]` counts scalar values, not bytes |
+| social.28 | `create_post_too_long` | A | `#[validate(length(maximum = 500))]` counts scalar values, not bytes |
 | social.29 | `reply` | A | as social.27 |
 | social.30 | `repost_and_undo` | A | `create` with `Error::Unique` handled; `delete`; counters by SQL increments |
 | social.31 | `like_idempotent` | A | `on_conflict(..).ignore()`; counter only when inserted |

@@ -48,7 +48,7 @@ pub fn take_log() -> Vec<String> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(callbacks, table = "accounts")]
+#[model(callbacks, table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub name: String,
@@ -67,7 +67,7 @@ impl Callbacks for Account {
     }
 }
 
-#[model(table = "journal")]
+#[model(table_name = "journal")]
 pub struct Journal {
     pub id: Id<Journal>,
     pub account_id: Id<Account>,
@@ -76,7 +76,7 @@ pub struct Journal {
 }
 
 /// Journal rows whose callbacks can raise: memo `raise_commit` / `raise_rollback`.
-#[model(callbacks, table = "journal")]
+#[model(callbacks, table_name = "journal")]
 pub struct Ledger {
     pub id: Id<Ledger>,
     pub account_id: Id<Account>,

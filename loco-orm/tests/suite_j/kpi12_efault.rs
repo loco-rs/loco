@@ -19,7 +19,7 @@ use loco_orm::error::Phase;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, SessionValue};
 
-#[model(table = "ke_items")]
+#[model(table_name = "ke_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

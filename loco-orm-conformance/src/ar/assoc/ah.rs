@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `Member` (`members`).
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct AhMember {
     pub id: Id<AhMember>,
     pub name: Option<String>,
@@ -16,11 +16,11 @@ crate::ser_model!(AhMember);
 
 /// `Sponsor` (`sponsors`): `belongs_to :thing, polymorphic: true, foreign_type: :sponsorable_type,
 /// foreign_key: :sponsorable_id`, closed over `Member`.
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct AhSponsor {
     pub id: Id<AhSponsor>,
     pub club_id: Option<i32>,
-    #[morph_to(AhMember = "Member", foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
+    #[polymorphic(AhMember = "Member", foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
     pub thing: Option<AhThing>,
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
@@ -30,12 +30,12 @@ crate::ser_model!(AhSponsor);
 /// `Tagging` (`tagging.rb`) with `belongs_to :taggable, polymorphic: true, counter_cache:
 /// :tags_count` left optional: `tags(:misc).taggings.create` stores a row with no taggable yet,
 /// and a later `<<` / `tagging=` fills the pair. A `SpecialPost` is stored as `Post`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct AhOptTagging {
     pub id: Id<AhOptTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(crate::ar::assoc::t3::Post, crate::ar::assoc::t3::SpecialPost = "Post", counter_cache = tags_count)]
+    #[polymorphic(crate::ar::assoc::t3::Post, crate::ar::assoc::t3::SpecialPost = "Post", counter_cache = tags_count)]
     pub taggable: Option<AhOptTaggable>,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -56,7 +56,7 @@ impl crate::ser::Ser for AhOptTaggableRecord {
 
 /// `DrinkDesignerWithPolymorphicDependentNullifyChef` (`drink_designers`): `has_one :chef, as:
 /// :employable, dependent: :nullify`.
-#[model(table = "drink_designers")]
+#[model(table_name = "drink_designers")]
 #[has_one(chef: AhNullChef, as = employable, dependent = nullify)]
 pub struct AhNullDesigner {
     pub id: Id<AhNullDesigner>,
@@ -66,10 +66,10 @@ crate::ser_model!(AhNullDesigner);
 
 /// `Chef` (`chefs`) with `belongs_to :employable, polymorphic: true` left optional, so a
 /// `nullify` can clear the pair.
-#[model(table = "chefs")]
+#[model(table_name = "chefs")]
 pub struct AhNullChef {
     pub id: Id<AhNullChef>,
-    #[morph_to(AhNullDesigner = "DrinkDesignerWithPolymorphicDependentNullifyChef")]
+    #[polymorphic(AhNullDesigner = "DrinkDesignerWithPolymorphicDependentNullifyChef")]
     pub employable: Option<AhNullEmployable>,
     pub department_id: Option<Id<crate::ar::assoc::n1::Department>>,
     #[timestamp(created)]
@@ -80,7 +80,7 @@ pub struct AhNullChef {
 crate::ser_model!(AhNullChef);
 
 /// `HasOneStaleTypeOwner` (`humans`): `has_one :stale_type_child, as: :poly_human_without_inverse`.
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 #[has_one(stale_type_child: AhStaleChild, as = poly_human_without_inverse)]
 pub struct AhStaleOwner {
     pub id: Id<AhStaleOwner>,
@@ -89,12 +89,12 @@ pub struct AhStaleOwner {
 crate::ser_model!(AhStaleOwner);
 
 /// `HasOneStaleTypeChild` (`faces`): `belongs_to :poly_human_without_inverse, polymorphic: true`.
-#[model(table = "faces")]
+#[model(table_name = "faces")]
 pub struct AhStaleChild {
     pub id: Id<AhStaleChild>,
     pub description: Option<String>,
     pub human_id: Option<i32>,
-    #[morph_to(AhStaleOwner = "HasOneStaleTypeOwner")]
+    #[polymorphic(AhStaleOwner = "HasOneStaleTypeOwner")]
     pub poly_human_without_inverse: Option<AhStaleRef>,
 }
 crate::ser_model!(AhStaleChild);
@@ -118,7 +118,7 @@ fn live_special(q: Query<AhSpecialComment>) -> Query<AhSpecialComment> {
 
 /// `Post`: `has_many :special_comments`, `:special_comments_ratings` (through them, source
 /// `:ratings`) and `:special_comments_ratings_taggings` (through those, source `:taggings`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(special_comments: AhSpecialComment, foreign_key = post_id)]
 #[has_many(special_comments_ratings: AhRating, through = special_comments, source = ratings)]
 #[has_many(special_comments_ratings_taggings: AhTagging, through = special_comments_ratings, source = taggings)]
@@ -148,7 +148,7 @@ pub struct AhPost {
 crate::ser_model!(AhPost);
 
 /// `Comment`: the STI base of `SpecialComment`.
-#[model(table = "comments", sti(column = type_))]
+#[model(table_name = "comments", sti(column = type_))]
 pub struct AhComment {
     pub id: Id<AhComment>,
     pub post_id: Id<AhPost>,
@@ -161,7 +161,7 @@ crate::ser_model!(AhComment);
 /// `SpecialComment < Comment`: `default_scope { where(deleted_at: nil) }`, `has_many :ratings`;
 /// `SubSpecialComment < SpecialComment` is a descendant.
 #[model(
-    table = "comments",
+    table_name = "comments",
     default_scope = live_special,
     sti(column = type_, kinds = [StiAhCommentKind::SpecialComment, StiAhCommentKind::SubSpecialComment], within = [AhComment])
 )]
@@ -176,7 +176,7 @@ pub struct AhSpecialComment {
 crate::ser_model!(AhSpecialComment);
 
 /// `Rating`: `has_many :taggings, as: :taggable`.
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[has_many(taggings: AhTagging, as = taggable)]
 pub struct AhRating {
     pub id: Id<AhRating>,
@@ -187,12 +187,12 @@ crate::ser_model!(AhRating);
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true`, closed over the two classes the fixtures
 /// tag.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct AhTagging {
     pub id: Id<AhTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(AhPost = "Post", AhRating = "Rating")]
+    #[polymorphic(AhPost = "Post", AhRating = "Rating")]
     pub taggable: AhTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -204,12 +204,12 @@ crate::ser_model!(AhTagging);
 
 /// `Comment` (`comments`): `belongs_to :author, polymorphic: true` over an integer key and
 /// `belongs_to :resource, polymorphic: true` over `t.string :resource_id` (D415 `id_text`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct AhStrComment {
     pub id: Id<AhStrComment>,
-    #[morph_to(crate::ar::assoc::Author, no_from)]
+    #[polymorphic(crate::ar::assoc::Author, no_from)]
     pub author: Option<AhStrCommentAuthor>,
-    #[morph_to(AhMember = "Member", id_text, no_from)]
+    #[polymorphic(AhMember = "Member", id_text, no_from)]
     pub resource: Option<AhStrCommentResource>,
 }
 crate::ser_model!(AhStrComment);
@@ -243,7 +243,7 @@ impl crate::ser::Ser for AhStrCommentResourceRecord {
 }
 
 /// The same `comments` row with its two key columns as they are stored.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct AhStrCommentRaw {
     pub id: Id<AhStrCommentRaw>,
     pub author_id: Option<i64>,
@@ -256,10 +256,10 @@ crate::ser_model!(AhStrCommentRaw);
 
 /// `Essay` (`essays`): `belongs_to :writer, primary_key: :name, polymorphic: true`; the key
 /// column `writer_id` holds the author's `name`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct AhEssay {
     pub id: Id<AhEssay>,
-    #[morph_to(crate::ar::assoc::Author = "Author", primary_key = name)]
+    #[polymorphic(crate::ar::assoc::Author = "Author", primary_key = name)]
     pub writer: Option<AhEssayWriter>,
 }
 crate::ser_model!(AhEssay);
@@ -273,7 +273,7 @@ impl crate::ser::Ser for AhEssayWriterRecord {
 }
 
 /// The same `essays` row with its two reference columns as they are stored.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct AhEssayRaw {
     pub id: Id<AhEssayRaw>,
     pub writer_id: Option<String>,
@@ -284,7 +284,7 @@ crate::ser_model!(AhEssayRaw);
 // ---- eager_test.rb L1472: preloading the polymorphic `writer` of an author's essays (SR) --------
 
 /// `Author` with `has_many :essays, primary_key: :name, as: :writer`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(essays: SrEssay, as = writer, primary_key = name)]
 pub struct SrAuthor {
     pub id: Id<SrAuthor>,
@@ -298,9 +298,9 @@ pub struct SrAuthor {
 crate::ser_model!(SrAuthor);
 
 /// `Owner` (`owners`, keyed on `owner_id`), read by the essay's name.
-#[model(table = "owners")]
+#[model(table_name = "owners")]
 pub struct SrOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: Id<SrOwner>,
     pub name: Option<String>,
     pub essay_id: Option<String>,
@@ -309,14 +309,14 @@ crate::ser_model!(SrOwner);
 
 /// `Essay`: `belongs_to :writer, primary_key: :name, polymorphic: true`, `has_one :owner,
 /// primary_key: :name`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[has_one(owner: SrOwner, foreign_key = essay_id, primary_key = name)]
 pub struct SrEssay {
     pub id: Id<SrEssay>,
     #[column(name = "type")]
     pub type_: Option<String>,
     pub name: Option<String>,
-    #[morph_to(SrAuthor = "Author", primary_key = name)]
+    #[polymorphic(SrAuthor = "Author", primary_key = name)]
     pub writer: Option<SrEssayWriter>,
     pub category_id: Option<String>,
     pub author_id: Option<String>,
@@ -336,7 +336,7 @@ impl crate::ser::Ser for SrEssayWriterRecord {
 
 /// `Post` with `has_one :tagging, as: :taggable` (`join_model_test.rb:145`); `title` and `body`
 /// are the two NOT NULL columns the test sets on `Post.new`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(tagging: AhOneTagging, as = taggable)]
 pub struct AhOnePost {
     pub id: Id<AhOnePost>,
@@ -349,11 +349,11 @@ crate::ser_model!(AhOnePost);
 
 /// `Tagging` whose taggable is optional (`tags(:misc).taggings.create` stores no taggable yet)
 /// and closed over [`AhOnePost`], stored as `Post`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct AhOneTagging {
     pub id: Id<AhOneTagging>,
     pub tag_id: Option<i32>,
-    #[morph_to(AhOnePost = "Post", counter_cache = tags_count)]
+    #[polymorphic(AhOnePost = "Post", counter_cache = tags_count)]
     pub taggable: Option<AhOneTaggable>,
 }
 crate::ser_model!(AhOneTagging);
@@ -363,7 +363,7 @@ crate::ser_model!(AhOneTagging);
 /// `Post`: `has_and_belongs_to_many :categories`, `has_many :essays, through: :categories`,
 /// `has_many :authors_of_essays_named_bob, -> { where(name: "Bob") }, through: :essays,
 /// source: :writer, source_type: "Author"`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_and_belongs_to_many(categories: SrNCategory, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
 #[has_many(essays: SrNEssay, through = categories, source = essays)]
 #[has_many(authors_of_essays_named_bob: SrAuthor, through = essays, source = writer, scope = |q| q.filter(SrAuthor::name.eq("Bob")))]
@@ -378,7 +378,7 @@ crate::ser_model!(SrNPost);
 
 /// `Category#essays`: `has_many :essays, primary_key: :name`, the `Author`-written ones (the
 /// `writer_type` test of the `source_type` is the link's filter, as for `HmCategory`).
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(essays: SrNEssay, foreign_key = category_id, primary_key = name, scope = |q| q.filter(SrNEssay::writer_type.eq("Author")))]
 pub struct SrNCategory {
     pub id: Id<SrNCategory>,
@@ -390,7 +390,7 @@ pub struct SrNCategory {
 crate::ser_model!(SrNCategory);
 
 /// `Essay#writer` over `authors.name`, read as a plain `belongs_to`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[belongs_to(writer: SrAuthor, foreign_key = writer_id, primary_key = name)]
 pub struct SrNEssay {
     pub id: Id<SrNEssay>,
@@ -406,7 +406,7 @@ pub struct SrNEssay {
 crate::ser_model!(SrNEssay);
 
 /// `Post::CategoryPost` (`categories_posts`).
-#[model(table = "categories_posts")]
+#[model(table_name = "categories_posts")]
 pub struct SrNCategoryPost {
     pub id: Id<SrNCategoryPost>,
     pub category_id: Id<SrNCategory>,

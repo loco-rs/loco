@@ -9,9 +9,9 @@ use super::t3::Reply;
 use loco_orm::prelude::*;
 
 /// `Subscriber`: `self.primary_key = 'nick'`.
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
 }
@@ -25,7 +25,7 @@ loco_orm::alias!(
 // ---- developers -> comments -> ratings (`developer.rb`'s `ratings` through `comments`) ---------
 
 /// `Developer`: `has_many :comments, -> { where(body: "I'm David") }`, `has_many :ratings, through: :comments`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(comments: DevComment, foreign_key = developer_id, scope = |q| q.filter(DevComment::body.eq("I'm David")))]
 #[has_many(ratings: DevRating, through = comments, source = ratings)]
 pub struct DevR {
@@ -35,7 +35,7 @@ pub struct DevR {
 crate::ser_model!(DevR);
 
 /// `Comment`: `belongs_to :post`, `has_many :ratings`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: DevPost)]
 #[has_many(ratings: DevRating, foreign_key = comment_id)]
 pub struct DevComment {
@@ -47,7 +47,7 @@ pub struct DevComment {
 crate::ser_model!(DevComment);
 
 /// `Rating`: `belongs_to :comment`.
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[belongs_to(comment: DevComment)]
 pub struct DevRating {
     pub id: Id<DevRating>,
@@ -56,7 +56,7 @@ pub struct DevRating {
 crate::ser_model!(DevRating);
 
 /// `Post`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct DevPost {
     pub id: Id<DevPost>,
     pub title: String,

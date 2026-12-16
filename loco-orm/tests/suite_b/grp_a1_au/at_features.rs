@@ -21,7 +21,7 @@ use loco_orm::{
 };
 
 /// `Item`: one column of each kind a predicate answers differently.
-#[model(table = "at_items")]
+#[model(table_name = "at_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub title: Option<String>,
@@ -34,7 +34,7 @@ pub struct Item {
 }
 
 /// `Customer` with the aggregates below.
-#[model(table = "at_customers")]
+#[model(table_name = "at_customers")]
 pub struct Customer {
     pub id: Id<Customer>,
     pub name: Option<String>,

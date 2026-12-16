@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xc_ar_posts")]
+#[model(table_name = "xc_ar_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub title: String,

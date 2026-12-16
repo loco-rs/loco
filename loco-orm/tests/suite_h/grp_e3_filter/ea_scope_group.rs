@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "ea_g_nests")]
+#[model(table_name = "ea_g_nests")]
 #[has_many(birds: Bird, foreign_key = nest_id)]
 #[has_many(
     big_birds: Bird,
@@ -20,7 +20,7 @@ pub struct Nest {
     pub name: String,
 }
 
-#[model(table = "ea_g_birds")]
+#[model(table_name = "ea_g_birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     pub nest_id: Option<Id<Nest>>,

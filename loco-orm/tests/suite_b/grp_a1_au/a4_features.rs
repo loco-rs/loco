@@ -19,7 +19,7 @@ use loco_orm::Dialect;
 use loco_orm::Json;
 use serde_json::{json, Value as Doc};
 
-#[model(table = "a4_drafts")]
+#[model(table_name = "a4_drafts")]
 pub struct Draft {
     pub id: Id<Draft>,
     pub name: String,
@@ -28,7 +28,7 @@ pub struct Draft {
 }
 
 /// The target: the same shape, plus the managed timestamps.
-#[model(table = "a4_items")]
+#[model(table_name = "a4_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,
@@ -38,7 +38,7 @@ pub struct Item {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "a4_docs")]
+#[model(table_name = "a4_docs")]
 pub struct DocRow {
     pub id: Id<DocRow>,
     pub label: String,

@@ -8,7 +8,7 @@ use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
 
-#[model(table = "postgresql_infinities")]
+#[model(table_name = "postgresql_infinities")]
 pub struct PostgresqlInfinity {
     pub id: Id<PostgresqlInfinity>,
     pub float: Option<f64>,

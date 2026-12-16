@@ -164,7 +164,7 @@ pub struct Workspace {
 
 #[model]
 pub struct User {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub workspace_id: i64,
     pub handle: String,
@@ -193,7 +193,7 @@ pub struct Device {
 
 #[model]
 pub struct Conversation {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub workspace_id: i64,
     pub kind: String,
@@ -209,7 +209,7 @@ pub struct Conversation {
     pub updated_at: NaiveDateTime,
 }
 
-#[model(key = (conversation_id, user_id))]
+#[model(primary_key = (conversation_id, user_id))]
 pub struct Membership {
     pub conversation_id: Uuid,
     pub user_id: Uuid,
@@ -221,7 +221,7 @@ pub struct Membership {
 
 #[model]
 pub struct Message {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub conversation_id: Uuid,
     pub seq: i64,
@@ -246,7 +246,7 @@ pub struct Reaction {
     pub created_at: NaiveDateTime,
 }
 
-#[model(key = (message_id, user_id))]
+#[model(primary_key = (message_id, user_id))]
 pub struct Mention {
     pub message_id: Uuid,
     pub user_id: Uuid,
@@ -254,7 +254,7 @@ pub struct Mention {
 
 #[model]
 pub struct Attachment {
-    #[key]
+    #[primary_key]
     pub id: Uuid,
     pub message_id: Uuid,
     pub filename: String,
@@ -267,7 +267,7 @@ pub struct Attachment {
     pub created_at: NaiveDateTime,
 }
 
-#[model(table = "message_edits")]
+#[model(table_name = "message_edits")]
 pub struct MessageEdit {
     pub id: Id<MessageEdit>,
     pub message_id: Uuid,

@@ -155,16 +155,16 @@ them. Do not duplicate a rule inline in a handler.
 #[model(crate = loco_rs::orm)]
 pub struct User {
     pub id: Id<User>,
-    #[validate(email, unique)]
+    #[validate(email, uniqueness)]
     pub email: String,
-    #[validate(length(min = 2, message = "Name must be at least 2 characters long."))]
+    #[validate(length(minimum = 2, message = "Name must be at least 2 characters long."))]
     pub name: String,
     // ...
 }
 ```
 
-`unique` queries the database inside the write. `record.validate()` runs the
-other rules without a database; `validate_with(&db)` includes `unique`. Derived
+`uniqueness` queries the database inside the write. `record.validate()` runs the
+other rules without a database; `validate_with(&db)` includes `uniqueness`. Derived
 fields that Rails fills in `before_create` are `#[column(generate = Uuid::new_v4)]`
 (called on create when the field is not set) or, for logic, `#[model(callbacks)]`
 plus `impl Callbacks for Post`.

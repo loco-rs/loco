@@ -16,7 +16,7 @@ use serde_json::Value;
 use super::xo::TreasureRow;
 
 /// `Account` (`account.rb`): Rails fills `updated_at` (the table has no `created_at`).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<i64>,
@@ -30,7 +30,7 @@ pub struct Account {
 crate::ser_model!(Account);
 
 /// `Topic` (`topic.rb`): Rails fills `created_at` and `updated_at`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: Option<String>,
@@ -62,9 +62,9 @@ pub struct Topic {
 crate::ser_model!(Topic);
 
 /// `Subscriber` (`subscriber.rb`: `self.primary_key = "nick"`).
-#[model(table = "subscribers")]
+#[model(table_name = "subscribers")]
 pub struct Subscriber {
-    #[key]
+    #[primary_key]
     pub nick: String,
     pub name: Option<String>,
     /// A plain column; the key is `nick`.
@@ -78,7 +78,7 @@ pub struct Subscriber {
 crate::ser_model!(Subscriber);
 
 /// The `developers_projects` join table (no key).
-#[model(table = "developers_projects", key = none)]
+#[model(table_name = "developers_projects", primary_key = none)]
 pub struct DevelopersProject {
     pub developer_id: Option<i64>,
     pub project_id: Option<i64>,
@@ -91,7 +91,7 @@ crate::ser_model!(DevelopersProject);
 // ---- HasManyThroughFixture (`fixtures_test.rb:648`) ---------------------------------------
 
 /// `make_model "ParrotTreasure"` with `self.table_name = "parrots_treasures"`.
-#[model(table = "parrots_treasures", key = none)]
+#[model(table_name = "parrots_treasures", primary_key = none)]
 #[belongs_to(parrot: RenamedJoinParrot, foreign_key = parrot_id)]
 #[belongs_to(treasure: TreasureRow, foreign_key = treasure_id)]
 pub struct HabtmNamedParrotTreasure {
@@ -101,7 +101,7 @@ pub struct HabtmNamedParrotTreasure {
 
 /// `make_model "Parrot"` with `has_many :parrot_treasures` (table `parrots_treasures`) and
 /// `has_many :treasures, through: :parrot_treasures`.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_many(parrot_treasures: HabtmNamedParrotTreasure, foreign_key = parrot_id)]
 #[has_many(treasures: TreasureRow, through = parrot_treasures, source = treasure)]
 pub struct RenamedJoinParrot {
@@ -110,7 +110,7 @@ pub struct RenamedJoinParrot {
 }
 
 /// `make_model "ParrotTreasure"` with the default table name, `parrot_treasures`.
-#[model(table = "parrot_treasures", key = none)]
+#[model(table_name = "parrot_treasures", primary_key = none)]
 #[belongs_to(parrot: DefaultJoinParrot, foreign_key = parrot_id)]
 #[belongs_to(treasure: TreasureRow, foreign_key = treasure_id)]
 pub struct ParrotTreasure {
@@ -119,7 +119,7 @@ pub struct ParrotTreasure {
 }
 
 /// `make_model "Parrot"` over the default-named join model.
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_many(parrot_treasures: ParrotTreasure, foreign_key = parrot_id)]
 #[has_many(treasures: TreasureRow, through = parrot_treasures, source = treasure)]
 pub struct DefaultJoinParrot {
@@ -128,7 +128,7 @@ pub struct DefaultJoinParrot {
 }
 
 /// `make_model "Parrot"` with `has_and_belongs_to_many :treasures` (`load_has_and_belongs_to_many`).
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures", foreign_key = "parrot_id", association_foreign_key = "treasure_id")]
 pub struct HabtmParrot {
     pub id: Id<HabtmParrot>,
@@ -141,7 +141,7 @@ pub struct HabtmParrot {
 pub type Hash = BTreeMap<String, Value>;
 
 /// `Admin::Account` (`admin/account.rb`): `has_many :users`.
-#[model(table = "admin_accounts")]
+#[model(table_name = "admin_accounts")]
 #[has_many(users: AdminUser, foreign_key = account_id)]
 pub struct AdminAccount {
     pub id: Id<AdminAccount>,
@@ -152,7 +152,7 @@ crate::ser_model!(AdminAccount);
 /// `Admin::User` (`admin/user.rb`): `belongs_to :account`; `settings`, `parent`, `spouse`,
 /// `configs`, `preferences`, `json_data`, `json_data_empty` and `params` are stores (a NULL or
 /// blank text reads as `{}`), `json_options` a JSON column.
-#[model(table = "admin_users")]
+#[model(table_name = "admin_users")]
 #[belongs_to(account: AdminAccount, foreign_key = account_id)]
 pub struct AdminUser {
     pub id: Id<AdminUser>,
@@ -200,7 +200,7 @@ impl Ser for AdminUser {
 // ---- SameNameDifferentDatabaseFixturesTest ------------------------------------------------
 
 /// `OtherDog` (`other_dog.rb`): `self.table_name = "dogs"` on the second database (`arunit2`).
-#[model(table = "dogs")]
+#[model(table_name = "dogs")]
 pub struct OtherDog {
     pub id: Id<OtherDog>,
     pub trainer_id: Option<i32>,
@@ -217,7 +217,7 @@ pub mod cpk {
     use loco_orm::prelude::*;
 
     /// `Cpk::Tag`.
-    #[model(table = "cpk_tags")]
+    #[model(table_name = "cpk_tags")]
     pub struct Tag {
         pub id: Id<Tag>,
         pub name: String,
@@ -233,7 +233,7 @@ pub mod cpk {
 
     /// `Cpk::PostsTag`: `belongs_to :post, foreign_key: %i[post_title post_author]`,
     /// `belongs_to :tag`.
-    #[model(table = "cpk_posts_tags")]
+    #[model(table_name = "cpk_posts_tags")]
     #[belongs_to(tag: Tag, foreign_key = tag_id)]
     pub struct PostsTag {
         pub id: Id<PostsTag>,
@@ -244,7 +244,7 @@ pub mod cpk {
 
     /// `Cpk::Post`: keyed by `(title, author)`; `has_many :posts_tags, foreign_key:
     /// %i[post_title post_author]`, `has_many :tags, through: :posts_tags`.
-    #[model(table = "cpk_posts", key = (title, author))]
+    #[model(table_name = "cpk_posts", primary_key = (title, author))]
     #[has_many(posts_tags: PostsTag, foreign_key = (post_title, post_author))]
     #[has_many(tags: Tag, through = posts_tags, source = tag)]
     pub struct Post {
@@ -255,7 +255,7 @@ pub mod cpk {
 
 /// `TrafficLight` (`traffic_light.rb`): `serialize :state, type: Array`, `serialize
 /// :long_state, type: Array`.
-#[model(table = "traffic_lights")]
+#[model(table_name = "traffic_lights")]
 pub struct TrafficLight {
     pub id: Id<TrafficLight>,
     pub location: Option<String>,
@@ -270,13 +270,13 @@ pub struct TrafficLight {
 // ---- FixturesWithForeignKeyViolationsTest -------------------------------------------------
 
 /// `FkObjectToPointTo`: `has_many :fk_pointing_to_non_existent_objects`.
-#[model(table = "fk_object_to_point_tos")]
+#[model(table_name = "fk_object_to_point_tos")]
 pub struct FkObjectToPointTo {
     pub id: Id<FkObjectToPointTo>,
 }
 
 /// `FkPointingToNonExistentObject`: `belongs_to :fk_object_to_point_to`.
-#[model(table = "fk_pointing_to_non_existent_objects")]
+#[model(table_name = "fk_pointing_to_non_existent_objects")]
 #[belongs_to(fk_object_to_point_to: FkObjectToPointTo, foreign_key = fk_object_to_point_to_id)]
 pub struct FkPointingToNonExistentObject {
     pub id: Id<FkPointingToNonExistentObject>,

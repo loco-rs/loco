@@ -17,7 +17,7 @@ fn take() -> Vec<String> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(table = "xb_co_notes", callbacks)]
+#[model(table_name = "xb_co_notes", callbacks)]
 pub struct Plain {
     pub id: Id<Plain>,
     pub title: String,
@@ -33,7 +33,7 @@ impl Callbacks for Plain {
     }
 }
 
-#[model(table = "xb_co_notes", callbacks)]
+#[model(table_name = "xb_co_notes", callbacks)]
 pub struct Reversed {
     pub id: Id<Reversed>,
     pub title: String,

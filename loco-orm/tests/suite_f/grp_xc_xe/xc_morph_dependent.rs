@@ -1,4 +1,4 @@
-//! `#[morph_to(.., dependent = delete)]` is Rails' `belongs_to :x, polymorphic: true, dependent: :destroy` and
+//! `#[polymorphic(.., dependent = delete)]` is Rails' `belongs_to :x, polymorphic: true, dependent: :destroy` and
 //! `delegated_type .., dependent: :destroy` (D2202): the target row goes through its own delete after this record,
 //! as itself (not `destroyed_by_association`), whichever class the key names. SQLite always, PostgreSQL when
 //! `ORM_PG_URL` is set.
@@ -13,13 +13,13 @@ use loco_orm::raw;
 static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static SERIAL: scratch::Serial = scratch::Serial::new("xc_morph_dependent_SERIAL");
 
-#[model(table = "xc_md_messages", callbacks)]
+#[model(table_name = "xc_md_messages", callbacks)]
 pub struct Message {
     pub id: Id<Message>,
     pub subject: String,
 }
 
-#[model(table = "xc_md_comments")]
+#[model(table_name = "xc_md_comments")]
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
@@ -36,11 +36,11 @@ impl Callbacks for Message {
     }
 }
 
-#[model(table = "xc_md_receipts")]
+#[model(table_name = "xc_md_receipts")]
 #[delegated_type(entryable(Message, Comment))]
 pub struct Receipt {
     pub id: Id<Receipt>,
-    #[morph_to(Message, Comment, dependent = delete)]
+    #[polymorphic(Message, Comment, dependent = delete)]
     pub entryable: ReceiptEntryable,
 }
 

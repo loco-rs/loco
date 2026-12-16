@@ -7,7 +7,7 @@ use loco_orm::pg::{Hstore, HstoreArray};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "st_arr_mut")]
+#[model(table_name = "st_arr_mut")]
 pub struct ArrMut {
     pub id: Id<ArrMut>,
     pub tags: Vec<String>,

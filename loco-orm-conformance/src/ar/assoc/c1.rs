@@ -8,7 +8,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients: CClient, foreign_key = firm_id, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
 #[has_many(clients_of_firm: CClient, foreign_key = client_of, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
 #[has_many(dependent_clients_of_firm: CClient, foreign_key = client_of, dependent = delete, scope = |q| q.filter(CClient::type_.eq("Client")).order(CClient::id))]
@@ -21,7 +21,7 @@ pub struct CFirm {
 }
 crate::ser_model!(CFirm);
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[belongs_to(firm: CFirm, foreign_key = client_of)]
 pub struct CClient {
     pub id: Id<CClient>,
@@ -44,7 +44,7 @@ crate::ser_model!(CClient);
 // ---- developers, projects (a join-model has_many through) -------------------------------------
 
 /// `Developer`: `has_many :projects` over the keyless `developers_projects` join.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_many(developers_projects: CDevelopersProject, foreign_key = developer_id)]
 #[has_many(projects: CProject, through = developers_projects, source = project)]
 pub struct CDeveloper {
@@ -62,7 +62,7 @@ pub struct CDeveloper {
 }
 crate::ser_model!(CDeveloper);
 
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_many(developers_projects: CDevelopersProject, foreign_key = project_id)]
 pub struct CProject {
     pub id: Id<CProject>,
@@ -74,7 +74,7 @@ pub struct CProject {
 }
 crate::ser_model!(CProject);
 
-#[model(table = "developers_projects", key = none)]
+#[model(table_name = "developers_projects", primary_key = none)]
 #[belongs_to(developer: CDeveloper)]
 #[belongs_to(project: CProject)]
 pub struct CDevelopersProject {

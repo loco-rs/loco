@@ -20,7 +20,7 @@ static GATE: scratch::Serial = scratch::Serial::new("xf_lifecycle_GATE");
 
 static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
-#[model(table = "xfl_items", callbacks)]
+#[model(table_name = "xfl_items", callbacks)]
 pub struct Item {
     pub id: Id<Item>,
     #[validate(presence)]

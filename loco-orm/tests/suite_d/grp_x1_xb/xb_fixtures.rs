@@ -11,7 +11,7 @@ use loco_orm::Dialect;
 
 use super::common;
 
-#[model(table = "xb_fx_virtual_columns")]
+#[model(table_name = "xb_fx_virtual_columns")]
 pub struct VirtualColumn {
     pub id: Id<VirtualColumn>,
     pub name: Option<String>,

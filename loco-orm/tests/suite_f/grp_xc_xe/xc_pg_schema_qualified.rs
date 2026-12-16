@@ -26,25 +26,25 @@ const COLUMNS: [(&str, &str); 6] = [
 const DDL_COLUMNS: &str = "id integer, name character varying(50), email character varying(50), \
     description character varying(100), name_vector tsvector, moment timestamp without time zone default now()";
 
-#[model(table = "xc_sq.things")]
+#[model(table_name = "xc_sq.things")]
 pub struct Thing1 {
     pub id: Id<Thing1>,
     pub name: String,
     pub email: String,
 }
-#[model(table = "xc_sq2.things")]
+#[model(table_name = "xc_sq2.things")]
 pub struct Thing2 {
     pub id: Id<Thing2>,
     pub name: String,
     pub email: String,
 }
-#[model(table = "xc_sq.\"things.table\"")]
+#[model(table_name = "xc_sq.\"things.table\"")]
 pub struct Thing3 {
     pub id: Id<Thing3>,
     pub name: String,
     pub email: String,
 }
-#[model(table = "xc_sq.\"Things\"")]
+#[model(table_name = "xc_sq.\"Things\"")]
 pub struct Thing4 {
     pub id: Id<Thing4>,
     pub name: String,

@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "ka_sales")]
+#[model(table_name = "ka_sales")]
 pub struct Sale {
     pub id: Id<Sale>,
     pub owner: String,

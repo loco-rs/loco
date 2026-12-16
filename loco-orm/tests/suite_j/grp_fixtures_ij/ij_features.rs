@@ -20,7 +20,7 @@ use loco_orm::Dialect;
 
 /// `has_many :posts`, the same posts filtered by title (`welcome_posts`, `draft_posts`), and the
 /// newest post as a `has_one`.
-#[model(table = "ij_authors")]
+#[model(table_name = "ij_authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(welcome_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Welcome")))]
 #[has_many(draft_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Draft")))]
@@ -30,7 +30,7 @@ pub struct Author {
     pub name: String,
 }
 
-#[model(table = "ij_posts")]
+#[model(table_name = "ij_posts")]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
@@ -39,7 +39,7 @@ pub struct Post {
 }
 
 /// A comment that counts every row it is decoded from (`Comment.after_initialize`).
-#[model(table = "ij_comments", callbacks)]
+#[model(table_name = "ij_comments", callbacks)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,

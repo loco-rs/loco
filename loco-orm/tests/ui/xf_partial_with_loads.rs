@@ -1,13 +1,13 @@
 use loco_orm::prelude::*;
 
-#[model(table = "xf_authors")]
+#[model(table_name = "xf_authors")]
 #[has_many(books: Book)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "xf_books")]
+#[model(table_name = "xf_books")]
 #[belongs_to(author: Author)]
 pub struct Book {
     pub id: Id<Book>,

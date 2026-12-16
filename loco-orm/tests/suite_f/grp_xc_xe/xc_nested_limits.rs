@@ -27,7 +27,7 @@ fn two() -> usize {
     2
 }
 
-#[model(table = "xc_nl_captains", params)]
+#[model(table_name = "xc_nl_captains", params)]
 #[has_many(charms: Charm, foreign_key = captain_id, nested(limit_of = limit_of, reject_if_of = reject_of))]
 #[has_many(amulets: Amulet, foreign_key = captain_id, nested(limit_fn = two))]
 pub struct Captain {
@@ -35,14 +35,14 @@ pub struct Captain {
     pub name: Option<String>,
 }
 
-#[model(table = "xc_nl_charms", params)]
+#[model(table_name = "xc_nl_charms", params)]
 pub struct Charm {
     pub id: Id<Charm>,
     pub name: Option<String>,
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "xc_nl_amulets", params)]
+#[model(table_name = "xc_nl_amulets", params)]
 pub struct Amulet {
     pub id: Id<Amulet>,
     pub name: Option<String>,

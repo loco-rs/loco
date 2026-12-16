@@ -1,7 +1,7 @@
 //! Unit Q3 (D162): models of the deferred `finder_test`, `relations_test`, `update_all_test`
 //! and `insert_all_test` rows, over the tables of the generated skeleton.
 //!
-//! - `implicit_order_column` is `#[model(implicit_order = [..])]`; a trailing `none` leaves
+//! - `implicit_order_column` is `#[model(implicit_order_column = [..])]`; a trailing `none` leaves
 //!   the key out (Rails `["author_name", nil]`). `query_constraints` of a composite-key class
 //!   is its ordering columns the same way.
 //! - `composed_of` is `impl Composed<Customer> for Address` (D162).
@@ -13,7 +13,7 @@ use loco_orm::prelude::*;
 use loco_orm::{AggregateInfo, Composed, ComposedNil, ComposedWrite, Part};
 
 /// `class OrderedEdge < Edge; self.implicit_order_column = "source_id"` (no primary key).
-#[model(table = "edges", key = none, implicit_order = [source_id])]
+#[model(table_name = "edges", primary_key = none, implicit_order_column = [source_id])]
 pub struct OrderedEdge {
     pub source_id: i32,
     pub sink_id: i32,
@@ -21,7 +21,7 @@ pub struct OrderedEdge {
 crate::ser_model!(OrderedEdge);
 
 /// `NonPrimaryKey.implicit_order_column = "created_at"`.
-#[model(table = "non_primary_keys", key = none, implicit_order = [created_at])]
+#[model(table_name = "non_primary_keys", primary_key = none, implicit_order_column = [created_at])]
 pub struct NonPrimaryKeyOrdered {
     pub id: Option<i32>,
     #[timestamp(none)]
@@ -31,7 +31,7 @@ crate::ser_model!(NonPrimaryKeyOrdered);
 
 macro_rules! topic_with_order {
     ($name:ident, [$($o:ident),*]) => {
-        #[model(table = "topics", implicit_order = [$($o),*])]
+        #[model(table_name = "topics", implicit_order_column = [$($o),*])]
         pub struct $name {
             pub id: Id<$name>,
             pub title: Option<String>,
@@ -48,7 +48,7 @@ topic_with_order!(TopicByAuthorOnly, [author_name, none]);
 topic_with_order!(TopicById, [id]);
 
 /// `ClothingItem` has `query_constraints :clothing_type, :color`: `first` / `last` order by both.
-#[model(table = "clothing_items", implicit_order = [clothing_type, color, none])]
+#[model(table_name = "clothing_items", implicit_order_column = [clothing_type, color, none])]
 pub struct ClothingItem {
     pub id: Id<ClothingItem>,
     pub clothing_type: Option<String>,
@@ -58,7 +58,7 @@ pub struct ClothingItem {
 crate::ser_model!(ClothingItem);
 
 /// `implicit_order_column = "color"` over the constraints: color, then type.
-#[model(table = "clothing_items", implicit_order = [color, clothing_type, none])]
+#[model(table_name = "clothing_items", implicit_order_column = [color, clothing_type, none])]
 pub struct ClothingByColor {
     pub id: Id<ClothingByColor>,
     pub clothing_type: Option<String>,
@@ -67,7 +67,7 @@ pub struct ClothingByColor {
 crate::ser_model!(ClothingByColor);
 
 /// `implicit_order_column = "description"` is prepended to the constraints.
-#[model(table = "clothing_items", implicit_order = [description, clothing_type, color, none])]
+#[model(table_name = "clothing_items", implicit_order_column = [description, clothing_type, color, none])]
 pub struct ClothingByDescription {
     pub id: Id<ClothingByDescription>,
     pub clothing_type: Option<String>,
@@ -77,7 +77,7 @@ pub struct ClothingByDescription {
 crate::ser_model!(ClothingByDescription);
 
 /// `Customer` with its `composed_of` aggregations (`customer.rb`).
-#[model(table = "customers")]
+#[model(table_name = "customers")]
 pub struct Customer {
     pub id: Id<Customer>,
     pub name: Option<String>,
@@ -238,7 +238,7 @@ impl<T: crate::ser::Ser> crate::ser::Ser for Relation<T> {
 }
 
 /// `Account` with `alias_attribute :available_credit, :credit_limit` (`account.rb`).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct AliasedAccount {
     pub id: Id<AliasedAccount>,
     pub firm_id: Option<i64>,
@@ -256,7 +256,7 @@ impl AliasedAccount {
 }
 
 /// `Topic` with `alias_attribute :heading, :title` (`topic.rb`).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct AliasedTopic {
     pub id: Id<AliasedTopic>,
     pub title: Option<String>,
@@ -277,7 +277,7 @@ fn default_name_desc(q: Query<CoolCar>) -> Query<CoolCar> {
 }
 
 /// `CoolCar < Car`: `default_scope { order("name desc") }` and `scope :order_using_new_style`.
-#[model(table = "cars", default_scope = default_name_desc)]
+#[model(table_name = "cars", default_scope = default_name_desc)]
 pub struct CoolCar {
     pub id: Id<CoolCar>,
     pub name: Option<String>,
@@ -292,7 +292,7 @@ impl CoolCar {
 }
 
 /// `Measurement` (`measurement.rb`): a PostgreSQL partitioned table with no single-column key.
-#[model(table = "measurements", key = none)]
+#[model(table_name = "measurements", primary_key = none)]
 pub struct Measurement {
     pub city_id: String,
     pub logdate: Date,

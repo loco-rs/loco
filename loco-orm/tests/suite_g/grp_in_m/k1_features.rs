@@ -18,7 +18,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "k1_shops")]
+#[model(table_name = "k1_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order(Item::name).limit(1))]
 #[has_many(second_item: Item, foreign_key = shop_id, scope = |q| q.order(Item::name).limit(1).offset(1))]
@@ -30,7 +30,7 @@ pub struct Shop {
     pub name: String,
 }
 
-#[model(table = "k1_items")]
+#[model(table_name = "k1_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,

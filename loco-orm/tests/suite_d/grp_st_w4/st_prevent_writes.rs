@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "st_subscribers")]
+#[model(table_name = "st_subscribers")]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub nick: String,

@@ -116,7 +116,7 @@ async fn adapters__postgresql__connection__test_release_non_existent_advisory_lo
 
 // ---- deferred constraints ------------------------------------------------------------
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,

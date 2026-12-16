@@ -1,16 +1,16 @@
 // `Entry::build_entryable` takes the typed class, not the type column's text.
 use loco_orm::prelude::*;
 
-#[model(table = "messages")]
+#[model(table_name = "messages")]
 pub struct Message {
     pub id: Id<Message>,
 }
 
-#[model(table = "entries")]
+#[model(table_name = "entries")]
 #[delegated_type(entryable(Message))]
 pub struct Entry {
     pub id: Id<Entry>,
-    #[morph_to(Message)]
+    #[polymorphic(Message)]
     pub entryable: EntryEntryable,
 }
 

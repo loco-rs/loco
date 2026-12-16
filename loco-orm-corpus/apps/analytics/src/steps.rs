@@ -81,35 +81,35 @@ fn dec(d: Decimal, scale: u32) -> String {
     )
 }
 
-#[model(table = "ranked_paths")]
+#[model(table_name = "ranked_paths")]
 pub struct RankedPath {
-    #[key]
+    #[primary_key]
     pub path: String,
     pub pageviews: i64,
     pub rnk: i64,
 }
 
-#[model(table = "latest_events")]
+#[model(table_name = "latest_events")]
 pub struct LatestEvent {
-    #[key]
+    #[primary_key]
     pub event_id: Id<Event>,
     pub visitor_id: Id<Visitor>,
     pub name: String,
     pub rn: i64,
 }
 
-#[model(table = "dup_rows")]
+#[model(table_name = "dup_rows")]
 pub struct DupRow {
-    #[key]
+    #[primary_key]
     pub event_id: Id<Event>,
     pub visit_id: Id<Visit>,
     pub occurred_on: Date,
     pub rn: i64,
 }
 
-#[model(table = "dur_rows")]
+#[model(table_name = "dur_rows")]
 pub struct DurRow {
-    #[key]
+    #[primary_key]
     pub rn: i64,
     pub duration_s: i32,
 }
@@ -885,7 +885,7 @@ async fn a22(db: &Db) -> Value {
 }
 
 /// One row of the generated day series (a recursive CTE shape).
-#[model(table = "day_series", key = none)]
+#[model(table_name = "day_series", primary_key = none)]
 pub struct DaySeries {
     pub day: Date,
 }

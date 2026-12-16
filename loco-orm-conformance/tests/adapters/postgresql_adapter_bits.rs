@@ -87,7 +87,7 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
     );
 }
 
-#[model(table = "ex")]
+#[model(table_name = "ex")]
 pub struct ExDomain {
     pub id: Id<ExDomain>,
     pub number: Option<i32>,

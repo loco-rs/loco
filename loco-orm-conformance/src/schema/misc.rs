@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `1_need_quoting` (postgres+sqlite).
-#[model(table = "1_need_quoting")]
+#[model(table_name = "1_need_quoting")]
 pub struct T1NeedQuoting {
     pub id: Id<T1NeedQuoting>,
     pub name: Option<String>,

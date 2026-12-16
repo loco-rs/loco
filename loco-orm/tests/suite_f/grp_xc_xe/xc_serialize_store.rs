@@ -19,7 +19,7 @@ pub struct Settings {
     pub color: Option<String>,
 }
 
-#[model(table = "xc_ss_profiles")]
+#[model(table_name = "xc_ss_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     pub prefs: Option<AsText<Serialized<BTreeMap<String, String>>>>,

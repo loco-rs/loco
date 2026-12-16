@@ -8,7 +8,7 @@ use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "postgresql_bit_strings")]
+#[model(table_name = "postgresql_bit_strings")]
 pub struct PostgresqlBitString {
     pub id: Id<PostgresqlBitString>,
     pub a_bit: Option<BitString>,

@@ -18,7 +18,7 @@ use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
 
-#[model(table = "a1_authors")]
+#[model(table_name = "a1_authors")]
 #[has_many(posts: Post, dependent = delete)]
 #[has_many(written: Comment, foreign_key = author_id)]
 #[has_many(comments: Comment, through = posts, source = comments)]
@@ -34,7 +34,7 @@ pub struct Author {
     pub posts_count: i64,
 }
 
-#[model(table = "a1_posts")]
+#[model(table_name = "a1_posts")]
 #[belongs_to(author: Author, counter_cache = posts_count)]
 #[has_many(comments: Comment, as = commentable, dependent = delete_all)]
 #[has_many(taggings: Tagging, dependent = delete_all)]
@@ -45,31 +45,31 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "a1_photos")]
+#[model(table_name = "a1_photos")]
 #[has_many(comments: Comment, as = commentable, dependent = delete)]
 pub struct Photo {
     pub id: Id<Photo>,
     pub url: String,
 }
 
-#[model(table = "a1_comments")]
+#[model(table_name = "a1_comments")]
 #[belongs_to(author: Author)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub author_id: Id<Author>,
     pub body: String,
-    #[morph_to(Post, Photo)]
+    #[polymorphic(Post, Photo)]
     pub commentable: Commentable,
 }
 
-#[model(table = "a1_tags")]
+#[model(table_name = "a1_tags")]
 #[has_many(taggings: Tagging, dependent = restrict)]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "a1_taggings")]
+#[model(table_name = "a1_taggings")]
 #[belongs_to(post: Post)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
@@ -78,7 +78,7 @@ pub struct Tagging {
     pub tag_id: Id<Tag>,
 }
 
-#[model(table = "a1_profiles")]
+#[model(table_name = "a1_profiles")]
 #[belongs_to(author: Author)]
 #[has_one(badge: Badge)]
 pub struct Profile {
@@ -87,7 +87,7 @@ pub struct Profile {
     pub bio: String,
 }
 
-#[model(table = "a1_badges")]
+#[model(table_name = "a1_badges")]
 #[belongs_to(profile: Profile)]
 pub struct Badge {
     pub id: Id<Badge>,
@@ -95,7 +95,7 @@ pub struct Badge {
     pub label: String,
 }
 
-#[model(table = "a1_employees")]
+#[model(table_name = "a1_employees")]
 #[belongs_to(manager: Employee, foreign_key = manager_id)]
 #[has_many(reports: Employee, foreign_key = manager_id)]
 pub struct Employee {
@@ -148,14 +148,14 @@ mod guide40 {
     use loco_orm::raw;
     use loco_orm::sql::*;
 
-    #[model(table = "g40_shops")]
+    #[model(table_name = "g40_shops")]
     #[has_many(items: Item, dependent = delete_all)]
     #[has_many(sales: Sale, through = items, source = sales)]
     pub struct Shop {
         pub id: Id<Shop>,
         pub name: String,
     }
-    #[model(table = "g40_items")]
+    #[model(table_name = "g40_items")]
     #[belongs_to(shop: Shop)]
     #[has_many(sales: Sale)]
     pub struct Item {
@@ -163,7 +163,7 @@ mod guide40 {
         pub shop_id: Id<Shop>,
         pub name: String,
     }
-    #[model(table = "g40_sales")]
+    #[model(table_name = "g40_sales")]
     #[belongs_to(item: Item)]
     pub struct Sale {
         pub id: Id<Sale>,

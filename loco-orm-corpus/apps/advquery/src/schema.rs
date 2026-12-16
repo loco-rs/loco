@@ -57,16 +57,16 @@ pub struct Employee {
 }
 
 /// `with(rich: Employee.where(..).select(:id))`.
-#[model(table = "rich")]
+#[model(table_name = "rich")]
 pub struct Rich {
-    #[key]
+    #[primary_key]
     pub id: Id<Employee>,
 }
 
 /// `with_recursive(tree: [anchor, step])`.
-#[model(table = "tree")]
+#[model(table_name = "tree")]
 pub struct Tree {
-    #[key]
+    #[primary_key]
     pub id: Id<Employee>,
     pub depth: i32,
 }

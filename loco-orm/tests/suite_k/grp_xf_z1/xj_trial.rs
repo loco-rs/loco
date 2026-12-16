@@ -11,7 +11,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xj_issues")]
+#[model(table_name = "xj_issues")]
 #[has_and_belongs_to_many(labels: Label, join_table = "xj_issues_labels")]
 pub struct Issue {
     pub id: Id<Issue>,
@@ -20,7 +20,7 @@ pub struct Issue {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "xj_labels")]
+#[model(table_name = "xj_labels")]
 #[has_and_belongs_to_many(issues: Issue, join_table = "xj_issues_labels")]
 pub struct Label {
     pub id: Id<Label>,
@@ -88,10 +88,10 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_stickers")]
+#[model(table_name = "xj_stickers")]
 pub struct Sticker {
     pub id: Id<Sticker>,
-    #[morph_to(Issue, Label)]
+    #[polymorphic(Issue, Label)]
     pub subject: StickerSubject,
 }
 
@@ -120,7 +120,7 @@ fn anon(n: Option<String>) -> Option<String> {
     Some(if t.is_empty() { "anon".to_owned() } else { t })
 }
 
-#[model(table = "xj_profiles")]
+#[model(table_name = "xj_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
     #[column(normalize = anon, apply_to_nil)]
@@ -145,7 +145,10 @@ async fn guide_apply_to_nil(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_pages", alias_attribute(heading = "title", reads = "hits"))]
+#[model(
+    table_name = "xj_pages",
+    alias_attribute(heading = "title", reads = "hits")
+)]
 pub struct Page {
     pub id: Id<Page>,
     pub title: String,
@@ -175,7 +178,7 @@ async fn guide_alias_attribute(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_locked", timestamps)]
+#[model(table_name = "xj_locked", timestamps)]
 pub struct Locked {
     pub id: Id<Locked>,
     pub n: i32,
@@ -226,13 +229,13 @@ async fn guide_advisory_wait(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "xj_owners")]
+#[model(table_name = "xj_owners")]
 #[has_many(things: Thing)]
 pub struct Owner {
     pub id: Id<Owner>,
 }
 
-#[model(table = "xj_things")]
+#[model(table_name = "xj_things")]
 #[belongs_to(owner: Owner)]
 pub struct Thing {
     pub id: Id<Thing>,

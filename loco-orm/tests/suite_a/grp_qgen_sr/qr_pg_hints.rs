@@ -8,7 +8,7 @@ use loco_orm::raw;
 use loco_orm::Clause;
 use loco_orm::Dialect;
 
-#[model(table = "qr_hint_posts")]
+#[model(table_name = "qr_hint_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: i64,

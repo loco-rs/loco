@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-#[model(table = "d1940_owners", callbacks)]
+#[model(table_name = "d1940_owners", callbacks)]
 #[has_many(locks: Lock, foreign_key = owner_id, dependent = restrict)]
 pub struct Owner {
     pub id: Id<Owner>,
@@ -24,14 +24,14 @@ impl Callbacks for Owner {
     }
 }
 
-#[model(table = "d1940_locks")]
+#[model(table_name = "d1940_locks")]
 #[belongs_to(owner: Owner)]
 pub struct Lock {
     pub id: Id<Lock>,
     pub owner_id: Id<Owner>,
 }
 
-#[model(table = "d1940_badges")]
+#[model(table_name = "d1940_badges")]
 #[belongs_to(holder: Owner, foreign_key = holder_id, dependent = delete)]
 pub struct Badge {
     pub id: Id<Badge>,

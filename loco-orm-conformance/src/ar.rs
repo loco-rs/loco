@@ -17,7 +17,7 @@ use loco_orm::prelude::*;
 ///
 /// The SQLite schema spells it with 64, so the skeleton's `SELECT` fails there. Rails' `Account` has no
 /// `updated_at` writes in the ports that use it, so it stays unmanaged.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct Account {
     pub id: Id<Account>,
     pub firm_id: Option<i64>,
@@ -33,9 +33,9 @@ crate::ser_model!(Account);
 ///
 /// Rails declares `self.primary_key = "minivan_id"` on a table that has no key
 /// constraint, so the skeleton generator left it out.
-#[model(table = "minivans")]
+#[model(table_name = "minivans")]
 pub struct Minivan {
-    #[key]
+    #[primary_key]
     pub minivan_id: String,
     pub name: Option<String>,
     pub speedometer_id: Option<String>,
@@ -47,7 +47,7 @@ crate::ser_model!(Minivan);
 ///
 /// Rails' `Person` locks on `lock_version` and stamps `created_at`/`updated_at`; the skeleton
 /// leaves all three unmanaged. Only the columns the locking ports read are declared.
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct Person {
     pub id: Id<Person>,
     pub first_name: String,
@@ -72,7 +72,7 @@ pub static HALTED_AFTER_CALLED: std::sync::atomic::AtomicBool =
 /// hook is a function of the row, so the flag is the value `"cancel"` in `first_name`: a
 /// write that sets it (or a stored row that has it, for a delete) is halted. The
 /// `after_*_called` readers are [`HALTED_AFTER_CALLED`].
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct HaltedDeveloper {
     pub id: Id<HaltedDeveloper>,
     pub name: Option<String>,
@@ -118,7 +118,7 @@ impl Callbacks for HaltedDeveloper {
 
 /// `DeveloperWithCanceledCallbacks` (`callbacks_test.rb:72`): `before_save` and
 /// `before_destroy` always `throw(:abort)`.
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct CanceledDeveloper {
     pub id: Id<CanceledDeveloper>,
     pub name: Option<String>,
@@ -183,7 +183,7 @@ const HALT: &str = "abort";
 macro_rules! topic_with_callbacks {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
-        #[model(table = "topics", callbacks)]
+        #[model(table_name = "topics", callbacks)]
         pub struct $name {
             pub id: Id<$name>,
             #[column(max_len = 250)]
@@ -297,7 +297,7 @@ pub fn locked_car_lock_version() -> i32 {
 ///
 /// Rails' `Car` locks on `lock_version`; the skeleton leaves it a plain column. Only the columns
 /// the dup ports read are declared.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 pub struct LockedCar {
     pub id: Id<LockedCar>,
     pub name: Option<String>,
@@ -311,7 +311,7 @@ pub struct LockedCar {
 }
 
 /// `PersonWithCallbacks` (`transaction_callbacks_test.rb:569`): `people` with the lock.
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 pub struct PersonWithCallbacks {
     pub id: Id<PersonWithCallbacks>,
     pub first_name: String,
@@ -332,7 +332,7 @@ impl Callbacks for PersonWithCallbacks {
 
 /// `LegacyThing` with `set_locking_column :version` (`locking_test.rb`): the generated model
 /// has no lock.
-#[model(table = "legacy_things")]
+#[model(table_name = "legacy_things")]
 pub struct LockedLegacyThing {
     pub id: Id<LockedLegacyThing>,
     pub tps_report_number: Option<i32>,
@@ -342,7 +342,7 @@ pub struct LockedLegacyThing {
 crate::ser_model!(LockedLegacyThing);
 
 /// `LockWithoutDefault`: a nullable `lock_version` with no default.
-#[model(table = "lock_without_defaults")]
+#[model(table_name = "lock_without_defaults")]
 pub struct LockedWithoutDefault {
     pub id: Id<LockedWithoutDefault>,
     pub title: Option<String>,
@@ -356,7 +356,7 @@ pub struct LockedWithoutDefault {
 crate::ser_model!(LockedWithoutDefault);
 
 /// `LockWithCustomColumnWithoutDefault`: the same with `custom_lock_version`.
-#[model(table = "lock_without_defaults_cust")]
+#[model(table_name = "lock_without_defaults_cust")]
 pub struct LockedWithCustomColumn {
     pub id: Id<LockedWithCustomColumn>,
     pub title: Option<String>,
@@ -385,7 +385,7 @@ pub mod assoc {
     ///
     /// `account` is `has_one :account, foreign_key: "firm_id"`; `companies` is
     /// `has_many :companies, foreign_key: "client_of"`; `contracts` is the join to developers.
-    #[model(table = "companies")]
+    #[model(table_name = "companies")]
     #[has_one(account: Account, foreign_key = firm_id)]
     #[has_many(companies: Company, foreign_key = client_of)]
     #[has_many(contracts: Contract, foreign_key = company_id)]
@@ -413,7 +413,7 @@ pub mod assoc {
     crate::ser_model!(Company);
 
     /// `Account` (`account.rb`): `belongs_to :firm, class_name: "Company"`.
-    #[model(table = "accounts")]
+    #[model(table_name = "accounts")]
     #[belongs_to(firm: Company)]
     pub struct Account {
         pub id: Id<Account>,
@@ -427,7 +427,7 @@ pub mod assoc {
     crate::ser_model!(Account);
 
     /// `Contract` (`contract.rb`): the join between `Company` and `Developer`.
-    #[model(table = "contracts")]
+    #[model(table_name = "contracts")]
     #[belongs_to(company: Company)]
     #[belongs_to(developer: Developer)]
     pub struct Contract {
@@ -441,7 +441,7 @@ pub mod assoc {
     crate::ser_model!(Contract);
 
     /// `Author` (`author.rb`): `has_many :posts`.
-    #[model(table = "authors")]
+    #[model(table_name = "authors")]
     #[has_many(posts: Post, foreign_key = author_id)]
     pub struct Author {
         pub id: Id<Author>,
@@ -455,7 +455,7 @@ pub mod assoc {
     crate::ser_model!(Author);
 
     /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`.
-    #[model(table = "posts")]
+    #[model(table_name = "posts")]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     pub struct Post {
@@ -484,7 +484,7 @@ pub mod assoc {
     crate::ser_model!(Post);
 
     /// `Comment` (`comment.rb`): `belongs_to :post`.
-    #[model(table = "comments")]
+    #[model(table_name = "comments")]
     #[belongs_to(post: Post)]
     pub struct Comment {
         pub id: Id<Comment>,
@@ -515,7 +515,7 @@ pub mod assoc {
     crate::ser_model!(Comment);
 
     /// `Developer` (`developer.rb`): `has_and_belongs_to_many :projects`, as a join model.
-    #[model(table = "developers")]
+    #[model(table_name = "developers")]
     #[has_many(developers_projects: DevelopersProject, foreign_key = developer_id)]
     #[has_many(contracts: Contract, foreign_key = developer_id)]
     pub struct Developer {
@@ -534,7 +534,7 @@ pub mod assoc {
     crate::ser_model!(Developer);
 
     /// `Project` (`project.rb`): `has_and_belongs_to_many :developers`, as a join model.
-    #[model(table = "projects")]
+    #[model(table_name = "projects")]
     #[has_many(developers_projects: DevelopersProject, foreign_key = project_id)]
     pub struct Project {
         pub id: Id<Project>,
@@ -548,7 +548,7 @@ pub mod assoc {
 
     /// The `developers_projects` join table: no primary key, so neither side can `has_many` it
     /// as a keyed model; it is reached by its two `belongs_to`.
-    #[model(table = "developers_projects", key = none)]
+    #[model(table_name = "developers_projects", primary_key = none)]
     #[belongs_to(developer: Developer)]
     #[belongs_to(project: Project)]
     pub struct DevelopersProject {
@@ -606,7 +606,7 @@ pub mod assoc {
     /// `firm_with_other_name` and `firm_with_condition` (`where "1 = ?", 1`) are `firm`: the
     /// same key, and a condition that is always true. `firm_with_primary_key` needs the
     /// `primary_key` option (GAPS-PP `relation-through`).
-    #[model(table = "companies")]
+    #[model(table_name = "companies")]
     #[belongs_to(firm: Company, foreign_key = client_of)]
     #[belongs_to(firm_with_basic_id: Company, foreign_key = firm_id)]
     #[belongs_to(account: Account)]
@@ -629,7 +629,7 @@ pub mod assoc {
     crate::ser_model!(Client);
 
     /// `Ship` (`ship.rb`), without its `has_many :treasures, counter_cache` side.
-    #[model(table = "ships")]
+    #[model(table_name = "ships")]
     pub struct Ship {
         pub id: Id<Ship>,
         pub name: Option<String>,
@@ -639,7 +639,7 @@ pub mod assoc {
     crate::ser_model!(Ship);
 
     /// `Treasure` (`treasure.rb`): `belongs_to :ship` (no `counter_cache` option).
-    #[model(table = "treasures")]
+    #[model(table_name = "treasures")]
     #[belongs_to(ship: Ship)]
     pub struct Treasure {
         pub id: Id<Treasure>,
@@ -649,7 +649,7 @@ pub mod assoc {
     crate::ser_model!(Treasure);
 
     /// `Invoice` (`invoice.rb`): `updated_at` is the column a child's `touch` moves.
-    #[model(table = "invoices")]
+    #[model(table_name = "invoices")]
     pub struct Invoice {
         pub id: Id<Invoice>,
         #[column(default)]
@@ -660,7 +660,7 @@ pub mod assoc {
     crate::ser_model!(Invoice);
 
     /// `LineItem` (`line_item.rb`): `belongs_to :invoice, touch: true`.
-    #[model(table = "line_items")]
+    #[model(table_name = "line_items")]
     #[belongs_to(invoice: Invoice, touch)]
     pub struct LineItem {
         pub id: Id<LineItem>,
@@ -670,14 +670,14 @@ pub mod assoc {
     crate::ser_model!(LineItem);
 
     /// `Record` (`record.rb`): a model whose name is a loco-orm word.
-    #[model(table = "records")]
+    #[model(table_name = "records")]
     pub struct RecordRow {
         pub id: Id<RecordRow>,
     }
     crate::ser_model!(RecordRow);
 
     /// `Column` (`column.rb`): `belongs_to :record`.
-    #[model(table = "columns")]
+    #[model(table_name = "columns")]
     #[belongs_to(record: RecordRow)]
     pub struct ColumnRow {
         pub id: Id<ColumnRow>,
@@ -699,7 +699,7 @@ pub mod assoc {
 
         /// `Member` (`member.rb`): `has_one :sponsor, as: :sponsorable`, `has_one :sponsor_club,
         /// through: :sponsor`, `belongs_to :member_type`, `has_one :member_detail`.
-        #[model(table = "members")]
+        #[model(table_name = "members")]
         #[has_one(sponsor: Sponsor, as = sponsorable)]
         #[has_one(sponsor_club: Club, through = sponsor)]
         #[has_one(member_detail: MemberDetail)]
@@ -714,7 +714,7 @@ pub mod assoc {
         crate::ser_model!(Member);
 
         /// `MemberType` (`member_type.rb`).
-        #[model(table = "member_types")]
+        #[model(table_name = "member_types")]
         pub struct MemberType {
             pub id: Id<MemberType>,
             pub name: Option<String>,
@@ -722,7 +722,7 @@ pub mod assoc {
         crate::ser_model!(MemberType);
 
         /// `Organization` (`organization.rb`).
-        #[model(table = "organizations")]
+        #[model(table_name = "organizations")]
         pub struct Organization {
             pub id: Id<Organization>,
             pub name: Option<String>,
@@ -731,7 +731,7 @@ pub mod assoc {
 
         /// `MemberDetail` (`member_detail.rb`): `belongs_to :member`, `has_one :member_type,
         /// through: :member`.
-        #[model(table = "member_details")]
+        #[model(table_name = "member_details")]
         #[belongs_to(member: Member)]
         #[belongs_to(organization: Organization)]
         #[has_one(member_type: MemberType, through = member)]
@@ -745,7 +745,7 @@ pub mod assoc {
 
         /// `Club` (`club.rb`): `has_one :sponsor`, `has_one :sponsored_member, through: :sponsor,
         /// source: :sponsorable, source_type: :Member`.
-        #[model(table = "clubs")]
+        #[model(table_name = "clubs")]
         #[has_one(sponsor: Sponsor)]
         #[has_one(sponsored_member: Member, through = sponsor, source = sponsorable, source_type = Member)]
         pub struct Club {
@@ -757,13 +757,13 @@ pub mod assoc {
 
         /// `Sponsor` (`sponsor.rb`): `belongs_to :sponsor_club, foreign_key: "club_id"`,
         /// `belongs_to :sponsorable, polymorphic: true`. The columns are nullable in the table;
-        /// an optional `#[morph_to]` is not built, and the fixtures set them.
-        #[model(table = "sponsors")]
+        /// an optional `#[polymorphic]` is not built, and the fixtures set them.
+        #[model(table_name = "sponsors")]
         #[belongs_to(sponsor_club: Club, foreign_key = club_id)]
         pub struct Sponsor {
             pub id: Id<Sponsor>,
             pub club_id: Option<Id<Club>>,
-            #[morph_to(Member, Author)]
+            #[polymorphic(Member, Author)]
             pub sponsorable: Sponsorable,
             pub sponsor_type: Option<String>,
             pub sponsor_id: Option<i64>,
@@ -771,7 +771,7 @@ pub mod assoc {
         crate::ser_model!(Sponsor);
 
         /// `Author` (`author.rb`), only as a target of `sponsorable`.
-        #[model(table = "authors")]
+        #[model(table_name = "authors")]
         pub struct Author {
             pub id: Id<Author>,
             pub name: String,
@@ -785,11 +785,11 @@ pub mod assoc {
 
         /// `Minivan` (`minivan.rb`): `belongs_to :speedometer`, `has_one :dashboard, through:
         /// :speedometer`; keyed on `minivan_id`.
-        #[model(table = "minivans")]
+        #[model(table_name = "minivans")]
         #[belongs_to(speedometer: Speedometer)]
         #[has_one(dashboard: Dashboard, through = speedometer)]
         pub struct Minivan {
-            #[key]
+            #[primary_key]
             pub minivan_id: String,
             pub name: Option<String>,
             pub speedometer_id: Option<String>,
@@ -798,10 +798,10 @@ pub mod assoc {
         crate::ser_model!(Minivan);
 
         /// `Speedometer` (`speedometer.rb`): `belongs_to :dashboard`; keyed on `speedometer_id`.
-        #[model(table = "speedometers")]
+        #[model(table_name = "speedometers")]
         #[belongs_to(dashboard: Dashboard)]
         pub struct Speedometer {
-            #[key]
+            #[primary_key]
             pub speedometer_id: String,
             pub name: Option<String>,
             pub dashboard_id: Option<String>,
@@ -809,9 +809,9 @@ pub mod assoc {
         crate::ser_model!(Speedometer);
 
         /// `Dashboard` (`dashboard.rb`): keyed on `dashboard_id`.
-        #[model(table = "dashboards")]
+        #[model(table_name = "dashboards")]
         pub struct Dashboard {
-            #[key]
+            #[primary_key]
             pub dashboard_id: String,
             pub name: Option<String>,
         }
@@ -825,7 +825,7 @@ pub mod assoc {
 
             /// `Person` (`person.rb`): `readers`, `posts through readers`, `jobs through
             /// references`, `agents` and `agents_of_agents` over `primary_contact_id`.
-            #[model(table = "people")]
+            #[model(table_name = "people")]
             #[has_many(readers: Reader, foreign_key = person_id)]
             #[has_many(posts: Post, through = readers, source = post)]
             #[has_many(references: Reference, foreign_key = person_id)]
@@ -861,7 +861,7 @@ pub mod assoc {
             crate::ser_model!(Person);
 
             /// `Reader` (`reader.rb`): `belongs_to :post`, `belongs_to :person`.
-            #[model(table = "readers")]
+            #[model(table_name = "readers")]
             #[belongs_to(post: Post)]
             #[belongs_to(person: Person)]
             pub struct Reader {
@@ -877,7 +877,7 @@ pub mod assoc {
             /// `Post` (`post.rb`): `belongs_to :author`, `has_many :author_favorites, through:
             /// :author`, `has_many :author_categorizations, through: :author, source:
             /// :categorizations`.
-            #[model(table = "posts")]
+            #[model(table_name = "posts")]
             #[belongs_to(author: Author)]
             #[has_many(author_favorites: AuthorFavorite, through = author, source = author_favorites)]
             #[has_many(author_categorizations: Categorization, through = author, source = categorizations)]
@@ -909,7 +909,7 @@ pub mod assoc {
 
             /// The `comments` side of `Post` that `posts_with_comments_sorted_by_comment_id`
             /// joins (`includes(:comments)`), restricted to its key.
-            #[model(table = "comments")]
+            #[model(table_name = "comments")]
             pub struct PostComment {
                 pub id: Id<PostComment>,
                 pub post_id: Id<Post>,
@@ -918,7 +918,7 @@ pub mod assoc {
 
             /// `Author` (`author.rb`): `categorizations`, `categories through categorizations`,
             /// `author_favorites`.
-            #[model(table = "authors")]
+            #[model(table_name = "authors")]
             #[has_many(categorizations: Categorization, foreign_key = author_id)]
             #[has_many(categories: Category, through = categorizations, source = category)]
             #[has_many(author_favorites: AuthorFavorite, foreign_key = author_id)]
@@ -934,7 +934,7 @@ pub mod assoc {
             crate::ser_model!(Author);
 
             /// `AuthorFavorite` (`author_favorite.rb`): `belongs_to :author`.
-            #[model(table = "author_favorites")]
+            #[model(table_name = "author_favorites")]
             #[belongs_to(author: Author)]
             pub struct AuthorFavorite {
                 pub id: Id<AuthorFavorite>,
@@ -944,7 +944,7 @@ pub mod assoc {
             crate::ser_model!(AuthorFavorite);
 
             /// `Category` (`category.rb`): `categorizations`, `authors through categorizations`.
-            #[model(table = "categories")]
+            #[model(table_name = "categories")]
             #[has_many(categorizations: Categorization, foreign_key = category_id)]
             #[has_many(authors: Author, through = categorizations, source = author)]
             pub struct Category {
@@ -957,7 +957,7 @@ pub mod assoc {
             crate::ser_model!(Category);
 
             /// `Categorization` (`categorization.rb`).
-            #[model(table = "categorizations")]
+            #[model(table_name = "categorizations")]
             #[belongs_to(category: Category)]
             #[belongs_to(author: Author)]
             #[belongs_to(post: Post)]
@@ -972,7 +972,7 @@ pub mod assoc {
             crate::ser_model!(Categorization);
 
             /// `Reference` (`reference.rb`): `belongs_to :person`, `belongs_to :job`.
-            #[model(table = "references")]
+            #[model(table_name = "references")]
             #[belongs_to(person: Person)]
             #[belongs_to(job: Job)]
             pub struct Reference {
@@ -986,7 +986,7 @@ pub mod assoc {
             crate::ser_model!(Reference);
 
             /// `Job` (`job.rb`): `has_many :references`, `has_many :people, through: :references`.
-            #[model(table = "jobs")]
+            #[model(table_name = "jobs")]
             #[has_many(references: Reference, foreign_key = job_id)]
             #[has_many(people: Person, through = references, source = person)]
             pub struct Job {
@@ -996,11 +996,11 @@ pub mod assoc {
             crate::ser_model!(Job);
 
             /// `Owner` (`owner.rb`), keyed on `owner_id`: `pets`, `toys through pets`.
-            #[model(table = "owners")]
+            #[model(table_name = "owners")]
             #[has_many(pets: Pet, foreign_key = owner_id)]
             #[has_many(toys: Toy, through = pets, source = toys)]
             pub struct Owner {
-                #[key]
+                #[primary_key]
                 pub owner_id: Id<Owner>,
                 pub name: Option<String>,
                 #[timestamp(none)]
@@ -1011,11 +1011,11 @@ pub mod assoc {
             crate::ser_model!(Owner);
 
             /// `Pet` (`pet.rb`), keyed on `pet_id`: `belongs_to :owner`, `has_many :toys`.
-            #[model(table = "pets")]
+            #[model(table_name = "pets")]
             #[belongs_to(owner: Owner, foreign_key = owner_id)]
             #[has_many(toys: Toy, foreign_key = pet_id)]
             pub struct Pet {
-                #[key]
+                #[primary_key]
                 pub pet_id: Id<Pet>,
                 pub name: Option<String>,
                 pub owner_id: Option<Id<Owner>>,
@@ -1029,10 +1029,10 @@ pub mod assoc {
             crate::ser_model!(Pet);
 
             /// `Toy` (`toy.rb`), keyed on `toy_id`: `belongs_to :pet`.
-            #[model(table = "toys")]
+            #[model(table_name = "toys")]
             #[belongs_to(pet: Pet, foreign_key = pet_id)]
             pub struct Toy {
-                #[key]
+                #[primary_key]
                 pub toy_id: Id<Toy>,
                 pub name: Option<String>,
                 pub pet_id: Option<Id<Pet>>,
@@ -1047,7 +1047,7 @@ pub mod assoc {
 
             /// `Book` (`book.rb`): `has_many :subscriptions`, `has_many :subscribers, through:
             /// :subscriptions`. Only the columns the ports read are declared.
-            #[model(table = "books")]
+            #[model(table_name = "books")]
             #[has_many(subscriptions: Subscription, foreign_key = book_id)]
             #[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber)]
             pub struct Book {
@@ -1056,7 +1056,7 @@ pub mod assoc {
             }
 
             /// `Subscription` (`subscription.rb`): `belongs_to :subscriber`, `belongs_to :book`.
-            #[model(table = "subscriptions")]
+            #[model(table_name = "subscriptions")]
             #[belongs_to(subscriber: Subscriber)]
             #[belongs_to(book: Book)]
             pub struct Subscription {
@@ -1066,9 +1066,9 @@ pub mod assoc {
             }
 
             /// `Subscriber` (`subscriber.rb`), keyed on the string `nick`.
-            #[model(table = "subscribers")]
+            #[model(table_name = "subscribers")]
             pub struct Subscriber {
-                #[key]
+                #[primary_key]
                 pub nick: String,
                 pub name: Option<String>,
             }
@@ -1080,7 +1080,7 @@ pub mod assoc {
 /// (`models/developer.rb`), which `persistence_test` relies on for the failing bulk updates.
 ///
 /// `validates_inclusion_of :salary, in: 50000..200000` as `#[validate(range(..))]`.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct ValidDeveloper {
     pub id: Id<ValidDeveloper>,
     pub name: Option<String>,
@@ -1120,7 +1120,7 @@ impl crate::ser::Ser for ValidDeveloper {
 /// (`important = "abort"`).
 ///
 /// The sentinel is a value in `important`, because a hook sees only the write.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct HookedTopic {
     pub id: Id<HookedTopic>,
     #[column(max_len = 250)]
@@ -1148,7 +1148,7 @@ impl Callbacks for HookedTopic {
 /// `UpdateAllTest::TopicWithCallbacks` (`relation/update_all_test.rb:30`), over `topics`:
 /// `before_update` fills a blank `author_name` with "David"; `after_update` stores the table's
 /// row count in [`UPDATE_CALLBACK_TOPIC_COUNT`] (Rails' `topic_count`).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct UpdateCallbackTopic {
     pub id: Id<UpdateCallbackTopic>,
     pub title: Option<String>,
@@ -1181,7 +1181,7 @@ impl Callbacks for UpdateCallbackTopic {
 }
 
 /// `topics` with `updated_at` managed, as Rails manages it: every write stamps it.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct TouchTopic {
     pub id: Id<TouchTopic>,
     pub title: Option<String>,
@@ -1197,7 +1197,7 @@ crate::ser_model!(TouchTopic);
 
 /// `developers` with `before_save :change_name` / `before_update :change_name`
 /// (`timestamp_test`): an existing row's name becomes "Jack Bauer" on every write.
-#[model(table = "developers", callbacks)]
+#[model(table_name = "developers", callbacks)]
 pub struct MutatingDeveloper {
     pub id: Id<MutatingDeveloper>,
     pub name: Option<String>,
@@ -1221,7 +1221,7 @@ impl Callbacks for MutatingDeveloper {
 
 /// `Book` with `created_at`/`updated_at` managed (`insert_all_test`: Rails' `record_timestamps`
 /// is on). `updated_on` is a date column Rails also stamps; loco-orm manages one pair only.
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct ManagedBook {
     pub id: Id<ManagedBook, i32>,
     pub author_id: Option<i64>,
@@ -1236,7 +1236,7 @@ pub struct ManagedBook {
 crate::ser_model!(ManagedBook);
 
 /// `Ship` with `created_at`/`updated_at` managed; `created_on`/`updated_on` are plain.
-#[model(table = "ships")]
+#[model(table_name = "ships")]
 pub struct ManagedShip {
     pub id: Id<ManagedShip>,
     pub name: Option<String>,
@@ -1254,7 +1254,7 @@ crate::ser_model!(ManagedShip);
 ///
 /// The `on: :create` / `on: :update` / `on: :special_case` variants need validation contexts
 /// (deferred, `validation-contexts`); the rows ported here do not reach them.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct WrongReply {
     pub id: Id<WrongReply>,
     #[validate(presence(message = "Empty"), custom = not_wrong_create)]
@@ -1277,7 +1277,7 @@ fn not_wrong_create(title: &String) -> std::result::Result<(), String> {
 
 /// `Boy` (`models/boy.rb`) over `humans`, with `validates_absence_of :name`
 /// (`absence_validation_test`) or `validates_presence_of :name` (`presence_validation_test`).
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 pub struct AbsentNameHuman {
     pub id: Id<AbsentNameHuman>,
     #[validate(absence)]
@@ -1286,7 +1286,7 @@ pub struct AbsentNameHuman {
 crate::ser_model!(AbsentNameHuman);
 
 /// See [`AbsentNameHuman`].
-#[model(table = "humans")]
+#[model(table_name = "humans")]
 pub struct PresentNameHuman {
     pub id: Id<PresentNameHuman>,
     #[validate(presence)]
@@ -1297,7 +1297,7 @@ crate::ser_model!(PresentNameHuman);
 /// `MyClass` of `numericality_validation_test` (`test_on_abstract_class`): `numeric_data` with
 /// `validates :bank_balance, numericality: { equal_to: 10_000_000.12 }`. The value is already a
 /// typed decimal, so the rule is the bound (`range` with both ends equal).
-#[model(table = "numeric_data")]
+#[model(table_name = "numeric_data")]
 pub struct BalancedNumeric {
     pub id: Id<BalancedNumeric>,
     #[validate(range(min = balance(), max = balance()))]
@@ -1311,7 +1311,7 @@ fn balance() -> Decimal {
 
 /// `Interest` with `validates_presence_of :human` (`association_validation_test`): the
 /// belongs_to is present when its key is.
-#[model(table = "interests")]
+#[model(table_name = "interests")]
 pub struct HumanInterest {
     pub id: Id<HumanInterest>,
     pub topic: Option<String>,
@@ -1325,7 +1325,7 @@ pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// `Topic` with an `after_initialize` that sets a flag (`dup_test.rb` `test_dup_after_initialize_callbacks`, D743).
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct DupTopic {
     pub id: Id<DupTopic>,
     pub title: Option<String>,

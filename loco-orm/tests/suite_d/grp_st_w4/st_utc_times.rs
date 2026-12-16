@@ -8,7 +8,7 @@ use chrono::{DateTime, FixedOffset, Utc};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "st_utc_times")]
+#[model(table_name = "st_utc_times")]
 pub struct UtcTime {
     pub id: Id<UtcTime>,
     pub at: Timestamp,
@@ -57,7 +57,7 @@ async fn offset_times_are_stored_as_utc_instants_on_postgres() {
     .await;
 }
 
-#[model(table = "st_utc_one")]
+#[model(table_name = "st_utc_one")]
 pub struct UtcOne {
     pub id: Id<UtcOne>,
     pub at: Timestamp,

@@ -9,13 +9,13 @@ use loco_orm_conformance::arel::User;
 use loco_orm_conformance::prelude::*;
 
 /// `zomg(name)`: `SELECT * FROM zomg` of the test.
-#[model(table = "zomg", key = none)]
+#[model(table_name = "zomg", primary_key = none)]
 pub struct Zomg {
     pub name: Option<String>,
 }
 
 /// The derived table `foo` of `manager.as(Arel.sql("foo"))`: one column, `name`.
-#[model(table = "foo", key = none)]
+#[model(table_name = "foo", primary_key = none)]
 pub struct Foo {
     pub name: Option<String>,
 }
@@ -33,7 +33,7 @@ async fn arel__select_manager__test_backwards_compatibility_as_can_make_a_subsel
 /// The derived table `omg` of `manager2.as(Arel.sql("omg"))`: `SELECT * FROM "users"` read under an
 /// alias, whose one outer column is `lol`. Its fields are the types of the `users` columns in order
 /// (the inner select lists them, which is Rails' `*`); `lol` stands where `name` is.
-#[model(table = "omg", key = none)]
+#[model(table_name = "omg", primary_key = none)]
 pub struct Omg {
     pub id: Id<User>,
     pub lol: Option<String>,
@@ -75,13 +75,13 @@ async fn arel__select_manager__test_backwards_compatibility_from_should_support_
 }
 
 /// `comments` read by its `user_id` (the grouped subselect of the join test).
-#[model(table = "comments", key = none)]
+#[model(table_name = "comments", primary_key = none)]
 pub struct UserComment {
     pub user_id: Option<i64>,
 }
 
 /// The derived table `counts` of the join test: the grouped `user_id` and its `count`.
-#[model(table = "counts", key = none)]
+#[model(table_name = "counts", primary_key = none)]
 pub struct Counts {
     pub user_id: Option<i64>,
     #[column(name = "count")]

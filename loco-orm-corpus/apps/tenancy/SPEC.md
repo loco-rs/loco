@@ -3,7 +3,7 @@
 No clock. `members` (tenant_id, email, name; four rows over tenants 1 and 2), `acme_widgets` / `beta_widgets` (prefix per tenant), and on PostgreSQL `t_acme.docs` / `t_beta.docs`
 (one table name in two schemas). Rails: `Current` (`CurrentAttributes`), `default_scope { where(tenant_id: Current.tenant_id) }`, `validates :email, uniqueness: { scope: :tenant_id }`,
 `table_name_prefix`, `schema_search_path=`. Loco: a `tokio::task_local!` cell for the tenant (`with_tenant` restores it, also on panic), `#[model(default_scope = f)]`,
-`#[validate(unique(scope = tenant_id))]`, `#[model(table_prefix = ..)]`, `ConnectOptions::schema_search_path` and `SET LOCAL search_path` in a transaction.
+`#[validate(uniqueness(scope = tenant_id))]`, `#[model(table_prefix = ..)]`, `ConnectOptions::schema_search_path` and `SET LOCAL search_path` in a transaction.
 
 | step | covers |
 |---|---|

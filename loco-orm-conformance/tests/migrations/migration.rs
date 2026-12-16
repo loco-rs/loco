@@ -2556,7 +2556,7 @@ async fn migration__test_changing_column_null_with_default() {
 /// `BigNumber`: the table `GiveMeBigNumbers` makes. `value_of_e` declares no precision or
 /// scale (an unbounded `numeric`, D262); the scale-0 columns are integers in Rails and
 /// `Decimal`s here, cast to integers where Rails reads them (`integer`).
-#[model(table = "big_numbers")]
+#[model(table_name = "big_numbers")]
 pub struct BigNumber {
     pub id: Id<BigNumber>,
     #[column(decimal(10, 2))]

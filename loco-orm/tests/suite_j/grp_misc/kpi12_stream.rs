@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 use std::time::Duration;
 
-#[model(table = "ks_notes")]
+#[model(table_name = "ks_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub owner: String,

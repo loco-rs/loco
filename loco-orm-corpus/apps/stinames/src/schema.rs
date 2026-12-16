@@ -58,7 +58,7 @@ pub struct Owner {
     pub name: String,
 }
 
-#[model(table = "vehicles", sti(column = kind))]
+#[model(table_name = "vehicles", sti(column = kind))]
 #[belongs_to(owner: Owner)]
 pub struct Vehicle {
     pub id: Id<Vehicle>,
@@ -68,7 +68,7 @@ pub struct Vehicle {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Car, Kind::SportsCar]))]
+#[model(table_name = "vehicles", sti(column = kind, kinds = [Kind::Car, Kind::SportsCar]))]
 #[belongs_to(owner: Owner)]
 pub struct Car {
     pub id: Id<Car>,
@@ -78,7 +78,7 @@ pub struct Car {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Truck]))]
+#[model(table_name = "vehicles", sti(column = kind, kinds = [Kind::Truck]))]
 pub struct Truck {
     pub id: Id<Truck>,
     pub kind: Kind,
@@ -87,7 +87,7 @@ pub struct Truck {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::SportsCar]))]
+#[model(table_name = "vehicles", sti(column = kind, kinds = [Kind::SportsCar]))]
 pub struct SportsCar {
     pub id: Id<SportsCar>,
     pub kind: Kind,
@@ -96,7 +96,7 @@ pub struct SportsCar {
     pub owner_id: Option<Id<Owner>>,
 }
 
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Boat]))]
+#[model(table_name = "vehicles", sti(column = kind, kinds = [Kind::Boat]))]
 pub struct Boat {
     pub id: Id<Boat>,
     pub kind: Kind,

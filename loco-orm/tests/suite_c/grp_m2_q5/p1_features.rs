@@ -21,7 +21,7 @@ use loco_orm::raw;
 use loco_orm::Dialect;
 
 /// Two `updated` stamps (a datetime and a date) and one `created`.
-#[model(table = "p1_gadgets")]
+#[model(table_name = "p1_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget, i32>,
     pub name: String,
@@ -35,7 +35,7 @@ pub struct Gadget {
 }
 
 /// The key comes from `before_create`, not from the database.
-#[model(table = "p1_numbered", callbacks)]
+#[model(table_name = "p1_numbered", callbacks)]
 pub struct Numbered {
     pub id: Id<Numbered, i32>,
     pub label: String,
@@ -49,7 +49,7 @@ impl Callbacks for Numbered {
 }
 
 /// A table in the `public` schema, named with it.
-#[model(table = "public.p1_ledgers")]
+#[model(table_name = "public.p1_ledgers")]
 pub struct Ledger {
     pub id: Id<Ledger, i32>,
     pub name: String,

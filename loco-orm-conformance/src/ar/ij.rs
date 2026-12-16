@@ -21,7 +21,7 @@ use crate::ser::Ser;
 /// `Author`: the filtered `has_many :posts` of `author.rb`, `has_many :essays, primary_key: :name,
 /// as: :writer` (the `writer_type` test is the relation's filter, as in T4), the `has_one`s of
 /// the cascaded rows and the categorizations.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[belongs_to(author_address: AuthorAddress, foreign_key = author_address_id)]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(thinking_posts: Post, foreign_key = author_id,
@@ -56,14 +56,14 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// An `author_addresses` row.
-#[model(table = "author_addresses")]
+#[model(table_name = "author_addresses")]
 pub struct AuthorAddress {
     pub id: Id<AuthorAddress>,
 }
 crate::ser_model!(AuthorAddress);
 
 /// `Post` over `posts` (no STI: the rows here never read the `type` column).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 // `has_many :comments_with_extending, extend: ..`: the same statement as `comments` (the
@@ -97,7 +97,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `FirstPost` (`post.rb`): `default_scope { where(id: 1) }`.
-#[model(table = "posts", default_scope = only_first)]
+#[model(table_name = "posts", default_scope = only_first)]
 pub struct FirstPost {
     pub id: Id<FirstPost>,
     pub author_id: Option<Id<Author>>,
@@ -117,7 +117,7 @@ loco_orm::alias!(
 );
 
 /// `Comment`: `belongs_to :post`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -148,7 +148,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// An `essays` row.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 pub struct Essay {
     pub id: Id<Essay>,
     pub name: Option<String>,
@@ -161,7 +161,7 @@ crate::ser_model!(Essay);
 
 /// `Post` with `has_many :taggings, as: :taggable`, `has_many :tags, through: :taggings` and
 /// `has_many :misc_tags, -> { where tags: { name: "Misc" } }, through: :taggings, source: :tag`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: Tagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 #[has_many(misc_tags: Tag, through = taggings, source = tag, scope = |q| q.filter(Tag::name.eq("Misc")))]
@@ -173,7 +173,7 @@ pub struct TaggedPost {
 crate::ser_model!(TaggedPost);
 
 /// A `tags` row.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: Option<String>,
@@ -181,12 +181,12 @@ pub struct Tag {
 crate::ser_model!(Tag);
 
 /// `Tagging`: `belongs_to :tag`, `belongs_to :taggable, polymorphic: true`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Option<Id<Tag>>,
-    #[morph_to(TaggedPost = "Post")]
+    #[polymorphic(TaggedPost = "Post")]
     pub taggable: TaggingTaggable,
 }
 crate::ser_model!(Tagging);
@@ -194,7 +194,7 @@ crate::ser_model!(Tagging);
 // ---- categories_posts and the reserved word `group` ----------------------------------------------
 
 /// A `categories` row, read through the alias `group`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 pub struct Category {
     pub id: Id<Category>,
     pub name: String,
@@ -207,7 +207,7 @@ loco_orm::alias!(
 );
 
 /// `Post::CategoryPost`: `belongs_to :group, foreign_key: :category_id, class_name: "Category"`.
-#[model(table = "categories_posts")]
+#[model(table_name = "categories_posts")]
 #[belongs_to(group: Category, foreign_key = category_id)]
 pub struct CategoryPost {
     pub id: Id<CategoryPost>,
@@ -225,7 +225,7 @@ impl Ser for CategoryPost {
 // ---- people: agents, friendships, favorite references -------------------------------------------
 
 /// `Person`: `belongs_to :primary_contact`, `has_many :agents`, the favorite reference and its job.
-#[model(table = "people")]
+#[model(table_name = "people")]
 #[belongs_to(primary_contact: Person, foreign_key = primary_contact_id)]
 #[has_many(agents: Person, foreign_key = primary_contact_id)]
 #[has_one(favorite_reference: Reference, foreign_key = person_id, scope = |q| q.filter(Reference::favorite.eq(true)))]
@@ -265,7 +265,7 @@ loco_orm::alias!(pub PrimaryContactsPeople = Person as "primary_contacts_people"
 loco_orm::alias!(pub AgentsPeople4 = Person as "agents_people_4");
 
 /// `Reference`: `belongs_to :person`, `belongs_to :job`.
-#[model(table = "references")]
+#[model(table_name = "references")]
 #[belongs_to(person: Person, foreign_key = person_id)]
 #[belongs_to(job: Job, foreign_key = job_id)]
 pub struct Reference {
@@ -277,14 +277,14 @@ pub struct Reference {
 crate::ser_model!(Reference);
 
 /// A `jobs` row.
-#[model(table = "jobs")]
+#[model(table_name = "jobs")]
 pub struct Job {
     pub id: Id<Job>,
 }
 crate::ser_model!(Job);
 
 /// `Friendship`: `belongs_to :friend`, `:follower`, and a `has_one .. through` job for each.
-#[model(table = "friendships")]
+#[model(table_name = "friendships")]
 #[belongs_to(friend: Person, foreign_key = friend_id)]
 #[belongs_to(follower: Person, foreign_key = follower_id)]
 #[has_one(friend_favorite_reference_job: Job, through = friend, source = favorite_reference_job)]
@@ -299,7 +299,7 @@ crate::ser_model!(Friendship);
 // ---- companies and accounts: the ping-pong preload ------------------------------------------------
 
 /// `Firm < Company`: `has_one :account`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichFirm::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichFirm::Firm]))]
 #[has_one(account: Account, foreign_key = firm_id)]
 pub struct Firm {
     pub id: Id<Firm>,
@@ -317,7 +317,7 @@ pub enum WhichFirm {
 }
 
 /// `Account`: `belongs_to :firm`.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(firm: Firm, foreign_key = firm_id)]
 pub struct Account {
     pub id: Id<Account>,
@@ -349,7 +349,7 @@ impl Ser for Account {
 
 /// `Vertex`: `has_and_belongs_to_many :sources, class_name: "Vertex", join_table: "edges",
 /// foreign_key: "sink_id", association_foreign_key: "source_id"`.
-#[model(table = "vertices")]
+#[model(table_name = "vertices")]
 #[has_and_belongs_to_many(sources: Vertex, join_table = "edges", foreign_key = "sink_id", association_foreign_key = "source_id")]
 pub struct Vertex {
     pub id: Id<Vertex>,
@@ -391,7 +391,7 @@ pub fn recorded_comments() -> Vec<Value> {
 }
 
 /// `Author` with `has_one :recent_post, -> { order(id: :desc) }`.
-#[model(table = "authors", callbacks)]
+#[model(table_name = "authors", callbacks)]
 #[has_one(recent_post: HookedPost, foreign_key = author_id, scope = |q| q.order(HookedPost::id.desc()))]
 #[has_one(recent_response: HookedComment, through = recent_post, source = comments)]
 pub struct HookedAuthor {
@@ -413,7 +413,7 @@ impl Ser for HookedAuthor {
 }
 
 /// `Post` of the hooked family.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: HookedComment, foreign_key = post_id)]
 pub struct HookedPost {
     pub id: Id<HookedPost>,
@@ -424,7 +424,7 @@ pub struct HookedPost {
 crate::ser_model!(HookedPost);
 
 /// `Comment` with `after_initialize` and `belongs_to :author, polymorphic: true`.
-#[model(table = "comments", callbacks)]
+#[model(table_name = "comments", callbacks)]
 pub struct HookedComment {
     pub id: Id<HookedComment>,
     pub post_id: Id<HookedPost>,
@@ -438,7 +438,7 @@ pub struct HookedComment {
     #[column(default)]
     pub children_count: Option<i32>,
     pub parent_id: Option<i32>,
-    #[morph_to(HookedAuthor = "Author")]
+    #[polymorphic(HookedAuthor = "Author")]
     pub author: HookedCommentAuthor,
     pub resource_id: Option<String>,
     pub resource_type: Option<String>,

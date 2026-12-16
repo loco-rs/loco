@@ -371,16 +371,7 @@ fn inline_limit_view(statement: &Statement) -> Option<(String, usize)> {
 
 /// [`inline_limit_view`] with its text kept: a statement sent again with the same text and limit
 /// (the shared text of a cached shape) reuses the rewritten text instead of building it.
-fn inline_limit_shared(statement: &Statement) -> Option<(Arc<str>, usize)> {
-    type Memo = (
-        crate::ast::SqlText,
-        Option<i64>,
-        Option<i64>,
-        Option<(Arc<str>, usize)>,
-    );
-    thread_local! {
-        static MEMO: std::cell::RefCell<Vec<Memo>> = const { std::cell::RefCell::new(Vec::new()) };
-    }
+fn inline_limit_shared(memo: &LimitMemo, statement: &Statement) -> Option<(Arc<str>, usize)> {
     let sql = statement.sql.as_str();
     let tail = |at: usize| match statement.binds.get(at) {
         Some(Bind::I64(v)) => Some(*v),
@@ -392,8 +383,8 @@ fn inline_limit_shared(statement: &Statement) -> Option<(Arc<str>, usize)> {
     } else {
         (n.checked_sub(1).and_then(tail), None)
     };
-    let found = MEMO.try_with(|memo| {
-        memo.borrow().iter().find_map(|(text, l, o, out)| {
+    let found = memo.lock().ok().and_then(|memo| {
+        memo.iter().find_map(|(text, l, o, out)| {
             (std::ptr::eq(text.as_str().as_ptr(), sql.as_ptr())
                 && text.as_str().len() == sql.len()
                 && *l == limit
@@ -401,19 +392,29 @@ fn inline_limit_shared(statement: &Statement) -> Option<(Arc<str>, usize)> {
                 .then(|| out.clone())
         })
     });
-    if let Ok(Some(out)) = found {
+    if let Some(out) = found {
         return out;
     }
     let out = inline_limit_view(statement).map(|(text, keep)| (Arc::<str>::from(text), keep));
-    let _ = MEMO.try_with(|memo| {
-        let mut memo = memo.borrow_mut();
+    if let Ok(mut memo) = memo.lock() {
         if memo.len() >= 32 {
             memo.clear();
         }
         memo.push((statement.sql.clone(), limit, offset, out.clone()));
-    });
+    }
     out
 }
+
+/// Rewritten limit texts kept by a pool: the statement text (by address) and its limit and
+/// offset, then the text with them written in and how many binds it keeps.
+type LimitMemo = std::sync::Mutex<
+    Vec<(
+        crate::ast::SqlText,
+        Option<i64>,
+        Option<i64>,
+        Option<(Arc<str>, usize)>,
+    )>,
+>;
 
 /// Set once any statement touches connection-local state (TEMP objects, ATTACH/DETACH). A read
 /// connection of its own cannot see that state, so from then on every read stays on sqlx. It is
@@ -1313,6 +1314,7 @@ pub(crate) struct ReadPool {
     busy_ms: u32,
     cap: usize,
     idle: std::sync::Mutex<Vec<ReadConn>>,
+    limits: LimitMemo,
     opened: std::sync::atomic::AtomicUsize,
     broken: std::sync::atomic::AtomicBool,
 }
@@ -1423,6 +1425,7 @@ impl ReadPool {
                 (config.max_connections as usize).clamp(1, 8)
             },
             idle: std::sync::Mutex::new(Vec::new()),
+            limits: std::sync::Mutex::new(Vec::new()),
             opened: std::sync::atomic::AtomicUsize::new(0),
             broken: std::sync::atomic::AtomicBool::new(false),
         }))
@@ -1568,7 +1571,7 @@ impl Handle {
         {
             return None;
         }
-        let limited = inline_limit_shared(statement);
+        let limited = inline_limit_shared(&pool.limits, statement);
         let (sql, binds): (&str, &[Bind]) = match &limited {
             Some((text, keep)) => (&**text, &statement.binds[..*keep]),
             None => (statement.sql.as_str(), statement.binds.as_slice()),

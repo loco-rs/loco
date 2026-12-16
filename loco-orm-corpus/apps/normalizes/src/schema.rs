@@ -90,7 +90,7 @@ pub fn upcase(s: String) -> Option<String> {
 pub struct User {
     pub id: Id<User>,
     #[column(normalize = strip_down)]
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub email: String,
     #[column(normalize = squish)]
     pub name: String,

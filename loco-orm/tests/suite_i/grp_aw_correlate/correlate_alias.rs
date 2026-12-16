@@ -11,7 +11,7 @@ use loco_orm::raw;
 use loco_orm::sql::{cast, coalesce, count};
 use loco_orm::{alias, correlate_alias};
 
-#[model(table = "ca_posts")]
+#[model(table_name = "ca_posts")]
 pub struct Pst {
     pub id: Id<Pst>,
     pub reply_to_id: Option<Id<Pst>>,

@@ -39,7 +39,7 @@ pub fn take_log() -> Vec<String> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(table = "notes", callbacks)]
+#[model(table_name = "notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,

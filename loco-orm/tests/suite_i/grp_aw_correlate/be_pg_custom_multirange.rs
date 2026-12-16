@@ -17,7 +17,7 @@ impl CustomRangeType for Words {
     type Subtype = String;
 }
 
-#[model(table = "be_word_ranges")]
+#[model(table_name = "be_word_ranges")]
 pub struct Row {
     pub id: Id<Row>,
     pub words: Option<PgMultirange<CustomRange<Words>>>,

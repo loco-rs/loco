@@ -6,7 +6,7 @@ pub enum LastRead {
     Read = 3,
 }
 
-#[model(table = "ui_books")]
+#[model(table_name = "ui_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub last_read: LastRead,

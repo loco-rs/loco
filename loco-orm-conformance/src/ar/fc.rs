@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 
 /// `Company` with `has_many :contracts` and the two columns `pluck(:name, :developer_id)` reads.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(contracts: FcContract, foreign_key = company_id)]
 pub struct FcCompany {
     pub id: Id<FcCompany>,
@@ -15,7 +15,7 @@ pub struct FcCompany {
 crate::ser_model!(FcCompany);
 
 /// `Contract`: `belongs_to :company`, `belongs_to :developer` (the plain key).
-#[model(table = "contracts")]
+#[model(table_name = "contracts")]
 pub struct FcContract {
     pub id: Id<FcContract>,
     pub developer_id: Option<i64>,

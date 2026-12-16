@@ -13,7 +13,7 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "kq_rows")]
+#[model(table_name = "kq_rows")]
 pub struct Row {
     pub id: Id<Row>,
     pub name: String,

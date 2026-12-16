@@ -362,7 +362,7 @@ pub struct Label {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "issue_labels", key = (issue_id, label_id))]
+#[model(table_name = "issue_labels", primary_key = (issue_id, label_id))]
 #[belongs_to(issue: Issue)]
 #[belongs_to(label: Label)]
 pub struct IssueLabel {
@@ -403,7 +403,7 @@ pub struct ApiKey {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "audit_events")]
+#[model(table_name = "audit_events")]
 pub struct AuditEvent {
     pub id: Id<AuditEvent>,
     pub account_id: Option<i64>,

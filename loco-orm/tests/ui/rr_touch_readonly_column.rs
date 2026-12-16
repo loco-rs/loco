@@ -1,7 +1,7 @@
 // Rails' `touch(:born_at)` on an `attr_readonly` column raises `ActiveRecordError`: here it does not compile.
 use loco_orm::prelude::*;
 
-#[model(table = "rr_people")]
+#[model(table_name = "rr_people")]
 pub struct Person {
     pub id: Id<Person>,
     #[column(readonly)]

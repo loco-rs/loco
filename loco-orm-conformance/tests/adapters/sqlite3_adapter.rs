@@ -154,7 +154,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals
     check("L468", &pairs(&r));
 }
 
-#[loco_orm::model(table = "dual_encodings")]
+#[loco_orm::model(table_name = "dual_encodings")]
 pub struct DualEncoding {
     pub id: loco_orm::Id<DualEncoding>,
     pub name: Option<String>,

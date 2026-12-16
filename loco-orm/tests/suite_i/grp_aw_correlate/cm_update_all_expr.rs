@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
 // guide: update_all with a column expression
-#[model(table = "cm_counters")]
+#[model(table_name = "cm_counters")]
 pub struct Counter {
     pub id: Id<Counter>,
     pub name: String,

@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::{Keyed, Member, Owner};
 
 /// `Author` as `category.rb` reads it.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post: crate::ar::assoc::f1::Post, foreign_key = author_id)]
 pub struct AuAuthor {
     pub id: Id<AuAuthor>,
@@ -22,7 +22,7 @@ crate::ser_model!(AuAuthor);
 
 /// `Category`: `has_many :categorizations`, `has_many :authors, through: :categorizations`,
 /// over a `Categorization` that `repair_validations` made always invalid.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: StrictCategorization, foreign_key = category_id)]
 #[has_many(authors: AuAuthor, through = categorizations, source = author)]
 pub struct StrictCategory {
@@ -35,7 +35,7 @@ pub struct StrictCategory {
 crate::ser_model!(StrictCategory);
 
 /// `Categorization.validate { |r| r.errors.add(:base, "Invalid Categorization") }`.
-#[model(table = "categorizations", callbacks)]
+#[model(table_name = "categorizations", callbacks)]
 #[belongs_to(category: StrictCategory, foreign_key = category_id)]
 #[belongs_to(author: AuAuthor, foreign_key = author_id)]
 pub struct StrictCategorization {
@@ -57,7 +57,7 @@ impl Callbacks for StrictCategorization {
 // ---- `Car` with stored bulbs and tires attached to a new car ----------------------------------
 
 /// `Car`: `has_many :bulbs`, `has_many :tires`.
-#[model(table = "cars")]
+#[model(table_name = "cars")]
 #[has_many(bulbs: crate::ar::hm::HmBulb, foreign_key = car_id)]
 #[has_many(tires: AuTire, foreign_key = car_id)]
 #[has_many(callback_bulbs: AuCallbackBulb, foreign_key = car_id)]
@@ -78,7 +78,7 @@ pub struct AuCar {
 crate::ser_model!(AuCar);
 
 /// `Tire`: `belongs_to :car`.
-#[model(table = "tires")]
+#[model(table_name = "tires")]
 #[belongs_to(car: AuCar, foreign_key = car_id)]
 pub struct AuTire {
     pub id: Id<AuTire>,
@@ -108,7 +108,7 @@ pub fn take_log() -> Vec<&'static str> {
 
 /// `Eye` (`eye.rb`): callbacks registered before `has_one :iris`, the association's own autosave
 /// (`Chain::autosave`), then callbacks registered after it.
-#[model(table = "eyes", callbacks)]
+#[model(table_name = "eyes", callbacks)]
 #[has_one(iris: AuIris, foreign_key = eye_id, autosave)]
 pub struct AuEye {
     pub id: Id<AuEye>,
@@ -147,7 +147,7 @@ impl Callbacks for AuEye {
 }
 
 /// `Iris` (`eye.rb`): `belongs_to :eye`.
-#[model(table = "iris", callbacks)]
+#[model(table_name = "iris", callbacks)]
 #[belongs_to(eye: AuEye, foreign_key = eye_id)]
 pub struct AuIris {
     pub id: Id<AuIris>,
@@ -262,7 +262,7 @@ fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> 
 
 /// `Pirate`: `birds_with_add` (nested, `allow_destroy`), `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
 /// `accepts_nested_attributes_for` (so autosave).
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 #[has_many(
     birds_with_add: AuBird,
     foreign_key = pirate_id,
@@ -304,7 +304,7 @@ pub struct AuPirate {
 }
 crate::ser_model!(AuPirate);
 
-#[model(table = "birds", params)]
+#[model(table_name = "birds", params)]
 #[belongs_to(pirate: AuPirate, foreign_key = pirate_id)]
 pub struct AuBird {
     pub id: Id<AuBird>,
@@ -314,7 +314,7 @@ pub struct AuBird {
 }
 crate::ser_model!(AuBird);
 
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 pub struct AuParrot {
     pub id: Id<AuParrot>,
     #[validate(presence)]
@@ -357,7 +357,7 @@ pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
 // ---- `before_save :hi`, `after_save :bye` on a firm's contracts ---------------------------------
 
 /// `Firm`: `has_many :contracts`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(contracts: AuContract, foreign_key = company_id)]
 pub struct AuFirm {
     pub id: Id<AuFirm>,
@@ -366,7 +366,7 @@ pub struct AuFirm {
 crate::ser_model!(AuFirm);
 
 /// `Contract`: `before_save :hi, :update_metadata`, `after_save :bye`; the counters are the log.
-#[model(table = "contracts", callbacks)]
+#[model(table_name = "contracts", callbacks)]
 #[belongs_to(firm: AuFirm, foreign_key = company_id)]
 pub struct AuContract {
     pub id: Id<AuContract>,
@@ -398,7 +398,7 @@ pub fn count_of(log: &[&'static str], event: &'static str) -> usize {
 
 /// `PostWithAfterCreateCallback`: `has_many :comments`, then the callback that reads the saved
 /// comment and writes the post (`Chain::autosave` stands where `has_many` stands).
-#[model(table = "posts", callbacks)]
+#[model(table_name = "posts", callbacks)]
 #[has_many(comments: AuComment, foreign_key = post_id)]
 pub struct PostWithAfterCreate {
     pub id: Id<PostWithAfterCreate>,
@@ -408,7 +408,7 @@ pub struct PostWithAfterCreate {
 }
 crate::ser_model!(PostWithAfterCreate);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct AuComment {
     pub id: Id<AuComment>,
     pub post_id: Id<PostWithAfterCreate>,
@@ -444,7 +444,7 @@ impl Callbacks for PostWithAfterCreate {
 
 /// `Person` of `test_autosave_works_even_when_other_callbacks_update_the_parent_model`: the
 /// `after_create` that updates the person, then the autosaved `has_many :references`.
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 #[has_many(references: AuReference, foreign_key = person_id)]
 pub struct AuCbPerson {
     pub id: Id<AuCbPerson>,
@@ -459,7 +459,7 @@ pub struct AuCbPerson {
 crate::ser_model!(AuCbPerson);
 
 /// `Reference`: a row a person adopts.
-#[model(table = "references")]
+#[model(table_name = "references")]
 pub struct AuReference {
     pub id: Id<AuReference>,
     pub person_id: Option<Id<AuCbPerson>>,
@@ -494,7 +494,7 @@ fn defaulty(q: Query<AuCallbackBulb>) -> Query<AuCallbackBulb> {
 /// `Bulb` with `after_save { |record| record.car.bulbs.load }` /
 /// `before_save { |record| record.car.save && count += 1 }`: the hook reads the car's bulbs
 /// and saves the car, in the write's transaction (`after_write`).
-#[model(table = "bulbs", callbacks, default_scope = defaulty)]
+#[model(table_name = "bulbs", callbacks, default_scope = defaulty)]
 #[belongs_to(car: AuCar, foreign_key = car_id)]
 pub struct AuCallbackBulb {
     #[column(name = "ID")]
@@ -521,7 +521,7 @@ impl Callbacks for AuCallbackBulb {
 
 // ---- a category over plain categorizations (the rows a through graph persists) ----------------
 
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: AuCategorization, foreign_key = category_id)]
 #[has_many(authors: AuAuthor, through = categorizations, source = author)]
 pub struct AuCategory {
@@ -533,7 +533,7 @@ pub struct AuCategory {
 }
 crate::ser_model!(AuCategory);
 
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(author: AuAuthor, foreign_key = author_id)]
 pub struct AuCategorization {
     pub id: Id<AuCategorization>,
@@ -643,7 +643,7 @@ fn ensure_not_called<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(
     posts_with_callbacks: CbPost,
     foreign_key = author_id,
@@ -691,7 +691,7 @@ pub struct CbAuthor {
 }
 crate::ser_model!(CbAuthor);
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: CbAuthor, foreign_key = author_id)]
 pub struct CbPost {
     pub id: Id<CbPost>,
@@ -735,7 +735,7 @@ fn firm_after_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> R
 }
 
 /// `Firm`: `has_many :clients, dependent: :destroy, before_remove: .., after_remove: ..`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(
     clients: CbClient,
     foreign_key = firm_id,
@@ -751,7 +751,7 @@ pub struct CbFirm {
 }
 crate::ser_model!(CbFirm);
 
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 pub struct CbClient {
     pub id: Id<CbClient>,
     #[column(name = "type")]
@@ -762,7 +762,7 @@ pub struct CbClient {
 crate::ser_model!(CbClient);
 
 /// `Project`: `has_and_belongs_to_many :developers_with_callbacks`, logged on the project.
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 #[has_and_belongs_to_many(
     developers_with_callbacks: CbDeveloper,
     join_table = "developers_projects",
@@ -793,7 +793,7 @@ fn proc_dev_before<S, T: Keyed>(_: Owner<'_, S>, dev: Member<'_, T>) -> Result<(
     Ok(())
 }
 
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct CbDeveloper {
     pub id: Id<CbDeveloper>,
     pub name: Option<String>,
@@ -802,7 +802,7 @@ crate::ser_model!(CbDeveloper);
 
 // ---- a parrot with two habtm relations (`destroy_associations`) -------------------------------
 
-#[model(table = "parrots")]
+#[model(table_name = "parrots")]
 #[has_and_belongs_to_many(
     pirates: CbPirate,
     join_table = "parrots_pirates",
@@ -821,7 +821,7 @@ pub struct CbParrot {
 }
 crate::ser_model!(CbParrot);
 
-#[model(table = "pirates")]
+#[model(table_name = "pirates")]
 pub struct CbPirate {
     pub id: Id<CbPirate>,
     pub catchphrase: Option<String>,
@@ -834,7 +834,7 @@ pub struct CbPirate {
 }
 crate::ser_model!(CbPirate);
 
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 pub struct CbTreasure {
     pub id: Id<CbTreasure>,
     pub name: Option<String>,
@@ -849,7 +849,7 @@ crate::ser_model!(CbTreasure);
 // ---- records saved with a loaded association, and a pet whose owner is invalid ---------------
 
 /// `Firm`: `has_one :account, foreign_key: "firm_id"` over the whole `accounts` row.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_one(account: AuAccount, foreign_key = firm_id)]
 pub struct AuLoadedFirm {
     pub id: Id<AuLoadedFirm>,
@@ -860,7 +860,7 @@ pub struct AuLoadedFirm {
 crate::ser_model!(AuLoadedFirm);
 
 /// `Account`: `belongs_to :firm`.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 #[belongs_to(firm: AuLoadedFirm, foreign_key = firm_id)]
 pub struct AuAccount {
     pub id: Id<AuAccount>,
@@ -876,9 +876,9 @@ pub struct AuAccount {
 crate::ser_model!(AuAccount);
 
 /// `Owner` with `validate { errors.add(:base, :invalid) }`.
-#[model(table = "owners", callbacks)]
+#[model(table_name = "owners", callbacks)]
 pub struct InvalidOwner {
-    #[key]
+    #[primary_key]
     pub owner_id: i64,
     pub name: Option<String>,
     #[timestamp(none)]
@@ -895,10 +895,10 @@ impl Callbacks for InvalidOwner {
 }
 
 /// `Pet`: `belongs_to :owner, touch: true`.
-#[model(table = "pets")]
+#[model(table_name = "pets")]
 #[belongs_to(owner: InvalidOwner, foreign_key = owner_id, touch)]
 pub struct TouchPet {
-    #[key]
+    #[primary_key]
     pub pet_id: i64,
     pub name: Option<String>,
     pub owner_id: Option<i64>,
@@ -915,7 +915,7 @@ crate::ser_model!(TouchPet);
 
 /// `Treasure` (`treasure.rb`) with `has_and_belongs_to_many :rich_people, join_table:
 /// "peoples_treasures", validate: false`.
-#[model(table = "treasures")]
+#[model(table_name = "treasures")]
 #[has_and_belongs_to_many(
     rich_people: AuRichPerson,
     join_table = "peoples_treasures",
@@ -931,7 +931,7 @@ crate::ser_model!(AuTreasure);
 
 /// `RichPerson` (`person.rb`): `first_name` is required, as the rule that `validate: false` must not run
 /// (Rails' `before_validation` fills it in).
-#[model(table = "people", callbacks)]
+#[model(table_name = "people", callbacks)]
 pub struct AuRichPerson {
     pub id: Id<AuRichPerson>,
     #[validate(presence)]
@@ -963,7 +963,7 @@ impl Callbacks for AuRichPerson {
 
 /// `DestroyByParentBook` (`books`): `belongs_to :author`; `before_destroy :dont, unless:
 /// :destroyed_by_association` (`dont` is `throw :abort`).
-#[model(table = "books", callbacks)]
+#[model(table_name = "books", callbacks)]
 pub struct AuDestroyByParentBook {
     pub id: Id<AuDestroyByParentBook>,
     pub author_id: Option<Id<AuDestroyByParentAuthor>>,
@@ -983,7 +983,7 @@ impl Callbacks for AuDestroyByParentBook {
 }
 
 /// `DestroyByParentAuthor` (`authors`): `has_one :book, foreign_key: "author_id", dependent: :destroy`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(book: AuDestroyByParentBook, foreign_key = author_id, dependent = delete)]
 pub struct AuDestroyByParentAuthor {
     pub id: Id<AuDestroyByParentAuthor>,
@@ -992,7 +992,7 @@ pub struct AuDestroyByParentAuthor {
 crate::ser_model!(AuDestroyByParentAuthor);
 
 /// `Course` (`courses`, Rails' second test database): `has_and_belongs_to_many :professors`.
-#[model(table = "courses")]
+#[model(table_name = "courses")]
 pub struct AuCourse {
     pub id: Id<AuCourse>,
     pub name: String,
@@ -1001,7 +1001,7 @@ pub struct AuCourse {
 crate::ser_model!(AuCourse);
 
 /// `Professor` (`professors`): `has_and_belongs_to_many :courses`.
-#[model(table = "professors")]
+#[model(table_name = "professors")]
 #[has_and_belongs_to_many(
     courses: AuCourse,
     join_table = "courses_professors",
@@ -1015,7 +1015,7 @@ pub struct AuProfessor {
 crate::ser_model!(AuProfessor);
 
 /// `Firm` for the raising-client rows: `has_many :clients_of_firm, foreign_key: "client_of"`.
-#[model(table = "companies")]
+#[model(table_name = "companies")]
 #[has_many(clients_of_firm: AuRaiseClient, foreign_key = client_of, scope = |q| q.filter(AuRaiseClient::type_.eq("Client")).order(AuRaiseClient::id))]
 pub struct AuRaiseFirm {
     pub id: Id<AuRaiseFirm>,
@@ -1027,7 +1027,7 @@ crate::ser_model!(AuRaiseFirm);
 
 /// `Client` with `raise_on_save: true` (`before_save :raise_on_save_callback`, which raises
 /// `Client::RaisedOnSave`). The attribute is not a column, so a client named `Bad` raises.
-#[model(table = "companies", callbacks)]
+#[model(table_name = "companies", callbacks)]
 #[belongs_to(firm: AuRaiseFirm, foreign_key = client_of)]
 pub struct AuRaiseClient {
     pub id: Id<AuRaiseClient>,

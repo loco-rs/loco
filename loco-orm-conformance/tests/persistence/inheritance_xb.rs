@@ -18,7 +18,7 @@ pub enum Demod {
     Company,
 }
 
-#[model(table = "companies", sti(column = type_))]
+#[model(table_name = "companies", sti(column = type_))]
 pub struct DemodBase {
     pub id: Id<DemodBase>,
     #[column(name = "type")]
@@ -27,7 +27,7 @@ pub struct DemodBase {
 }
 loco_orm_conformance::ser_model!(DemodBase);
 
-#[model(table = "companies", sti(column = type_, kinds = [Demod::Company], within = [DemodBase]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [Demod::Company], within = [DemodBase]))]
 pub struct DemodCompany {
     pub id: Id<DemodCompany>,
     #[column(name = "type")]

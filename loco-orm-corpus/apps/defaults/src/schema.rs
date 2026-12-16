@@ -36,7 +36,7 @@ fn red() -> String {
     "red".to_owned()
 }
 
-#[model(table = "items")]
+#[model(table_name = "items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: Option<String>,
@@ -74,7 +74,7 @@ fn ten() -> i32 {
 }
 
 /// `attribute :qty, :integer, default: 10` over the same table.
-#[model(table = "items")]
+#[model(table_name = "items")]
 pub struct BigItem {
     pub id: Id<BigItem>,
     pub name: Option<String>,

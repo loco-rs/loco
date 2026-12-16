@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 // ---- authors, posts, comments, categories ---------------------------------------------------
 
 /// `AuthorAddress` (`author_address.rb`): `has_one :author`.
-#[model(table = "author_addresses")]
+#[model(table_name = "author_addresses")]
 #[has_one(author: Author, foreign_key = author_address_id)]
 pub struct AuthorAddress {
     pub id: Id<AuthorAddress>,
@@ -24,7 +24,7 @@ pub struct AuthorAddress {
 crate::ser_model!(AuthorAddress);
 
 /// `Author` (`author.rb`).
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[belongs_to(author_address: AuthorAddress)]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
@@ -72,7 +72,7 @@ pub struct Author {
 crate::ser_model!(Author);
 
 /// `AuthorFavorite` (`author_favorite.rb`): `belongs_to :author`, `belongs_to :favorite_author`.
-#[model(table = "author_favorites")]
+#[model(table_name = "author_favorites")]
 #[belongs_to(author: Author)]
 #[belongs_to(favorite_author: Author, foreign_key = favorite_author_id)]
 pub struct AuthorFavorite {
@@ -83,7 +83,7 @@ pub struct AuthorFavorite {
 crate::ser_model!(AuthorFavorite);
 
 /// `Post` (`post.rb`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(nonexistent_comments: Comment, foreign_key = post_id, scope = |q| q.filter(Comment::id.lt(Id::<Comment>::new(0))))]
@@ -121,7 +121,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `Comment` (`comment.rb`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -152,7 +152,7 @@ pub struct Comment {
 crate::ser_model!(Comment);
 
 /// `Category` (`category.rb`).
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_many(categorizations: Categorization, foreign_key = category_id)]
 #[has_many(authors: Author, through = categorizations, source = author)]
 pub struct Category {
@@ -166,7 +166,7 @@ pub struct Category {
 crate::ser_model!(Category);
 
 /// `Categorization` (`categorization.rb`).
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(category: Category, counter_cache = categorizations_count)]
 #[belongs_to(author: Author)]
 #[belongs_to(post: Post)]
@@ -183,7 +183,7 @@ crate::ser_model!(Categorization);
 // ---- tags, taggings -------------------------------------------------------------------------
 
 /// `Tag` (`tag.rb`).
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 #[has_many(taggings: Tagging, foreign_key = tag_id)]
 #[has_many(post_taggings: PostTagging, foreign_key = tag_id)]
 #[has_many(null_taggings: PostTagging, foreign_key = tag_id, scope = |q| q.none())]
@@ -199,7 +199,7 @@ pub struct Tag {
 crate::ser_model!(Tag);
 
 /// `Tagging` (`tagging.rb`) with `taggable` left as the two columns.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {
     pub id: Id<Tagging>,
@@ -214,14 +214,14 @@ pub struct Tagging {
 crate::ser_model!(Tagging);
 
 /// `Tagging` seen from a `Post`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 #[belongs_to(super_tag: Tag, foreign_key = super_tag_id)]
 pub struct PostTagging {
     pub id: Id<PostTagging>,
     pub tag_id: Option<Id<Tag>>,
     pub super_tag_id: Option<Id<Tag>>,
-    #[morph_to(Post)]
+    #[polymorphic(Post)]
     pub taggable: PostTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -230,7 +230,7 @@ pub struct PostTagging {
 crate::ser_model!(PostTagging);
 
 /// `Item` (`item.rb`): `has_one :tagging, as: :taggable`.
-#[model(table = "items")]
+#[model(table_name = "items")]
 #[has_one(tagging: ItemTagging, as = taggable)]
 pub struct Item {
     pub id: Id<Item>,
@@ -239,12 +239,12 @@ pub struct Item {
 crate::ser_model!(Item);
 
 /// `Tagging` seen from an `Item`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct ItemTagging {
     pub id: Id<ItemTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(Item)]
+    #[polymorphic(Item)]
     pub taggable: ItemTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -253,7 +253,7 @@ pub struct ItemTagging {
 crate::ser_model!(ItemTagging);
 
 /// `Rating` (`rating.rb`), the third target type of `Tagging.taggable` in the fixtures.
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 pub struct JRating {
     pub id: Id<JRating>,
     pub comment_id: Option<i32>,
@@ -263,12 +263,12 @@ crate::ser_model!(JRating);
 
 /// `Tagging` with `taggable` closed over every class the fixtures tag: `Post`, `Item` and
 /// `Rating` (`join_model_test.rb:679`, D841).
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct AnyTagging {
     pub id: Id<AnyTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(Post, Item, JRating = "Rating")]
+    #[polymorphic(Post, Item, JRating = "Rating")]
     pub taggable: AnyTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -279,51 +279,51 @@ crate::ser_model!(AnyTagging);
 // ---- find_post_with_dependency (`join_model_test.rb:759`) --------------------------------------
 
 /// `PostWithHasManyDeleteAll`: `has_many :taggings, as: :taggable, dependent: :delete_all`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: DeleteAllTagging, as = taggable, dependent = delete_all)]
 pub struct PostWithHasManyDeleteAll {
     pub id: Id<PostWithHasManyDeleteAll>,
 }
 /// The taggings of a [`PostWithHasManyDeleteAll`].
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct DeleteAllTagging {
     pub id: Id<DeleteAllTagging>,
-    #[morph_to(PostWithHasManyDeleteAll)]
+    #[polymorphic(PostWithHasManyDeleteAll)]
     pub taggable: DeleteAllTaggable,
 }
 
 /// `PostWithHasManyDestroy`: `has_many :taggings, as: :taggable, dependent: :destroy`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: DestroyTagging, as = taggable, dependent = delete)]
 pub struct PostWithHasManyDestroy {
     pub id: Id<PostWithHasManyDestroy>,
 }
 /// The taggings of a [`PostWithHasManyDestroy`].
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct DestroyTagging {
     pub id: Id<DestroyTagging>,
-    #[morph_to(PostWithHasManyDestroy)]
+    #[polymorphic(PostWithHasManyDestroy)]
     pub taggable: DestroyTaggable,
 }
 
 /// `PostWithHasOneDestroy`: `has_one :tagging, as: :taggable, dependent: :destroy`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_one(tagging: OneDestroyTagging, as = taggable, dependent = delete)]
 pub struct PostWithHasOneDestroy {
     pub id: Id<PostWithHasOneDestroy>,
 }
 /// The tagging of a [`PostWithHasOneDestroy`].
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 pub struct OneDestroyTagging {
     pub id: Id<OneDestroyTagging>,
-    #[morph_to(PostWithHasOneDestroy)]
+    #[polymorphic(PostWithHasOneDestroy)]
     pub taggable: OneDestroyTaggable,
 }
 
 // ---- aircraft / engines (pluralize_table_names = false) ------------------------------------
 
 /// `Aircraft` (`aircraft.rb`): `has_many :engines, foreign_key: "car_id"`.
-#[model(table = "aircraft")]
+#[model(table_name = "aircraft")]
 #[has_many(engines: Engine, foreign_key = car_id)]
 pub struct Aircraft {
     pub id: Id<Aircraft>,
@@ -337,7 +337,7 @@ pub struct Aircraft {
 crate::ser_model!(Aircraft);
 
 /// `Engine` (`engine.rb`), here over the aircraft.
-#[model(table = "engines")]
+#[model(table_name = "engines")]
 pub struct Engine {
     pub id: Id<Engine>,
     pub car_id: Option<Id<Aircraft>>,

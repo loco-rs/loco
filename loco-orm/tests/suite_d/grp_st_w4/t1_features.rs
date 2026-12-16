@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "t1_members")]
+#[model(table_name = "t1_members")]
 #[has_one(sponsor: Sponsor, as = sponsorable)]
 #[has_one(sponsor_club: Club, through = sponsor)]
 pub struct Member {
@@ -23,13 +23,13 @@ pub struct Member {
     pub name: String,
 }
 
-#[model(table = "t1_banners")]
+#[model(table_name = "t1_banners")]
 pub struct Banner {
     pub id: Id<Banner>,
     pub label: String,
 }
 
-#[model(table = "t1_clubs")]
+#[model(table_name = "t1_clubs")]
 #[has_one(sponsor: Sponsor)]
 #[has_one(sponsored_member: Member, through = sponsor, source = sponsorable, source_type = Member)]
 #[has_one(sponsored_banner: Banner, through = sponsor, source = sponsorable, source_type = Banner)]
@@ -38,12 +38,12 @@ pub struct Club {
     pub name: String,
 }
 
-#[model(table = "t1_sponsors")]
+#[model(table_name = "t1_sponsors")]
 #[belongs_to(sponsor_club: Club, foreign_key = club_id)]
 pub struct Sponsor {
     pub id: Id<Sponsor>,
     pub club_id: Id<Club>,
-    #[morph_to(Member, Banner)]
+    #[polymorphic(Member, Banner)]
     pub sponsorable: Sponsorable,
 }
 

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "aw_captains", callbacks)]
+#[model(table_name = "aw_captains", callbacks)]
 #[has_one(ship: Ship, foreign_key = captain_id)]
 pub struct Captain {
     pub id: Id<Captain>,
@@ -22,7 +22,7 @@ pub struct Captain {
 /// table is a different record.
 static COMMITTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-#[model(table = "aw_captains", callbacks)]
+#[model(table_name = "aw_captains", callbacks)]
 pub struct Skipper {
     pub id: Id<Skipper>,
     pub name: Option<String>,
@@ -39,7 +39,7 @@ impl Callbacks for Skipper {
 
 /// `has_many :marks, as: :markable, counter_cache: :marks_count` over a child whose
 /// `belongs_to :markable, polymorphic: true, counter_cache: :marks_count` counts the same column.
-#[model(table = "aw_posts")]
+#[model(table_name = "aw_posts")]
 #[has_many(marks: Mark, as = markable, counter_cache = marks_count)]
 pub struct Post {
     pub id: Id<Post>,
@@ -47,10 +47,10 @@ pub struct Post {
     pub marks_count: Option<i32>,
 }
 
-#[model(table = "aw_marks")]
+#[model(table_name = "aw_marks")]
 pub struct Mark {
     pub id: Id<Mark>,
-    #[morph_to(Post, counter_cache = marks_count)]
+    #[polymorphic(Post, counter_cache = marks_count)]
     pub markable: MarkMarkable,
 }
 
@@ -71,7 +71,7 @@ impl Callbacks for Captain {
     }
 }
 
-#[model(table = "aw_ships")]
+#[model(table_name = "aw_ships")]
 #[belongs_to(captain: Captain, foreign_key = captain_id)]
 pub struct Ship {
     pub id: Id<Ship>,

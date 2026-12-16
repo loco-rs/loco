@@ -1,7 +1,7 @@
 // `.on(..)` takes a validation context of a model, not a string: contexts are typed.
 use loco_orm::prelude::*;
 
-#[model(table = "vi_posts")]
+#[model(table_name = "vi_posts")]
 #[has_many(notes: Reviewed, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
@@ -9,7 +9,7 @@ pub struct Post {
     pub title: Option<String>,
 }
 
-#[model(table = "vi_reviews")]
+#[model(table_name = "vi_reviews")]
 pub struct Reviewed {
     pub id: Id<Reviewed>,
     pub post_id: Option<i64>,

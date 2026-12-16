@@ -59,7 +59,7 @@ pub trait PartialRow<M: Model>: Sized {
     /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
     /// columns take the target's key, as `assoc(rel).set` writes them to a stored row, and a column the
     /// shape already holds is replaced. A `belongs_to` only: a `has_one` keeps its key on the target and
-    /// a polymorphic `#[morph_to]` has no single target type. The answer is a [`Built`] shape, which
+    /// a polymorphic `#[polymorphic]` has no single target type. The answer is a [`Built`] shape, which
     /// can be created, read with [`related`](Self::related) or inserted in bulk.
     fn set<R>(self, _relation: R, target: &R::Target) -> Built<M>
     where
@@ -224,7 +224,7 @@ impl ThroughSource for MorphVia {}
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "the `source` of a `through` relation is not a relation of `{Self}`",
-    label = "`through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`",
+    label = "`through` names a relation of the join model with `source = ..`; a `#[polymorphic]` field needs `source_type`",
     note = "a `has_many ... through` looks for `source` (default: the singular relation name) on the join model"
 )]
 pub trait RelOf<const NAME: u64>: Model {
@@ -261,7 +261,7 @@ pub trait ThroughJoin: Relation {
     }
 }
 
-/// Hooks of a join model that has no primary key (`#[model(key = none, join_hooks)]`), whose rows an association removes by their
+/// Hooks of a join model that has no primary key (`#[model(primary_key = none, join_hooks)]`), whose rows an association removes by their
 /// column values: Rails' `after_destroy` of `LessonStudent` (D2808). A keyed join model has the whole `Callbacks` chain.
 pub trait JoinHooks: Sized {
     /// Run after the association took `self` out of the join.
@@ -420,7 +420,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
 }
 
 /// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
-/// `has_many as:` the type column too (an optional `#[morph_to]` on the target, D207).
+/// `has_many as:` the type column too (an optional `#[polymorphic]` on the target, D207).
 pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
     let mut sets: Vec<(&'static str, Bind)> = hop
         .to_cols()

@@ -15,7 +15,7 @@ fn take() -> Vec<String> {
     std::mem::take(&mut *LOG.lock().unwrap())
 }
 
-#[model(table = "xi_dba_owners")]
+#[model(table_name = "xi_dba_owners")]
 #[has_many(kids: Kid, dependent = delete)]
 #[has_one(badge: Badge, dependent = delete)]
 pub struct Owner {
@@ -23,7 +23,7 @@ pub struct Owner {
     pub name: String,
 }
 
-#[model(table = "xi_dba_kids", callbacks)]
+#[model(table_name = "xi_dba_kids", callbacks)]
 #[belongs_to(owner: Owner)]
 pub struct Kid {
     pub id: Id<Kid>,
@@ -40,7 +40,7 @@ impl Callbacks for Kid {
     }
 }
 
-#[model(table = "xi_dba_badges", callbacks)]
+#[model(table_name = "xi_dba_badges", callbacks)]
 #[belongs_to(owner: Owner)]
 pub struct Badge {
     pub id: Id<Badge>,

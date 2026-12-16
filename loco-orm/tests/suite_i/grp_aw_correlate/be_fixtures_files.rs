@@ -8,7 +8,7 @@ use loco_orm::fixtures::Fixtures;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "bef_parrots")]
+#[model(table_name = "bef_parrots")]
 pub struct Parrot {
     pub id: Id<Parrot>,
     pub name: String,

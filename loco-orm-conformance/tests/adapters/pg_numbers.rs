@@ -6,7 +6,7 @@ use loco_orm::raw;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "postgresql_numbers")]
+#[model(table_name = "postgresql_numbers")]
 pub struct PostgresqlNumber {
     pub id: Id<PostgresqlNumber>,
     pub single: f32,

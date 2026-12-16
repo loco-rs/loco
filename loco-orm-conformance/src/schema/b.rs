@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `bigint_array` (postgres only).
-#[model(table = "bigint_array")]
+#[model(table_name = "bigint_array")]
 pub struct BigintArray {
     pub id: Id<BigintArray>,
     // unmapped: big_int_data_points bigint[]
@@ -16,7 +16,7 @@ pub struct BigintArray {
 crate::ser_model!(BigintArray);
 
 /// Table `binaries` (postgres+sqlite).
-#[model(table = "binaries")]
+#[model(table_name = "binaries")]
 pub struct Binary {
     pub id: Id<Binary>,
     pub name: Option<String>,
@@ -27,7 +27,7 @@ pub struct Binary {
 crate::ser_model!(Binary);
 
 /// Table `birds` (postgres+sqlite).
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 pub struct Bird {
     pub id: Id<Bird>,
     pub name: Option<String>,
@@ -37,7 +37,7 @@ pub struct Bird {
 crate::ser_model!(Bird);
 
 /// Table `book_identifiers` (postgres+sqlite).
-#[model(table = "book_identifiers")]
+#[model(table_name = "book_identifiers")]
 pub struct BookIdentifier {
     pub id: Id<BookIdentifier, i32>,
     pub book_id: Option<i64>,
@@ -47,7 +47,7 @@ pub struct BookIdentifier {
 crate::ser_model!(BookIdentifier);
 
 /// Table `books` (postgres+sqlite).
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
     pub author_id: Option<i64>,
@@ -91,7 +91,7 @@ pub struct Book {
 crate::ser_model!(Book);
 
 /// Table `booleans` (postgres+sqlite).
-#[model(table = "booleans")]
+#[model(table_name = "booleans")]
 pub struct Boolean {
     pub id: Id<Boolean>,
     pub value: Option<bool>,
@@ -101,7 +101,7 @@ pub struct Boolean {
 crate::ser_model!(Boolean);
 
 /// Table `branches` (postgres+sqlite).
-#[model(table = "branches")]
+#[model(table_name = "branches")]
 pub struct Branch {
     pub id: Id<Branch>,
     pub branch_id: Option<i64>,
@@ -109,7 +109,7 @@ pub struct Branch {
 crate::ser_model!(Branch);
 
 /// Table `bulbs` (postgres+sqlite).
-#[model(table = "bulbs")]
+#[model(table_name = "bulbs")]
 pub struct Bulb {
     #[column(name = "ID")]
     pub id: Id<Bulb>,

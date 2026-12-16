@@ -182,7 +182,7 @@ async fn attribute_methods__test_setting_a_time_zone_aware_time_in_the_current_t
     .await;
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct ZoneTopic {
     pub id: Id<ZoneTopic>,
     pub written_on: Option<Written>,
@@ -229,7 +229,7 @@ async fn attribute_methods__test_removing_time_zone_aware_types() {
     .await;
 }
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct ZoneBonusTopic {
     pub id: Id<ZoneBonusTopic>,
     pub bonus_time: Option<Attr<ZonedTimeOfDayAttr>>,

@@ -3,7 +3,7 @@
 use loco_orm::prelude::*;
 use loco_orm::{Base, Registry, Scope, ShardKey};
 
-#[model(table = "birds")]
+#[model(table_name = "birds")]
 pub struct Bird {
     pub id: Id<Bird>,
 }

@@ -60,7 +60,7 @@ impl Change for Typed {
     }
 }
 
-#[model(table = "d960_s_people")]
+#[model(table_name = "d960_s_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub given: String,

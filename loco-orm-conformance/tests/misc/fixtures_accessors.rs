@@ -467,7 +467,7 @@ async fn fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and
 
 // ---- FixtureWithSetModelClassTest -------------------------------------------------------------
 
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: SetClassComment, foreign_key = post_id)]
 pub struct SetClassPost {
     pub id: Id<SetClassPost>,
@@ -479,7 +479,7 @@ pub struct SetClassPost {
 }
 loco_orm_conformance::ser_model!(SetClassPost);
 
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: SetClassPost, foreign_key = post_id)]
 pub struct SetClassComment {
     pub id: Id<SetClassComment>,

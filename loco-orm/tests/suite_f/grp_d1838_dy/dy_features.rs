@@ -16,7 +16,7 @@ use loco_orm::raw;
 use loco_orm::{Dialect, LikePattern};
 
 /// `Person`: a lock version, a name, no timestamps.
-#[model(table = "dy_people")]
+#[model(table_name = "dy_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub first_name: String,
@@ -25,14 +25,14 @@ pub struct Person {
 }
 
 /// `Parent`: a plain target.
-#[model(table = "dy_parents")]
+#[model(table_name = "dy_parents")]
 pub struct Parent {
     pub id: Id<Parent>,
     pub name: String,
 }
 
 /// `Node`: `belongs_to :parent`.
-#[model(table = "dy_nodes")]
+#[model(table_name = "dy_nodes")]
 #[belongs_to(parent: Parent, foreign_key = parent_id)]
 pub struct Node {
     pub id: Id<Node>,
@@ -41,7 +41,7 @@ pub struct Node {
 }
 
 /// `Cpk::Book`: a composite key `(author_id, id)`.
-#[model(table = "dy_books", key = (author_id, id))]
+#[model(table_name = "dy_books", primary_key = (author_id, id))]
 pub struct Book {
     pub author_id: i32,
     pub id: i32,
@@ -49,23 +49,23 @@ pub struct Book {
 }
 
 /// `serialize :content, coder: JSON` over a `text` column: a typed document in plain text.
-#[model(table = "dy_documents")]
+#[model(table_name = "dy_documents")]
 pub struct Document {
     pub id: Id<Document>,
     pub content: Option<Json<std::collections::BTreeMap<String, String>>>,
 }
 
 /// `Reply`: `validates_uniqueness_of :content, scope: :title`.
-#[model(table = "dy_replies")]
+#[model(table_name = "dy_replies")]
 pub struct Reply {
     pub id: Id<Reply>,
     pub title: Option<String>,
-    #[validate(unique(scope = title))]
+    #[validate(uniqueness(scope = title))]
     pub content: Option<String>,
 }
 
 /// `Topic`: a title and a timestamp pair.
-#[model(table = "dy_topics")]
+#[model(table_name = "dy_topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: Option<String>,

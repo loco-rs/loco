@@ -121,9 +121,9 @@ The statement is a single `INSERT INTO … (…) SELECT …`.
 # use loco_orm::prelude::*;
 # use loco_orm::sql::*;
 # fn main() {}
-# #[model(table = "drafts")]
+# #[model(table_name = "drafts")]
 # pub struct Draft { pub id: Id<Draft>, pub name: String, pub qty: i32 }
-# #[model(table = "items")]
+# #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub name: String, pub qty: i32, pub created_at: Timestamp, pub updated_at: Timestamp }
 # async fn guide_insert_select(db: &Db) -> Result<()> {
 // Copy every draft with stock into `items`, in one statement.
@@ -243,16 +243,16 @@ relation is declared, and put `params` on the target so `#[model]` writes `<Mode
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[model(table = "ships", params)]
+# #[model(table_name = "ships", params)]
 # #[belongs_to(captain: Captain)]
 # pub struct Ship { pub id: Id<Ship>, pub name: Option<String>, pub captain_id: Option<Id<Captain>> }
-#[model(table = "captains", params)]
+#[model(table_name = "captains", params)]
 #[has_many(birds: Bird, foreign_key = captain_id,
            nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
 #[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
 pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
 
-#[model(table = "birds", params)]
+#[model(table_name = "birds", params)]
 pub struct Bird {
     pub id: Id<Bird>,
     pub name: Option<String>,
@@ -276,10 +276,10 @@ Rails), and one optional field per column. Unknown keys do not deserialize (Rail
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "captains", params)]
+# #[model(table_name = "captains", params)]
 # #[has_many(birds: Bird, foreign_key = captain_id, nested(allow_destroy, limit = 10, index_errors))]
 # pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
-# #[model(table = "birds", params)]
+# #[model(table_name = "birds", params)]
 # pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String, pub captain_id: Option<Id<Captain>> }
 # async fn run(db: &Db) -> Result<()> {
 # let captain: Captain = any();
@@ -343,7 +343,7 @@ assert!(!cleared.has_changes_to_save());
 
 // `attr_readonly :ship`: the create shape sets it; the changeset has no `ship(..)` setter,
 // so `pirate.change().ship("Revenge")` is a compile error.
-#[model(table = "d2_pirates")]
+#[model(table_name = "d2_pirates")]
 pub struct Pirate {
     pub id: Id<Pirate>,
     pub catchphrase: Option<String>,
@@ -395,10 +395,10 @@ writes the count. One relation or a tuple of them.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[model(table = "replies")]
+# #[model(table_name = "replies")]
 # #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
 # pub struct Reply { pub id: Id<Reply>, pub parent_id: Id<Topic> }
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct Topic { /* .. */
 #   pub id: Id<Topic>,
@@ -441,9 +441,9 @@ the relation reaches (`related`, a preload, a `has_many through` read), and not 
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[model(table = "birds")]
+# #[model(table_name = "birds")]
 # pub struct Bird { pub id: Id<Bird>, pub nest_id: Option<Id<Nest>>, pub name: String, pub color: Option<String> }
-#[model(table = "nests")]
+#[model(table_name = "nests")]
 #[has_many(birds_with_note: Bird, foreign_key = nest_id, scope = |q| q.annotate("that sing"))]
 pub struct Nest { pub id: Id<Nest>, pub name: String }
 # fn main() {}
@@ -464,10 +464,10 @@ answers the rows created; the first error stops the loop, rows already inserted 
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "nests")]
+# #[model(table_name = "nests")]
 # #[has_many(birds: Bird, foreign_key = nest_id)]
 # pub struct Nest { pub id: Id<Nest>, pub name: String }
-# #[model(table = "birds")]
+# #[model(table_name = "birds")]
 # pub struct Bird { pub id: Id<Bird>, pub nest_id: Option<Id<Nest>>, pub name: String, pub color: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 # let nest: Nest = any();
@@ -520,7 +520,7 @@ explicit query. A timestamp column that is not managed takes the instant you giv
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "topics")]
+# #[model(table_name = "topics")]
 # pub struct Topic {
 #     pub id: Id<Topic>,
 #     pub title: String,
@@ -550,9 +550,9 @@ A loaded query is its rows: pass them to `excluding`.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "books")]
+# #[model(table_name = "books")]
 # pub struct Book { pub id: Id<Book>, pub title: String, pub format: Option<String> }
-# #[model(table = "orders", key = (shop_id, id))]
+# #[model(table_name = "orders", primary_key = (shop_id, id))]
 # pub struct Order { pub shop_id: i64, pub id: i64, pub status: String }
 # async fn run(db: &Db) -> Result<()> {
 # let first: Book = any();
@@ -579,7 +579,7 @@ counterpart.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
-# #[model(table = "books")]
+# #[model(table_name = "books")]
 # pub struct Book { pub id: Id<Book>, pub title: String, pub format: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]);
@@ -651,7 +651,7 @@ updates its own model is called again for that update, so guard it the way Rails
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
-# #[model(table = "notes", callbacks)]
+# #[model(table_name = "notes", callbacks)]
 # pub struct Note { pub id: Id<Note>, pub title: String, pub tag: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 let draft = Note::new().title("first");
@@ -680,7 +680,7 @@ A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `a
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Frog>(&db).await?; run(&db).await }
 # use loco_orm::{Lockable, Primary};
-# #[model(table = "frogs", callbacks)]
+# #[model(table_name = "frogs", callbacks)]
 # pub struct Frog { pub id: Id<Frog>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Frog {
@@ -702,9 +702,9 @@ built in, and a default scope you write stays a separate, explicit thing.
 ```rust,no_run
 use loco_orm::prelude::*;
 # fn main() {}
-# #[model(table = "authors")]
+# #[model(table_name = "authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
-# #[model(table = "posts")]
+# #[model(table_name = "posts")]
 # #[belongs_to(author: Author)]
 # #[has_many(comments: Comment, dependent = delete)]
 # pub struct Post {
@@ -716,12 +716,12 @@ use loco_orm::prelude::*;
 #     pub created_at: Timestamp,
 #     pub updated_at: Timestamp,
 # }
-# #[model(table = "comments")]
+# #[model(table_name = "comments")]
 # #[belongs_to(post: Post)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
 # async fn run(db: &Db, post: Post, id: Id<Post>) -> Result<()> {
 // in hand: `post`: Post, `id`: Id<Post>
-// #[model(table = "posts")]
+// #[model(table_name = "posts")]
 // #[belongs_to(author: Author)]
 // #[has_many(comments: Comment, dependent = delete)]
 // pub struct Post {
@@ -855,7 +855,7 @@ is (`create`, a changeset's `update` and `update_all`, `insert_all`, as Rails' `
 #     }).collect::<Vec<_>>().join(" "))
 # }
 # fn shout(code: String) -> String { code.trim().to_uppercase() }
-# #[model(table = "rr_widgets")]
+# #[model(table_name = "rr_widgets")]
 # pub struct Widget {
 #     pub id: Id<Widget>,
 #     #[column(normalize = titlecase)]
@@ -909,7 +909,7 @@ replaces it.
 #     }).collect::<Vec<_>>().join(" "))
 # }
 # fn shout(code: String) -> String { code.trim().to_uppercase() }
-# #[model(table = "rr_widgets")]
+# #[model(table_name = "rr_widgets")]
 # pub struct Widget {
 #     pub id: Id<Widget>,
 #     #[column(normalize = titlecase)]
@@ -948,7 +948,7 @@ tx.commit().await?;                                  // the one UPDATE
 `db.suppress::<Widget>()` makes a `create`/`update` through it answer `Error::Suppressed`. Code that
 holds another executor is not affected, and there is no thread state to restore.
 
-**`#[transient]` and `readonly` relations.** `#[transient] #[validate(length(min = 1))] nickname: String`
+**`#[transient]` and `readonly` relations.** `#[transient] #[validate(length(minimum = 1))] nickname: String`
 is a field with no column: the create shape and changeset set it, the rules read it, nothing stores it.
 `#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
 `Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
@@ -966,7 +966,7 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 **Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks of its own is touched at once (SPEC §12 row 45).
 
-**Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[morph_to(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
+**Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[polymorphic(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
 
 `tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
@@ -1043,14 +1043,14 @@ column as well.
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Visit>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
-# #[model(table = "visits")]
+# #[model(table_name = "visits")]
 # pub struct Visit {
 #     pub id: Id<Visit>,
 #     pub started_at: Timestamp,
 #     pub ended_at: Option<Timestamp>,
 #     pub duration_s: Option<i64>,
 # }
-# #[model(table = "visit_events")]
+# #[model(table_name = "visit_events")]
 # pub struct Event { pub id: Id<Event>, pub visit_id: Id<Visit>, pub occurred_at: Timestamp }
 # async fn run(db: &Db) -> Result<()> {
 // Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
@@ -1090,10 +1090,10 @@ it is the one statement Rails sends. What the owner collects before its save is 
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # fn main() {}
-# #[model(table = "firms")]
+# #[model(table_name = "firms")]
 # #[has_many(clients_of_firm: Client, foreign_key = firm_id)]
 # pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
-# #[model(table = "clients")]
+# #[model(table_name = "clients")]
 # #[belongs_to(firm: Firm)]
 # pub struct Client { pub id: Id<Client>, pub firm_id: Option<Id<Firm>>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
@@ -1124,7 +1124,7 @@ for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on a
 ## 547. `create_or_find_by` and a failed validation (XE, D1893)
 
 Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique { find_by!(attributes) }`.
-Only the database's unique violation reads the row back. A model whose `#[validate(unique)]` already says `taken` never reaches the INSERT:
+Only the database's unique violation reads the row back. A model whose `#[validate(uniqueness)]` already says `taken` never reaches the INSERT:
 Rails' `create` returns the invalid record (`create_or_find_by!` raises `RecordInvalid`), and Loco returns the validation error, the
 same one `create` returns, with no row read back. `find_or_create_by` reads first, so it finds the existing row before any validation.
 

@@ -1223,7 +1223,7 @@ impl Codec for DeveloperName {
 
 /// `AttributedDeveloper`: `attribute :name, DeveloperName.new`; the column is also ignored, so
 /// the typed attribute is the only reader.
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 pub struct AttributedDeveloper {
     pub id: Id<AttributedDeveloper>,
     pub name: Option<Coded<DeveloperName>>,

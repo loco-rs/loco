@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "people")]
+#[model(table_name = "people")]
 pub struct Person {
     pub id: Id<Person>,
     #[column(readonly)]

@@ -17,7 +17,7 @@ fn phone(value: String) -> Option<String> {
     (!digits.is_empty()).then_some(digits)
 }
 
-#[model(table = "xa_norm_users")]
+#[model(table_name = "xa_norm_users")]
 pub struct User {
     pub id: Id<User>,
     #[column(normalize = nick, apply_to_nil)]

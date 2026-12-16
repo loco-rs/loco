@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 use loco_orm::{raw, Graph, NestedMany};
 
-#[model(table = "xc_nd_captains", params)]
+#[model(table_name = "xc_nd_captains", params)]
 #[has_many(birds: Bird, foreign_key = captain_id, nested(allow_destroy, index_errors))]
 pub struct Captain {
     pub id: Id<Captain>,
     pub name: Option<String>,
 }
 
-#[model(table = "xc_nd_birds", params)]
+#[model(table_name = "xc_nd_birds", params)]
 #[has_many(parts: Part, foreign_key = bird_id, nested(allow_destroy, index_errors))]
 pub struct Bird {
     pub id: Id<Bird>,
@@ -22,7 +22,7 @@ pub struct Bird {
     pub captain_id: Option<Id<Captain>>,
 }
 
-#[model(table = "xc_nd_parts", params)]
+#[model(table_name = "xc_nd_parts", params)]
 pub struct Part {
     pub id: Id<Part>,
     #[validate(presence)]

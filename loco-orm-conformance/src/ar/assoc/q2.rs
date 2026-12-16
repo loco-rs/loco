@@ -6,7 +6,7 @@
 use loco_orm::prelude::*;
 
 /// `Post`: `has_and_belongs_to_many :categories` and `has_many :comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_and_belongs_to_many(categories: Category, join_table = "categories_posts")]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
@@ -17,7 +17,7 @@ pub struct Post {
 crate::ser_model!(Post);
 
 /// `Category`: `has_and_belongs_to_many :posts`.
-#[model(table = "categories")]
+#[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: Post, join_table = "categories_posts")]
 pub struct Category {
     pub id: Id<Category>,
@@ -26,7 +26,7 @@ pub struct Category {
 crate::ser_model!(Category);
 
 /// `Comment`: `belongs_to :post`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,

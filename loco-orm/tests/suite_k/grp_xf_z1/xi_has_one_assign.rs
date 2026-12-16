@@ -7,14 +7,14 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_owners")]
+#[model(table_name = "xi_owners")]
 #[has_one(badge: Badge, dependent = delete)]
 pub struct Owner {
     pub id: Id<Owner>,
     pub name: String,
 }
 
-#[model(table = "xi_badges")]
+#[model(table_name = "xi_badges")]
 #[belongs_to(owner: Owner)]
 #[has_one(crest: Crest, dependent = delete)]
 pub struct Badge {
@@ -23,7 +23,7 @@ pub struct Badge {
     pub title: String,
 }
 
-#[model(table = "xi_crests")]
+#[model(table_name = "xi_crests")]
 #[belongs_to(badge: Badge)]
 pub struct Crest {
     pub id: Id<Crest>,

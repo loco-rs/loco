@@ -339,7 +339,7 @@ inspect_tuples!(
 /// `impl Inspect for Model`; every other model uses the defaults.
 ///
 /// ```ignore
-/// #[model(table = "topics", inspect)]
+/// #[model(table_name = "topics", inspect)]
 /// pub struct Topic { /* .. */ }
 ///
 /// impl Inspect for Topic {

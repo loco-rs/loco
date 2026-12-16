@@ -1,6 +1,6 @@
 use loco_orm::prelude::*;
 
-#[model(table = "ui_comments", query_constraints = ())]
+#[model(table_name = "ui_comments", query_constraints = ())]
 pub struct Comment {
     pub id: Id<Comment>,
     pub blog_id: Option<i32>,

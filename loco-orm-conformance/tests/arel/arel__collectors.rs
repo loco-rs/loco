@@ -10,7 +10,7 @@ use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
 
 /// `users` with the two columns of `ast_with_binds`, both text.
-#[model(table = "users", key = none)]
+#[model(table_name = "users", primary_key = none)]
 pub struct CollectedUser {
     pub age: Option<String>,
     pub name: Option<String>,

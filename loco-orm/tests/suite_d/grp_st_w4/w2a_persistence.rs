@@ -20,7 +20,7 @@ use loco_orm::prelude::*;
 use loco_orm::Dialect;
 use loco_orm::{excluded, raw, ConnectOptions};
 
-#[model(table = "w2_books")]
+#[model(table_name = "w2_books")]
 pub struct Book {
     pub id: Id<Book>,
     pub isbn: String,
@@ -30,7 +30,7 @@ pub struct Book {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "w2_docs")]
+#[model(table_name = "w2_docs")]
 pub struct Doc {
     pub id: Id<Doc>,
     pub name: String,
@@ -41,7 +41,7 @@ pub struct Doc {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "w2_legacy")]
+#[model(table_name = "w2_legacy")]
 pub struct Legacy {
     pub id: Id<Legacy>,
     pub name: String,
@@ -52,7 +52,7 @@ pub struct Legacy {
     pub read_at: Option<Timestamp>,
 }
 
-#[model(table = "w2_plain")]
+#[model(table_name = "w2_plain")]
 pub struct Plain {
     pub id: Id<Plain>,
     pub name: String,

@@ -57,7 +57,7 @@ const T0: i64 = 1_767_225_600; // 2026-01-01T00:00:00Z
 const T1: i64 = T0 + 3600;
 const T2: i64 = T0 + 7200;
 
-#[model(table = "so_authors")]
+#[model(table_name = "so_authors")]
 #[has_many(posts: Post, dependent = delete)]
 #[has_many(notes: Note, through = posts, source = notes)]
 pub struct Author {
@@ -67,7 +67,7 @@ pub struct Author {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "so_posts")]
+#[model(table_name = "so_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, dependent = delete)]
 #[has_many(notes: Note, dependent = delete_all)]
@@ -84,7 +84,7 @@ pub struct Post {
 }
 
 /// A plain model: a dependent of a post.
-#[model(table = "so_comments")]
+#[model(table_name = "so_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -93,7 +93,7 @@ pub struct Comment {
 }
 
 /// A soft-deleted dependent of a post (`delete_all`).
-#[model(table = "so_notes")]
+#[model(table_name = "so_notes")]
 #[belongs_to(post: Post)]
 pub struct Note {
     pub id: Id<Note>,
@@ -114,7 +114,7 @@ fn history() -> Vec<String> {
     std::mem::take(&mut *HISTORY.lock().unwrap())
 }
 
-#[model(table = "so_tallies")]
+#[model(table_name = "so_tallies")]
 #[has_many(docs: Doc)]
 pub struct Tally {
     pub id: Id<Tally>,
@@ -123,7 +123,7 @@ pub struct Tally {
 }
 
 /// A soft-delete model with hooks and a counter cache.
-#[model(table = "so_docs", callbacks)]
+#[model(table_name = "so_docs", callbacks)]
 #[belongs_to(tally: Tally, counter_cache = docs_count)]
 pub struct Doc {
     pub id: Id<Doc>,
@@ -155,7 +155,7 @@ impl Callbacks for Doc {
 }
 
 /// `dependent = nullify` on a soft child, `dependent = restrict` on another.
-#[model(table = "so_pens")]
+#[model(table_name = "so_pens")]
 #[has_many(inks: Ink, dependent = nullify)]
 #[has_many(caps: Cap, dependent = restrict)]
 pub struct Pen {
@@ -165,7 +165,7 @@ pub struct Pen {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "so_inks")]
+#[model(table_name = "so_inks")]
 #[belongs_to(pen: Pen)]
 pub struct Ink {
     pub id: Id<Ink>,
@@ -174,7 +174,7 @@ pub struct Ink {
     pub deleted_at: Option<Timestamp>,
 }
 
-#[model(table = "so_caps")]
+#[model(table_name = "so_caps")]
 #[belongs_to(pen: Pen)]
 pub struct Cap {
     pub id: Id<Cap>,
@@ -188,7 +188,7 @@ fn mine(q: Query<Memo>) -> Query<Memo> {
 }
 
 /// A soft-delete model with a default scope.
-#[model(table = "so_memos", default_scope = mine)]
+#[model(table_name = "so_memos", default_scope = mine)]
 pub struct Memo {
     pub id: Id<Memo>,
     pub owner: String,

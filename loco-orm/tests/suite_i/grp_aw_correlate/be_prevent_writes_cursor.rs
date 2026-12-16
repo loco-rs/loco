@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "be_pw_cursor")]
+#[model(table_name = "be_pw_cursor")]
 pub struct Row {
     pub id: Id<Row>,
     pub name: String,

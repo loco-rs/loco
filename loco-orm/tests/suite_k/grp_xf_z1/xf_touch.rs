@@ -14,13 +14,13 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Db, Dialect};
 
-#[model(table = "xft_owners")]
+#[model(table_name = "xft_owners")]
 pub struct Owner {
     pub id: Id<Owner>,
     pub updated_at: Timestamp,
 }
 
-#[model(table = "xft_boards")]
+#[model(table_name = "xft_boards")]
 #[belongs_to(owner: Owner, touch)]
 pub struct Board {
     pub id: Id<Board>,
@@ -29,7 +29,7 @@ pub struct Board {
     pub updated_at: Timestamp,
 }
 
-#[model(table = "xft_cards")]
+#[model(table_name = "xft_cards")]
 #[belongs_to(board: Board, touch)]
 pub struct Card {
     pub id: Id<Card>,

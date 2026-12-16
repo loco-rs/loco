@@ -75,7 +75,7 @@ pub(crate) struct RelationDecl {
     pub(crate) source: Option<Ident>,
     /// `source_type = Model`: the model a polymorphic `source` is read as.
     pub(crate) source_type: Option<Type>,
-    /// `as = field`: the target's `#[morph_to]` field that points back here (§5.5).
+    /// `as = field`: the target's `#[polymorphic]` field that points back here (§5.5).
     pub(crate) morph_as: Option<Ident>,
     /// `as = field, foreign_type = col`: the field's kind column, checked at compile time (D223).
     pub(crate) morph_type: Option<Ident>,
@@ -646,7 +646,7 @@ pub(crate) fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<Rel
             "polymorphic" => {
                 return Err(Error::new(
                     key.span(),
-                    "a polymorphic reference is a field: write `#[morph_to(A, B)]` on it (§5.5)",
+                    "a polymorphic reference is a field: write `#[polymorphic(A, B)]` on it (§5.5)",
                 ));
             }
             "query_constraints" => {

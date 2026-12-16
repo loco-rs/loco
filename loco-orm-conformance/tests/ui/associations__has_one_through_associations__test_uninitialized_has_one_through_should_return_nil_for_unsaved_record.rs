@@ -3,12 +3,12 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 pub struct Club {
     pub id: Id<Club>,
 }
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(member: Member)]
 #[belongs_to(club: Club)]
 pub struct Membership {
@@ -17,7 +17,7 @@ pub struct Membership {
     pub club_id: Id<Club>,
 }
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(membership: Membership)]
 #[has_one(club: Club, through = membership, source = club)]
 pub struct Member {

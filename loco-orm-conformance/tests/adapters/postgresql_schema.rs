@@ -263,45 +263,45 @@ const COLUMNS: [&str; 6] = [
 ];
 
 /// `Thing1`: `test_schema.things`.
-#[model(table = "test_schema.things")]
+#[model(table_name = "test_schema.things")]
 pub struct Thing1 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing2`: `test_schema2.things`.
-#[model(table = "test_schema2.things")]
+#[model(table_name = "test_schema2.things")]
 pub struct Thing2 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing3`: `test_schema."things.table"`.
-#[model(table = "test_schema.\"things.table\"")]
+#[model(table_name = "test_schema.\"things.table\"")]
 pub struct Thing3 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing4`: `test_schema."Things"`.
-#[model(table = "test_schema.\"Things\"")]
+#[model(table_name = "test_schema.\"Things\"")]
 pub struct Thing4 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
 }
 
 /// `Thing5`: `things`, read through whatever search path the connection has.
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Thing5 {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub email: Option<String>,
@@ -910,7 +910,7 @@ async fn adapters__postgresql__schema__test_create_join_table() {
 
 // ---- a schema with a dot in its name ---------------------------------------------------
 
-#[model(table = "\"my.schema\".articles")]
+#[model(table_name = "\"my.schema\".articles")]
 pub struct DotArticle {
     pub id: i64,
     pub title: Option<String>,
@@ -969,7 +969,7 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
 
 // ---- has_and_belongs_to_many over schema-qualified tables ------------------------------
 
-#[model(table = "music.songs")]
+#[model(table_name = "music.songs")]
 #[has_and_belongs_to_many(
     albums: Album,
     join_table = "music.albums_songs",
@@ -977,11 +977,11 @@ async fn adapters__postgresql__schema__test_active_record_basics() {
     association_foreign_key = "album_id"
 )]
 pub struct Song {
-    #[key]
+    #[primary_key]
     pub id: i32,
 }
 
-#[model(table = "music.albums", default_scope = |q| q.filter(Album::deleted.eq(false)))]
+#[model(table_name = "music.albums", default_scope = |q| q.filter(Album::deleted.eq(false)))]
 #[has_and_belongs_to_many(
     songs: Song,
     join_table = "music.albums_songs",
@@ -989,7 +989,7 @@ pub struct Song {
     association_foreign_key = "song_id"
 )]
 pub struct Album {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub deleted: bool,
 }
@@ -1625,7 +1625,7 @@ async fn adapters__postgresql__schema__test_dump_indexes_for_schema_multiple_sch
 
 // ---- `DefaultsUsingMultipleSchemasAndDomainTest` -------------------------------------------------------------------
 
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct DomainDefault {
     pub id: Id<DomainDefault>,
     pub text_col: Option<String>,
@@ -1633,7 +1633,7 @@ pub struct DomainDefault {
     pub decimal_col: Option<loco_orm::Decimal>,
 }
 
-#[model(table = "defaults")]
+#[model(table_name = "defaults")]
 pub struct DomainDefaultBpchar {
     pub id: Id<DomainDefaultBpchar>,
     pub bpchar_col: Option<String>,

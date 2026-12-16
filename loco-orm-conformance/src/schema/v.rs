@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `variants` (postgres+sqlite).
-#[model(table = "variants")]
+#[model(table_name = "variants")]
 pub struct Variant {
     pub id: Id<Variant>,
     pub product_id: Option<i64>,
@@ -16,7 +16,7 @@ pub struct Variant {
 crate::ser_model!(Variant);
 
 /// Table `vegetables` (postgres+sqlite).
-#[model(table = "vegetables")]
+#[model(table_name = "vegetables")]
 pub struct Vegetable {
     pub id: Id<Vegetable>,
     pub name: Option<String>,
@@ -26,7 +26,7 @@ pub struct Vegetable {
 crate::ser_model!(Vegetable);
 
 /// Table `vertices` (postgres+sqlite).
-#[model(table = "vertices")]
+#[model(table_name = "vertices")]
 pub struct Vertice {
     pub id: Id<Vertice>,
     pub label: Option<String>,

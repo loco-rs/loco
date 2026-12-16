@@ -18,14 +18,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Dialect, Graph};
 
-#[model(table = "hr_parents")]
+#[model(table_name = "hr_parents")]
 pub struct Parent {
     pub id: Id<Parent>,
     pub name: String,
 }
 
 /// `belongs_to :parent, required: true`.
-#[model(table = "hr_ships")]
+#[model(table_name = "hr_ships")]
 #[belongs_to(parent: Parent, foreign_key = parent_id, required)]
 pub struct Ship {
     pub id: Id<Ship>,
@@ -34,7 +34,7 @@ pub struct Ship {
 }
 
 /// The same with `belongs_to_required_validates_foreign_key = true`.
-#[model(table = "hr_ships")]
+#[model(table_name = "hr_ships")]
 #[belongs_to(parent: Parent, foreign_key = parent_id, required = always)]
 pub struct Strict {
     pub id: Id<Strict>,
@@ -43,7 +43,7 @@ pub struct Strict {
 }
 
 /// `belongs_to :parent, -> { where(name: "Open") }, required: true`: a parent the scope hides is missing.
-#[model(table = "hr_ships")]
+#[model(table_name = "hr_ships")]
 #[belongs_to(parent: Parent, foreign_key = parent_id, required, scope = |q| q.filter(Parent::name.eq("Open")))]
 pub struct Scoped {
     pub id: Id<Scoped>,
@@ -51,14 +51,14 @@ pub struct Scoped {
     pub parent_id: Option<Id<Parent>>,
 }
 
-#[model(table = "hr_orders", key = (shop_id, id))]
+#[model(table_name = "hr_orders", primary_key = (shop_id, id))]
 pub struct Order {
     pub shop_id: i32,
     pub id: i32,
 }
 
 /// A composite foreign key `(shop_id, order_id)`.
-#[model(table = "hr_lines")]
+#[model(table_name = "hr_lines")]
 #[belongs_to(order: Order, foreign_key = (shop_id, order_id), required)]
 pub struct Line {
     pub id: Id<Line>,
@@ -67,30 +67,30 @@ pub struct Line {
     pub title: Option<String>,
 }
 
-#[model(table = "hr_cats")]
+#[model(table_name = "hr_cats")]
 pub struct Cat {
     pub id: Id<Cat>,
 }
 
-#[model(table = "hr_dogs")]
+#[model(table_name = "hr_dogs")]
 pub struct Dog {
     pub id: Id<Dog>,
 }
 
 /// `belongs_to :subject, polymorphic: true, required: true`.
-#[model(table = "hr_tags")]
+#[model(table_name = "hr_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub label: Option<String>,
-    #[morph_to(Cat, Dog, required)]
+    #[polymorphic(Cat, Dog, required)]
     pub subject: TagSubject,
 }
 
-/// `#[morph_to(.., required = false)]` turns the rule off again: no lookup, no error.
-#[model(table = "hr_opt_tags")]
+/// `#[polymorphic(.., required = false)]` turns the rule off again: no lookup, no error.
+#[model(table_name = "hr_opt_tags")]
 pub struct OptTag {
     pub id: Id<OptTag>,
-    #[morph_to(Cat, Dog, required = false)]
+    #[polymorphic(Cat, Dog, required = false)]
     pub subject: OptTagSubject,
 }
 

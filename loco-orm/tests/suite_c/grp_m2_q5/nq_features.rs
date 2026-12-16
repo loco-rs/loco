@@ -16,14 +16,14 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Destroy, Graph};
 
-#[model(table = "nq_shops")]
+#[model(table_name = "nq_shops")]
 #[has_many(items: Item)]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
 }
 
-#[model(table = "nq_items")]
+#[model(table_name = "nq_items")]
 #[belongs_to(shop: Shop)]
 pub struct Item {
     pub id: Id<Item>,
@@ -31,7 +31,7 @@ pub struct Item {
     pub name: String,
 }
 
-#[model(table = "nq_posts")]
+#[model(table_name = "nq_posts")]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(people: Person, through = readers, source = person)]
 pub struct Post {
@@ -39,13 +39,13 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "nq_people")]
+#[model(table_name = "nq_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,
 }
 
-#[model(table = "nq_readers")]
+#[model(table_name = "nq_readers")]
 #[belongs_to(post: Post)]
 #[belongs_to(person: Person)]
 pub struct Reader {
@@ -54,13 +54,13 @@ pub struct Reader {
     pub person_id: Id<Person>,
 }
 
-#[model(table = "nq_customers")]
+#[model(table_name = "nq_customers")]
 pub struct Customer {
     pub id: Id<Customer>,
     pub name: String,
 }
 
-#[model(table = "nq_orders")]
+#[model(table_name = "nq_orders")]
 #[belongs_to(billing: Customer, foreign_key = billing_id)]
 #[belongs_to(shipping: Customer, foreign_key = shipping_id)]
 pub struct Order {

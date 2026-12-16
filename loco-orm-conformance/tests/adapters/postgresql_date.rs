@@ -7,7 +7,7 @@ use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
 /// `Topic` as these tests use it: its `last_read` date.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct PgDateTopic {
     pub id: Id<PgDateTopic>,
     pub last_read: Option<Infinitable<Date>>,

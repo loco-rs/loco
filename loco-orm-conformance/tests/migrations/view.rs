@@ -2,19 +2,19 @@
 //!
 //! A Rails model over a view is an ordinary model whose primary key is looked up
 //! (and is absent for a view). loco-orm says it in the type: `#[model(view)]` is
-//! read-only and keyed only by an explicit `#[key]` (`self.primary_key = "id"`),
+//! read-only and keyed only by an explicit `#[primary_key]` (`self.primary_key = "id"`),
 //! so `does_not_assume_id_column_as_primary_key` and `does_not_have_a_primary_key`
 //! read the key flags of the generated columns. `UpdateableViewTest` writes through
 //! a PostgreSQL updatable view, which to loco-orm is a table: a plain
-//! `#[model(table = "printed_books")]`. The schema-reflection and schema-dump rows
+//! `#[model(table_name = "printed_books")]`. The schema-reflection and schema-dump rows
 //! stay deferred (manifest).
 use loco_orm::raw;
 use loco_orm_conformance::prelude::*;
 
 /// `ViewBehavior::Ebook`: `self.primary_key = "id"`.
-#[model(view, table = "ebooks'")]
+#[model(view, table_name = "ebooks'")]
 pub struct Ebook {
-    #[key]
+    #[primary_key]
     pub id: i32,
     pub name: Option<String>,
     pub cover: Option<String>,
@@ -22,7 +22,7 @@ pub struct Ebook {
 }
 
 /// The anonymous model of `test_does_not_assume_id_column_as_primary_key`.
-#[model(view, table = "ebooks'")]
+#[model(view, table_name = "ebooks'")]
 pub struct EbookRow {
     pub id: i32,
     pub name: Option<String>,
@@ -31,14 +31,14 @@ pub struct EbookRow {
 }
 
 /// `ViewWithoutPrimaryKeyTest::Paperback`.
-#[model(view, table = "paperbacks")]
+#[model(view, table_name = "paperbacks")]
 pub struct Paperback {
     pub name: Option<String>,
     pub status: Option<i32>,
 }
 
 /// `UpdateableViewTest::PrintedBook`: an updatable view, so a writable model.
-#[model(table = "printed_books")]
+#[model(table_name = "printed_books")]
 pub struct PrintedBook {
     pub id: i32,
     pub name: Option<String>,

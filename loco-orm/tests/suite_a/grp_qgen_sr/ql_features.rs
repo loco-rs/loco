@@ -20,20 +20,20 @@ use loco_orm::query_logs::{
 use loco_orm::raw;
 use loco_orm::statement_cache::StatementCache;
 
-#[model(table = "ql_items")]
+#[model(table_name = "ql_items")]
 pub struct Item {
     pub id: Id<Item>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub title: Option<String>,
     pub owner: Option<String>,
     pub body: Option<String>,
 }
 
 /// Rails `validates_uniqueness_of :title, case_sensitive: true`: always checked.
-#[model(table = "ql_items")]
+#[model(table_name = "ql_items")]
 pub struct CheckedItem {
     pub id: Id<CheckedItem>,
-    #[validate(unique(case_sensitive))]
+    #[validate(uniqueness(case_sensitive))]
     pub title: Option<String>,
     pub body: Option<String>,
 }

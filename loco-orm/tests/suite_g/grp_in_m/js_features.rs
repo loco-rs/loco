@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "js_nodes")]
+#[model(table_name = "js_nodes")]
 #[has_many(children: Node, foreign_key = parent_id)]
 #[belongs_to(parent: Node, foreign_key = parent_id)]
 pub struct Node {
@@ -28,13 +28,13 @@ pub struct Node {
 loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
 loco_orm::alias!(pub HotItems = Item as "hot_js_items");
 
-#[model(table = "js_kinds")]
+#[model(table_name = "js_kinds")]
 pub struct Kind {
     pub id: Id<Kind>,
     pub name: String,
 }
 
-#[model(table = "js_shops")]
+#[model(table_name = "js_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(hot_items: Item, foreign_key = shop_id,
     scope = |q| q.left_joins(Item::kind).filter(Kind::name.eq("hot")))]
@@ -46,7 +46,7 @@ pub struct Shop {
     pub name: String,
 }
 
-#[model(table = "js_items")]
+#[model(table_name = "js_items")]
 #[belongs_to(shop: Shop)]
 #[belongs_to(kind: Kind)]
 pub struct Item {
@@ -56,7 +56,7 @@ pub struct Item {
     pub name: String,
 }
 
-#[model(table = "js_tags")]
+#[model(table_name = "js_tags")]
 #[belongs_to(kind: Kind)]
 pub struct Tag {
     pub id: Id<Tag>,

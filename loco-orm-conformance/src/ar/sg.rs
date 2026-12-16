@@ -48,7 +48,7 @@ impl Ser for WithMetadata<'_> {
 }
 
 /// `SignedIdTest::GetSignedIDInCallback`: `after_create :set_signed_id` reads its own `signed_id`.
-#[model(table = "accounts", callbacks)]
+#[model(table_name = "accounts", callbacks)]
 pub struct SgCallbackAccount {
     pub id: Id<SgCallbackAccount>,
     #[timestamp(none)]
@@ -73,7 +73,7 @@ impl Callbacks for SgCallbackAccount {
 }
 
 /// `TokenForTest::User`: `users` with `has_secure_token :token` and `:auth_token, length: 36`.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct SgUser {
     pub id: Id<SgUser>,
     #[column(secure_token)]
@@ -91,7 +91,7 @@ crate::ser_model!(SgUser);
 
 /// `Class.new(User)` over the same table: Rust has no subclass, a second model has its own name and
 /// so its own token purposes.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct SgUserSub {
     pub id: Id<SgUserSub>,
     pub token: Option<String>,
@@ -106,12 +106,12 @@ pub struct SgUserSub {
 crate::ser_model!(SgUserSub);
 
 /// `Class.new(User) { self.primary_key = "auth_token" }`.
-#[model(table = "users")]
+#[model(table_name = "users")]
 pub struct SgUserByToken {
     #[column(name = "id")]
     pub user_id: i64,
     pub token: Option<String>,
-    #[key]
+    #[primary_key]
     pub auth_token: String,
     pub password_digest: Option<String>,
     pub recovery_password_digest: Option<String>,

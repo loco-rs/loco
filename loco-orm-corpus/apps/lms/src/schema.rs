@@ -127,7 +127,7 @@ pub struct Enrollment {
     pub completed_at: Option<Timestamp>,
 }
 
-#[model(table = "module_progress", key = (enrollment_id, module_id))]
+#[model(table_name = "module_progress", primary_key = (enrollment_id, module_id))]
 pub struct Progress {
     pub enrollment_id: Id<Enrollment>,
     pub module_id: Id<Module>,
@@ -136,7 +136,7 @@ pub struct Progress {
     pub touched_at: Timestamp,
 }
 
-#[model(table = "quiz_attempts")]
+#[model(table_name = "quiz_attempts")]
 pub struct Attempt {
     pub id: Id<Attempt>,
     pub enrollment_id: Id<Enrollment>,
@@ -155,9 +155,9 @@ pub struct Certificate {
 }
 
 /// CTE model for the prerequisite walks (L09-L11).
-#[model(table = "lineage")]
+#[model(table_name = "lineage")]
 pub struct Lineage {
-    #[key]
+    #[primary_key]
     pub id: Id<Course>,
     pub prerequisite_id: Option<Id<Course>>,
 }

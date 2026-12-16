@@ -8,7 +8,7 @@ use loco_orm::pg::*;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "st_ltrees")]
+#[model(table_name = "st_ltrees")]
 pub struct Tree {
     pub id: Id<Tree>,
     pub path: Option<Ltree>,

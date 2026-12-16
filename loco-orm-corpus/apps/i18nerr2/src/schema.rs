@@ -40,11 +40,11 @@ pub enum PostKind {
     Featured,
 }
 
-#[model(table = "posts", sti(column = kind))]
+#[model(table_name = "posts", sti(column = kind))]
 #[has_many(comments: Comment, autosave)]
 pub struct Post {
     pub id: Id<Post>,
-    #[validate(presence, length(min = 3, max = 10))]
+    #[validate(presence, length(minimum = 3, maximum = 10))]
     pub title: Option<String>,
     #[validate(numericality(greater_than = 0))]
     pub qty: Option<i32>,
@@ -53,10 +53,10 @@ pub struct Post {
     pub kind: Option<PostKind>,
 }
 
-#[model(table = "posts", sti(column = kind, kinds = [PostKind::Featured]))]
+#[model(table_name = "posts", sti(column = kind, kinds = [PostKind::Featured]))]
 pub struct FeaturedPost {
     pub id: Id<FeaturedPost>,
-    #[validate(presence, length(min = 3, max = 10))]
+    #[validate(presence, length(minimum = 3, maximum = 10))]
     pub title: Option<String>,
     #[validate(numericality(greater_than = 0))]
     pub qty: Option<i32>,
@@ -75,12 +75,12 @@ pub struct Comment {
 }
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "posts" }` with messages of its own (I10).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct Memo {
     pub id: Id<Memo>,
     #[validate(
         presence(message = "must be set"),
-        length(min = 3, message = "%{attribute} is under %{count}")
+        length(minimum = 3, message = "%{attribute} is under %{count}")
     )]
     pub title: Option<String>,
     #[validate(numericality(greater_than = 0, message = "has to be above %{count}"))]

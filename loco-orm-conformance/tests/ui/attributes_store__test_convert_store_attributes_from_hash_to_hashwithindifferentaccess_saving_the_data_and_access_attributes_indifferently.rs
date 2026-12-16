@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 use loco_orm::Json;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: Option<String>,

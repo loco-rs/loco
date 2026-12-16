@@ -12,7 +12,7 @@ use loco_orm::Dialect;
 use loco_orm::Json;
 use serde_json::{json, Value as Doc};
 
-#[model(table = "d643_jobs")]
+#[model(table_name = "d643_jobs")]
 pub struct Job {
     pub id: Id<Job>,
     pub label: String,

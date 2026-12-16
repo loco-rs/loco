@@ -73,7 +73,7 @@ pub struct Order {
     pub day: i32,
 }
 
-#[model(table = "order_items")]
+#[model(table_name = "order_items")]
 #[belongs_to(order: Order)]
 pub struct Item {
     pub id: Id<Item>,

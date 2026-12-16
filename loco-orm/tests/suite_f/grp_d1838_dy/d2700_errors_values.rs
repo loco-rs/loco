@@ -10,10 +10,10 @@ fn shape(s: &str) -> bool {
     s.contains('@')
 }
 
-#[model(table = "d2700_members")]
+#[model(table_name = "d2700_members")]
 pub struct Member {
     pub id: Id<Member>,
-    #[validate(length(min = 3, message = "needs %{count}, got %{value}"))]
+    #[validate(length(minimum = 3, message = "needs %{count}, got %{value}"))]
     pub name: String,
     #[validate(format = shape)]
     pub email: String,

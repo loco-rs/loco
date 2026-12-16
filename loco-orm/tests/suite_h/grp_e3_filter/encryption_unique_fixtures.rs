@@ -47,33 +47,33 @@ impl Scheme for Random {
     }
 }
 
-#[model(table = "uq_books")]
+#[model(table_name = "uq_books")]
 pub struct Book {
     pub id: Id<Book>,
-    #[validate(unique)]
+    #[validate(uniqueness)]
     pub name: Option<Encrypted<DetDown>>,
 }
 
-#[model(table = "uq_books")]
+#[model(table_name = "uq_books")]
 pub struct StrictBook {
     pub id: Id<StrictBook>,
     pub name: Option<Encrypted<StrictDet>>,
 }
 
-#[model(table = "uq_books")]
+#[model(table_name = "uq_books")]
 pub struct PlainBook {
     pub id: Id<PlainBook>,
     pub name: Option<String>,
 }
 
-#[model(table = "uq_fixture_books")]
+#[model(table_name = "uq_fixture_books")]
 pub struct FxBook {
     pub id: Id<FxBook>,
     pub name: Option<Encrypted<DetDown>>,
     pub metadata: Option<Encrypted<Random>>,
 }
 
-#[model(table = "uq_fixture_books")]
+#[model(table_name = "uq_fixture_books")]
 pub struct FxOnDisk {
     pub id: Id<FxOnDisk>,
     pub name: Option<String>,

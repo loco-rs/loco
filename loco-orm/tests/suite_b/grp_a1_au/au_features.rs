@@ -102,7 +102,7 @@ fn audited_after_remove(_: Owner<'_, Post>, _: Member<'_, AuditedReader>) -> Res
 }
 
 /// A reader whose own delete is observable: its hook logs when the row goes.
-#[model(table = "au_readers", callbacks)]
+#[model(table_name = "au_readers", callbacks)]
 pub struct AuditedReader {
     pub id: Id<AuditedReader>,
     pub post_id: Option<i64>,
@@ -117,13 +117,13 @@ impl Callbacks for AuditedReader {
     }
 }
 
-#[model(table = "au_tags")]
+#[model(table_name = "au_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: Option<String>,
 }
 
-#[model(table = "au_posts")]
+#[model(table_name = "au_posts")]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(
     watchers: Reader,
@@ -163,14 +163,14 @@ pub struct Post {
     pub title: Option<String>,
 }
 
-#[model(table = "au_people")]
+#[model(table_name = "au_people")]
 pub struct Person {
     pub id: Id<Person>,
     #[validate(presence)]
     pub name: Option<String>,
 }
 
-#[model(table = "au_readers")]
+#[model(table_name = "au_readers")]
 #[belongs_to(post: Post, foreign_key = post_id)]
 #[belongs_to(person: Person, foreign_key = person_id)]
 pub struct Reader {
@@ -181,7 +181,7 @@ pub struct Reader {
 }
 
 /// A reader that is never valid: the join record's own rule.
-#[model(table = "au_readers")]
+#[model(table_name = "au_readers")]
 #[belongs_to(person: Person, foreign_key = person_id)]
 pub struct BadReader {
     pub id: Id<BadReader>,
@@ -191,7 +191,7 @@ pub struct BadReader {
     pub skimmer: Option<bool>,
 }
 
-#[model(table = "au_posts")]
+#[model(table_name = "au_posts")]
 #[has_many(readers: BadReader, foreign_key = post_id)]
 #[has_many(people: Person, through = readers, source = person)]
 pub struct StrictPost {
@@ -214,7 +214,7 @@ fn trace_taken() -> Vec<&'static str> {
 }
 
 /// `after_create :before_iris; has_one :iris; after_create :after_iris`, as `eye.rb`.
-#[model(table = "au_eyes", callbacks)]
+#[model(table_name = "au_eyes", callbacks)]
 #[has_one(iris: Iris, foreign_key = eye_id, autosave)]
 #[has_one(lens: Lens, foreign_key = eye_id, autosave)]
 pub struct Eye {
@@ -249,7 +249,7 @@ impl Callbacks for Eye {
     }
 }
 
-#[model(table = "au_irises", callbacks)]
+#[model(table_name = "au_irises", callbacks)]
 #[belongs_to(eye: Eye, foreign_key = eye_id)]
 pub struct Iris {
     pub id: Id<Iris>,
@@ -272,7 +272,7 @@ impl Callbacks for Iris {
 }
 
 /// A relation of `Eye` with no marker: saved after the whole chain.
-#[model(table = "au_lenses", callbacks)]
+#[model(table_name = "au_lenses", callbacks)]
 #[belongs_to(eye: Eye, foreign_key = eye_id)]
 pub struct Lens {
     pub id: Id<Lens>,

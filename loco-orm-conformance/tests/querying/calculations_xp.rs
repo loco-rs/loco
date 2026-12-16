@@ -41,7 +41,7 @@ async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded(
 }
 
 /// `accounts` with the column `"a" * max_identifier_length` as SQLite names it.
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct LongSqlite {
     pub id: Id<LongSqlite>,
     pub firm_id: Option<i64>,
@@ -50,7 +50,7 @@ pub struct LongSqlite {
 }
 
 /// The same on PostgreSQL (63 characters).
-#[model(table = "accounts")]
+#[model(table_name = "accounts")]
 pub struct LongPostgres {
     pub id: Id<LongPostgres>,
     pub firm_id: Option<i64>,

@@ -1,6 +1,6 @@
 use loco_orm::prelude::*;
 
-#[model(table = "ms_things")]
+#[model(table_name = "ms_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     pub name: String,

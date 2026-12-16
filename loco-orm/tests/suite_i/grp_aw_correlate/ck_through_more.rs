@@ -15,7 +15,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "ctm_posts", key = (blog_id, id))]
+#[model(table_name = "ctm_posts", primary_key = (blog_id, id))]
 #[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
 #[has_many(tags: Tag, through = post_tags, source = tag, dependent = nullify)]
 #[has_one(first_link: PostTag, foreign_key = (blog_id, post_id))]
@@ -28,7 +28,7 @@ pub struct Post {
 }
 
 /// The join row names the owner by `(blog_id, post_id)` and the tag by `(tag_shop, tag_code)`.
-#[model(table = "ctm_post_tags")]
+#[model(table_name = "ctm_post_tags")]
 #[belongs_to(tag: Tag, foreign_key = (tag_shop, tag_code))]
 pub struct PostTag {
     pub id: Id<PostTag>,
@@ -38,7 +38,7 @@ pub struct PostTag {
     pub tag_code: Option<i64>,
 }
 
-#[model(table = "ctm_tags", key = (shop_id, code))]
+#[model(table_name = "ctm_tags", primary_key = (shop_id, code))]
 pub struct Tag {
     pub shop_id: i32,
     pub code: i64,

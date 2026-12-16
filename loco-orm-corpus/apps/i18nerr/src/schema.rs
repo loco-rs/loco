@@ -29,7 +29,7 @@ pub async fn migrate(db: &Db) {
 #[model]
 pub struct Post {
     pub id: Id<Post>,
-    #[validate(presence, length(min = 5))]
+    #[validate(presence, length(minimum = 5))]
     pub title: String,
     #[validate(numericality(greater_than = 0))]
     pub views: i32,

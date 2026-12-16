@@ -112,7 +112,7 @@ pub struct Profile {
 #[model]
 pub struct Comment {
     pub id: Id<Comment>,
-    #[morph_to(Book, Author)]
+    #[polymorphic(Book, Author)]
     pub commentable: Commentable,
     pub body: String,
 }

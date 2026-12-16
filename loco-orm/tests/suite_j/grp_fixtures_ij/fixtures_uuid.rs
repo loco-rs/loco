@@ -7,13 +7,13 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-#[model(table = "fxu_owners")]
+#[model(table_name = "fxu_owners")]
 pub struct Owner {
     pub id: Uuid,
     pub name: String,
 }
 
-#[model(table = "fxu_pets")]
+#[model(table_name = "fxu_pets")]
 #[belongs_to(owner: Owner)]
 pub struct Pet {
     pub id: Uuid,

@@ -14,7 +14,7 @@ use loco_orm::raw;
 use loco_orm::sql;
 use loco_orm::Dialect;
 
-#[model(table = "srg_lines")]
+#[model(table_name = "srg_lines")]
 pub struct Line {
     pub id: i32,
     pub price: i64,
@@ -23,7 +23,7 @@ pub struct Line {
     pub total: i64,
 }
 
-#[model(table = "srg_names")]
+#[model(table_name = "srg_names")]
 pub struct Name {
     pub id: i32,
     pub word: String,

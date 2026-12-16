@@ -142,9 +142,9 @@ pub struct Reservation {
 }
 
 /// PostgreSQL only: when a vehicle is open for hire, as one multirange.
-#[model(table = "vehicle_windows")]
+#[model(table_name = "vehicle_windows")]
 pub struct VehicleWindows {
-    #[key]
+    #[primary_key]
     pub vehicle_id: Id<Vehicle>,
     pub open: PgMultirange<Timestamp>,
 }
@@ -159,9 +159,9 @@ pub struct Booking {
 }
 
 /// PostgreSQL only: tags (`text[]`), the expected mileage band (`floatrange`) and jsonb attributes.
-#[model(table = "vehicle_profiles")]
+#[model(table_name = "vehicle_profiles")]
 pub struct VehicleProfile {
-    #[key]
+    #[primary_key]
     pub vehicle_id: Id<Vehicle>,
     pub tags: Vec<String>,
     pub km_band: KmBand,

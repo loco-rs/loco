@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Array, ArrayFuncs, Dialect};
 
-#[model(table = "xd_arrays")]
+#[model(table_name = "xd_arrays")]
 pub struct Bag {
     pub id: Id<Bag>,
     pub label: String,

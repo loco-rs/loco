@@ -14,14 +14,14 @@ use loco_orm::prelude::*;
 use super::common;
 use common::UpOnly;
 
-#[model(table = "courses")]
+#[model(table_name = "courses")]
 #[has_many(entrants: Entrant)]
 pub struct Course {
     pub id: Id<Course>,
     pub name: String,
 }
 
-#[model(table = "entrants")]
+#[model(table_name = "entrants")]
 #[belongs_to(course: Course)]
 pub struct Entrant {
     pub id: Id<Entrant>,
@@ -29,7 +29,7 @@ pub struct Entrant {
     pub name: String,
 }
 
-#[model(table = "colleges")]
+#[model(table_name = "colleges")]
 pub struct College {
     pub id: Id<College>,
     pub name: String,

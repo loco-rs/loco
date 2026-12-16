@@ -8,7 +8,7 @@ use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "cidr_rows")]
+#[model(table_name = "cidr_rows")]
 pub struct CidrRow {
     pub id: Id<CidrRow>,
     pub cidr_address: Option<Cidr>,

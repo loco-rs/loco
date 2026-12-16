@@ -10,14 +10,14 @@ use loco_orm::Dialect;
 
 use super::common;
 
-#[model(table = "fxt_devs")]
+#[model(table_name = "fxt_devs")]
 pub struct Dev {
     pub id: Id<Dev>,
     pub name: String,
     pub salary: i64,
 }
 
-#[model(table = "fxt_aircrafts")]
+#[model(table_name = "fxt_aircrafts")]
 pub struct Aircraft {
     pub id: Id<Aircraft>,
     pub name: String,
@@ -27,21 +27,21 @@ pub struct Aircraft {
     pub manufactured_at: Timestamp,
 }
 
-#[model(table = "fxt_flowers")]
+#[model(table_name = "fxt_flowers")]
 pub struct Flower {
     pub id: Id<Flower>,
     pub name: String,
     pub data: Vec<u8>,
 }
 
-#[model(table = "fxt_lights")]
+#[model(table_name = "fxt_lights")]
 pub struct Light {
     pub id: Id<Light>,
     pub name: String,
     pub state: serde_json::Value,
 }
 
-#[model(table = "prefix_topics_suffix")]
+#[model(table_name = "prefix_topics_suffix")]
 pub struct Topic {
     pub id: Id<Topic>,
     pub title: String,

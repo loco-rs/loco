@@ -7,16 +7,16 @@
 use loco_orm::prelude::*;
 
 /// Table `keyboards` (postgres+sqlite).
-#[model(table = "keyboards")]
+#[model(table_name = "keyboards")]
 pub struct Keyboard {
-    #[key]
+    #[primary_key]
     pub key_number: i64,
     pub name: Option<String>,
 }
 crate::ser_model!(Keyboard);
 
 /// Table `kitchens` (postgres+sqlite).
-#[model(table = "kitchens")]
+#[model(table_name = "kitchens")]
 pub struct Kitchen {
     pub id: Id<Kitchen>,
 }

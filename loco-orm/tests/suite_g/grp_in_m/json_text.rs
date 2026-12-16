@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{count, json_text};
 
-#[model(table = "jt_events")]
+#[model(table_name = "jt_events")]
 pub struct Ev {
     pub id: Id<Ev>,
     pub props: Option<Json<serde_json::Value>>,

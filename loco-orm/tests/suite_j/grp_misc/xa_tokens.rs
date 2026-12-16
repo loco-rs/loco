@@ -12,7 +12,7 @@ use loco_orm::password::{validate_password, PasswordInput};
 use loco_orm::prelude::*;
 use loco_orm::{raw, Clock, ConnectOptions, MessageVerifiers, Signing, Timestamp};
 
-#[model(table = "xa_people")]
+#[model(table_name = "xa_people")]
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,

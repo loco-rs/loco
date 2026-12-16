@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `legacy_things` (postgres+sqlite).
-#[model(table = "legacy_things")]
+#[model(table_name = "legacy_things")]
 pub struct LegacyThing {
     pub id: Id<LegacyThing>,
     pub tps_report_number: Option<i32>,
@@ -17,7 +17,7 @@ pub struct LegacyThing {
 crate::ser_model!(LegacyThing);
 
 /// Table `lessons` (postgres+sqlite).
-#[model(table = "lessons")]
+#[model(table_name = "lessons")]
 pub struct Lesson {
     pub id: Id<Lesson>,
     pub name: Option<String>,
@@ -25,8 +25,8 @@ pub struct Lesson {
 crate::ser_model!(Lesson);
 
 // Table `lessons_students` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "lessons_students")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "lessons_students")]
 // pub struct LessonsStudent {
 //     pub lesson_id: Option<i64>,
 //     pub student_id: Option<i64>,
@@ -34,7 +34,7 @@ crate::ser_model!(Lesson);
 // crate::ser_model!(LessonsStudent);
 
 /// Table `limitless_fields` (postgres only).
-#[model(table = "limitless_fields")]
+#[model(table_name = "limitless_fields")]
 pub struct LimitlessField {
     pub id: Id<LimitlessField>,
     pub binary: Option<Vec<u8>>,
@@ -43,7 +43,7 @@ pub struct LimitlessField {
 crate::ser_model!(LimitlessField);
 
 /// Table `line_item_discount_applications` (postgres+sqlite).
-#[model(table = "line_item_discount_applications")]
+#[model(table_name = "line_item_discount_applications")]
 pub struct LineItemDiscountApplication {
     pub id: Id<LineItemDiscountApplication>,
     pub line_item_id: Option<i32>,
@@ -52,7 +52,7 @@ pub struct LineItemDiscountApplication {
 crate::ser_model!(LineItemDiscountApplication);
 
 /// Table `line_items` (postgres+sqlite).
-#[model(table = "line_items")]
+#[model(table_name = "line_items")]
 pub struct LineItem {
     pub id: Id<LineItem>,
     pub invoice_id: Option<i32>,
@@ -61,14 +61,14 @@ pub struct LineItem {
 crate::ser_model!(LineItem);
 
 /// Table `lint_models` (postgres+sqlite).
-#[model(table = "lint_models")]
+#[model(table_name = "lint_models")]
 pub struct LintModel {
     pub id: Id<LintModel>,
 }
 crate::ser_model!(LintModel);
 
 /// Table `lions` (postgres+sqlite).
-#[model(table = "lions")]
+#[model(table_name = "lions")]
 pub struct Lion {
     pub id: Id<Lion>,
     pub gender: Option<i32>,
@@ -78,7 +78,7 @@ pub struct Lion {
 crate::ser_model!(Lion);
 
 /// Table `liquid` (postgres+sqlite).
-#[model(table = "liquid")]
+#[model(table_name = "liquid")]
 pub struct Liquid {
     pub id: Id<Liquid>,
     pub name: Option<String>,
@@ -86,7 +86,7 @@ pub struct Liquid {
 crate::ser_model!(Liquid);
 
 /// Table `lock_without_defaults` (postgres+sqlite).
-#[model(table = "lock_without_defaults")]
+#[model(table_name = "lock_without_defaults")]
 pub struct LockWithoutDefault {
     pub id: Id<LockWithoutDefault>,
     pub title: Option<String>,
@@ -99,7 +99,7 @@ pub struct LockWithoutDefault {
 crate::ser_model!(LockWithoutDefault);
 
 /// Table `lock_without_defaults_cust` (postgres+sqlite).
-#[model(table = "lock_without_defaults_cust")]
+#[model(table_name = "lock_without_defaults_cust")]
 pub struct LockWithoutDefaultsCust {
     pub id: Id<LockWithoutDefaultsCust>,
     pub title: Option<String>,

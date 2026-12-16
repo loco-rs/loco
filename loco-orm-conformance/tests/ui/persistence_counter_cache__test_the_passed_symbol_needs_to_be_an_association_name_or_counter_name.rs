@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct Topic {
     pub id: Id<Topic>,
@@ -17,7 +17,7 @@ async fn run(db: &Db) -> Result<u64> {
 
 fn main() {}
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Reply {
     pub id: Id<Reply>,
     pub parent_id: Option<Id<Topic>>,

@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{cast, extract, DatePart};
 
-#[model(table = "cwx_events")]
+#[model(table_name = "cwx_events")]
 pub struct Event {
     pub id: Id<Event>,
     pub at: Option<NaiveDateTime>,

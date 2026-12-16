@@ -8,7 +8,7 @@
 use loco_orm::prelude::*;
 
 /// `Cpk::Author`: `has_many :books, dependent: :delete_all` over `cpk_books.author_id`.
-#[model(table = "cpk_authors")]
+#[model(table_name = "cpk_authors")]
 #[has_many(books: CrBook, foreign_key = author_id, dependent = delete_all)]
 pub struct CrAuthor {
     pub id: Id<CrAuthor>,
@@ -19,7 +19,7 @@ crate::ser_model!(CrAuthor);
 /// `Cpk::Book`: keyed by `(author_id, id)`; `belongs_to :order, foreign_key: [:shop_id,
 /// :order_id], counter_cache: true, touch: true`; `has_many :chapters, foreign_key:
 /// [:author_id, :book_id]`.
-#[model(table = "cpk_books", key = (author_id, id))]
+#[model(table_name = "cpk_books", primary_key = (author_id, id))]
 #[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch, autosave)]
 #[belongs_to(author: CrAuthor)]
 #[has_many(chapters: CrChapter, foreign_key = (author_id, book_id), nested)]
@@ -35,7 +35,7 @@ crate::ser_model!(CrBook);
 
 /// `Cpk::Chapter`: keyed by `(author_id, id)`; `belongs_to :book, foreign_key: [:author_id,
 /// :book_id]`.
-#[model(table = "cpk_chapters", key = (author_id, id), params)]
+#[model(table_name = "cpk_chapters", primary_key = (author_id, id), params)]
 #[belongs_to(book: CrBook, foreign_key = (author_id, book_id))]
 pub struct CrChapter {
     pub author_id: Id<CrAuthor>,
@@ -47,7 +47,7 @@ crate::ser_model!(CrChapter);
 
 /// `Cpk::Order`: keyed by `(shop_id, id)`; `has_many :books` / `has_one :book` over
 /// `[:shop_id, :order_id]`, and the agreements that name the order by `id` alone.
-#[model(table = "cpk_orders", key = (shop_id, id))]
+#[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
 #[has_many(books: CrBook, foreign_key = (shop_id, order_id), counter_cache = books_count)]
 #[has_one(book: CrBook, foreign_key = (shop_id, order_id))]
 #[has_one(book_by_id: CrBook, foreign_key = order_id, primary_key = id)]
@@ -68,7 +68,7 @@ pub struct CrOrder {
 crate::ser_model!(CrOrder);
 
 /// `Cpk::OrderAgreement`: `belongs_to :order` by the order's `id` column only.
-#[model(table = "cpk_order_agreements")]
+#[model(table_name = "cpk_order_agreements")]
 #[belongs_to(order: CrOrder, primary_key = id)]
 pub struct CrOrderAgreement {
     pub id: Id<CrOrderAgreement>,
@@ -79,7 +79,7 @@ crate::ser_model!(CrOrderAgreement);
 
 /// `Cpk::Car`: keyed by `(make, model)`; `has_many :car_reviews, foreign_key: [:car_make,
 /// :car_model]`.
-#[model(table = "cpk_cars", key = (make, model))]
+#[model(table_name = "cpk_cars", primary_key = (make, model))]
 #[has_many(car_reviews: CrCarReview, foreign_key = (car_make, car_model), inverse_of = car)]
 pub struct CrCar {
     pub make: String,
@@ -88,7 +88,7 @@ pub struct CrCar {
 crate::ser_model!(CrCar);
 
 /// `Cpk::CarReview`: `belongs_to :car, foreign_key: [:car_make, :car_model]`.
-#[model(table = "cpk_car_reviews")]
+#[model(table_name = "cpk_car_reviews")]
 #[belongs_to(car: CrCar, foreign_key = (car_make, car_model), inverse_of = car_reviews)]
 pub struct CrCarReview {
     pub id: Id<CrCarReview>,
@@ -101,7 +101,7 @@ crate::ser_model!(CrCarReview);
 
 /// `Sharded::BlogPost`: `query_constraints :blog_id, :id`, spelled as the key; `has_many
 /// :comments` over `[:blog_id, :blog_post_id]`.
-#[model(table = "sharded_blog_posts", key = (blog_id, id))]
+#[model(table_name = "sharded_blog_posts", primary_key = (blog_id, id))]
 #[has_many(comments: ShComment, foreign_key = (blog_id, blog_post_id))]
 #[has_many(delete_comments: ShComment, foreign_key = (blog_id, blog_post_id), dependent = delete_all)]
 #[has_many(blog_post_tags: ShBlogPostTag, foreign_key = (blog_id, blog_post_id))]
@@ -119,7 +119,7 @@ crate::ser_model!(ShBlogPost);
 
 /// `Sharded::Comment`: `query_constraints :blog_id, :id`; `belongs_to :blog_post` over
 /// `[:blog_id, :blog_post_id]`.
-#[model(table = "sharded_comments", key = (blog_id, id))]
+#[model(table_name = "sharded_comments", primary_key = (blog_id, id))]
 #[belongs_to(blog_post: ShBlogPost, foreign_key = (blog_id, blog_post_id))]
 #[belongs_to(blog_post_by_id: ShBlogPost, foreign_key = blog_post_id, primary_key = id)]
 pub struct ShComment {
@@ -131,7 +131,7 @@ pub struct ShComment {
 crate::ser_model!(ShComment);
 
 /// `Cpk::Review`: `belongs_to :book, foreign_key: [:author_id, :number]`.
-#[model(table = "cpk_reviews")]
+#[model(table_name = "cpk_reviews")]
 #[belongs_to(book: CrBook, foreign_key = (author_id, number))]
 pub struct CrReview {
     pub id: Id<CrReview>,
@@ -144,7 +144,7 @@ crate::ser_model!(CrReview);
 
 /// `Author#essays_2` / `#essay_categories_2` (`author.rb:195`): `has_many :essays_2, primary_key:
 /// :name, class_name: "Essay", foreign_key: :author_id`, and the categories through it.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(essays_2: crate::ar::assoc::t4::Essay, foreign_key = author_id, primary_key = name)]
 #[has_many(essay_categories_2: crate::ar::assoc::t4::Category, through = essays_2, source = category)]
 pub struct CrAuthor2 {
@@ -166,7 +166,7 @@ use crate::ar::assoc::t4::Author as T4Author;
 /// foreign_key: :post_id`, `has_many :taggings_using_author_id, primary_key: :author_id, as:
 /// :taggable`, and the authors / tags through them; `standard_categorizations` and the author
 /// whose `author_address_extra_id` is the categorization's `author_id`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(categorizations_using_author_id: crate::ar::assoc::t4::Categorization, foreign_key = post_id, primary_key = author_id)]
 #[has_many(authors_using_author_id: T4Author, through = categorizations_using_author_id, source = author)]
 #[has_many(taggings_using_author_id: CrTagging, as = taggable, primary_key = author_id)]
@@ -200,18 +200,18 @@ pub struct CrPost {
 crate::ser_model!(CrPost);
 
 /// `Tagging`: `belongs_to :tag`, `belongs_to :taggable, polymorphic: true` (closed over `Post`).
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: CrTag, foreign_key = tag_id)]
 pub struct CrTagging {
     pub id: Id<CrTagging>,
     pub tag_id: Option<Id<CrTag>>,
-    #[morph_to(CrPost = "Post")]
+    #[polymorphic(CrPost = "Post")]
     pub taggable: CrTaggingTaggable,
 }
 crate::ser_model!(CrTagging);
 
 /// `Tag`.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct CrTag {
     pub id: Id<CrTag>,
     pub name: Option<String>,
@@ -223,7 +223,7 @@ crate::ser_model!(CrTag);
 /// `Categorization`: `belongs_to :author_using_custom_pk, class_name: "Author", foreign_key:
 /// :author_id, primary_key: :author_address_extra_id` and `has_many :authors_using_custom_pk, class_name:
 /// "Author", foreign_key: :id, primary_key: :category_id`.
-#[model(table = "categorizations")]
+#[model(table_name = "categorizations")]
 #[belongs_to(author_using_custom_pk: T4Author, foreign_key = author_id, primary_key = author_address_extra_id)]
 #[has_many(authors_using_custom_pk: T4Author, foreign_key = id, primary_key = category_id)]
 pub struct CrCategorization {
@@ -237,7 +237,7 @@ pub struct CrCategorization {
 crate::ser_model!(CrCategorization);
 
 /// `Sharded::BlogPostTag`: `query_constraints :blog_id, :id`; `belongs_to :blog_post`, `:tag`.
-#[model(table = "sharded_blog_posts_tags", key = (blog_id, id))]
+#[model(table_name = "sharded_blog_posts_tags", primary_key = (blog_id, id))]
 #[belongs_to(blog_post: ShBlogPost, foreign_key = (blog_id, blog_post_id))]
 #[belongs_to(tag: ShTag, foreign_key = (blog_id, tag_id))]
 pub struct ShBlogPostTag {
@@ -249,7 +249,7 @@ pub struct ShBlogPostTag {
 crate::ser_model!(ShBlogPostTag);
 
 /// `Sharded::Tag`: `query_constraints :blog_id, :id`; `has_many :blog_post_tags`, `:blog_posts through`.
-#[model(table = "sharded_tags", key = (blog_id, id))]
+#[model(table_name = "sharded_tags", primary_key = (blog_id, id))]
 #[has_many(blog_post_tags: ShBlogPostTag, foreign_key = (blog_id, tag_id))]
 #[has_many(blog_posts: ShBlogPost, through = blog_post_tags, source = blog_post)]
 pub struct ShTag {
@@ -260,7 +260,7 @@ pub struct ShTag {
 crate::ser_model!(ShTag);
 
 /// `Cpk::OrderTag`: keyed by `(order_id, tag_id)`; `belongs_to :order` by the order's `id` alone and `:tag`.
-#[model(table = "cpk_order_tags", key = (order_id, tag_id))]
+#[model(table_name = "cpk_order_tags", primary_key = (order_id, tag_id))]
 #[belongs_to(order: CrOrder, foreign_key = order_id, primary_key = id)]
 #[belongs_to(tag: CrCpkTag, foreign_key = tag_id)]
 pub struct CrOrderTag {
@@ -272,7 +272,7 @@ pub struct CrOrderTag {
 crate::ser_model!(CrOrderTag);
 
 /// `Cpk::Tag`.
-#[model(table = "cpk_tags")]
+#[model(table_name = "cpk_tags")]
 pub struct CrCpkTag {
     pub id: Id<CrCpkTag>,
     pub name: String,
@@ -280,7 +280,7 @@ pub struct CrCpkTag {
 crate::ser_model!(CrCpkTag);
 
 /// `Cpk::Post`: keyed by `(title, author)`.
-#[model(table = "cpk_posts", key = (title, author))]
+#[model(table_name = "cpk_posts", primary_key = (title, author))]
 pub struct CrCpkPost {
     pub title: String,
     pub author: String,
@@ -288,7 +288,7 @@ pub struct CrCpkPost {
 crate::ser_model!(CrCpkPost);
 
 /// `Cpk::Comment`: `belongs_to :post, foreign_key: [:commentable_title, :commentable_author]`.
-#[model(table = "cpk_comments")]
+#[model(table_name = "cpk_comments")]
 #[belongs_to(post: CrCpkPost, foreign_key = (commentable_title, commentable_author))]
 pub struct CrCpkComment {
     pub id: Id<CrCpkComment>,
@@ -302,17 +302,17 @@ crate::ser_model!(CrCpkComment);
 /// `Cpk::Comment` read through `belongs_to :commentable, polymorphic: true`: the target is the
 /// composite-keyed `Cpk::Post`, so the reference spreads over `(commentable_title,
 /// commentable_author)` next to `commentable_type` (D410 `id = (a, b)`).
-#[model(table = "cpk_comments")]
+#[model(table_name = "cpk_comments")]
 pub struct CrCpkMorphComment {
     pub id: Id<CrCpkMorphComment>,
-    #[morph_to(CrCpkPost = "Cpk::Post", id = (commentable_title, commentable_author))]
+    #[polymorphic(CrCpkPost = "Cpk::Post", id = (commentable_title, commentable_author))]
     pub commentable: Option<CrCpkCommentable>,
     pub text: Option<String>,
 }
 crate::ser_model!(CrCpkMorphComment);
 
 /// `Cpk::PostgresqlIdentityTable` (PostgreSQL only): keyed by `(another_id, id)`, `id` an identity.
-#[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
+#[model(table_name = "cpk_postgresql_identity_table", primary_key = (another_id, id))]
 pub struct CrIdentity {
     pub another_id: i32,
     #[column(default)]

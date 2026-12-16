@@ -3,7 +3,7 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "clients")]
+#[model(table_name = "clients")]
 pub struct Client {
     pub id: Id<Client>,
     pub name: Option<String>,

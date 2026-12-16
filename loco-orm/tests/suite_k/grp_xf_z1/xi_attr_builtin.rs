@@ -16,7 +16,7 @@ fn price_default() -> Attr<D> {
     Attr::<D>::cast("1.239").unwrap().unwrap()
 }
 
-#[model(table = "xi_attr_things")]
+#[model(table_name = "xi_attr_things")]
 pub struct Thing {
     pub id: Id<Thing>,
     #[column(initial = price_default)]

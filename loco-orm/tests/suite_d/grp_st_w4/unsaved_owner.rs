@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::write::Graph;
 
-#[model(table = "uo_firms")]
+#[model(table_name = "uo_firms")]
 #[has_many(clients: Client, foreign_key = firm_id)]
 #[has_many(essays: Essay, foreign_key = writer_name, primary_key = name)]
 pub struct Firm {
@@ -18,7 +18,7 @@ pub struct Firm {
     pub name: Option<String>,
 }
 
-#[model(table = "uo_clients")]
+#[model(table_name = "uo_clients")]
 #[belongs_to(firm: Firm, foreign_key = firm_id)]
 pub struct Client {
     pub id: Id<Client>,
@@ -26,7 +26,7 @@ pub struct Client {
     pub label: Option<String>,
 }
 
-#[model(table = "uo_essays")]
+#[model(table_name = "uo_essays")]
 pub struct Essay {
     pub id: Id<Essay>,
     pub writer_name: Option<String>,

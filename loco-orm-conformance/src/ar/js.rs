@@ -9,7 +9,7 @@ use loco_orm::prelude::*;
 use crate::ar::hm::HmTopic;
 
 /// `Citation` (`citation.rb`): `has_many :citations`, the rows whose `citation_id` is this one.
-#[model(table = "citations")]
+#[model(table_name = "citations")]
 #[has_many(citations: JsCitation, foreign_key = citation_id)]
 pub struct JsCitation {
     pub id: Id<JsCitation>,
@@ -29,7 +29,7 @@ loco_orm::alias!(
 );
 
 /// `Post` (`posts`) with `has_many :comments` and the skimmers-or-not readers (`post.rb`).
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(comments: crate::ar::assoc::k1::Comment, foreign_key = post_id)]
 #[has_many(lazy_readers_skimmers_or_not: crate::ar::assoc::t4::LazyReader, foreign_key = post_id,
     scope = |q| q.rewhere(crate::ar::assoc::t4::LazyReader::skimmer.in_list([true, false])))]
@@ -44,7 +44,7 @@ crate::ser_model!(JsPost);
 /// `Author` (`author.rb`): `posts_with_no_comments_2` joins the comments in its scope
 /// (`-> { left_joins(:comments).where("comments.id": nil) }`; `posts_with_no_comments` reads the same
 /// rows through `includes` and `where("comments.id" => nil)`), and the readers through it.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: JsPost, foreign_key = author_id)]
 #[has_many(posts_with_no_comments: JsPost, foreign_key = author_id,
     scope = |q| q.left_joins(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
@@ -71,7 +71,7 @@ crate::ser_model!(JsAuthor);
 /// `User` (`user.rb`): `has_one :family_tree, -> { where(token: nil) }`, `has_one :family, through:
 /// :family_tree` and `has_many :family_members, through: :family, source: :members` (the
 /// `family_trees` table is read twice and both reads carry the scope).
-#[model(table = "users")]
+#[model(table_name = "users")]
 #[has_one(family_tree: JsFamilyTree, foreign_key = member_id,
     scope = |q| q.filter(JsFamilyTree::token.is_null()))]
 #[has_one(family: JsFamily, through = family_tree, source = family)]
@@ -90,7 +90,7 @@ pub struct JsUser {
 crate::ser_model!(JsUser);
 
 /// `Family` (`family.rb`): `has_many :family_trees, -> { where(token: nil) }` and `members` through it.
-#[model(table = "families")]
+#[model(table_name = "families")]
 #[has_many(family_trees: JsFamilyTree, foreign_key = family_id,
     scope = |q| q.filter(JsFamilyTree::token.is_null()))]
 #[has_many(members: JsUser, through = family_trees, source = member)]
@@ -100,7 +100,7 @@ pub struct JsFamily {
 crate::ser_model!(JsFamily);
 
 /// `FamilyTree` (`family_tree.rb`).
-#[model(table = "family_trees")]
+#[model(table_name = "family_trees")]
 #[belongs_to(member: JsUser, foreign_key = member_id)]
 #[belongs_to(family: JsFamily)]
 pub struct JsFamilyTree {
@@ -116,7 +116,7 @@ use crate::ser::Ser;
 use serde_json::{json, Value};
 
 /// `Firm < Company` with `has_many :clients, -> { order "id" }`.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_many(clients: JsClient, foreign_key = firm_id, scope = |q| q.order(JsClient::id))]
 pub struct JsFirm {
     pub id: Id<JsFirm>,
@@ -137,7 +137,7 @@ pub struct JsFirm {
 
 /// `Client < Company`: the rows `Firm#clients` reads (`firm_id` is the key).
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
 )]
 pub struct JsClient {
@@ -189,7 +189,7 @@ pub enum WhichLabel {
 }
 
 /// `Comment` (`comment.rb`): `has_many :children` and `belongs_to :parent, counter_cache: :children_count`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[has_many(children: JsComment, foreign_key = parent_id)]
 #[belongs_to(parent: JsComment, foreign_key = parent_id, counter_cache = children_count)]
 pub struct JsComment {
@@ -245,7 +245,7 @@ pub enum WhichProject {
 }
 
 /// `Project` (`project.rb`).
-#[model(table = "projects")]
+#[model(table_name = "projects")]
 pub struct JsProject {
     pub id: Id<JsProject>,
     pub name: Option<String>,
@@ -257,7 +257,7 @@ pub struct JsProject {
 crate::ser_model!(JsProject);
 
 /// `SpecialProject < Project`: its `type` test is part of every read of it.
-#[model(table = "projects", sti(column = type_, kinds = [WhichProject::SpecialProject]))]
+#[model(table_name = "projects", sti(column = type_, kinds = [WhichProject::SpecialProject]))]
 pub struct JsSpecialProject {
     pub id: Id<JsSpecialProject>,
     pub name: Option<String>,
@@ -270,7 +270,7 @@ crate::ser_model!(JsSpecialProject);
 
 /// `Developer` (`developer.rb`): `has_and_belongs_to_many :projects` and `:special_projects`
 /// (the same join table, the second read through the STI subclass).
-#[model(table = "developers")]
+#[model(table_name = "developers")]
 #[has_and_belongs_to_many(projects: JsProject, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
 #[has_and_belongs_to_many(
     special_projects: JsSpecialProject,

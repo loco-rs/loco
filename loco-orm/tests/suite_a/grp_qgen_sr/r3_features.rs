@@ -16,7 +16,7 @@ use loco_orm::prelude::*;
 use loco_orm::sql::{abs, count, round};
 use loco_orm::{raw, Clause, Dialect};
 
-#[model(table = "r3_items")]
+#[model(table_name = "r3_items")]
 pub struct Item {
     pub id: Id<Item>,
     pub name: String,

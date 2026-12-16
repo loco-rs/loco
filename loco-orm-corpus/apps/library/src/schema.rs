@@ -122,7 +122,7 @@ pub struct Book {
     pub lock_version: i32,
 }
 
-#[model(key = (book_id, author_id))]
+#[model(primary_key = (book_id, author_id))]
 pub struct Authorship {
     pub book_id: Id<Book>,
     pub author_id: Id<Author>,

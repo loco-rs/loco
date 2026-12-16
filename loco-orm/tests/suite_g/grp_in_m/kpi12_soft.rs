@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
 
-#[model(table = "ks_docs", callbacks)]
+#[model(table_name = "ks_docs", callbacks)]
 pub struct Doc {
     pub id: Id<Doc>,
     pub title: String,
@@ -25,7 +25,7 @@ pub struct Doc {
 }
 
 /// Soft delete without callbacks: every write is one statement, so it runs on any executor.
-#[model(table = "ks_notes")]
+#[model(table_name = "ks_notes")]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,

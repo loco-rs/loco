@@ -9,14 +9,14 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "xi_ph_authors")]
+#[model(table_name = "xi_ph_authors")]
 #[has_many(posts: Post)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
 }
 
-#[model(table = "xi_ph_posts")]
+#[model(table_name = "xi_ph_posts")]
 #[belongs_to(author: Author)]
 #[has_many(taggings: Tagging)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
@@ -26,13 +26,13 @@ pub struct Post {
     pub title: String,
 }
 
-#[model(table = "xi_ph_tags")]
+#[model(table_name = "xi_ph_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
     pub name: String,
 }
 
-#[model(table = "xi_ph_taggings")]
+#[model(table_name = "xi_ph_taggings")]
 #[belongs_to(post: Post)]
 #[belongs_to(tag: Tag)]
 pub struct Tagging {

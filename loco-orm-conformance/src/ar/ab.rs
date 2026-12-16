@@ -8,7 +8,7 @@ use crate::ar::assoc::k1::Toy;
 
 /// `Post` as `tagging.rb`'s polymorphic target reads it: the `tags_count` its taggings count,
 /// `has_many :taggings, as: :taggable` and `has_many :tags, through: :taggings`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[has_many(taggings: CountingTagging, as = taggable)]
 #[has_many(tags: AbTag, through = taggings, source = tag)]
 #[has_many(taggings_with_delete_all: CountingTagging, as = taggable, dependent = delete_all, counter_cache = taggings_with_delete_all_count)]
@@ -25,7 +25,7 @@ pub struct CountedTaggedPost {
 crate::ser_model!(CountedTaggedPost);
 
 /// A `tags` row.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct AbTag {
     pub id: Id<AbTag>,
     pub name: Option<String>,
@@ -33,7 +33,7 @@ pub struct AbTag {
 crate::ser_model!(AbTag);
 
 /// `Comment`, the second target of `Tagging#taggable`; its table has `tags_count` too.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct CountedTaggedComment {
     pub id: Id<CountedTaggedComment>,
     #[column(default)]
@@ -42,22 +42,22 @@ pub struct CountedTaggedComment {
 crate::ser_model!(CountedTaggedComment);
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: AbTag)]
 pub struct CountingTagging {
     pub id: Id<CountingTagging>,
     pub tag_id: Option<Id<AbTag>>,
-    #[morph_to(CountedTaggedPost = "Post", CountedTaggedComment = "Comment", counter_cache = tags_count)]
+    #[polymorphic(CountedTaggedPost = "Post", CountedTaggedComment = "Comment", counter_cache = tags_count)]
     pub taggable: CountingTaggingTaggable,
 }
 crate::ser_model!(CountingTagging);
 
 /// `SponsorWithTouchInverse` (`sponsor.rb`): `belongs_to :sponsorable, polymorphic: true,
 /// touch: true, inverse_of: :sponsors`, over a `Toy` (the one target the row reads).
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct SponsorWithTouchInverse {
     pub id: Id<SponsorWithTouchInverse>,
-    #[morph_to(Toy, touch)]
+    #[polymorphic(Toy, touch)]
     pub sponsorable: SponsorWithTouchInverseSponsorable,
 }
 crate::ser_model!(SponsorWithTouchInverse);
@@ -84,7 +84,7 @@ pub enum WhichAbCompany {
 
 /// `Firm < Company` with every column of `companies` (the SQL rows compare the select list).
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [WhichAbCompany::Firm, WhichAbCompany::Agency])
 )]
 pub struct AbFirm {
@@ -108,7 +108,7 @@ crate::ser_model!(AbFirm);
 /// `Client < Company`: `belongs_to :firm_with_primary_key, class_name: "Firm", primary_key:
 /// "name", foreign_key: "firm_name"`.
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(
         column = type_,
         kinds = [
@@ -146,7 +146,7 @@ loco_orm::alias!(
 // ---- `validates_numericality_of` on a child (`autosave_association_test`) ----------------------
 
 /// `Guitar`: `has_many :tuning_pegs, index_errors: true`.
-#[model(table = "guitars")]
+#[model(table_name = "guitars")]
 #[has_many(tuning_pegs: TuningPeg, foreign_key = guitar_id, autosave)]
 pub struct Guitar {
     pub id: Id<Guitar>,
@@ -155,7 +155,7 @@ pub struct Guitar {
 crate::ser_model!(Guitar);
 
 /// `TuningPeg`: `validates_numericality_of :pitch`.
-#[model(table = "tuning_pegs")]
+#[model(table_name = "tuning_pegs")]
 pub struct TuningPeg {
     pub id: Id<TuningPeg>,
     pub guitar_id: Option<Id<Guitar>>,

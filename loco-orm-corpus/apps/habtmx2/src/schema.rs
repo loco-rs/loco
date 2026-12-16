@@ -57,7 +57,7 @@ impl Work {
     }
 }
 
-#[model(table = "authorships", key = (writer_id, work_id))]
+#[model(table_name = "authorships", primary_key = (writer_id, work_id))]
 pub struct Link {
     pub writer_id: i64,
     pub work_id: i64,

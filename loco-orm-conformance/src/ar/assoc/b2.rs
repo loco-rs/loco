@@ -17,7 +17,7 @@ pub fn after_touch_called(id: i64) -> i64 {
 }
 
 /// `Topic` with `after_touch { self.after_touch_called += 1 }`.
-#[model(table = "topics", callbacks)]
+#[model(table_name = "topics", callbacks)]
 pub struct BTopic {
     pub id: Id<BTopic>,
     pub title: Option<String>,
@@ -41,7 +41,7 @@ impl Callbacks for BTopic {
 
 /// `Reply`: `belongs_to :topic_with_primary_key, class_name: "Topic", primary_key: "title",
 /// foreign_key: "parent_title", counter_cache: "replies_count", touch: true`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 #[belongs_to(topic_with_primary_key: BTopic, foreign_key = parent_title, primary_key = title, counter_cache = replies_count, touch)]
 pub struct BReply {
     pub id: Id<BReply>,
@@ -57,7 +57,7 @@ pub struct BReply {
 crate::ser_model!(BReply);
 
 /// `UndestroyableAuthor`: `before_destroy :dont` (`throw :abort`).
-#[model(table = "authors", callbacks)]
+#[model(table_name = "authors", callbacks)]
 pub struct UndestroyableAuthor {
     pub id: Id<UndestroyableAuthor>,
     pub name: String,
@@ -71,7 +71,7 @@ impl Callbacks for UndestroyableAuthor {
 }
 
 /// `DestroyableBook`: `belongs_to :author, class_name: "UndestroyableAuthor", dependent: :destroy`.
-#[model(table = "books")]
+#[model(table_name = "books")]
 #[belongs_to(author: UndestroyableAuthor, dependent = delete)]
 pub struct DestroyableBook {
     pub id: Id<DestroyableBook>,
@@ -80,7 +80,7 @@ pub struct DestroyableBook {
 crate::ser_model!(DestroyableBook);
 
 /// `EssayDestroy`: `belongs_to :book, dependent: :destroy, class_name: "DestroyableBook"`.
-#[model(table = "essays")]
+#[model(table_name = "essays")]
 #[belongs_to(book: DestroyableBook, foreign_key = book_id, dependent = delete)]
 pub struct EssayDestroy {
     pub id: Id<EssayDestroy>,
@@ -89,7 +89,7 @@ pub struct EssayDestroy {
 crate::ser_model!(EssayDestroy);
 
 /// `Tag` (`tags`): the target of a tagging's `super_tag`.
-#[model(table = "tags")]
+#[model(table_name = "tags")]
 pub struct BTag {
     pub id: Id<BTag>,
     pub name: Option<String>,
@@ -97,7 +97,7 @@ pub struct BTag {
 crate::ser_model!(BTag);
 
 /// `Tagging`: `belongs_to :super_tag, class_name: "Tag"`.
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(super_tag: BTag, foreign_key = super_tag_id)]
 pub struct BTagging {
     pub id: Id<BTagging>,
@@ -108,7 +108,7 @@ pub struct BTagging {
 crate::ser_model!(BTagging);
 
 /// `Computer`: `belongs_to :developer, foreign_key: "developer"` (the column is also the relation's name).
-#[model(table = "computers")]
+#[model(table_name = "computers")]
 #[belongs_to(developer: crate::ar::assoc::h1::Developer, foreign_key = developer_id)]
 pub struct BComputer {
     pub id: Id<BComputer>,
@@ -119,7 +119,7 @@ pub struct BComputer {
 crate::ser_model!(BComputer);
 
 /// `Post` (`posts`): the counter of its comments.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 pub struct BPost {
     pub id: Id<BPost>,
     #[column(default)]
@@ -130,7 +130,7 @@ crate::ser_model!(BPost);
 /// `CommentWithAfterCreateUpdate`: `belongs_to :post, counter_cache: true`, `belongs_to :parent,
 /// counter_cache: :children_count`. The `after_create { update(body: "bar") }` is the explicit
 /// `update` after the `create` (a hook cannot write: GAPS `callback-writes`).
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: BPost, counter_cache = legacy_comments_count)]
 #[belongs_to(parent: BComment, foreign_key = parent_id, counter_cache = children_count)]
 pub struct BComment {
@@ -144,14 +144,14 @@ pub struct BComment {
 crate::ser_model!(BComment);
 
 /// `Book` (`books`).
-#[model(table = "books")]
+#[model(table_name = "books")]
 pub struct BBook {
     pub id: Id<BBook>,
 }
 crate::ser_model!(BBook);
 
 /// `Citation`: `belongs_to :book, foreign_key: :book1_id, touch: true`.
-#[model(table = "citations")]
+#[model(table_name = "citations")]
 #[belongs_to(book: BBook, foreign_key = book1_id, touch)]
 pub struct BCitation {
     pub id: Id<BCitation>,
@@ -160,17 +160,17 @@ pub struct BCitation {
 crate::ser_model!(BCitation);
 
 /// `Sponsor` with `belongs_to :sponsorable, polymorphic: true` closed over `Toy` (a custom key).
-#[model(table = "sponsors")]
+#[model(table_name = "sponsors")]
 pub struct ToySponsor {
     pub id: Id<ToySponsor>,
-    #[morph_to(Toy)]
+    #[polymorphic(Toy)]
     pub sponsorable: ToySponsorable,
 }
 crate::ser_model!(ToySponsor);
 
 /// `DATS::Bulb` (`bulb.rb`) as the deprecated `belongs_to` suite uses it: `deprecated_car` also
 /// has `dependent: :destroy`.
-#[model(table = "bulbs")]
+#[model(table_name = "bulbs")]
 #[belongs_to(car: crate::ar::assoc::z1::Car, touch)]
 #[belongs_to(deprecated_car: crate::ar::assoc::z1::Car, foreign_key = car_id, touch, dependent = delete, deprecated)]
 pub struct DBulb {
@@ -195,12 +195,12 @@ impl crate::ser::Ser for AsToy<'_> {
 }
 
 /// `Comment`: `belongs_to :author, polymorphic: true`, closed over `Author`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 pub struct MorphComment {
     pub id: Id<MorphComment>,
     pub post_id: i64,
     pub body: String,
-    #[morph_to(Author, no_from)]
+    #[polymorphic(Author, no_from)]
     pub author: MorphCommentAuthor,
 }
 crate::ser_model!(MorphComment);

@@ -6,13 +6,13 @@ fn note(_: &Post, _: &Reader) -> Result<()> {
     Ok(())
 }
 
-#[model(table = "au_posts")]
+#[model(table_name = "au_posts")]
 #[has_many(readers: Reader, foreign_key = post_id, before_add = note)]
 pub struct Post {
     pub id: Id<Post>,
 }
 
-#[model(table = "au_readers")]
+#[model(table_name = "au_readers")]
 pub struct Reader {
     pub id: Id<Reader>,
     pub post_id: Option<Id<Post>>,

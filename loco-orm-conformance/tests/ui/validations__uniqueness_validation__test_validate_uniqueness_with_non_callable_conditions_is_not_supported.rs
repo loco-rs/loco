@@ -3,10 +3,10 @@
 // rejected by the compiler.
 use loco_orm::prelude::*;
 
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
-    #[validate(unique(conditions = Topic::approved))]
+    #[validate(uniqueness(conditions = Topic::approved))]
     pub title: Option<String>,
     pub approved: Option<bool>,
 }

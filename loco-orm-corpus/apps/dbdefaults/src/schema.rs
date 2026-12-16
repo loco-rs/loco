@@ -44,7 +44,7 @@ fn price() -> Decimal {
 
 /// The schema's static defaults are stated with `initial` (Rails reads them from the table); the
 /// function and sequence defaults are not: the database fills them in.
-#[model(table = "things")]
+#[model(table_name = "things")]
 pub struct Thing {
     pub id: Id<Thing>,
     #[column(default, initial = none_label)]

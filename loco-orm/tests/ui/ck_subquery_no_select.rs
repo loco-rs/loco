@@ -1,6 +1,6 @@
 use loco_orm::prelude::*;
 
-#[model(table = "ui_orders", key = (shop_id, id))]
+#[model(table_name = "ui_orders", primary_key = (shop_id, id))]
 pub struct Order {
     pub shop_id: i64,
     pub id: i64,

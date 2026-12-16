@@ -7,7 +7,7 @@
 use loco_orm::prelude::*;
 
 /// Table `jobs` (postgres+sqlite).
-#[model(table = "jobs")]
+#[model(table_name = "jobs")]
 pub struct Job {
     pub id: Id<Job>,
     pub ideal_reference_id: Option<i32>,
@@ -15,8 +15,8 @@ pub struct Job {
 crate::ser_model!(Job);
 
 // Table `jobs_pool` (postgres+sqlite).
-// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "jobs_pool")]
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(primary_key = ..)]` yet.
+// #[model(table_name = "jobs_pool")]
 // pub struct JobsPool {
 //     pub job_id: i64,
 //     pub user_id: i64,

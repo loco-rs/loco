@@ -4,7 +4,7 @@
 // value in its place is a type error.
 use loco_orm::prelude::*;
 
-#[model(table = "posts", default_scope = Klass::filter(Klass::id.eq(Id::new(1))))]
+#[model(table_name = "posts", default_scope = Klass::filter(Klass::id.eq(Id::new(1))))]
 pub struct Klass {
     pub id: Id<Klass>,
 }

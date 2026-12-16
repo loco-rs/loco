@@ -6,7 +6,7 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// Table `postgresql_oids`; the generated skeleton leaves `obj_id` unmapped.
-#[model(table = "postgresql_oids")]
+#[model(table_name = "postgresql_oids")]
 pub struct PostgresqlOid {
     pub id: Id<PostgresqlOid>,
     pub obj_id: Oid,

@@ -49,7 +49,7 @@ pub struct Post {
     pub published: bool,
 }
 
-#[model(table = "ghosts")]
+#[model(table_name = "ghosts")]
 pub struct Ghost {
     pub id: Id<Ghost>,
 }

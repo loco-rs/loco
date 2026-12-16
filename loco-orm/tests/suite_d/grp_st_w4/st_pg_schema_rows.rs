@@ -5,20 +5,20 @@
 use super::common;
 use loco_orm::prelude::*;
 
-#[model(table = "st_sq.devs")]
+#[model(table_name = "st_sq.devs")]
 #[has_and_belongs_to_many(projects: Project, join_table = "st_sq.devs_projects")]
 pub struct Dev {
     pub id: Id<Dev>,
     pub name: String,
 }
 
-#[model(table = "st_sq.projects")]
+#[model(table_name = "st_sq.projects")]
 pub struct Project {
     pub id: Id<Project>,
     pub name: String,
 }
 
-#[model(table = "st_sq.\"Ünï.table\"")]
+#[model(table_name = "st_sq.\"Ünï.table\"")]
 pub struct Odd {
     pub id: Id<Odd>,
     pub name: String,

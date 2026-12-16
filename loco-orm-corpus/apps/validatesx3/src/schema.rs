@@ -73,9 +73,9 @@ fn email_shape(s: &str) -> bool {
 #[belongs_to(team: Team, optional)]
 pub struct Member {
     pub id: Id<Member>,
-    #[validate(length(min = 3), allow_nil)]
+    #[validate(length(minimum = 3), allow_nil)]
     pub name: Option<String>,
-    #[validate(length(min = 3), allow_blank)]
+    #[validate(length(minimum = 3), allow_blank)]
     pub nick: Option<String>,
     #[validate(format = email_shape, allow_blank)]
     pub email: Option<String>,
@@ -88,12 +88,12 @@ pub struct Member {
 }
 
 /// `class Strict < ActiveRecord::Base; self.table_name = "members"; validates :name, presence: true, strict: true; ..`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Strict {
     pub id: Id<Strict>,
     #[validate(presence, strict)]
     pub name: Option<String>,
-    #[validate(length(max = 5), strict)]
+    #[validate(length(maximum = 5), strict)]
     pub bio: Option<String>,
 }
 
@@ -105,13 +105,13 @@ fn nameless(d: &Draft<'_, Unique>) -> bool {
 }
 
 /// `allow_blank` with uniqueness, a condition and a message.
-#[model(table = "members")]
+#[model(table_name = "members")]
 pub struct Unique {
     pub id: Id<Unique>,
     pub name: Option<String>,
-    #[validate(unique, allow_blank)]
+    #[validate(uniqueness, allow_blank)]
     pub email: Option<String>,
-    #[validate(length(min = 3, message = "needs %{count}+"), allow_blank, when = named)]
+    #[validate(length(minimum = 3, message = "needs %{count}+"), allow_blank, when = named)]
     pub bio: Option<String>,
     #[validate(exclusion = ["root"], allow_nil, unless = nameless)]
     pub role: Option<String>,

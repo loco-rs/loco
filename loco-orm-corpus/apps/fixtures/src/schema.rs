@@ -86,7 +86,7 @@ pub struct Tag {
 pub struct Comment {
     pub id: Id<Comment>,
     pub body: String,
-    #[morph_to(Post, Author)]
+    #[polymorphic(Post, Author)]
     pub commentable: Commentable,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

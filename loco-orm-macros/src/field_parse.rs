@@ -1,4 +1,4 @@
-//! Field attributes: `#[morph_to]`, `#[column(..)]`, `delegate`, and the fields `#[model]` adds itself.
+//! Field attributes: `#[polymorphic]`, `#[column(..)]`, `delegate`, and the fields `#[model]` adds itself.
 
 use crate::*;
 
@@ -108,7 +108,7 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
                     other => {
                         return Err(Error::new(
                             other.span(),
-                            "a `#[morph_to]` `dependent` is `delete` (through the target's own delete)",
+                            "a `#[polymorphic]` `dependent` is `delete` (through the target's own delete)",
                         ));
                     }
                 }
@@ -206,7 +206,7 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
     if targets.is_empty() {
         return Err(Error::new(
             attr.span(),
-            "`#[morph_to]` needs at least one target model",
+            "`#[polymorphic]` needs at least one target model",
         ));
     }
     let with_column = targets.iter().filter(|t| t.primary_key.is_some()).count();
@@ -229,7 +229,7 @@ pub(crate) fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo
     let Some(name) = last_ident(field_ty) else {
         return Err(Error::new(
             field_ty.span(),
-            "a `#[morph_to]` field needs a named enum type",
+            "a `#[polymorphic]` field needs a named enum type",
         ));
     };
     if !id_columns.is_empty() {
@@ -592,9 +592,9 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
                     Ok(())
                 })?;
             }
-        } else if attr.path().is_ident("key") {
+        } else if attr.path().is_ident("primary_key") {
             key_attr = true;
-        } else if attr.path().is_ident("morph_to") {
+        } else if attr.path().is_ident("polymorphic") || attr.path().is_ident("morph_to") {
             morph_attr = Some(attr);
         } else if attr.path().is_ident("timestamp") {
             let which: Ident = attr.parse_args()?;
@@ -639,7 +639,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
     if lock_version && (declared.is_some() || morph_attr.is_some()) {
         return Err(Error::new(
             field.span(),
-            "`#[lock_version]` cannot also be a timestamp or a `#[morph_to]`",
+            "`#[lock_version]` cannot also be a timestamp or a `#[polymorphic]`",
         ));
     }
     if declared.is_some() && !(is_timestamp(&ty) || is_naive_datetime(&ty) || is_date(&ty)) {
@@ -659,7 +659,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
     {
         return Err(Error::new(
             field.span(),
-            "`#[soft_delete]` is a plain deletion marker: not a managed timestamp, the key, a lock version or a `#[morph_to]`",
+            "`#[soft_delete]` is a plain deletion marker: not a managed timestamp, the key, a lock version or a `#[polymorphic]`",
         ));
     }
     if lock_version && !is_integer(&ty) {
@@ -702,7 +702,7 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
     {
         return Err(Error::new(
             field.span(),
-            "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
+            "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[polymorphic]`",
         ));
     }
     if gen_col
@@ -828,11 +828,11 @@ pub(crate) fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<Fiel
 
 // ---------------------------------------------------------------------------
 /// `#[delegated_type(role(A, B), over = field)]` (D235): a typed closed set of delegates that
-/// reads one `#[morph_to]` field.
+/// reads one `#[polymorphic]` field.
 pub(crate) struct DelegatedDecl {
     pub(crate) role: Ident,
     pub(crate) types: Vec<syn::Path>,
-    /// The `#[morph_to]` field whose two columns store the reference (default: the role).
+    /// The `#[polymorphic]` field whose two columns store the reference (default: the role).
     pub(crate) over: Ident,
 }
 

@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::prelude::*;
 
 /// `GrandchildOfOverloadedType`: `attribute :overloaded_float, :float`.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViGrandchild {
     pub id: Id<ViGrandchild>,
     pub overloaded_float: Option<Attr<FloatAttr>>,
@@ -49,7 +49,7 @@ fn lol() -> String {
 }
 
 /// `Class.new(ActiveRecord::Base) { self.table_name = "topics"; attribute :foo, :string, default: "lol" }`.
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct ViFooTopic {
     pub id: Id<ViFooTopic>,
     #[transient]
@@ -86,7 +86,7 @@ fn now_zoned() -> loco_orm::types::Attr<loco_orm::zone::ZonedAttr> {
 /// `attribute :starts_at, :datetime, precision: 3, default: -> { Time.now.utc }` and
 /// `attribute :ends_at, default: ..` under `time_zone_aware_attributes`: both read as a
 /// `TimeWithZone` in the current zone.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViZonedTimes {
     pub id: Id<ViZonedTimes>,
     #[column(initial = now_zoned)]
@@ -130,7 +130,7 @@ impl loco_orm_conformance::ser::Ser for Class {
 }
 
 /// `klass.attribute :wibble, Type::Value.new` on a child of `OverloadedType`: the same attributes and one more.
-#[model(table = "overloaded_types")]
+#[model(table_name = "overloaded_types")]
 pub struct ViOverloadedWibble {
     pub id: Id<ViOverloadedWibble>,
     #[column(initial = five_hundred)]
@@ -183,7 +183,7 @@ async fn attributes__test_caches_are_cleared() {
 
 /// `parent.attribute(:foo, Type::Value.new)` declared after the child loaded: the child has it too (a model is one
 /// struct, so the attribute is on the model that declares it).
-#[model(table = "topics")]
+#[model(table_name = "topics")]
 pub struct ViTopicChild {
     pub id: Id<ViTopicChild>,
     #[transient]

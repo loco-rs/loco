@@ -6,7 +6,7 @@ use loco_orm::NewRow;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-#[model(table = "pg_arrays")]
+#[model(table_name = "pg_arrays")]
 pub struct XqPgArray {
     pub id: Id<XqPgArray>,
     pub ratings: Option<Vec<i32>>,

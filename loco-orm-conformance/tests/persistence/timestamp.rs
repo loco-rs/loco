@@ -54,7 +54,7 @@ async fn owner_of(pet: &LtPet, tx: &Transaction<'_>) -> LtOwner {
 }
 
 /// `TimestampAttributePost`: a table with no timestamp columns, so none can be written.
-#[model(table = "timestamp_attribute_posts")]
+#[model(table_name = "timestamp_attribute_posts")]
 pub struct TimestampAttributePost {
     pub id: Id<TimestampAttributePost>,
 }
@@ -628,7 +628,7 @@ async fn timestamp__test_all_timestamp_attributes_in_model() {
 
 /// `DeveloperCalledJamis`: `developers` with the aliased stamp columns and
 /// `default_scope { where(name: "Jamis") }`.
-#[model(table = "developers", default_scope = jamis_only)]
+#[model(table_name = "developers", default_scope = jamis_only)]
 pub struct JamisDeveloper {
     pub id: Id<JamisDeveloper>,
     pub name: Option<String>,

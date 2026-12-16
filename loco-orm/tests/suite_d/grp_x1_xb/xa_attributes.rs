@@ -35,7 +35,7 @@ fn squish(name: String) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-#[model(table = "xa_items")]
+#[model(table_name = "xa_items")]
 pub struct Item {
     pub id: Id<Item>,
     #[column(normalize = squish)]

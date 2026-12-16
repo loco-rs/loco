@@ -3,21 +3,21 @@
 
 use loco_orm::prelude::*;
 
-#[model(table = "clubs")]
+#[model(table_name = "clubs")]
 pub struct Club {
     pub id: Id<Club>,
 }
 
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 #[belongs_to(member: Member)]
 pub struct Membership {
     pub id: Id<Membership>,
     pub member_id: Id<Member>,
-    #[morph_to(Club)]
+    #[polymorphic(Club)]
     pub club: Joined,
 }
 
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_one(membership: Membership)]
 #[has_one(premium_club: Club, through = membership, source = club)]
 pub struct Member {

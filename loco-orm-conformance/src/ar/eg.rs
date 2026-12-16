@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 
 /// `Rating`: `has_many :taggings_without_tag, -> { left_joins(:tag).where("tags.id": [nil, 0]) },
 /// as: :taggable, class_name: "Tagging"`.
-#[model(table = "ratings")]
+#[model(table_name = "ratings")]
 #[has_many(taggings_without_tag: EgTagging, as = taggable,
     scope = |q| q.left_joins(EgTagging::tag).filter(Cond::any_of([Tag::id.is_null(), Tag::id.eq(Id::new(0))])))]
 pub struct EgRating {
@@ -23,13 +23,13 @@ pub struct EgRating {
 crate::ser_model!(EgRating);
 
 /// `Tagging`: `belongs_to :tag`, `belongs_to :taggable, polymorphic: true` (closed over `Rating`).
-#[model(table = "taggings")]
+#[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
 pub struct EgTagging {
     pub id: Id<EgTagging>,
     pub tag_id: Option<Id<Tag>>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(EgRating = "Rating")]
+    #[polymorphic(EgRating = "Rating")]
     pub taggable: EgTaggingTaggable,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -38,7 +38,7 @@ pub struct EgTagging {
 crate::ser_model!(EgTagging);
 
 /// `SuperMembership` (`type` 2 of the enum), read as its own class.
-#[model(table = "memberships")]
+#[model(table_name = "memberships")]
 pub struct EgSuperMembership {
     pub id: Id<EgSuperMembership>,
     pub joined_on: Option<NaiveDateTime>,
@@ -65,7 +65,7 @@ impl Ser for EgSuperMembership {
 
 /// `Member`: `has_many :super_memberships`, `has_many :favorite_memberships, -> { where(favorite:
 /// true) }, class_name: "Membership"`.
-#[model(table = "members")]
+#[model(table_name = "members")]
 #[has_many(super_memberships: EgSuperMembership, foreign_key = member_id,
     scope = |q| q.filter(EgSuperMembership::type_.eq(2)))]
 #[has_many(favorite_memberships: crate::ar::na::Membership, foreign_key = member_id,
@@ -98,7 +98,7 @@ impl Ser for ClientRow<'_> {
 }
 
 /// `PostWithDefaultScope`: `self.inheritance_column = :disabled`, `default_scope { order(:title) }`.
-#[model(table = "posts", default_scope = by_title)]
+#[model(table_name = "posts", default_scope = by_title)]
 pub struct EgDefaultPost {
     pub id: Id<EgDefaultPost>,
     pub author_id: Option<i64>,
@@ -137,7 +137,7 @@ impl Ser for EgDefaultPost {
 
 /// `TempAuthor` (`Class.new(ActiveRecord::Base)` over `authors`): `has_one :post, class_name:
 /// "PostWithDefaultScope"` and `has_one :reordered_post, -> { reorder(title: :desc) }`.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_one(post: EgDefaultPost, foreign_key = author_id)]
 #[has_one(reordered_post: EgDefaultPost, foreign_key = author_id,
     scope = |q| q.reorder(EgDefaultPost::title.desc()))]
@@ -160,7 +160,7 @@ loco_orm::alias!(
 use crate::ar::assoc::t2::WhichCompany;
 
 /// `Firm < Company` (`has_one :account`), with the `metadata` attribute the model declares.
-#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
+#[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_one(account: crate::ar::assoc::Account, foreign_key = firm_id)]
 pub struct EgFirm {
     pub id: Id<EgFirm>,
@@ -182,7 +182,7 @@ pub struct EgFirm {
 /// `Client < Company` with the four `belongs_to :firm*` of `company.rb` that read one firm
 /// table through different keys (`firm_with_condition`'s `where "1 = ?", 1` is always true).
 #[model(
-    table = "companies",
+    table_name = "companies",
     sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
 )]
 #[belongs_to(firm: EgFirm, foreign_key = client_of)]
@@ -228,7 +228,7 @@ impl Ser for EgClient {
 // ---- `eager_test.rb:64`: `has_many :posts, inverse_of: :author` read through an eager load --------
 
 /// `Author` with `posts` declaring its inverse.
-#[model(table = "authors")]
+#[model(table_name = "authors")]
 #[has_many(posts: EgInvPost, foreign_key = author_id, inverse_of = author)]
 pub struct EgInvAuthor {
     pub id: Id<EgInvAuthor>,
@@ -242,7 +242,7 @@ pub struct EgInvAuthor {
 crate::ser_model!(EgInvAuthor);
 
 /// `Post` with `author` declaring its inverse, and `comments`.
-#[model(table = "posts")]
+#[model(table_name = "posts")]
 #[belongs_to(author: EgInvAuthor, inverse_of = posts)]
 #[has_many(comments: EgInvComment, foreign_key = post_id)]
 pub struct EgInvPost {
@@ -271,7 +271,7 @@ pub struct EgInvPost {
 crate::ser_model!(EgInvPost);
 
 /// `Comment` of an `EgInvPost`.
-#[model(table = "comments")]
+#[model(table_name = "comments")]
 #[belongs_to(post: EgInvPost)]
 pub struct EgInvComment {
     pub id: Id<EgInvComment>,

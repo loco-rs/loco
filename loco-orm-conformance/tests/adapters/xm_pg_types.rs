@@ -16,7 +16,7 @@ async fn column(cx: &Cx, table: &str, name: &str) -> DbColumn {
 
 // ---- domain_test.rb -----------------------------------------------------------------------
 
-#[model(table = "postgresql_domains")]
+#[model(table_name = "postgresql_domains")]
 pub struct PostgresqlDomain {
     pub id: Id<PostgresqlDomain>,
     pub price: Option<Decimal>,
@@ -74,7 +74,7 @@ async fn adapters__postgresql__domain__test_domain_acts_like_basetype() {
 
 // ---- ltree_test.rb ------------------------------------------------------------------------
 
-#[model(table = "ltrees")]
+#[model(table_name = "ltrees")]
 pub struct Ltree {
     pub id: Id<Ltree>,
     pub path: Option<LtreeValue>,
@@ -137,7 +137,7 @@ async fn adapters__postgresql__ltree__test_select() {
 
 // ---- full_text_test.rb --------------------------------------------------------------------
 
-#[model(table = "tsvectors")]
+#[model(table_name = "tsvectors")]
 pub struct Tsvector {
     pub id: Id<Tsvector>,
     pub text_vector: Option<TsvectorValue>,
