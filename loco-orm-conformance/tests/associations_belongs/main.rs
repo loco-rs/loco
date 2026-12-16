@@ -15,20 +15,9 @@
 )]
 #![recursion_limit = "512"]
 
-mod a5;
-mod a5_gaps;
-mod a5_nested;
-mod ab;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
 mod associations__belongs_to_required;
-/// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 34 `port`.
-mod associations__has_and_belongs_to_many_associations;
-mod associations_h3_gaps;
-mod associations_ht;
-/// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
-mod autosave_association;
-mod autosave_i3;
 mod b2;
 #[path = "../associations/common.rs"]
 mod common;
@@ -36,14 +25,6 @@ mod common;
 mod counter_cache;
 mod deprecated_z1;
 mod dy;
-mod habtm_xn;
-/// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
-mod nested_attributes;
 mod xd_belongs;
 mod xd_counter_cache;
 mod xd_has_many;
-mod xf_autosave;
-mod xf_habtm;
-mod xf_nested;
-mod xf_strkey;
-mod xq_autosave;
