@@ -15,7 +15,7 @@ impl Change for CreateBulkops {
         });
         s.create_table("members", |t| {
             t.id();
-            t.big_integer("team_id");
+            t.bigint("team_id");
             t.string("email").limit(40);
             t.string("name").limit(40);
             t.integer("score").default(0);
@@ -24,7 +24,7 @@ impl Change for CreateBulkops {
             t.timestamps();
             t.unique("email");
             t.index("team_id");
-            t.foreign_key("team_id", "teams", "id");
+            t.foreign_key("teams").column("team_id");
         });
     }
 }

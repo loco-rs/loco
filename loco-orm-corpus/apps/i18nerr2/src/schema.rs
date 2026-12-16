@@ -17,7 +17,7 @@ impl Change for CreateI18nerr {
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id").null();
+            t.bigint("post_id").null();
             t.string("body").limit(40).null();
             t.index(&["post_id"][..]);
         });

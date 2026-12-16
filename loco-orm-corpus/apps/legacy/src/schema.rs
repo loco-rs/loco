@@ -19,7 +19,9 @@ impl Change for CreateLegacy {
             t.string("RepName").limit(30);
             t.char("Manager", 3).null();
             t.char("Active", 1).default("Y");
-            t.foreign_key("Manager", "SalesRep", "RepCode");
+            t.foreign_key("SalesRep")
+                .column("Manager")
+                .primary_key("RepCode");
         });
         s.create_table("user", |t| {
             t.string("UserID").limit(10).primary_key();
@@ -31,7 +33,7 @@ impl Change for CreateLegacy {
             t.string("code").limit(10).primary_key();
             t.string("Name").limit(30);
             t.string("parent").limit(10).null();
-            t.foreign_key("parent", "group", "code");
+            t.foreign_key("group").column("parent").primary_key("code");
         });
         s.create_table("WHSE", |t| {
             t.char("WHSE", 3).primary_key();
@@ -48,7 +50,7 @@ impl Change for CreateLegacy {
             t.char("ACTIVE", 1).default("Y");
             t.string("key").limit(20).null();
             t.unique("key").name("ITEM_KEY");
-            t.foreign_key("group", "group", "code");
+            t.foreign_key("group").column("group").primary_key("code");
         });
         s.create_table("CUSTMAST", |t| {
             t.char("CUSTNO", 8).primary_key();
@@ -82,12 +84,16 @@ impl Change for CreateLegacy {
             for i in 1..=12 {
                 t.char(&format!("FLAG{i:02}"), 1).null();
             }
-            t.check("CUSTMAST_STATUS", "\"STATUS\" IN ('A','H','I')");
+            t.check_constraint("CUSTMAST_STATUS", "\"STATUS\" IN ('A','H','I')");
             t.index("CUSTNAME").name("CUSTMAST_NAME");
             t.index("REP").name("CUSTMAST_REP");
             t.index(&["STATE", "CITY"][..]).name("CUSTMAST_ST");
-            t.foreign_key("PRICELVL", "PriceLevel", "Level");
-            t.foreign_key("REP", "SalesRep", "RepCode");
+            t.foreign_key("PriceLevel")
+                .column("PRICELVL")
+                .primary_key("Level");
+            t.foreign_key("SalesRep")
+                .column("REP")
+                .primary_key("RepCode");
         });
         s.create_table("order", |t| {
             t.integer("order_no").primary_key();
@@ -100,17 +106,23 @@ impl Change for CreateLegacy {
             t.decimal("total", 13, 2).default(0);
             t.char("Rep", 3).null();
             t.string("EnteredBy").limit(10).null();
-            t.check("order_type", "\"type\" IN ('S','R','Q')");
-            t.check(
+            t.check_constraint("order_type", "\"type\" IN ('S','R','Q')");
+            t.check_constraint(
                 "order_status",
                 "\"status\" IN ('OP','BO','SH','IN','CX','HD')",
             );
             t.index(&["CustNo", "OrderDate"][..]).name("order_cust");
             t.index("OrderDate").name("order_date");
             t.index("status").name("order_status_idx");
-            t.foreign_key("CustNo", "CUSTMAST", "CUSTNO");
-            t.foreign_key("Rep", "SalesRep", "RepCode");
-            t.foreign_key("EnteredBy", "user", "UserID");
+            t.foreign_key("CUSTMAST")
+                .column("CustNo")
+                .primary_key("CUSTNO");
+            t.foreign_key("SalesRep")
+                .column("Rep")
+                .primary_key("RepCode");
+            t.foreign_key("user")
+                .column("EnteredBy")
+                .primary_key("UserID");
         });
         s.create_table("ORDLINE", |t| {
             t.integer("order_no");
@@ -122,10 +134,12 @@ impl Change for CreateLegacy {
             t.decimal("EXT", 13, 2);
             t.char("from", 3).null();
             t.primary_key(&["order_no", "LINE_NO"][..]);
-            t.foreign_key("order_no", "order", "order_no")
+            t.foreign_key("order")
+                .column("order_no")
+                .primary_key("order_no")
                 .on_delete(OnDelete::Cascade);
-            t.foreign_key("ITEMNO", "ITEM", "ITEMNO");
-            t.foreign_key("from", "WHSE", "WHSE");
+            t.foreign_key("ITEM").column("ITEMNO").primary_key("ITEMNO");
+            t.foreign_key("WHSE").column("from").primary_key("WHSE");
         });
         s.create_table("WHSE_STOCK", |t| {
             t.string("ITEMNO").limit(15);
@@ -134,9 +148,9 @@ impl Change for CreateLegacy {
             t.decimal("QTY", 11, 3).default(0);
             t.date("LASTCOUNT").null();
             t.primary_key(&["ITEMNO", "WHSE", "BIN"][..]);
-            t.check("WHSE_STOCK_QTY", "\"QTY\" >= 0");
-            t.foreign_key("ITEMNO", "ITEM", "ITEMNO");
-            t.foreign_key("WHSE", "WHSE", "WHSE");
+            t.check_constraint("WHSE_STOCK_QTY", "\"QTY\" >= 0");
+            t.foreign_key("ITEM").column("ITEMNO").primary_key("ITEMNO");
+            t.foreign_key("WHSE").column("WHSE").primary_key("WHSE");
         });
         s.create_table("NEXTNUM", |t| {
             t.string("key").limit(10).primary_key();

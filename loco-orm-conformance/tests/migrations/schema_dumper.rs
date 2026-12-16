@@ -147,7 +147,7 @@ async fn schema_dumper__test_schema_dump_includes_limit_constraint_for_integer_c
             check_match(
                 key,
                 &out,
-                &format!(r#"t\.big_integer\("c_int_{n}"\)(?:\.null\(\))?;"#),
+                &format!(r#"t\.bigint\("c_int_{n}"\)(?:\.null\(\))?;"#),
             );
         }
     } else {
@@ -191,7 +191,7 @@ async fn schema_dumper__test_schema_dump_with_regexp_ignored_table() {
         });
         s.create_table("courses", |t| {
             t.id();
-            t.big_integer("college_id").index();
+            t.bigint("college_id").index();
             t.string("name");
         });
     })
@@ -491,7 +491,7 @@ async fn schema_dumper__test_schema_dump_includes_bigint_default() {
     check_match(
         "L375",
         &out,
-        r#"t\.big_integer\("bigint_default"\)[^\n]*\.default\(0\)"#,
+        r#"t\.bigint\("bigint_default"\)[^\n]*\.default\(0\)"#,
     );
 }
 
@@ -505,7 +505,7 @@ async fn schema_dumper__test_schema_dump_includes_limit_on_array_type() {
     check_match(
         "L380",
         &out,
-        r#"t\.array\("big_int_data_points", \|e\| \{ e\.big_integer\(\); \}\)"#,
+        r#"t\.array\("big_int_data_points", \|e\| \{ e\.bigint\(\); \}\)"#,
     );
 }
 
@@ -634,14 +634,10 @@ async fn schema_dumper__test_schema_dump_with_table_name_prefix_and_suffix() {
     check_match(
         "L545",
         &out,
-        r#"s\.add_foreign_key\("cats", "owner_id", "cat_owners", "id"\)"#,
+        r#"s\.add_foreign_key\("cats", "cat_owners"\)\.column\("owner_id"\)"#,
     );
     check_match("L546", &out, r#"add_foreign_key\("foo_.+_bar""#);
-    check_match(
-        "L547",
-        &out,
-        r#"add_foreign_key\("[^"]+", "[^"]+", "foo_.+_bar""#,
-    );
+    check_match("L547", &out, r#"add_foreign_key\("[^"]+", "foo_.+_bar""#);
 }
 
 #[tokio::test]
@@ -669,14 +665,10 @@ async fn schema_dumper__test_schema_dump_with_table_name_prefix_and_suffix_regex
     check_match(
         "L577",
         &out,
-        r#"s\.add_foreign_key\("cats", "owner_id", "cat_owners", "id"\)"#,
+        r#"s\.add_foreign_key\("cats", "cat_owners"\)\.column\("owner_id"\)"#,
     );
     check_match("L578", &out, r#"add_foreign_key\("foo\$.+\$bar""#);
-    check_match(
-        "L579",
-        &out,
-        r#"add_foreign_key\("[^"]+", "[^"]+", "foo\$.+\$bar""#,
-    );
+    check_match("L579", &out, r#"add_foreign_key\("[^"]+", "foo\$.+\$bar""#);
 }
 
 /// `CreateCatMigration` under `table_name_prefix`/`suffix`: a migration written with
@@ -691,10 +683,10 @@ async fn cat_tables(m: &mut Mig, prefix: &'static str, suffix: &'static str) {
         s.create_table(&cats, |t| {
             t.id();
             t.string("name").null();
-            t.big_integer("owner_id").null().index();
+            t.bigint("owner_id").null().index();
         });
         s.add_index(&cats, "name");
-        s.add_foreign_key(&cats, "owner_id", &owners, "id");
+        s.add_foreign_key(&cats, &owners).column("owner_id");
     })
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));

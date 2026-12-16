@@ -107,7 +107,7 @@ Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- -
 `tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
 PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
 NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
-`change_column` int -> string with a default; `change_null`; `change_default`; add / remove index
+`change_column` int -> string with a default; `change_column_null`; `change_column_default`; add / remove index
 (unique, partial); add / remove foreign key (`on_delete`); add / remove check. After every step
 the reflected schema (tables, columns, indexes, FKs, checks; the primary key's integer width is
 normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across dialects, the data
@@ -124,7 +124,7 @@ must equal a model kept by the test, then `down(1)` must give back the previous 
 # pub enum Step { AddCheck(&'static str, &'static str, &'static str, &'static str) }
 # impl Change for Step {
 #     fn change(&self, s: &mut Schema) {
-#         match self { Step::AddCheck(t, n, _c, sql) => { s.add_check(t, n, sql); } }
+#         match self { Step::AddCheck(t, n, _c, sql) => { s.add_check_constraint(t, n, sql); } }
 #     }
 # }
 # async fn run(db: &Db) -> Result<()> {

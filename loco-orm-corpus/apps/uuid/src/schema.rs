@@ -21,7 +21,7 @@ impl Change for CreateUuid {
             t.string("title").limit(64);
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
         s.on(Dialect::Postgres, |s| {
             s.execute("ALTER TABLE accounts ALTER COLUMN id SET DEFAULT gen_random_uuid()");

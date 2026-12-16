@@ -16,20 +16,20 @@ impl Change for CreateConference {
         });
         s.create_table("tracks", |t| {
             t.id();
-            t.big_integer("conference_id");
+            t.bigint("conference_id");
             t.string("name").limit(30);
             t.integer("level");
             t.index(&["conference_id"][..]);
-            t.foreign_key("conference_id", "conferences", "id");
+            t.foreign_key("conferences").column("conference_id");
         });
         s.create_table("talks", |t| {
             t.id();
-            t.big_integer("track_id");
+            t.bigint("track_id");
             t.string("title").limit(60);
             t.integer("minutes");
             t.string("kind").limit(12);
             t.index(&["track_id"][..]);
-            t.foreign_key("track_id", "tracks", "id");
+            t.foreign_key("tracks").column("track_id");
         });
         s.create_table("speakers", |t| {
             t.id();
@@ -38,13 +38,13 @@ impl Change for CreateConference {
         });
         s.create_table("appearances", |t| {
             t.id();
-            t.big_integer("talk_id");
-            t.big_integer("speaker_id");
+            t.bigint("talk_id");
+            t.bigint("speaker_id");
             t.string("role").limit(8).default("co");
             t.index(&["talk_id"][..]);
             t.index(&["speaker_id"][..]);
-            t.foreign_key("talk_id", "talks", "id");
-            t.foreign_key("speaker_id", "speakers", "id");
+            t.foreign_key("talks").column("talk_id");
+            t.foreign_key("speakers").column("speaker_id");
         });
         s.create_table("attendees", |t| {
             t.id();
@@ -53,20 +53,20 @@ impl Change for CreateConference {
         });
         s.create_table("registrations", |t| {
             t.id();
-            t.big_integer("conference_id");
-            t.big_integer("attendee_id");
+            t.bigint("conference_id");
+            t.bigint("attendee_id");
             t.string("ticket").limit(10);
             t.integer("paid");
-            t.foreign_key("conference_id", "conferences", "id");
-            t.foreign_key("attendee_id", "attendees", "id");
+            t.foreign_key("conferences").column("conference_id");
+            t.foreign_key("attendees").column("attendee_id");
         });
         s.create_table("ratings", |t| {
             t.id();
-            t.big_integer("talk_id");
-            t.big_integer("attendee_id");
+            t.bigint("talk_id");
+            t.bigint("attendee_id");
             t.integer("score");
-            t.foreign_key("talk_id", "talks", "id");
-            t.foreign_key("attendee_id", "attendees", "id");
+            t.foreign_key("talks").column("talk_id");
+            t.foreign_key("attendees").column("attendee_id");
         });
     }
 }

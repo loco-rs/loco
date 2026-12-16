@@ -14,7 +14,7 @@ impl Change for CreateExplain {
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(20);
             t.integer("likes").default(0);
             t.index("author_id");

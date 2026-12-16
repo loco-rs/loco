@@ -181,8 +181,8 @@ async fn migration__change_table__test_bigint_creates_bigint_column() {
     mock.expect("add_column", "delete_me", "foo")
         .expect("add_column", "delete_me", "bar");
     let ops = mig::change_table("delete_me", |t| {
-        t.big_integer("foo").null();
-        t.big_integer("bar").null();
+        t.bigint("foo").null();
+        t.bigint("bar").null();
     });
     check("L13", &mock.verify(&ops));
 }
@@ -326,7 +326,7 @@ async fn migration__change_table__test_change_default_changes_column() {
     let mut mock = Mock::new();
     // `t.change_default :bar, :string` passes `:string` as the new default; loco-orm
     // also needs the old one (§3.8), here none.
-    mock.expect("change_default", "delete_me", "bar");
+    mock.expect("change_column_default", "delete_me", "bar");
     let ops = mig::change_table("delete_me", |t| {
         t.change_default("bar", DefaultValue::none(), "string");
     });
@@ -337,7 +337,7 @@ async fn migration__change_table__test_change_default_changes_column() {
 async fn migration__change_table__test_change_null_changes_column() {
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
-    mock.expect("change_null", "delete_me", "bar");
+    mock.expect("change_column_null", "delete_me", "bar");
     let ops = mig::change_table("delete_me", |t| {
         t.change_null("bar", true);
     });
@@ -410,11 +410,11 @@ async fn migration__change_table__test_validate_check_constraint() {
     }
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
-    mock.expect("add_check", "delete_me", "price_check");
-    mock.expect("validate_check", "delete_me", "price_check");
+    mock.expect("add_check_constraint", "delete_me", "price_check");
+    mock.expect("validate_check_constraint", "delete_me", "price_check");
     let ops = mig::change_table("delete_me", |t| {
-        t.check_not_valid("price_check", "price > discounted_price");
-        t.validate_check("price_check");
+        t.check_constraint_not_valid("price_check", "price > discounted_price");
+        t.validate_check_constraint("price_check");
     });
     check("L13", &mock.verify(&ops));
 }
@@ -426,11 +426,11 @@ async fn migration__change_table__test_validate_constraint() {
     }
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
-    mock.expect("add_check", "delete_me", "price_check");
+    mock.expect("add_check_constraint", "delete_me", "price_check");
     // `validate_constraint` names the constraint as the database has it.
     mock.expect("validate_constraint", "delete_me", "price_check");
     let ops = mig::change_table("delete_me", |t| {
-        t.check_not_valid("price_check", "price > discounted_price");
+        t.check_constraint_not_valid("price_check", "price > discounted_price");
         t.validate_constraint("price_check");
     });
     check("L13", &mock.verify(&ops));
@@ -441,9 +441,9 @@ async fn migration__change_table__test_check_constraint_creates_check_constraint
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
     // loco-orm names a check as given (D2201).
-    mock.expect("add_check", "delete_me", "price_check");
+    mock.expect("add_check_constraint", "delete_me", "price_check");
     let ops = mig::change_table("delete_me", |t| {
-        t.check("price_check", "price > discounted_price");
+        t.check_constraint("price_check", "price > discounted_price");
     });
     check("L13", &mock.verify(&ops));
 }
@@ -452,10 +452,10 @@ async fn migration__change_table__test_check_constraint_creates_check_constraint
 async fn migration__change_table__test_remove_check_constraint_removes_check_constraint() {
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
-    mock.expect("remove_check", "delete_me", "price_check");
+    mock.expect("remove_check_constraint", "delete_me", "price_check");
     // The check's SQL is given too, to be able to invert the removal.
     let ops = mig::change_table("delete_me", |t| {
-        t.remove_check("price_check", "price > discounted_price");
+        t.remove_check_constraint("price_check", "price > discounted_price");
     });
     check("L13", &mock.verify(&ops));
 }
@@ -622,9 +622,9 @@ async fn migration__change_table__test_check_constraint_exists() {
     // `assert_not`: Rails' mock answers nil; the catalog answers "no such check".
     check("L362", &exists.then_some(true));
     // The question is real: once the check exists, the catalog answers yes.
-    m.apply(|s| s.add_check("delete_me", "price_check", "bar > 0"))
+    m.apply(|s| s.add_check_constraint("delete_me", "price_check", "bar > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     let now = m
         .db()
         .schema()
@@ -706,7 +706,7 @@ async fn migration__change_table__test_primary_key_creates_primary_key_column() 
     // `t.primary_key :id, first: true`: the key column is added to the table; `first:` is MySQL's
     // column position, which loco-orm has no word for.
     let ops = mig::change_table("delete_me", |t| {
-        t.big_integer("id").primary_key();
+        t.bigint("id").primary_key();
     });
     check("L13", &mock.verify(&ops));
 }

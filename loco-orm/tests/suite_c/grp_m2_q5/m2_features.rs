@@ -491,7 +491,7 @@ async fn guide_validate_check_in_change_table() {
                 "not_valid",
                 F(|s| {
                     s.change_table("trades", |t| {
-                        t.check_not_valid("quantity_check", "quantity > 0");
+                        t.check_constraint_not_valid("quantity_check", "quantity > 0");
                     });
                 }),
             )
@@ -499,7 +499,7 @@ async fn guide_validate_check_in_change_table() {
                 3,
                 "validate",
                 F(|s| {
-                    s.change_table("trades", |t| t.validate_check("quantity_check"));
+                    s.change_table("trades", |t| t.validate_check_constraint("quantity_check"));
                 }),
             ),
     );
@@ -797,7 +797,7 @@ async fn guide_force_cascade() {
                     t.id();
                     t.references("train_id", "trains").null().foreign_key(false);
                 });
-                s.add_foreign_key_to("wagons", "trains");
+                s.add_foreign_key("wagons", "trains");
             }),
         ),
     )
@@ -1164,9 +1164,11 @@ async fn schema_qualified_migration_operations_on_postgres() {
                 s.add_index("ea_q1.things", "name").name("things_Index");
                 s.add_index(r#"ea_q1."things.table""#, "name");
                 s.add_index(r#"ea_q1."Things""#, "name");
-                s.add_foreign_key("ea_q1.wagons", "train_id", "ea_q1.trains", "id");
+                s.add_foreign_key("ea_q1.wagons", "ea_q1.trains")
+                    .column("train_id");
                 s.rename_index("ea_q1.things", "things_Index", "things_renamed");
-                s.add_foreign_key("ea_q1.wagons", "train_id", "ea_q2.trains", "id")
+                s.add_foreign_key("ea_q1.wagons", "ea_q2.trains")
+                    .column("train_id")
                     .name("fk_other_schema");
                 s.add_index("ea_q2.things", "name").name("things_Index");
                 s.remove_index("ea_q2.things", "name").name("things_Index");

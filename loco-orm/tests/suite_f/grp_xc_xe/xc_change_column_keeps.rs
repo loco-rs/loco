@@ -28,10 +28,10 @@ impl Change for Change1 {
             c.string().limit(80);
         });
         s.change_column("xc_cc_items", "age", |c| {
-            c.big_integer();
+            c.bigint();
         });
         s.change_column("xc_cc_items", "score", |c| {
-            c.big_integer().not_null().default(5);
+            c.bigint().not_null().default(5);
         });
     }
 }

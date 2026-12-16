@@ -19,8 +19,10 @@ impl Change for CreatePayments {
             t.date("as_of");
             t.decimal("usd_per_unit", 18, 8);
             t.unique(&["currency", "as_of"][..]);
-            t.foreign_key("currency", "currencies", "code");
-            t.check("chk_fx_rate_positive", "usd_per_unit > 0");
+            t.foreign_key("currencies")
+                .column("currency")
+                .primary_key("code");
+            t.check_constraint("chk_fx_rate_positive", "usd_per_unit > 0");
         });
         s.create_table("payments", |t| {
             t.id();
@@ -32,20 +34,22 @@ impl Change for CreatePayments {
             t.string("status").limit(12);
             t.date("placed_on");
             t.unique("reference");
-            t.foreign_key("currency", "currencies", "code");
-            t.check("chk_pay_amount", "amount > 0");
-            t.check("chk_pay_captured", "captured >= 0 AND captured <= amount");
+            t.foreign_key("currencies")
+                .column("currency")
+                .primary_key("code");
+            t.check_constraint("chk_pay_amount", "amount > 0");
+            t.check_constraint("chk_pay_captured", "captured >= 0 AND captured <= amount");
         });
         s.create_table("captures", |t| {
             t.id();
-            t.big_integer("payment_id");
+            t.bigint("payment_id");
             t.string("idem_key").limit(40);
             t.decimal("amount", 18, 4);
             t.timestamp("created_at");
             t.unique("idem_key");
             t.index("payment_id");
-            t.foreign_key("payment_id", "payments", "id");
-            t.check("chk_cap_amount", "amount > 0");
+            t.foreign_key("payments").column("payment_id");
+            t.check_constraint("chk_cap_amount", "amount > 0");
         });
     }
 }

@@ -17,14 +17,14 @@ impl Change for CreateGuild {
         });
         s.create_table("members", |t| {
             t.id();
-            t.big_integer("guild_id");
-            t.big_integer("mentor_id").null();
+            t.bigint("guild_id");
+            t.bigint("mentor_id").null();
             t.string("name").limit(40);
             t.integer("rank");
             t.index(&["guild_id"][..]);
             t.index(&["mentor_id"][..]);
-            t.foreign_key("guild_id", "guilds", "id");
-            t.foreign_key("mentor_id", "members", "id");
+            t.foreign_key("guilds").column("guild_id");
+            t.foreign_key("members").column("mentor_id");
         });
         s.create_table("skills", |t| {
             t.id();
@@ -37,36 +37,36 @@ impl Change for CreateGuild {
         });
         s.create_table("quests", |t| {
             t.id();
-            t.big_integer("guild_id");
+            t.bigint("guild_id");
             t.string("title").limit(40);
             t.integer("reward");
             t.string("status").limit(8);
             t.index(&["guild_id"][..]);
-            t.foreign_key("guild_id", "guilds", "id");
+            t.foreign_key("guilds").column("guild_id");
         });
         s.create_table("assignments", |t| {
             t.id();
-            t.big_integer("member_id");
-            t.big_integer("quest_id");
+            t.bigint("member_id");
+            t.bigint("quest_id");
             t.integer("hours").default(0);
             t.index(&["member_id"][..]);
             t.index(&["quest_id"][..]);
-            t.foreign_key("member_id", "members", "id");
-            t.foreign_key("quest_id", "quests", "id");
+            t.foreign_key("members").column("member_id");
+            t.foreign_key("quests").column("quest_id");
         });
         s.create_table("badges", |t| {
             t.id();
-            t.big_integer("member_id");
+            t.bigint("member_id");
             t.string("title").limit(20);
             t.unique("member_id");
-            t.foreign_key("member_id", "members", "id");
+            t.foreign_key("members").column("member_id");
         });
         s.create_table("crests", |t| {
             t.id();
-            t.big_integer("badge_id");
+            t.bigint("badge_id");
             t.string("motto").limit(40);
             t.unique("badge_id");
-            t.foreign_key("badge_id", "badges", "id");
+            t.foreign_key("badges").column("badge_id");
         });
     }
 }

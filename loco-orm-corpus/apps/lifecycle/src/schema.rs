@@ -21,7 +21,7 @@ impl Change for CreateLifecycle {
         });
         s.create_table("notes", |t| {
             t.id();
-            t.big_integer("item_id");
+            t.bigint("item_id");
             t.string("body").limit(20);
         });
     }

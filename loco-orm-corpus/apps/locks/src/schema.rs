@@ -20,11 +20,11 @@ impl Change for CreateLocks {
         });
         s.create_table("entries", |t| {
             t.id();
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.integer("delta");
             t.string("note").limit(30);
             t.timestamp("created_at");
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
     }
 }

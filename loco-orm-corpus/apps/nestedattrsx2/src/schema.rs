@@ -16,13 +16,13 @@ impl Change for CreateAll {
             t.id();
             t.string("name").limit(30).null();
             t.string("color").limit(20);
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
             t.index("captain_id");
         });
         s.add_index("toys", "name").unique();
@@ -30,7 +30,7 @@ impl Change for CreateAll {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30).null();
-                t.big_integer("captain_id").null();
+                t.bigint("captain_id").null();
                 t.index("captain_id");
             });
         }

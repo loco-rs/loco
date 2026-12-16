@@ -132,7 +132,7 @@ async fn m01(db: &Db) -> Value {
 async fn m02(db: &Db) -> Value {
     apply(db, |s| {
         s.change_column("people", "age", |c| {
-            c.big_integer().null();
+            c.bigint().null();
         });
     })
     .await;
@@ -142,7 +142,7 @@ async fn m02(db: &Db) -> Value {
 /// M03 `change_column_null :people, :age, false, 0` (existing NULLs become 0).
 async fn m03(db: &Db) -> Value {
     apply(db, |s| {
-        s.change_null("people", "age", false).backfill(0);
+        s.change_column_null("people", "age", false).backfill(0);
     })
     .await;
     dump(db, "people").await
@@ -151,7 +151,7 @@ async fn m03(db: &Db) -> Value {
 /// M04 `change_column_default :people, :age, from: nil, to: 18`.
 async fn m04(db: &Db) -> Value {
     apply(db, |s| {
-        s.change_default_to("people", "age", 18);
+        s.change_column_default_to("people", "age", 18);
     })
     .await;
     dump(db, "people").await
@@ -200,7 +200,7 @@ async fn m08(db: &Db) -> Value {
 /// M09 `add_check_constraint :people, "age >= 0", name: "age_nonneg"`.
 async fn m09(db: &Db) -> Value {
     apply(db, |s| {
-        s.add_check("people", "age_nonneg", "age >= 0");
+        s.add_check_constraint("people", "age_nonneg", "age >= 0");
     })
     .await;
     dump(db, "people").await

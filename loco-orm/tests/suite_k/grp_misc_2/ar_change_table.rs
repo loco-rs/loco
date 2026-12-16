@@ -139,7 +139,7 @@ fn remove_index_if_exists(s: &mut Schema) {
 
 fn foreign_key_if_not_exists(s: &mut Schema) {
     s.change_table("posts", |t| {
-        t.foreign_key_to("users").if_not_exists();
+        t.foreign_key("users").if_not_exists();
     });
 }
 

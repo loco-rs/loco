@@ -17,19 +17,19 @@ impl Change for CreateBooking {
         });
         s.create_table("resources", |t| {
             t.id();
-            t.big_integer("location_id");
+            t.bigint("location_id");
             t.string("name").limit(100);
             t.string("kind").limit(16);
             t.boolean("active").default(true);
             t.timestamps();
             t.unique(&["location_id", "name"][..])
                 .name("ux_resources_name");
-            t.foreign_key("location_id", "locations", "id");
-            t.check("chk_resources_kind", "kind IN ('room','staff','equipment')");
+            t.foreign_key("locations").column("location_id");
+            t.check_constraint("chk_resources_kind", "kind IN ('room','staff','equipment')");
         });
         s.create_table("services", |t| {
             t.id();
-            t.big_integer("location_id");
+            t.bigint("location_id");
             t.string("name").limit(100);
             t.integer("duration_minutes");
             t.integer("buffer_minutes").default(0);
@@ -37,39 +37,40 @@ impl Change for CreateBooking {
             t.boolean("active").default(true);
             t.unique(&["location_id", "name"][..])
                 .name("ux_services_name");
-            t.foreign_key("location_id", "locations", "id");
-            t.check(
+            t.foreign_key("locations").column("location_id");
+            t.check_constraint(
                 "chk_services_duration",
                 "duration_minutes > 0 AND duration_minutes % 15 = 0",
             );
-            t.check(
+            t.check_constraint(
                 "chk_services_buffer",
                 "buffer_minutes >= 0 AND buffer_minutes % 15 = 0",
             );
         });
         s.create_table("weekly_hours", |t| {
             t.id();
-            t.big_integer("resource_id");
+            t.bigint("resource_id");
             t.small_integer("weekday");
             t.time("opens_at");
             t.time("closes_at");
             t.unique(&["resource_id", "weekday", "opens_at"][..])
                 .name("ux_weekly_hours");
-            t.foreign_key("resource_id", "resources", "id")
+            t.foreign_key("resources")
+                .column("resource_id")
                 .on_delete(OnDelete::Cascade);
-            t.check("chk_weekly_hours_weekday", "weekday BETWEEN 1 AND 7");
-            t.check("chk_weekly_hours_closes", "closes_at > opens_at");
+            t.check_constraint("chk_weekly_hours_weekday", "weekday BETWEEN 1 AND 7");
+            t.check_constraint("chk_weekly_hours_closes", "closes_at > opens_at");
         });
         s.create_table("closures", |t| {
             t.id();
-            t.big_integer("location_id");
-            t.big_integer("resource_id").null();
+            t.bigint("location_id");
+            t.bigint("resource_id").null();
             t.date("local_date");
             t.string("reason").limit(200);
             t.index(&["location_id", "local_date"][..])
                 .name("ix_closures");
-            t.foreign_key("location_id", "locations", "id");
-            t.foreign_key("resource_id", "resources", "id");
+            t.foreign_key("locations").column("location_id");
+            t.foreign_key("resources").column("resource_id");
         });
         s.create_table("customers", |t| {
             t.id();
@@ -82,9 +83,9 @@ impl Change for CreateBooking {
         s.create_table("series", |t| {
             t.id();
             t.string("label").limit(64).null();
-            t.big_integer("customer_id");
-            t.big_integer("resource_id");
-            t.big_integer("service_id");
+            t.bigint("customer_id");
+            t.bigint("resource_id");
+            t.bigint("service_id");
             t.string("freq").limit(8);
             t.small_integer("interval").default(1);
             t.small_integer("weekday").null();
@@ -94,19 +95,19 @@ impl Change for CreateBooking {
             t.date("until_on");
             t.timestamps();
             t.unique("label");
-            t.foreign_key("customer_id", "customers", "id");
-            t.foreign_key("resource_id", "resources", "id");
-            t.foreign_key("service_id", "services", "id");
-            t.check("chk_series_freq", "freq IN ('daily','weekly','monthly')");
-            t.check("chk_series_interval", "\"interval\" >= 1");
-            t.check("chk_series_until", "until_on >= starts_on");
+            t.foreign_key("customers").column("customer_id");
+            t.foreign_key("resources").column("resource_id");
+            t.foreign_key("services").column("service_id");
+            t.check_constraint("chk_series_freq", "freq IN ('daily','weekly','monthly')");
+            t.check_constraint("chk_series_interval", "\"interval\" >= 1");
+            t.check_constraint("chk_series_until", "until_on >= starts_on");
         });
         s.create_table("bookings", |t| {
             t.id();
-            t.big_integer("resource_id");
-            t.big_integer("service_id");
-            t.big_integer("customer_id");
-            t.big_integer("series_id").null();
+            t.bigint("resource_id");
+            t.bigint("service_id");
+            t.bigint("customer_id");
+            t.bigint("series_id").null();
             t.timestamp("starts_at");
             t.timestamp("ends_at");
             t.date("local_date");
@@ -125,31 +126,33 @@ impl Change for CreateBooking {
                 .name("ix_bookings_customer");
             t.index(&["resource_id", "local_date"][..])
                 .name("ix_bookings_local");
-            t.foreign_key("resource_id", "resources", "id");
-            t.foreign_key("service_id", "services", "id");
-            t.foreign_key("customer_id", "customers", "id");
-            t.foreign_key("series_id", "series", "id")
+            t.foreign_key("resources").column("resource_id");
+            t.foreign_key("services").column("service_id");
+            t.foreign_key("customers").column("customer_id");
+            t.foreign_key("series")
+                .column("series_id")
                 .on_delete(OnDelete::SetNull);
-            t.check("chk_bookings_ends", "ends_at > starts_at");
-            t.check(
+            t.check_constraint("chk_bookings_ends", "ends_at > starts_at");
+            t.check_constraint(
                 "chk_bookings_status",
                 "status IN ('held','confirmed','cancelled','expired','completed','no_show')",
             );
         });
         s.create_table("booking_slots", |t| {
-            t.big_integer("resource_id");
+            t.bigint("resource_id");
             t.timestamp("slot_start");
-            t.big_integer("booking_id");
+            t.bigint("booking_id");
             t.primary_key(&["resource_id", "slot_start"][..]);
-            t.foreign_key("resource_id", "resources", "id");
-            t.foreign_key("booking_id", "bookings", "id")
+            t.foreign_key("resources").column("resource_id");
+            t.foreign_key("bookings")
+                .column("booking_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("waitlist_entries", |t| {
             t.id();
-            t.big_integer("resource_id");
-            t.big_integer("customer_id");
-            t.big_integer("service_id");
+            t.bigint("resource_id");
+            t.bigint("customer_id");
+            t.bigint("service_id");
             t.date("local_date");
             t.time("earliest");
             t.time("latest");
@@ -159,9 +162,9 @@ impl Change for CreateBooking {
                 .name("ux_waitlist_position");
             t.unique(&["resource_id", "local_date", "customer_id"][..])
                 .name("ux_waitlist_customer");
-            t.foreign_key("resource_id", "resources", "id");
-            t.foreign_key("customer_id", "customers", "id");
-            t.foreign_key("service_id", "services", "id");
+            t.foreign_key("resources").column("resource_id");
+            t.foreign_key("customers").column("customer_id");
+            t.foreign_key("services").column("service_id");
         });
     }
 }

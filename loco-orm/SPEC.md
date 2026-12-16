@@ -2767,15 +2767,14 @@ model it once described has changed or gone. Models are not importable from
 | `remove_column(table, name)` | none; `remove_column_with(table, name, \|c\| …)` is reversible |
 | `rename_column(table, from, to)` | swapped |
 | `change_column(table, name, \|c\| …)` | none; `.from(\|c\| …)` makes it reversible |
-| `change_null(table, name, nullable)` | opposite; `.backfill(value)` fills NULLs before `NOT NULL` |
-| `change_default(table, name, from, to)` | swapped |
+| `change_column_null(table, name, nullable)` | opposite; `.backfill(value)` fills NULLs before `NOT NULL` |
+| `change_column_default(table, name, from, to)` | swapped |
 | `add_index(table, cols)` / `remove_index(table, cols)` | each other (remove needs the same definition) |
-| `add_foreign_key(table, cols, ref_table, ref_cols)` / `remove_foreign_key(..)` | each other |
-| `add_foreign_key_to(table, ref_table)` / `remove_foreign_key_to(..)` | each other (columns inferred, §10.3) |
+| `add_foreign_key(table, ref_table)` / `remove_foreign_key(..)` | each other (columns inferred, `.column(..)` / `.primary_key(..)` to name them, §10.3) |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
 | `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`) — Rails `add_reference polymorphic: true` |
 | `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
-| `add_check(table, name, sql)` / `remove_check(table, name, sql)` | each other; `remove_check_if_exists(..)` skips a missing one |
+| `add_check_constraint(table, name, sql)` / `remove_check_constraint(table, name, sql)` | each other; `remove_check_constraint_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
 | `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
 | `create_view(name, sql)` / `drop_view(name, sql)` | each other |
@@ -2813,9 +2812,9 @@ It returns a `Vec`, not a slice, because builders are resolved when it is called
 
 `change_table` also takes `t.change(name, |c| …)` (with `.from`), `t.change_default(name,
 from, to)` and `t.change_null(name, nullable)` (with `.backfill`), recorded as the
-`change_column`, `change_default` and `change_null` rows (D76.2); in `create_table`
-they are `Error::Configuration`. A `change_null(.., true).backfill(v)` fills NULLs with
-`v` when it is reverted (Rails `change_column_null(t, c, true, v)`). `change_default`
+`change_column`, `change_column_default` and `change_column_null` rows (D76.2); in `create_table`
+they are `Error::Configuration`. A `change_column_null(.., true).backfill(v)` fills NULLs with
+`v` when it is reverted (Rails `change_column_null(t, c, true, v)`). `change_column_default`
 has no one-value form: Rails' irreversible `change_column_default(t, c, v)` does not
 compile.
 
@@ -2827,16 +2826,16 @@ Table builder `t`: `id()` (`bigint` identity primary key), `uuid_id()`,
 `morph(name)` (`<name>_type` + `<name>_id` + an index named
 `index_<table>_on_<name>`; a builder: `.null()`, `.default(v)` for the type column,
 `.key(|c| …)` / `.uuid()` for the id column's type, `.index(false)`),
-`index(cols)`, `unique(cols)`, `check(name, sql)`, `foreign_key(cols, table, cols)`,
-`foreign_key_to(table)`, and one method per logical type: `boolean`,
-`small_integer`, `integer`, `big_integer`, `float`, `double`, `decimal(name, p, s)`,
+`index(cols)` (`.unique()` for a unique one), `unique(cols)`, `check_constraint(name, sql)`,
+`foreign_key(table)` (`.column(..)` / `.primary_key(..)`), and one method per logical type: `boolean`,
+`small_integer`, `integer`, `bigint`, `float`, `double`, `decimal(name, p, s)`,
 `decimal_unbounded(name)` (PostgreSQL `numeric`, SQLite `decimal`: no precision or
 scale), `string`, `char(name, n)`, `text`, `binary`, `date`, `time`, `timestamp`,
 `datetime` (zone-less), `uuid`, `json`, `enum_text(name, values)`, `enum_int(name,
 values)`, `enum_native(name, type_name)`, `array(name, element)`. Inside
 `change_table` the same builder also removes: `remove(name)`, `remove_index(cols)`,
-`remove_foreign_key(cols, table, cols)`, `remove_foreign_key_to(table)`,
-`remove_check(name, sql)`, `remove_morph(name)` (each given the definition it
+`remove_foreign_key(table)` (`.column(..)`),
+`remove_check_constraint(name, sql)`, `remove_morph(name)` (each given the definition it
 removes, so the removal reverses). A column defined twice in one `create_table`,
 the primary key included, is `Error::Configuration` before any SQL (Rails
 `ArgumentError`).
@@ -2872,19 +2871,19 @@ constraint, as Rails). Foreign keys only: `validate(false)` (PostgreSQL `NOT VAL
 has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
 `if_exists()` (removing).
 
-`add_foreign_key_to(table, ref_table)` infers the columns as Rails does:
+`add_foreign_key(table, ref_table)` infers the columns as Rails does:
 `<ref_table, singular>_id` referencing `id`. `.column(cols)` and
 `.primary_key(cols)` replace either side; with only `primary_key([a, b])` each
 referencing column is `<ref_table, singular>_<key column>` (a composite key). A
 different number of columns on the two sides is `Error::Configuration`.
-`remove_foreign_key_to(table, ref_table)` removes the key on the inferred columns,
+`remove_foreign_key(table, ref_table)` removes the key on the inferred columns,
 and when the table has none on them, its first key to `ref_table`.
 
 Existence is decided from the migrations, not asked of the database: the catalog
 built by replaying the earlier migrations says whether the table has the index,
 foreign key or check. Removing one it does not have is `Error::Configuration`
 (Rails `ArgumentError`) unless the operation says `if_exists()`
-(`remove_check_if_exists` for a check), which then does nothing; `add_index(..)
+(`remove_check_constraint_if_exists` for a check), which then does nothing; `add_index(..)
 .if_not_exists()` and `add_foreign_key(..).if_not_exists()` do nothing when it is
 already there. The inverse of a conditional operation that did nothing does
 nothing: going down does not create the index `remove_index(..).if_exists()` did
@@ -3088,12 +3087,12 @@ One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_ta
 | `create_table(t, if_not_exists: true)` / `force: true` | `create_table_if_not_exists(t, \|t\| ..)` / `create_table_force(t, \|t\| ..)` |
 | `drop_table(t, if_exists: true)`, `drop_table(a, b, if_exists: true)` | `drop_table_if_exists(t)`, `drop_tables_if_exists([a, b])`; reversible `drop_table_with_if_exists(t, \|t\| ..)` |
 | `add_column(.., if_not_exists: true)` / `remove_column(.., if_exists: true)` | `add_column_if_not_exists(t, c, \|c\| ..)` / `remove_column_if_exists(t, c)` |
-| `add_check_constraint(.., if_not_exists: true)` | `add_check_if_not_exists(t, name, sql)` |
+| `add_check_constraint(.., if_not_exists: true)` | `add_check_constraint_if_not_exists(t, name, sql)` |
 | `add_reference(.., if_not_exists: true)`, `remove_reference(.., if_exists: true)`, `drop_join_table(.., if_exists: true)` | `.if_not_exists()` / `.if_exists()` on the reference and morph builders, `join_table(a, b).if_exists().drop(..)` |
 | `t.remove :c, if_exists: true`, `t.string :c, if_not_exists: true` (`ArgumentError`) | do not compile |
 | `add_unique_constraint` / `remove_unique_constraint` (PostgreSQL) | `add_unique_constraint(t, cols)` (`name`, `deferrable`, `deferrable_immediate`, `nulls_not_distinct`), `add_unique_constraint_using_index(t, index)`, `remove_unique_constraint(t, cols)`, `remove_unique_constraint_named(t, name)`; `deferrable: true` and columns with `using_index` do not compile |
 | `add_exclusion_constraint` / `remove_exclusion_constraint` (PostgreSQL) | `add_exclusion_constraint(t, expr)` (`using`, `where_`, `name`, `deferrable`, `deferrable_immediate`), `remove_exclusion_constraint(t, expr)`, `remove_exclusion_constraint_named(t, name)`; `change_table` has the `t.` forms |
-| `validate_foreign_key`, `validate_constraint` | `validate_foreign_key_to(t, ref)` (`column`, `name`), `validate_foreign_key_named(t, name)`, `validate_constraint(t, name)`; nothing on SQLite |
+| `validate_foreign_key`, `validate_constraint` | `validate_foreign_key(t, ref)` (`column`, `name`), `validate_foreign_key_named(t, name)`, `validate_constraint(t, name)`; nothing on SQLite |
 | `create_table(.., comment:)`, `add_index(.., comment:)`, `change_column(.., comment: nil)`, `change_table_comment`, `change_column_comment` | `t.comment(..)`, `.comment(..)` on an index, `c.no_comment()`, `change_table_comment(t, from, to)`, `change_column_comment(t, c, from, to)` (`Option<&str>`; the one-value forms do not compile) |
 | `change_table(t, bulk: true)` | `change_table_bulk(t, \|t\| ..)`: one `ALTER TABLE` on PostgreSQL where the steps allow, one by one on SQLite; `add_timestamps` is one statement on PostgreSQL |
 | `table_name_prefix` / `table_name_suffix`, `schema_migrations_table_name`, `ar_internal_metadata` | `Migrations::table_names(&TableNames)` / `Migrator::table_names`, `Migrator::ledger_table(..)`, `InternalMetadata` and `Migrator::environment(..)` |
@@ -3111,7 +3110,7 @@ compile-time list, §10.1), a model-level table name affix, schema-qualified tab
 | `rename_enum(a, to: b)`, `rename_enum_value(e, from:, to:)` (PostgreSQL) | `rename_enum(a, b)`, `rename_enum_value(e, from, to)` (both values required: Rails' two "without from / to" errors do not compile); invert by swapping |
 | `enable_extension`, `disable_extension(.., force: :cascade)`, `create_schema`, `drop_schema` (PostgreSQL) | `enable_extension`, `disable_extension`, `disable_extension_cascade`, `create_schema`, `drop_schema`; `Unsupported` on SQLite; a `schema.table` name is quoted per part by every DDL op, and constraint reflection reads `current_schema()` only; the dump writes `s.enable_extension(..)` |
 | `create_virtual_table(t, :fts5, [..])`, `drop_virtual_table` (SQLite) | `create_virtual_table(t, module, values)`; `drop_virtual_table_with(t, module, values)` is its inverse, a bare `drop_virtual_table(t)` has none |
-| `t.check_constraint(.., validate: false)`, `t.validate_check_constraint`, `t.validate_constraint` | `t.check_not_valid(name, sql)`, `t.validate_check(name)`, `t.validate_constraint(name)` |
+| `t.check_constraint(.., validate: false)`, `t.validate_check_constraint`, `t.validate_constraint` | `t.check_constraint_not_valid(name, sql)`, `t.validate_check_constraint(name)`, `t.validate_constraint(name)` |
 | `add_index(.., include: [..])` (PostgreSQL) | `.include(cols)` on the index builder; `DbIndex::include`; SQLite `Unsupported` |
 | `add_reference(.., type: :string, limit: 2)` | `.key(\|c\| ..)` on the reference builder (as on `morph`) |
 | `create_table(t, as: "SELECT ..")` / `as: relation` | `create_table_as(t, sql)` / `create_table_as_query(t, &query)` |
@@ -3306,7 +3305,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_column_null`, `change_column_default` | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_null`, `change_default` | shipped |
 | `add_index`, `remove_index` | same | shipped |
 | `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` | shipped |
-| `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check` (`add_check_not_valid`), `remove_check`, `validate_check` (PostgreSQL) | shipped |
+| `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check_constraint` (`add_check_constraint_not_valid`), `remove_check_constraint`, `validate_check_constraint` (PostgreSQL) | shipped |
 | `columns`, `column_exists?`, `table_exists?`, `view_exists?`, `data_source_exists?`, `data_sources`, `primary_keys`, `indexes`, `index_exists?`, `index_name_exists?`, `foreign_keys`, `foreign_key_exists?`, `check_constraints`, `check_constraint_exists?`, `unique_constraints` | `db.schema()` (§10.7): `columns` / `column` / `column_exists`, `table_exists`, `view_exists`, `data_source_exists`, `data_sources`, `primary_key`, `indexes` / `index_named`, `index_exists`, `index_name_exists`, `foreign_keys`, `foreign_key_exists` / `foreign_key_exists_on` / `foreign_key_name_exists`, `check_constraints`, `check_constraint_name_exists`, `unique_constraints`; typed forms `columns_of::<M>()`, `column_of(M::col)` and friends | shipped |
 | `create_enum`, `drop_enum`, `add_enum_value` | same | shipped |
 | `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` | shipped |

@@ -24,7 +24,7 @@ fn common(t: &mut loco_orm::migrate::TableBuilder) {
     t.boolean("c_bool").default(true);
     t.small_integer("c_small").null();
     t.integer("c_int").default(7);
-    t.big_integer("c_big").null();
+    t.bigint("c_big").null();
     t.float("c_float").null();
     t.double("c_double").null();
     t.string("c_string").limit(40).default("anon");

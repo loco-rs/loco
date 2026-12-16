@@ -25,8 +25,8 @@ impl Change for CreateMedrecords {
         });
         s.create_table("visits", |t| {
             t.id();
-            t.big_integer("patient_id");
-            t.big_integer("physician_id");
+            t.bigint("patient_id");
+            t.bigint("physician_id");
             t.enum_text("status", ["scheduled", "completed", "cancelled"]);
             t.integer("fee_cents");
             t.integer("notes_count").default(0);
@@ -34,8 +34,8 @@ impl Change for CreateMedrecords {
             t.timestamp("created_at");
             t.timestamp("updated_at");
             t.index(&["patient_id"][..]);
-            t.foreign_key("patient_id", "people", "id");
-            t.foreign_key("physician_id", "people", "id");
+            t.foreign_key("people").column("patient_id");
+            t.foreign_key("people").column("physician_id");
         });
         s.create_table("notes", |t| {
             t.id();
@@ -52,11 +52,11 @@ impl Change for CreateMedrecords {
         });
         s.create_table("diagnoses", |t| {
             t.id();
-            t.big_integer("patient_id");
-            t.big_integer("condition_id");
+            t.bigint("patient_id");
+            t.bigint("condition_id");
             t.boolean("active");
-            t.foreign_key("patient_id", "people", "id");
-            t.foreign_key("condition_id", "conditions", "id");
+            t.foreign_key("people").column("patient_id");
+            t.foreign_key("conditions").column("condition_id");
         });
     }
 }

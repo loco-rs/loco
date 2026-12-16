@@ -13,7 +13,7 @@ impl Change for CreateLedger {
             t.char("code", 3).primary_key();
             t.string("name").limit(64);
             t.small_integer("minor_units");
-            t.check("chk_currencies_minor_units", "minor_units BETWEEN 0 AND 4");
+            t.check_constraint("chk_currencies_minor_units", "minor_units BETWEEN 0 AND 4");
         });
         s.create_table("books", |t| {
             t.id();
@@ -22,16 +22,18 @@ impl Change for CreateLedger {
             t.char("base_currency", 3);
             t.timestamps();
             t.unique("slug");
-            t.foreign_key("base_currency", "currencies", "code");
+            t.foreign_key("currencies")
+                .column("base_currency")
+                .primary_key("code");
         });
         s.create_table("accounts", |t| {
             t.id();
-            t.big_integer("book_id");
+            t.bigint("book_id");
             t.string("code").limit(32);
             t.string("name").limit(128);
             t.string("kind").limit(16);
             t.char("currency", 3);
-            t.big_integer("parent_id").null();
+            t.bigint("parent_id").null();
             t.boolean("is_header").default(false);
             t.boolean("allow_negative").default(true);
             t.string("overdraft_group").limit(32).null();
@@ -41,10 +43,12 @@ impl Change for CreateLedger {
             t.timestamp("closed_at").null();
             t.timestamps();
             t.unique(&["book_id", "code"][..]).name("ux_accounts_code");
-            t.foreign_key("book_id", "books", "id");
-            t.foreign_key("parent_id", "accounts", "id");
-            t.foreign_key("currency", "currencies", "code");
-            t.check(
+            t.foreign_key("books").column("book_id");
+            t.foreign_key("accounts").column("parent_id");
+            t.foreign_key("currencies")
+                .column("currency")
+                .primary_key("code");
+            t.check_constraint(
                 "chk_accounts_kind",
                 "kind IN ('asset','liability','equity','revenue','expense')",
             );
@@ -52,73 +56,73 @@ impl Change for CreateLedger {
 
         s.create_table("periods", |t| {
             t.id();
-            t.big_integer("book_id");
+            t.bigint("book_id");
             t.date("starts_on");
             t.date("ends_on");
             t.string("status").limit(8).default("open");
             t.timestamp("closed_at").null();
             t.unique(&["book_id", "starts_on"][..])
                 .name("ux_periods_start");
-            t.foreign_key("book_id", "books", "id");
-            t.check("chk_periods_status", "status IN ('open','closed')");
+            t.foreign_key("books").column("book_id");
+            t.check_constraint("chk_periods_status", "status IN ('open','closed')");
         });
         s.create_table("journals", |t| {
             t.id();
-            t.big_integer("book_id");
-            t.big_integer("period_id");
+            t.bigint("book_id");
+            t.bigint("period_id");
             t.string("external_ref").limit(64).null();
             t.string("description").limit(255);
             t.date("effective_date");
             t.string("status").limit(8).default("posted");
             t.timestamp("posted_at").null();
-            t.big_integer("reverses_id").null();
+            t.bigint("reverses_id").null();
             t.timestamp("created_at");
             t.unique(&["book_id", "external_ref"][..])
                 .name("ux_journals_ref");
             t.unique("reverses_id");
-            t.foreign_key("book_id", "books", "id");
-            t.foreign_key("period_id", "periods", "id");
-            t.foreign_key("reverses_id", "journals", "id");
-            t.check("chk_journals_status", "status IN ('pending','posted')");
+            t.foreign_key("books").column("book_id");
+            t.foreign_key("periods").column("period_id");
+            t.foreign_key("journals").column("reverses_id");
+            t.check_constraint("chk_journals_status", "status IN ('pending','posted')");
         });
         s.create_table("entries", |t| {
             t.id();
-            t.big_integer("journal_id");
+            t.bigint("journal_id");
             t.small_integer("line_no");
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.decimal("amount", 20, 4);
             t.char("currency", 3);
             t.string("memo").limit(255).null();
             t.unique(&["journal_id", "line_no"][..])
                 .name("ux_entries_line");
-            t.foreign_key("journal_id", "journals", "id");
-            t.foreign_key("account_id", "accounts", "id");
-            t.check("chk_entries_amount", "amount <> 0");
+            t.foreign_key("journals").column("journal_id");
+            t.foreign_key("accounts").column("account_id");
+            t.check_constraint("chk_entries_amount", "amount <> 0");
         });
         s.create_table("holds", |t| {
             t.id();
             t.string("reference").limit(64);
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.decimal("amount", 20, 4);
             t.string("status").limit(10).default("active");
             t.timestamp("expires_at");
-            t.big_integer("journal_id").null();
+            t.bigint("journal_id").null();
             t.timestamps();
             t.unique("reference");
-            t.foreign_key("account_id", "accounts", "id");
-            t.check("chk_holds_amount", "amount > 0");
-            t.check(
+            t.foreign_key("accounts").column("account_id");
+            t.check_constraint("chk_holds_amount", "amount > 0");
+            t.check_constraint(
                 "chk_holds_status",
                 "status IN ('active','captured','released','expired')",
             );
         });
         s.create_table("balance_snapshots", |t| {
-            t.big_integer("account_id");
+            t.bigint("account_id");
             t.date("as_of");
             t.decimal("balance", 20, 4);
             t.integer("entries_count");
             t.primary_key(&["account_id", "as_of"][..]);
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
         s.create_table("exchange_rates", |t| {
             t.char("base", 3);
@@ -126,7 +130,7 @@ impl Change for CreateLedger {
             t.date("as_of");
             t.decimal("rate", 18, 8);
             t.primary_key(&["base", "quote", "as_of"][..]);
-            t.check("chk_rates_rate", "rate > 0");
+            t.check_constraint("chk_rates_rate", "rate > 0");
         });
     }
 }

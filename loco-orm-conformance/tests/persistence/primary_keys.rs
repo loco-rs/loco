@@ -255,7 +255,7 @@ async fn primary_keys__test_schema_dump_primary_key_bigint_with_default_nil() {
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("int_defaults", |t| {
-            t.big_integer("id").primary_key();
+            t.bigint("id").primary_key();
         });
     })
     .await
@@ -264,7 +264,7 @@ async fn primary_keys__test_schema_dump_primary_key_bigint_with_default_nil() {
     check_match(
         "L535",
         &schema,
-        r#"s\.create_table\("int_defaults", \|t\| \{\n\s+t\.big_integer\("id"\)\.primary_key\(\);"#,
+        r#"s\.create_table\("int_defaults", \|t\| \{\n\s+t\.bigint\("id"\)\.primary_key\(\);"#,
     );
 }
 

@@ -467,7 +467,7 @@ async fn migration__columns__test_change_column_default() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_default", |s| {
-        s.change_default("test_models", "first_name", DefaultValue::none(), "Tester");
+        s.change_column_default("test_models", "first_name", DefaultValue::none(), "Tester");
     })
     .await;
     let first_name = col(&mut m, "test_models", "first_name").await;
@@ -480,7 +480,7 @@ async fn migration__columns__test_change_column_default_to_null() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_default", |s| {
-        s.change_default(
+        s.change_column_default(
             "test_models",
             "first_name",
             DefaultValue::none(),
@@ -506,7 +506,7 @@ async fn migration__columns__test_change_column_default_to_null_with_not_null() 
     })
     .await;
     step(&mut m, "change_default", |s| {
-        s.change_default(
+        s.change_column_default(
             "test_models",
             "first_name",
             DefaultValue::none(),
@@ -517,7 +517,7 @@ async fn migration__columns__test_change_column_default_to_null_with_not_null() 
     let first_name = col(&mut m, "test_models", "first_name").await;
     check("L286", &first_name.and_then(|c| c.default));
     step(&mut m, "change_default", |s| {
-        s.change_default(
+        s.change_column_default(
             "test_models",
             "age",
             DefaultValue::none(),
@@ -535,7 +535,7 @@ async fn migration__columns__test_change_column_default_with_from_and_to() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_default", |s| {
-        s.change_default("test_models", "first_name", DefaultValue::none(), "Tester");
+        s.change_column_default("test_models", "first_name", DefaultValue::none(), "Tester");
     })
     .await;
     let first_name = col(&mut m, "test_models", "first_name").await;
@@ -551,7 +551,7 @@ async fn migration__columns__test_change_column_default_preserves_existing_colum
     let mut m = Mig::new().await;
     m.test_models().await;
     step(&mut m, "change_default", |s| {
-        s.change_default(
+        s.change_column_default(
             "test_models",
             "created_at",
             DefaultValue::none(),
@@ -571,7 +571,7 @@ async fn migration__columns__test_change_column_default_preserves_existing_colum
     })
     .await;
     step(&mut m, "change_default", |s| {
-        s.change_default(
+        s.change_column_default(
             "test_models",
             "edited_at",
             DefaultValue::none(),
@@ -599,7 +599,7 @@ async fn migration__columns__test_change_column_default_supports_default_functio
     m.test_models().await;
     add_string(&mut m, "ruby_on_rails").await;
     step(&mut m, "change_default", |s| {
-        s.change_default(
+        s.change_column_default(
             "test_models",
             "ruby_on_rails",
             DefaultValue::none(),
@@ -619,7 +619,7 @@ async fn migration__columns__test_change_column_null_false() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_null", |s| {
-        s.change_null("test_models", "first_name", false);
+        s.change_column_null("test_models", "first_name", false);
     })
     .await;
     let r = m
@@ -634,7 +634,7 @@ async fn migration__columns__test_change_column_null_true() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_null", |s| {
-        s.change_null("test_models", "first_name", true);
+        s.change_column_null("test_models", "first_name", true);
     })
     .await;
     let before = count(&m).await;
@@ -649,7 +649,7 @@ async fn migration__columns__test_removing_and_renaming_column_preserves_custom_
     let mut m = Mig::new().await;
     step(&mut m, "create_table", |s| {
         s.create_table("my_table", |t| {
-            t.big_integer("my_table_id");
+            t.bigint("my_table_id");
             t.primary_key("my_table_id");
             t.integer("col_one").null();
             t.string("col_two").limit(128);

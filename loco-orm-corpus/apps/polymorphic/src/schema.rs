@@ -23,18 +23,18 @@ impl Change for CreatePolymorphic {
         s.create_table("comments", |t| {
             t.id();
             t.string("body").limit(32);
-            t.big_integer("subject_id");
+            t.bigint("subject_id");
             t.string("subject_type").limit(16);
         });
         s.create_table("badges", |t| {
             t.id();
             t.string("label").limit(16);
-            t.big_integer("holder_id");
+            t.bigint("holder_id");
             t.string("holder_kind").limit(16);
         });
         s.create_table("entries", |t| {
             t.id();
-            t.big_integer("entryable_id");
+            t.bigint("entryable_id");
             t.string("entryable_type").limit(16);
         });
     }

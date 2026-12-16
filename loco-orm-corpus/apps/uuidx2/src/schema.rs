@@ -20,7 +20,7 @@ impl Change for CreateUuidx2 {
             t.string("title").limit(20);
             t.timestamp("created_at");
             t.timestamp("updated_at");
-            t.foreign_key("account_id", "accounts", "id");
+            t.foreign_key("accounts").column("account_id");
         });
         s.create_table("tags", |t| {
             t.uuid_id();

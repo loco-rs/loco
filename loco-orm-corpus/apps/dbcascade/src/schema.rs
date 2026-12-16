@@ -14,40 +14,45 @@ impl Change for CreateDbcascade {
         });
         s.create_table("kids_cascade", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::Cascade)
                 .on_update(OnDelete::Cascade);
         });
         s.create_table("kids_nullify", |t| {
             t.id();
-            t.big_integer("parent_id").null();
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id").null();
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::SetNull);
         });
         s.create_table("kids_restrict", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::Restrict)
                 .on_update(OnDelete::Restrict);
         });
         s.create_table("kids_noaction", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::NoAction);
         });
         s.create_table("kids_both", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id")
+            t.bigint("parent_id");
+            t.foreign_key("parents")
+                .column("parent_id")
                 .on_delete(OnDelete::Cascade);
         });
         s.create_table("kids_deferred", |t| {
             t.id();
-            t.big_integer("parent_id");
-            t.foreign_key("parent_id", "parents", "id").deferrable();
+            t.bigint("parent_id");
+            t.foreign_key("parents").column("parent_id").deferrable();
         });
     }
 }

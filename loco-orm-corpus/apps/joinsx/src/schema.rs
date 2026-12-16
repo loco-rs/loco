@@ -16,24 +16,24 @@ impl Change for CreateJoinsx {
         s.create_table("authors", |t| {
             t.id();
             t.string("name").limit(10);
-            t.big_integer("country_id").null();
-            t.foreign_key("country_id", "countries", "id");
+            t.bigint("country_id").null();
+            t.foreign_key("countries").column("country_id");
         });
         s.create_table("posts", |t| {
             t.id();
-            t.big_integer("author_id");
+            t.bigint("author_id");
             t.string("title").limit(10);
             t.string("status").limit(10);
-            t.foreign_key("author_id", "authors", "id");
+            t.foreign_key("authors").column("author_id");
         });
         s.create_table("comments", |t| {
             t.id();
-            t.big_integer("post_id");
-            t.big_integer("commenter_id");
+            t.bigint("post_id");
+            t.bigint("commenter_id");
             t.string("body").limit(10);
             t.boolean("spam");
-            t.foreign_key("post_id", "posts", "id");
-            t.foreign_key("commenter_id", "authors", "id");
+            t.foreign_key("posts").column("post_id");
+            t.foreign_key("authors").column("commenter_id");
         });
     }
 }

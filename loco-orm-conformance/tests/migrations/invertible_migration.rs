@@ -18,7 +18,7 @@ fn horses(s: &mut Schema) {
         t.text("content").null();
         t.datetime("remind_at").null();
         t.integer("place_id").null();
-        t.big_integer("parent_id").null();
+        t.bigint("parent_id").null();
     });
 }
 
@@ -186,7 +186,7 @@ async fn invertible_migration__test_migrate_revert_change_column_default() {
         .await
         .map(|c| c.default);
     check("L374", &default);
-    m.apply(|s| s.change_default("horses", "name", "Sekitoba", "Diomed"))
+    m.apply(|s| s.change_column_default("horses", "name", "Sekitoba", "Diomed"))
         .await
         .unwrap_or_else(|e| panic!("change_default: {e}"));
     let default = m
@@ -360,7 +360,7 @@ async fn invertible_migration__test_migrate_revert_add_index_without_name_on_exp
 async fn invertible_migration__test_migrate_revert_add_foreign_key_with_invalid_option() {
     let mut m = with_horses().await;
     m.apply(|s| {
-        s.add_foreign_key("horses", "parent_id", "horses", "id");
+        s.add_foreign_key("horses", "horses").column("parent_id");
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
@@ -479,7 +479,7 @@ async fn invertible_migration__test_migrate_revert_add_check_constraint_with_inv
     // `add_check_constraint :horses, "place_id > 0", invalid: :option`: loco-orm has no
     // free-form options to be invalid, so the constraint is added as named.
     m.apply(|s| {
-        s.add_check("horses", "place_id_positive", "place_id > 0");
+        s.add_check_constraint("horses", "place_id_positive", "place_id > 0");
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
@@ -547,8 +547,8 @@ async fn invertible_migration__test_migrate_revert_by_part() {
         s.create_table("received", |t| {
             t.id();
             t.string("dir");
-            t.big_integer("horses");
-            t.big_integer("new_horses");
+            t.bigint("horses");
+            t.bigint("new_horses");
         });
     })
     .await

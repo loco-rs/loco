@@ -5,7 +5,7 @@
 use loco_orm::migrate::prelude::*;
 
 fn change(s: &mut Schema) {
-    s.change_default("posts", "votes", 1);
+    s.change_column_default("posts", "votes", 1);
     s.change_table("posts", |t| {
         t.change_default("votes", 1);
     });

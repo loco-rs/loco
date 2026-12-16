@@ -12,7 +12,7 @@ impl Change for CreateUniqueness {
         s.create_table("people", |t| {
             t.id();
             t.string("email").limit(64);
-            t.big_integer("org");
+            t.bigint("org");
             t.string("handle").limit(32);
             t.string("nick").limit(32);
             t.string("code").limit(32).null();

@@ -34,15 +34,16 @@ impl Change for Shop {
         });
         s.create_table("x1_posts", |t| {
             t.id();
-            t.big_integer("author_id").index();
+            t.bigint("author_id").index();
             t.string("title");
             t.decimal("price", 8, 2).null();
             t.index(["author_id", "title"])
                 .name("x1_posts_by_title")
                 .desc("title");
-            t.check("positive_price", "price > 0");
+            t.check_constraint("positive_price", "price > 0");
         });
-        s.add_foreign_key("x1_posts", "author_id", "x1_authors", "id")
+        s.add_foreign_key("x1_posts", "x1_authors")
+            .column("author_id")
             .on_delete(OnDelete::Cascade);
     }
 }
@@ -88,15 +89,15 @@ pub fn schema(s: &mut Schema) {
 
     s.create_table("x1_posts", |t| {
         t.id();
-        t.big_integer("author_id");
+        t.bigint("author_id");
         t.string("title");
         t.decimal("price", 8, 2).null();
         t.index("author_id").name("index_x1_posts_on_author_id");
         t.index(["author_id", "title"]).name("x1_posts_by_title").desc("title");
-        t.check("positive_price", "price > 0");
+        t.check_constraint("positive_price", "price > 0");
     });
 
-    s.add_foreign_key("x1_posts", "author_id", "x1_authors", "id").on_delete(OnDelete::Cascade);
+    s.add_foreign_key("x1_posts", "x1_authors").column("author_id").on_delete(OnDelete::Cascade);
 }
 "#;
 

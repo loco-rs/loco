@@ -311,7 +311,7 @@ async fn migration__command_recorder__test_invert_rename_table() {
 async fn migration__command_recorder__test_invert_change_column_default_with_from_and_to() {
     let _cx = Cx::new(&[]).await;
     let change = inverse(SYM, |s| {
-        s.change_default("table", "column", "old_value", "new_value");
+        s.change_column_default("table", "column", "old_value", "new_value");
     });
     check("L245", &change);
 }
@@ -320,7 +320,9 @@ async fn migration__command_recorder__test_invert_change_column_default_with_fro
 async fn migration__command_recorder__test_invert_change_column_default_with_from_and_to_with_boolean(
 ) {
     let _cx = Cx::new(&[]).await;
-    let change = inverse(SYM, |s| s.change_default("table", "column", true, false));
+    let change = inverse(SYM, |s| {
+        s.change_column_default("table", "column", true, false)
+    });
     check("L250", &change);
 }
 
@@ -328,7 +330,7 @@ async fn migration__command_recorder__test_invert_change_column_default_with_fro
 async fn migration__command_recorder__test_invert_change_column_null() {
     let _cx = Cx::new(&[]).await;
     let add = inverse(SYM, |s| {
-        s.change_null("table", "column", true);
+        s.change_column_null("table", "column", true);
     });
     check("L289", &add);
 }
@@ -448,7 +450,7 @@ async fn migration__command_recorder__test_invert_remove_reference_with_index_an
 async fn migration__command_recorder__test_invert_add_foreign_key() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.add_foreign_key("dogs", "person_id", "people", "id");
+        s.add_foreign_key("dogs", "people").column("person_id");
     });
     check("L444", &enable);
 }
@@ -457,7 +459,7 @@ async fn migration__command_recorder__test_invert_add_foreign_key() {
 async fn migration__command_recorder__test_invert_remove_foreign_key() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "person_id", "people", "id");
+        s.remove_foreign_key("dogs", "people").column("person_id");
     });
     check("L449", &enable);
 }
@@ -466,7 +468,7 @@ async fn migration__command_recorder__test_invert_remove_foreign_key() {
 async fn migration__command_recorder__test_invert_add_foreign_key_with_column() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.add_foreign_key("dogs", "owner_id", "people", "id");
+        s.add_foreign_key("dogs", "people").column("owner_id");
     });
     check("L454", &enable);
 }
@@ -475,7 +477,7 @@ async fn migration__command_recorder__test_invert_add_foreign_key_with_column() 
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_column() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "owner_id", "people", "id");
+        s.remove_foreign_key("dogs", "people").column("owner_id");
     });
     check("L459", &enable);
 }
@@ -484,7 +486,8 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_column
 async fn migration__command_recorder__test_invert_add_foreign_key_with_column_and_name() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.add_foreign_key("dogs", "owner_id", "people", "id")
+        s.add_foreign_key("dogs", "people")
+            .column("owner_id")
             .name("fk");
     });
     check("L469", &enable);
@@ -494,7 +497,8 @@ async fn migration__command_recorder__test_invert_add_foreign_key_with_column_an
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_column_and_name() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "owner_id", "people", "id")
+        s.remove_foreign_key("dogs", "people")
+            .column("owner_id")
             .name("fk");
     });
     check("L474", &enable);
@@ -504,7 +508,9 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_column
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_primary_key() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "person_id", "people", "person_id");
+        s.remove_foreign_key("dogs", "people")
+            .column("person_id")
+            .primary_key("person_id");
     });
     check("L479", &enable);
 }
@@ -514,7 +520,9 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_primar
 ) {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "person_id", "people", "uuid");
+        s.remove_foreign_key("dogs", "people")
+            .column("person_id")
+            .primary_key("uuid");
     });
     check("L484", &enable);
 }
@@ -523,7 +531,8 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_primar
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_on_delete_on_update() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "person_id", "people", "id")
+        s.remove_foreign_key("dogs", "people")
+            .column("person_id")
             .on_delete(OnDelete::SetNull)
             .on_update(OnDelete::Cascade);
     });
@@ -534,7 +543,7 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_on_del
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_to_table_in_options() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "person_id", "people", "id");
+        s.remove_foreign_key("dogs", "people").column("person_id");
     });
     check("L494", &enable);
     let rec = Rec {
@@ -542,7 +551,7 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_to_tab
         ..SYM
     };
     let enable = inverse(rec, |s| {
-        s.remove_foreign_key("dogs", "owner_id", "people", "id");
+        s.remove_foreign_key("dogs", "people").column("owner_id");
     });
     check("L497", &enable);
 }
@@ -560,14 +569,18 @@ async fn migration__command_recorder__test_invert_transaction_with_irreversible_
 #[tokio::test]
 async fn migration__command_recorder__test_invert_add_check_constraint() {
     let _cx = Cx::new(&[]).await;
-    let remove = inverse(SYM, |s| s.add_check("dogs", "speed_check", "speed > 0"));
+    let remove = inverse(SYM, |s| {
+        s.add_check_constraint("dogs", "speed_check", "speed > 0")
+    });
     check("L526", &remove);
 }
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_check_constraint() {
     let _cx = Cx::new(&[]).await;
-    let add = inverse(SYM, |s| s.remove_check("dogs", "speed_check", "speed > 0"));
+    let add = inverse(SYM, |s| {
+        s.remove_check_constraint("dogs", "speed_check", "speed > 0")
+    });
     check("L536", &add);
 }
 
@@ -735,7 +748,8 @@ async fn migration__command_recorder__test_invert_add_column_if_not_exists() {
 async fn migration__command_recorder__test_invert_remove_foreign_key_if_exists() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "person_id", "people", "id")
+        s.remove_foreign_key("dogs", "people")
+            .column("person_id")
             .if_exists();
     });
     check("L464", &enable);
@@ -745,7 +759,7 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_if_exists()
 async fn migration__command_recorder__test_invert_add_check_constraint_if_not_exists() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.add_check_if_not_exists("dogs", "speed_check", "speed > 0");
+        s.add_check_constraint_if_not_exists("dogs", "speed_check", "speed > 0");
     });
     check("L531", &enable);
 }
@@ -754,7 +768,7 @@ async fn migration__command_recorder__test_invert_add_check_constraint_if_not_ex
 async fn migration__command_recorder__test_invert_remove_check_constraint_if_exists() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_check_if_exists("dogs", "speed_check", "speed > 0");
+        s.remove_check_constraint_if_exists("dogs", "speed_check", "speed > 0");
     });
     check("L547", &enable);
 }

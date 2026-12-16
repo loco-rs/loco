@@ -13,8 +13,8 @@ impl Change for CreateStockroom {
         s.create_table("locations", |t| {
             t.id();
             t.string("name").limit(30);
-            t.big_integer("parent_id").null();
-            t.foreign_key("parent_id", "locations", "id");
+            t.bigint("parent_id").null();
+            t.foreign_key("locations").column("parent_id");
         });
         s.create_table("items", |t| {
             t.id();
@@ -30,15 +30,15 @@ impl Change for CreateStockroom {
         });
         s.create_table("moves", |t| {
             t.id();
-            t.big_integer("item_id");
-            t.big_integer("location_id");
+            t.bigint("item_id");
+            t.bigint("location_id");
             t.integer("delta");
             t.decimal("unit_cost", 12, 4);
             t.jsonb("meta").null();
             t.timestamp("moved_at");
             t.index(&["item_id"][..]);
-            t.foreign_key("item_id", "items", "id");
-            t.foreign_key("location_id", "locations", "id");
+            t.foreign_key("items").column("item_id");
+            t.foreign_key("locations").column("location_id");
         });
     }
 }

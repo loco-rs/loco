@@ -560,7 +560,7 @@ pub enum RecordedOp {
         /// The definition before the change, from `.from(|c| …)`; `None` leaves the change irreversible.
         from: Option<ColumnSpec>,
     },
-    /// `change_null` (Rails `change_column_null`): add or drop `NOT NULL`; the inverse flips `null`.
+    /// `change_column_null`: add or drop `NOT NULL`; the inverse flips `null`.
     ChangeNull {
         /// The table that holds the column.
         table: String,
@@ -571,13 +571,13 @@ pub enum RecordedOp {
         /// From `.backfill(value)`: what NULL rows are set to before `NOT NULL` is added.
         backfill: Option<Value>,
     },
-    /// `from` is the previous default, when given (`change_default_to` does not).
+    /// `from` is the previous default, when given (`change_column_default_to` does not).
     ChangeDefault {
         /// The table that holds the column.
         table: String,
         /// The column whose default changes.
         column: String,
-        /// The default before the change; `None` (from `change_default_to`) makes it irreversible.
+        /// The default before the change; `None` (from `change_column_default_to`) makes it irreversible.
         from: Option<DefaultValue>,
         /// The default after the change.
         to: DefaultValue,
@@ -651,29 +651,29 @@ pub enum RecordedOp {
     AddExclusionConstraint(ExclusionSpec),
     /// `remove_exclusion_constraint`: the exclusion constraint it drops.
     RemoveExclusionConstraint(ExclusionSpec),
-    /// `add_check` (Rails `add_check_constraint`): a named `CHECK`; the inverse is `remove_check`.
+    /// `add_check_constraint`: a named `CHECK`; the inverse is `remove_check_constraint`.
     AddCheck {
         /// The table the check is on.
         table: String,
-        /// The check's name, as passed to `add_check`.
+        /// The check's name, as passed to `add_check_constraint`.
         name: String,
         /// The check's boolean SQL expression.
         sql: String,
         /// `add_check_constraint(.., if_not_exists: true)`.
         if_not_exists: bool,
     },
-    /// `remove_check` (Rails `remove_check_constraint`); the inverse is `add_check`.
+    /// `remove_check_constraint`; the inverse is `add_check_constraint`.
     RemoveCheck {
         /// The table the check is on.
         table: String,
-        /// The check's name, as passed to `remove_check`.
+        /// The check's name, as passed to `remove_check_constraint`.
         name: String,
         /// The check's SQL expression, given so the inverse can add it back.
         sql: String,
         /// `remove_check_constraint(.., if_exists: true)`.
         if_exists: bool,
     },
-    /// `validate_check`: no inverse.
+    /// `validate_check_constraint`: no inverse.
     ValidateCheck {
         /// The table the check is on.
         table: String,
@@ -966,8 +966,8 @@ impl RecordedOp {
             Self::RemoveColumn { .. } => "remove_column",
             Self::RenameColumn { .. } => "rename_column",
             Self::ChangeColumn { .. } => "change_column",
-            Self::ChangeNull { .. } => "change_null",
-            Self::ChangeDefault { .. } => "change_default",
+            Self::ChangeNull { .. } => "change_column_null",
+            Self::ChangeDefault { .. } => "change_column_default",
             Self::AddReference(_) => "add_reference",
             Self::RemoveReference(_) => "remove_reference",
             Self::AddTimestamps(_) => "add_timestamps",
@@ -994,9 +994,9 @@ impl RecordedOp {
             Self::RemoveUniqueConstraint(_) => "remove_unique_constraint",
             Self::AddExclusionConstraint(_) => "add_exclusion_constraint",
             Self::RemoveExclusionConstraint(_) => "remove_exclusion_constraint",
-            Self::AddCheck { .. } => "add_check",
-            Self::RemoveCheck { .. } => "remove_check",
-            Self::ValidateCheck { .. } => "validate_check",
+            Self::AddCheck { .. } => "add_check_constraint",
+            Self::RemoveCheck { .. } => "remove_check_constraint",
+            Self::ValidateCheck { .. } => "validate_check_constraint",
             // reason: `verb` routes only the variants above here.
             _ => "",
         }

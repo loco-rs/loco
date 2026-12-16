@@ -15,13 +15,13 @@ impl Change for CreateTables {
         s.create_table("ships", |t| {
             t.id();
             t.string("name").limit(30).null();
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
         });
         s.create_table("birds", |t| {
             t.id();
             t.string("name").limit(30).null();
             t.string("color").limit(30);
-            t.big_integer("captain_id").null();
+            t.bigint("captain_id").null();
         });
     }
 }

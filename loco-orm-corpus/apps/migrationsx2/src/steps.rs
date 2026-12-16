@@ -187,7 +187,7 @@ async fn n04(db: &Db) -> Value {
         s.add_column_if_not_exists("people", "city", |c| {
             c.string().limit(30).null();
         });
-        s.add_check_if_not_exists("people", "age_cap", "age < 200");
+        s.add_check_constraint_if_not_exists("people", "age_cap", "age < 200");
         s.create_table_if_not_exists("tags", |t| {
             t.string("label").limit(10).null();
         });
@@ -199,7 +199,7 @@ async fn n04(db: &Db) -> Value {
         s.remove_index("people", "age").if_exists();
         s.remove_column_if_exists("people", "city");
         s.remove_column_if_exists("people", "city");
-        s.remove_check_if_exists("people", "age_cap", "age < 200");
+        s.remove_check_constraint_if_exists("people", "age_cap", "age < 200");
         s.drop_table_if_exists("tags");
         s.drop_table_if_exists("tags");
     })
