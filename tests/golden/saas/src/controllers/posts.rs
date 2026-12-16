@@ -17,7 +17,7 @@ async fn list(
     Query(pagination): Query<PaginationQuery>,
 ) -> Result<Json<Page<PostDto>>> {
     let page = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .paginate(pagination.page, pagination.page_size, &ctx.db)
         .await?;
 
