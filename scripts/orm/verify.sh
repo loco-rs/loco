@@ -15,6 +15,7 @@
 # Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
 # A full numbered run (through V5, no --shard/--only) then runs loco-orm-bench/run.sh into verify/N
 # and kpi.py, which rewrites state/KPI.md and appends kpi-history.jsonl (ORM_VERIFY_BENCH=0: no bench).
+# Before kpi.py it runs the corpus app axis, kpi12_apps, into verify/N/kpi12-apps.txt (ORM_VERIFY_KPI_APPS=0: not).
 #
 #   verify.sh unit [--through V4]  a unit's check before handing back: not recorded, output in
 #                                  target/unit-verify/ of the checkout the script lives in
@@ -48,7 +49,7 @@ E="$L/research/orm-eval"
 CARGO="$HERE/cargo.sh"
 PY="python3 -I"
 
-case "${1:-}" in ''|-h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in ''|-h|--help) sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 N="$1"; shift
 THROUGH=V5
 STRICT=0
@@ -383,8 +384,16 @@ prebuild() {  # prebuild TIER: build every test binary of the tier under the car
 # line before its libtest output, so ormlib.parse_libtest (`test X ... ok`), kpi.py and
 # perturb_aborts see what they saw before. Any failing binary fails the step. Otherwise (FILTER=1,
 # JOBS<=1, no pg_isolate.sh on this branch) unit_tests keeps the single serial `cargo test`.
-pg_unit_parallel() {  # pg_unit_parallel OUT JOBS
-  local out="$1" jobs="$2" tmp="$D/pgunit" iso="$L/loco-orm/tools/pg_isolate.sh"
+# loco-orm's integration tests are a few suite binaries (tests/suite_*/main.rs) whose modules were
+# separate binaries. loco-orm/tools/test_units.sh splits each suite into one run per module
+# (`EXE module::`, after checking that the filters cover every test exactly once), so every module still
+# runs in its own process and, on Postgres, its own database. The SQLite run uses the same runner
+# without pg_isolate.sh, ORM_VERIFY_UNIT_JOBS at a time (default 1: serial, as `cargo test` ran the
+# binaries); its trybuild `ui` binary runs through `cargo test --test ui`, which it needs.
+# A section header names the unit: `     Running <bin> (<module>::)`.
+loco_orm_units() {  # loco_orm_units OUT JOBS DIALECT UI
+  local out="$1" jobs="$2" dialect="$3" ui="$4" tmp="$D/units-$3" iso=""
+  [ "$dialect" = postgres ] && iso="$L/loco-orm/tools/pg_isolate.sh"
   rm -rf "$tmp"; mkdir -p "$tmp"
   "$CARGO" test -p loco-orm --all-targets --no-run --message-format=json 2>"$tmp/list.err" \
     | $PY -c '
@@ -395,29 +404,42 @@ for l in sys.stdin:
     if m.get("executable") and m.get("profile", {}).get("test"): print(m["executable"])' \
     | sort -u >"$tmp/bins.txt"
   if [ ! -s "$tmp/bins.txt" ]; then
-    { echo "pg_unit_parallel: no loco-orm test binaries listed"; cat "$tmp/list.err"; } >"$out"
+    { echo "loco_orm_units: no loco-orm test binaries listed"; cat "$tmp/list.err"; } >"$out"
     return 1
   fi
-  pg_one() {  # pg_one BIN TMP ISO PKGDIR: one binary in its own database; its rc goes to <name>.rc
-    local n; n="$(basename "$1")"
-    ( cd "$4" && ORM_UI_SKIP=1 CARGO_MANIFEST_DIR="$4" bash "$3" "$1" ) >"$2/$n.out" 2>&1
-    echo $? >"$2/$n.rc"
+  local rc=0
+  # shellcheck disable=SC2046
+  bash "$L/loco-orm/tools/test_units.sh" --check $(cat "$tmp/bins.txt") >"$tmp/units.tsv" 2>"$tmp/units.err" || rc=1
+  awk -F'\t' '{ printf "%04d %s %s\n", NR, $1, $2 }' "$tmp/units.tsv" >"$tmp/units.txt"
+  unit_one() {  # unit_one ID EXE [FILTER]: one unit (UNIT_* from the environment); its rc goes to ID.rc
+    local id="$1" exe="$2" filter="${3:-}" t="$UNIT_TMP" iso="$UNIT_ISO" dir="$UNIT_DIR" ui="$UNIT_UI" cargo="$UNIT_CARGO"
+    local n; n="$(basename "$exe")"
+    if [ -z "$iso" ] && [ "${n%-*}" = ui ]; then
+      ( cd "$dir" && ORM_UI_SKIP="$ui" "$cargo" test -q -p loco-orm --test ui ) >"$t/$id.out" 2>&1
+    elif [ -n "$iso" ]; then
+      ( cd "$dir" && ORM_UI_SKIP=1 CARGO_MANIFEST_DIR="$dir" bash "$iso" "$exe" ${filter:+"$filter"} ) >"$t/$id.out" 2>&1
+    else
+      ( cd "$dir" && ORM_UI_SKIP="$ui" CARGO_MANIFEST_DIR="$dir" "$exe" ${filter:+"$filter"} ) >"$t/$id.out" 2>&1
+    fi
+    echo $? >"$t/$id.rc"
   }
-  export -f pg_one
+  export -f unit_one
   # D3800: the binaries run outside cargo, so .cargo/config.toml [env] does not reach them. Without its
   # RUST_MIN_STACK, grp_aw_correlate and grp_in_m overflowed the stack on PG (verify 148: 438 tests unreported).
   local stack; stack="$(sed -n 's/^RUST_MIN_STACK *= *"\([0-9]*\)".*/\1/p' "$L/.cargo/config.toml")"
   [ -n "${RUST_MIN_STACK:-}" ] || [ -z "$stack" ] || export RUST_MIN_STACK="$stack"
-  xargs -a "$tmp/bins.txt" -P "$jobs" -I{} bash -c 'pg_one "$@"' _ {} "$tmp" "$iso" "$L/loco-orm"
-  local rc=0 b n r
+  # shellcheck disable=SC2016
+  UNIT_TMP="$tmp" UNIT_ISO="$iso" UNIT_DIR="$L/loco-orm" UNIT_UI="$ui" UNIT_CARGO="$CARGO" \
+    xargs -a "$tmp/units.txt" -L 1 -P "$jobs" bash -c 'unit_one "$@"' _
+  local id exe f r
   : >"$out"
-  while IFS= read -r b; do
-    n="$(basename "$b")"
-    printf '     Running %s\n' "$b" >>"$out"
-    cat "$tmp/$n.out" >>"$out" 2>/dev/null
-    r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
-    [ "$r" = 0 ] || { rc=1; echo "pg_unit_parallel: $n exited $r" >>"$out"; }
-  done <"$tmp/bins.txt"
+  cat "$tmp/units.err" >>"$out"
+  while read -r id exe f; do
+    printf '     Running %s%s\n' "$exe" "${f:+ ($f)}" >>"$out"
+    cat "$tmp/$id.out" >>"$out" 2>/dev/null
+    r="$(cat "$tmp/$id.rc" 2>/dev/null || echo 1)"
+    [ "$r" = 0 ] || { rc=1; echo "loco_orm_units: $(basename "$exe") ${f} exited $r" >>"$out"; }
+  done <"$tmp/units.txt"
   rm -rf "$tmp"
   return $rc
 }
@@ -425,8 +447,10 @@ unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own test
   local rc=0
   local ui=""; [ "$1" = sqlite ] || ui=1  # D258: trybuild once, in the sqlite run
   local pgjobs="${ORM_VERIFY_PG_UNIT_JOBS:-2}"
-  if [ "$1" = postgres ] && [ $FILTER -eq 0 ] && [ "$pgjobs" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
-    pg_unit_parallel "$D/tests-loco-orm-$1.txt" "$pgjobs" || rc=1
+  if [ $FILTER -eq 0 ] && [ -f "$L/loco-orm/tools/test_units.sh" ] && [ "$1" = sqlite ]; then
+    loco_orm_units "$D/tests-loco-orm-$1.txt" "${ORM_VERIFY_UNIT_JOBS:-1}" sqlite "$ui" || rc=1
+  elif [ "$1" = postgres ] && [ $FILTER -eq 0 ] && [ "$pgjobs" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
+    loco_orm_units "$D/tests-loco-orm-$1.txt" "$pgjobs" postgres 1 || rc=1
   else
     ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
   fi
@@ -709,6 +733,16 @@ elif [ -z "$SHARD" ] && [ "$FILTER" -eq 0 ] && [ "$THROUGH" = V5 ]; then
   if [ "${ORM_VERIFY_BENCH:-1}" != 0 ]; then
     echo "== bench"
     "$L/loco-orm-bench/run.sh" "$FINAL" >"$FINAL/bench.log" 2>&1 || echo "  bench failed (see bench.log)"
+  fi
+  # The corpus app axis (kpi12_apps) builds every corpus binary, so it runs only here: one cargo build of
+  # all the apps, then the diffs (LOCO_ORM_KPI_APPS=1), into verify/N/kpi12-apps.txt. ORM_VERIFY_KPI_APPS=0 skips it.
+  if [ "${ORM_VERIFY_KPI_APPS:-1}" != 0 ]; then
+    echo "== kpi12 apps"
+    kt=$(grep -l '^mod kpi12_apps;' "$L"/loco-orm/tests/*/main.rs | head -1 | xargs -r dirname | xargs -r basename)
+    ( cd "$L" && "$CARGO" build -q -p loco-orm-corpus --bins \
+        && LOCO_ORM_KPI_APPS=1 "$CARGO" test -p loco-orm --test "${kt:-kpi12_apps}" -- kpi12_apps:: ) >"$FINAL/kpi12-apps.txt" 2>&1 \
+      || echo "  kpi12 apps failed (see kpi12-apps.txt)"
+    grep -h '^test result:' "$FINAL/kpi12-apps.txt" | sed 's/^/  /'
   fi
   echo "== kpi"
   $PY "$HERE/kpi.py" --verify "$FINAL" --manifest "$L/loco-orm-conformance/manifest" 2>&1 | sed -n '1,5p'
