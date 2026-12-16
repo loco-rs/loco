@@ -1299,18 +1299,13 @@ const WRITE_PRAGMAS: &[&str] = &[
 impl ReadPool {
     /// `None` when direct reads do not apply to this configuration (the sqlx path stays whole).
     fn for_config(config: &PoolConfig, path: &std::path::Path, writable: bool) -> Option<Arc<Self>> {
-        let switch = if writable {
-            "LOCO_ORM_DIRECT_WRITES"
-        } else {
-            "LOCO_ORM_DIRECT_READS"
-        };
-        if std::env::var_os(switch).is_some_and(|v| v == "0") {
-            return None;
-        }
         if super::is_in_memory(&config.url)
             || config.read_only
             || config.shared_cache
             || config.max_connections == 0
+            // A pool of one is the only pool where "write, then ask the connection" works by luck:
+            // its writes stay on that connection.
+            || (writable && config.max_connections == 1)
             // A `configure_connection` hook runs arbitrary SQL on each sqlx connection; a read
             // connection cannot mirror it, so it is not guessed at.
             || config.configure_connection.is_some()
@@ -1513,58 +1508,32 @@ impl std::ops::Deref for Handle {
 }
 
 impl Handle {
-    /// Run an autocommit write on a write connection of our own: `None` means "use sqlx" (not
-    /// eligible, busy, or any error: sqlx reruns the statement and reports the error; a failed
+    /// Run an autocommit statement on a connection of our own: a read on a read connection, an
+    /// INSERT/UPDATE/DELETE on a write connection. `None` means "use sqlx" (not eligible, no
+    /// connection free, or any error: sqlx reruns the statement and reports the error; a failed
     /// statement changed nothing).
-    pub(crate) fn try_execute(&self, statement: &Statement) -> Option<u64> {
+    fn direct(&self, statement: &Statement) -> Option<Arc<Rows>> {
         use std::sync::atomic::Ordering::Relaxed;
-        let writers = self.writers.as_ref()?;
-        if !is_plain_write(statement.sql.as_str()) {
+        let sql = statement.sql.as_str();
+        let read = super::is_read(sql);
+        let pool = if read {
+            self.readers.as_ref()?
+        } else if is_plain_write(sql) {
+            note_session_state(sql);
+            self.writers.as_ref()?
+        } else {
             return None;
-        }
-        note_session_state(statement.sql.as_str());
+        };
         if SESSION_STATE.load(Relaxed) || CONNECTION_STATE.load(Relaxed) {
             return None;
         }
-        let g = self.slots.gauge();
-        if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max)
-        {
-            return None;
-        }
-        let owned = direct_params(&statement.binds)?;
-        let params: Vec<Param<'_>> = owned
-            .iter()
-            .map(|p| match p {
-                DirectParam::Null => Param::Null,
-                DirectParam::Int(v) => Param::Int(*v),
-                DirectParam::Real(v) => Param::Real(*v),
-                DirectParam::Text(t) => Param::Text(t),
-                DirectParam::Blob(b) => Param::Blob(b),
-            })
-            .collect();
-        let mut conn = writers.take()?;
-        let done = conn.execute(statement.sql.as_str(), &params);
-        writers.give_back(conn);
-        done.ok()
-    }
-
-    /// Run a read on a read connection of the pool: `None` means "use sqlx" (not eligible, no
-    /// connection free, or any error: sqlx then reruns the statement and reports the error).
-    pub(crate) fn try_direct(&self, statement: &Statement) -> Option<Vec<Row>> {
-        let readers = self.readers.as_ref()?;
-        if SESSION_STATE.load(std::sync::atomic::Ordering::Relaxed) {
-            return None;
-        }
-        if !super::is_read(&statement.sql) {
-            return None;
-        }
-        if reads_connection_state(&statement.sql) {
+        if read && reads_connection_state(sql) {
             // `last_insert_rowid()` and friends read the connection that wrote: from here on the
             // writes stay on sqlx's connections too.
-            CONNECTION_STATE.store(true, std::sync::atomic::Ordering::Relaxed);
+            CONNECTION_STATE.store(true, Relaxed);
             return None;
         }
-        // Reads ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
+        // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
         if g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max)
@@ -1587,10 +1556,18 @@ impl Handle {
                 DirectParam::Blob(b) => Param::Blob(b),
             })
             .collect();
-        let mut conn = readers.take()?;
+        let mut conn = pool.take()?;
         let result = conn.query(sql, &params);
-        readers.give_back(conn);
-        let rows = Arc::new(result.ok()?);
+        pool.give_back(conn);
+        result.ok().map(Arc::new)
+    }
+
+    pub(crate) fn try_execute(&self, statement: &Statement) -> Option<u64> {
+        self.direct(statement).map(|rows| rows.changed)
+    }
+
+    pub(crate) fn try_direct(&self, statement: &Statement) -> Option<Vec<Row>> {
+        let rows = self.direct(statement)?;
         let width = rows.width();
         let count = rows.cells.len().checked_div(width).unwrap_or(0);
         let local = statement.local;

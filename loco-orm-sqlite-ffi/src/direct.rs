@@ -39,6 +39,8 @@ pub struct Rows {
     /// `decltype` of each column, lower-cased, or empty.
     pub decl: Arc<[Box<str>]>,
     pub cells: Vec<Cell>,
+    /// Rows a write changed (`sqlite3_changes`); meaningless for a read.
+    pub changed: u64,
 }
 
 impl Rows {
@@ -227,8 +229,7 @@ impl ReadConn {
             unsafe { ffi::sqlite3_finalize(g.stmt) };
             Fallback
         };
-        // Only one statement per call: a read (rows) or, on a writable connection, a write
-        // that returns none.
+        // Only one statement per call: a read, or on a writable connection a write.
         let consumed = (tail as usize).wrapping_sub(sql.as_ptr() as usize);
         if consumed < sql.len() && !sql[consumed..].trim().is_empty() {
             return Err(fail(guard));
@@ -237,7 +238,7 @@ impl ReadConn {
         let read_only = unsafe { ffi::sqlite3_stmt_readonly(raw) } != 0;
         // SAFETY: `raw` is live.
         let ncols = usize::try_from(unsafe { ffi::sqlite3_column_count(raw) }).unwrap_or(0);
-        if self.writable == read_only || (ncols == 0) == read_only {
+        if self.writable == read_only || (read_only && ncols == 0) {
             return Err(fail(guard));
         }
         let mut names = Vec::with_capacity(ncols);
@@ -263,56 +264,32 @@ impl ReadConn {
         })
     }
 
-    /// Run a read statement.
+    /// Run a read statement (or, on a writable connection, one INSERT/UPDATE/DELETE, with
+    /// RETURNING rows if it has them).
     ///
     /// # Errors
-    /// [`Fallback`] on any SQLite error, a non-UTF-8 text value, a statement that is not a single
-    /// read, or a parameter-count mismatch.
+    /// [`Fallback`] on any SQLite error (a busy database included: the statement then changed
+    /// nothing), a non-UTF-8 text value, a statement of the wrong kind for this connection, or a
+    /// parameter-count mismatch.
     pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
         let p = self.prepared(sql)?;
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
         let out = run(stmt, params, &names);
         // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
-        unsafe {
-            ffi::sqlite3_reset(stmt);
-            ffi::sqlite3_clear_bindings(stmt);
-        }
-        match out {
-            Ok(cells) => Ok(Rows { names, decl, cells }),
-            Err(e) => {
-                // A statement that failed is not kept.
-                if let Some(p) = self.cache.remove(sql) {
-                    // SAFETY: cached on this connection, finalized once.
-                    unsafe { ffi::sqlite3_finalize(p.stmt) };
-                }
-                Err(e)
-            }
-        }
-    }
-}
-
-impl ReadConn {
-    /// Run one INSERT/UPDATE/DELETE without a result set and return the rows it changed.
-    ///
-    /// # Errors
-    /// [`Fallback`] on any SQLite error (busy included; the statement then changed nothing), on a
-    /// read-only connection, or on a statement that is not a plain write.
-    pub fn execute(&mut self, sql: &str, params: &[Param<'_>]) -> Result<u64, Fallback> {
-        if !self.writable {
-            return Err(Fallback);
-        }
-        let p = self.prepared(sql)?;
-        let (stmt, names) = (p.stmt, Arc::clone(&p.names));
-        let out = run(stmt, params, &names);
-        // SAFETY: `stmt` is live; reset ends the statement and drops bindings.
         let changed = unsafe {
             ffi::sqlite3_reset(stmt);
             ffi::sqlite3_clear_bindings(stmt);
             ffi::sqlite3_changes(self.db)
         };
         match out {
-            Ok(_) => Ok(u64::try_from(changed).unwrap_or(0)),
+            Ok(cells) => Ok(Rows {
+                names,
+                decl,
+                cells,
+                changed: u64::try_from(changed).unwrap_or(0),
+            }),
             Err(e) => {
+                // A statement that failed is not kept.
                 if let Some(p) = self.cache.remove(sql) {
                     // SAFETY: cached on this connection, finalized once.
                     unsafe { ffi::sqlite3_finalize(p.stmt) };
