@@ -313,7 +313,7 @@ targets): `has_many(patients: Patient, through = appointments, source = patient,
 
 ## 44. Dependents and counter caches across a relation
 
-`Query::delete_all` is one DELETE: no hooks and no counter caches. A record's `delete` runs its `before_delete` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
+`Query::delete_all` is one DELETE: no hooks and no counter caches. A record's `delete` runs its `before_destroy` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
 
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
@@ -462,7 +462,7 @@ author.assoc(Author::books).clear(db).await?;
 - `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `clear`,
   `delete_all(how, db)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` and `set_ids` answer how
   many children were added; read the collection with `related` afterwards. To destroy a child
-  with its callbacks write `child.delete(db)` (unlike the old proxy `destroy`, it does not check that
+  with its callbacks write `child.destroy(db)` (unlike the old proxy `destroy`, it does not check that
   the child is this owner's, and it runs outside the proxy's transaction). `delete` follows `dependent`
   (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
   `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
@@ -528,7 +528,7 @@ books.delete_all(Dependent::Delete, db).await?;
   `first_n`, `last_n`, `find_each`, `find_in_batches`). `Query::find_each` / `find_in_batches`
   exist on every keyed query: key
   order, `WHERE key > last LIMIT n` per batch, the query's own order ignored (Rails does the same).
-- **`Collection<R>`**: `is_loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
+- **`Collection<R>`**: `loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
   `size(db)` (memory when loaded, a `COUNT` otherwise), `load(db)`, `reload(db)`, `reset`,
   `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
   `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
@@ -854,7 +854,7 @@ pub struct Author { /* .. */
 # async fn run(db: &Db) -> Result<()> {
 # let author: Author = any();
 // david.destroy: the author row, then both addresses
-author.delete(db).await?;
+author.destroy(db).await?;
 # Ok(()) }
 ```
 
@@ -983,7 +983,7 @@ clients.delete(&client, &tx).await?;                  // dependent: clear the ke
 # Ok(()) }
 ```
 
-A `before_delete` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
+A `before_destroy` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
 `tests/d176_features.rs` runs this page on SQLite and Postgres.
 
 ## 82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)
@@ -1068,7 +1068,7 @@ the error (`aborted`) comes back with every row as it was; the transaction itsel
 ```rust,ignore
 // `book.destroy` over `belongs_to :author, dependent: :destroy` whose author halts
 db.transaction(async |tx| {
-    let halted = book.delete(tx).await.unwrap_err();
+    let halted = book.destroy(tx).await.unwrap_err();
     assert_eq!(halted.label(), "aborted");
     assert_eq!(Book::query().count(tx).await?, 1);   // the book's own DELETE was taken back
     Ok::<_, Error>(())
@@ -1225,8 +1225,8 @@ pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
 # fn main() {}
 # async fn run(db: &Db) -> Result<()> {
 # let landlord: User = any();
-landlord.clone().delete(db).await?;   // the room and the landlord are both gone, hooks once
-landlord.delete(db).await;            // Err(NotFound { model: "User" })
+landlord.clone().destroy(db).await?;   // the room and the landlord are both gone, hooks once
+landlord.destroy(db).await;            // Err(NotFound { model: "User" })
 # Ok(()) }
 ```
 
@@ -1380,7 +1380,7 @@ pub struct Aircraft { /* .. */
 # let wheel: Wheel = any();
 Wheel::new().wheelable(WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
 wheel.clone().change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
-wheel.delete(db).await?;                                                      // car - 1
+wheel.destroy(db).await?;                                                      // car - 1
 Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
 # Ok(()) }
 ```
@@ -2026,14 +2026,14 @@ record is written. `set` is the same assignment for an owner that holds nothing:
 current target first.
 
 `clear_over(held, db)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
-`dependent` runs on that one record (`delete` here destroys it, so its `before_delete_in` runs inside
+`dependent` runs on that one record (`delete` here destroys it, so its `before_destroy_in` runs inside
 the same transaction) and no `SELECT` of the target is sent; with `None` nothing is sent and the
-answer is `false`. `before_delete_in` only reads (`E: Executor`): a write there does not compile.
+answer is `false`. `before_destroy_in` only reads (`E: Executor`): a write there does not compile.
 
-**A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
+**A hook that reads before a delete.** `Callbacks::before_destroy_in(&self, db)` is `before_destroy`
 with the executor the delete runs on, so a hook can look at the record's associations (Rails
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
-`before_delete` and before the chain's `before_destroy` callbacks.
+`before_destroy` and before the chain's `before_destroy` callbacks.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2048,7 +2048,7 @@ with the executor the delete runs on, so a hook can look at the record's associa
 # pub struct Student { pub id: Id<Student>, pub lesson_id: Id<Lesson> }
 # async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Lesson {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self.related(Lesson::students).exists(db).await? {
             return Err(Error::aborted::<Lesson>(Op::Delete));
         }
@@ -2098,7 +2098,7 @@ update is one `Create` hearing the final state, and a delete wins over any other
 
 `Graph::targets(relation)` answers the records attached under a relation, oldest first, before
 anything is written (Rails' `shop.items` on a record being built). Each entry is a typed draft,
-never a model value: `is_new()` tells a create shape from a stored record, `marked_for_destruction()`
+never a model value: `new_record()` tells a create shape from a stored record, `marked_for_destruction()`
 reads a `Destroy(..)` mark, and `get(Item::name)` reads a column a new record will be written with.
 Nothing is read from the database.
 
@@ -2137,7 +2137,7 @@ deleted, and the message is Rails' base error:
 #[has_one(account: Account, dependent = restrict_with_error)]
 pub struct Firm { /* .. */ }
 
-let errors = firm.delete(db).await.unwrap_err().validation().unwrap();
+let errors = firm.destroy(db).await.unwrap_err().validation().unwrap();
 assert_eq!(
     errors.full_messages(),
     ["Cannot delete record because dependent clients exist"]
@@ -3412,11 +3412,11 @@ association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` 
 
 ```rust,ignore
 let q = Post::query().includes(Post::comments).order(sql::raw_expr::<String>("comments.label desc"));
-q.is_eager_loading();   // true: one statement, the comments joined
+q.eager_loading();   // true: one statement, the comments joined
 q.references_values();  // ["comments"]
 ```
 
-The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::is_eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
+The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
 
 ## 588. Raw SQL text in order, joins and `from` (XC, D2216, D2218, D2220, D2221)
 

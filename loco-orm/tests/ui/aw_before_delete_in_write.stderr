@@ -17,7 +17,7 @@ note: required by a bound in `NewCaptain::<()>::create`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider further restricting type parameter `E` with trait `InTransaction`
    |
-12 |     async fn before_delete_in<E: Executor + loco_orm::InTransaction>(&self, db: &E) -> Result<()> {
+12 |     async fn before_destroy_in<E: Executor + loco_orm::InTransaction>(&self, db: &E) -> Result<()> {
    |                                           +++++++++++++++++++++++++
 
 error[E0277]: `E` cannot run this write
@@ -39,7 +39,7 @@ note: required by a bound in `NewCaptain::<()>::create`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider further restricting type parameter `E` with trait `Primary`
    |
-12 |     async fn before_delete_in<E: Executor + loco_orm::Primary>(&self, db: &E) -> Result<()> {
+12 |     async fn before_destroy_in<E: Executor + loco_orm::Primary>(&self, db: &E) -> Result<()> {
    |                                           +++++++++++++++++++
 
 error[E0277]: `E` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
@@ -57,7 +57,7 @@ note: required by a bound in `NewCaptain::<()>::create`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider further restricting type parameter `E` with trait `InTransaction`
    |
-12 |     async fn before_delete_in<E: Executor + loco_orm::InTransaction>(&self, db: &E) -> Result<()> {
+12 |     async fn before_destroy_in<E: Executor + loco_orm::InTransaction>(&self, db: &E) -> Result<()> {
    |                                           +++++++++++++++++++++++++
 
 error[E0277]: `E` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
@@ -75,7 +75,7 @@ note: required by a bound in `NewCaptain::<()>::create`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider further restricting type parameter `E` with trait `Primary`
    |
-12 |     async fn before_delete_in<E: Executor + loco_orm::Primary>(&self, db: &E) -> Result<()> {
+12 |     async fn before_destroy_in<E: Executor + loco_orm::Primary>(&self, db: &E) -> Result<()> {
    |                                           +++++++++++++++++++
 
 error[E0277]: `E` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
@@ -93,7 +93,7 @@ note: required by a bound in `NewCaptain::<()>::create`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider further restricting type parameter `E` with trait `InTransaction`
    |
-12 |     async fn before_delete_in<E: Executor + loco_orm::InTransaction>(&self, db: &E) -> Result<()> {
+12 |     async fn before_destroy_in<E: Executor + loco_orm::InTransaction>(&self, db: &E) -> Result<()> {
    |                                           +++++++++++++++++++++++++
 
 error[E0277]: `E` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
@@ -111,5 +111,5 @@ note: required by a bound in `NewCaptain::<()>::create`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider further restricting type parameter `E` with trait `Primary`
    |
-12 |     async fn before_delete_in<E: Executor + loco_orm::Primary>(&self, db: &E) -> Result<()> {
+12 |     async fn before_destroy_in<E: Executor + loco_orm::Primary>(&self, db: &E) -> Result<()> {
    |                                           +++++++++++++++++++

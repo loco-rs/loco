@@ -232,7 +232,7 @@ async fn relation__test_empty_eager_loading() {
     check_held(
         "L149",
         &["refute_predicate"],
-        !Post::query().is_eager_loading(),
+        !Post::query().eager_loading(),
     );
 }
 
@@ -245,6 +245,6 @@ async fn relation__test_eager_load_values() {
         &["assert_predicate"],
         loco_orm_conformance::ar::assoc::Post::query()
             .eager_load(loco_orm_conformance::ar::assoc::Post::comments)
-            .is_eager_loading(),
+            .eager_loading(),
     );
 }

@@ -136,7 +136,7 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
         .unwrap();
     let posts = david.related(Author::posts).all(&tx).await.unwrap();
     for post in posts {
-        post.delete(&tx).await.unwrap();
+        post.destroy(&tx).await.unwrap();
     }
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
     check("L313", &probe_in(&sql));

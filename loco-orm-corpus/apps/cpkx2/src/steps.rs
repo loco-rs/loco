@@ -91,7 +91,7 @@ async fn d04(db: &Db) -> Value {
     Ticket::find((2, 2, 5), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let left = Ticket::query()

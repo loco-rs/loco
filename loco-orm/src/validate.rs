@@ -760,8 +760,14 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
 
     /// Whether the record is being created.
     #[must_use]
-    pub fn is_new(&self) -> bool {
+    pub fn new_record(&self) -> bool {
         self.draft.record().is_none()
+    }
+
+    /// Whether the record has a row (Rails `persisted?`): an update, not a create.
+    #[must_use]
+    pub fn persisted(&self) -> bool {
+        !self.new_record()
     }
 
     /// The stored row an update applies to; `None` while creating.

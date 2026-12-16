@@ -1793,7 +1793,7 @@ async fn ident_odd(d: &str, db: &Db) -> Result<()> {
         .await?;
     assert_eq!(n, 1, "{d}");
     assert_eq!(Od::find(one.id, db).await?.quote, "changed", "{d}");
-    one.delete(db).await?;
+    one.destroy(db).await?;
     assert_eq!(Od::count(db).await?, 1, "{d}");
     // a primary key that is not `id`, in a table with a hyphen in its name
     Ok1::new().code("k1").label("one").create(db).await?;

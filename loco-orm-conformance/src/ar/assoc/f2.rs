@@ -8,7 +8,7 @@
 //! - `dependent: :destroy` is `dependent = delete` (each child through its own delete, hooks and
 //!   dependents run); `:delete_all` is `delete_all`; Rails' `nil` is the absence of the option.
 //! - A callback that raises or aborts (`FunkyBulb`, `PostWithErrorDestroying`) is a
-//!   `before_delete` hook.
+//!   `before_destroy` hook.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -118,7 +118,7 @@ pub struct FunkyBulb {
 crate::ser_model!(FunkyBulb);
 
 impl Callbacks for FunkyBulb {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
@@ -225,7 +225,7 @@ pub struct PostWithErrorDestroying {
 crate::ser_model!(PostWithErrorDestroying);
 
 impl Callbacks for PostWithErrorDestroying {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

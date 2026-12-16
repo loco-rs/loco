@@ -68,7 +68,7 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
         ids.push(Post::new().title(title).views(views).create(ex).await?.id);
     }
     // soft-delete the most viewed post: scopes never see it
-    Post::find(ids[4], ex).await?.delete(ex).await?;
+    Post::find(ids[4], ex).await?.destroy(ex).await?;
 
     let popular: Vec<String> = Post::filter(Post::popular())
         .order(Post::views)

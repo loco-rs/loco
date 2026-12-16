@@ -235,7 +235,7 @@ async fn a06(db: &Db) -> Value {
     Watching::find((Id::new(9), Id::new(1)), db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let a = Auction::filter(Auction::id.eq(Id::new(9)))
@@ -306,7 +306,7 @@ async fn a10(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let before = Auction::find(Id::new(11), db).await.unwrap().bids_count;
-    b.delete(db).await.unwrap();
+    b.destroy(db).await.unwrap();
     let after = Auction::find(Id::new(11), db).await.unwrap().bids_count;
     json!({"before": before, "after": after})
 }

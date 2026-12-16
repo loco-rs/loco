@@ -236,7 +236,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"IN (SELECT "sj_posts"."id" FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active" = "#
     )));
     assert!(matches!(
-        hidden.clone().delete(db).await,
+        hidden.clone().destroy(db).await,
         Err(Error::NotFound { .. })
     ));
     take(&seen);

@@ -37,11 +37,11 @@ async fn db() -> Db {
 async fn includes_become_eager_when_the_order_names_their_table() {
     let db = db().await;
     let plain = Post::query().includes(Post::comments);
-    assert!(!plain.is_eager_loading());
+    assert!(!plain.eager_loading());
     let ordered = Post::query()
         .includes(Post::comments)
         .order(raw_expr::<String>("xc_rf_comments.label desc"));
-    assert!(ordered.is_eager_loading());
+    assert!(ordered.eager_loading());
     assert_eq!(ordered.references_values(), ["xc_rf_comments"]);
     // The join is there: the order names a table the statement reads, and each post is one record.
     let rows = ordered.all(&db).await.unwrap();
@@ -55,7 +55,7 @@ async fn the_owner_table_in_an_order_text_is_not_a_reference_to_load() {
         .includes(Post::comments)
         .order(raw_expr::<String>("xc_rf_posts.title asc"));
     assert_eq!(q.references_values(), ["xc_rf_posts"]);
-    assert!(!q.is_eager_loading());
+    assert!(!q.eager_loading());
 }
 
 #[tokio::test]
@@ -64,7 +64,7 @@ async fn references_names_the_table_of_a_relation() {
         .includes(Post::comments)
         .references(Post::comments);
     assert_eq!(q.references_values(), ["xc_rf_comments"]);
-    assert!(q.is_eager_loading());
+    assert!(q.eager_loading());
     let none = Post::query().references(());
     assert!(none.references_values().is_empty());
 }

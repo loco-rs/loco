@@ -27,7 +27,7 @@ equality by hand each time:
 # async fn run(db: &Db, author: Author) -> Result<()> {
 db.transaction(async |tx| {
     Book::filter(Book::author_id.eq(author.id)).delete_all(tx).await?;
-    author.delete(tx).await?;
+    author.destroy(tx).await?;
     Ok(())
 }).await?;
 # Ok(()) }
@@ -161,7 +161,7 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 |---|---|
 | `author.books` | `author.related(Author::books).all(db)` |
 | `author.books << book`, `books.create`, `books.build` | `Book::new().author_id(author.id)…create(db)` |
-| `books.delete(book)`, `books.destroy(book)` | `book.delete(db)` or `book.change().author_id(..)` |
+| `books.delete(book)`, `books.destroy(book)` | `book.destroy(db)` or `book.change().author_id(..)` |
 | `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all(db)` |
 | `books.empty?`, `books.exists?`, `books.size` | `.exists(db)`, `.count(db)` |
 | `books.find(id)`, `books.where(..)` | `.find(id, db)`, `.filter(..)` |
@@ -692,7 +692,7 @@ With `Restrict`, deleting an author who still has books fails:
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author) -> Result<()> {
-match author.delete(db).await {
+match author.destroy(db).await {
     Err(Error::ForeignKeyViolation(v)) => println!("still referenced ({:?})", v.constraint),
     other => other?,
 }
@@ -1007,10 +1007,10 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 ### 8.3 `restrict_with_error` and `restrict_with_exception` (XC, D1859)
 
 `dependent = restrict_with_error` refuses the delete and files a `base` error ("Cannot delete record because
-dependent locks exist"): `delete` returns it as `Error::Validation`, and `try_delete` answers `Ok(false)` as
+dependent locks exist"): `delete` returns it as `Error::Validation`, and `try_destroy` answers `Ok(false)` as
 Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error::DeleteRestricted`
 (label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
-`try_delete` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
+`try_destroy` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
 
 ### 8.4 `dependent = destroy_async` (XC, D1859)
 

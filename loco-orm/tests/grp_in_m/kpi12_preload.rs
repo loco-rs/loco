@@ -106,7 +106,7 @@ async fn battery(ex: &impl Pre, owner: &str) -> Result<()> {
     }
     Card::new().shop_id(s1.id).label("gold").create(ex).await?;
     // preload.with soft: `c` is soft-deleted
-    ids[2].clone().delete(ex).await?;
+    ids[2].clone().destroy(ex).await?;
 
     // preload.with (list, null, rows): s1 two live items, s2 none, s3 one; the card is null on s2
     let shops = mine()

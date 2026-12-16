@@ -81,7 +81,7 @@ A value you set explicitly on the new row wins over the scope, so never copy a t
 
 ## 6. Scope updates and deletes
 
-Use scoped bulk writes when changing or deleting an existing tenant-owned row. Loading a row and calling `.change()...update(db)` or `.delete(db)` on it scopes only by its primary key, which is safe only if the row was loaded through `in_tenant`.
+Use scoped bulk writes when changing or deleting an existing tenant-owned row. Loading a row and calling `.change()...update(db)` or `.destroy(db)` on it scopes only by its primary key, which is safe only if the row was loaded through `in_tenant`.
 
 ```rust
 let updated = Document::filter(Document::id.eq(Id::new(document_id)))

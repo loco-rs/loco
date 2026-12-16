@@ -151,7 +151,7 @@ async fn relations__test_first_or_initialize() {
     // `assert_predicate :new_record?`.
     check("L1498", &!stored("parrot", &tx).await);
     check("L1499", &valid(&parrot));
-    check("L1500", &parrot.is_new());
+    check("L1500", &parrot.new_record());
     check("L1501", &parrot.get(YBird::name));
     check("L1502", &parrot.get(YBird::color));
     // `Bird.where(Bird.arel_table[:color].is_distinct_from("green"))`.
@@ -183,7 +183,7 @@ async fn relations__test_first_or_initialize_with_no_parameters() {
     check("L1512", &!YBird::query().exists(&tx).await.unwrap());
     // No name: `validates_presence_of :name` fails, so `valid?` is false.
     check("L1513", &!valid(&parrot));
-    check("L1514", &parrot.is_new());
+    check("L1514", &parrot.new_record());
     check("L1515", &parrot.get(YBird::color));
 }
 
@@ -215,7 +215,7 @@ async fn relations__test_first_or_initialize_with_block() {
         .unwrap();
     check("L1527", &!stored("parrot", &tx).await);
     check("L1528", &valid(&parrot));
-    check("L1529", &parrot.is_new());
+    check("L1529", &parrot.new_record());
     check("L1530", &parrot.get(YBird::color));
     check("L1531", &parrot.get(YBird::name));
 }
@@ -231,7 +231,7 @@ async fn relations__test_find_or_initialize_by() {
         .find_or_initialize_by(YBird::name.eq("bob"), YBird::new(), &tx)
         .await
         .unwrap();
-    check("L1718", &bird.is_new());
+    check("L1718", &bird.new_record());
     let OrNew::New(built) = bird else {
         panic!("nothing matched: a new row")
     };
@@ -261,7 +261,7 @@ async fn relations__test_find_or_initialize_by_with_block() {
         .find_or_initialize_by(YBird::name.eq("bob"), YBird::new().color("blue"), &tx)
         .await
         .unwrap();
-    check("L1730", &bird.is_new());
+    check("L1730", &bird.new_record());
     check("L1731", &bird.get(YBird::name));
     check("L1732", &bird.get(YBird::color));
     let OrNew::New(built) = bird else {
@@ -576,7 +576,7 @@ async fn relations__test_destroy_by() {
         .await
         .unwrap();
     for post in posts {
-        post.delete(&tx).await.unwrap();
+        post.destroy(&tx).await.unwrap();
     }
     let left = Post::query().count(&tx).await.unwrap();
     check("L2067/1:assert_equal", &left);
@@ -586,7 +586,7 @@ async fn relations__test_destroy_by() {
         .await
         .unwrap();
     for author in authors.clone() {
-        author.delete(&tx).await.unwrap();
+        author.destroy(&tx).await.unwrap();
     }
     // The destroyed list is the answer once the rows are gone.
     let remaining = Author::filter(Author::id.eq(Id::new(1)))
@@ -899,12 +899,12 @@ async fn relations__test_to_a_should_dup_target() {
 }
 
 /// `Post.locked` is `locked?` and `lock!(false)` clears it; here `lock()` is a `Locked`
-/// value whose `is_locked()` is true, and the plain query is not (was `na(R09)`).
+/// value whose `locked()` is true, and the plain query is not (was `na(R09)`).
 #[tokio::test]
 async fn relations__test_locked_should_not_build_arel() {
     let _cx = Cx::new(FIXTURES).await;
     let locked = Post::query().lock();
-    check("L2409", &locked.is_locked());
+    check("L2409", &locked.locked());
 }
 
 /// `Post.first.comments.order(:id).join(",")` over the bodies (was `na(R09)`: `Relation#join`

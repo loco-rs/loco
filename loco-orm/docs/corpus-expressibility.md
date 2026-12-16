@@ -194,7 +194,7 @@ Classes:
 | cms.25 | `edit_page_stale` | A | second save returns `Error::Stale` |
 | cms.26 | `move_subtree` | A | `transaction`: `page.descendants().include_self().for_update().all`, per-row `change().update`, `Redirect::insert_many` |
 | cms.27 | `move_into_own_subtree` | A | descendant check via `descendants().filter(id.eq(new_parent)).count`; `conflict` raised by the app |
-| cms.28 | `delete_page_with_children` | A | `page.delete(db)` returns `Error::ForeignKey` |
+| cms.28 | `delete_page_with_children` | A | `page.destroy(db)` returns `Error::ForeignKey` |
 | cms.29 | `delete_leaf_page_cleanup` | A | `transaction`: `delete_all` on taggings, comments, versions; counters `set(col, col - n)`; `delete` |
 | cms.30 | `publish_due` | A | `transaction_with(TxOptions::new().immediate())`: `.for_update().skip_locked()` (no-op on SQLite), `update_all` |
 | cms.31 | `concurrent_publish_due` | A | same, eight tasks |
@@ -306,7 +306,7 @@ Classes:
 | J33 | `prune_succeeded` | A | loop of `transaction`: `.order_by(id).limit(1000).delete_all` |
 | J34 | `pause_blocks_claim` | A | `change().paused(true).update`; claim scope filters paused queues |
 | J35 | `recurring_enqueue` | A | per key `transaction`: `RecurringExecution::new()..create`, `Job::new()..create` |
-| J36 | `delete_queue_restrict` | A | `queue.delete(db)`: `Error::ForeignKey`, then success |
+| J36 | `delete_queue_restrict` | A | `queue.destroy(db)`: `Error::ForeignKey`, then success |
 | J37 | `savepoint_completion_batch` | A | `tx.savepoint` per job |
 | J38 | `drain_8_workers` | A | J24 loop on eight tasks; SQLite serialises through `immediate()` |
 | J39 | `drain_32_workers_batched` | A | J25 loop on 32 tasks |
@@ -402,7 +402,7 @@ Classes:
 | L28 | `create_order_with_counter` | A | `transaction`: `NextNum::all().for_update().find("ORDER")`, `change().value(v + 1).update`, `Order::new()..create` |
 | L29 | `add_line_next_number` | A | `select(max(line_no)).scalar` in a transaction, `create`, order total `update` |
 | L30 | `update_line_by_composite_key` | A | `OrderLine::find(db, (100001, 2))`, `change().qty(..).ext(..).update` |
-| L31 | `delete_line_by_composite_key` | A | `line.delete(tx)`; composite key in WHERE |
+| L31 | `delete_line_by_composite_key` | A | `line.destroy(tx)`; composite key in WHERE |
 | L32 | `upsert_stock_triple` | A | `Stock::upsert_many(rows).on_conflict((itemno, whse, bin)).update((qty, lastcount))` |
 | L33 | `transfer_stock` | A | `transaction`: guarded `update_all().set(qty, qty - n)`, destination upsert with `set(qty, qty + excluded(qty))` |
 | L34 | `retire_rep` | A | `transaction`: two `update_all().set(rep, None)`, `delete` |
@@ -442,7 +442,7 @@ Classes:
 | M18 | `send_idempotent` | A | `create_or_find` on `(conversation_id, client_msg_id)` |
 | M19 | `send_reply` | A | as M17 plus `set(reply_count, reply_count + 1)` |
 | M20 | `edit_twice` | A | `transaction`: `MessageEdit::new()..create`, `change().body(..).edited_at(..).update` |
-| M21 | `soft_delete` | A | `message.delete(tx)` on a `#[soft_delete]` model with body cleared in `before_delete`; children `delete_all` |
+| M21 | `soft_delete` | A | `message.destroy(tx)` on a `#[soft_delete]` model with body cleared in `before_destroy`; children `delete_all` |
 | M22 | `reaction_toggle` | A | `upsert(..).on_conflict(..).ignore()`; `delete_all` returning the row count |
 | M23 | `mark_read_monotonic` | A | `update_all().set(last_read_seq, least(greatest(last_read_seq, v), conversation max))` |
 | M24 | `bulk_import` | A | `transaction` per chunk: `Message::insert_many(rows).run(tx)`, counters once |
@@ -455,7 +455,7 @@ Classes:
 | M31 | `dm_get_or_create` | A | `first_or_create` on `dm_key`, memberships `insert_many` |
 | M32 | `dm_key_conflict` | A | `Error::Unique { constraint }` |
 | M33 | `recount_counters` | A | `update_all().set(message_count, subquery count).set(last_message_seq, coalesce(subquery max, 0)).set(last_message_at, subquery max)` |
-| M34 | `hard_delete_root` | A | `message.force_delete(db)`; the database does SET NULL / CASCADE |
+| M34 | `hard_delete_root` | A | `message.force_destroy(db)`; the database does SET NULL / CASCADE |
 | M35 | `duplicate_attachment` | A | `Error::Unique` |
 | M36 | `long_body_roundtrip` | A | `create` and read back; text is bound, never interpolated |
 | M37 | `blob_roundtrip` | A | `Attachment::insert_many(..)`; 1 MiB `Vec<u8>` bound as blob |
@@ -500,7 +500,7 @@ Classes:
 | saas.26 | `update_issue_noop` | A | `change()` with equal values sends no statement and returns the record |
 | saas.27 | `optimistic_lock_conflict` | A | `Error::Stale` for B |
 | saas.28 | `concurrent_issue_creation` | A | saas.23 on eight tasks (SQLite: `immediate()`) |
-| saas.29 | `soft_delete_project_cascade` | A | `transaction`: `project.delete(tx)` (soft), issues `update_all().set(deleted_at, now)` |
+| saas.29 | `soft_delete_project_cascade` | A | `transaction`: `project.destroy(tx)` (soft), issues `update_all().set(deleted_at, now)` |
 | saas.30 | `restore_project_key_conflict` | A | `project.restore(tx)`: `Error::Unique` from the partial index |
 | saas.31 | `bulk_relabel` | A | `IssueLabel::insert_select(cols, Issue::all().filter(..).select((id, val(2), val(now)))).on_conflict_ignore()` |
 | saas.32 | `remove_member_unassign` | A | `transaction`: `membership.delete`, `update_all().set(assignee_id, None)` |
@@ -509,7 +509,7 @@ Classes:
 | saas.35 | `accept_expired_invitation` | A | as saas.34; validation |
 | saas.36 | `concurrent_accept_same_invitation` | A | `filter(id.eq(i) & accepted_at.is_null()).update_all().set(accepted_at, now)`; row count 0 means lost |
 | saas.37 | `revoke_stale_api_keys` | A | `transaction`: `.ids`, `filter(id.in_list(ids)).update_all().set(revoked_at, now)` |
-| saas.38 | `hard_delete_account` | A | `account.force_delete(db)`; cascades in the database |
+| saas.38 | `hard_delete_account` | A | `account.force_destroy(db)`; cascades in the database |
 | saas.39 | `savepoint_partial_import` | A | `tx.savepoint` per row; `Error::NotNull` rows skipped |
 | saas.40 | `nested_savepoints` | A | nested `savepoint` |
 | saas.41 | `settings_json_merge` | A | typed `Json<Settings>` or `Json<Value>` edited in application; `change().settings(..).update` |
@@ -560,8 +560,8 @@ Classes:
 | social.33 | `concurrent_double_like` | A | same, eight tasks |
 | social.34 | `concurrent_mutual_follow` | A | ordered `update_all` inside `transaction` |
 | social.35 | `concurrent_follow_deadlock_naive` | A | `Error::Deadlock` surfaced (no retry requested) or retried with `transaction_with` |
-| social.36 | `delete_post_tombstone` | A | `transaction`: `post.delete(tx)` (soft) with body cleared, join rows `delete_all`, counters |
-| social.37 | `hard_delete_user` | A | `transaction`: counter fixes by `update_all` with `in_query`, `user.force_delete` |
+| social.36 | `delete_post_tombstone` | A | `transaction`: `post.destroy(tx)` (soft) with body cleared, join rows `delete_all`, counters |
+| social.37 | `hard_delete_user` | A | `transaction`: counter fixes by `update_all` with `in_query`, `user.force_destroy` |
 | social.38 | `mark_notifications_read` | A | `filter(recipient_id.eq(1) & id.le(max) & read_at.is_null()).update_all().set(read_at, now)` |
 | social.39 | `expire_mutes` | A | `filter(expires_at.le(now)).delete_all` |
 | social.40 | `counter_rebuild` | A | two `update_all()` with three correlated scalar-subquery `set`s each |

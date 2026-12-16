@@ -74,7 +74,7 @@ pub struct PostWithDestroyCallback {
 crate::ser_model!(PostWithDestroyCallback);
 
 impl Callbacks for PostWithDestroyCallback {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if *self.id.get() == 1 {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

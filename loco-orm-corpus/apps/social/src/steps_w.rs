@@ -514,7 +514,7 @@ pub async fn s30(db: &Db) -> Value {
             .first(&tx)
             .await?
             .ok_or("not_found")?;
-        repost.delete(&tx).await?;
+        repost.destroy(&tx).await?;
         Post::counters([pid(1)]).add(Post::reposts_count, -1).update(&tx).await?;
         User::counters([uid(4)]).add(User::posts_count, -1).update(&tx).await?;
         Ok(json!(null))

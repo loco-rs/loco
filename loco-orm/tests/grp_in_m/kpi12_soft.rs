@@ -1,5 +1,5 @@
-//! KPI 12 (D1700): soft delete (`delete`, `restore`, `force_delete`, `only_deleted`,
-//! `with_deleted`) and the write hooks (`before_write_in`, `after_write`, `after_commit`)
+//! KPI 12 (D1700): soft delete (`delete`, `restore`, `force_destroy`, `only_deleted`,
+//! `with_deleted`) and the write hooks (`before_save_in`, `after_write`, `after_commit`)
 //! executed under the contexts of the maturity space on SQLite and PostgreSQL (when
 //! `ORM_PG_URL` is set).
 
@@ -54,7 +54,7 @@ fn events_of(prefix: &str) -> Vec<(&'static str, Op, String)> {
 }
 
 impl Callbacks for Doc {
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         draft: &mut Draft<'_, Self>,
         op: Op,
         _db: &E,
@@ -131,7 +131,7 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let mine = |q: Query<Note>| q.filter(Note::title.starts_with(stem.as_str()));
 
     // soft.delete: the row is marked, not removed, and reads leave it out.
-    doomed.clone().delete(ex).await?;
+    doomed.clone().destroy(ex).await?;
     assert!(matches!(
         Note::find(doomed.id, ex).await,
         Err(Error::NotFound { .. })
@@ -152,13 +152,13 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 0);
 
     // soft.force_delete: a real DELETE of a live row ...
-    back.force_delete(ex).await?;
+    back.force_destroy(ex).await?;
     assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 1);
     // ... and of a row that is already marked.
-    live.delete(ex).await?;
+    live.destroy(ex).await?;
     assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 1);
     let marked = mine(Note::query().only_deleted()).sole(ex).await?;
-    marked.force_delete(ex).await?;
+    marked.force_destroy(ex).await?;
     assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 0);
     Ok(())
 }
@@ -206,7 +206,7 @@ async fn hook_battery(
     );
 
     // A soft delete runs after_write(Delete); the row is marked and restore brings it back.
-    doomed.clone().delete(tx).await?;
+    doomed.clone().destroy(tx).await?;
     assert_eq!(
         hooks(&gone),
         [
@@ -223,7 +223,7 @@ async fn hook_battery(
     assert!(marked.deleted_at.is_some());
     let back = marked.restore(tx).await?;
     assert_eq!(back.deleted_at, None);
-    back.force_delete(tx).await?;
+    back.force_destroy(tx).await?;
     assert_eq!(
         Doc::query()
             .with_deleted()

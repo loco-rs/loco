@@ -101,7 +101,7 @@ impl EncryptionContext {
     }
 
     /// Whether encrypted attributes may not be modified (Rails `frozen_encryption?`).
-    pub fn is_frozen(&self) -> bool {
+    pub fn frozen(&self) -> bool {
         self.frozen
             .unwrap_or_else(|| self.current_mode() == Mode::Protected)
     }
@@ -160,7 +160,7 @@ pub fn protecting_encrypted_data_sync<R>(f: impl FnOnce() -> R) -> R {
 /// before an explicit `encrypt`/`decrypt` of a record (Rails: the `validate_encryption_allowed`
 /// validation, and the `frozen_encryption` check of `encrypt`/`decrypt`).
 pub fn ensure_writable() -> Res<()> {
-    if current().is_frozen() {
+    if current().frozen() {
         return Err(EncryptionError::of(
             ErrorKind::Configuration,
             "can't modify encrypted data in protected mode",

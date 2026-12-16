@@ -776,8 +776,8 @@ async fn c10(db: &Db) -> Value {
         .await
         .unwrap();
     let after = json!([dept_state(db, 2).await, dept_state(db, 1).await]);
-    r.delete(db).await.unwrap();
-    d.delete(db).await.unwrap();
+    r.destroy(db).await.unwrap();
+    d.destroy(db).await.unwrap();
     json!({"before": before, "mid": mid, "after": after,
            "destroyed": [prod_state(db, 6).await, dept_state(db, 2).await],
            "types": ["Product", "Department"], "count": Review::query().count(db).await.unwrap()})
@@ -929,7 +929,7 @@ async fn c15(db: &Db) -> Value {
     Product::find(3, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let reviews =
@@ -957,9 +957,9 @@ async fn c15(db: &Db) -> Value {
 
 /// catalog.16 destroying through a subclass.
 async fn c16(db: &Db) -> Value {
-    Book::find(4, db).await.unwrap().delete(db).await.unwrap();
+    Book::find(4, db).await.unwrap().destroy(db).await.unwrap();
     let gone = Media::find(4, db).await.is_ok();
-    Phone::find(11, db).await.unwrap().delete(db).await.unwrap();
+    Phone::find(11, db).await.unwrap().destroy(db).await.unwrap();
     let gadgets: Vec<String> = Gadget::query()
         .order(Gadget::id)
         .select(Gadget::name)
@@ -976,7 +976,7 @@ async fn c17(db: &Db) -> Value {
     Department::find(2, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let departments: Vec<String> = Department::query()

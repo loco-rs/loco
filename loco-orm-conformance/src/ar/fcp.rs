@@ -61,7 +61,7 @@ pub struct FcpFailBook {
 crate::ser_model!(FcpFailBook);
 
 impl Callbacks for FcpFailBook {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }

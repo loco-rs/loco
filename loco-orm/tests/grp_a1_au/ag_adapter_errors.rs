@@ -79,7 +79,7 @@ async fn scenario(db: &Db, pg: bool) {
         .create(db)
         .await
         .unwrap();
-    let err = ann.delete(db).await.unwrap_err();
+    let err = ann.destroy(db).await.unwrap_err();
     assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
 
     if pg {

@@ -208,7 +208,7 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     assert_eq!(red_authors, [ann.id]);
 
     // rel.counter_cache on delete, rel.detach (drop a join row through its post)
-    p2.clone().delete(ex).await?;
+    p2.clone().destroy(ex).await?;
     assert_eq!(Author::find(ann.id, ex).await?.posts_count, 1);
     assert_eq!(
         Tagging::filter(Tagging::post_id.eq(p2.id))
@@ -219,7 +219,7 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
 
     // rel.dependent_nullify: the profile survives its author, unlinked
     // rel.dependent_delete: the author's posts (and their taggings) go with it
-    Author::find(ann.id, ex).await?.delete(ex).await?;
+    Author::find(ann.id, ex).await?.destroy(ex).await?;
     assert_eq!(Post::filter(Post::author_id.eq(ann.id)).count(ex).await?, 0);
     assert_eq!(
         Tagging::filter(Tagging::post_id.eq(p1.id))
@@ -234,8 +234,8 @@ async fn battery(ex: &impl Rel, owner: &str) -> Result<()> {
     Badge::filter(Badge::profile_id.eq(profile.id))
         .delete_all(ex)
         .await?;
-    profile.delete(ex).await?;
-    Author::find(bob.id, ex).await?.delete(ex).await?;
+    profile.destroy(ex).await?;
+    Author::find(bob.id, ex).await?.destroy(ex).await?;
     Tag::filter(Tag::id.in_list([red.id, blue.id]))
         .delete_all(ex)
         .await?;

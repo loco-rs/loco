@@ -154,7 +154,7 @@ async fn c08(db: &Db) -> Value {
         .await
         .unwrap();
     let mid = Post::find(p(3), db).await.unwrap().post_tags_count;
-    made.delete(db).await.unwrap();
+    made.destroy(db).await.unwrap();
     json!(mid)
 }
 
@@ -162,7 +162,7 @@ async fn c08(db: &Db) -> Value {
 async fn c09(db: &Db) -> Value {
     Comment::new().body("orphan").create(db).await.unwrap();
     let c = Comment::find(Id::<Comment>::new(3), db).await.unwrap();
-    c.delete(db).await.unwrap();
+    c.destroy(db).await.unwrap();
     json!(null)
 }
 

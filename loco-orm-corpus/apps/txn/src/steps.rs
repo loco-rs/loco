@@ -198,7 +198,7 @@ async fn x10(db: &Db) -> Value {
     take_log();
     db.transaction::<_, _, Error>(async |tx| {
         let c = Account::filter(Account::name.eq("c")).sole(tx).await?;
-        c.delete(tx).await?;
+        c.destroy(tx).await?;
         tx.set_rollback_only();
         Ok(())
     })

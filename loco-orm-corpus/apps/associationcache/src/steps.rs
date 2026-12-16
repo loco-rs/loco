@@ -56,19 +56,19 @@ async fn c01(db: &Db) -> Value {
     let posts = a.assoc(Author::posts);
     let mut c = posts.collection();
     let mut out = Vec::new();
-    out.push(json!({"op": "start", "loaded": c.is_loaded(), "selects": take(), "size": null}));
+    out.push(json!({"op": "start", "loaded": c.loaded(), "selects": take(), "size": null}));
     let n = c.load(db).await.unwrap().len();
-    out.push(json!({"op": "load", "loaded": c.is_loaded(), "selects": take(), "size": n}));
+    out.push(json!({"op": "load", "loaded": c.loaded(), "selects": take(), "size": n}));
     let n = c.size(db).await.unwrap();
-    out.push(json!({"op": "size", "loaded": c.is_loaded(), "selects": take(), "size": n}));
+    out.push(json!({"op": "size", "loaded": c.loaded(), "selects": take(), "size": n}));
     let n = c.len();
-    out.push(json!({"op": "to_a", "loaded": c.is_loaded(), "selects": take(), "size": n}));
+    out.push(json!({"op": "to_a", "loaded": c.loaded(), "selects": take(), "size": n}));
     c.reset();
-    out.push(json!({"op": "reset", "loaded": c.is_loaded(), "selects": take(), "size": null}));
+    out.push(json!({"op": "reset", "loaded": c.loaded(), "selects": take(), "size": null}));
     let n = c.reload(db).await.unwrap().len();
-    out.push(json!({"op": "reload", "loaded": c.is_loaded(), "selects": take(), "size": n}));
+    out.push(json!({"op": "reload", "loaded": c.loaded(), "selects": take(), "size": n}));
     let n = a.related(Author::posts).count(db).await.unwrap();
-    out.push(json!({"op": "count", "loaded": c.is_loaded(), "selects": take(), "size": n}));
+    out.push(json!({"op": "count", "loaded": c.loaded(), "selects": take(), "size": n}));
     let n = a
         .related(Author::posts)
         .filter(Post::title.eq("p2"))
@@ -76,7 +76,7 @@ async fn c01(db: &Db) -> Value {
         .await
         .unwrap()
         .len();
-    out.push(json!({"op": "where", "loaded": c.is_loaded(), "selects": take(), "size": n}));
+    out.push(json!({"op": "where", "loaded": c.loaded(), "selects": take(), "size": n}));
     Value::Array(out)
 }
 

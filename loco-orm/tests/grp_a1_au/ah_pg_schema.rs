@@ -191,7 +191,7 @@ async fn qualified_model_basics() {
     assert_eq!(Thing::find(a.id, &db).await.unwrap().name, "thing1");
     let a = a.change().name("renamed").update(&db).await.unwrap();
     assert_eq!(a.reload(&db).await.unwrap().name, "renamed");
-    a.delete(&db).await.unwrap();
+    a.destroy(&db).await.unwrap();
     assert_eq!(Thing::count(&db).await.unwrap(), 1);
     let sql = Thing::query().to_sql(loco_orm::Dialect::Postgres).unwrap();
     assert!(sql.contains(r#"FROM "ah_q1"."things""#), "{sql}");

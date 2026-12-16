@@ -41,10 +41,10 @@ async fn guide_relation_state(db: &Db) -> Result<()> {
     assert!(things().take(db).await?.is_some());
     // A loaded relation answers from its rows.
     let mut loaded = things().load(db).await?;
-    assert!(loaded.is_loaded() && loaded.size() == 3 && loaded.many());
+    assert!(loaded.loaded() && loaded.size() == 3 && loaded.many());
     assert!(loaded.one_of(|t| t.name == "Tea"));
     loaded.reset();
-    assert!(!loaded.is_loaded() && loaded.is_empty());
+    assert!(!loaded.loaded() && loaded.is_empty());
     Ok(())
 }
 

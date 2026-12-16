@@ -72,7 +72,7 @@ async fn k02(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    r.delete(db).await.unwrap();
+    r.destroy(db).await.unwrap();
     json!(null)
 }
 
@@ -142,7 +142,7 @@ async fn k08(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    n.delete(db).await.unwrap();
+    n.destroy(db).await.unwrap();
     json!(null)
 }
 
@@ -191,7 +191,7 @@ async fn k11(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    c.delete(db).await.unwrap();
+    c.destroy(db).await.unwrap();
     json!(null)
 }
 

@@ -358,7 +358,7 @@ impl TextCodec for Reverse {
 }
 assert_eq!(Reverse.encrypt("abc").unwrap(), "cba");
 assert_eq!(Reverse.decrypt("cba").unwrap(), "abc");
-assert!(Reverse.is_encrypted("cba"));
+assert!(Reverse.encrypted("cba"));
 ```
 
 ## 7. Not covered
@@ -490,13 +490,13 @@ derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `rand
 `derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
 and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
 returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
-`TextEncryptor` is what `encrypts` calls, with `is_encrypted(stored)`. A `Message` takes headers with
+`TextEncryptor` is what `encrypts` calls, with `encrypted(stored)`. A `Message` takes headers with
 `add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
 `auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
 `EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
 `Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
 its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
-under, `Encrypted::is_encrypted` and `Encrypted::decrypt_text` read a stored value, and
+under, `Encrypted::encrypted` and `Encrypted::decrypt_text` read a stored value, and
 `Encryptor::supports_unencrypted` says whether plain stored values are accepted. `EncryptedColumn`
 describes how a column is encrypted (deterministic, downcased).
 

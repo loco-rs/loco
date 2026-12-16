@@ -347,7 +347,7 @@ async fn p14(db: &Db) -> Value {
     let mem = json!([
         now == Some(Level::High),
         now == Some(Level::Low),
-        c.is_changed(),
+        c.has_changes_to_save(),
         lab(&c.attribute_was(Gadget::level)),
         c.attribute_change(Gadget::level)
             .map(|(a, b)| json!([lab(&a), lab(&b)]))
@@ -408,7 +408,7 @@ async fn p16(db: &Db) -> Value {
     let c = g.clone().change().level(Some(Level::Low));
     out.insert(
         "noop".into(),
-        json!([c.is_changed(), c.will_save_change_to(Gadget::level)]),
+        json!([c.has_changes_to_save(), c.will_save_change_to(Gadget::level)]),
     );
     out.insert(
         "raw".into(),

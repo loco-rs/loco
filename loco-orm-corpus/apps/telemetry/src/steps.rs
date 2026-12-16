@@ -287,7 +287,7 @@ async fn t09(db: &Db) -> Value {
     .await
     .unwrap();
     let dev = Device::find(2, db).await.unwrap();
-    dev.delete(db).await.unwrap();
+    dev.destroy(db).await.unwrap();
     let readings = Reading::filter(Reading::device_id.eq(dev_id(2)))
         .count(db)
         .await

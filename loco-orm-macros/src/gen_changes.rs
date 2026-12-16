@@ -429,9 +429,9 @@ impl<'a> Generator<'a> {
                         self.0.changed()
                     }
 
-                    /// Whether it would change anything (`changed?`).
-                    pub fn is_changed(&self) -> bool {
-                        self.0.is_changed()
+                    /// Whether it would change anything (Rails `has_changes_to_save?`, alias `changed?`).
+                    pub fn has_changes_to_save(&self) -> bool {
+                        self.0.has_changes_to_save()
                     }
 
                     /// Every change with the stored value and the one to write (`changes`).

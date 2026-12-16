@@ -136,7 +136,7 @@ async fn z03(db: &Db) -> Value {
         .change()
         .settings(AsText(Serialized(settings_of(&same))));
     json!({"changed": changed, "saved": saved_json,
-           "same_value": [same_c.will_save_change_to_key(COLOR), same_c.will_save_change_to(Account::settings), same_c.is_changed()]})
+           "same_value": [same_c.will_save_change_to_key(COLOR), same_c.will_save_change_to(Account::settings), same_c.has_changes_to_save()]})
 }
 
 /// Z04 a store with arbitrary keys: read, write, delete a key.
@@ -157,7 +157,7 @@ async fn z04(db: &Db) -> Value {
     let c = b.change().extras(AsText(Serialized(e)));
     json!({"extras": again.extras.map(|e| e.0 .0), "raw": parsed(&raw_of(db, *a.id.get()).await.2),
            "blank": named(db, "blank").await.extras.map(|e| e.0 .0).unwrap_or_default(),
-           "dirty_in_place": [c.will_save_change_to(Account::extras), c.is_changed()]})
+           "dirty_in_place": [c.will_save_change_to(Account::extras), c.has_changes_to_save()]})
 }
 
 /// Z05 replacing a whole store, and clearing it.

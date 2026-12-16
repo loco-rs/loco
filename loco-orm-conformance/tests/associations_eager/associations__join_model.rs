@@ -416,7 +416,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_delete_
         .await
         .unwrap();
     let post = PostWithHasManyDeleteAll::find(WELCOME, &tx).await.unwrap();
-    post.delete(&tx).await.unwrap();
+    post.destroy(&tx).await.unwrap();
     check("L184", &Tagging::query().count(&tx).await.unwrap());
     check(
         "L185",
@@ -447,7 +447,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_destroy
         .await
         .unwrap();
     let post = PostWithHasManyDestroy::find(WELCOME, &tx).await.unwrap();
-    post.delete(&tx).await.unwrap();
+    post.destroy(&tx).await.unwrap();
     check("L195", &Tagging::query().count(&tx).await.unwrap());
     check(
         "L196",
@@ -471,7 +471,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
         .await
         .unwrap();
     let post = PostWithHasOneDestroy::find(WELCOME, &tx).await.unwrap();
-    post.delete(&tx).await.unwrap();
+    post.destroy(&tx).await.unwrap();
     check("L217", &Tagging::query().count(&tx).await.unwrap());
     check(
         "L219",

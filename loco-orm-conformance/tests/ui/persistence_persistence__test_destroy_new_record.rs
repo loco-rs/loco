@@ -10,7 +10,7 @@ pub struct Client {
 }
 
 async fn remove(db: &Db) -> Result<()> {
-    Client::new().name(Some("37signals".to_owned())).delete(db).await
+    Client::new().name(Some("37signals".to_owned())).destroy(db).await
 }
 
 fn main() {}

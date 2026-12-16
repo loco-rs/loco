@@ -30,16 +30,16 @@ impl<'a> Generator<'a> {
                     op: #p::Op,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
-                    <Self as #p::Callbacks>::before_write_in(draft, op, db)
+                    <Self as #p::Callbacks>::before_save_in(draft, op, db)
                 }
                 fn __before_delete(&self) -> #p::Result<()> {
-                    <Self as #p::Callbacks>::before_delete(self)
+                    <Self as #p::Callbacks>::before_destroy(self)
                 }
                 fn __before_delete_in<E: #p::Primary>(
                     &self,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
-                    <Self as #p::Callbacks>::before_delete_in(self, db)
+                    <Self as #p::Callbacks>::before_destroy_in(self, db)
                 }
                 fn __after_write<E: #p::Executor>(
                     &self,

@@ -83,7 +83,7 @@ macro_rules! build_row {
             .await;
             let k: [&str; 7] = $keys;
             check_held(k[0], &["assert_queries_count"], sql.statements.is_empty());
-            check_held(k[1], &["refute_predicate"], !projects.is_loaded());
+            check_held(k[1], &["refute_predicate"], !projects.loaded());
             // The shape is not a stored row.
             check_held(
                 k[3],

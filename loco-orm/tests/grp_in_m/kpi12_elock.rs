@@ -259,7 +259,7 @@ async fn recovered(db: &Db) {
         .unwrap();
     let _ = probe;
     let row = item!(db, &format!("probe{}", std::process::id()), 0);
-    row.delete(db).await.unwrap();
+    row.destroy(db).await.unwrap();
 }
 
 /// Wait at a barrier, but never for ever: a task that failed early never arrives.
@@ -474,7 +474,7 @@ async fn e_lock_timeout() {
                 // delete
                 timed(
                     "delete",
-                    Item::find(held.id, db).await?.delete(db).await.map(|_| ()),
+                    Item::find(held.id, db).await?.destroy(db).await.map(|_| ()),
                     200,
                 );
                 // transaction, with its own shorter limit
@@ -960,7 +960,7 @@ async fn e_violation_fk() {
             let err = Parent::find(parent.id, db)
                 .await
                 .unwrap()
-                .delete(db)
+                .destroy(db)
                 .await
                 .unwrap_err();
             assert!(matches!(err, Error::ForeignKeyViolation(_)), "{d}: {err:?}");

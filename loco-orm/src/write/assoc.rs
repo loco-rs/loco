@@ -2882,12 +2882,12 @@ where
     /// since changed (`book.order = Order.new`), so what is held no longer belongs to the owner as it is now.
     #[must_use]
     pub fn stale_target(&self, owner: &R::Source) -> bool {
-        self.is_loaded() && R::source_key(owner).as_ref() != Some(&self.key)
+        self.loaded() && R::source_key(owner).as_ref() != Some(&self.key)
     }
 
     /// Whether the rows are in memory (`loaded?`).
     #[must_use]
-    pub const fn is_loaded(&self) -> bool {
+    pub const fn loaded(&self) -> bool {
         self.rows.is_some()
     }
 

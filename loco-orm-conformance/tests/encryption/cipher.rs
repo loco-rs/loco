@@ -215,8 +215,8 @@ async fn encryption__encryptor__test_store_custom_metadata_with_the_encrypted_da
 async fn encryption__encryptor__test_encrypted_returns_whether_the_passed_text_is_encrypted() {
     let _cx = Cx::new(&[]).await;
     let encrypted = TextEncryptor::encrypt(&enc(), b"clean text", &key("a"), false).unwrap();
-    check("L79", &TextEncryptor::is_encrypted(&enc(), &encrypted));
-    check("L80", &TextEncryptor::is_encrypted(&enc(), "clean text"));
+    check("L79", &TextEncryptor::encrypted(&enc(), &encrypted));
+    check("L80", &TextEncryptor::encrypted(&enc(), "clean text"));
 }
 
 #[tokio::test]
@@ -258,7 +258,7 @@ async fn encryption__null_encryptor__test_decrypt_returns_the_passed_data() {
 #[tokio::test]
 async fn encryption__null_encryptor__test_encrypted_returns_false() {
     let _cx = Cx::new(&[]).await;
-    check("L19", &NullEncryptor.is_encrypted("Some data"));
+    check("L19", &NullEncryptor.encrypted("Some data"));
 }
 
 #[tokio::test]

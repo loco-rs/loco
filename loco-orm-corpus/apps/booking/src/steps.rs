@@ -1450,7 +1450,7 @@ async fn b37(db: &Db) -> Value {
                 .await?;
                 booked_email = json!(c.email);
                 let pos = w.position;
-                w.delete(tx).await?;
+                w.destroy(tx).await?;
                 let later = WaitlistEntry::filter(scope() & WaitlistEntry::position.gt(pos))
                     .order(WaitlistEntry::position)
                     .all(tx)
@@ -1596,7 +1596,7 @@ async fn purge(db: &Db, rows: Vec<Booking>) {
                 BookingSlot::filter(BookingSlot::booking_id.eq(*b.id.get()))
                     .delete_all(tx)
                     .await?;
-                b.delete(tx).await?;
+                b.destroy(tx).await?;
             }
             Ok(())
         })

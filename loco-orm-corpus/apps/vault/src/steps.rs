@@ -244,7 +244,7 @@ async fn v05(db: &Db) -> Value {
         stored(db, "xia").await,
         stored(db, "legacy-ann").await,
     );
-    let enc = |v: &Option<String>| v.as_deref().is_some_and(Encrypted::<Ssn>::is_encrypted);
+    let enc = |v: &Option<String>| v.as_deref().is_some_and(Encrypted::<Ssn>::encrypted);
     json!({"ssn_is_encrypted": enc(&zoe.ssn), "email_is_encrypted": enc(&zoe.email),
            "original_is_encrypted": enc(&zoe.original_email), "notes_is_encrypted": enc(&zoe.notes),
            "same_notes_differ": zoe.notes != xia.notes,
@@ -302,7 +302,7 @@ async fn v08(db: &Db) -> Value {
         let m = by_handle(db, h).await;
         let m = m.encrypt(db).await.unwrap();
         let s = stored(db, h).await;
-        let enc = |v: &Option<String>| v.as_deref().is_some_and(Encrypted::<Ssn>::is_encrypted);
+        let enc = |v: &Option<String>| v.as_deref().is_some_and(Encrypted::<Ssn>::encrypted);
         out.push(json!({"handle": h, "view": seen(db, &m).await, "ssn_encrypted": enc(&s.ssn),
                         "email_encrypted": enc(&s.email), "original_encrypted": enc(&s.original_email),
                         "notes_encrypted": enc(&s.notes)}));

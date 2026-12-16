@@ -1179,7 +1179,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Name a table the query refers to (Rails `references`): an `includes(..)` include of that table is then read through a
-    /// join, as Rails turns `includes` into an eager load (`is_eager_loading`). `()` is the empty list, as in Rails
+    /// join, as Rails turns `includes` into an eager load (`eager_loading`). `()` is the empty list, as in Rails
     /// `references([])`.
     #[must_use]
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
@@ -1251,7 +1251,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// read (`references`, a raw order or a condition on that table). Such includes are read through a join when the
     /// query runs.
     #[must_use]
-    pub fn is_eager_loading(&self) -> bool
+    pub fn eager_loading(&self) -> bool
     where
         L: LoadSet<M>,
     {
@@ -2776,9 +2776,9 @@ impl<M: Writable, S, L> Query<M, S, L> {
 
 /// Record-by-record deletes: each row is loaded and goes through its own `delete`.
 impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
-    /// Load the matching rows and delete each through its own [`delete`](Record::delete), hooks
+    /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
-    /// deleted; a row a `before_delete` hook aborts stays and is left out (Rails returns it too,
+    /// deleted; a row a `before_destroy` hook aborts stays and is left out (Rails returns it too,
     /// unfrozen). Preloads on the query are not read.
     pub async fn destroy_all<E>(self, db: &E) -> Result<Vec<M>>
     where
@@ -2795,7 +2795,7 @@ impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
         let mut destroyed = Vec::with_capacity(rows.len());
         for row in rows {
             let kept = row.clone();
-            match row.delete(db).await {
+            match row.destroy(db).await {
                 Ok(()) => destroyed.push(kept),
                 // `throw :abort` in `before_destroy`: the row stays.
                 Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
@@ -2940,7 +2940,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// The first row by key order, or `Error::NotFound` (Rails `first!`).
-    pub async fn first_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    pub async fn first_or_fail<E: Executor>(self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -2951,7 +2951,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// The last row by key order, or `Error::NotFound` (Rails `last!`).
-    pub async fn last_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    pub async fn last_or_fail<E: Executor>(self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -2962,7 +2962,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 
     /// Any one row, or `Error::NotFound` (Rails `take!`, `find_by!` with a `filter`).
-    pub async fn take_required<E: Executor>(self, db: &E) -> Result<L::Output>
+    pub async fn take_or_fail<E: Executor>(self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,
     {
@@ -4185,8 +4185,15 @@ pub enum OrNew<M: Model> {
 impl<M: Model> OrNew<M> {
     /// Whether nothing matched (Rails `new_record?`).
     #[must_use]
-    pub const fn is_new(&self) -> bool {
+    pub const fn new_record(&self) -> bool {
         matches!(self, Self::New(_))
+    }
+
+    /// Whether a row matched (Rails `persisted?`): the opposite of
+    /// [`new_record`](Self::new_record).
+    #[must_use]
+    pub const fn persisted(&self) -> bool {
+        !self.new_record()
     }
 
     /// The value the row holds for the column; `None` when it holds NULL or the unsaved

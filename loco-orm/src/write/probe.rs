@@ -2,7 +2,7 @@
 //!
 //! A model with callbacks writes through a transaction because something after its statement
 //! may fail the write or need a commit point: an `after_*` callback, an `around_*`, a commit or
-//! rollback callback, or one of the executor-taking hooks of `Callbacks` (`before_write_in`,
+//! rollback callback, or one of the executor-taking hooks of `Callbacks` (`before_save_in`,
 //! `after_write`, `after_write_in`, `before_commit_in`, `after_commit_in`). When a model has
 //! none of them (only sync `before_*` hooks and validations) the write is one statement and
 //! atomic already, and `BEGIN`/`COMMIT` only cost two round trips.

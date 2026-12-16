@@ -190,14 +190,14 @@ async fn n11(db: &Db) -> Value {
 /// N12 an assignment that normalizes to the stored value is no change.
 async fn n12(db: &Db) -> Value {
     let u = find(1, db).await;
-    let same = u.change().email(" ANN@example.com ").is_changed();
+    let same = u.change().email(" ANN@example.com ").has_changes_to_save();
     let c = u.change().email(" other@example.com ");
     let changes: Vec<Value> = c
         .changes()
         .iter()
         .map(|ch| json!([ch.column().name(), ch.was(User::email), ch.now(User::email)]))
         .collect();
-    json!({"same": same, "different": c.is_changed(), "changes": changes})
+    json!({"same": same, "different": c.has_changes_to_save(), "changes": changes})
 }
 
 /// N13 an encrypted attribute, normalized: stored encrypted, found by the plain or the dashed value.

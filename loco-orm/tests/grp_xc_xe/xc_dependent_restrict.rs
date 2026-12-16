@@ -1,6 +1,6 @@
 //! Deferred audit XC (D1859a): `dependent: :restrict_with_error` and `:restrict_with_exception` are
 //! different outcomes, as in Rails. The error form refuses the delete and files a base error
-//! ("Cannot delete record because dependent locks exist"; `try_delete` answers `Ok(false)`, Rails
+//! ("Cannot delete record because dependent locks exist"; `try_destroy` answers `Ok(false)`, Rails
 //! `destroy` returns false). The exception form is `Error::DeleteRestricted` (Rails raises
 //! `ActiveRecord::DeleteRestrictionError`, "Cannot delete record because of dependent docks").
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
@@ -39,8 +39,8 @@ async fn run(db: &Db, ddl: &[&str]) {
     Dock::new().yard_id(docked.id).create(db).await.unwrap();
 
     // restrict_with_error: `destroy` is false, the base error names the relation, the row stays.
-    assert!(!locked.try_delete(db).await.unwrap());
-    let err = locked.clone().delete(db).await.unwrap_err();
+    assert!(!locked.try_destroy(db).await.unwrap());
+    let err = locked.clone().destroy(db).await.unwrap_err();
     let Error::Validation(errors) = &err else {
         panic!("{err:?}");
     };
@@ -50,10 +50,10 @@ async fn run(db: &Db, ddl: &[&str]) {
     );
     assert_eq!(Yard::query().count(db).await.unwrap(), 2);
 
-    // restrict_with_exception: an exception, with Rails' own text; `try_delete` does not swallow it.
+    // restrict_with_exception: an exception, with Rails' own text; `try_destroy` does not swallow it.
     for r in [
-        docked.clone().delete(db).await.map(|()| true),
-        docked.try_delete(db).await,
+        docked.clone().destroy(db).await.map(|()| true),
+        docked.try_destroy(db).await,
     ] {
         let err = r.unwrap_err();
         assert!(
@@ -77,8 +77,8 @@ async fn run(db: &Db, ddl: &[&str]) {
         .delete_all(db)
         .await
         .unwrap();
-    assert!(locked.try_delete(db).await.unwrap());
-    docked.clone().delete(db).await.unwrap();
+    assert!(locked.try_destroy(db).await.unwrap());
+    docked.clone().destroy(db).await.unwrap();
     assert_eq!(Yard::query().count(db).await.unwrap(), 0);
 }
 

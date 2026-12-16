@@ -493,7 +493,7 @@ async fn assert_title(db: &Db, post: &Post, expected: &str) {
         .title
         .unwrap();
     assert_ne!(stored, expected);
-    assert!(Encrypted::<Rand>::is_encrypted(&stored));
+    assert!(Encrypted::<Rand>::encrypted(&stored));
     assert_eq!(Encrypted::<Rand>::decrypt_text(&stored).unwrap(), expected);
     assert_eq!(
         Post::find(post.id, db).await.unwrap().title.unwrap().0,
@@ -618,7 +618,7 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
             .unwrap()
             .state
             .unwrap();
-        assert!(Encrypted::<Rand>::is_encrypted(&stored));
+        assert!(Encrypted::<Rand>::encrypted(&stored));
         let json = Encrypted::<Rand>::decrypt_text(&stored).unwrap();
         assert_eq!(
             serde_json::from_str::<Vec<String>>(&json).unwrap(),
@@ -648,7 +648,7 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
             .unwrap()
             .state
             .unwrap();
-        assert!(Encrypted::<Det>::is_encrypted(&stored));
+        assert!(Encrypted::<Det>::encrypted(&stored));
         let json = Encrypted::<Det>::decrypt_text(&stored).unwrap();
         assert_eq!(
             serde_json::from_str::<Vec<String>>(&json).unwrap(),
@@ -1009,8 +1009,8 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_keeps_bot
         let stored = BookDisk::find(Id::new(*book.id.get()), &db).await.unwrap();
         let (name, original) = (stored.name.unwrap(), stored.original_name.unwrap());
         assert!(!name.contains("Dune") && !original.contains("Dune"));
-        assert!(Encrypted::<Folded>::is_encrypted(&name));
-        assert!(Encrypted::<Original>::is_encrypted(&original));
+        assert!(Encrypted::<Folded>::encrypted(&name));
+        assert!(Encrypted::<Original>::encrypted(&original));
         assert_eq!(Encrypted::<Folded>::decrypt_text(&name).unwrap(), "dune");
         assert_eq!(
             Encrypted::<Original>::decrypt_text(&original).unwrap(),
@@ -1168,7 +1168,7 @@ async fn encryption__encryptable_record__test_support_encrypted_attributes_defin
             .name
             .unwrap();
         assert_ne!(stored, "<untitled>");
-        assert!(Encrypted::<DetDefault>::is_encrypted(&stored));
+        assert!(Encrypted::<DetDefault>::encrypted(&stored));
         assert_eq!(
             Encrypted::<DetDefault>::decrypt_text(&stored).unwrap(),
             "<untitled>"
@@ -1373,7 +1373,7 @@ async fn encryption__encryptable_record__test_encrypts_normalized_data() {
             .unwrap()
             .name
             .unwrap();
-        assert!(Encrypted::<Det>::is_encrypted(&stored));
+        assert!(Encrypted::<Det>::encrypted(&stored));
         assert_eq!(Encrypted::<Det>::decrypt_text(&stored).unwrap(), "book");
         assert_eq!(
             BookNormalized::find(book.id, &db)
@@ -1403,7 +1403,7 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
             .unwrap()
             .name
             .unwrap();
-        assert!(Encrypted::<Rand>::is_encrypted(&stored));
+        assert!(Encrypted::<Rand>::encrypted(&stored));
         assert_eq!(
             serde_json::from_str::<NaiveDate>(&Encrypted::<Rand>::decrypt_text(&stored).unwrap())
                 .unwrap(),
@@ -1435,7 +1435,7 @@ fn encryption__encryptable_record__test_can_dump_and_load_records_that_use_encry
     };
     let dump = serde_json::to_string(&book).unwrap();
     assert!(!dump.contains("Dune") && !dump.contains("a long body"));
-    assert!(Encrypted::<Det>::is_encrypted(
+    assert!(Encrypted::<Det>::encrypted(
         serde_json::from_str::<serde_json::Value>(&dump).unwrap()["name"]
             .as_str()
             .unwrap()

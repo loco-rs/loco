@@ -197,7 +197,7 @@ async fn m03(db: &Db) -> Value {
     let v = v.change().patient_id(pid(2)).update(db).await.unwrap();
     let moved = patient_counts(db, &[1, 2]).await;
     let lock = v.lock_version;
-    v.delete(db).await.unwrap();
+    v.destroy(db).await.unwrap();
     let destroyed = patient_counts(db, &[1, 2]).await;
     Patient::counters([Id::new(3)])
         .add(Patient::visits_count, 5)
@@ -273,8 +273,8 @@ async fn m04(db: &Db) -> Value {
         .map(|n| json!([n.id.get(), describe(n), n.body]))
         .collect();
     let (id1, id2) = (n1.id.clone(), n2.id.clone());
-    n1.delete(db).await.unwrap();
-    n2.delete(db).await.unwrap();
+    n1.destroy(db).await.unwrap();
+    n2.destroy(db).await.unwrap();
     let v = Visit::find(1, db).await.unwrap();
     json!({"after_add": after_add, "on_patients": on_patients, "on_visits": on_visits,
            "of_patient_1": of_patient_1, "of_visit_1": of_visit_1, "listed": listed,

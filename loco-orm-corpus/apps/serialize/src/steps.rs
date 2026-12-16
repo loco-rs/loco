@@ -133,7 +133,7 @@ async fn s06(db: &Db) -> Value {
         "theme".to_owned(),
         json!("light"),
     )]))));
-    json!({"same": same.is_changed(), "other": other.is_changed(),
+    json!({"same": same.has_changes_to_save(), "other": other.has_changes_to_save(),
            "other_was": other.attribute_was(Profile::prefs).map(|p| p.0 .0)})
 }
 

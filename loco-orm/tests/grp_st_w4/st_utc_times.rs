@@ -40,7 +40,7 @@ async fn round_trip(db: &Db, ddl: &str) {
     );
     assert_eq!(row.ats[1].to_rfc3339(), "2020-06-01T08:30:00+00:00");
     // the stored value is unchanged by a reload: nothing is dirty
-    assert!(!row.change().is_changed());
+    assert!(!row.change().has_changes_to_save());
 }
 
 #[tokio::test]
@@ -81,5 +81,5 @@ async fn offset_times_are_stored_as_utc_instants_on_sqlite() {
     let row = UtcOne::find(row.id, &db).await.unwrap();
     assert_eq!(row.at, local);
     assert_eq!(row.at.to_rfc3339(), "2020-01-01T07:00:00+00:00");
-    assert!(!row.change().is_changed());
+    assert!(!row.change().has_changes_to_save());
 }

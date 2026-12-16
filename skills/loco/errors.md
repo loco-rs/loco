@@ -38,6 +38,12 @@ and a guessed name fails as "no method named X". Check this table, then
 | `Cond::or(a, b)`, `a.or(b)` | `a \| b` or `Cond::any_of([..])`; AND is `a & b` / `Cond::all_of`, NOT is `!a` |
 | `.order_by_desc(Post::id)` | `.order(Post::id.desc())` |
 | `Post::find_by_id(id)` | `Post::find(id, db)` — errors `NotFound` on a miss |
+| `post.destroy!(db)`, `post.save!` | `post.destroy(db)`: a write under its Rails name is the bang form and returns `Result` |
+| `post.destroy(db)` expecting `false` back | `post.try_destroy(db)` → `Ok(false)` when a `restrict` relation refuses |
+| `Post::first!(db)`, `.take!(db)` | `.first_or_fail(db)`, `.take_or_fail(db)`; `first(db)` answers `Option` |
+| `post.increment!(..)`, `toggle!` | `post.increment_now(Post::views, 1, db)`, `toggle_now(..)` |
+| `post.is_new()`, `is_persisted()`, `is_changed()` | `new_record()`, `persisted()`, `has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
+| `post.delete(db)` expecting callbacks | `post.destroy(db)`; `delete` is one `DELETE` with no callbacks or `dependent`, as in Rails |
 
 A few Rails names are answered by the compiler itself: the message is not
 "no method named", it says what to write.

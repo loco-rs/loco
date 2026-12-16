@@ -102,7 +102,7 @@ pub struct HmClient {
 crate::ser_model!(HmClient);
 
 impl Callbacks for HmClient {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if *self.id.get() == RAISING_CLIENT.load(Ordering::SeqCst) {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

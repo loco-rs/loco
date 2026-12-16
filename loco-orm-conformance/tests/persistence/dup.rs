@@ -60,7 +60,7 @@ async fn dup__test_dup_not_destroyed() {
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
     let snapshot = topic.clone();
-    topic.delete(&tx).await.unwrap();
+    topic.destroy(&tx).await.unwrap();
     let copy = Topic::new_from(&snapshot).create(&tx).await;
     check("L52", &copy.is_ok());
 }

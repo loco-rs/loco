@@ -1004,7 +1004,7 @@ async fn j32(db: &Db) -> Value {
                         r += 1;
                     }
                 }
-                w.delete(tx).await?;
+                w.destroy(tx).await?;
                 Ok::<_, loco_orm::Error>((r, f))
             })
             .await
@@ -1115,7 +1115,7 @@ async fn j36(db: &Db) -> Value {
             .await
             .unwrap()
             .unwrap();
-        out.push(match q.delete(db).await {
+        out.push(match q.destroy(db).await {
             Ok(()) => json!({"queue": name, "outcome": "deleted"}),
             Err(e) => json!({"queue": name, "outcome": {"error": e.label()}}),
         });

@@ -574,7 +574,7 @@ async fn base__test_equality_of_destroyed_records() {
     let topic_2 = Topic::find(topic_1.id, &tx).await;
     let before = topic_1.clone();
     topic_1
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap_or_else(|e| panic!("delete: {e}"));
     check("L611", &before);
@@ -711,7 +711,7 @@ async fn base__test_destroy_without_prepared_statement() {
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     found
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap_or_else(|e| panic!("delete: {e}"));
     let gone = Topic::filter(Topic::id.eq(id)).first(&tx).await;

@@ -177,7 +177,7 @@ async fn associations__has_one_associations__test_restrict_with_error_with_local
         .await
         .unwrap();
     check("L298", &Some(AsRails(&account)));
-    let destroyed = firm.clone().delete(&tx).await;
+    let destroyed = firm.clone().destroy(&tx).await;
     let errors = messages.translate::<Firm>(
         destroyed
             .as_ref()

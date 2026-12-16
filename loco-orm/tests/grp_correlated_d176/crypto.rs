@@ -132,8 +132,8 @@ fn content_encryptor_compresses_long_payloads_and_merges_public_tags() {
         .headers
         .compressed());
     let text = TextEncryptor::encrypt(&enc, b"hi", &k, false).unwrap();
-    assert!(enc.is_encrypted(&text));
-    assert!(!enc.is_encrypted("plain"));
+    assert!(enc.encrypted(&text));
+    assert!(!enc.encrypted("plain"));
 }
 
 #[test]

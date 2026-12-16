@@ -92,7 +92,7 @@ async fn h04(db: &Db) -> Value {
 /// H05 destroying the owner of a `restrict_with_error` has_one is refused with Rails' message.
 async fn h05(db: &Db) -> Value {
     let a = Account::find(Id::new(3), db).await.unwrap();
-    let r = a.delete(db).await;
+    let r = a.destroy(db).await;
     let message = match &r {
         Err(Error::Validation(v)) => v.full_messages(),
         Err(other) => vec![format!("{other}")],
@@ -104,7 +104,7 @@ async fn h05(db: &Db) -> Value {
 /// H06 destroying an owner applies each dependent: nullify, destroy, delete.
 async fn h06(db: &Db) -> Value {
     let a = Account::find(Id::new(1), db).await.unwrap();
-    a.delete(db).await.unwrap();
+    a.destroy(db).await.unwrap();
     json!({"profiles": profiles(db).await, "badges": Badge::query().count(db).await.unwrap(), "notes": Note::query().count(db).await.unwrap()})
 }
 

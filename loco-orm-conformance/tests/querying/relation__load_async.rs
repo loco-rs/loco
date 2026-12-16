@@ -2,7 +2,7 @@
 //!
 //! `Post.where(author_id: 1).load_async` is `Post::filter(..).load_async(&tx)`: the handle
 //! reads with `get().await` (Rails `to_a`). `scheduled?` is `is_scheduled()` (true until the
-//! rows are read), `loaded?` is `is_loaded()`, and the `async:` flag of the SQL event is
+//! rows are read), `loaded?` is `loaded()`, and the `async:` flag of the SQL event is
 //! `is_async()`. The fixture transaction holds the only connection, so the query runs on
 //! first read (`Loading` in `load_async.rs`); `LoadAsyncNullExecutorTest` is `load_now`,
 //! the foreground load Rails does when the executor is `nil`.
@@ -48,7 +48,7 @@ async fn relation__load_async__test_scheduled() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L21", &posts.is_scheduled());
-    check("L23", &posts.is_loaded());
+    check("L23", &posts.loaded());
     posts.get().await.unwrap();
     check("L25", &!posts.is_scheduled());
 }
@@ -59,7 +59,7 @@ async fn relation__load_async__test_null_scheduled() {
     let tx = cx.tx().await;
     let mut posts = Post::query().none().load_async(&tx);
     check("L33", &posts.is_scheduled());
-    check("L35", &posts.is_loaded());
+    check("L35", &posts.loaded());
     posts.get().await.unwrap();
     check("L37", &!posts.is_scheduled());
 }
@@ -133,7 +133,7 @@ async fn relation__load_async__test_load_async_from_transaction() {
                 .await?;
             let posts = by_author().load_async(sp);
             let scheduled = posts.is_scheduled();
-            let loaded = posts.is_loaded();
+            let loaded = posts.loaded();
             let rows = posts.wait().await?;
             sp.set_rollback_only();
             Ok((scheduled, loaded, rows))
@@ -228,7 +228,7 @@ async fn relation__load_async__test_size() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L283", &posts.size().await);
-    check("L284", &posts.is_loaded());
+    check("L284", &posts.loaded());
 }
 
 #[tokio::test]
@@ -237,7 +237,7 @@ async fn relation__load_async__test_empty() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L290", &posts.is_empty().await);
-    check("L291", &posts.is_loaded());
+    check("L291", &posts.loaded());
 }
 
 #[tokio::test]
@@ -276,7 +276,7 @@ async fn relation__load_async__test_scheduled_2() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_now(&tx).await.unwrap();
     check("L324", &!posts.is_scheduled());
-    check("L325", &posts.is_loaded());
+    check("L325", &posts.loaded());
     posts.get().await.unwrap();
     check("L327", &!posts.is_scheduled());
 }
@@ -314,7 +314,7 @@ async fn relation__load_async__test_load_async_from_transaction_2() {
                 .await?;
             let posts = by_author().load_now(sp).await?;
             let scheduled = posts.is_scheduled();
-            let loaded = posts.is_loaded();
+            let loaded = posts.loaded();
             sp.set_rollback_only();
             Ok((scheduled, loaded, posts))
         })
@@ -400,7 +400,7 @@ async fn relation__load_async__test_size_2() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_now(&tx).await.unwrap();
     check("L416", &posts.size().await);
-    check("L417", &posts.is_loaded());
+    check("L417", &posts.loaded());
 }
 
 #[tokio::test]
@@ -409,7 +409,7 @@ async fn relation__load_async__test_empty_2() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_now(&tx).await.unwrap();
     check("L423", &posts.is_empty().await);
-    check("L424", &posts.is_loaded());
+    check("L424", &posts.loaded());
 }
 
 // ---- LoadAsyncMultiThreadPoolExecutorTest ----------------------------------------------------
@@ -420,7 +420,7 @@ async fn relation__load_async__test_scheduled_3() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L468", &posts.is_scheduled());
-    check("L469", &posts.is_loaded());
+    check("L469", &posts.loaded());
     posts.get().await.unwrap();
     check("L471", &!posts.is_scheduled());
 }
@@ -458,7 +458,7 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
                 .await?;
             let posts = by_author().load_async(sp);
             let scheduled = posts.is_scheduled();
-            let loaded = posts.is_loaded();
+            let loaded = posts.loaded();
             let rows = posts.wait().await?;
             sp.set_rollback_only();
             Ok((scheduled, loaded, rows))
@@ -543,7 +543,7 @@ async fn relation__load_async__test_size_3() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L558", &posts.size().await);
-    check("L559", &posts.is_loaded());
+    check("L559", &posts.loaded());
 }
 
 #[tokio::test]
@@ -552,7 +552,7 @@ async fn relation__load_async__test_empty_3() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L565", &posts.is_empty().await);
-    check("L566", &posts.is_loaded());
+    check("L566", &posts.loaded());
 }
 
 // ---- LoadAsyncMixedThreadPoolExecutorTest: two databases -------------------------------------
@@ -581,7 +581,7 @@ async fn relation__load_async__test_scheduled_4() {
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
     check("L607", &posts.is_scheduled());
-    check("L608", &posts.is_loaded());
+    check("L608", &posts.loaded());
     posts.get().await.unwrap();
     check("L610", &!posts.is_scheduled());
 
@@ -590,7 +590,7 @@ async fn relation__load_async__test_scheduled_4() {
         .await
         .unwrap();
     check("L613", &!dogs.is_scheduled());
-    check("L614", &dogs.is_loaded());
+    check("L614", &dogs.loaded());
 }
 
 #[tokio::test]

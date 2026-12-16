@@ -206,7 +206,7 @@ async fn m04(db: &Db) -> Value {
         .title("Composition IX")
         .update(db)
         .await;
-    let lost_delete = theirs.delete(db).await;
+    let lost_delete = theirs.destroy(db).await;
     let now = Artwork::find(4, db).await.unwrap();
     json!({"first_lock": first.lock_version, "update": outcome(&lost), "delete": outcome(&lost_delete),
            "title": now.title, "lock": now.lock_version})
@@ -317,14 +317,14 @@ async fn m09(db: &Db) -> Value {
     Artwork::find(5, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after_artwork = table_counts(db).await;
     Gallery::find(2, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after_gallery = table_counts(db).await;

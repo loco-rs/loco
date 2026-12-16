@@ -191,7 +191,7 @@ async fn adapters__postgresql__geometric__test_mutation() {
     check_held(
         "L82",
         &["refute_predicate"],
-        !p.clone().change().is_changed(),
+        !p.clone().change().has_changes_to_save(),
     );
 }
 
@@ -372,7 +372,7 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
     check_held(
         "L167",
         &["refute_predicate"],
-        !p.clone().change().is_changed(),
+        !p.clone().change().has_changes_to_save(),
     );
 }
 

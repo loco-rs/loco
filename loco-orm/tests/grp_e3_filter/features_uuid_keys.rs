@@ -112,7 +112,7 @@ async fn every_check(db: &Db) -> Result<()> {
         .update(db)
         .await?;
     assert_eq!(renamed.name, "cyrus");
-    Owner::find(chosen, db).await?.delete(db).await?;
+    Owner::find(chosen, db).await?.destroy(db).await?;
     assert!(Owner::find_by(Owner::id.eq(chosen), db).await?.is_none());
     Ok(())
 }

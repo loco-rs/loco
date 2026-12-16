@@ -235,7 +235,7 @@ impl<E: Executor> Executor for AsyncLoad<'_, E> {
 impl<E: Primary> Primary for AsyncLoad<'_, E> {}
 impl<E: InTransaction> InTransaction for AsyncLoad<'_, E> {}
 
-/// The executor a `before_write_in` / `before_delete_in` hook receives (D395): the write path
+/// The executor a `before_save_in` / `before_destroy_in` hook receives (D395): the write path
 /// is generic over every [`Executor`], so the hook is handed this value wrapped around the
 /// one the write runs on. It answers every call as the inner executor does and counts as
 /// [`Primary`], because a hook only runs inside a write, and a write only starts on a primary.

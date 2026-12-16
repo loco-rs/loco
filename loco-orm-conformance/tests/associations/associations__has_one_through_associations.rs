@@ -977,7 +977,7 @@ async fn associations__has_one_through_associations__test_through_belongs_to_aft
             .await
             .unwrap(),
     );
-    detail.clone().delete(&tx).await.unwrap();
+    detail.clone().destroy(&tx).await.unwrap();
     let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
     // `assert_not_nil` inside the block: a miss counts as a statement count that cannot match.
     check(
@@ -988,7 +988,7 @@ async fn associations__has_one_through_associations__test_through_belongs_to_aft
             usize::MAX
         },
     );
-    member.clone().delete(&tx).await.unwrap();
+    member.clone().destroy(&tx).await.unwrap();
     let (reread, sql) = capture(detail.related(MemberDetail::member_type).first(&tx)).await;
     check(
         "L335",

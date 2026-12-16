@@ -1,6 +1,6 @@
 //! `inheritance_test.rb` class rows reopened by unit XI in the sprint (D2813): `compute_type` as a typed
 //! lookup of a stored class name (`loco_orm::types::compute_type`), and abstract classes
-//! (`AbstractModel`, `Base`, `Model::is_abstract_class`). `new` on an abstract class is a compile-fail
+//! (`AbstractModel`, `Base`, `Model::abstract_class`). `new` on an abstract class is a compile-fail
 //! probe (`tests/ui/inheritance__test_new_with_*.rs`).
 #![allow(non_snake_case)]
 
@@ -53,23 +53,23 @@ async fn inheritance__test_compute_type_nonexistent_constant() {
 #[tokio::test]
 async fn inheritance__test_abstract_class() {
     let _cx = Cx::new(&[]).await;
-    check("L162", &!Base::is_abstract_class());
+    check("L162", &!Base::abstract_class());
     check(
         "L163",
-        &<LoosePerson as loco_orm::model::AbstractModel>::is_abstract_class(),
+        &<LoosePerson as loco_orm::model::AbstractModel>::abstract_class(),
     );
-    check("L164", &!<LooseDescendant as Model>::is_abstract_class());
+    check("L164", &!<LooseDescendant as Model>::abstract_class());
 }
 
 #[tokio::test]
 async fn inheritance__test_abstract_inheritance_base_class() {
     let _cx = Cx::new(&[]).await;
     check("L181", &class(LoosePerson::base_class_name()));
-    check("L182", &LoosePerson::is_base_class());
+    check("L182", &LoosePerson::base_class());
     check("L183", &class(LooseDescendant::base_class_name()));
-    check("L184", &LooseDescendant::is_base_class());
+    check("L184", &LooseDescendant::base_class());
     check("L185", &class(TightPerson::base_class_name()));
-    check("L186", &TightPerson::is_base_class());
+    check("L186", &TightPerson::base_class());
     check("L187", &class(TightDescendant::base_class_name()));
-    check("L188", &!TightDescendant::is_base_class());
+    check("L188", &!TightDescendant::base_class());
 }

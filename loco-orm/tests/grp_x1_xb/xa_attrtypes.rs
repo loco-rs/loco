@@ -85,7 +85,7 @@ async fn a_type_decides_what_a_change_is() {
             .change()
             .code(Attr("ABC".to_owned()))
             .will_save_change_to(Item::code));
-        assert!(!item.change().code(Attr("ABC".to_owned())).is_changed());
+        assert!(!item.change().code(Attr("ABC".to_owned())).has_changes_to_save());
         // A different value is.
         assert!(item
             .change()
@@ -96,8 +96,8 @@ async fn a_type_decides_what_a_change_is() {
             .change()
             .other(Some(Attr("a".to_owned())))
             .will_save_change_to(Item::other));
-        assert!(!item.change().price(Attr(100)).is_changed());
-        assert!(item.change().price(Attr(101)).is_changed());
+        assert!(!item.change().price(Attr(100)).has_changes_to_save());
+        assert!(item.change().price(Attr(101)).has_changes_to_save());
         // The record is written with what was assigned when it does change.
         let saved = item
             .change()

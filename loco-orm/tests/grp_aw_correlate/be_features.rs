@@ -69,7 +69,7 @@ pub struct Note {
 
 impl Callbacks for Note {
     // Rails `before_save { Log.create!(..); throw :abort }`: the hook writes, then stops the save.
-    async fn before_write_in<E: loco_orm::Primary>(
+    async fn before_save_in<E: loco_orm::Primary>(
         draft: &mut Draft<'_, Self>,
         op: Op,
         db: &E,
@@ -203,7 +203,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!fresh.will_save_change_to(Part::bolts));
     assert!(fresh.clone().will_save_change_to(Part::name));
 
-    // `before_write_in` gets a primary executor: a create keeps the hook's row; an update the
+    // `before_save_in` gets a primary executor: a create keeps the hook's row; an update the
     // hook aborts inside a transaction takes it back (savepoint).
     let note = Note::new().body("n").create(db).await?;
     assert_eq!(Log::query().count(db).await?, 1);

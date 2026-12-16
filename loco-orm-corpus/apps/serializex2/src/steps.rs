@@ -127,7 +127,7 @@ async fn v05(db: &Db) -> Value {
     let mut nested = p.prefs.clone().unwrap().0 .0;
     nested.insert("deep".to_owned(), json!({"a": [1]}));
     let nested = p.change().prefs(AsText(Serialized(nested)));
-    json!({"mutated": mutated.is_changed(), "reverted": reverted.is_changed(), "nested": nested.is_changed(),
+    json!({"mutated": mutated.has_changes_to_save(), "reverted": reverted.has_changes_to_save(), "nested": nested.has_changes_to_save(),
            "was": mutated.attribute_was(Profile::prefs).map(|p| p.0 .0)})
 }
 

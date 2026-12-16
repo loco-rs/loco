@@ -508,7 +508,7 @@ async fn g14(db: &Db) -> Value {
         .await
         .unwrap();
     let before = join_rows(db).await;
-    t.delete(db).await.unwrap();
+    t.destroy(db).await.unwrap();
     json!({
         "before": before,
         "after": join_rows(db).await,
@@ -554,7 +554,7 @@ async fn g15(db: &Db) -> Value {
             .unwrap()
             .map(|c| c.motto)
     ]);
-    m.delete(db).await.unwrap();
+    m.destroy(db).await.unwrap();
     json!({
         "before": before,
         "mid": mid,

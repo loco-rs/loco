@@ -310,7 +310,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     );
     let touched = other.touch(db).await;
     assert!(matches!(touched, Err(Error::Stale { .. })), "{touched:?}");
-    let deleted = other.clone().delete(db).await;
+    let deleted = other.clone().destroy(db).await;
     assert!(matches!(deleted, Err(Error::Stale { .. })), "{deleted:?}");
     assert_eq!(Doc::find(first.id, db).await?.name, "spec v2");
 
@@ -345,8 +345,8 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     assert_eq!((now.hits, now.lock_version), (2, 5));
 
     // Deleting the current record works; deleting it twice is stale.
-    now.clone().delete(db).await?;
-    let gone = now.delete(db).await;
+    now.clone().destroy(db).await?;
+    let gone = now.destroy(db).await;
     assert!(matches!(gone, Err(Error::Stale { .. })), "{gone:?}");
     Ok(())
 }

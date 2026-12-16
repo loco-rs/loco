@@ -39,7 +39,7 @@ async fn associations__belongs_to_associations__test_save_of_record_with_loaded_
     AuLoadedFirm::find(1, &tx)
         .await
         .expect("firm")
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .expect("deleted");
     check("L1208", &saves(&tx).await);
@@ -237,7 +237,7 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
         .await
         .expect("account")
         .expect("an account");
-    account.delete(&tx).await.expect("destroyed");
+    account.destroy(&tx).await.expect("destroyed");
     check("L563", &saves(&tx).await);
 }
 
@@ -312,7 +312,7 @@ async fn associations__has_one_through_associations__test_save_of_record_with_lo
         .await
         .expect("sponsor")
         .expect("a sponsor")
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .expect("destroyed");
     check("L316", &saves(&club, &tx).await);

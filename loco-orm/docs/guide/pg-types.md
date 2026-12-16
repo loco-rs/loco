@@ -113,7 +113,7 @@ let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
 let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
 let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
 # assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
-# mug.delete(db).await?;
+# mug.destroy(db).await?;
 # Ok(()) }
 ```
 
@@ -1410,7 +1410,7 @@ the copy and set it on a changeset; the changeset compares it with the stored ro
 let mut tags = x.tags.clone();
 tags.push("three".to_string());
 let change = x.change().tags(tags);
-assert!(change.is_changed());
+assert!(change.has_changes_to_save());
 let x = change.update(&db).await?;
 ```
 

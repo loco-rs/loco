@@ -102,7 +102,7 @@ async fn rewrite_round_trip(db: &Db) {
         .await
         .unwrap();
     let ct = rec.ciphertext_for("email").unwrap();
-    assert!(Encrypted::<Det>::is_encrypted(&ct));
+    assert!(Encrypted::<Det>::encrypted(&ct));
     assert_eq!(rec.ciphertext_for("note"), None);
     assert_eq!(rec.ciphertext_for("id"), None);
 
@@ -114,7 +114,7 @@ async fn rewrite_round_trip(db: &Db) {
     assert_eq!(plain_of(db.clone()).await, "a@b.io");
     let sealed = clear.encrypt(&db).await.unwrap();
     assert_eq!(sealed.email.as_ref().unwrap().0, "a@b.io");
-    assert!(Encrypted::<Det>::is_encrypted(&plain_of(db.clone()).await));
+    assert!(Encrypted::<Det>::encrypted(&plain_of(db.clone()).await));
     // Twice over is the same as once (Rails: encrypt/decrypt can be invoked multiple times).
     let again = sealed
         .decrypt(&db)
@@ -185,7 +185,7 @@ async fn nil_empty_default(db: &Db) {
         .unwrap();
     assert_eq!(defaulted.name.as_ref().unwrap().0, "<untitled>");
     let stored = RawBook::find(Id::new(102), db).await.unwrap().name.unwrap();
-    assert!(Encrypted::<Det>::is_encrypted(&stored));
+    assert!(Encrypted::<Det>::encrypted(&stored));
 }
 
 #[tokio::test]
@@ -257,7 +257,7 @@ async fn previous_changes(db: &Db) {
         .into_record()
         .change()
         .name(Some(Encrypted::new("Dune")));
-    assert!(!changing.is_changed());
+    assert!(!changing.has_changes_to_save());
     // A different plaintext is, with the plaintext on both sides.
     let renamed = changing
         .name(Some(Encrypted::new("A new title!")))
@@ -330,7 +330,7 @@ async fn app_side_default(db: &Db) {
         .unwrap()
         .name
         .unwrap();
-    assert!(Encrypted::<Det>::is_encrypted(&stored));
+    assert!(Encrypted::<Det>::encrypted(&stored));
     // A value given wins over the default.
     let given = Defaulted::new()
         .name(Some(Encrypted::new("Dune")))

@@ -69,7 +69,7 @@ async fn m02(db: &Db) -> Value {
     Tagging::find(1, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     out.push(snapshot("destroy", db).await);

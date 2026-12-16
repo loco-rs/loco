@@ -165,7 +165,7 @@ async fn a07(db: &Db) -> Value {
     let was = ch.attribute_was(Article::heading);
     let change = ch.attribute_change(Article::heading);
     let title_changed = ch.will_save_change_to(Article::title);
-    let same = a.clone().change().heading("Alpha").is_changed();
+    let same = a.clone().change().heading("Alpha").has_changes_to_save();
     let saved = a.change().heading("Bye").update_saved(db).await.unwrap();
     json!({"changed": before, "was": was, "change": change, "title_changed": title_changed, "same_value": same,
            "saved": saved.saved_change_to(Article::heading), "saved_flag": saved.has_saved_changes(),

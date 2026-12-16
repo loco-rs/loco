@@ -131,7 +131,7 @@ async fn guide_composition(db: &Db) -> Result<()> {
     assert!(!Item::query().merge(Item::query()).skips_query_cache());
     // A lock set before `merge` is still there after it.
     let locked = Item::query().lock().merge(Item::query().limit(2));
-    assert!(locked.is_locked());
+    assert!(locked.locked());
     Ok(())
 }
 

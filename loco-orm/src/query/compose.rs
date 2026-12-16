@@ -897,7 +897,7 @@ impl<M: Model, S, L> Locked<M, S, L> {
 
     /// Whether the query carries a row lock (Rails `locked?`).
     #[must_use]
-    pub const fn is_locked(&self) -> bool {
+    pub const fn locked(&self) -> bool {
         self.query.ast.lock.is_some()
     }
 

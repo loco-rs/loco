@@ -270,7 +270,7 @@ inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered
 ## 339. Soft delete and write hooks across contexts (CM, D1703)
 
 `delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
-`only_deleted` returns just them, `restore` clears the marker and `force_delete` removes a live or marked row, on a `Db`,
+`only_deleted` returns just them, `restore` clears the marker and `force_destroy` removes a live or marked row, on a `Db`,
 a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
 `Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
 Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model

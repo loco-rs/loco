@@ -231,7 +231,7 @@ let has = Book::query().contains((1, 2), db).await?;           // Rails `include
 let keys = Book::query().ids(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
 let renamed = found.change().title("Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2
 renamed.reload(db).await?;
-renamed.delete(db).await?;
+renamed.destroy(db).await?;
 ```
 
 `first`, `last` and `find_each` order by every key column. Relations over a composite key
@@ -526,7 +526,7 @@ let shirt = Clothing::find(1, db).await?;                         // WHERE id = 
 shirt.clone().reload(db).await?;                                  // WHERE clothing_type = ? AND color = ?
 shirt.clone().change().description("Lovely").update(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
 shirt.clone().change().color("blue").update(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
-shirt.clone().delete(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
+shirt.clone().destroy(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
 Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
 # Ok(()) }
 ```
@@ -1868,4 +1868,4 @@ with text / decimals / floats, numericality, expressions in `update_all`, orderi
 
 ## 586. Asking a model about its family: `sti_name`, `base_class_name` (XB, D2141)
 
-`Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::is_base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). Rails' abstract classes, `compute_type` and string-named class lookups have no counterpart: the family is the set of declared models.
+`Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). Rails' abstract classes, `compute_type` and string-named class lookups have no counterpart: the family is the set of declared models.

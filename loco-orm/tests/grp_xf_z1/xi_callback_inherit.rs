@@ -145,7 +145,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .unwrap();
     assert_eq!(take(), ["thing.find:s", "special.find:s"]);
     // Destroy.
-    s.delete(db).await?;
+    s.destroy(db).await?;
     assert_eq!(take(), ["thing.bd:s"]);
     Ok(())
 }

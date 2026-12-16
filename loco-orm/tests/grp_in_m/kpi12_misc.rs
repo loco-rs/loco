@@ -376,7 +376,7 @@ async fn db_only(db: &Db) -> Result<()> {
     assert!(ann_after > ann_before);
     assert_eq!(Owner::find(t_bob.id, db).await?.updated_at, bob_before);
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    note.delete(db).await?;
+    note.destroy(db).await?;
     assert!(Owner::find(t_ann.id, db).await?.updated_at > ann_after);
     clear(db).await?;
 

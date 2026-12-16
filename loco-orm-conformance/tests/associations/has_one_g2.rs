@@ -64,7 +64,7 @@ async fn associations__has_one_associations__test_nullification_on_destroyed_ass
         .create(&tx)
         .await
         .unwrap();
-    ship.clone().delete(&tx).await.unwrap();
+    ship.clone().destroy(&tx).await.unwrap();
     let ship_left = Ship::query()
         .filter(Ship::id.eq(ship.id))
         .exists(&tx)
@@ -183,7 +183,7 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
         .create(&tx)
         .await
         .unwrap();
-    landlord.clone().delete(&tx).await.unwrap();
+    landlord.clone().destroy(&tx).await.unwrap();
     let [r, l, t] = destroyed(&tx, &room, &landlord, &tenant).await;
     check("L866", &r);
     check("L867", &l);
@@ -196,7 +196,7 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
         .create(&tx)
         .await
         .unwrap();
-    tenant.clone().delete(&tx).await.unwrap();
+    tenant.clone().destroy(&tx).await.unwrap();
     let [r, t, l] = destroyed(&tx, &room, &tenant, &landlord).await;
     check("L876", &r);
     check("L877", &t);
@@ -223,7 +223,7 @@ async fn associations__has_one_associations__test_nullify_on_polymorphic_associa
     check("L141", &chef.ser()["attributes"]["employable_id"]);
     check("L142", &chef.ser()["attributes"]["employable_type"]);
     // `designer.destroy!`: `dependent: :nullify` clears the chef's pair.
-    designer.delete(&tx).await.unwrap();
+    designer.destroy(&tx).await.unwrap();
     let chef = chef.reload(&tx).await.unwrap();
     check("L147", &chef.ser()["attributes"]["employable_id"]);
     check("L148", &chef.ser()["attributes"]["employable_type"]);

@@ -1,6 +1,6 @@
 //! Newcomer trial XJ (D1842). A soft `delete` is an `UPDATE`, so the record's
 //! `has_and_belongs_to_many` join rows stay and `restore` gives its labels back; only
-//! `force_delete` (and the delete of a model that is not soft) takes the join rows
+//! `force_destroy` (and the delete of a model that is not soft) takes the join rows
 //! (Rails: a soft delete written as `update` never runs the habtm `destroy` callback).
 //! Runs on SQLite always and on Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §115 is `guide_soft_delete_keeps_join_rows`.
@@ -60,7 +60,7 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     issue.assoc(Issue::labels).push(&docs, db).await?;
     assert_eq!(join_rows(db).await?, 2);
 
-    issue.clone().delete(db).await?;
+    issue.clone().destroy(db).await?;
     // marked, hidden, and its join rows are still there
     assert!(Issue::find(issue.id, db).await.is_err());
     assert_eq!(join_rows(db).await?, 2);
@@ -83,7 +83,7 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     names.sort();
     assert_eq!(names, ["bug", "docs"]);
 
-    back.force_delete(db).await?;
+    back.force_destroy(db).await?;
     assert_eq!(join_rows(db).await?, 0);
     Ok(())
 }
@@ -102,7 +102,7 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     let gone = Issue::new().title("gone").create(db).await?;
     Sticker::new().subject(bug.id).create(db).await?;
     Sticker::new().subject(gone.id).create(db).await?;
-    gone.force_delete(db).await?;
+    gone.force_destroy(db).await?;
     let strict = Sticker::query().includes(Sticker::subject).all(db).await;
     assert!(matches!(strict, Err(Error::NotFound { .. })));
     let rows = Sticker::query()
@@ -196,7 +196,7 @@ async fn guide_stale_action(db: &Db) -> Result<()> {
         panic!("touch")
     };
     assert_eq!(action, "touch");
-    let Err(Error::Stale { action, .. }) = two.delete(db).await else {
+    let Err(Error::Stale { action, .. }) = two.destroy(db).await else {
         panic!("destroy")
     };
     assert_eq!(action, "destroy");

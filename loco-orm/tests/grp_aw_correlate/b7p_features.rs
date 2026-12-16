@@ -389,17 +389,17 @@ async fn collection_is_the_loaded_type(db: &Db) -> Result<()> {
     let one = books.create(Book::new().title("1"), db).await?;
 
     let mut empty: Collection<author::books> = books.collection();
-    assert!(!empty.is_loaded());
+    assert!(!empty.loaded());
     assert_eq!(empty.size(db).await?, 1);
     let two = Book::new().title("2").create(db).await?;
     empty.append(two.clone());
     assert!(
-        !empty.is_loaded(),
+        !empty.loaded(),
         "append does nothing before the rows are loaded"
     );
 
     let mut loaded: Collection<author::books> = books.load(db).await?;
-    assert!(loaded.is_loaded());
+    assert!(loaded.loaded());
     assert_eq!(loaded.len(), 1);
     loaded.append(two.clone());
     assert_eq!(loaded.ids(), vec![one.id, two.id]);

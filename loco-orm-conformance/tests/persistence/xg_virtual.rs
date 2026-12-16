@@ -14,7 +14,7 @@ async fn dirty__test_virtual_attribute_will_change() {
     let change = parrot
         .change()
         .will_change(LiveParrot::cancel_save_from_callback);
-    check_held("L330", &["assert_predicate"], change.is_changed());
+    check_held("L330", &["assert_predicate"], change.has_changes_to_save());
 }
 
 #[tokio::test]

@@ -211,7 +211,7 @@ async fn n09(db: &Db) -> Value {
     .unwrap();
     json!({"read": [a.tax_id.map(|t| t.0), b.tax_id.map(|t| t.0)],
            "dashed": dashed.iter().map(|i| *i.get()).collect::<Vec<_>>(), "plain": plain.iter().map(|i| *i.get()).collect::<Vec<_>>(),
-           "same_ciphertext": stored[0].0 == stored[1].0, "encrypted": stored.iter().all(|s| Encrypted::<Det>::is_encrypted(&s.0))})
+           "same_ciphertext": stored[0].0 == stored[1].0, "encrypted": stored.iter().all(|s| Encrypted::<Det>::encrypted(&s.0))})
 }
 
 /// N08 `apply_to_nil: true`: an explicit nil goes through the normalizer, an unset attribute does not.

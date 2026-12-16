@@ -189,7 +189,7 @@ async fn signed_id__test_fail_to_find_record_from_that_has_since_been_destroyed(
     let token = account
         .signed_id_with(&tx, Signing::new().expires_in(MINUTE))
         .unwrap();
-    account.clone().delete(&tx).await.unwrap();
+    account.clone().destroy(&tx).await.unwrap();
     let found = Account::find_signed(&token, &tx).await;
     check("L113", &found.unwrap().as_ref().map(Padded));
 }
@@ -283,7 +283,7 @@ async fn signed_id__test_finding_signed_record_that_has_been_destroyed_raises_on
     let token = account
         .signed_id_with(&tx, Signing::new().expires_in(MINUTE))
         .unwrap();
-    account.clone().delete(&tx).await.unwrap();
+    account.clone().destroy(&tx).await.unwrap();
     let found = Account::find_signed_or_fail(&token, &tx).await;
     check_err("L159", &found);
 }
@@ -483,7 +483,7 @@ async fn token_for__test_returns_nil_when_record_is_not_found() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     let w = world(&tx).await;
-    w.user.clone().delete(&tx).await.unwrap();
+    w.user.clone().destroy(&tx).await.unwrap();
     let found = SgUser::find_by_token_for::<Lookup, _>(&w.lookup_token, &tx).await;
     check("L43", &found.unwrap());
 }
@@ -493,7 +493,7 @@ async fn token_for__test_raises_on_bang_when_record_is_not_found() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     let w = world(&tx).await;
-    w.user.clone().delete(&tx).await.unwrap();
+    w.user.clone().destroy(&tx).await.unwrap();
     let found = SgUser::find_by_token_for_or_fail::<Lookup, _>(&w.lookup_token, &tx).await;
     check_err("L48", &found);
 }

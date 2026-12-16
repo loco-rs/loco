@@ -79,7 +79,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
     check("L780", &replies_count(topic.id, &tx).await);
     check("L781", &after_touch_called(*topic.id.get()));
     reply
-        .delete_with(BReply::topic_with_primary_key, &topic, &tx)
+        .destroy_with(BReply::topic_with_primary_key, &topic, &tx)
         .await
         .unwrap();
     check("L785", &replies_count(topic.id, &tx).await);
@@ -113,7 +113,7 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .unwrap();
     let before = three(&tx).await;
     // `assert_not book.destroy`: the halted author takes the book's delete back.
-    let halted = book.delete(&tx).await.unwrap_err();
+    let halted = book.destroy(&tx).await.unwrap_err();
     let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
         panic!("expected the halting dependent, got {halted}");
     };
@@ -143,7 +143,7 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .await
         .unwrap();
     let before = three(&tx).await;
-    let halted = essay.delete(&tx).await.unwrap_err();
+    let halted = essay.destroy(&tx).await.unwrap_err();
     let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
         panic!("expected the halting dependent, got {halted}");
     };
@@ -166,7 +166,7 @@ async fn associations__belongs_to_associations__test_destroy_linked_models() {
         .await
         .unwrap();
     let (address_id, author_id) = (address.id, author.id);
-    author.delete(&tx).await.unwrap();
+    author.destroy(&tx).await.unwrap();
     let address_left = EAddress::query()
         .filter(EAddress::id.eq(address_id))
         .exists(&tx)
@@ -368,7 +368,7 @@ async fn associations__belongs_to_associations__test_destroying_child_with_unloa
     BCitation::find(citation.id, &tx)
         .await
         .unwrap()
-        .delete(&tx)
+        .destroy(&tx)
         .await
         .unwrap();
     check(
@@ -503,7 +503,7 @@ async fn associations__belongs_to_associations__test_parent_destroy_not_deprecat
     let tx = cx.tx().await;
     let (car, bulb) = bulb_setup(&tx).await;
     let uses = watch(&cx);
-    bulb.delete(&tx).await.unwrap();
+    bulb.destroy(&tx).await.unwrap();
     let seen = std::mem::take(&mut *uses.lock().unwrap());
     check(
         "L2087",
@@ -520,7 +520,7 @@ async fn associations__belongs_to_associations__test_parent_destroy_deprecated()
     let tx = cx.tx().await;
     let (car, bulb) = bulb_setup(&tx).await;
     let uses = watch(&cx);
-    bulb.delete(&tx).await.unwrap();
+    bulb.destroy(&tx).await.unwrap();
     let seen = std::mem::take(&mut *uses.lock().unwrap());
     check(
         "L2094",

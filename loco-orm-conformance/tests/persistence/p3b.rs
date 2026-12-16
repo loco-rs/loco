@@ -50,7 +50,7 @@ async fn persistence__test_class_level_destroy() {
     let reply = reply_of_first(&tx).await;
     // `Topic.destroy(1)`: find, then destroy; the replies go with it (`dependent: :destroy`).
     let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
-    topic.delete(&tx).await.unwrap();
+    topic.destroy(&tx).await.unwrap();
     // `assert_predicate topic, :destroyed?`: the row is gone from the table.
     let exists = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)))
         .exists(&tx)
@@ -136,7 +136,7 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
         .unwrap();
     check("L1252", &pending.attribute(Topic::author_name));
     check("L1253", &written.title);
-    check("L1254", &pending.is_changed());
+    check("L1254", &pending.has_changes_to_save());
     check("L1255", &pending.will_save_change_to(Topic::author_name));
     let reloaded = Topic::find(t.id, &tx).await.unwrap();
     check("L1258", &reloaded.author_name);

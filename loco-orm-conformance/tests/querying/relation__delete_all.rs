@@ -85,7 +85,7 @@ async fn relation__delete_all__test_destroy_all() {
     // `davids.destroy_all` loads the rows and destroys each through its own `delete`.
     let destroyed = davids().order(RqAuthor::id).all(&tx).await.unwrap();
     for author in destroyed.clone() {
-        author.delete(&tx).await.unwrap();
+        author.destroy(&tx).await.unwrap();
     }
     let after = authors(&tx).await.unwrap();
     check("L23/0:assert_equal", &destroyed);

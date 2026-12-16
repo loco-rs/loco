@@ -79,9 +79,9 @@ async fn w02(db: &Db) -> Value {
 /// W03 destroy and delete outside the scope.
 async fn w03(db: &Db) -> Value {
     let b1 = account(db, 3).await;
-    let destroyed = b1.delete(db).await;
+    let destroyed = b1.destroy(db).await;
     let again = account(db, 3).await;
-    let deleted = again.delete(db).await;
+    let deleted = again.destroy(db).await;
     assert!(destroyed.is_err() && deleted.is_err());
     json!({"outside": {"n_a": "delete is NotFound for a row the scope hides; Rails answers the record and removes nothing"},
            "still_there": Account::unscoped().filter(Account::tenant_id.eq(2)).count(db).await.unwrap()})

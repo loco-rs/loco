@@ -10,7 +10,7 @@ pub struct Topic {
 }
 
 async fn destroy(db: &Db) -> Result<()> {
-    Topic::new().title("New topic").delete(db).await
+    Topic::new().title("New topic").destroy(db).await
 }
 
 fn main() {}

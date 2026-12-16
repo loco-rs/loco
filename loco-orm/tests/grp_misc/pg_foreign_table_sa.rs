@@ -165,7 +165,7 @@ async fn postgres() {
 
     // test_delete_record
     let before = ForeignProfessor::count(&db).await.unwrap();
-    updated.delete(&db).await.unwrap();
+    updated.destroy(&db).await.unwrap();
     assert_eq!(ForeignProfessor::count(&db).await.unwrap(), before - 1);
 
     exec(&db, "DROP SERVER IF EXISTS foreign_server CASCADE").await;

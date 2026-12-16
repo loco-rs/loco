@@ -62,13 +62,13 @@ async fn c02(db: &Db) -> Value {
     let one = Account::find(Id::new(6), db).await.unwrap();
     let two = Account::find(Id::new(6), db).await.unwrap();
     one.change().balance(1).update(db).await.unwrap();
-    let del = two.delete(db).await.unwrap_err();
+    let del = two.destroy(db).await.unwrap_err();
     let still = Account::find_by(Account::id.eq(Id::new(6)), db)
         .await
         .unwrap()
         .is_some();
     let fresh = Account::find(Id::new(6), db).await.unwrap();
-    fresh.delete(db).await.unwrap();
+    fresh.destroy(db).await.unwrap();
     let gone = Account::find_by(Account::id.eq(Id::new(6)), db)
         .await
         .unwrap()

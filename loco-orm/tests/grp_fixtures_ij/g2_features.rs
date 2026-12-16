@@ -122,18 +122,18 @@ async fn guide_cascade_page(db: &Db) -> Result<()> {
         USER_HOOKS.load(Ordering::SeqCst),
         ROOM_HOOKS.load(Ordering::SeqCst),
     );
-    landlord.clone().delete(db).await?;
+    landlord.clone().destroy(db).await?;
     assert!(!user_there(db, landlord.id).await?);
     assert!(!room_there(db, room.id).await?);
     assert_eq!(USER_HOOKS.load(Ordering::SeqCst) - users, 1);
     assert_eq!(ROOM_HOOKS.load(Ordering::SeqCst) - rooms, 1);
     // The row is gone: deleting it again is `NotFound`, and so is a row never saved.
-    assert_eq!(not_found(landlord.clone().delete(db).await), "User");
+    assert_eq!(not_found(landlord.clone().destroy(db).await), "User");
     let never = User {
         id: Id::new(9_999_999),
         name: "Nobody".to_owned(),
     };
-    assert_eq!(not_found(never.delete(db).await), "User");
+    assert_eq!(not_found(never.destroy(db).await), "User");
     assert_eq!(USER_HOOKS.load(Ordering::SeqCst) - users, 1);
     Ok(())
 }
@@ -143,7 +143,7 @@ async fn rollback_check(db: &Db) -> Result<()> {
     let landlord = User::new().name("Grace").create(db).await?;
     let room = Room::new().landlord_id(landlord.id).create(db).await?;
     Note::new().room_id(room.id).create(db).await?;
-    assert!(landlord.clone().delete(db).await.is_err());
+    assert!(landlord.clone().destroy(db).await.is_err());
     assert!(user_there(db, landlord.id).await?);
     assert!(room_there(db, room.id).await?);
     Ok(())
@@ -154,7 +154,7 @@ async fn twins_check(db: &Db) -> Result<()> {
     let first = Twin::new().create(db).await?;
     let second = Twin::new().other_id(first.id).create(db).await?;
     let first = first.change().other_id(Some(second.id)).update(db).await?;
-    first.clone().delete(db).await?;
+    first.clone().destroy(db).await?;
     let left = Twin::query()
         .filter(Cond::any_of([
             Twin::id.eq(first.id),

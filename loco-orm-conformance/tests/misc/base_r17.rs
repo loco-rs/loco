@@ -45,7 +45,7 @@ async fn base__test_previously_new_record_on_destroyed_record() {
     let created = Topic::new().create_saved(&tx).await.unwrap();
     check("L954", &created.saved_change_to_attribute(Topic::id));
     let topic = created.into_record();
-    topic.clone().delete(&tx).await.unwrap();
+    topic.clone().destroy(&tx).await.unwrap();
     // The destroyed record is no longer a stored row, so it is not "previously new" either.
     check("L957", &Topic::find(topic.id, &tx).await.is_err());
 }
@@ -62,7 +62,7 @@ async fn base__test_previously_persisted_returns_boolean() {
     let first = Topic::query().first(&tx).await.unwrap().unwrap();
     check("L963", &(rows(&tx).await != before));
     // `Topic.first.destroy` and `.delete`: the row existed, so the delete found it.
-    check("L964", &first.clone().delete(&tx).await.is_ok());
+    check("L964", &first.clone().destroy(&tx).await.is_ok());
     let second = Topic::query().first(&tx).await.unwrap().unwrap();
-    check("L965", &second.delete(&tx).await.is_ok());
+    check("L965", &second.destroy(&tx).await.is_ok());
 }

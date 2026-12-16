@@ -39,7 +39,7 @@ async fn changed(m: &Mig, old: Option<&str>, new: Option<&str>) -> bool {
         .create(m.db())
         .await
         .unwrap();
-    row.change().cidr_address(new.map(cidr)).is_changed()
+    row.change().cidr_address(new.map(cidr)).has_changes_to_save()
 }
 
 #[tokio::test]

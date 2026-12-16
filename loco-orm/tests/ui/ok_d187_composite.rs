@@ -12,7 +12,7 @@ async fn run(db: &Db) -> Result<()> {
     let _: CompositeKey<(i64, i64)> = book.key();
     let _ = Book::find_many([(1, 2), (3, 4)], db).await?;
     let _ = Book::query().contains((1, 2), db).await?;
-    book.delete(db).await?;
+    book.destroy(db).await?;
     Ok(())
 }
 

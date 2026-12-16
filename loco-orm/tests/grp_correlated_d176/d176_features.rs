@@ -33,7 +33,7 @@ pub struct Bird {
 }
 
 impl Callbacks for Bird {
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if self.name == "protected" {
             return Err(Error::aborted::<Self>(Op::Delete));
         }

@@ -687,7 +687,7 @@ async fn habtm_destroy_order__test_should_not_raise_error_if_have_foreign_key_in
         .push(&student, &tx)
         .await
         .unwrap();
-    student.clone().delete(&tx).await.unwrap();
+    student.clone().destroy(&tx).await.unwrap();
     // reloaded: the student is gone and so is its join row
     let students = HbStudent::query()
         .filter(HbStudent::id.eq(student.id))
@@ -756,7 +756,7 @@ async fn associations__belongs_to_associations__test_failing_create() {
     let graph = Graph::of(&client).has_one(a2::Firm::account, a2::Account::new());
     let targets = graph.targets(a2::Firm::account);
     let draft = targets.first().expect("the draft is attached");
-    check("L486", &draft.is_new());
+    check("L486", &draft.new_record());
 }
 
 // ---- has_many_associations_test.rb: a raising destroy rolls both back ---------------------------
@@ -825,7 +825,7 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
     let proxy = general.assoc(CountedCategory::categorizations);
     check("L545", &proxy.size(&tx).await.unwrap());
     // `assert_not_predicate c.categorizations, :loaded?`: `size` read no rows
-    check("L546", &!proxy.collection().is_loaded());
+    check("L546", &!proxy.collection().loaded());
 }
 
 #[tokio::test]

@@ -153,7 +153,7 @@ async fn post(db: &Db) -> (Post, String) {
         .await
         .unwrap();
     let cipher = PostDisk::all(db).await.unwrap().remove(0).title.unwrap();
-    assert!(Encrypted::<Plain>::is_encrypted(&cipher));
+    assert!(Encrypted::<Plain>::encrypted(&cipher));
     (post, cipher)
 }
 
@@ -234,7 +234,7 @@ async fn without_wont(db: &Db) {
     // assert_not_encrypted_attribute: stored as is, not an encrypted message.
     let stored = PostDisk::all(db).await.unwrap().remove(0).title.unwrap();
     assert_eq!(stored, "Some new title");
-    assert!(!Encrypted::<Plain>::is_encrypted(&stored));
+    assert!(!Encrypted::<Plain>::encrypted(&stored));
 }
 #[tokio::test]
 async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_data_automatically()

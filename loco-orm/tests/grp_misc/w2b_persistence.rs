@@ -83,7 +83,7 @@ impl Callbacks for Note {
         Ok(())
     }
 
-    fn before_delete(&self) -> Result<()> {
+    fn before_destroy(&self) -> Result<()> {
         if self.title == "keep" {
             return Err(Error::aborted::<Self>(Op::Delete));
         }
@@ -158,7 +158,7 @@ async fn halting(db: &Db) -> Result<()> {
         "no INSERT was sent"
     );
 
-    // before_update and before_delete halt.
+    // before_update and before_destroy halt.
     let row = db
         .transaction(async |tx| Note::new().title("keep").create(tx).await)
         .await?;
@@ -169,7 +169,7 @@ async fn halting(db: &Db) -> Result<()> {
         .expect_err("update halted");
     assert_eq!(err.label(), "aborted");
     let err = db
-        .transaction(async |tx| row.clone().delete(tx).await)
+        .transaction(async |tx| row.clone().destroy(tx).await)
         .await
         .expect_err("delete halted");
     // Rails' `RecordNotDestroyed`: "Failed to destroy Note with id=N" (D1917)
@@ -259,7 +259,7 @@ async fn ordering(db: &Db) -> Result<()> {
         .first(db)
         .await?
         .unwrap();
-    db.transaction(async |tx| victim.delete(tx).await).await?;
+    db.transaction(async |tx| victim.destroy(tx).await).await?;
     assert_eq!(events(), ["commit kept Delete"]);
     Ok(())
 }
@@ -401,7 +401,7 @@ async fn on_the_pool(db: &Db) -> Result<()> {
 
     let renamed = made.change().title("renamed").update(db).await?;
     assert_eq!(events(), ["commit renamed Update"]);
-    renamed.delete(db).await?;
+    renamed.destroy(db).await?;
     assert_eq!(events(), ["commit renamed Delete"]);
 
     // A failing hook takes the pool's own transaction back, the INSERT with it.

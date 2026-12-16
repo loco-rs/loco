@@ -901,7 +901,7 @@ mod r3 {
             .await
             .unwrap();
         check("L525", &loaded.records()[0]);
-        check("L526", &loaded.is_loaded());
+        check("L526", &loaded.loaded());
     }
 
     #[tokio::test]

@@ -1,5 +1,5 @@
 //! Rows of unit AW (D252): hooks that read the database before a delete
-//! (`Callbacks::before_delete_in`).
+//! (`Callbacks::before_destroy_in`).
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::aw::{AwGuardedStudent, AwLesson, AwStudent};
 use loco_orm_conformance::oracle::check_relation_sql;
@@ -26,7 +26,7 @@ async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
     let (sicp, _ben) = lesson_with_student(&tx).await;
     let before = AwLesson::query().count(&tx).await.unwrap();
     // `assert_raises LessonError` (D259 maps it to `Error::Aborted`).
-    let res = sicp.clone().delete(&tx).await;
+    let res = sicp.clone().destroy(&tx).await;
     check_err("L13", &res);
     // `assert_no_difference("Lesson.count")`, asserted without an oracle key (D180).
     let after = AwLesson::query().count(&tx).await.unwrap();
@@ -58,7 +58,7 @@ async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_
         .await
         .unwrap();
     // `ben.destroy` with `raise ActiveRecord::Rollback unless lessons.empty?`: nothing is deleted.
-    match ben.clone().delete(&tx).await {
+    match ben.clone().destroy(&tx).await {
         Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
         other => panic!("the guarded delete went through: {other:?}"),
     }
@@ -77,7 +77,7 @@ async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_
     let tx = cx.tx().await;
     let (sicp, _ben) = lesson_with_student(&tx).await;
     // `assert_raises LessonError` (D259).
-    let res = sicp.clone().delete(&tx).await;
+    let res = sicp.clone().destroy(&tx).await;
     check_err("L56", &res);
     let students = sicp.related(AwLesson::students);
     check_relation_sql("L59", &Sql::of(&students, cx.db().dialect()));

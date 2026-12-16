@@ -109,6 +109,6 @@ async fn o07(db: &Db) -> Value {
 /// O08 destroy.
 async fn o08(db: &Db) -> Value {
     let p = make(db, "eight").await;
-    let r = p.delete(db).await;
+    let r = p.destroy(db).await;
     json!({"log": take_log(), "ok": r.is_ok()})
 }

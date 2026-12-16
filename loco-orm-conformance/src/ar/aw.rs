@@ -15,7 +15,7 @@ pub struct AwLesson {
 crate::ser_model!(AwLesson);
 
 impl Callbacks for AwLesson {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self.related(AwLesson::students).exists(db).await? {
             return Err(Error::aborted::<AwLesson>(Op::Delete));
         }
@@ -46,7 +46,7 @@ pub struct AwGuardedStudent {
 crate::ser_model!(AwGuardedStudent);
 
 impl Callbacks for AwGuardedStudent {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self.related(AwGuardedStudent::lessons).exists(db).await? {
             return Err(Error::aborted::<AwGuardedStudent>(Op::Delete));
         }
@@ -90,7 +90,7 @@ pub struct AwAccount {
 crate::ser_model!(AwAccount);
 
 impl Callbacks for AwAccount {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+    async fn before_destroy_in<E: Executor>(&self, db: &E) -> Result<()> {
         self.related(AwAccount::firm).take(db).await?;
         Ok(())
     }

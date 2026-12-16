@@ -297,7 +297,7 @@ async fn signed_id_checks(db: &Db, travel: &Travel) -> Result<()> {
     assert_eq!(SgUser::find_signed(&token, db).await?, Some(ada.clone()));
 
     // a destroyed record: nil, and NotFound on the bang
-    ada.clone().delete(db).await?;
+    ada.clone().destroy(db).await?;
     assert_eq!(SgUser::find_signed(&token, db).await?, None);
     assert!(matches!(
         SgUser::find_signed_or_fail(&token, db).await,
@@ -485,7 +485,7 @@ async fn token_checks(db: &Db, travel: &Travel) -> Result<()> {
     );
 
     // a vanished row: None, and NotFound on the bang
-    changed.delete(db).await?;
+    changed.destroy(db).await?;
     assert_eq!(
         SgUser::find_by_token_for::<Login, _>(&login, db).await?,
         None

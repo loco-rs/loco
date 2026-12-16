@@ -100,7 +100,7 @@ async fn on_reads_unencrypted_data_and_encrypts_on_the_next_write() {
         .body
         .unwrap();
     let disk = [disk];
-    assert!(Encrypted::<Lenient>::is_encrypted(&disk[0]));
+    assert!(Encrypted::<Lenient>::encrypted(&disk[0]));
     assert!(!disk[0].contains("now encrypted"));
     let row = LenientRow::find(Id::new(1), &db).await.unwrap();
     assert_eq!(row.body.unwrap().0, "now encrypted");

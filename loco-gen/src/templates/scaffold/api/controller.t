@@ -88,7 +88,7 @@ async fn remove(
 ) -> Result<Response> {
     {{ pascal_singular }}::find(Id::new(id), &ctx.db)
         .await?
-        .delete(&ctx.db)
+        .destroy(&ctx.db)
         .await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())

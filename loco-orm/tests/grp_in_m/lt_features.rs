@@ -191,7 +191,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
 
     // A delete touches its target too (Rails touches on destroy).
     reset().await?;
-    db.transaction(async |tx| wheel.clone().delete(tx).await)
+    db.transaction(async |tx| wheel.clone().destroy(tx).await)
         .await?;
     assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
     assert_eq!(Car::find(car_id, db).await?.updated_at, before);
@@ -202,7 +202,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         let item = Item::new().shelf_id(shelf.id).create(tx).await?;
         let shelf = shelf.reload(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (1, 1));
-        item.delete(tx).await?;
+        item.destroy(tx).await?;
         let shelf = shelf.reload(tx).await?;
         assert_eq!((shelf.items_count, shelf.lock_version), (0, 2));
 
@@ -211,7 +211,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         Item::new().shelf_id(owner.id).create(tx).await?;
         let owner = owner.reload(tx).await?;
         assert_eq!(owner.lock_version, 1);
-        owner.delete(tx).await?;
+        owner.destroy(tx).await?;
 
         // The managed timestamps are set when `before_create` runs.
         let person = Person::new().create(tx).await?;

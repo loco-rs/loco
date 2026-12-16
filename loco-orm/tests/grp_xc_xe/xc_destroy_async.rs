@@ -87,7 +87,7 @@ async fn run(url: &str, ddl: &[&str]) {
         .await
         .unwrap();
     let y = yard_with_pegs(&db, "queued", 3).await;
-    y.delete(&db).await.unwrap();
+    y.destroy(&db).await.unwrap();
     assert!(!Yard::filter(Yard::name.eq("queued"))
         .exists(&db)
         .await
@@ -112,7 +112,7 @@ async fn run(url: &str, ddl: &[&str]) {
     let y = yard_with_pegs(&db, "rolled", 2).await;
     let out: Result<()> = db
         .transaction(async |tx| {
-            y.clone().delete(tx).await?;
+            y.clone().destroy(tx).await?;
             Err(Error::Configuration("rollback".into()))
         })
         .await;
@@ -133,7 +133,7 @@ async fn run(url: &str, ddl: &[&str]) {
                     .unwrap();
             }
             let id = *owner.id.get();
-            owner.delete(&db).await.unwrap();
+            owner.destroy(&db).await.unwrap();
             (id, "allow")
         } else {
             let owner = Keep::new().name("keep").create(&db).await.unwrap();
@@ -145,7 +145,7 @@ async fn run(url: &str, ddl: &[&str]) {
                     .unwrap();
             }
             let id = *owner.id.get();
-            owner.delete(&db).await.unwrap();
+            owner.destroy(&db).await.unwrap();
             (id, "keep")
         };
         let jobs = std::mem::take(&mut *queue.0.lock().unwrap());
@@ -167,7 +167,7 @@ async fn run(url: &str, ddl: &[&str]) {
     }
     // One committed transaction, one job per destroyed owner, queued after the commit.
     db.transaction(async |tx| {
-        y.delete(tx).await?;
+        y.destroy(tx).await?;
         assert!(
             queue.0.lock().unwrap().is_empty(),
             "nothing is queued before the commit"
@@ -179,7 +179,7 @@ async fn run(url: &str, ddl: &[&str]) {
     assert_eq!(queue.0.lock().unwrap().len(), 1);
     // An owner with no children enqueues nothing.
     let lonely = yard_with_pegs(&db, "lonely", 0).await;
-    lonely.delete(&db).await.unwrap();
+    lonely.destroy(&db).await.unwrap();
     assert_eq!(queue.0.lock().unwrap().len(), 1);
 }
 

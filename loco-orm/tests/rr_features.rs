@@ -268,7 +268,7 @@ async fn normalizes(db: &Db) -> Result<Widget> {
         .sole(db)
         .await?;
     assert_eq!(bulk.code, "BULK");
-    bulk.delete(db).await?;
+    bulk.destroy(db).await?;
     Ok(widget)
 }
 

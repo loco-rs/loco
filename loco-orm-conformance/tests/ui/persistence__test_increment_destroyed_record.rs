@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn bump(topic: Topic, db: &Db) -> Result<Topic> {
-    topic.delete(db).await?;
+    topic.destroy(db).await?;
     topic.change().replies_count(Topic::replies_count + 1).update(db).await
 }
 

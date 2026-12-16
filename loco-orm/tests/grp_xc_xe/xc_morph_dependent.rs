@@ -54,13 +54,13 @@ async fn run(db: &Db, ddl: &[&str]) {
     let rm = Receipt::new().entryable(m.id).create(db).await.unwrap();
     let rc = Receipt::new().entryable(c.id).create(db).await.unwrap();
     LOG.lock().unwrap().clear();
-    rm.delete(db).await.unwrap();
+    rm.destroy(db).await.unwrap();
     assert_eq!(
         std::mem::take(&mut *LOG.lock().unwrap()),
         ["message m by_association=false"]
     );
     assert_eq!(Message::query().count(db).await.unwrap(), 1);
-    rc.delete(db).await.unwrap();
+    rc.destroy(db).await.unwrap();
     assert_eq!(Comment::query().count(db).await.unwrap(), 0);
     assert_eq!(Message::find(keep.id, db).await.unwrap().subject, "keep");
 }

@@ -116,7 +116,7 @@ async fn h03(db: &Db) -> Value {
 async fn h04(db: &Db) -> Value {
     let n = make(db, "halt:before_destroy_2").await;
     let id = id_of(&n);
-    let r = n.delete(db).await;
+    let r = n.destroy(db).await;
     json!({"log": take_log(), "error": outcome(&r), "id": id,
            "stored": titles(db).await.iter().filter(|t| *t == "halt:before_destroy_2").count()})
 }
@@ -163,7 +163,7 @@ async fn h08(db: &Db) -> Value {
     let n = make(db, "eight").await;
     let n = n.change().title("eight b").update(db).await.unwrap();
     let u = take_log();
-    n.delete(db).await.unwrap();
+    n.destroy(db).await.unwrap();
     json!({"update": u, "destroy": take_log()})
 }
 

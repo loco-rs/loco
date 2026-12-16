@@ -75,7 +75,7 @@ async fn numbers() -> Result<()> {
         .change()
         .single(Some(f32::INFINITY))
         .double(Some(f64::NEG_INFINITY));
-    assert!(!c.is_changed());
+    assert!(!c.has_changes_to_save());
     let nan = Number::new()
         .single(Some(f32::NAN))
         .double(Some(f64::NAN))
@@ -83,7 +83,7 @@ async fn numbers() -> Result<()> {
         .await?;
     let nan = Number::find(nan.id, &db).await?;
     let c = nan.change().single(Some(f32::NAN)).double(Some(f64::NAN));
-    assert!(!c.is_changed(), "{:?}", c.changed().len());
+    assert!(!c.has_changes_to_save(), "{:?}", c.changed().len());
     raw::execute("DROP TABLE bpn_numbers").run(&db).await?;
     Ok(())
 }

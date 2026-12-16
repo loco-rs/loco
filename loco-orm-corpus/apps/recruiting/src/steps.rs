@@ -102,7 +102,7 @@ async fn r02(db: &Db) -> Value {
     Application::find(14, db)
         .await
         .unwrap()
-        .delete(db)
+        .destroy(db)
         .await
         .unwrap();
     let after_delete = job_counts(db).await;

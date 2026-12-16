@@ -1458,7 +1458,7 @@ impl FixtureCache {
 
     /// Whether `fixtures` would be skipped.
     #[must_use]
-    pub fn is_loaded(&self, fixtures: &Fixtures) -> bool {
+    pub fn loaded(&self, fixtures: &Fixtures) -> bool {
         self.lock().contains(&fixtures.fingerprint())
     }
 

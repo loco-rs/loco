@@ -225,7 +225,7 @@ async fn encryption__encryption_schemes__test_can_decrypt_encrypted_value_encryp
     );
     check(
         "L12",
-        &Encrypted::<Prev>::is_encrypted(&stored(&tx, *author.id.get()).await),
+        &Encrypted::<Prev>::encrypted(&stored(&tx, *author.id.get()).await),
     );
 }
 
@@ -258,7 +258,7 @@ async fn encryption__encryption_schemes__test_use_a_custom_encryptor() {
     check_held(
         "L28",
         &["assert"],
-        Encrypted::<Custom1>::is_encrypted(&stored(&tx, *author.id.get()).await),
+        Encrypted::<Custom1>::encrypted(&stored(&tx, *author.id.get()).await),
     );
 }
 
@@ -288,7 +288,7 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
     check_held(
         "L37",
         &["assert"],
-        Encrypted::<Custom2>::is_encrypted(&stored(&tx, id).await),
+        Encrypted::<Custom2>::encrypted(&stored(&tx, id).await),
     );
     RawAuthor::find(Id::new(id), &tx)
         .await
@@ -306,7 +306,7 @@ async fn encryption__encryption_schemes__test_support_previous_contexts() {
     );
     check(
         "L42",
-        &Encrypted::<Custom2>::is_encrypted(&stored(&tx, id).await),
+        &Encrypted::<Custom2>::encrypted(&stored(&tx, id).await),
     );
 }
 

@@ -75,7 +75,7 @@ async fn remove(
 ) -> Result<Response> {
     Post::find(Id::new(id), &ctx.db)
         .await?
-        .delete(&ctx.db)
+        .destroy(&ctx.db)
         .await?;
 
     Ok(StatusCode::NO_CONTENT.into_response())

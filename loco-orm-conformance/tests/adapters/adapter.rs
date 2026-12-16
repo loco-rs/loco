@@ -162,7 +162,7 @@ async fn adapter__test_create_record_with_pk_as_zero() {
     let found = Book::find(loco_orm::Id::new(0), &tx).await.unwrap();
     check("L44", &i64::from(*found.id.get()));
     // `assert_nothing_raised { Book.destroy(0) }` records the destroyed record.
-    let destroyed = found.clone().delete(&tx).await;
+    let destroyed = found.clone().destroy(&tx).await;
     destroyed.unwrap();
     check("L45", &found);
 }

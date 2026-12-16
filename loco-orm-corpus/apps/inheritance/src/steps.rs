@@ -358,7 +358,7 @@ async fn i18(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    doc.delete(db).await.unwrap();
+    doc.destroy(db).await.unwrap();
     let strict = Note::query()
         .includes(Note::subject)
         .all(db)

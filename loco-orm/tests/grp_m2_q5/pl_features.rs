@@ -357,7 +357,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `dependent = nullify` on `has_many :pins, as: :target`: the pin stays, both columns NULL.
     Pin::new().note("again").target(p_cy.id).create(db).await?;
-    p_cy.delete(db).await?;
+    p_cy.destroy(db).await?;
     let again = Pin::filter(Pin::note.eq("again")).first(db).await?.unwrap();
     assert_eq!(again.target, None);
     guide_preloader_page(db).await?;

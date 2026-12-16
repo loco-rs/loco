@@ -237,12 +237,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.take();
 
     // Destroy.
-    Note::find(note.id, db).await?.delete(db).await?;
+    Note::find(note.id, db).await?.destroy(db).await?;
     history();
     assert_eq!(Note::query().count(db).await?, 0);
     let again = Note::new().title("again").create(db).await?;
     history();
-    again.delete(db).await?;
+    again.destroy(db).await?;
     assert_eq!(
         history(),
         [

@@ -110,7 +110,7 @@ async fn checks(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Delete: the parent it pointed at moves.
     let before = updated(db, second.id).await?;
-    comment.delete(db).await?;
+    comment.destroy(db).await?;
     assert!(updated(db, second.id).await? > before);
 
     Ok(())

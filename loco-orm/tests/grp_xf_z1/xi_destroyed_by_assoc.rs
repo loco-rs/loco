@@ -96,7 +96,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .set_new(Badge::new().title("tungsten"), db)
         .await?;
     assert_eq!(take(), ["badge:tin:true"]);
-    owner.delete(db).await?;
+    owner.destroy(db).await?;
     assert_eq!(take(), ["kid:f:true", "kid:g:true", "badge:tungsten:true"]);
     Ok(())
 }

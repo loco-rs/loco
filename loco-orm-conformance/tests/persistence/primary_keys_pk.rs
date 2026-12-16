@@ -46,7 +46,7 @@ async fn primary_keys__test_to_key_with_primary_key_after_destroy() {
     let tx = cx.tx().await;
     let topic = Topic::find(Id::new(topics::FIRST), &tx).await.unwrap();
     // `topic.destroy` consumes the record in Rails too, short of its key.
-    topic.clone().delete(&tx).await.unwrap();
+    topic.clone().destroy(&tx).await.unwrap();
     check("L67", &vec![topic.key()]);
 }
 
@@ -235,7 +235,7 @@ async fn primary_keys__test_instance_destroy_should_quote_pkey() {
     // `MixedCaseMonkey.find(1).destroy`: the find and the delete are one window.
     let (destroyed, sql) = capture(async {
         let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await?;
-        monkey.clone().delete(&tx).await?;
+        monkey.clone().destroy(&tx).await?;
         Ok::<_, Error>(monkey)
     })
     .await;

@@ -379,7 +379,7 @@ fn built(b: &OrNew<User>) -> Value {
         b.get(User::name),
         b.get(User::role),
         b.get(User::logins),
-        b.is_new()
+        b.new_record()
     ])
 }
 
@@ -499,7 +499,7 @@ async fn f10(db: &Db) -> Value {
             b.get(User::name),
             b.get(User::role),
             b.get(User::age),
-            !b.is_new()
+            !b.new_record()
         ])
     }
     let (r, v) = logged(

@@ -78,16 +78,16 @@ async fn f02(db: &Db) -> Value {
 /// F03 the bang finders.
 async fn f03(db: &Db) -> Value {
     json!({
-        "find_by": out(Book::filter(Book::title.eq("alpha")).take_required(db).await.map(id_of)),
-        "find_by_miss": out(Book::filter(Book::title.eq("none")).take_required(db).await.map(id_of)),
-        "take": out(Book::filter(Book::title.eq("none")).take_required(db).await.map(id_of)),
-        "first": out(Shelf::query().first_required(db).await.map(|s| s.id.into_inner())),
-        "last": out(Shelf::query().last_required(db).await.map(|s| s.id.into_inner())),
-        "first_where": out(Book::filter(Book::pages.eq(999)).first_required(db).await.map(id_of)),
-        "last_where": out(Book::filter(Book::pages.eq(999)).last_required(db).await.map(id_of)),
-        "take_ok": out(Book::query().order(Book::id).take_required(db).await.map(id_of)),
-        "first_ok": out(Book::query().first_required(db).await.map(id_of)),
-        "last_ok": out(Book::query().last_required(db).await.map(id_of)),
+        "find_by": out(Book::filter(Book::title.eq("alpha")).take_or_fail(db).await.map(id_of)),
+        "find_by_miss": out(Book::filter(Book::title.eq("none")).take_or_fail(db).await.map(id_of)),
+        "take": out(Book::filter(Book::title.eq("none")).take_or_fail(db).await.map(id_of)),
+        "first": out(Shelf::query().first_or_fail(db).await.map(|s| s.id.into_inner())),
+        "last": out(Shelf::query().last_or_fail(db).await.map(|s| s.id.into_inner())),
+        "first_where": out(Book::filter(Book::pages.eq(999)).first_or_fail(db).await.map(id_of)),
+        "last_where": out(Book::filter(Book::pages.eq(999)).last_or_fail(db).await.map(id_of)),
+        "take_ok": out(Book::query().order(Book::id).take_or_fail(db).await.map(id_of)),
+        "first_ok": out(Book::query().first_or_fail(db).await.map(id_of)),
+        "last_ok": out(Book::query().last_or_fail(db).await.map(id_of)),
     })
 }
 

@@ -277,7 +277,7 @@ async fn q08(db: &Db) -> Value {
 async fn q09(db: &Db) -> Value {
     let p = find(db, 1).await;
     let changes = p.change().title("temporary").title(p.title.clone());
-    let changed = changes.is_changed();
+    let changed = changes.has_changes_to_save();
     let n = counted(db, async || {
         changes.update(db).await.unwrap();
     })

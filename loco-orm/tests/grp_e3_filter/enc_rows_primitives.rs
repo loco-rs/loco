@@ -338,8 +338,8 @@ fn encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_acc
 #[test]
 fn encryption__encryptor__test_encrypted_returns_whether_the_passed_text_is_encrypted() {
     let t = TextEncryptor::encrypt(&enc(), b"x", &k("a"), false).unwrap();
-    assert!(TextEncryptor::is_encrypted(&enc(), &t));
-    assert!(!TextEncryptor::is_encrypted(&enc(), "x"));
+    assert!(TextEncryptor::encrypted(&enc(), &t));
+    assert!(!TextEncryptor::encrypted(&enc(), "x"));
 }
 
 #[test]
@@ -695,7 +695,7 @@ fn encryption__null_encryptor__test_decrypt_returns_the_passed_data() {
 
 #[test]
 fn encryption__null_encryptor__test_encrypted_returns_false() {
-    assert!(!NullEncryptor.is_encrypted("Some text"));
+    assert!(!NullEncryptor.encrypted("Some text"));
 }
 
 #[test]

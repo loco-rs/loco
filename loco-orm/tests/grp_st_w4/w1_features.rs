@@ -182,8 +182,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(ann.assoc(Author::books).delete(&loose, db).await?, 1);
     let loose = Book::find(loose.id, db).await?;
     assert_eq!(loose.author_id, None);
-    // destroy removes the row: `child.delete(db)` (no `destroy` on the proxy).
-    sql_book.delete(db).await?;
+    // destroy removes the row: `child.destroy(db)` (no `destroy` on the proxy).
+    sql_book.destroy(db).await?;
     assert_eq!(titles(&ann, db).await?, ["Rust"]);
 
     // replace and set_ids: exactly the given rows belong to the owner afterwards.

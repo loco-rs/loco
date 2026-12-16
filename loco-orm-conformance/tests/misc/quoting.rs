@@ -863,7 +863,7 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_delet
         .unwrap();
     check("L158", &(products == 0));
     let shown = collection.clone();
-    let destroyed = collection.delete(&tx).await.map(|()| shown);
+    let destroyed = collection.destroy(&tx).await.map(|()| shown);
     check("L159", &destroyed);
 }
 
@@ -885,7 +885,7 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_nulli
         .unwrap();
     check("L169", &(variants == 0));
     let shown = product.clone();
-    let destroyed = product.delete(&tx).await.map(|()| shown);
+    let destroyed = product.destroy(&tx).await.map(|()| shown);
     check("L170", &destroyed);
 }
 

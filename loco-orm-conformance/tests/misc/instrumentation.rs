@@ -261,7 +261,7 @@ async fn instrumentation__test_payload_name_on_destroy() {
     let tx = cx.tx().await;
     let book = make_book(&tx, "test book").await;
     let log = subscribe(cx.db());
-    book.delete(&tx)
+    book.destroy(&tx)
         .await
         .unwrap_or_else(|e| panic!("instrumentation: {e}"));
     let seen = drain(&log);

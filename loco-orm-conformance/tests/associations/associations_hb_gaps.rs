@@ -196,7 +196,7 @@ async fn associations__has_one_associations__test_restrict_with_error() {
         .await
         .unwrap();
     check("L282", &Some(AsRails(&account)));
-    let destroyed = firm.clone().delete(&tx).await;
+    let destroyed = firm.clone().destroy(&tx).await;
     let errors = destroyed
         .as_ref()
         .err()

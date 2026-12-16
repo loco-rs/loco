@@ -194,7 +194,7 @@ async fn guide_query_constraints(db: &Db, dialect: Dialect) -> Result<()> {
     );
     assert_eq!(Clothing::find(shirt.id, db).await?.color, "blue");
 
-    let (_, delete) = sent(&log, blue.delete(db)).await?;
+    let (_, delete) = sent(&log, blue.destroy(db)).await?;
     assert_eq!(
         delete,
         [format!(r#"DELETE FROM "kq_clothing" WHERE {}"#, both(1))]
@@ -238,7 +238,7 @@ async fn guide_nullable_constraint(db: &Db) -> Result<()> {
         Comment::find(comment.id, db).await?.body.as_deref(),
         Some("Still great")
     );
-    let (_, delete) = sent(&log, renamed.delete(db)).await?;
+    let (_, delete) = sent(&log, renamed.destroy(db)).await?;
     assert!(
         delete[0].contains(r#""kq_comments"."blog_id" IS NULL"#),
         "{delete:?}"
@@ -401,7 +401,7 @@ async fn guide_nullable_key(db: &Db) -> Result<()> {
         "{update:?}"
     );
     assert_eq!(moved.reload(db).await?, moved);
-    moved.delete(db).await?;
+    moved.destroy(db).await?;
     assert_eq!(Post::query().count(db).await?, 1);
     Ok(())
 }

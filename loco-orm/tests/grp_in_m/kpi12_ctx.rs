@@ -135,7 +135,7 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
 
     // write.delete, write.delete_all
     let aid = a.id;
-    a.delete(ex).await?;
+    a.destroy(ex).await?;
     assert!(matches!(
         Note::find(aid, ex).await,
         Err(loco_orm::Error::NotFound { .. })

@@ -83,7 +83,7 @@ impl<M: Keyed> Batch<M> {
     }
 
     /// Whether the rows were loaded with the batch (`load(true)`, Rails `loaded?`).
-    pub const fn is_loaded(&self) -> bool {
+    pub const fn loaded(&self) -> bool {
         self.rows.is_some()
     }
 
@@ -768,7 +768,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
     }
 
     /// Delete each row of each batch through its own `delete`, hooks included
-    /// (`in_batches.destroy_all`); answers the rows destroyed (a row a `before_delete` hook
+    /// (`in_batches.destroy_all`); answers the rows destroyed (a row a `before_destroy` hook
     /// aborts stays and is not counted).
     pub async fn destroy_all<E>(self, db: &E) -> Result<u64>
     where
@@ -779,7 +779,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         self.load(true)
             .drive(db, async |batch| {
                 for row in batch.rows.unwrap_or_default() {
-                    match row.delete(db).await {
+                    match row.destroy(db).await {
                         Ok(()) => total += 1,
                         // `throw :abort` in `before_destroy`: the row stays, uncounted.
                         Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
@@ -1001,7 +1001,7 @@ impl<T: Keyed> crate::query::Loaded<T> {
     /// Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded
     /// relation). `None` when the rows are not loaded.
     pub fn in_batches(&self, of: u64) -> Option<LoadedBatches<'_, T>> {
-        self.is_loaded().then(|| LoadedBatches {
+        self.loaded().then(|| LoadedBatches {
             rows: self.records(),
             of,
             start: None,

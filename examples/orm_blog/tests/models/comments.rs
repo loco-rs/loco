@@ -24,7 +24,7 @@ async fn counter_cache_and_touch_follow_the_comments() {
     assert!(after.updated_at > post.updated_at, "touch moved the post");
     assert!(!one.approved);
 
-    one.delete(db).await.unwrap();
+    one.destroy(db).await.unwrap();
     assert_eq!(Post::find(post.id, db).await.unwrap().comments_count, 1);
     ctx.clock.travel_back();
 }

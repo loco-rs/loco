@@ -10,7 +10,7 @@ pub struct Event {
 
 async fn one(db: &Db) -> Result<()> {
     let event = Event::find(1, db).await?;
-    event.delete(db).await?;
+    event.destroy(db).await?;
     Ok(())
 }
 

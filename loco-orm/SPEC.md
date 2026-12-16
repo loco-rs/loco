@@ -1117,7 +1117,7 @@ query then fails instead of warning, and a walk's own `error_on_ignore(..)` wins
 is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with no executor.
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
-`get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
+`get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `loaded()`,
 `is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`; the aggregate forms return `Result<Loading>` and fail with `Error::AsynchronousQueryInsideTransaction` in a joinable transaction on a concurrent pool (D1886), `load_async` runs in the foreground there.
 On a pool that can run statements concurrently the query is spawned at once; on a transaction,
 a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
@@ -1330,7 +1330,7 @@ writer proxy of §5.2.1 (`post.assoc(Post::tags).push(&tag, db)`); there is no s
 `set_ids`), `HasOneOf` (`create`, `set`, `clear`), `BelongsToOf` (`set`, `create`, `clear`),
 `ThroughManyOf` and `ThroughOneOf` (over the join model, keyed or keyless). The owner's key
 is injected into a `PartialRow`; `delete` follows `dependent`, `clear` is `delete_all`; a child
-is destroyed with `child.delete(db)` (no `destroy` on `HasManyOf`; `ThroughManyOf::destroy`
+is destroyed with `child.destroy(db)` (no `destroy` on `HasManyOf`; `ThroughManyOf::destroy`
 destroys join rows whatever `dependent` says). Each call is one transaction. `db` is the last
 argument of every writer (D156); `replace` and `set_ids` answer how many links they added
 (read the collection with `related` afterwards); `first_or_create` / `find_or_create_by` answer
@@ -1358,9 +1358,9 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::habtm(rel, x)` attaches a record to a `has_and_belongs_to_many` (saved as the relation's `autosave` says, then linked once; `Destroy` unlinks and keeps the row). A new owner also saves the stored records attached to it; a relation without `autosave` leaves an invalid new `belongs_to` parent, or an invalid child of a `validate = false` collection, unsaved (D164).
 
-`Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation, `Graph::detach(rel, shape)` takes back an unsaved attached create shape; `Member::New(values)` carries the columns of a record with no row (`values.get(Column)`) (D209). `Graph::targets(rel)` also lists the entries of a `nested` relation (`Attached::is_new`, `key_text` = the key an entry names, `get`, `marked_for_destruction`); `before_add` / `after_add` of a nested relation run for each new entry inside the save, just before its insert (Rails runs them at assignment; a graph runs nothing until `save`), an `Err` aborts the save, and an update or destroy entry fires neither (D392).
+`Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation, `Graph::detach(rel, shape)` takes back an unsaved attached create shape; `Member::New(values)` carries the columns of a record with no row (`values.get(Column)`) (D209). `Graph::targets(rel)` also lists the entries of a `nested` relation (`Attached::new_record`, `key_text` = the key an entry names, `get`, `marked_for_destruction`); `before_add` / `after_add` of a nested relation run for each new entry inside the save, just before its insert (Rails runs them at assignment; a graph runs nothing until `save`), an `Err` aborts the save, and an update or destroy entry fires neither (D392).
 
-`assoc(rel).set_over(held, target, db)` is `set` for a `has_one` owner that already holds its target (Rails `firm.account = account` over a loaded `firm.account`): `held` is the held record (`None`: loaded, and there is none). The same row sends nothing; another row replaces `held` as `dependent` says and is then saved, with no read of the current target (D252). `assoc(rel).clear_over(held, db)` is `= nil` over a held target (`None`: sends nothing, `false`; `Some`: the `dependent` runs on that record, no read of it). `Callbacks::before_delete_in(&self, db)` is `before_delete` with the delete's executor, so the hook can read associations; `Err` stops the delete (D252).
+`assoc(rel).set_over(held, target, db)` is `set` for a `has_one` owner that already holds its target (Rails `firm.account = account` over a loaded `firm.account`): `held` is the held record (`None`: loaded, and there is none). The same row sends nothing; another row replaces `held` as `dependent` says and is then saved, with no read of the current target (D252). `assoc(rel).clear_over(held, db)` is `= nil` over a held target (`None`: sends nothing, `false`; `Some`: the `dependent` runs on that record, no read of it). `Callbacks::before_destroy_in(&self, db)` is `before_destroy` with the delete's executor, so the hook can read associations; `Err` stops the delete (D252).
 
 ### 5.2.3 Collection operations (D115)
 
@@ -1788,7 +1788,7 @@ query is dropped from the subquery.
 
 - Dirty tracking (D123): a record is a value, so "dirty" is the changeset's. On
   `post.change().title("x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<AttributeChange>` with
-  typed `was(col)` / `now(col)`), `is_changed()`, `will_save_change_to(col)`,
+  typed `was(col)` / `now(col)`), `has_changes_to_save()`, `will_save_change_to(col)`,
   `attribute_was(col)`, `attribute(col)`, `attribute_change(col)`, `restore(col)` and
   `restore_all()`. `update_saved(db)` and a create shape's `create_saved(db)` return
   `Saved<M>` (dereferences to the record): `saved_changes()`, `has_saved_changes()`,
@@ -1860,7 +1860,7 @@ pub version: i32` and `Error::Stale` names the record by its key.
 
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
-`record.delete(db)` deletes by key (and lock version). `query.delete_all(db)` deletes
+`record.destroy(db)` deletes by key (and lock version). `query.delete_all(db)` deletes
 by filter and returns the count; it runs no hooks and no dependents.
 
 Preferred: declare `ON DELETE CASCADE / SET NULL / RESTRICT` in the migration and let
@@ -1945,16 +1945,16 @@ A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `Soft
 - every query on it adds `deleted_at IS NULL`, including as a join target, a preload
   target and inside `any`/`exists`; `with_deleted()` removes the filter,
   `only_deleted()` inverts it;
-- `record.delete(db)` sets `deleted_at` and `updated_at` to the clock (one `UPDATE`,
+- `record.destroy(db)` sets `deleted_at` and `updated_at` to the clock (one `UPDATE`,
   lock-checked); `query.delete_all(db)` does the same in bulk;
-- `record.restore(db)` clears it; `record.force_delete(db)` and
+- `record.restore(db)` clears it; `record.force_destroy(db)` and
   `query.force_delete_all(db)` really delete;
 
   ```rust
   pub trait SoftDelete: Record {           // D68.4
       fn restore<E>(self, db: &E) -> impl Future<Output = Result<Self>> + Send
           where E: Executor + Suits<Self::Write>;   // an update of deleted_at and updated_at: update hooks, no validation
-      fn force_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+      fn force_destroy<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
           where E: Executor + Suits<Self::Write>;   // as `delete` on a plain model: hooks, dependents, lock check
   }
   ```
@@ -1998,7 +1998,7 @@ column, or the value is `NULL`. `validate_with(&db)` on a create shape and on `P
 runs it without writing. Contexts: `#[validate(.., on = create | update | name)]` limits a rule; a
 write runs the rules without `on` plus its own context (`Create` on insert, `Update` on update), and
 `.context(PostContext::Name)` adds a named one (Rails `valid?(:name)`).
-Built (D221): `#[model(validate = f)]` and `#[model(validate(with = f, on = create | name))]` (repeatable, in the order written, after the field rules), `f: fn(&Validator<M>)`; `Validator::get(col)` is `Option<C::Type>` (the record as the write leaves it: the value set, else the stored one), plus `error`, `error_kind`, `base`, `changed`, `is_new`, `record`. It runs wherever the field rules run, on every update (not only for changed columns), and `skip_validation()` skips it. `record.valid()` is Rails `valid?` on a stored record (every column, no query rules); `ValidationErrors::associated(relation, results)` / `associated_with(.., message)` is `validates_associated` (one `is invalid` under the relation); `#[column(generate = f)]` fills a `Uuid` primary key before the INSERT. An error on `base` is its message alone in `full_messages`. `Model::human_name()` / `Column::human_name()` and `loco_orm::messages::Messages` (typed per-model and per-attribute overrides of the default messages and attribute names, resolved attribute, model, record-wide, global, built-in; applied with `translate::<M>(&errors)`; one locale, D221); `message = ".."` interpolates `%{attribute}` and `%{count}`. `unique(conditions = f)`, `f: fn(&Draft<M>) -> Cond<M>`, counts only the rows the condition selects (Rails `conditions: -> { where(..) }`; a non-function is a compile error).
+Built (D221): `#[model(validate = f)]` and `#[model(validate(with = f, on = create | name))]` (repeatable, in the order written, after the field rules), `f: fn(&Validator<M>)`; `Validator::get(col)` is `Option<C::Type>` (the record as the write leaves it: the value set, else the stored one), plus `error`, `error_kind`, `base`, `changed`, `new_record`, `record`. It runs wherever the field rules run, on every update (not only for changed columns), and `skip_validation()` skips it. `record.valid()` is Rails `valid?` on a stored record (every column, no query rules); `ValidationErrors::associated(relation, results)` / `associated_with(.., message)` is `validates_associated` (one `is invalid` under the relation); `#[column(generate = f)]` fills a `Uuid` primary key before the INSERT. An error on `base` is its message alone in `full_messages`. `Model::human_name()` / `Column::human_name()` and `loco_orm::messages::Messages` (typed per-model and per-attribute overrides of the default messages and attribute names, resolved attribute, model, record-wide, global, built-in; applied with `translate::<M>(&errors)`; one locale, D221); `message = ".."` interpolates `%{attribute}` and `%{count}`. `unique(conditions = f)`, `f: fn(&Draft<M>) -> Cond<M>`, counts only the rows the condition selects (Rails `conditions: -> { where(..) }`; a non-function is a compile error).
 
 Built (D249): `Error::NotFound { model, lookup }` (`lookup: Some(KeyLookup { column, ids, found })`) from `find` / `find_many` (Rails' `RecordNotFound` message; `is_not_found()` and label `not_found` unchanged); an empty `Cond::any_of` renders `1 = 0`; `Valid` is a public trait (`check`, `check_in(Option<&'static str>)`) so a caller's type may be held as a child; `Owner::rel.holding(&children).on(ctx).message(..)` (`validates_associated .., on:, message:`), `Record::valid_in_with(ctx, children)` and `Shape::validate_children_in(ctx, children)` validate children in the owner's named context (`create` / `update` are not passed along); `Messages::fallback(parent)` chains a parent locale's catalogue, asked per scope. Still gaps: an error object that holds its owner (`NestedError#base`, `nested-error-objects`), `full_message` format overrides (`i18n_customize_full_message`), restrict-with-error messages (`restrict-with-error`), the `generate_message` call as a seam (`i18n-generate-message-hook`).
 Validations run in `create`, `update` (changed columns only, plus model-level),
@@ -2052,7 +2052,7 @@ takes any function. `skip_validation()` exists on `NewPost<Ready>` and
 pub trait Callbacks: Record {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
-    fn before_delete(&self) -> Result<()> { Ok(()) }
+    fn before_destroy(&self) -> Result<()> { Ok(()) }
     fn after_write<E: Executor>(&self, op: Op, db: &E) -> impl Future<Output = Result<()>> + Send { async { Ok(()) } }
     fn after_commit(&self, op: Op) {}
     fn after_rollback(&self, op: Op) {}
@@ -3198,7 +3198,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
 | `NamedFunction("abs", [col])`, `Arel::Nodes::NamedFunction` | `sql::abs(expr)` (D173) | shipped | type and nullability of the argument; `abs(Item::delta).eq(5)` is `ABS("items"."delta") = ?` |
 | `unscope(:annotate)`, `Model.having(..)` over an ungrouped relation, `group(..).unscope(:group)` | `unscope(Clause::Annotate)`, `Query::having`, `Grouped::unscope_group` (D193) | shipped | the notes, the `HAVING` or the grouping come off; conditions, order and the rest stay; an ungrouped `HAVING` over a plain column runs on SQLite and is error 42803 on PostgreSQL |
-| `groups.having(a).or(groups.having(b))`, `unscope` inside a merged relation, `skip_query_cache!` / `lock` across `merge` | `Grouped::or`, `q.merge(other.unscope(Clause::Where))` (the unscope applies to the receiver), `Query::skips_query_cache`, `Locked::merge` / `Locked::is_locked` (D173) | shipped | Rails `unscope_values`, `skip_query_cache_value` and `locked?` survive a merge |
+| `groups.having(a).or(groups.having(b))`, `unscope` inside a merged relation, `skip_query_cache!` / `lock` across `merge` | `Grouped::or`, `q.merge(other.unscope(Clause::Where))` (the unscope applies to the receiver), `Query::skips_query_cache`, `Locked::merge` / `Locked::locked` (D173) | shipped | Rails `unscope_values`, `skip_query_cache_value` and `locked?` survive a merge |
 | `has_many :named_categories, through: :categorizations` over `belongs_to :named_category, primary_key: :name`; `has_many :x, -> { where(col: [..]) }` over a `default_scope { where(col: v) }` | a through writer stores and finds the join row by the source hop's referenced column; `HopScope::merge_over` lets a relation scope replace the default scope's condition on the same column (D179) | shipped | Rails `scope.merge!`: same-column terms of the older scope are replaced, as `Query::rewhere` does |
 | `has_one :current_membership, -> { where(type: 1) }` with `has_one :club, through: :current_membership`; `member.club = club`, `member.club = nil` | a through writer finds the join row through the link's own scope (`scope = |q| ..`): `set` retargets and `clear` removes only the rows the link reaches, and a new join row takes the scope's equality columns (D194) | shipped | Rails reads the through reflection with its scope; a row of another `type` is never touched |
 | `has_many :items, inverse_of: :owner` + `accepts_nested_attributes_for`, `validates_presence_of :owner` on the child | the child's rules see the link's column as present while the owner is unwritten, only for a relation declared with `inverse_of`; `Id<M>` is `Blank`-checked as never blank (D194) | shipped | Rails builds the child through the inverse, so the owner object is there; without `inverse_of` it is not |
@@ -3219,7 +3219,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `increment!`, `decrement!` / `increment` | `.change().col(Col + n)` | shipped | atomic in SQL |
 | `update_counters`, `increment_counter`, `decrement_counter`, `reset_counters` | `Model::counters(keys).add(col, n)` / `.reset(relation)` | shipped | one `COALESCE(col, 0) + n` update, no `updated_at` unless `touch` |
 | `touch` / `touch` | `post.touch(&db)` | shipped |  |
-| `destroy`, `delete` / `delete` | `post.delete(&db)` | shipped | hooks and dependents run; one verb |
+| `destroy`, `delete` / `delete` | `post.destroy(&db)` | shipped | hooks and dependents run; one verb |
 | `delete_all`, `destroy_all`, `delete_by` / query `delete` | `.delete_all(&db)` | shipped | no hooks |
 | `save` returning the changes / `saved_changes` | `.create_saved(&db)`, `.update_saved(&db)` | shipped | the record and the `Saved` changes it made (previous changes, D120) |
 | `insert` without validations or callbacks | `insert`, `insert_only` | shipped | one row, the values as given, no callbacks; `insert_only` skips the read-back |
@@ -3244,7 +3244,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `enum` / casts | `#[db_enum]` | shipped | closed Rust enum |
 | `enum :x, { a: 0, b: 2 }` (integer-backed) | `#[db_enum(int)]` (`Reading = 2`; `DbIntEnum`) | shipped | the discriminant is the stored integer; every variant names one; an unknown stored integer is `Error::Decode`; a valid STI discriminator; no `CHECK` constraint is generated for it yet (D191) |
 | `enum :x, { a: 0.0, b: 0.5 }` (float-backed) | `#[db_enum(float)]` (`#[stored(0.5)]` per variant; `DbFloatEnum`) | shipped | opt-in form; a double column; every variant names one float literal; an unknown stored float is `Error::Decode` (D322) |
-| `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | shipped | built in |
+| `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_destroy`, `with_deleted`, `only_deleted` | shipped | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | shipped |  |
 | `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | shipped | on the changeset, not the model |
 | `attributes=`, `assign_attributes` | not provided | not provided — no mass assignment from untyped maps | |
@@ -3523,7 +3523,7 @@ An `eager_load` whose tree reads a table the statement already reads (the root i
 
 What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `first_n`, `last_n`, `nth`, `nth_last` and `Model::first` / `last` need `M: Ordered` (a key or an `implicit_order`), so `Edge.all.first` on a `key = none` model does not compile and `first_in_order(order, db)` / `last_in_order` name the order; the writers of a `through` (`push`, `create`, `replace`, `delete`, `clear`, `set`, ..) need `R::Via: ThroughSource` (a `belongs_to` source, a polymorphic `source_type` or a nested through, which answers `Error::Unsupported`), so a `has_many` / `has_one` source has none; an upsert is `Copying` (`update(cols)`, `update_only:`) or `Setting` (`set`, `on_duplicate:`), never both; a `has_one` / `has_many` `foreign_key` (and the default `<owner>_id`) is the target's typed column constant, so a column the target lacks does not compile; a relation named like a model verb (`becomes`, `unscoped`, `touch`, `assoc`, ..) is refused by the macro. an upsert's `on_conflict` target must be the primary key or a unique index or constraint (read once per pool): otherwise `Error::Configuration("No unique index found for ..")` before any statement.
 
-`Graph::targets(relation)` (NQ, D264, guide §145) reads the records attached under a relation of a graph being built, oldest first, before the save: each is an `Attached` draft (`is_new`, `marked_for_destruction`, typed `get(column)`), never a model value (D93 refined). Nothing is read from the database.
+`Graph::targets(relation)` (NQ, D264, guide §145) reads the records attached under a relation of a graph being built, oldest first, before the save: each is an `Attached` draft (`new_record`, `marked_for_destruction`, typed `get(column)`), never a model value (D93 refined). Nothing is read from the database.
 
 ### 10.12 Migration files on disk (D250)
 
@@ -3571,7 +3571,7 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 `Coded<C>` is a `text` column read and written by the app's own `Codec` (`dump(&Value) -> Option<String>`, `load(Option<&str>) -> Result<Value, String>`): Rails' `serialize :x, coder: C` and a custom attribute type over a text column. A `None` dump writes SQL NULL; a `load` error is a decode error that names the column. The model field is `Option<Coded<C>>`, the value is `.0`; the column compares and binds as text. Dumping runs when the statement is built, so an assignment alone never calls the coder.
 ### 4.9.2 Drafts from a record and table-name settings (D395)
 
-`Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_write_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it. `Callbacks::before_commit_in(&self, op, tx)` writes inside the committing transaction (before the COMMIT, once per row) and `Callbacks::after_commit_in(&self, op, db)` writes on the pool after it; they take concrete `&Transaction`/`&Db`, and a write made by `after_commit_in` runs its own hook, so a model guards by `op`.
+`Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_save_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it. `Callbacks::before_commit_in(&self, op, tx)` writes inside the committing transaction (before the COMMIT, once per row) and `Callbacks::after_commit_in(&self, op, db)` writes on the pool after it; they take concrete `&Transaction`/`&Db`, and a write made by `after_commit_in` runs its own hook, so a model guards by `op`.
 
 Built rows (D459): `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159).
 
@@ -3653,7 +3653,7 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1426 (ST): `render/ddl.rs` and `render/sql.rs` are pinned by a lib-level golden DDL transcript (`render/testdata/st_ddl_golden.txt`) and sink/normalise unit tests, so `cargo mutants --lib` kills their branch mutants.
 - D1836 (XE): `sti(column = kind, kinds = [..], base = Base)` on a subtype lets `has_many(.., as = field)` / `has_one(.., as = ..)` read the polymorphic rows of its base (Rails `polymorphic_name` is the base class name); `tests/xe_sti_morph_has_many.rs`, guide §518.
 - D1836 (XE): `chain.autosave(relation)` also positions the `accepts_nested_attributes_for` entries among the `after_create` / `after_update` callbacks (they were written after `after_save`); `chain.dependents()` positions the `dependent` cascade among the `before_destroy` callbacks (Rails: where the association is declared); a destroy queues its commit / rollback callbacks before its dependents' (Rails adds the record to the transaction when the destroy starts); `tests/xe_callback_order.rs`, guide §519.
-- D1842 (XJ): a soft `delete` keeps `has_and_belongs_to_many` join rows (it is an UPDATE; `restore` returns the labels); `force_delete` removes them; bulk `delete_all` on a soft model moves no counter cache (Rails `delete_all`). Test `tests/xj_trial.rs`; guide §115, §517.
+- D1842 (XJ): a soft `delete` keeps `has_and_belongs_to_many` join rows (it is an UPDATE; `restore` returns the labels); `force_destroy` removes them; bulk `delete_all` on a soft model moves no counter cache (Rails `delete_all`). Test `tests/xj_trial.rs`; guide §115, §517.
 - D1880 (XJ): `Schema::create_materialized_view` / `drop_materialized_view` (PostgreSQL only; skipped on SQLite), `Db::refresh_materialized_view::<M>(concurrently)` (`Unsupported` on SQLite), `SchemaDump::views` (`DbView`) written after the tables, PG `views()`/`view_exists` include materialized views (Rails relkind v, m). Test `tests/xj_views.rs`; guide migrations §3.9.
 - D1890 (XJ): `#[column(normalize = f, apply_to_nil)]` on an `Option` column: `f: fn(Option<T>) -> Option<T>` also runs for an explicit NULL write and for `Model::normalize_<field>(None)`; finders normalize through it as `Some`. Test `tests/xj_trial.rs`; guide querying §119.
 - D1897 (XJ): `#[model(alias_attribute(a = "col"))]` generates the const `Model::a` (the column's type, so conditions, order, group, select and dirty tracking take it) and the setter `a(..)` on the create shape and the changeset; no reader method (it would clash with the const). Test `tests/xj_trial.rs`; guide querying §68, §165.
@@ -3684,7 +3684,7 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - XH D1889: the SQL log shows binds as Rails' `type_casted_binds` (quoted dates/times, decimal `1.5`, bool `1`/`0` on SQLite, array `{a,"b c"}`); `StatementEvent::type_casted_binds()`; `Model::find` keeps its statement label.
 - XH D1898: `Error::ReadOnly { sql }` reads `Write query attempted while in readonly mode: <sql>`; `Error::StrictLoading` has Rails' message (names the target model); `Readonly<T>` has `related`/`related_unscoped` (reads are allowed on a readonly row).
 - XH D1903: `#[has_many(.., as = field)]` on an STI subtype (`within = [Base, ..]`) reads the polymorphic reference by the base class name (`load::morph_hop_base`), as Rails' `polymorphic_name`.
-- XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_required, last_required, take_required}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
+- XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_or_fail, last_or_fail, take_or_fail}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
 - XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
 - XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
 - D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
@@ -3765,7 +3765,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2218 (XC): `raw::condition(text).bind(..).expr::<T>()` is a raw expression with values for `order_by` / `select` (Rails `Arel.sql(text, binds)`).
 - D2220 (XC): `Query::join_sql(text)` writes a join as SQL text after the typed joins; `Query::from_text(text)` is `from_raw` for program-built text; `last` of an irreversible text order is `Error::IrreversibleOrderText`.
 - D2221 (XC): a limited `eager_load` writes raw order text without direction in its distinct select list; `Select::count`/`size` under an eager-loaded `has_many` count distinct keys.
-- D2222 (XC): `Query::references` records, `references_values()` / `is_eager_loading()` answer; `with(..)` includes become joins when the query names an unjoined table (typed condition, order or `having` on it, a raw order text `table.col`, `references(rel)`).
+- D2222 (XC): `Query::references` records, `references_values()` / `eager_loading()` answer; `with(..)` includes become joins when the query names an unjoined table (typed condition, order or `having` on it, a raw order text `table.col`, `references(rel)`).
 - D2223 (XC): `join_sql` dedupes identical text; `update_all` over a text join is `UPDATE .. FROM`; `Query::order_values(dialect)`.
 - D2224 (XC): `Select::with_related(relation, key, db)` preloads a `belongs_to` under a projection; `Keyed::find_present` reads the rows that exist.
 
@@ -3779,7 +3779,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2132 (XB): `Encryptor::try_with_compressor` (a custom compressor with `compress: false` is `Errors::Configuration`; `with_compressor` panics on it), the folded scheme of `IgnoreCase` must also be deterministic; scheme_test validates_config_options is `compile-fail` (three probes).
 - D2807 (XI): `eager_load` of a `strict_loading` association marks the joined rows; `strict_loading = false` on an association; `is_strict_loading_all()` / `is_strict_loading_n_plus_one_only()`; `StrictLoadingEvent::message()`, `Db::action_on_strict_loading_violation()`; `MethodKind::NestedAttributes` (nested writes report deprecated associations).
-- D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::delete_with`) runs the parent's touch callbacks (D3101).
+- D3103 (XL): `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` / `Db::set_..` (Rails' deprecated `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`): a row saved from several instances in one transaction runs its commit callbacks for the first instance, with the operation that instance had; default `false` keeps the last. A `counter_cache` + `touch` `belongs_to` with the parent given as a record (`Graph::belongs_to` with a stored parent, `Record::destroy_with`) runs the parent's touch callbacks (D3101).
 
 - D2133 (XB): na(R14) audit, batch 1: `raw::quoting::QualifiedName` (Rails `PostgreSQL::Name` and `extract_schema_qualified_name`); adapters/postgresql/utils_test (7 rows) -> port.
 
@@ -3791,7 +3791,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2138 (XB): `schema().copy_table(from, to, &CopyTable)` (SQLite; `temporary`, `force`, `rename`); per-table reflection (`columns`, `indexes`, `primary_key`, `foreign_keys`) sees a temporary table.
 - D2139 (XB): `EncryptionContext::frozen_encryption(bool)`: encrypted attributes may not be modified (invalid record); `Mode::Protected` implies it.
 - D2140 (XB): 19 na(R17) type-guaranteed rows are compile-fail rows (readonly writes, builder-only methods, typed limit/order/select/join arguments, i64 keys, secure_token length).
-- D2141 (XB): `Model::sti_name()`, `base_class_name()`, `is_base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
+- D2141 (XB): `Model::sti_name()`, `base_class_name()`, `base_class()`, `descends_from_base()` (Rails `sti_name`, `base_class`, `base_class?`, `descends_from_active_record?`).
 - D2142 (XB): untyped-hash assignment is not an API (forbidden-attributes rows are compile-fail); a value is normalized once, on write.
 - D2808 (XI): `Graph::through_one` (a `has_one … through` target on an unsaved owner, saved with its join row); `#[model(key = none, join_hooks)]` + `JoinHooks::after_destroy` for a keyless join model's removed rows.
 - D2146 (XB): `Db::unprepared_statement(future)`: statements sent inside are not prepared (values inlined); nests.
