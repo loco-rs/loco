@@ -515,24 +515,7 @@ impl<'a> Generator<'a> {
                     #init
                     // Start from what `new()` holds, so a column the copy leaves out (the lock
                     // version) keeps its default instead of going missing.
-                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = Self::column_defaults();
-                    for (info, bind) in <#model as #p::Model>::COLUMNS
-                        .iter()
-                        .zip(<#model as #p::Model>::__binds(record))
-                    {
-                        if info.primary_key
-                            || info.generated
-                            || <#model as #p::Model>::CREATED_AT.contains(&info.name)
-                            || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
-                            || <#model as #p::Model>::LOCK_VERSION == ::core::option::Option::Some(info.name)
-                        {
-                            continue;
-                        }
-                        match values.iter_mut().find(|(name, _)| *name == info.name) {
-                            ::core::option::Option::Some(slot) => slot.1 = bind,
-                            ::core::option::Option::None => values.push((info.name, bind)),
-                        }
-                    }
+                    let values = #p::__new_from_values(record, Self::column_defaults());
                     #new_shape { values, state: ::core::marker::PhantomData }
                 }
 
