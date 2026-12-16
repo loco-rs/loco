@@ -1358,6 +1358,7 @@ since they restate the trait's own API.
 - `fn` **check_db**`(config: &Database) -> Check` — Checks the database connection
 - `fn` **check_deps**`() -> Result<Check>` — Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
 - `fn` **check_dotenv**`(dir: &Path, production: bool) -> Check` — Reports which `.env*` files config rendering read, and warns when `.env`
+- `fn` **check_linker**`() -> Option<Check>` — Warns when the toolchain's default linker is slow. See [`linker_advice`]
 - `fn` **check_production_safety**`(config: &Config) -> Check` — Flags configuration that is fine in development and harmful in production
 - `fn` **check_published_loco_version**`() -> Result<Check>` — Check for the latest Loco version
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
@@ -1382,6 +1383,7 @@ since they restate the trait's own API.
 - `variant` **Deps**
 - `variant` **Dotenv** — Which `.env*` files fed config rendering, and whether they are safe
 - `variant` **Initializer**
+- `variant` **Linker** — A toolchain that links slowly on this platform
 - `variant` **ProductionSafety** — Settings that are safe in development and dangerous in production
 - `variant` **PublishedLocoVersion**
 - `variant` **Queue**

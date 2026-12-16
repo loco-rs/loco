@@ -4403,6 +4403,7 @@ since they restate the trait's own API.
 
 ### `Record`
 
+- **change**`(self: &Self) -> Self::Changes`
 - **delete**`(self: Self, db: &E) -> impl Trait`
 - **regenerate**`(self: &Self, column: C, db: &E) -> impl Trait`
 - **related**`(self: &Self, relation: R) -> R::Card::RowsIn`
@@ -4414,8 +4415,8 @@ since they restate the trait's own API.
 #### `trait Record`
 
 - **assoc**`(self: &Self, _relation: R) -> R::Proxy`
-- **change**`(self: &Self) -> Self::Changes`
 - **delete_with**`(self: Self, _relation: R, parent: &R::Target, db: &E) -> impl Trait`
+- **into_change**`(self: Self) -> Self::Changes`
 - **is_strict_loading**`(self: &Self) -> bool`
 - **is_strict_loading_all**`(self: &Self) -> bool`
 - **is_strict_loading_n_plus_one_only**`(self: &Self) -> bool`
@@ -6217,7 +6218,7 @@ since they restate the trait's own API.
 ### `Built<M>`
 
 - `fn` **create**`(self: Self, db: &E) -> Result<M>` — Insert the row and return it as stored
-- `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the unsaved row holds for the column (Rails reading an attribute of a record from `new`)…
+- `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row holds for the column (Rails reading an attribute of a record from `new`)…
 - `fn` **read**`(self: &Self, column: C) -> Option<C::Type>` — The value the unsaved row reads for the column, as Rails reads an attribute of a record from `new`…
 - `fn` **to_param**`(self: &Self) -> Option<String>` — Rails `to_param` of a record from `new`: `None` until every key column is set
 - `fn` **validate**`(self: &Self) -> Result<(), ValidationErrors>` — Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a new record)…
