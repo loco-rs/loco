@@ -1,16 +1,44 @@
-error[E0277]: `pluck` takes no column name text here
+error[E0277]: the trait bound `&str: loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>` is not satisfied
+ --> tests/ui/xa_16_pluck_string.rs:6:33
+  |
+6 |     let _ = Post::query().pluck("title");
+  |                           ----- ^^^^^^^ the trait `Column` is not implemented for `&str`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+  = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
+            `()` implements `loco_orm::query::Projection<S, ()>`
+            `(P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7, I8, I9, I10, I11, I12, I13, I14, I15, I16)>`
+            `(P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I10, I11, I12, I13, I14, I15, I16)>`
+            `(P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I11, I12, I13, I14, I15, I16)>`
+            `(P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I12, I13, I14, I15, I16)>`
+            `(P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I13, I14, I15, I16)>`
+            `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
+            `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
+          and $N others
+  = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+  = note: required for `&str` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `Query::<M, S, L>::pluck`
+ --> src/query.rs
+  |
+  |     pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+  |                  ----- required by a bound in this associated function
+  |     where
+  |         P: Projection<S, I>,
+  |            ^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::pluck`
+
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
  --> tests/ui/xa_16_pluck_string.rs:6:27
   |
 6 |     let _ = Post::query().pluck("title");
-  |                           ^^^^^ no such method
+  |                           ^^^^^--------- argument #2 of type `&_` is missing
   |
-  = help: the trait `loco_orm::model::hints::NoPluckText` is not implemented for `Query<Post>`
-  = note: select typed columns: `Post::query().select(Post::title).all(db).await?` (Rails `Post.pluck(:title)`); `ids(db)` is `pluck(:id)`
-note: required by a bound in `loco_orm::model::hints::QueryMethods::pluck`
- --> src/model/hints.rs
+note: method defined here
+ --> src/query.rs
   |
-  |     fn pluck<A>(self, _columns: A) -> Ready<Result<Vec<()>>>
-  |        ----- required by a bound in this associated function
-  |     where
-  |         Self: NoPluckText,
-  |               ^^^^^^^^^^^ required by this bound in `QueryMethods::pluck`
+  |     pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+  |                  ^^^^^
+help: provide the argument
+  |
+6 |     let _ = Post::query().pluck("title", /* db */);
+  |                                        ++++++++++

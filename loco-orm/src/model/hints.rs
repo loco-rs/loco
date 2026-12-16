@@ -1,7 +1,6 @@
 //! Compile-error hints for Rails methods Loco does not have (D1847).
 //!
-//! `post.save(db)`, `post.update(db)`, `Post::destroy_all(db)`, `query.pluck("title")` and
-//! `query.update_all(db)` are not methods here. Without these shims rustc says only "no method named
+//! `post.save(db)`, `post.update(db)` and `query.update_all(db)` are not methods here. Without these shims rustc says only "no method named
 //! `save` found" and offers nothing. Each shim exists so the call resolves, then fails on a trait bound
 //! that nothing implements, and that trait's `on_unimplemented` message says what to write instead.
 //! Nothing here can run: the bound is never satisfied.
@@ -31,16 +30,6 @@ no!(
     "write `post.change().title(\"x\").update(db).await?` (Rails `post.update(title: \"x\")`)"
 );
 no!(
-    NoDestroyAll,
-    "`destroy_all` is not a method of the model",
-    "write `Post::query().delete_all(db).await?` for one `DELETE` (Rails `Post.delete_all`); `Post::filter(..).delete_all(db)` narrows it"
-);
-no!(
-    NoPluckText,
-    "`pluck` takes no column name text here",
-    "select typed columns: `Post::query().select(Post::title).all(db).await?` (Rails `Post.pluck(:title)`); `ids(db)` is `pluck(:id)`"
-);
-no!(
     NoUpdateAll,
     "a query has no `update_all(db)`: say what to set",
     "write `Post::filter(..).change().votes(0).update_all(db).await?` (Rails `Post.where(..).update_all(votes: 0)`): `update_all` is on the changeset, after you say what to set"
@@ -63,26 +52,12 @@ pub trait RailsMethods: Sized {
     {
         unreachable!("NoUpdateOnRecord has no implementations")
     }
-    /// Rails `Post.destroy_all`.
-    fn destroy_all<A>(_db: A) -> Ready<Result<()>>
-    where
-        Self: NoDestroyAll,
-    {
-        unreachable!("NoDestroyAll has no implementations")
-    }
 }
 impl<M: Model> RailsMethods for M {}
 
 /// The Rails methods of a query that Loco answers with a message.
 #[doc(hidden)]
 pub trait QueryMethods: Sized {
-    /// Rails `pluck(:title)`.
-    fn pluck<A>(self, _columns: A) -> Ready<Result<Vec<()>>>
-    where
-        Self: NoPluckText,
-    {
-        unreachable!("NoPluckText has no implementations")
-    }
     /// Rails `update_all`.
     fn update_all<A>(self, _db: A) -> Ready<Result<()>>
     where

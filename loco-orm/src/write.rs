@@ -2,7 +2,7 @@
 //! model's metadata; values are always binds.
 
 mod assoc;
-mod counters;
+pub(crate) mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;
