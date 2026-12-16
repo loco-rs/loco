@@ -2251,13 +2251,7 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
             ast.and_filter(condition.plain_node()?.clone());
             ast.limit = Some(1);
             let statement = crate::render::select(&ast, dialect).ok()?;
-            let usable = statement.reports.is_empty()
-                && !statement.skip_cache
-                && !statement.locked
-                && !statement.internal
-                && !statement.asynchronous
-                && !statement.local
-                && statement.binds.first() == Some(bind);
+            let usable = statement.is_plain() && statement.binds.first() == Some(bind);
             if let Ok(mut map) = cache.write() {
                 map.insert(
                     key,

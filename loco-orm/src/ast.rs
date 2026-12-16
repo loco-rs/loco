@@ -1461,6 +1461,17 @@ pub struct Label {
 }
 
 impl Statement {
+    /// Whether the statement carries nothing but its text and binds, so that its text can be
+    /// kept and sent again with other values.
+    pub(crate) const fn is_plain(&self) -> bool {
+        self.reports.is_empty()
+            && !self.skip_cache
+            && !self.locked
+            && !self.internal
+            && !self.asynchronous
+            && !self.local
+    }
+
     /// The statement, named for `model` and `kind`.
     #[must_use]
     pub fn labelled(mut self, model: &'static str, kind: StatementKind) -> Self {
