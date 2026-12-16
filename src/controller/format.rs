@@ -654,7 +654,7 @@ mod tests {
         assert_eq!(response_body_to_string(response).await, String::new());
     }
 
-    #[cfg(not(feature = "embedded_assets"))]
+    #[cfg(not(feature = "embedded-assets"))]
     #[tokio::test]
     async fn view_response() {
         let tree_fs = tree_fs::TreeBuilder::default()
@@ -747,7 +747,7 @@ mod tests {
         assert_eq!(response_body_to_string(response).await, String::new());
     }
 
-    #[cfg(not(feature = "embedded_assets"))]
+    #[cfg(not(feature = "embedded-assets"))]
     #[tokio::test]
     async fn builder_view_response() {
         let tree_fs = tree_fs::TreeBuilder::default()
@@ -904,7 +904,7 @@ mod tests {
         );
     }
 
-    #[cfg(not(feature = "embedded_assets"))]
+    #[cfg(not(feature = "embedded-assets"))]
     #[tokio::test]
     async fn free_and_builder_agree_on_view() {
         let tree_fs = tree_fs::TreeBuilder::default()

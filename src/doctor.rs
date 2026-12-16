@@ -205,12 +205,12 @@ pub async fn run_all<H: crate::app::Hooks>(
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         [(
             Resource::Database,
             check_db(&app_context.config.database).await,
         )],
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_db))]
         [],
     );
 
@@ -325,7 +325,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     {
         if config.database.dangerously_truncate {
             problems
@@ -344,7 +344,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         problems.push("the queue is configured to flush all jobs on startup.".to_string());
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     {
         let secret = config
             .auth
@@ -536,7 +536,7 @@ pub fn check_linker() -> Option<Check> {
 }
 
 /// Checks the database connection.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
@@ -666,7 +666,7 @@ auth:
         }
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn destructive_database_flags_are_reported() {
         let mut cfg = config("");
@@ -691,7 +691,7 @@ auth:
 
     /// Every problem is reported at once, so a deploy is not a sequence of
     /// one-at-a-time discoveries.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn all_problems_are_reported_together() {
         let mut cfg = config("");
@@ -705,7 +705,7 @@ auth:
         assert_eq!(description.lines().count(), 3, "got:\n{description}");
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     #[test]
     fn a_missing_short_or_default_session_secret_is_reported() {
         use crate::config::DEV_SESSION_SECRET;

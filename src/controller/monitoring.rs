@@ -3,7 +3,6 @@
 //! application and its dependencies.
 
 use super::{format, routes::Routes};
-#[cfg(any(feature = "cache_inmem", feature = "cache_redis", feature = "with-db"))]
 use crate::config;
 use crate::{app::AppContext, Result};
 use axum::{
@@ -43,7 +42,7 @@ pub async fn health() -> Result<Response> {
 /// All errors are logged, and the readiness status is returned as a JSON response.
 pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) {
     // Check database connection
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     if let Err(error) = &ctx.db.ping().await {
         tracing::error!(err.msg = %error, err.detail = ?error, "readiness_db_ping_error");
         return (
@@ -64,10 +63,8 @@ pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) 
     }
 
     // Check cache connection
-    #[cfg(any(feature = "cache_inmem", feature = "cache_redis", feature = "with-db"))]
     {
         match ctx.config.cache {
-            #[cfg(feature = "cache_inmem")]
             config::CacheConfig::InMem(_) => {
                 if let Err(error) = &ctx.cache.driver.ping().await {
                     tracing::error!(err.msg = %error, err.detail = ?error, "readiness_cache_ping_error");
@@ -77,7 +74,7 @@ pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) 
                     );
                 }
             }
-            #[cfg(feature = "cache_redis")]
+            #[cfg(feature = "redis")]
             config::CacheConfig::Redis(_) => {
                 if let Err(error) = &ctx.cache.driver.ping().await {
                     tracing::error!(err.msg = %error, err.detail = ?error, "readiness_cache_ping_error");
@@ -88,7 +85,7 @@ pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) 
                 }
             }
             // The database itself is checked above.
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             config::CacheConfig::Database(_) => (),
             config::CacheConfig::Null => (),
         }
@@ -111,15 +108,14 @@ pub fn routes() -> Routes {
 #[cfg(test)]
 mod tests {
     use axum::routing::get;
-    #[cfg(any(feature = "cache_inmem", feature = "cache_redis"))]
     use loco_rs::cache;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     use loco_rs::tests_cfg::db::fail_connection;
     use loco_rs::{bgworker, config, controller::monitoring, tests_cfg};
     use serde_json::Value;
     use tower::ServiceExt;
 
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     use crate::tests_cfg::redis::setup_redis_container;
 
     #[tokio::test]
@@ -178,7 +174,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_db))]
     #[tokio::test]
     async fn readiness_no_features() {
         let ctx = tests_cfg::app::get_app_context().await;
@@ -207,7 +203,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn readiness_with_db_success() {
         let ctx = tests_cfg::app::get_app_context().await;
@@ -236,7 +232,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn readiness_with_db_failure() {
         let mut ctx = tests_cfg::app::get_app_context().await;
@@ -266,7 +262,6 @@ mod tests {
         assert_eq!(res_json["ok"], false);
     }
 
-    #[cfg(feature = "cache_inmem")]
     #[tokio::test]
     async fn readiness_with_cache_inmem() {
         let mut ctx = tests_cfg::app::get_app_context().await;
@@ -300,7 +295,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     #[tokio::test]
     async fn readiness_with_cache_redis_success() {
         let (redis_url, _container) = setup_redis_container().await;
@@ -339,7 +334,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     #[tokio::test]
     async fn readiness_with_cache_redis_failure() {
         let mut ctx = tests_cfg::app::get_app_context().await;
@@ -413,7 +408,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
-    #[cfg(feature = "worker_redis")]
+    #[cfg(feature = "redis")]
     #[tokio::test]
     async fn readiness_with_queue_present_failure() {
         let mut ctx = tests_cfg::app::get_app_context().await;

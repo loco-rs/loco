@@ -1501,6 +1501,7 @@ impl Row {
 
     /// Number of columns.
     pub fn len(&self) -> usize {
+        #[cfg(feature = "postgres")]
         use sqlx::Row as _;
         match self.inner() {
             #[cfg(feature = "sqlite")]
@@ -1512,6 +1513,7 @@ impl Row {
 
     /// Whether the column at `index` is NULL, whatever its type (the key of a `LEFT JOIN` that matched nothing).
     pub(crate) fn is_null(&self, index: usize) -> Result<bool> {
+        #[cfg(feature = "postgres")]
         use sqlx::{Row as _, ValueRef as _};
         let null = match self.inner() {
             #[cfg(feature = "sqlite")]
@@ -1538,6 +1540,7 @@ impl Row {
     /// The declared type of each column as the driver names it (SQLite `INTEGER`, `DATE`, `DATETIME`; PostgreSQL `INT4`, `TEXT`).
     #[doc(hidden)]
     pub fn column_type_names(&self) -> Vec<String> {
+        #[cfg(feature = "postgres")]
         use sqlx::{Column as _, Row as _, TypeInfo as _};
         match self.inner() {
             #[cfg(feature = "sqlite")]
@@ -1554,6 +1557,7 @@ impl Row {
     /// The column names, in order.
     #[doc(hidden)]
     pub fn column_names(&self) -> Vec<String> {
+        #[cfg(feature = "postgres")]
         use sqlx::{Column as _, Row as _};
         match self.inner() {
             #[cfg(feature = "sqlite")]

@@ -15,7 +15,7 @@ pub fn build_static_assets(out_dir: &Path) {
 
     let app_dir_str = app_dir.to_string_lossy().to_string();
 
-    println!("cargo:warning=Building with embedded_assets feature");
+    println!("cargo:warning=Building with the embedded-assets feature");
     println!("cargo:warning=Application directory: {app_dir_str}");
     println!("cargo:warning=Assets will only be loaded from the application directory");
     println!("cargo:rerun-if-changed={app_dir_str}/assets/");

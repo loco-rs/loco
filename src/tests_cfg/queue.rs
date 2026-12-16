@@ -1,8 +1,6 @@
-#[cfg(feature = "worker")]
 use crate::bgworker;
 use std::path::PathBuf;
 
-#[cfg(feature = "worker")]
 fn queue_jobs_fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -11,7 +9,7 @@ fn queue_jobs_fixture_path() -> PathBuf {
         .join("jobs.yaml")
 }
 
-#[cfg(all(feature = "worker", feature = "db-postgres"))]
+#[cfg(feature = "postgres")]
 /// # Panics
 ///
 /// This function will panic if it fails to prepare or insert the seed data, causing the tests to fail quickly
@@ -41,7 +39,7 @@ pub async fn postgres_seed_data(pool: &sqlx::PgPool) {
     }
 }
 
-#[cfg(all(feature = "worker", feature = "db-sqlite"))]
+#[cfg(feature = "sqlite")]
 /// # Panics
 ///
 /// This function will panic if it fails to prepare or insert the seed data, causing the tests to fail quickly

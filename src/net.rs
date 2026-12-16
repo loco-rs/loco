@@ -331,7 +331,7 @@ fn embedded_v4(v6: Ipv6Addr) -> Option<Ipv4Addr> {
     None
 }
 
-#[cfg(any(feature = "notifications", feature = "auth_oauth"))]
+#[cfg(any(feature = "notifications", feature = "oauth"))]
 mod client {
     use std::{net::SocketAddr, sync::Arc};
 
@@ -504,7 +504,7 @@ mod client {
     }
 }
 
-#[cfg(any(feature = "notifications", feature = "auth_oauth"))]
+#[cfg(any(feature = "notifications", feature = "oauth"))]
 pub use client::{is_blocked, GuardedResolver};
 
 #[cfg(test)]
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(empty, OutboundGuard::default());
     }
 
-    #[cfg(any(feature = "notifications", feature = "auth_oauth"))]
+    #[cfg(any(feature = "notifications", feature = "oauth"))]
     mod client {
         use std::net::SocketAddr;
 

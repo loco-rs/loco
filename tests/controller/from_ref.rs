@@ -9,11 +9,11 @@ use std::sync::Arc;
 
 use crate::infra_cfg;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use loco_rs::orm::Db;
 
 /// Tests that the database handle (`Db`) can be extracted from AppContext via FromRef
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn can_extract_db_connection_from_app_context() {
     let ctx = tests_cfg::app::get_app_context().await;
