@@ -17,8 +17,8 @@ use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{condition, expr, list_w, table_ref, window_body, R};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
-use crate::types::Bind;
 use crate::error::{Dialect, Error};
+use crate::types::Bind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Out<T> = crate::error::Result<T>;
@@ -479,9 +479,8 @@ pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
 /// bind swapped in. Anything else renders as usual (`None`: the caller renders).
 pub(crate) fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statement> {
     use std::sync::{OnceLock, RwLock};
-    type Shapes = RwLock<
-        crate::error::fx::FxHashMap<(Dialect, &'static str, &'static str, u8), Vec<Shape>>,
-    >;
+    type Shapes =
+        RwLock<crate::error::fx::FxHashMap<(Dialect, &'static str, &'static str, u8), Vec<Shape>>>;
     struct Shape {
         ast: SelectAst,
         // `None`: this select's text depends on the value; it renders each time.
@@ -541,7 +540,11 @@ pub(crate) fn select_shaped(ast: &mut SelectAst, dialect: Dialect) -> Out<Statem
                     && !statement.internal
                     && !statement.asynchronous
                     && !statement.local;
-                let mut at = statement.binds.iter().enumerate().filter(|(_, b)| **b == mark);
+                let mut at = statement
+                    .binds
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| **b == mark);
                 let first = at.next()?.0;
                 (plain && at.next().is_none()).then(|| (statement.clone(), first))
             });
