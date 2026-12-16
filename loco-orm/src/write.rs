@@ -1740,9 +1740,22 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
+    // A soft-deleted parent soft-deletes its soft children and leaves the others alone: no
+    // hard delete, no nullify (the parent row is still there); a restrict still checks.
+    if soft_deleting::<R::Source, E>(db) {
+        match how {
+            Dependent::Nullify => return Ok(()),
+            Dependent::Delete | Dependent::DeleteAll
+                if <R::Target as Model>::SOFT_DELETE.is_none() =>
+            {
+                return Ok(());
+            }
+            _ => {}
+        }
+    }
     let mut query = crate::query::related_query::<R>(&key);
     // The parent is really deleted (or force-deleted): so are its children, soft-deleted
-    // ones too. A soft-deleted parent soft-deletes its soft children (D215).
+    // ones too (D215).
     let really = forcing(db);
     if really {
         query = query.lifted();
@@ -1931,6 +1944,12 @@ where
     ) {
         return run_dependent::<R, E>(how, source, db).await;
     }
+    // A soft-deleted parent leaves plain join rows alone and soft-deletes soft ones.
+    let soft_join = <T::Target as Model>::SOFT_DELETE;
+    let softly = soft_deleting::<R::Source, E>(db);
+    if softly && (how == Dependent::Nullify || soft_join.is_none()) {
+        return Ok(());
+    }
     let through = T::hops();
     let all = R::hops();
     let ([join], [first, ..]) = (through.as_slice(), &all[through.len().min(all.len())..]) else {
@@ -1973,29 +1992,40 @@ where
                 filter = filter.and(scope.clone());
             }
             let filter = filter.and(reached);
-            let statement = if how == Dependent::DeleteAll {
-                crate::render::delete(
-                    &DeleteAst {
-                        table: join.to_table,
-                        filter: Some(filter),
-                    },
-                    db.dialect(),
-                )?
-            } else {
-                let logical = <T::Target as Model>::COLUMNS
-                    .iter()
-                    .find(|c| c.name == first.from_col)
-                    .map_or(LogicalType::BigInt, |c| c.logical);
-                crate::render::update(
-                    &UpdateAst {
-                        table: join.to_table,
-                        sets: vec![(first.from_col, Node::Bind(Bind::Null(logical)))],
-                        filter: Some(filter),
-                        returning: Vec::new(),
-                    },
-                    db.dialect(),
-                )?
-            };
+            let statement =
+                if let (Dependent::DeleteAll, true, Some(marker)) = (how, softly, soft_join) {
+                    crate::render::update(
+                        &UpdateAst {
+                            table: join.to_table,
+                            sets: soft_sets::<T::Target>(marker, db.now()),
+                            filter: Some(filter),
+                            returning: Vec::new(),
+                        },
+                        db.dialect(),
+                    )?
+                } else if how == Dependent::DeleteAll {
+                    crate::render::delete(
+                        &DeleteAst {
+                            table: join.to_table,
+                            filter: Some(filter),
+                        },
+                        db.dialect(),
+                    )?
+                } else {
+                    let logical = <T::Target as Model>::COLUMNS
+                        .iter()
+                        .find(|c| c.name == first.from_col)
+                        .map_or(LogicalType::BigInt, |c| c.logical);
+                    crate::render::update(
+                        &UpdateAst {
+                            table: join.to_table,
+                            sets: vec![(first.from_col, Node::Bind(Bind::Null(logical)))],
+                            filter: Some(filter),
+                            returning: Vec::new(),
+                        },
+                        db.dialect(),
+                    )?
+                };
             db.__execute(statement).await?;
             Ok(())
         }
@@ -4102,6 +4132,18 @@ fn forcing<E: Executor>(db: &E) -> bool {
     })
 }
 
+/// Whether the innermost delete running on `db` is a soft delete of an `S` row: `delete_in`
+/// pushes the row's id last, and a delete that really deletes pushes [`FORCING`] after it.
+fn soft_deleting<S: Model, E: Executor>(db: &E) -> bool {
+    S::SOFT_DELETE.is_some()
+        && db.__deleting().is_some_and(|rows| {
+            rows.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .last()
+                .is_some_and(|(table, _)| *table == S::TABLE)
+        })
+}
+
 // Each step of a delete is boxed: a `dependent` cascade runs `delete_mode` -> `delete_in` -> `delete_body` once per
 // level of the model graph, and in a debug build the inline futures of five levels outgrow a 2 MB test stack (D2004).
 //
@@ -4771,6 +4813,9 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
+    if soft_deleting::<R::Source, E>(db) && <R::Target as Model>::SOFT_DELETE.is_none() {
+        return Ok(());
+    }
     let mut query = crate::query::related_query::<R>(&key);
     if forcing(db) {
         query = query.lifted();
@@ -4805,6 +4850,9 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
+    if soft_deleting::<R::Source, E>(db) && <R::Target as Model>::SOFT_DELETE.is_none() {
+        return Ok(());
+    }
     let mut query = crate::query::related_query::<R>(&key);
     if forcing(db) {
         query = query.lifted();
