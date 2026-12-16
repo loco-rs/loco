@@ -22,14 +22,31 @@ pub enum Param<'a> {
     Blob(&'a [u8]),
 }
 
-/// One owned result cell, by SQLite storage class.
-#[derive(Debug, Clone)]
+/// One result cell, by SQLite storage class; text and blob live in the [`Rows`] heaps.
+#[derive(Debug, Clone, Copy)]
 pub enum Cell {
     Null,
     Int(i64),
     Real(f64),
-    Text(Box<str>),
-    Blob(Box<[u8]>),
+    Text(Span),
+    Blob(Span),
+}
+
+/// A byte range in a [`Rows`] heap.
+#[derive(Debug, Clone, Copy)]
+pub struct Span {
+    off: u32,
+    len: u32,
+}
+
+/// A [`Cell`] with its text or bytes resolved (borrowed from the [`Rows`]).
+#[derive(Debug, Clone, Copy)]
+pub enum CellRef<'a> {
+    Null,
+    Int(i64),
+    Real(f64),
+    Text(&'a str),
+    Blob(&'a [u8]),
 }
 
 /// The result of a read: row-major cells plus the column names.
@@ -39,6 +56,8 @@ pub struct Rows {
     /// `decltype` of each column, lower-cased, or empty.
     pub decl: Arc<[Box<str>]>,
     pub cells: Vec<Cell>,
+    text: String,
+    bytes: Vec<u8>,
     /// Rows a write changed (`sqlite3_changes`); meaningless for a read.
     pub changed: u64,
 }
@@ -47,6 +66,19 @@ impl Rows {
     #[must_use]
     pub fn width(&self) -> usize {
         self.names.len()
+    }
+
+    /// The cell at `at`, with its text or bytes.
+    #[must_use]
+    pub fn get(&self, at: usize) -> CellRef<'_> {
+        let range = |s: Span| s.off as usize..(s.off + s.len) as usize;
+        match self.cells[at] {
+            Cell::Null => CellRef::Null,
+            Cell::Int(v) => CellRef::Int(v),
+            Cell::Real(v) => CellRef::Real(v),
+            Cell::Text(s) => CellRef::Text(&self.text[range(s)]),
+            Cell::Blob(s) => CellRef::Blob(&self.bytes[range(s)]),
+        }
     }
 }
 
@@ -346,10 +378,12 @@ impl ReadConn {
             ffi::sqlite3_changes(self.db)
         };
         match out {
-            Ok(cells) => Ok(Rows {
+            Ok((cells, text, bytes)) => Ok(Rows {
                 names,
                 decl,
                 cells,
+                text,
+                bytes,
                 changed: u64::try_from(changed).unwrap_or(0),
             }),
             Err(e) => {
@@ -376,7 +410,7 @@ fn run(
     stmt: *mut ffi::sqlite3_stmt,
     params: &[Param<'_>],
     names: &[Box<str>],
-) -> Result<Vec<Cell>, Fallback> {
+) -> Result<(Vec<Cell>, String, Vec<u8>), Fallback> {
     let ncols = names.len();
     // SAFETY: `stmt` is a live prepared statement owned by the calling `ReadConn`.
     let expected = unsafe { ffi::sqlite3_bind_parameter_count(stmt) };
@@ -420,6 +454,7 @@ fn run(
         }
     }
     let mut cells: Vec<Cell> = Vec::new();
+    let (mut text, mut bytes) = (String::new(), Vec::new());
     let mut first = true;
     loop {
         // SAFETY: `stmt` is live.
@@ -440,11 +475,11 @@ fn run(
                     // and blob pointers are valid until the next step and are copied here. The
                     // type is read first, and text bytes before `sqlite3_column_bytes`, as the
                     // SQLite docs require.
-                    let cell = unsafe { read_cell(stmt, i as c_int)? };
+                    let cell = unsafe { read_cell(stmt, i as c_int, &mut text, &mut bytes)? };
                     cells.push(cell);
                 }
             }
-            ffi::SQLITE_DONE => return Ok(cells),
+            ffi::SQLITE_DONE => return Ok((cells, text, bytes)),
             _ => return Err(Fallback),
         }
     }
@@ -480,7 +515,12 @@ pub fn real_text(v: f64) -> String {
 
 /// # Safety
 /// `stmt` is live and positioned on a row; `ci` is a valid column index.
-unsafe fn read_cell(stmt: *mut ffi::sqlite3_stmt, ci: c_int) -> Result<Cell, Fallback> {
+unsafe fn read_cell(
+    stmt: *mut ffi::sqlite3_stmt,
+    ci: c_int,
+    text: &mut String,
+    bytes: &mut Vec<u8>,
+) -> Result<Cell, Fallback> {
     // SAFETY: caller contract.
     unsafe {
         Ok(match ffi::sqlite3_column_type(stmt, ci) {
@@ -494,17 +534,25 @@ unsafe fn read_cell(stmt: *mut ffi::sqlite3_stmt, ci: c_int) -> Result<Cell, Fal
                     return Err(Fallback);
                 }
                 let b = std::slice::from_raw_parts(p, n);
-                Cell::Text(std::str::from_utf8(b).map_err(|_| Fallback)?.into())
+                let off = u32::try_from(text.len()).map_err(|_| Fallback)?;
+                text.push_str(std::str::from_utf8(b).map_err(|_| Fallback)?);
+                Cell::Text(Span {
+                    off,
+                    len: u32::try_from(n).map_err(|_| Fallback)?,
+                })
             }
             ffi::SQLITE_BLOB => {
                 let p = ffi::sqlite3_column_blob(stmt, ci);
                 let n =
                     usize::try_from(ffi::sqlite3_column_bytes(stmt, ci)).map_err(|_| Fallback)?;
-                if p.is_null() || n == 0 {
-                    Cell::Blob(Box::default())
-                } else {
-                    Cell::Blob(std::slice::from_raw_parts(p.cast::<u8>(), n).into())
+                let off = u32::try_from(bytes.len()).map_err(|_| Fallback)?;
+                if !p.is_null() && n != 0 {
+                    bytes.extend_from_slice(std::slice::from_raw_parts(p.cast::<u8>(), n));
                 }
+                Cell::Blob(Span {
+                    off,
+                    len: u32::try_from(n).map_err(|_| Fallback)?,
+                })
             }
             _ => Cell::Null,
         })
