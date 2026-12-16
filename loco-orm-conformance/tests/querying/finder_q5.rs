@@ -28,7 +28,7 @@ async fn finder__test_find_with_custom_select_excluding_id() {
     // `select(:title).order(:id).find([..])`: the key stays in the select list, so the selected
     // rows still carry their ids, in the database's order.
     let rows = Topic::filter(Topic::id.in_list(keys().to_vec()))
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .select((Topic::id, Topic::title))
         .all(&tx)
         .await
@@ -421,7 +421,7 @@ mod conditions {
         let cx = Cx::new(POSTS).await;
         let tx = cx.tx().await;
         let two = Post::query()
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .limit(2)
             .all(&tx)
             .await
@@ -429,7 +429,7 @@ mod conditions {
         let ids = || two.iter().map(|p| p.id).collect::<Vec<_>>();
         for line in ["L1501", "L1502"] {
             let found = Post::filter(Post::id.in_list(ids()))
-                .order_by(Post::id.asc())
+                .order(Post::id.asc())
                 .all(&tx)
                 .await;
             check(line, &found);
@@ -443,7 +443,7 @@ mod conditions {
         let ids = |lo: i64, hi: i64, plo: i64, phi: i64| {
             Comment::filter(Comment::id.between(Id::new(lo), Id::new(hi)))
                 .filter(Comment::post_id.between(Id::new(plo), Id::new(phi)))
-                .order_by(Comment::id.asc())
+                .order(Comment::id.asc())
         };
         let rows = ids(1, 3, 1, 2).all(&tx).await;
         check(

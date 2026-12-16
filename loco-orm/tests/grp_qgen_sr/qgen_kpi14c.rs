@@ -1,7 +1,7 @@
 //! KPI 14, third generator (D1403): random bulk writes applied to identical SQLite and
 //! PostgreSQL databases (the latter when `ORM_PG_URL` is set). Each op is `update_all` (value,
 //! expression, `IN` subquery and joined forms), `delete_all` (plain, subquery, joined),
-//! `insert_many` (plain and `on_conflict_ignore`), `upsert_many` (every `on_conflict` variant),
+//! `insert_all` (plain and `on_conflict_ignore`), `upsert_all` (every `on_conflict` variant),
 //! `counters(..).add`, or `touch_all`. After every op the returned count and a digest of the
 //! whole table (ordered by `code`; surrogate ids are left out, sequences may skip) must agree.
 //! `QGEN_OPS` (default 600) and `QGEN_SEED` set the round; run with `--test-threads=1`.
@@ -105,11 +105,7 @@ fn fresh_coded(rng: &mut Rng, c: String) -> NewItem<(Set, Set, Set)> {
 }
 
 async fn digest(db: &Db) -> String {
-    let rows = Item::query()
-        .order_by(Item::code.asc())
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Item::query().order(Item::code.asc()).all(db).await.unwrap();
     let mut s = String::new();
     for r in rows {
         s += &format!(
@@ -184,9 +180,9 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let r = db
                     .transaction(async |tx| {
                         if ignore {
-                            Item::insert_many(rows).on_conflict_ignore().run(tx).await
+                            Item::insert_all(rows).on_conflict_ignore().run(tx).await
                         } else {
-                            Item::insert_many(rows).run(tx).await
+                            Item::insert_all(rows).run(tx).await
                         }
                     })
                     .await;
@@ -232,7 +228,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
             6 => {
                 let k = rng.below(8) as i64;
                 let r = Item::query()
-                    .join(Item::owner)
+                    .joins(Item::owner)
                     .filter(Owner::a.lt(k))
                     .change()
                     .hits(joined::<Item, _>(Owner::a))
@@ -256,7 +252,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
             9 => {
                 let k = rng.below(8) as i64;
                 let r = Item::query()
-                    .join(Item::owner)
+                    .joins(Item::owner)
                     .filter(Owner::a.eq(k) & Item::hits.ge(rng.below(5) as i64))
                     .delete_all(db)
                     .await;
@@ -271,7 +267,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                         rows.push(fresh_coded(&mut rng, c));
                     }
                 }
-                let up = Item::upsert_many(rows).on_conflict(Item::code);
+                let up = Item::upsert_all(rows).on_conflict(Item::code);
                 let variant = rng.below(6);
                 let r = match variant {
                     0 => up.update_all_columns().run(db).await,
@@ -301,7 +297,7 @@ async fn round(db: &Db, dialect: Dialect, ops: usize, base: u64) -> Vec<(String,
                 let a = 1 + rng.below(4) as i64;
                 let c = cond(&mut rng, 1);
                 let ids: Vec<Id<Item>> = Item::filter(c)
-                    .order_by(Item::code.asc())
+                    .order(Item::code.asc())
                     .limit(3)
                     .all(db)
                     .await

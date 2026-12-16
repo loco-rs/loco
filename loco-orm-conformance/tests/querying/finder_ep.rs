@@ -14,7 +14,7 @@ async fn finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_ma
     // join to it, and a limit cuts posts, not joined rows.
     let relation = EpPost::query()
         .eager_load(EpPost::author)
-        .join(EpPost::comments)
+        .joins(EpPost::comments)
         .join_alias::<EpPostsComments, _, _>(EpComment::post);
     let all = relation.clone().all(&tx).await.unwrap();
     check("L1895", &all.len());
@@ -28,7 +28,7 @@ async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_h
     let tx = cx.tx().await;
     let relation = EpPost::query()
         .eager_load(EpPost::author)
-        .left_join(EpPost::comments)
+        .left_joins(EpPost::comments)
         .left_join_alias::<EpPostsComments, _, _>(EpComment::post);
     let all = relation.clone().all(&tx).await.unwrap();
     check("L1901", &all.len());
@@ -43,9 +43,9 @@ async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collect
     // `eager_load(comments: :ratings).order("posts.id, ratings.id, comments.id").first`
     let found = EpPost::query()
         .eager_load(EpPost::comments.eager_load(EpComment::ratings))
-        .order_by(EpPost::id)
-        .order_by(EpRating::id)
-        .order_by(EpComment::id)
+        .order(EpPost::id)
+        .order(EpRating::id)
+        .order(EpComment::id)
         .first(&tx)
         .await
         .unwrap()

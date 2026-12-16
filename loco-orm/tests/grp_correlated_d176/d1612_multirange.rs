@@ -106,7 +106,7 @@ async fn multirange_features() -> Result<()> {
     let names = |rows: Vec<Shift>| rows.into_iter().map(|s| s.name).collect::<Vec<_>>();
     let rows = Shift::query()
         .filter(Shift::hours.contains_value(11))
-        .order_by(Shift::id.asc())
+        .order(Shift::id.asc())
         .all(&db)
         .await?;
     assert_eq!(names(rows), ["a"]);
@@ -117,13 +117,13 @@ async fn multirange_features() -> Result<()> {
     assert_eq!(names(rows), ["b"]);
     let rows = Shift::query()
         .filter(Shift::hours.overlaps(mr(&[4..7, 25..26])))
-        .order_by(Shift::id.asc())
+        .order(Shift::id.asc())
         .all(&db)
         .await?;
     assert_eq!(names(rows), ["a", "b"]);
     let rows = Shift::query()
         .filter(Shift::hours.contained_by(one(0..100)))
-        .order_by(Shift::id.asc())
+        .order(Shift::id.asc())
         .all(&db)
         .await?;
     assert_eq!(names(rows), ["a", "b", "e"]);

@@ -8,7 +8,7 @@ use loco_orm_conformance::oracle::{check_failed, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 async fn first(db: &Db) {
-    let _ = Post::query().order_by(Post::id).first(db).await;
+    let _ = Post::query().order(Post::id).first(db).await;
 }
 
 #[tokio::test]

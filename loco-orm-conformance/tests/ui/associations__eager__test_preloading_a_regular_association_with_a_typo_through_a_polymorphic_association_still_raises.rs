@@ -45,9 +45,9 @@ pub struct Comment {
 
 async fn load(db: &Db) -> Result<Vec<Sponsor>> {
     Sponsor::query()
-        .with(
+        .includes(
             Sponsor::sponsorable
-                .under::<Author, _>(Author::post.with(Post::fist_comment))
+                .under::<Author, _>(Author::post.includes(Post::fist_comment))
                 .under::<Member, _>(Member::membership),
         )
         .all(db)

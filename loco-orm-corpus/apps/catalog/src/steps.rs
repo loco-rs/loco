@@ -70,7 +70,7 @@ fn ids<T>(v: Vec<Id<T>>) -> Vec<i64> {
 }
 
 async fn family(db: &Db) -> Vec<AnyProduct> {
-    AnyProduct::all(Product::query().order_by(Product::id), db)
+    AnyProduct::all(Product::query().order(Product::id), db)
         .await
         .unwrap()
 }
@@ -106,8 +106,8 @@ async fn prod_state(db: &Db, id: i64) -> Value {
 /// catalog.01 counts at every level of the hierarchy.
 async fn c01(db: &Db) -> Value {
     let kinds: Vec<Value> = Product::filter(Product::kind.is_not_null())
-        .order_by(Product::kind)
-        .group_by(Product::kind)
+        .order(Product::kind)
+        .group(Product::kind)
         .select((Product::kind, count()))
         .all(db)
         .await
@@ -118,19 +118,19 @@ async fn c01(db: &Db) -> Value {
     let mut kinds = kinds;
     kinds.sort_by_key(|v| v[0].as_str().unwrap().to_string());
     let base: Vec<String> = Product::filter(Product::kind.is_null())
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::name)
         .all(db)
         .await
         .unwrap();
     let media: Vec<String> = Media::query()
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::name)
         .all(db)
         .await
         .unwrap();
     let gadget: Vec<String> = Gadget::query()
-        .order_by(Gadget::id)
+        .order(Gadget::id)
         .select(Gadget::name)
         .all(db)
         .await
@@ -145,7 +145,7 @@ async fn c01(db: &Db) -> Value {
 async fn c02(db: &Db) -> Value {
     let fam: Vec<&str> = family(db).await.iter().map(class_of).collect();
     let media: Vec<&str> = Media::query()
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::kind)
         .all(db)
         .await
@@ -178,7 +178,7 @@ async fn c02(db: &Db) -> Value {
     let first = json!([
         kname(Some(
             Media::query()
-                .order_by(Media::id)
+                .order(Media::id)
                 .first(db)
                 .await
                 .unwrap()
@@ -187,7 +187,7 @@ async fn c02(db: &Db) -> Value {
         )),
         kname(Some(
             Gadget::query()
-                .order_by(Gadget::id)
+                .order(Gadget::id)
                 .last(db)
                 .await
                 .unwrap()
@@ -196,7 +196,7 @@ async fn c02(db: &Db) -> Value {
         )),
         kname(Some(
             Phone::query()
-                .order_by(Phone::id)
+                .order(Phone::id)
                 .first(db)
                 .await
                 .unwrap()
@@ -210,7 +210,7 @@ async fn c02(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let kinds: Vec<Value> = Product::query()
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::kind)
         .all(db)
         .await
@@ -252,7 +252,7 @@ async fn c03(db: &Db) -> Value {
     let names = |v: Vec<String>| v;
     let media = names(
         d1.related(Department::media)
-            .order_by(Media::id)
+            .order(Media::id)
             .select(Media::name)
             .all(db)
             .await
@@ -260,7 +260,7 @@ async fn c03(db: &Db) -> Value {
     );
     let books = names(
         d1.related(Department::books)
-            .order_by(Book::id)
+            .order(Book::id)
             .select(Book::name)
             .all(db)
             .await
@@ -275,15 +275,15 @@ async fn c03(db: &Db) -> Value {
     );
     let phones2 = names(
         d2.related(Department::phones)
-            .order_by(Phone::id)
+            .order(Phone::id)
             .select(Phone::name)
             .all(db)
             .await
             .unwrap(),
     );
     let preload: Vec<Value> = Department::query()
-        .order_by(Department::id)
-        .with(Department::books)
+        .order(Department::id)
+        .includes(Department::books)
         .all(db)
         .await
         .unwrap()
@@ -296,27 +296,27 @@ async fn c03(db: &Db) -> Value {
         })
         .collect();
     let joined: Vec<i64> = ids(Department::query()
-        .join(Department::books)
+        .joins(Department::books)
         .distinct()
-        .order_by(Department::id)
+        .order(Department::id)
         .select(Department::id)
         .all(db)
         .await
         .unwrap());
     let counts: Vec<i64> = Department::query()
-        .left_join(Department::phones)
-        .order_by(Department::id)
-        .group_by(Department::id)
+        .left_joins(Department::phones)
+        .order(Department::id)
+        .group(Department::id)
         .select(count_of(Phone::id))
         .all(db)
         .await
         .unwrap();
     let eager: Vec<Value> = Department::query()
         .distinct()
-        .join(Department::media)
+        .joins(Department::media)
         .filter(Media::stock.le(5))
-        .order_by(Department::id)
-        .with(Department::media.filter(Media::stock.le(5)))
+        .order(Department::id)
+        .includes(Department::media.filter(Media::stock.le(5)))
         .all(db)
         .await
         .unwrap()
@@ -331,7 +331,7 @@ async fn c03(db: &Db) -> Value {
         .await
         .unwrap()
         .related(Department::media)
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::kind)
         .all(db)
         .await
@@ -354,8 +354,8 @@ fn reviewable_class(r: &ReviewReviewableRecord) -> (&'static str, String) {
 /// catalog.04 polymorphic belongs_to over an STI base and a plain model.
 async fn c04(db: &Db) -> Value {
     let loaded = Review::query()
-        .order_by(Review::id)
-        .with(Review::reviewable)
+        .order(Review::id)
+        .includes(Review::reviewable)
         .all(db)
         .await
         .unwrap();
@@ -384,7 +384,7 @@ async fn c04(db: &Db) -> Value {
         .unwrap();
     let of_eleven: Vec<String> =
         Review::filter(Review::reviewable.eq(ReviewReviewable::from(Id::<Product>::new(11))))
-            .order_by(Review::id)
+            .order(Review::id)
             .select(Review::body)
             .all(db)
             .await
@@ -404,7 +404,7 @@ async fn c05(db: &Db) -> Value {
     let dune = Product::find(3, db).await.unwrap();
     let dune_reviews: Vec<String> = dune
         .related(Product::reviews)
-        .order_by(Review::id)
+        .order(Review::id)
         .select(Review::body)
         .all(db)
         .await
@@ -418,8 +418,8 @@ async fn c05(db: &Db) -> Value {
         .await
         .unwrap();
     let preload: Vec<Value> = Product::query()
-        .order_by(Product::id)
-        .with(Product::reviews)
+        .order(Product::id)
+        .includes(Product::reviews)
         .all(db)
         .await
         .unwrap()
@@ -427,9 +427,9 @@ async fn c05(db: &Db) -> Value {
         .map(|p| json!([p.name, p.reviews().len()]))
         .collect();
     let rating: Vec<Value> = Product::query()
-        .join(Product::reviews)
-        .order_by(Product::id)
-        .group_by((Product::id, Product::name))
+        .joins(Product::reviews)
+        .order(Product::id)
+        .group((Product::id, Product::name))
         .select((Product::id, Product::name, sum(Review::rating)))
         .all(db)
         .await
@@ -438,7 +438,7 @@ async fn c05(db: &Db) -> Value {
         .map(|(i, n, v): (Id<Product>, String, Option<i64>)| json!([i.into_inner(), n, v]))
         .collect();
     let missing: Vec<String> = Product::filter(Product::reviews.missing())
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::name)
         .all(db)
         .await
@@ -449,8 +449,8 @@ async fn c05(db: &Db) -> Value {
         .await
         .unwrap();
     let phones: Vec<Value> = Product::filter(Product::kind.eq(Kind::Phone))
-        .order_by(Product::id)
-        .with(Product::reviews)
+        .order(Product::id)
+        .includes(Product::reviews)
         .all(db)
         .await
         .unwrap()
@@ -472,7 +472,7 @@ async fn dune_reviews_as_book(db: &Db) -> Vec<String> {
         .await
         .unwrap()
         .related(Book::reviews)
-        .order_by(Review::id)
+        .order(Review::id)
         .select(Review::body)
         .all(db)
         .await
@@ -481,9 +481,9 @@ async fn dune_reviews_as_book(db: &Db) -> Vec<String> {
 
 async fn media_reviews(db: &Db) -> Vec<Value> {
     Media::query()
-        .join(Media::reviews)
-        .order_by(Media::name)
-        .group_by(Media::name)
+        .joins(Media::reviews)
+        .order(Media::name)
+        .group(Media::name)
         .select((Media::name, count_of(Review::id)))
         .all(db)
         .await
@@ -498,7 +498,7 @@ async fn c06(db: &Db) -> Value {
     let gadget = Tag::find(3, db).await.unwrap();
     let products: Vec<Product> = gadget
         .related(Tag::products)
-        .order_by(Product::id)
+        .order(Product::id)
         .all(db)
         .await
         .unwrap();
@@ -512,22 +512,22 @@ async fn c06(db: &Db) -> Value {
         .await
         .unwrap()
         .related(Product::tags)
-        .order_by(Tag::name)
+        .order(Tag::name)
         .select(Tag::name)
         .all(db)
         .await
         .unwrap();
     let scifi: Vec<String> = Product::query()
-        .join(Product::tags)
+        .joins(Product::tags)
         .filter(Tag::name.eq("scifi"))
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::name)
         .all(db)
         .await
         .unwrap();
     let preload: Vec<Value> = Product::query()
-        .order_by(Product::id)
-        .with(Product::tags)
+        .order(Product::id)
+        .includes(Product::tags)
         .all(db)
         .await
         .unwrap()
@@ -539,9 +539,9 @@ async fn c06(db: &Db) -> Value {
         })
         .collect();
     let tag_preload: Vec<Value> = Tag::query()
-        .order_by(Tag::id)
-        .with(Tag::products)
-        .with(Tag::departments)
+        .order(Tag::id)
+        .includes(Tag::products)
+        .includes(Tag::departments)
         .all(db)
         .await
         .unwrap()
@@ -549,9 +549,9 @@ async fn c06(db: &Db) -> Value {
         .map(|t| json!([t.name, t.products().len(), t.departments().len()]))
         .collect();
     let per_tag: Vec<Value> = Tag::query()
-        .join(Tag::products)
-        .order_by(Tag::name)
-        .group_by(Tag::name)
+        .joins(Tag::products)
+        .order(Tag::name)
+        .group(Tag::name)
         .select((Tag::name, count()))
         .all(db)
         .await
@@ -563,7 +563,7 @@ async fn c06(db: &Db) -> Value {
         .await
         .unwrap()
         .related(Department::tags)
-        .order_by(Tag::name)
+        .order(Tag::name)
         .select(Tag::name)
         .all(db)
         .await
@@ -572,7 +572,7 @@ async fn c06(db: &Db) -> Value {
         .await
         .unwrap()
         .related(Book::tags)
-        .order_by(Tag::name)
+        .order(Tag::name)
         .select(Tag::name)
         .all(db)
         .await
@@ -585,7 +585,7 @@ async fn c06(db: &Db) -> Value {
 /// catalog.07 queries over the STI levels.
 async fn c07(db: &Db) -> Value {
     let low_stock: Vec<String> = Media::filter(Media::stock.le(5))
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::name)
         .all(db)
         .await
@@ -616,14 +616,14 @@ async fn c07(db: &Db) -> Value {
             .unwrap(),
     ]);
     let media_ids = ids(Media::query()
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::id)
         .all(db)
         .await
         .unwrap());
     let kinds: Vec<&str> = Product::filter(Product::kind.is_not_null())
         .distinct()
-        .order_by(Product::kind)
+        .order(Product::kind)
         .select(Product::kind)
         .all(db)
         .await
@@ -632,14 +632,14 @@ async fn c07(db: &Db) -> Value {
         .map(|k: Option<Kind>| kname(k))
         .collect();
     let first = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .first(db)
         .await
         .unwrap()
         .unwrap()
         .name;
     let last = Media::query()
-        .order_by(Media::id)
+        .order(Media::id)
         .last(db)
         .await
         .unwrap()
@@ -652,14 +652,14 @@ async fn c07(db: &Db) -> Value {
         .unwrap()
         .price;
     let not_book: Vec<String> = Media::filter(Media::kind.ne(Kind::Book))
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::name)
         .all(db)
         .await
         .unwrap();
     let either: Vec<String> =
         Product::filter(Product::kind.eq(Kind::Book) | Product::kind.eq(Kind::Phone))
-            .order_by(Product::id)
+            .order(Product::id)
             .select(Product::name)
             .all(db)
             .await
@@ -711,7 +711,7 @@ async fn c08(db: &Db) -> Value {
         .await
         .unwrap();
     let classes: Vec<&str> = AnyProduct::all(
-        Product::filter(Product::department_id.eq(Id::<Department>::new(3))).order_by(Product::id),
+        Product::filter(Product::department_id.eq(Id::<Department>::new(3))).order(Product::id),
         db,
     )
     .await
@@ -817,7 +817,7 @@ async fn c11(db: &Db) -> Value {
 
 async fn tagged(db: &Db, tag: i64) -> Vec<Value> {
     Tagging::filter(Tagging::tag_id.eq(Id::<Tag>::new(tag)))
-        .order_by(Tagging::id)
+        .order(Tagging::id)
         .all(db)
         .await
         .unwrap()
@@ -844,14 +844,14 @@ async fn c12(db: &Db) -> Value {
         .unwrap();
     let products: Vec<String> = tag
         .related(Tag::products)
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::name)
         .all(db)
         .await
         .unwrap();
     let departments: Vec<String> = tag
         .related(Tag::departments)
-        .order_by(Department::id)
+        .order(Department::id)
         .select(Department::name)
         .all(db)
         .await
@@ -908,13 +908,13 @@ async fn c14(db: &Db) -> Value {
         .await
         .unwrap();
     let stocks: Vec<i32> = Media::query()
-        .order_by(Media::id)
+        .order(Media::id)
         .select(Media::stock)
         .all(db)
         .await
         .unwrap();
     let prices: Vec<i32> = Phone::query()
-        .order_by(Phone::id)
+        .order(Phone::id)
         .select(Phone::price)
         .all(db)
         .await
@@ -946,7 +946,7 @@ async fn c15(db: &Db) -> Value {
         .await
         .unwrap()
         .related(Tag::products)
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::name)
         .all(db)
         .await
@@ -961,7 +961,7 @@ async fn c16(db: &Db) -> Value {
     let gone = Media::find(4, db).await.is_ok();
     Phone::find(11, db).await.unwrap().delete(db).await.unwrap();
     let gadgets: Vec<String> = Gadget::query()
-        .order_by(Gadget::id)
+        .order(Gadget::id)
         .select(Gadget::name)
         .all(db)
         .await
@@ -980,7 +980,7 @@ async fn c17(db: &Db) -> Value {
         .await
         .unwrap();
     let departments: Vec<String> = Department::query()
-        .order_by(Department::id)
+        .order(Department::id)
         .select(Department::name)
         .all(db)
         .await
@@ -994,7 +994,7 @@ async fn c17(db: &Db) -> Value {
         .await
         .unwrap();
     let products: Vec<String> = Product::query()
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::name)
         .all(db)
         .await
@@ -1020,24 +1020,19 @@ async fn c18(db: &Db) -> Value {
         .await
         .unwrap();
     let cached: Vec<i32> = Department::query()
-        .order_by(Department::id)
+        .order(Department::id)
         .select(Department::products_count)
         .all(db)
         .await
         .unwrap();
     let reviews: Vec<i32> = Product::query()
-        .order_by(Product::id)
+        .order(Product::id)
         .select(Product::reviews_count)
         .all(db)
         .await
         .unwrap();
     let mut real = Vec::new();
-    for p in Product::query()
-        .order_by(Product::id)
-        .all(db)
-        .await
-        .unwrap()
-    {
+    for p in Product::query().order(Product::id).all(db).await.unwrap() {
         real.push(p.related(Product::reviews).count(db).await.unwrap());
     }
     json!({"d1": dept_state(db, 1).await, "products": products, "cached": cached, "reviews": reviews, "real": real})

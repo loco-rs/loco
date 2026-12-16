@@ -17,7 +17,7 @@ pub struct Note {
 
 async fn bodies(db: &impl Executor) -> Result<Vec<String>> {
     Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await

@@ -2,7 +2,7 @@
 //!
 //! `has_many … through` is `related(..)` on the owner: a one-statement read joined back along
 //! the links (D95). Rails' `post_ids` is `.ids(..)`; a loaded association is the accessor on a
-//! row read with `.with(..)`, which cannot send a statement.
+//! row read with `.includes(..)`, which cannot send a statement.
 //!
 //! The rows through a relation scope (`-> { order .. }`, `where`, `includes`, `distinct`, a
 //! named scope on the association) need a condition on the relation itself: GAPS-PP
@@ -69,8 +69,8 @@ async fn associations__has_many_through_associations__test_ordered_has_many_thro
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = k::Person::query()
-        .with(k::Person::posts_desc)
-        .order_by(k::Person::id)
+        .includes(k::Person::posts_desc)
+        .order(k::Person::id)
         .first(&tx)
         .await
         .unwrap()
@@ -87,15 +87,15 @@ async fn associations__has_many_through_associations__test_pk_is_not_required_fo
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = S1Post::query()
-        .with(S1Post::scategories)
-        .order_by(S1Post::id)
+        .includes(S1Post::scategories)
+        .order(S1Post::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let post2 = S1Post::query()
-        .with(S1Post::categories)
-        .order_by(S1Post::id)
+        .includes(S1Post::categories)
+        .order(S1Post::id)
         .first(&tx)
         .await
         .unwrap()
@@ -217,7 +217,7 @@ async fn associations__has_many_through_associations__test_get_ids_for_loaded_as
     let michael = Person::find(1, &tx).await.unwrap();
     let people = Person::query()
         .filter(Person::id.eq(michael.id))
-        .with(Person::posts)
+        .includes(Person::posts)
         .all(&tx)
         .await
         .unwrap();
@@ -283,7 +283,7 @@ async fn associations__has_many_through_associations__test_has_many_association_
     }
     let favorites = post
         .related(Post::author_favorites)
-        .order_by(AuthorFavorite::id)
+        .order(AuthorFavorite::id)
         .all(&tx)
         .await;
     check("L953", &relation("AuthorFavorite", &favorites));
@@ -308,7 +308,7 @@ async fn associations__has_many_through_associations__test_find_on_has_many_asso
     let michael = k::Person::find(1, &tx).await.unwrap();
     let post = michael
         .related(k::Person::posts_with_no_comments)
-        .order_by(k::Post::id)
+        .order(k::Post::id)
         .first(&tx)
         .await
         .unwrap();
@@ -379,7 +379,7 @@ async fn associations__has_many_through_associations__test_joining_has_many_thro
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = k::Author::query()
-        .join(k::Author::unique_categorized_posts)
+        .joins(k::Author::unique_categorized_posts)
         .filter(k::Author::id.eq(Id::new(2)))
         .first(&tx)
         .await
@@ -411,9 +411,9 @@ async fn associations__has_many_through_associations__test_joining_has_many_thro
     let tx = cx.tx().await;
     let sti = Categorization::find(2, &tx).await.unwrap();
     let posts = Post::query()
-        .join(Post::author_categorizations)
+        .joins(Post::author_categorizations)
         .filter(Categorization::id.eq(sti.id))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&tx)
         .await;
     check("L1198", &relation("Post", &posts));
@@ -440,7 +440,7 @@ async fn associations__has_many_through_associations__test_get_collection_singul
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = k::Person::query()
-        .order_by(k::Person::id)
+        .order(k::Person::id)
         .first(&tx)
         .await
         .unwrap()
@@ -519,8 +519,8 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
     }
     let owners = S1Owner::query()
         .filter(S1Owner::name.eq("Rainbow Unicat"))
-        .with(S1Owner::persons)
-        .order_by(S1Owner::owner_id)
+        .includes(S1Owner::persons)
+        .order(S1Owner::owner_id)
         .all(&tx)
         .await
         .unwrap();
@@ -536,7 +536,7 @@ async fn associations__has_many_through_associations__test_has_many_through_obey
     let owner = k::Owner::find(1, &tx).await.unwrap();
     let toys = owner
         .related(k::Owner::toys)
-        .with(k::Toy::pet)
+        .includes(k::Toy::pet)
         .all(&tx)
         .await
         .unwrap();
@@ -677,7 +677,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
 
 async fn reader_people(post: &WPost, tx: &impl Executor) -> Vec<i64> {
     post.related(WPost::readers)
-        .order_by(WReader::id)
+        .order(WReader::id)
         .all(tx)
         .await
         .unwrap()
@@ -867,7 +867,7 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .unwrap()
         .unwrap();
     let dev = HDeveloper::query()
-        .order_by(HDeveloper::id)
+        .order(HDeveloper::id)
         .first(&tx)
         .await
         .unwrap()
@@ -893,7 +893,7 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .unwrap()
         .unwrap();
     let dev = HDeveloper::query()
-        .order_by(HDeveloper::id)
+        .order(HDeveloper::id)
         .first(&tx)
         .await
         .unwrap()
@@ -937,7 +937,7 @@ async fn associations__has_many_through_associations__test_through_record_is_bui
         .unwrap();
     let reader = post
         .related(WPost::readers)
-        .order_by(WReader::id.desc())
+        .order(WReader::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -1002,7 +1002,7 @@ async fn associations__has_many_through_associations__test_delete_through_belong
     let person = CPerson::find(1, &tx).await.unwrap();
     let job = person
         .related(CPerson::jobs)
-        .order_by(loco_orm_conformance::ar::assoc::c2::CJob::id)
+        .order(loco_orm_conformance::ar::assoc::c2::CJob::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1031,7 +1031,7 @@ async fn associations__has_many_through_associations__test_delete_through_belong
     let person = CPerson::find(1, &tx).await.unwrap();
     let job = person
         .related(CPerson::jobs)
-        .order_by(loco_orm_conformance::ar::assoc::c2::CJob::id)
+        .order(loco_orm_conformance::ar::assoc::c2::CJob::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1056,7 +1056,7 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     let person = CPersonNullify::find(1, &tx).await.unwrap();
     let references = CReference::query()
         .filter(CReference::person_id.eq(1))
-        .order_by(CReference::id)
+        .order(CReference::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1275,7 +1275,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let developers = Developer::query()
-            .with(Developer::firms)
+            .includes(Developer::firms)
             .all(&tx)
             .await
             .unwrap();
@@ -1327,7 +1327,7 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .unwrap()
         .unwrap();
     let dev = HDeveloper::query()
-        .order_by(HDeveloper::id)
+        .order(HDeveloper::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1357,7 +1357,7 @@ async fn associations__has_many_through_associations__test_has_many_through_belo
     let post = Post::find(EAGER_OTHER, &tx).await.unwrap();
     let read = |post: &Post| {
         post.related(Post::author_categorizations)
-            .order_by(Categorization::id)
+            .order(Categorization::id)
             .all(&tx)
     };
     let first = read(&post).await;

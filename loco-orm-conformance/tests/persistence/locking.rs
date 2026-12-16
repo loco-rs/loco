@@ -30,13 +30,13 @@ impl From<Error> for Oops {
 
 #[tokio::test]
 async fn locking__test_with_lock_commits_transaction() {
-    // SQLite renders `for_update` as nothing, as Rails does (D85).
+    // SQLite renders `lock` as nothing, as Rails does (D85).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let written = tx
         .transaction(async |sp| {
             // `with_lock` is `lock!` (a `FOR UPDATE` re-read) and the block.
-            let person = People::query().for_update().find(Id::new(1), sp).await?;
+            let person = People::query().lock().find(Id::new(1), sp).await?;
             person.change().first_name("fooman").update(sp).await
         })
         .await;
@@ -47,12 +47,12 @@ async fn locking__test_with_lock_commits_transaction() {
 
 #[tokio::test]
 async fn locking__test_with_lock_rolls_back_transaction() {
-    // SQLite renders `for_update` as nothing, as Rails does (D85).
+    // SQLite renders `lock` as nothing, as Rails does (D85).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let block: Result<(), Oops> = tx
         .transaction(async |sp| {
-            let person = People::query().for_update().find(Id::new(1), sp).await?;
+            let person = People::query().lock().find(Id::new(1), sp).await?;
             person.change().first_name("fooman").update(sp).await?;
             Err(Oops::Raised)
         })
@@ -354,7 +354,7 @@ async fn locking__test_destroy_stale_object() {
 }
 
 async fn find_locked(tx: &Transaction<'_>) -> Result<People> {
-    tx.transaction(async |sp| People::query().for_update().find(Id::new(1), sp).await)
+    tx.transaction(async |sp| People::query().lock().find(Id::new(1), sp).await)
         .await
 }
 
@@ -602,14 +602,14 @@ async fn last_person(tx: &Transaction<'_>) -> People {
 
 /// `person.lock!`: the `FOR UPDATE` re-read of that row (what `assert_nothing_raised` returns).
 async fn lock_person(tx: &Transaction<'_>, person: &People) -> Result<People> {
-    tx.transaction(async |sp| People::query().for_update().find(person.id, sp).await)
+    tx.transaction(async |sp| People::query().lock().find(person.id, sp).await)
         .await
 }
 
 /// `person.with_lock { }`: the same re-read in a transaction, and an empty block (`nil`).
 async fn with_lock_person(tx: &Transaction<'_>, person: &People) -> Result<Option<People>> {
     tx.transaction(async |sp| {
-        People::query().for_update().find(person.id, sp).await?;
+        People::query().lock().find(person.id, sp).await?;
         Ok(None)
     })
     .await
@@ -625,7 +625,7 @@ async fn lock_guarded(tx: &Transaction<'_>, person: &People, share: bool) -> Res
     if share {
         People::query().for_share().find(person.id, &guard).await
     } else {
-        People::query().for_update().find(person.id, &guard).await
+        People::query().lock().find(person.id, &guard).await
     }
 }
 
@@ -654,7 +654,7 @@ async fn locking__test_with_lock_when_preventing_writes() {
     let result = tx
         .transaction(async |sp| {
             People::query()
-                .for_update()
+                .lock()
                 .find(person.id, &sp.preventing_writes())
                 .await
                 .map(|_| ())
@@ -687,7 +687,7 @@ async fn locking__test_relation_lock_when_preventing_writes() {
     // `Person.lock.find_by id: 1`
     let found = People::query()
         .filter(People::id.eq(Id::new(1)))
-        .for_update()
+        .lock()
         .first(&tx.preventing_writes())
         .await;
     check_err("L953", &found);
@@ -747,7 +747,7 @@ async fn locking__test_relation_lock_when_not_preventing_writes() {
     // `Person.lock.find_by id: 1`
     let found = People::query()
         .filter(People::id.eq(Id::new(1)))
-        .for_update()
+        .lock()
         .first(&tx)
         .await;
     check("L946", &found);
@@ -758,7 +758,7 @@ async fn locking__test_relation_lock_when_not_preventing_writes_nested() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = People::filter(People::id.eq(Id::new(1)))
-        .for_update()
+        .lock()
         .first(&tx)
         .await;
     check("L962", &found);

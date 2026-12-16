@@ -36,11 +36,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for _ in 0..12 {
         assert_eq!(Part::find("ABCDEF", db).await?.label, "full");
         assert_eq!(Part::find("AB", db).await?.label, "short");
-        let by_filter = Part::query().filter(Part::code.eq("AB")).one(db).await?;
+        let by_filter = Part::query().filter(Part::code.eq("AB")).sole(db).await?;
         assert_eq!(by_filter.label, "short");
         let by_full = Part::query()
             .filter(Part::code.eq("ABCDEF"))
-            .one(db)
+            .sole(db)
             .await?;
         assert_eq!(by_full.label, "full");
         assert_eq!(

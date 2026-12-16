@@ -73,14 +73,14 @@ async fn relation__mutation__test_select() {
 #[tokio::test]
 async fn relation__mutation__test_order() {
     let _cx = Cx::new(&[]).await;
-    let q = FakeKlass::query().order_by(raw_expr::<String>("name ASC"));
+    let q = FakeKlass::query().order(raw_expr::<String>("name ASC"));
     check("L22", &q.order_values(loco_orm::Dialect::Sqlite).unwrap());
 }
 
 #[tokio::test]
 async fn relation__mutation__test_order_with_symbol_prepends_the_table_name() {
     let _cx = Cx::new(&[]).await;
-    let q = FakeKlass::query().order_by(FakeKlass::name.asc());
+    let q = FakeKlass::query().order(FakeKlass::name.asc());
     let terms = q.order_values(loco_orm::Dialect::Sqlite).unwrap();
     let (ascending, column, table) = order_term(&terms[0]);
     check_held("L28", &["assert_predicate"], ascending);
@@ -106,7 +106,7 @@ async fn relation__mutation__test_from() {
 async fn relation__mutation__test_reorder() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query()
-        .order_by(raw_expr::<String>("foo"))
+        .order(raw_expr::<String>("foo"))
         .reorder(raw_expr::<String>("bar"));
     check("L81", &q.order_values(loco_orm::Dialect::Sqlite).unwrap());
     check_held("L82", &["assert"], q.values().reordering == Some(true));
@@ -263,7 +263,7 @@ mod named {
 async fn relation__mutation__test_regroup() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query()
-        .group_by(FakeKlass::foo)
+        .group(FakeKlass::foo)
         .regroup(FakeKlass::bar);
     check("L147", &q.group_values());
 }

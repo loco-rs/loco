@@ -186,7 +186,7 @@ async fn range_rows() -> Result<()> {
     assert_eq!(hit[0].name, "values");
     let hit = Span::query()
         .filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]))
-        .order_by(Span::id.asc())
+        .order(Span::id.asc())
         .all(&db)
         .await?;
     assert_eq!(

@@ -57,11 +57,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let seen = capture(db);
 
-    // The mark called BEFORE `with`: the include added after it is strict too.
+    // The mark called BEFORE `includes`: the include added after it is strict too.
     seen.lock().unwrap().clear();
     let posts = Post::query()
         .strict_loading()
-        .with(Post::comments)
+        .includes(Post::comments)
         .all(db)
         .await?;
     assert_eq!(seen.lock().unwrap().len(), 2, "{:?}", seen.lock().unwrap());
@@ -69,7 +69,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(posts[0].comments()[0].is_strict_loading());
     let error = posts[0].comments()[0]
         .related(Comment::post)
-        .one(db)
+        .sole(db)
         .await
         .unwrap_err();
     assert!(is_violation(&error, "Comment", "post"), "{error:?}");
@@ -77,7 +77,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // An include added after `strict_loading()` carries nested includes with the mark as well.
     let posts = Post::query()
         .strict_loading()
-        .with(Post::comments.with(Comment::post))
+        .includes(Post::comments.includes(Comment::post))
         .all(db)
         .await?;
     assert!(posts[0].comments()[0].is_strict_loading());
@@ -85,7 +85,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // On an include: the mark reaches an include nested after it.
     let posts = Post::query()
-        .with(Post::comments.strict_loading().with(Comment::post))
+        .includes(Post::comments.strict_loading().includes(Comment::post))
         .all(db)
         .await?;
     assert!(!posts[0].is_strict_loading());
@@ -93,13 +93,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(posts[0].comments()[0].post().is_strict_loading());
 
     // Without a mark nothing is strict.
-    let posts = Post::query().with(Post::comments).all(db).await?;
+    let posts = Post::query().includes(Post::comments).all(db).await?;
     assert!(!posts[0].comments()[0].is_strict_loading());
 
     // Under a polymorphic reference: the loads under each target model are marked.
     seen.lock().unwrap().clear();
     let taggings = Tagging::query()
-        .with(Tagging::taggable.under::<Post, _>(Post::comments))
+        .includes(Tagging::taggable.under::<Post, _>(Post::comments))
         .strict_loading()
         .all(db)
         .await?;
@@ -108,7 +108,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // ... and in the other call order.
     let taggings = Tagging::query()
         .strict_loading()
-        .with(Tagging::taggable.under::<Post, _>(Post::comments))
+        .includes(Tagging::taggable.under::<Post, _>(Post::comments))
         .all(db)
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");
@@ -116,7 +116,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(under.iter().all(|c| c.is_strict_loading()));
     // Unmarked: free.
     let taggings = Tagging::query()
-        .with(Tagging::taggable.under::<Post, _>(Post::comments))
+        .includes(Tagging::taggable.under::<Post, _>(Post::comments))
         .all(db)
         .await?;
     let under = taggings[0].taggable().nested::<Post, _>().expect("a post");

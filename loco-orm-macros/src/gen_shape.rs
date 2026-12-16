@@ -32,12 +32,24 @@ impl<'a> Generator<'a> {
             let before: Vec<Tokens> = slots
                 .iter()
                 .enumerate()
-                .map(|(i, slot)| if i == position { quote!(#p::Unset) } else { quote!(#slot) })
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Unset)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
                 .collect();
             let after: Vec<Tokens> = slots
                 .iter()
                 .enumerate()
-                .map(|(i, slot)| if i == position { quote!(#p::Set) } else { quote!(#slot) })
+                .map(|(i, slot)| {
+                    if i == position {
+                        quote!(#p::Set)
+                    } else {
+                        quote!(#slot)
+                    }
+                })
                 .collect();
             let (out, bound) = if wide {
                 (quote!(#new_shape<(#(#after,)*)>), quote!())

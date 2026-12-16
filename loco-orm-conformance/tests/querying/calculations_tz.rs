@@ -68,7 +68,7 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     check("L1582", &zoned(&hi));
 
     let grouped_min: Vec<(Option<bool>, Option<NaiveDateTime>)> = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, min(Topic::written_on)))
         .all(&tx)
         .await
@@ -91,7 +91,7 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     );
 
     let grouped_max: Vec<(Option<bool>, Option<NaiveDateTime>)> = Topic::query()
-        .group_by(Topic::approved)
+        .group(Topic::approved)
         .select((Topic::approved, max(Topic::written_on)))
         .all(&tx)
         .await
@@ -116,7 +116,7 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     // `assert_minimum_and_maximum_on_time_attributes_joins_with_column`, once for `:"topics.written_on"` and once
     // for `:written_on`: both name the joined table's column.
     for _ in 0..2 {
-        let joined = || TzAuthor::query().join(TzAuthor::topics);
+        let joined = || TzAuthor::query().joins(TzAuthor::topics);
         let hi = at(joined()
             .select(max(TzTopic::written_on))
             .one(&tx)
@@ -134,9 +134,9 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         check("L1613", &utc(&lo));
         check("L1614", &zoned(&lo));
         let by_max: Vec<(Id<TzAuthor>, Option<NaiveDateTime>)> = joined()
-            .group_by(TzAuthor::id)
+            .group(TzAuthor::id)
             .select((TzAuthor::id, max(TzTopic::written_on)))
-            .order_by(TzAuthor::id)
+            .order(TzAuthor::id)
             .all(&tx)
             .await
             .unwrap();
@@ -151,9 +151,9 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         check("L1623", &zoned(&by_max[0].1));
         check("L1624", &zoned(&by_max[1].1));
         let by_min: Vec<(Id<TzAuthor>, Option<NaiveDateTime>)> = joined()
-            .group_by(TzAuthor::id)
+            .group(TzAuthor::id)
             .select((TzAuthor::id, min(TzTopic::written_on)))
-            .order_by(TzAuthor::id)
+            .order(TzAuthor::id)
             .all(&tx)
             .await
             .unwrap();

@@ -1,5 +1,5 @@
 //! `arel/insert_manager_test.rb`: `InsertManager` statements, ported as
-//! `User::new()…insert(db)` and `User::insert_many(rows).run(tx)` (D75: no `RETURNING`).
+//! `User::new()…insert(db)` and `User::insert_all(rows).run(tx)` (D75: no `RETURNING`).
 //! The values are bound; Rails inlines them.
 
 use loco_orm_conformance::arel::{User, UserStamp};
@@ -53,7 +53,7 @@ async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_or
         [(1, "aaron"), (2, "david")].map(|(id, name)| User::new().id(Id::new(id)).name(name));
     let (n, sql) = capture(
         cx.db()
-            .transaction(async |tx| User::insert_many(rows).run(tx).await),
+            .transaction(async |tx| User::insert_all(rows).run(tx).await),
     )
     .await;
     n.expect("insert");

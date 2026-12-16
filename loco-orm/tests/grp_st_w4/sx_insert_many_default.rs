@@ -1,4 +1,4 @@
-//! D1117, superseded by D1838: `insert_many` with rows that set different columns is refused
+//! D1117, superseded by D1838: `insert_all` with rows that set different columns is refused
 //! as in ActiveRecord's `insert_all` ("All objects being inserted must have the same keys");
 //! rows that name the same columns take the database `DEFAULT` for what they omit.
 //! SQLite always, Postgres when `ORM_PG_URL` is set. Guide §453.
@@ -33,7 +33,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     // Rails `insert_all` raises "All objects being inserted must have the same keys"
     // (insert_all.rb:206-210); nothing is sent.
-    let mixed = Defaulted::insert_many([
+    let mixed = Defaulted::insert_all([
         Defaulted::new().code("a"),
         Defaulted::new().code("b").note("set"),
     ])
@@ -52,7 +52,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Rows that name the same columns insert; an omitted column is the database DEFAULT for
     // every row, `None` is NULL.
     db.transaction(async |tx| {
-        let rows = Defaulted::insert_many([Defaulted::new().code("a"), Defaulted::new().code("b")])
+        let rows = Defaulted::insert_all([Defaulted::new().code("a"), Defaulted::new().code("b")])
             .returning(tx)
             .await?;
         let seen: Vec<_> = rows
@@ -63,7 +63,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             seen,
             [("a", Some("dflt"), Some(7)), ("b", Some("dflt"), Some(7))]
         );
-        let rows = Defaulted::insert_many([
+        let rows = Defaulted::insert_all([
             Defaulted::new().code("c").note(None::<String>),
             Defaulted::new().code("d").note("set"),
         ])

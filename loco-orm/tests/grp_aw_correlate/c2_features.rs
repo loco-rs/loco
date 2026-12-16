@@ -313,7 +313,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
         .await?;
     let join = club
         .related(Club::memberships)
-        .order_by(Membership::id.desc())
+        .order(Membership::id.desc())
         .first(db)
         .await?
         .unwrap();

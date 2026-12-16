@@ -80,11 +80,11 @@ fn a_deprecated_relation_joins_like_any_other() {
     // `deprecated` changes what a use reports, never the statement.
     let [s, p] = both(|d| {
         Shop::query()
-            .join(Shop::old_items)
+            .joins(Shop::old_items)
             .select(Shop::id)
             .to_sql(d)
     });
-    let [s2, p2] = both(|d| Shop::query().join(Shop::items).select(Shop::id).to_sql(d));
+    let [s2, p2] = both(|d| Shop::query().joins(Shop::items).select(Shop::id).to_sql(d));
     assert_eq!(
         s,
         r#"SELECT "z1_shops"."id" FROM "z1_shops" INNER JOIN "z1_items" ON "z1_items"."shop_id" = "z1_shops"."id""#
@@ -207,8 +207,8 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     north.related(Shop::items).all(db).await?;
     assert!(seen.lock().unwrap().is_empty());
     north.related(Shop::old_items).all(db).await?;
-    Shop::query().join(Shop::old_items).count(db).await?;
-    Shop::query().with(Shop::old_items).all(db).await?;
+    Shop::query().joins(Shop::old_items).count(db).await?;
+    Shop::query().includes(Shop::old_items).all(db).await?;
     let used = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(
         used.iter().map(|u| u.context).collect::<Vec<_>>(),

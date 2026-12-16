@@ -93,13 +93,13 @@ where
 fn snapshots() {
     snap(
         "has_one through source_type join",
-        |d| Club::query().join(Club::sponsored_member).select(Member::name).to_sql(d),
+        |d| Club::query().joins(Club::sponsored_member).select(Member::name).to_sql(d),
         "SELECT \"t1_members\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
         "SELECT \"t1_members\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
     );
     snap(
         "has_one through source_type left join",
-        |d| Club::query().left_join(Club::sponsored_banner).select(Club::name).to_sql(d),
+        |d| Club::query().left_joins(Club::sponsored_banner).select(Club::name).to_sql(d),
         "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
         "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
     );
@@ -173,7 +173,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(club.map(|c| c.name), Some("Moustache".to_owned()));
 
     // Scope: `exists`, `missing`.
-    let by = |cond| Club::query().filter(cond).order_by(Club::id);
+    let by = |cond| Club::query().filter(cond).order(Club::id);
     let names = |clubs: Vec<Club>| clubs.into_iter().map(|c| c.name).collect::<Vec<_>>();
     assert_eq!(
         names(by(Club::sponsored_member.exists()).all(db).await?),
@@ -190,7 +190,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // Join.
     let joined: Vec<String> = Club::query()
-        .join(Club::sponsored_member)
+        .joins(Club::sponsored_member)
         .select(Member::name)
         .all(db)
         .await?;
@@ -198,9 +198,9 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
 
     // Preload: one statement per relation, a missing target is `None`.
     let clubs = Club::query()
-        .with(Club::sponsored_member)
-        .with(Club::sponsored_banner)
-        .order_by(Club::id)
+        .includes(Club::sponsored_member)
+        .includes(Club::sponsored_banner)
+        .order(Club::id)
         .all(db)
         .await?;
     assert_eq!(

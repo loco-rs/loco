@@ -158,7 +158,7 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
         .await
         .unwrap();
     let designer = TouchDesigner::query()
-        .order_by(TouchDesigner::id.desc())
+        .order(TouchDesigner::id.desc())
         .first(&tx)
         .await
         .unwrap()

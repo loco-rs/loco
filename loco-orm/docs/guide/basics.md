@@ -19,7 +19,7 @@ changeset, so that a wrong column name, a wrong value type, a missing required
 column, or reading a relation that was not loaded are compile errors.
 
 It is deliberately close to Active Record in vocabulary (`find`, `find_by`,
-`filter` for `where`, `order_by`, `has_many`, `belongs_to`, migrations with
+`filter` for `where`, `order`, `has_many`, `belongs_to`, migrations with
 `create_table`) and deliberately different where Ruby's dynamism does the work in
 Rails: nothing is discovered at run time, nothing loads lazily, and every database
 call names the executor it runs on.
@@ -308,7 +308,7 @@ pub struct LegacyCustomer {
 ### 4.1 Views and tables without a key
 
 A database view is a model marked `view`. It reads like a table and cannot be
-written: `new`, `insert_many`, `change`, `update_all`, `delete_all` and `delete`
+written: `new`, `insert_all`, `change`, `update_all`, `delete_all` and `delete`
 do not compile. A view never assumes `id` is its key; mark the key with `#[key]`
 when the view exposes one, and `find` and `reload` work.
 
@@ -332,7 +332,7 @@ pub struct Ebook {
 ```
 
 A table without a primary key is `key = none`. It is written in bulk (`create`,
-`insert_many`, `update_all`, `delete_all`) but has no `find`, `update` or `delete`
+`insert_all`, `update_all`, `delete_all`) but has no `find`, `update` or `delete`
 of one record, and cannot be the source of a `has_many` or `has_one`.
 
 ```rust
@@ -377,7 +377,7 @@ Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there i
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
 When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
-reading it back, and `Book::insert_many(rows).run(db)` inserts many rows in one
+reading it back, and `Book::insert_all(rows).run(db)` inserts many rows in one
 statement; both are in [querying §28](querying.md).
 
 ### 5.2 Read
@@ -391,7 +391,7 @@ let book: Book = Book::find(id, db).await?;                       // Err(Error::
 let found: Option<Book> = Book::find_by(Book::isbn.eq("978-1593278281"), db).await?;
 
 let recent: Vec<Book> = Book::filter(Book::year_published.ge(2020) & Book::out_of_print.eq(false))
-    .order_by(Book::created_at.desc())
+    .order(Book::created_at.desc())
     .limit(10)
     .all(db)
     .await?;
@@ -670,7 +670,7 @@ Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
 // Many rows on the pool (a list that needs several statements opens its own
 // transaction); equal isbns collapse into the last row, which takes the
 // position of its last occurrence (insert order, and new ids, follow it).
-Book::upsert_many([new_book(), new_book()])
+Book::upsert_all([new_book(), new_book()])
     .on_conflict(Book::isbn)
     .update(Book::title)
     .run(db)
@@ -706,18 +706,18 @@ and `delete_all` on a query (one statement, no hooks).
 
 `update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().x(..).update_all(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
-not an `i64`; to match by key across tables use `.join(Copy::book)`.
+not an `i64`; to match by key across tables use `.joins(Copy::book)`.
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:
 `Review::query().all_rows().delete_all(db)`. A query with a `limit` is not
-unfiltered: `order_by(..).limit(n)` followed by `update_all` or `delete_all` writes
+unfiltered: `order(..).limit(n)` followed by `update_all` or `delete_all` writes
 those `n` rows ([querying §29](querying.md)).
 
 ## 6. Validations
 
 Field rules are attributes; they run before any statement of `create`, `update`,
-`insert_many` and `upsert_many`:
+`insert_all` and `upsert_all`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,no_run
@@ -919,7 +919,7 @@ assert_ne!(document.pid, Uuid::nil());
 # Ok(()) }
 ```
 
-`insert_many` and `upsert` fill the column the same way. `#[column(generate)]` with no
+`insert_all` and `upsert` fill the column the same way. `#[column(generate)]` with no
 path says "a callback fills this": the column is not required by the create shape, a
 `before_validation` or `before_create` callback sets it with `Draft::set` (for example a
 slug made from the title), and a row still without it when it is written fails with
@@ -1020,8 +1020,8 @@ enclosing block rolls back. `after_commit` runs once the outermost transaction h
 committed, in the order the writes were made; `after_rollback` runs when the write was
 undone, whether the transaction rolled back, failed to commit, or a savepoint around
 the write rolled back (a savepoint that rolls back drops the `after_commit` of the
-writes inside it). Bulk operations (`insert_many`, `update_all`, `delete_all`,
-`upsert_many`) and `touch` run no hooks.
+writes inside it). Bulk operations (`insert_all`, `update_all`, `delete_all`,
+`upsert_all`) and `touch` run no hooks.
 
 ## 8. Migrations
 
@@ -1089,10 +1089,10 @@ Relations are declared as attributes on the struct and used as typed constants:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author) -> Result<()> {
 // A query for one record's children.
-let books: Vec<Book> = author.related(Author::books).order_by(Book::title).all(db).await?;
+let books: Vec<Book> = author.related(Author::books).order(Book::title).all(db).await?;
 
 // Eager loading: two statements in total, whatever the number of authors.
-let authors = Author::query().with(Author::books).all(db).await?;
+let authors = Author::query().includes(Author::books).all(db).await?;
 for a in &authors {
     println!("{} wrote {} books", a.last_name, a.books().len());
 }
@@ -1100,7 +1100,7 @@ for a in &authors {
 # Ok(()) }
 ```
 
-`a.books()` exists only because the query said `.with(Author::books)`. Without it
+`a.books()` exists only because the query said `.includes(Author::books)`. Without it
 the call does not compile, so an N+1 query cannot be written by accident. The
 associations chapter has the details.
 
@@ -1281,7 +1281,7 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 
 | Variant | Meaning |
 |---|---|
-| `Error::NotFound { model, lookup }` (match it as `Error::NotFound { .. }`, or `error.is_not_found()`) | `find`, `one`, `required` found no row |
+| `Error::NotFound { model, lookup }` (match it as `Error::NotFound { .. }`, or `error.is_not_found()`) | `find`, `sole`, `required` found no row |
 | `Error::Validation(ValidationErrors)` | a rule failed before any statement was sent (§6) |
 | `Error::UniqueViolation(Violation)` and `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `ExclusionViolation` | the database refused the write |
 | `Error::UnfilteredWrite { operation }` | `update_all` / `delete_all` without a filter or `.all_rows()` |
@@ -1374,7 +1374,7 @@ The Rails sections of the multiple-databases guide, in this order:
   `Book::count(&db)`. Rails' "wait for the replica after a write" delay and its
   per-request role middleware are an application policy here, not a hidden default.
 - **Joins across databases and associations.** A relation lives inside one database:
-  `book.related(Book::author).one(&db)` is one statement on `db`. For rows in two
+  `book.related(Book::author).sole(&db)` is one statement on `db`. For rows in two
   databases, load one side and pass its keys to the other
   (`Review::filter(Review::book_id.in_list(ids)).all(&analytics)`); there is nothing
   like `disable_joins` to turn on, because there is no implicit second query to disable.
@@ -1471,7 +1471,7 @@ pub struct Pet {
 let ann = Owner::new().id(Uuid::new_v4()).name("ann").create(db).await?;
 let rex = Pet::new().id(Uuid::new_v4()).owner_id(ann.id).name("rex").create(db).await?;
 
-let owner = rex.related(Pet::owner).one(db).await?;          // follows the uuid key
+let owner = rex.related(Pet::owner).sole(db).await?;          // follows the uuid key
 let pets = ann.related(Owner::pets).all(db).await?;
 let found = Owner::find(ann.id, db).await?;                    // `find` takes the Uuid
 assert_eq!((owner.id, pets.len(), found.id), (ann.id, 1, ann.id));
@@ -1494,7 +1494,7 @@ page, and a count of the same query without limit and offset).
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let page = Book::query()
-    .order_by(Book::title)
+    .order(Book::title)
     .paginate(2, 20, db)       // page 2, 20 per page
     .await?;
 println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
@@ -1504,7 +1504,7 @@ for book in &page.items {
 
 // Any filter and order come first; `Model::paginate` is the whole table.
 let recent = Book::filter(Book::year_published.ge(2000))
-    .order_by(Book::year_published.desc())
+    .order(Book::year_published.desc())
     .paginate(1, 10, db)
     .await?;
 let everything = Book::paginate(1, 50, db).await?;
@@ -1514,7 +1514,7 @@ let everything = Book::paginate(1, 50, db).await?;
 
 Pages start at 1: page 0 is page 1 and a page size of 0 is 1 (kaminari's rule), so a
 query string from a client is never an error. A page past the end has no rows and still
-reports the total. Without an `order_by`, the page is ordered by the key, so the pages
+reports the total. Without an `order`, the page is ordered by the key, so the pages
 do not overlap. `loco-orm/tests/features_pagination.rs` runs this page on both
 databases.
 
@@ -1580,7 +1580,7 @@ indexes, foreign keys, checks: migrations §3.6); validations give the user a me
 before a statement is sent. They are checked in Rust, per column, with a typed error
 kind, not parsed out of a database error.
 
-*Triggers.* `create`, `update`, `insert_many`, `upsert` and `upsert_many` validate, before
+*Triggers.* `create`, `update`, `insert_all`, `upsert` and `upsert_all` validate, before
 any statement; an update checks the columns it sets. `update_all`, `delete_all`, `touch`
 and the counter calls do not (they have no row values to check).
 
@@ -1807,7 +1807,7 @@ impl Callbacks for Timed {
 
 ### 19.3 Skipping, suppressing, halting
 
-- *Skipping.* The bulk calls `insert_many`, `update_all`, `delete_all` and `upsert_many` run no
+- *Skipping.* The bulk calls `insert_all`, `update_all`, `delete_all` and `upsert_all` run no
   callback and no validation of an update, as in Rails; `touch` runs only `after_touch`
   and the commit callbacks. There is no `skip_callback` that unregisters one at run time:
   the chain is fixed by the type, so a call that must not run callbacks calls the bulk
@@ -1999,7 +1999,7 @@ a one-column result (`None` for any other width).
 
 ## 22. Reference: upserts, cache keys, tokens, passwords and guards
 
-**Upserts.** `upsert_many` builds an `Upsert`, and `Upsert::on_conflict` (or `on_conflict_expr`) gives an `UpsertOn`, an upsert with its conflict target; the state `S` says what a conflict does:
+**Upserts.** `upsert_all` builds an `Upsert`, and `Upsert::on_conflict` (or `on_conflict_expr`) gives an `UpsertOn`, an upsert with its conflict target; the state `S` says what a conflict does:
 `Ignoring` skips it (`ignore`), `Copying` copies the proposed value into the named columns and no others (`update(cols)`,
 Rails' `update_only:`), and `Updates` is a conflict that updates (`set`, `update_all_columns`). Combining `update(cols)` with
 `set` is a compile error rather than Rails' `ArgumentError`. `Upsert::on_conflict_expr` names the expression of a unique
@@ -2235,14 +2235,14 @@ assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
 assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
 ```
 
-**`group_by` → `having` → `select`, in that order.**
+**`group` → `having` → `select`, in that order.**
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
-    .group_by(Book::author_id)
+    .group(Book::author_id)
     .having(sum(Book::price).gt(Decimal::new(50, 0)))
     .select((Book::author_id, sum(Book::price)))
     .all(db).await?;

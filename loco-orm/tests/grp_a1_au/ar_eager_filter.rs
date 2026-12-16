@@ -1,6 +1,6 @@
 //! Unit AR (D1348): a typed filter on the eager-joined table after `query()`. A model with
 //! `default_eager_load = [author]` has `Model::query()` over the scope that includes the joined
-//! `Author`, so `Post::query().filter(Author::active.eq(true))` type-checks (no `.join(..)`
+//! `Author`, so `Post::query().filter(Author::active.eq(true))` type-checks (no `.joins(..)`
 //! needed) and sends the statement's one `LEFT JOIN` with the `WHERE`. SQLite and (with
 //! `ORM_PG_URL`) Postgres. `docs/guide/querying.md` §356 is `guide_default_eager`.
 #![allow(
@@ -122,7 +122,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The filter on the eager table follows `query()` directly: one statement, one LEFT JOIN.
     let live = Post::query()
         .filter(Author::active.eq(true))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await?;
     let sql = take(&seen);
@@ -151,8 +151,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Ordering, counting and aggregates over the joined column.
     let by_author = Post::query()
-        .order_by(Author::name.desc())
-        .order_by(Post::id)
+        .order(Author::name.desc())
+        .order(Post::id)
         .all(db)
         .await?;
     assert_eq!(by_author[0].title, "three");
@@ -178,10 +178,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(notes[0].body, "b");
     assert_eq!(notes[0].topic().label, "sql");
 
-    // The explicit `.join(..)` form still works: it grows the scope as before and reuses the
+    // The explicit `.joins(..)` form still works: it grows the scope as before and reuses the
     // eager join (one INNER JOIN, not two).
     let joined = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .filter(Author::active.eq(true))
         .all(db)
         .await?;
@@ -189,7 +189,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(joined.len(), 2);
     assert_eq!(sql[0].matches("JOIN").count(), 1, "{}", sql[0]);
     assert!(sql[0].contains("INNER JOIN"), "{}", sql[0]);
-    let model_join = Post::join(Post::author)
+    let model_join = Post::joins(Post::author)
         .filter(Author::active.eq(false))
         .all(db)
         .await?;

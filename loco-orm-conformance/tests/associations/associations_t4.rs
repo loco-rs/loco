@@ -51,7 +51,7 @@ async fn thinking(tx: &Transaction<'_>) -> f1::Post {
 
 async fn people_names(post: &f1::Post, tx: &Transaction<'_>) -> Vec<String> {
     post.related(f1::Post::people)
-        .order_by(f1::Person::id)
+        .order(f1::Person::id)
         .all(tx)
         .await
         .unwrap()
@@ -122,7 +122,7 @@ async fn associations__has_many_through_associations__test_collection_create_wit
     check("L1005", &joined);
     let all = mary
         .related(t4::Author::named_categories)
-        .order_by(t4::Category::id)
+        .order(t4::Category::id)
         .all(&tx)
         .await;
     check("L1006", &relation("Category", &all));
@@ -325,7 +325,7 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
     let categories = david.related(t4::Author::essay_categories).all(&tx).await;
     check("L1154", &relation("Category", &categories));
     let joined = t4::Author::query()
-        .join(t4::Author::essay_categories)
+        .joins(t4::Author::essay_categories)
         .filter(t4::Category::id.eq(general.id))
         .first(&tx)
         .await
@@ -334,7 +334,7 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
     let owners = david.related(t4::Author::essay_owners).all(&tx).await;
     check("L1159", &relation("Owner", &owners));
     let by_owner = t4::Author::query()
-        .join(t4::Author::essay_owners)
+        .joins(t4::Author::essay_owners)
         .filter(t4::Owner::name.eq("blackbeard"))
         .first(&tx)
         .await
@@ -347,7 +347,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = t4::Author::query()
-        .order_by(t4::Author::id)
+        .order(t4::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -358,8 +358,8 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .await;
     check("L1115", &relation("LazyReader", &read));
     let preloaded = t4::Author::query()
-        .with(t4::Author::lazy_readers_skimmers_or_not)
-        .order_by(t4::Author::id)
+        .includes(t4::Author::lazy_readers_skimmers_or_not)
+        .order(t4::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -373,7 +373,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     );
     let eager = t4::Author::query()
         .eager_load(t4::Author::lazy_readers_skimmers_or_not)
-        .order_by(t4::Author::id)
+        .order(t4::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -403,8 +403,8 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
         .await
         .unwrap();
     let preloaded = t4::TaggedPost::query()
-        .with(t4::TaggedPost::tags)
-        .order_by(t4::TaggedPost::id)
+        .includes(t4::TaggedPost::tags)
+        .order(t4::TaggedPost::id)
         .last(&tx)
         .await
         .unwrap()
@@ -415,7 +415,7 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
     );
     let eager = t4::TaggedPost::query()
         .eager_load(t4::TaggedPost::tags)
-        .order_by(t4::TaggedPost::id)
+        .order(t4::TaggedPost::id)
         .last(&tx)
         .await
         .unwrap()
@@ -447,7 +447,7 @@ async fn associations__has_many_through_associations__test_associating_new() {
         .unwrap();
     let people = thinking
         .related(CPost::people)
-        .order_by(HmtPerson::id)
+        .order(HmtPerson::id)
         .all(&tx)
         .await;
     check("L346", &relation("Person", &people));
@@ -461,9 +461,9 @@ async fn associations__has_many_through_associations__test_preload_with_nested_a
     let tx = cx.tx().await;
     let posts = o1::Post::query()
         .filter(o1::Post::id.in_list([Id::new(1), Id::new(2)]))
-        .with(o1::Post::author)
-        .with(o1::Post::author_favorites_with_scope)
-        .order_by(o1::Post::id)
+        .includes(o1::Post::author)
+        .includes(o1::Post::author_favorites_with_scope)
+        .order(o1::Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -499,7 +499,7 @@ async fn associations__has_many_through_associations__test_preload_sti_middle_re
         .await
         .unwrap();
     let club1 = en::EnClub::filter(en::EnClub::id.eq(club.id))
-        .with(en::EnClub::members)
+        .includes(en::EnClub::members)
         .first(&tx)
         .await
         .unwrap()
@@ -525,7 +525,7 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
     check("L411", &post.id);
     let person = f1::Person::query()
         .filter(f1::Person::first_name.eq("Sean"))
-        .order_by(f1::Person::id)
+        .order(f1::Person::id)
         .first(&tx)
         .await
         .unwrap()
@@ -533,7 +533,7 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
     check("L412", &person.id);
     let reader = post
         .related(f1::Post::readers)
-        .order_by(f1::Reader::id)
+        .order(f1::Reader::id)
         .first(&tx)
         .await
         .unwrap()
@@ -854,7 +854,7 @@ async fn associations__has_many_through_associations__test_create_should_not_rai
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = XCznAuthor::query()
-        .order_by(XCznAuthor::id)
+        .order(XCznAuthor::id)
         .first(&tx)
         .await
         .unwrap()

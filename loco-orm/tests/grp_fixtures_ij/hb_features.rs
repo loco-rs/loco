@@ -70,7 +70,7 @@ trait CommentsExtension {
 
 impl CommentsExtension for HasManyOf<'_, post::comments> {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>> {
-        self.query().order_by(Comment::id.desc()).first(db).await
+        self.query().order(Comment::id.desc()).first(db).await
     }
 }
 
@@ -81,7 +81,7 @@ trait TagsExtension {
 
 impl TagsExtension for HabtmOf<'_, post::tags> {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Tag>> {
-        self.query().order_by(Tag::id.desc()).first(db).await
+        self.query().order(Tag::id.desc()).first(db).await
     }
 }
 
@@ -222,7 +222,7 @@ fn an_extension_reads_the_collection_as_a_query() {
         |d| {
             post.assoc(Post::tags)
                 .query()
-                .order_by(Tag::id.desc())
+                .order(Tag::id.desc())
                 .to_sql(d)
         },
         r#"SELECT "hb_tags"."id", "hb_tags"."name" FROM "hb_tags" INNER JOIN "hb_posts_tags" ON "hb_tags"."id" = "hb_posts_tags"."tag_id" WHERE "hb_posts_tags"."post_id" = ? ORDER BY "hb_tags"."id" DESC"#,
@@ -257,7 +257,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// `post.comments.find_most_recent`, `post.tags.find_most_recent` and the reflection of both.
 async fn guide_reflection_page(db: &Db) -> Result<()> {
-    let welcome = Post::query().order_by(Post::id).first(db).await?.unwrap();
+    let welcome = Post::query().order(Post::id).first(db).await?.unwrap();
     let newest = welcome
         .assoc(Post::comments)
         .find_most_recent(db)

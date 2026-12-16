@@ -33,7 +33,7 @@ async fn associations__join_model__test_has_many_through_has_many_find_condition
     let comment = david
         .related(k::Author::comments)
         .filter(raw::condition("comments.\"type\"='SpecialComment'"))
-        .order_by(raw_expr::<i64>("comments.id"))
+        .order(raw_expr::<i64>("comments.id"))
         .first(&tx)
         .await
         .unwrap();
@@ -46,8 +46,8 @@ async fn associations__join_model__test_eager_association_with_scope_with_string
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = XcPost::query()
-        .join(XcPost::very_special_comment_with_string_joins)
-        .order_by(XcPost::id)
+        .joins(XcPost::very_special_comment_with_string_joins)
+        .order(XcPost::id)
         .first(&tx)
         .await
         .unwrap();
@@ -64,7 +64,7 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_gr
     let person = Person::query()
         .eager_load(Person::primary_contact.eager_load(Person::primary_contact))
         .filter(raw::condition("primary_contacts_people_2.first_name = ?").bind("Susan".to_owned()))
-        .order_by(raw_expr::<i64>("people.id"))
+        .order(raw_expr::<i64>("people.id"))
         .first(&tx)
         .await
         .unwrap();
@@ -80,8 +80,8 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = XcAuthor::query()
-        .join(XcAuthor::comments_for_first_author)
-        .join_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
+        .joins(XcAuthor::comments_for_first_author)
+        .joins_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
         .eager_load(XcAuthor::categories)
         .first(&tx)
         .await

@@ -34,7 +34,7 @@ fn t(s: &str) -> Time {
 }
 
 async fn names(db: &Db, q: Query<Slot, Slot>) -> Vec<String> {
-    q.order_by((Slot::at.asc(), Slot::id.asc()))
+    q.order((Slot::at.asc(), Slot::id.asc()))
         .all(db)
         .await
         .unwrap()
@@ -56,7 +56,7 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         Slot::new().name(n).at(Some(t(at))).create(db).await?;
     }
     // Round trip and order: the same on both dialects.
-    let rows = Slot::query().order_by(Slot::id).all(db).await?;
+    let rows = Slot::query().order(Slot::id).all(db).await?;
     assert_eq!(
         rows.iter()
             .map(|s| s.at.unwrap().to_string())
@@ -77,7 +77,7 @@ async fn every_check(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
     );
     if sqlite {
         // The stored text is Rails' spelling: the fraction only when the microseconds are not zero (recorded traces).
-        let stored = Stored::query().order_by(Stored::id).all(db).await?;
+        let stored = Stored::query().order(Stored::id).all(db).await?;
         assert_eq!(stored[0].at.as_deref(), Some("2000-01-01 23:59:59"));
         // A row Rails wrote, and a bare time written by hand, read and sort with ours.
         raw::execute(

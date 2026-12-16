@@ -28,7 +28,7 @@ fn renders_on_postgres() {
     let sql = Post::query()
         .filter(doc!().matches(q.clone()))
         .select((Post::id, doc!().rank(q.clone())))
-        .order_by(doc!().rank(q).desc())
+        .order(doc!().rank(q).desc())
         .to_sql(Dialect::Postgres)
         .unwrap();
     assert!(

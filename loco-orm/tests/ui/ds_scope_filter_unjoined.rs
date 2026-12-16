@@ -1,6 +1,6 @@
 use loco_orm::prelude::*;
 
-// A `default_scope` may filter on a table it joins (`q.join(Post::author).filter(Author::active..)`).
+// A `default_scope` may filter on a table it joins (`q.joins(Post::author).filter(Author::active..)`).
 // Filtering on `Author` without the join is the Rails "no such column" error at run time; here the
 // query's scope has not joined `Author`, so it does not compile.
 #[model(table = "ds_authors")]

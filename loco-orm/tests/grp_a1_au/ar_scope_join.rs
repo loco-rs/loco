@@ -22,7 +22,7 @@ pub struct Author {
 }
 
 /// `default_scope { joins(:author).where(authors: { active: true }) }`: the posts of active authors.
-#[model(table = "sj_posts", default_scope = |q| q.join(Post::author).filter(Author::active.eq(true)))]
+#[model(table = "sj_posts", default_scope = |q| q.joins(Post::author).filter(Author::active.eq(true)))]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 pub struct Post {
@@ -32,7 +32,7 @@ pub struct Post {
 }
 
 /// The same table with the scope also on a record's own writes (`all_queries: true`).
-#[model(table = "sj_posts", default_scope_all_queries = |q| q.join(Entry::author).filter(Author::active.eq(true)))]
+#[model(table = "sj_posts", default_scope_all_queries = |q| q.joins(Entry::author).filter(Author::active.eq(true)))]
 #[belongs_to(author: Author)]
 pub struct Entry {
     pub id: Id<Entry>,
@@ -42,7 +42,7 @@ pub struct Entry {
 
 /// A named function scope that joins: it returns the joined query and the model takes it as is.
 fn with_live_author(q: Query<Memo>) -> Query<Memo, impl Sized> {
-    q.join(Memo::author).filter(Author::active.eq(true))
+    q.joins(Memo::author).filter(Author::active.eq(true))
 }
 
 #[model(table = "sj_posts", default_scope = with_live_author)]
@@ -154,7 +154,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         r#"FROM "sj_posts" {JOIN_AUTHOR} WHERE "sj_authors"."active""#
     )));
     let titles: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await?
         .into_iter()
@@ -255,7 +255,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     const COMMENT: &str = r#""sj_comments"."id" AS "t0_r0", "sj_comments"."post_id" AS "t0_r1", "sj_comments"."body" AS "t0_r2""#;
     const POST_JOIN: &str = r#""sj_posts" ON "sj_posts"."id" = "sj_comments"."post_id""#;
     const SCOPE_ON: &str = r#"INNER JOIN "sj_authors" ON "sj_authors"."id" = "sj_posts"."author_id" AND "sj_authors"."active" = ?"#;
-    assert_eq!(Comment::query().join(Comment::post).count(db).await?, 1);
+    assert_eq!(Comment::query().joins(Comment::post).count(db).await?, 1);
     assert_eq!(
         last(&seen),
         fit(&format!(
@@ -263,7 +263,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ))
     );
     assert_eq!(
-        Comment::query().left_join(Comment::post).count(db).await?,
+        Comment::query().left_joins(Comment::post).count(db).await?,
         1
     );
     assert_eq!(
@@ -319,25 +319,25 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "{sql}"
         );
         let sql = Comment::query()
-            .left_join(Comment::post)
+            .left_joins(Comment::post)
             .to_sql(dialect)
             .unwrap();
         assert!(sql.contains(r#"INNER JOIN "sj_authors""#), "{sql}");
     }
-    // A preload (`with`) applies the scope too: the comment of a hidden post has no post to load.
+    // A preload (`includes`) applies the scope too: the comment of a hidden post has no post to load.
     assert!(matches!(
-        Comment::query().with(Comment::post).all(db).await,
+        Comment::query().includes(Comment::post).all(db).await,
         Err(Error::NotFound { .. })
     ));
     take(&seen);
 
     // A scope that joins the table the statement already reads: the scope's join is aliased and its
     // condition keeps naming the outer table (Rails does the same; see the guide).
-    assert_eq!(Author::query().join(Author::posts).count(db).await?, 2);
+    assert_eq!(Author::query().joins(Author::posts).count(db).await?, 2);
     assert!(last(&seen).contains(r#"INNER JOIN "sj_authors" AS "authors_sj_posts""#));
     let with = Author::query()
-        .with(Author::posts)
-        .order_by(Author::id)
+        .includes(Author::posts)
+        .order(Author::id)
         .all(db)
         .await?;
     assert_eq!(

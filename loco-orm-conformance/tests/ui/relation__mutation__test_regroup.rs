@@ -4,6 +4,6 @@ use loco_orm_conformance::ar::assoc::r1::Post;
 use loco_orm_conformance::prelude::*;
 
 fn main() {
-    let _ = Post::query().group_by(Post::title).regroup(Post::bar);
+    let _ = Post::query().group(Post::title).regroup(Post::bar);
 }
 // probe-expects: E0599

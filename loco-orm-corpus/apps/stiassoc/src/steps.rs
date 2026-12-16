@@ -50,19 +50,19 @@ async fn s01(db: &Db) -> Value {
     let k = Keeper::find(Id::new(1), db).await.unwrap();
     let animals = k
         .related(Keeper::animals)
-        .order_by(Animal::id)
+        .order(Animal::id)
         .all(db)
         .await
         .unwrap();
     let dogs = k
         .related(Keeper::dogs)
-        .order_by(Dog::id)
+        .order(Dog::id)
         .all(db)
         .await
         .unwrap();
     let cats = k
         .related(Keeper::cats)
-        .order_by(Cat::id)
+        .order(Cat::id)
         .all(db)
         .await
         .unwrap();
@@ -77,10 +77,10 @@ async fn s01(db: &Db) -> Value {
 /// S02 preload across subclasses: `Keeper.includes(:animals, :dogs, :cats)`, each animal as its subclass.
 async fn s02(db: &Db) -> Value {
     let keepers = Keeper::query()
-        .with(Keeper::animals)
-        .with(Keeper::dogs)
-        .with(Keeper::cats)
-        .order_by(Keeper::id)
+        .includes(Keeper::animals)
+        .includes(Keeper::dogs)
+        .includes(Keeper::cats)
+        .order(Keeper::id)
         .all(db)
         .await
         .unwrap();
@@ -98,7 +98,7 @@ async fn s02(db: &Db) -> Value {
 /// S03 a polymorphic reference to the STI base: the owner type column holds the base class name.
 async fn s03(db: &Db) -> Value {
     let before = toy_rows(db).await;
-    let toys = Toy::query().order_by(Toy::id).all(db).await.unwrap();
+    let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
     let made = Toy::new()
         .name("new")
         .owner(Id::<Animal>::new(2))
@@ -108,7 +108,7 @@ async fn s03(db: &Db) -> Value {
     let rex = Animal::find(Id::new(1), db).await.unwrap();
     let own: Vec<i64> = rex
         .related(Animal::toys)
-        .order_by(Toy::id)
+        .order(Toy::id)
         .all(db)
         .await
         .unwrap()
@@ -126,15 +126,15 @@ async fn s04(db: &Db) -> Value {
     let ids =
         |rows: Vec<crate::schema::Bone>| rows.iter().map(|b| b.id.into_inner()).collect::<Vec<_>>();
     let loaded = Keeper::query()
-        .with(Keeper::bones)
-        .order_by(Keeper::id)
+        .includes(Keeper::bones)
+        .order(Keeper::id)
         .all(db)
         .await
         .unwrap();
     json!({
-        "k1": ids(k1.related_through(Keeper::bones).order_by(crate::schema::Bone::id).all(db).await.unwrap()),
-        "k2": ids(k2.related_through(Keeper::bones).order_by(crate::schema::Bone::id).all(db).await.unwrap()),
-        "k3": ids(k3.related_through(Keeper::bones).order_by(crate::schema::Bone::id).all(db).await.unwrap()),
+        "k1": ids(k1.related_through(Keeper::bones).order(crate::schema::Bone::id).all(db).await.unwrap()),
+        "k2": ids(k2.related_through(Keeper::bones).order(crate::schema::Bone::id).all(db).await.unwrap()),
+        "k3": ids(k3.related_through(Keeper::bones).order(crate::schema::Bone::id).all(db).await.unwrap()),
         "preloaded": loaded.iter().map(|k| json!([k.id.into_inner(), k.bones().iter().map(|b| b.id.into_inner()).collect::<Vec<_>>()])).collect::<Vec<_>>(),
     })
 }
@@ -164,10 +164,10 @@ async fn s05(db: &Db) -> Value {
 
 /// S06 joins across STI links: only the links' own kinds are joined.
 async fn s06(db: &Db) -> Value {
-    let with_dogs = Keeper::query().join(Keeper::dogs).count(db).await.unwrap();
-    let with_cats = Keeper::query().join(Keeper::cats).count(db).await.unwrap();
+    let with_dogs = Keeper::query().joins(Keeper::dogs).count(db).await.unwrap();
+    let with_cats = Keeper::query().joins(Keeper::cats).count(db).await.unwrap();
     let with_animals = Keeper::query()
-        .join(Keeper::animals)
+        .joins(Keeper::animals)
         .count(db)
         .await
         .unwrap();
@@ -181,8 +181,8 @@ async fn s06(db: &Db) -> Value {
 /// S07 the polymorphic owner preloaded as its subclass, and a subclass reading the base's toys.
 async fn s07(db: &Db) -> Value {
     let toys = Toy::query()
-        .with(Toy::owner)
-        .order_by(Toy::id)
+        .includes(Toy::owner)
+        .order(Toy::id)
         .all(db)
         .await
         .unwrap();
@@ -199,7 +199,7 @@ async fn s07(db: &Db) -> Value {
     let ids = |rows: Vec<Toy>| rows.iter().map(|t| t.id.into_inner()).collect::<Vec<_>>();
     json!({
         "owners": owners,
-        "rex": ids(rex.related(Dog::toys).order_by(Toy::id).all(db).await.unwrap()),
-        "pip": ids(pip.related(Dog::toys).order_by(Toy::id).all(db).await.unwrap()),
+        "rex": ids(rex.related(Dog::toys).order(Toy::id).all(db).await.unwrap()),
+        "pip": ids(pip.related(Dog::toys).order(Toy::id).all(db).await.unwrap()),
     })
 }

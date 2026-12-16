@@ -158,7 +158,7 @@ async fn try_intervals<E: Executor>(
     let wd = date.weekday().number_from_monday() as i16;
     let rows =
         WeeklyHour::filter(WeeklyHour::resource_id.eq(resource_id) & WeeklyHour::weekday.eq(wd))
-            .order_by(WeeklyHour::opens_at)
+            .order(WeeklyHour::opens_at)
             .all(db)
             .await?;
     Ok(rows
@@ -226,7 +226,7 @@ async fn availability(
     let wd = date.weekday().number_from_monday() as i16;
     let rows =
         WeeklyHour::filter(WeeklyHour::resource_id.eq(*res.id.get()) & WeeklyHour::weekday.eq(wd))
-            .order_by(WeeklyHour::opens_at)
+            .order(WeeklyHour::opens_at)
             .all(db)
             .await
             .unwrap();
@@ -266,7 +266,7 @@ fn offset_fmt(secs: i64) -> String {
 
 async fn b01(db: &Db) -> Value {
     let locs = Location::query()
-        .order_by(Location::name)
+        .order(Location::name)
         .all(db)
         .await
         .unwrap();
@@ -359,8 +359,8 @@ async fn b07(db: &Db) -> Value {
     let by_col = Booking::filter(
         Booking::resource_id.in_list(rids.clone()) & Booking::local_date.eq(d(2026, 3, 8)),
     )
-    .order_by(Booking::starts_at)
-    .order_by(Booking::id)
+    .order(Booking::starts_at)
+    .order(Booking::id)
     .all(db)
     .await
     .unwrap();
@@ -369,8 +369,8 @@ async fn b07(db: &Db) -> Value {
     let by_rng = Booking::filter(
         Booking::resource_id.in_list(rids) & Booking::starts_at.ge(lo) & Booking::starts_at.lt(hi),
     )
-    .order_by(Booking::starts_at)
-    .order_by(Booking::id)
+    .order(Booking::starts_at)
+    .order(Booking::id)
     .all(db)
     .await
     .unwrap();
@@ -392,8 +392,8 @@ async fn b08(db: &Db) -> Value {
                 & Booking::ends_at.gt(a_ts)
                 & Booking::status.in_list(live_statuses()),
         )
-        .order_by(Booking::starts_at)
-        .order_by(Booking::id)
+        .order(Booking::starts_at)
+        .order(Booking::id)
         .all(db)
         .await
         .unwrap();
@@ -416,8 +416,8 @@ async fn b09(db: &Db) -> Value {
             & Booking::starts_at.ge(now)
             & Booking::status.in_list(vec!["held".to_string(), "confirmed".to_string()]),
     )
-    .order_by(Booking::starts_at)
-    .order_by(Booking::id)
+    .order(Booking::starts_at)
+    .order(Booking::id)
     .all(db)
     .await
     .unwrap();
@@ -520,8 +520,8 @@ async fn zones_by_resource(db: &Db) -> HashMap<i64, Tz> {
 
 async fn b12(db: &Db) -> Value {
     let rows = Booking::filter(Booking::local_date.eq(d(2028, 2, 29)))
-        .order_by(Booking::starts_at)
-        .order_by(Booking::id)
+        .order(Booking::starts_at)
+        .order(Booking::id)
         .all(db)
         .await
         .unwrap();
@@ -630,7 +630,7 @@ async fn b16(db: &Db) -> Value {
     let rows = WaitlistEntry::filter(
         WaitlistEntry::resource_id.eq(*r.id.get()) & WaitlistEntry::local_date.eq(d(2026, 3, 9)),
     )
-    .order_by(WaitlistEntry::position)
+    .order(WaitlistEntry::position)
     .all(db)
     .await
     .unwrap();
@@ -1032,7 +1032,7 @@ async fn b21(db: &Db) -> Value {
 
 async fn slot_instants_tx(db: &impl Executor, booking_id: i64) -> Vec<String> {
     BookingSlot::filter(BookingSlot::booking_id.eq(booking_id))
-        .order_by(BookingSlot::slot_start)
+        .order(BookingSlot::slot_start)
         .all(db)
         .await
         .unwrap()
@@ -1190,7 +1190,7 @@ async fn b30(db: &Db) -> Value {
         .transaction(async |tx| {
             let rows =
                 Booking::filter(Booking::status.eq("held") & Booking::hold_expires_at.le(ts(NOW)))
-                    .order_by(Booking::id)
+                    .order(Booking::id)
                     .all(tx)
                     .await?;
             for b in &rows {
@@ -1385,7 +1385,7 @@ async fn b36(db: &Db) -> Value {
                     & Booking::local_date.eq(d(2026, 4, 3))
                     & Booking::status.in_list(live_statuses()),
             )
-            .order_by(Booking::id)
+            .order(Booking::id)
             .all(tx)
             .await?;
             for b in &rows {
@@ -1418,7 +1418,7 @@ async fn b37(db: &Db) -> Value {
                     & WaitlistEntry::local_date.eq(old.local_date)
             };
             let entries = WaitlistEntry::filter(scope())
-                .order_by(WaitlistEntry::position)
+                .order(WaitlistEntry::position)
                 .all(tx)
                 .await?;
             let mut pick = None;
@@ -1452,7 +1452,7 @@ async fn b37(db: &Db) -> Value {
                 let pos = w.position;
                 w.delete(tx).await?;
                 let later = WaitlistEntry::filter(scope() & WaitlistEntry::position.gt(pos))
-                    .order_by(WaitlistEntry::position)
+                    .order(WaitlistEntry::position)
                     .all(tx)
                     .await?;
                 for x in later {
@@ -1462,7 +1462,7 @@ async fn b37(db: &Db) -> Value {
             }
             let mut list = Vec::new();
             for w in WaitlistEntry::filter(scope())
-                .order_by(WaitlistEntry::position)
+                .order(WaitlistEntry::position)
                 .all(tx)
                 .await?
             {
@@ -1489,7 +1489,7 @@ async fn b38(db: &Db) -> Value {
 
 async fn b39(db: &Db) -> Value {
     let rows = Customer::filter(Customer::name.eq("Zo\u{eb}"))
-        .order_by(Customer::email)
+        .order(Customer::email)
         .all(db)
         .await
         .unwrap();
@@ -1577,7 +1577,7 @@ async fn live_at(db: &Db, res: &str, z: Tz, from: i64, to: i64) -> Vec<Booking> 
             & Booking::starts_at.lt(ts(to))
             & Booking::status.in_list(live_statuses()),
     )
-    .order_by(Booking::starts_at)
+    .order(Booking::starts_at)
     .all(db)
     .await
     .unwrap()
@@ -1677,7 +1677,7 @@ async fn b42(db: &Db) -> Value {
             & BookingSlot::slot_start.ge(ts(lo))
             & BookingSlot::slot_start.lt(ts(lo + 86_400)),
     )
-    .order_by(BookingSlot::slot_start)
+    .order(BookingSlot::slot_start)
     .all(db)
     .await
     .unwrap();
@@ -1778,12 +1778,12 @@ async fn b44(db: &Db) -> Value {
     let w = || {
         Window::new()
             .partition_by(Booking::resource_id)
-            .order_by((Booking::starts_at, Booking::id))
+            .order((Booking::starts_at, Booking::id))
     };
     let wd = || {
         Window::new()
             .partition_by(Booking::resource_id)
-            .order_by(Booking::local_date)
+            .order(Booking::local_date)
     };
     let rows: Vec<(String, Date, i64, i64, i64, Option<Date>)> = Booking::query()
         .join_on::<Resource, _, _>(Booking::resource_id.eq(Resource::id.raw()))
@@ -1791,7 +1791,7 @@ async fn b44(db: &Db) -> Value {
             Resource::name.in_list(["NY Chair 1", "London Room A", "Lord Howe Studio"])
                 & Booking::status.in_list(live_statuses()),
         )
-        .order_by((Resource::name, Booking::starts_at, Booking::id))
+        .order((Resource::name, Booking::starts_at, Booking::id))
         .select((
             Resource::name,
             Booking::local_date,

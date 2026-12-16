@@ -43,7 +43,7 @@ async fn relations__test_do_not_double_quote_string_id() {
     // `Minivan.last`: no order of its own, so the key descending; spelled out here.
     let (van, sql) = capture(
         Minivan::query()
-            .order_by(Minivan::minivan_id.desc())
+            .order(Minivan::minivan_id.desc())
             .first(&tx),
     )
     .await;
@@ -63,7 +63,7 @@ async fn relations__test_do_not_double_quote_string_id_with_array() {
     let tx = cx.tx().await;
     let (van, sql) = capture(
         Minivan::query()
-            .order_by(Minivan::minivan_id.desc())
+            .order(Minivan::minivan_id.desc())
             .first(&tx),
     )
     .await;
@@ -148,14 +148,14 @@ async fn relations__test_order_with_hash_and_symbol_generates_the_same_sql() {
     let cx = Cx::new(FIXTURES).await;
     let d = cx.db().dialect();
     // `order(:id)` and `order(id: :asc)` are the one typed spelling.
-    let symbol = Sql::of(&Topic::query().order_by(Topic::id.asc()), d);
-    let hash = Sql::of(&Topic::query().order_by(Topic::id), d);
+    let symbol = Sql::of(&Topic::query().order(Topic::id.asc()), d);
+    let hash = Sql::of(&Topic::query().order(Topic::id), d);
     // Rails asserts the two texts are equal and records the text; the text is checked only
     // when both spellings gave it (else the opposite order stands in, which cannot match).
     let both = if symbol.statements == hash.statements {
         symbol
     } else {
-        Sql::of(&Topic::query().order_by(Topic::id.desc()), d)
+        Sql::of(&Topic::query().order(Topic::id.desc()), d)
     };
     check_relation_sql("L391", &both);
 }
@@ -214,7 +214,7 @@ async fn relations__test_last() {
     let tx = cx.tx().await;
     let (last, sql) = capture(async {
         Author::query().find(3, &tx).await.unwrap();
-        Author::query().order_by(Author::id.asc()).last(&tx).await
+        Author::query().order(Author::id.asc()).last(&tx).await
     })
     .await;
     check("L1012", &last.unwrap());
@@ -226,7 +226,7 @@ async fn relations__test_find_with_list_of_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::query()
-        .order_by(Author::id.asc())
+        .order(Author::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -293,7 +293,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
     let david = david.unwrap();
     let (posts, own) = capture(
         Post::filter(Post::author_id.eq(*david.id.get()))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .all(&tx),
     )
     .await;
@@ -303,7 +303,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
         Post::filter(
             Post::id.in_query(Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id)),
         )
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .all(&tx),
     )
     .await;
@@ -316,7 +316,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
             Post::id.in_query(Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id)),
         )
         .filter(Post::author_id.eq(*david.id.get()))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .all(&tx),
     )
     .await;
@@ -329,7 +329,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
             Post::filter(Post::id.in_query(
                 Post::filter(Post::author_id.in_list([*david.id.get()])).select(Post::id),
             ))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .all(&tx),
         )
         .await;
@@ -380,7 +380,7 @@ async fn relations__test_finding_with_asc_order_with_string() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(id: "asc")` is the ascending sort.
-    let (topics, sql) = capture(RTopic::query().order_by(RTopic::id.asc()).all(&tx)).await;
+    let (topics, sql) = capture(RTopic::query().order(RTopic::id.asc()).all(&tx)).await;
     let topics = topics.unwrap();
     check("L402", &topics.len());
     check_sql("L402", &sql);
@@ -404,7 +404,7 @@ async fn relations__test_finding_with_hash_conditions_on_joined_table() {
     // (`DependentFirm` is the STI subclass: `companies.type = 'DependentFirm'`).
     let (firms, sql) = capture(
         Company::query()
-            .join(Company::account)
+            .joins(Company::account)
             .filter(Company::type_.eq("DependentFirm"))
             .filter(Company::name.eq("RailsCore"))
             .filter(Account::credit_limit.between(55, 60))
@@ -445,7 +445,7 @@ async fn relations__test_select_takes_a_variable_list_of_args() {
     let (developer, select) = capture(
         RDeveloper::filter(RDeveloper::id.eq(david.id))
             .select((RDeveloper::name, RDeveloper::salary))
-            .order_by(RDeveloper::id.asc())
+            .order(RDeveloper::id.asc())
             .first(&tx),
     )
     .await;
@@ -459,9 +459,9 @@ async fn relations__test_select_takes_a_variable_list_of_args() {
 async fn relations__test_count_on_association_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (author, last) = capture(Author::query().order_by(Author::id.asc()).last(&tx)).await;
+    let (author, last) = capture(Author::query().order(Author::id.asc()).last(&tx)).await;
     let author = author.unwrap().unwrap();
-    let (another, first) = capture(Author::query().order_by(Author::id.asc()).first(&tx)).await;
+    let (another, first) = capture(Author::query().order(Author::id.asc()).first(&tx)).await;
     let another = another.unwrap().unwrap();
     let mine = || Post::filter(Post::author_id.eq(*author.id.get()));
     let (size, own) = capture(
@@ -672,11 +672,11 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_where() {
     // `Comment.includes(:post).where("posts.type": "Post")`.
     let relation = || {
         RComment::query()
-            .join(RComment::post)
+            .joins(RComment::post)
             .filter(RPost::type_.eq("Post"))
     };
     let by_subquery = RComment::filter(RComment::id.in_query(relation().select(RComment::id)))
-        .order_by(RComment::id.asc())
+        .order(RComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -690,7 +690,7 @@ async fn relations__test_loading_with_one_association_with_non_preload() {
     // `Post.eager_load(:last_comment).order("comments.id DESC")`: one joined statement.
     let posts = e4::LastPost::query()
         .eager_load(e4::LastPost::last_comment)
-        .order_by(t3::Comment::id.desc())
+        .order(t3::Comment::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -706,9 +706,9 @@ async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
     // the comments, then the taggings.
     let (post, sql) = capture(
         f1::Post::query()
-            .order_by(f1::Post::id.asc())
-            .with(f1::Post::comments)
-            .with(f1::Post::taggings)
+            .order(f1::Post::id.asc())
+            .includes(f1::Post::comments)
+            .includes(f1::Post::taggings)
             .first(&tx),
     )
     .await;
@@ -725,8 +725,8 @@ async fn relations__test_extracted_association() {
     let authors = || {
         capture(async {
             let posts = f1::Post::query()
-                .order_by(f1::Post::id.asc())
-                .with(f1::Post::author)
+                .order(f1::Post::id.asc())
+                .includes(f1::Post::author)
                 .all(&tx)
                 .await
                 .unwrap();
@@ -743,7 +743,7 @@ async fn relations__test_extracted_association() {
     check("L671", &relation_authors);
     // `Post.all.collect(&:author)`: each post's author read by an explicit statement.
     let posts = f1::Post::query()
-        .order_by(f1::Post::id.asc())
+        .order(f1::Post::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -761,17 +761,17 @@ async fn relations__test_select_with_subquery_in_from_uses_original_table_name()
     // Rails avoids SQLite's subquery flattening with `distinct`.
     let (ids, sql) = capture(async {
         RComment::query()
-            .join(RComment::post)
+            .joins(RComment::post)
             .select(RComment::id)
-            .order_by(RComment::id.asc())
+            .order(RComment::id.asc())
             .all(&tx)
             .await
             .unwrap();
         RComment::query()
             .from_query(RComment::query().distinct())
-            .join(RComment::post)
+            .joins(RComment::post)
             .select(RComment::id)
-            .order_by(RComment::id.asc())
+            .order(RComment::id.asc())
             .all(&tx)
             .await
             .unwrap()
@@ -789,15 +789,15 @@ async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() 
     // `pluck(:id)` is the key list of the query.
     let (ids, sql) = capture(async {
         RComment::query()
-            .join(RComment::post)
-            .order_by(RComment::id.asc())
+            .joins(RComment::post)
+            .order(RComment::id.asc())
             .ids(&tx)
             .await
             .unwrap();
         RComment::query()
             .from_query(RComment::query())
-            .join(RComment::post)
-            .order_by(RComment::id.asc())
+            .joins(RComment::post)
+            .order(RComment::id.asc())
             .ids(&tx)
             .await
             .unwrap()
@@ -817,9 +817,9 @@ async fn relations__test_two_scopes_with_includes_should_not_drop_any_include() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let car = NqCar::query()
-        .order_by(NqCar::id)
-        .with(NqCar::engines)
-        .with(NqCar::tires)
+        .order(NqCar::id)
+        .includes(NqCar::engines)
+        .includes(NqCar::tires)
         .first(&tx)
         .await
         .unwrap()
@@ -839,14 +839,14 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let counts = || {
-        MsComment::query().group_by(MsComment::type_).select((
+        MsComment::query().group(MsComment::type_).select((
             count_of(MsComment::post_id).as_(MsGroupedComment::post_count),
             MsComment::type_.as_(MsGroupedComment::type_),
         ))
     };
     // `Comment.from(relation, "grouped_comments").group("type").average("post_count")`
     let averages = Query::<MsGroupedComment>::derived(counts())
-        .group_by(MsGroupedComment::type_)
+        .group(MsGroupedComment::type_)
         .select((MsGroupedComment::type_, avg(MsGroupedComment::post_count)))
         .all(&tx)
         .await
@@ -868,16 +868,16 @@ async fn relations__test_blank_like_arguments_to_query_methods_dont_raise_errors
     let cx = Cx::new(FIXTURES).await;
     let dialect = cx.db().dialect();
     check_relation_sql("L590", &Sql::of(&Topic::query().references(()), dialect));
-    check_relation_sql("L591", &Sql::of(&Topic::query().with(()), dialect));
-    check_relation_sql("L592", &Sql::of(&Topic::query().with(()), dialect));
-    check_relation_sql("L593", &Sql::of(&Topic::query().group_by(()), dialect));
+    check_relation_sql("L591", &Sql::of(&Topic::query().includes(()), dialect));
+    check_relation_sql("L592", &Sql::of(&Topic::query().includes(()), dialect));
+    check_relation_sql("L593", &Sql::of(&Topic::query().group(()), dialect));
     check_relation_sql("L594", &Sql::of(&Topic::query().reorder(()), dialect));
-    check_relation_sql("L595", &Sql::of(&Topic::query().order_by(()), dialect));
+    check_relation_sql("L595", &Sql::of(&Topic::query().order(()), dialect));
     check_relation_sql("L596", &Sql::of(&Topic::query().eager_load(()), dialect));
     check_relation_sql("L597", &Sql::of(&Topic::query().reselect(()), dialect));
     check_relation_sql("L598", &Sql::of(&Topic::query().unscope(()), dialect));
-    check_relation_sql("L599", &Sql::of(&Topic::query().join(()), dialect));
-    check_relation_sql("L600", &Sql::of(&Topic::query().left_join(()), dialect));
+    check_relation_sql("L599", &Sql::of(&Topic::query().joins(()), dialect));
+    check_relation_sql("L600", &Sql::of(&Topic::query().left_joins(()), dialect));
     check_relation_sql(
         "L601",
         &Sql::of(&Topic::query().optimizer_hints(()), dialect),
@@ -894,7 +894,7 @@ async fn relations__test_finding_with_desc_order_with_string() {
     let tx = cx.tx().await;
     // `order(id: "desc")` is the descending sort.
     let topics = RTopic::query()
-        .order_by(RTopic::id.desc())
+        .order(RTopic::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -908,11 +908,11 @@ async fn relations__test_support_upper_and_lower_case_directions() {
     let cx = Cx::new(FIXTURES).await;
     let d = cx.db().dialect();
     // `"ASC"`, `"asc"`, `:ASC` and `:asc` all name the one direction.
-    let asc = Sql::of(&Topic::query().order_by(Topic::id.asc()), d);
+    let asc = Sql::of(&Topic::query().order(Topic::id.asc()), d);
     for key in ["L407", "L408", "L409", "L410"] {
         check_relation_sql(key, &asc);
     }
-    let desc = Sql::of(&Topic::query().order_by(Topic::id.desc()), d);
+    let desc = Sql::of(&Topic::query().order(Topic::id.desc()), d);
     for key in ["L412", "L413", "L414", "L415"] {
         check_relation_sql(key, &desc);
     }

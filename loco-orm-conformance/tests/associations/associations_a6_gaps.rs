@@ -130,7 +130,7 @@ async fn associations__test_has_many_association_with_composite_foreign_key_load
         .unwrap();
     let comments = blog_post
         .related(ShBlogPost::comments)
-        .order_by(ShComment::id)
+        .order(ShComment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -181,7 +181,7 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
     }
     let found = order
         .related(CrOrder::order_agreements)
-        .order_by(CrOrderAgreement::id)
+        .order(CrOrderAgreement::id)
         .all(&tx)
         .await
         .unwrap();
@@ -221,7 +221,7 @@ async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints
         .unwrap();
     let query = AgShPost::query()
         .filter(AgShPost::id.eq(child.id))
-        .with(AgShPost::parent);
+        .includes(AgShPost::parent);
     let loaded = query.all(&tx).await.unwrap();
     check("L308", &loaded[0].parent());
 }
@@ -233,7 +233,7 @@ async fn associations__test_preloads_model_with_query_constraints_by_explicitly_
     let tx = cx.tx().await;
     let comments = ShComment::query()
         .filter(ShComment::id.eq(GREAT_COMMENT))
-        .with(ShComment::blog_post_by_id)
+        .includes(ShComment::blog_post_by_id)
         .all(&tx)
         .await
         .unwrap();

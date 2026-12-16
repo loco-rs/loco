@@ -51,7 +51,7 @@ async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joi
     let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
     check("L291", &Relation("DeveloperFilteredOnJoins", after));
     let others = RDeveloper::query()
-        .order_by(RDeveloper::id.asc())
+        .order(RDeveloper::id.asc())
         .all(&tx)
         .await
         .unwrap();

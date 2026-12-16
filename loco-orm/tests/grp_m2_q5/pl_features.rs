@@ -149,7 +149,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Rows in hand, one relation: one statement, the order given, no read of `pl_posts`.
     let held = vec![p_bob.clone(), p_ann.clone()];
-    let loaded = Preloader::on(held).with(Post::author).run(db).await?;
+    let loaded = Preloader::on(held).includes(Post::author).run(db).await?;
     let sql = take(&log);
     assert_eq!(sql.len(), 1);
     assert!(sql[0].contains("pl_authors") && !sql[0].contains("FROM \"pl_posts\""));
@@ -158,7 +158,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // No rows: no statement.
     let none = Preloader::on(Vec::<Post>::new())
-        .with(Post::author)
+        .includes(Post::author)
         .run(db)
         .await?;
     assert!(none.is_empty());
@@ -169,7 +169,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let mut local = ann.clone();
     local.name = "Ann (held)".into();
     let covered = Preloader::on(vec![p_ann.clone()])
-        .with(Post::author.available([local.clone()]))
+        .includes(Post::author.available([local.clone()]))
         .run(db)
         .await?;
     assert!(take(&log).is_empty());
@@ -177,7 +177,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A pool that covers some keys: one statement for the others only.
     let mixed = Preloader::on(vec![p_ann.clone(), p_bob.clone(), p_cy.clone()])
-        .with(Post::author.available([local.clone()]))
+        .includes(Post::author.available([local.clone()]))
         .run(db)
         .await?;
     let sql = take(&log);
@@ -189,7 +189,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A pool of other rows covers nothing: the statement is sent for the key.
     let other = Preloader::on(vec![p_ann.clone()])
-        .with(Post::author.available([bob.clone()]))
+        .includes(Post::author.available([bob.clone()]))
         .run(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
@@ -197,7 +197,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A scoped include reads: the pool is not used (Rails "queries when scoped").
     let scoped = Preloader::on(vec![p_ann.clone()])
-        .with(
+        .includes(
             Post::author
                 .filter(Author::name.eq("Ann"))
                 .available([local.clone()]),
@@ -209,7 +209,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A has_many reads: it has no pool (`available` does not compile on it: see the ui probe).
     let with_comments = Preloader::on(vec![p_ann.clone()])
-        .with(Post::comments)
+        .includes(Post::comments)
         .run(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
@@ -217,8 +217,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Rows of two models, the same target and key: one statement for both.
     let (books, posts) = Preloader::on(vec![b_ann.clone(), b_cy.clone()])
-        .with(Book::author)
-        .also(Preloader::on(vec![p_ann.clone(), p_bob.clone()]).with(Post::author))
+        .includes(Book::author)
+        .also(Preloader::on(vec![p_ann.clone(), p_bob.clone()]).includes(Post::author))
         .run(db)
         .await?;
     let sql = take(&log);
@@ -231,8 +231,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Different relations of one model with different keys stay separate statements.
     let (posts, comments) = Preloader::on(vec![p_ann.clone()])
-        .with(Post::author)
-        .also(Preloader::on(vec![Comment::query().first(db).await?.unwrap()]).with(Comment::post))
+        .includes(Post::author)
+        .also(
+            Preloader::on(vec![Comment::query().first(db).await?.unwrap()]).includes(Comment::post),
+        )
         .run(db)
         .await?;
     assert_eq!(take(&log).len(), 3);
@@ -241,8 +243,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A pool inside a group still lets the group read what the pool lacks.
     let (books, posts) = Preloader::on(vec![b_ann.clone()])
-        .with(Book::author.available([local.clone()]))
-        .also(Preloader::on(vec![p_bob.clone()]).with(Post::author))
+        .includes(Book::author.available([local.clone()]))
+        .also(Preloader::on(vec![p_bob.clone()]).includes(Post::author))
         .run(db)
         .await?;
     let sql = take(&log);
@@ -290,20 +292,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `where(target: nil)`: both columns are NULL.
     let none_ids = Pin::filter(Pin::target.none())
-        .order_by(Pin::id.asc())
+        .order(Pin::id.asc())
         .all(db)
         .await?;
     let none_notes: Vec<&str> = none_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(none_notes, ["loose", "cleared"]);
     let some_ids = Pin::filter(Pin::target.some())
-        .order_by(Pin::id.asc())
+        .order(Pin::id.asc())
         .all(db)
         .await?;
     let some_notes: Vec<&str> = some_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(some_notes, ["post", "book"]);
     // `where(target: [nil, a])`: the key column is NULL, or the kind and key of `a`.
     let either = Pin::filter(Pin::target.any_of([None, Some(Subject::Book(b_ann.id))]))
-        .order_by(Pin::id.asc())
+        .order(Pin::id.asc())
         .all(db)
         .await?;
     let either_notes: Vec<&str> = either.iter().map(|p| p.note.as_str()).collect();
@@ -315,8 +317,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .run(db)
         .await?;
     let pins = Pin::query()
-        .with(Pin::target)
-        .order_by(Pin::id.asc())
+        .includes(Pin::target)
+        .order(Pin::id.asc())
         .all(db)
         .await?;
     assert_eq!(
@@ -364,18 +366,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// The guide's §109 preloader example.
 async fn guide_preloader_page(db: &Db) -> Result<()> {
-    let authors = Author::query().order_by(Author::id.asc()).all(db).await?;
-    let posts = Post::query().order_by(Post::id.asc()).all(db).await?;
-    let books = Book::query().order_by(Book::id.asc()).all(db).await?;
+    let authors = Author::query().order(Author::id.asc()).all(db).await?;
+    let posts = Post::query().order(Post::id.asc()).all(db).await?;
+    let books = Book::query().order(Book::id.asc()).all(db).await?;
     let posts = Preloader::on(posts)
-        .with(Post::author.available(authors))
-        .with(Post::comments)
+        .includes(Post::author.available(authors))
+        .includes(Post::comments)
         .run(db)
         .await?;
     assert_eq!(posts[0].author().name, "Ann");
     let (books, posts) = Preloader::on(books)
-        .with(Book::author)
-        .also(Preloader::on(posts.into_iter().map(|p| p.into_model()).collect()).with(Post::author))
+        .includes(Book::author)
+        .also(
+            Preloader::on(posts.into_iter().map(|p| p.into_model()).collect())
+                .includes(Post::author),
+        )
         .run(db)
         .await?;
     assert_eq!(books[0].author().name, "Ann");
@@ -397,7 +402,7 @@ async fn guide_optional_morph_page(db: &Db) -> Result<()> {
     let none = Pin::filter(Pin::target.none()).all(db).await?;
     assert!(none.iter().any(|p| p.note == "loose guide"));
     let loaded = Pin::query()
-        .with(Pin::target)
+        .includes(Pin::target)
         .filter(Pin::note.eq("loose guide"))
         .first(db)
         .await?

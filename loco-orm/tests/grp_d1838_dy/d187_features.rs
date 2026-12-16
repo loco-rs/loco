@@ -162,8 +162,8 @@ async fn guide_filter_keys(db: &Db) -> Result<()> {
     // `title = A AND k1 OR k2` would return it.
     let rows = Book::filter(Book::title.eq("A"))
         .filter_keys([(1, 2), (1, 1)])
-        .order_by(Book::author_id.asc())
-        .order_by(Book::id.asc())
+        .order(Book::author_id.asc())
+        .order(Book::id.asc())
         .all(db)
         .await?;
     let keys: Vec<(i64, i64)> = rows.iter().map(|b| b.key().0).collect();
@@ -236,8 +236,8 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
     );
     assert_eq!(
         Book::query()
-            .order_by(Book::author_id.asc())
-            .order_by(Book::id.asc())
+            .order(Book::author_id.asc())
+            .order(Book::id.asc())
             .ids(db)
             .await?,
         [
@@ -271,8 +271,8 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
     assert_eq!(Book::query().count(db).await?, 2);
     assert_eq!(
         Book::query()
-            .order_by(Book::author_id.asc())
-            .order_by(Book::id.asc())
+            .order(Book::author_id.asc())
+            .order(Book::id.asc())
             .ids(db)
             .await?,
         [CompositeKey((1, 2)), CompositeKey((2, 1))]

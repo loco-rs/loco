@@ -1224,7 +1224,7 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
         .unwrap_or_else(|e| panic!("Thing.create: {e}"));
     check("L881", &thing);
     let first = Thing::query()
-        .order_by(Thing::id.asc())
+        .order(Thing::id.asc())
         .first(m.db())
         .await
         .unwrap_or_else(|e| panic!("Thing.first: {e}"));
@@ -1234,7 +1234,7 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
         .await
         .unwrap_or_else(|e| panic!("RenameThings.up: {e}"));
     let renamed = AwesomeThing::query()
-        .order_by(AwesomeThing::id.asc())
+        .order(AwesomeThing::id.asc())
         .first(m.db())
         .await
         .unwrap_or_else(|e| panic!("Thing.first: {e}"));
@@ -1273,7 +1273,7 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
         .unwrap_or_else(|e| panic!("Reminder.create: {e}"));
     check("L902", &reminder);
     let first = Reminder::query()
-        .order_by(Reminder::id.asc())
+        .order(Reminder::id.asc())
         .first(m.db())
         .await
         .unwrap_or_else(|e| panic!("Reminder.first: {e}"));
@@ -1283,7 +1283,7 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
         .await
         .unwrap_or_else(|e| panic!("WeNeedReminders.down: {e}"));
     let r = Reminder::query()
-        .order_by(Reminder::id.asc())
+        .order(Reminder::id.asc())
         .first(m.db())
         .await;
     check_err("L906", &r);
@@ -2634,7 +2634,7 @@ async fn migration__test_add_table_with_decimals() {
     // is read from the database (L507, L532) while `created` keeps the assigned value (L492).
 
     let b = BigNumber::query()
-        .order_by(BigNumber::id.asc())
+        .order(BigNumber::id.asc())
         .first(m.db())
         .await
         .unwrap_or_else(|e| panic!("BigNumber.first: {e}"))
@@ -2675,7 +2675,7 @@ async fn migration__test_add_table_with_decimals() {
         .await
         .unwrap_or_else(|e| panic!("GiveMeBigNumbers.down: {e}"));
     let gone = BigNumber::query()
-        .order_by(BigNumber::id.asc())
+        .order(BigNumber::id.asc())
         .first(m.db())
         .await;
     check_err("L540", &gone);

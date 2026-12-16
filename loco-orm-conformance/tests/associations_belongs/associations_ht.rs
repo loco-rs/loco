@@ -268,12 +268,12 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .unwrap();
     let categories = david
         .related(HtAuthor::essay_categories_2)
-        .order_by(HtCategory::id)
+        .order(HtCategory::id)
         .all(&tx)
         .await;
     check("L1166", &relation("Category", &categories));
     let joined = HtAuthor::query()
-        .join(HtAuthor::essay_categories_2)
+        .joins(HtAuthor::essay_categories_2)
         .filter(HtCategory::id.eq(general.id))
         .first(&tx)
         .await
@@ -294,13 +294,13 @@ async fn associations__has_many_through_associations__test_primary_key_option_on
         .unwrap();
     let categories = post
         .related(HtPost::named_categories)
-        .order_by(HtCategory::id)
+        .order(HtCategory::id)
         .all(&tx)
         .await;
     check("L1256", &relation("Category", &categories));
     let names = post
         .related(HtPost::named_categories)
-        .order_by(HtCategory::id)
+        .order(HtCategory::id)
         .select(HtCategory::name)
         .all(&tx)
         .await
@@ -309,7 +309,7 @@ async fn associations__has_many_through_associations__test_primary_key_option_on
     let reloaded = HtPost::find(1, &tx).await.unwrap();
     let names = reloaded
         .related(HtPost::named_categories)
-        .order_by(HtCategory::id)
+        .order(HtCategory::id)
         .select(HtCategory::name)
         .all(&tx)
         .await
@@ -418,7 +418,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let mary = HtAuthor::find(2, &tx).await.unwrap();
     let comments = mary
         .related(HtAuthor::unordered_comments)
-        .order_by(t3::Comment::id)
+        .order(t3::Comment::id)
         .all(&tx)
         .await;
     check("L1514", &relation("Comment", &comments));
@@ -432,8 +432,8 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let mary = HtAuthor::find(2, &tx).await.unwrap();
     let rows = mary
         .related(HtAuthor::comments)
-        .left_join(t3::Comment::post)
-        .order_by(t3::Comment::id)
+        .left_joins(t3::Comment::post)
+        .order(t3::Comment::id)
         .all(&tx)
         .await;
     check("L1510", &relation("Comment", &rows));
@@ -453,7 +453,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let reloaded = HtPost::find(post.id, &tx).await.unwrap();
     let tags = reloaded
         .related(HtPost::tags)
-        .order_by(HtTag::id)
+        .order(HtTag::id)
         .all(&tx)
         .await;
     check("L1328", &relation("Tag", &tags));
@@ -492,8 +492,8 @@ async fn associations__has_many_through_associations__test_explicitly_joining_jo
     // `owner.toys.with_pet`: the order is the pets' (`pets.name desc`), then the toy's key.
     let joined = blackbeard
         .related(HtOwner::toys)
-        .join(HtToy::pet)
-        .order_by(HtToy::toy_id)
+        .joins(HtToy::pet)
+        .order(HtToy::toy_id)
         .all(&tx)
         .await;
     check("L1323", &relation("Toy", &joined));
@@ -517,7 +517,7 @@ async fn associations__has_many_through_associations__test_has_many_through_do_n
     set_current_member(Some(*member.id.get()));
     let clubs = member
         .related(HtMember::tenant_clubs)
-        .order_by(HtClub::id)
+        .order(HtClub::id)
         .all(&tx)
         .await;
     check("L1488", &relation("Club", &clubs));
@@ -532,7 +532,7 @@ async fn associations__has_many_through_associations__test_has_many_through_do_n
         .unwrap();
     let clubs = other_member
         .related(HtMember::tenant_clubs)
-        .order_by(HtClub::id)
+        .order(HtClub::id)
         .all(&tx)
         .await;
     check("L1500", &relation("Club", &clubs));
@@ -707,12 +707,12 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
     }
     let active = || {
         HmtPerson::query()
-            .join(HmtPerson::readers)
-            .join(HmtPerson::posts)
+            .joins(HmtPerson::readers)
+            .joins(HmtPerson::posts)
             .distinct()
             .filter(HmtPost::title.eq("active"))
     };
-    let loaded = active().order_by(HmtPerson::id).all(&tx).await.unwrap();
+    let loaded = active().order(HmtPerson::id).all(&tx).await.unwrap();
     check(
         "L1367",
         &loaded
@@ -778,7 +778,7 @@ async fn associations__has_many_through_associations__test_has_many_association_
         .unwrap();
     let agents = sarah
         .related(HmtPerson::agents)
-        .order_by(HmtPerson::id)
+        .order(HmtPerson::id)
         .all(&tx)
         .await
         .unwrap();
@@ -786,7 +786,7 @@ async fn associations__has_many_through_associations__test_has_many_association_
     // `susan.agents.flat_map(&:agents).sort` is `susan.agents_of_agents.sort` (by id).
     let direct = susan
         .related(HmtPerson::agents_of_agents)
-        .order_by(HmtPerson::id)
+        .order(HmtPerson::id)
         .all(&tx)
         .await
         .unwrap();
@@ -818,9 +818,9 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
             .unwrap();
     }
     let clubs = NqClub::query()
-        .join(NqClub::memberships)
-        .with(NqClub::membership)
-        .order_by(NqClub::id)
+        .joins(NqClub::memberships)
+        .includes(NqClub::membership)
+        .order(NqClub::id)
         .all(&tx)
         .await
         .unwrap();
@@ -843,7 +843,7 @@ async fn associations__has_many_through_associations__test_through_association_w
     let mary = HtAuthor::find(2, &tx).await.unwrap();
     let comments = mary
         .related_through(HtAuthor::comments)
-        .merge_joined(t3::Post::query().join(t3::Post::comments))
+        .merge_joined(t3::Post::query().joins(t3::Post::comments))
         .all(&tx)
         .await;
     check("L74", &relation("Comment", &comments));
@@ -858,7 +858,7 @@ async fn associations__has_many_through_associations__test_through_association_w
     let mary = HtAuthor::find(2, &tx).await.unwrap();
     let comments = mary
         .related_through(HtAuthor::comments)
-        .merge_joined(t3::Post::query().left_join(t3::Post::comments))
+        .merge_joined(t3::Post::query().left_joins(t3::Post::comments))
         .all(&tx)
         .await;
     check("L78", &relation("Comment", &comments));
@@ -898,7 +898,7 @@ async fn associations__has_many_through_associations__test_destroy_all_on_compos
     let tag = CkCpkTag::find(Id::new(922_593_408), &tx).await.unwrap();
     let before = tag
         .related(CkCpkTag::orders)
-        .order_by(CrOrder::id)
+        .order(CrOrder::id)
         .all(&tx)
         .await
         .unwrap();
@@ -995,12 +995,12 @@ async fn associations__has_many_through_associations__test_delete_through_belong
     check("L563", &reloaded.comments);
 }
 
-/// `posts_with_no_comments` (`includes(:comments).where("comments.id" => nil)`, a typed `left_join` + `is_null`) read through a `through` by `related`, `with` and `eager_load`.
+/// `posts_with_no_comments` (`includes(:comments).where("comments.id" => nil)`, a typed `left_joins` + `is_null`) read through a `through` by `related`, `includes` and `eager_load`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes(
 ) {
     // `posts_with_no_comments_2`'s scope joins the comments (`-> { where("comments.id" => nil).includes(:comments) }`
-    // reads the same rows): read through a `through` by `related`, `with` and `eager_load`.
+    // reads the same rows): read through a `through` by `related`, `includes` and `eager_load`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = JsAuthor::query().last(&tx).await.unwrap().unwrap();
@@ -1010,7 +1010,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .await;
     check("L1122", &relation("LazyReader", &related));
     let preloaded = JsAuthor::query()
-        .with(JsAuthor::lazy_readers_skimmers_or_not_2)
+        .includes(JsAuthor::lazy_readers_skimmers_or_not_2)
         .last(&tx)
         .await
         .unwrap()
@@ -1041,7 +1041,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins(
 ) {
-    // `posts_with_no_comments_2`'s scope joins the comments (`-> { left_joins(:comments).where("comments.id": nil) }`): read through a `through` by `related`, `with` and `eager_load`.
+    // `posts_with_no_comments_2`'s scope joins the comments (`-> { left_joins(:comments).where("comments.id": nil) }`): read through a `through` by `related`, `includes` and `eager_load`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = JsAuthor::query().last(&tx).await.unwrap().unwrap();
@@ -1051,7 +1051,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .await;
     check("L1129", &relation("LazyReader", &related));
     let preloaded = JsAuthor::query()
-        .with(JsAuthor::lazy_readers_skimmers_or_not_3)
+        .includes(JsAuthor::lazy_readers_skimmers_or_not_3)
         .last(&tx)
         .await
         .unwrap()
@@ -1096,8 +1096,8 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
         .await
         .unwrap();
     let preloaded = k::Author::query()
-        .with(k::Author::general_posts)
-        .with(k::Author::general_categorizations)
+        .includes(k::Author::general_posts)
+        .includes(k::Author::general_categorizations)
         .first(&tx)
         .await
         .unwrap()
@@ -1124,8 +1124,8 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
         ),
     );
     let preloaded = k::Author::query()
-        .with(k::Author::general_categorizations)
-        .with(k::Author::general_posts)
+        .includes(k::Author::general_categorizations)
+        .includes(k::Author::general_posts)
         .first(&tx)
         .await
         .unwrap()
@@ -1164,7 +1164,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = JsAuthor::query()
-        .join(JsAuthor::comments_for_first_author)
+        .joins(JsAuthor::comments_for_first_author)
         .take(&tx)
         .await
         .unwrap()

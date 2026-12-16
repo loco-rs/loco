@@ -507,7 +507,7 @@ async fn relations__test_having_with_binds_for_both_where_and_having() {
         Post::query()
             .having(Post::id.eq(post.id))
             .filter(Post::title.eq(title.as_str()))
-            .group_by(Post::id)
+            .group(Post::id)
             .records()
             .all(&tx),
     )
@@ -518,7 +518,7 @@ async fn relations__test_having_with_binds_for_both_where_and_having() {
     let (where_then_having, sql) = capture(
         Post::filter(Post::title.eq(title.as_str()))
             .having(Post::id.eq(post.id))
-            .group_by(Post::id)
+            .group(Post::id)
             .records()
             .all(&tx),
     )
@@ -539,7 +539,7 @@ async fn relations__test_multiple_where_and_having_clauses() {
             .filter(Post::title.eq(title.as_str()))
             .having(Post::id.eq(post.id))
             .filter(Post::title.eq(title.as_str()))
-            .group_by(Post::id)
+            .group(Post::id)
             .records()
             .all(&tx),
     )
@@ -555,7 +555,7 @@ async fn relations__test_grouping_by_column_with_reserved_name() {
     // `Possession.select(:where).group(:where)` over the table `having`.
     let (rows, sql) = capture(
         Having::query()
-            .group_by(Having::where_)
+            .group(Having::where_)
             .select(Having::where_)
             .all(&tx),
     )
@@ -602,7 +602,7 @@ async fn relations__test_find_by_with_hash_conditions_returns_the_first_matching
     let tx = cx.tx().await;
     let (found, sql) = capture(
         Post::query()
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .find_by(Post::author_id.eq(2), &tx),
     )
     .await;
@@ -629,7 +629,7 @@ async fn relations__test_find_by_with_hash_conditions_returns_the_first_matching
     // `find_by!`: a missing row is `Error::NotFound` (`required`).
     let (found, sql) = capture(
         Post::query()
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .find_by(Post::author_id.eq(2), &tx),
     )
     .await;
@@ -656,11 +656,7 @@ async fn relations__test_load() {
     let tx = cx.tx().await;
     // `assert_queries_count(1) { assert_equal relation, relation.load }`: one statement reads
     // the rows; they are then held, so reading them again is not a query.
-    let loaded = Post::query()
-        .order_by(Post::id.asc())
-        .load(&tx)
-        .await
-        .unwrap();
+    let loaded = Post::query().order(Post::id.asc()).load(&tx).await.unwrap();
     check("L2251/0:assert_equal", &relation("Post", loaded.records()));
 }
 
@@ -679,7 +675,7 @@ async fn relations__test_joins_with_select_custom_attribute() {
     // (The statement is not compared: Rails writes `metadata` bare and it resolves through the join;
     // no closed equivalence reason covers a bare column of a joined query.)
     let found = Company::filter(Company::id.eq(company.id))
-        .join(Company::contracts)
+        .joins(Company::contracts)
         .select((Company::id, Contract::metadata))
         .first(&tx)
         .await;
@@ -708,8 +704,8 @@ async fn relations__test_joins_with_order_by_custom_attribute() {
     // (The statements are not compared: Rails writes the order columns bare and they resolve
     // through the join; no closed equivalence reason covers a bare column of a joined query.)
     let ascending = Company::query()
-        .join(Company::contracts)
-        .order_by((Contract::metadata.asc(), Contract::count_.asc()))
+        .joins(Company::contracts)
+        .order((Contract::metadata.asc(), Contract::count_.asc()))
         .all(&tx)
         .await;
     let dependent = |rows: Vec<Company>| rows.into_iter().map(DependentFirm).collect::<Vec<_>>();
@@ -718,8 +714,8 @@ async fn relations__test_joins_with_order_by_custom_attribute() {
         &relation("Company", &dependent(ascending.unwrap())),
     );
     let descending = Company::query()
-        .join(Company::contracts)
-        .order_by((Contract::metadata.desc(), Contract::count_.desc()))
+        .joins(Company::contracts)
+        .order((Contract::metadata.desc(), Contract::count_.desc()))
         .all(&tx)
         .await;
     check(
@@ -783,7 +779,7 @@ async fn relations__test_where_with_set() {
     let names: std::collections::BTreeSet<&str> = ["David", "Mary"].into_iter().collect();
     let (authors, sql) = capture(
         Author::filter(Author::name.in_list(names))
-            .order_by(Author::id.asc())
+            .order(Author::id.asc())
             .all(&tx),
     )
     .await;
@@ -902,12 +898,12 @@ async fn relations__test_to_a_should_dup_target() {
     let _ = (original_size, again.iter().any(|p| p.id == removed.id));
 }
 
-/// `Post.locked` is `locked?` and `lock!(false)` clears it; here `for_update()` is a `Locked`
+/// `Post.locked` is `locked?` and `lock!(false)` clears it; here `lock()` is a `Locked`
 /// value whose `is_locked()` is true, and the plain query is not (was `na(R09)`).
 #[tokio::test]
 async fn relations__test_locked_should_not_build_arel() {
     let _cx = Cx::new(FIXTURES).await;
-    let locked = Post::query().for_update();
+    let locked = Post::query().lock();
     check("L2409", &locked.is_locked());
 }
 
@@ -921,7 +917,7 @@ async fn relations__test_relation_join_method() {
     let bodies: Vec<String> = AComment::filter(
         AComment::post_id.eq(APost::query().first(&tx).await.unwrap().unwrap().id),
     )
-    .order_by(AComment::id.asc())
+    .order(AComment::id.asc())
     .all(&tx)
     .await
     .unwrap()

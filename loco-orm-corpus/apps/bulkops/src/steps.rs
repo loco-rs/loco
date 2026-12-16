@@ -61,7 +61,7 @@ fn row(m: &Member) -> Value {
 
 async fn rows(db: &Db, filter: Cond<Member>) -> Value {
     let all = Member::filter(filter)
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await
         .unwrap();
@@ -69,7 +69,7 @@ async fn rows(db: &Db, filter: Cond<Member>) -> Value {
 }
 
 async fn all_rows(db: &Db) -> Value {
-    let all = Member::query().order_by(Member::id).all(db).await.unwrap();
+    let all = Member::query().order(Member::id).all(db).await.unwrap();
     json!(all.iter().map(row).collect::<Vec<_>>())
 }
 
@@ -111,7 +111,7 @@ macro_rules! new_member {
 /// B01 `insert_all` of three rows answers their ids; the managed timestamps are stamped (by the
 /// database clock in ActiveRecord, by the connection's clock here, so only "stamped" is compared).
 async fn b01(db: &Db) -> Value {
-    let keys = Member::insert_many([
+    let keys = Member::insert_all([
         new_member!(1, "j@x.io", "jo", 1),
         new_member!(1, "k@x.io", "kim", 2),
         new_member!(2, "l@x.io", "lee", 3),
@@ -121,7 +121,7 @@ async fn b01(db: &Db) -> Value {
     .unwrap();
     let ids: Vec<i64> = keys.iter().map(|k| *k.get()).collect();
     let made = Member::filter(Member::id.in_list(keys.clone()))
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await
         .unwrap();
@@ -140,7 +140,7 @@ async fn b01(db: &Db) -> Value {
 
 /// B02 `insert_all(record_timestamps: false)` with the timestamps given: they are kept as given.
 async fn b02(db: &Db) -> Value {
-    let n = Member::insert_many([new_member!(3, "m@x.io", "max", 4)
+    let n = Member::insert_all([new_member!(3, "m@x.io", "max", 4)
         .created_at(at("2026-01-15"))
         .updated_at(at("2026-01-16"))])
     .record_timestamps(false)
@@ -159,7 +159,7 @@ async fn b02(db: &Db) -> Value {
 /// rows it inserted.
 async fn b03(db: &Db) -> Value {
     let before = Member::query().count(db).await.unwrap();
-    let keys = Member::insert_many([
+    let keys = Member::insert_all([
         new_member!(1, "a@x.io", "dup", 99),
         new_member!(1, "n@x.io", "nat", 5),
     ])
@@ -179,7 +179,7 @@ async fn b03(db: &Db) -> Value {
 /// B04 `insert_all!` with a duplicate raises and writes nothing.
 async fn b04(db: &Db) -> Value {
     let before = Member::query().count(db).await.unwrap();
-    let r = Member::insert_many([
+    let r = Member::insert_all([
         new_member!(1, "o@x.io", "oz", 6),
         new_member!(1, "b@x.io", "dup", 99),
     ])
@@ -191,7 +191,7 @@ async fn b04(db: &Db) -> Value {
 
 /// B05 `upsert_all(unique_by: :email)` updating every column: answers the rows, new ones included.
 async fn b05(db: &Db) -> Value {
-    let rows_back = Member::upsert_many([
+    let rows_back = Member::upsert_all([
         new_member!(1, "a@x.io", "ann2", 11),
         new_member!(1, "p@x.io", "pat", 7),
     ])
@@ -209,7 +209,7 @@ async fn b05(db: &Db) -> Value {
 /// B06 `upsert_all(unique_by: :email, update_only: [:score])`: only the score of an existing row
 /// moves; the name stays.
 async fn b06(db: &Db) -> Value {
-    Member::upsert_many([new_member!(1, "b@x.io", "bob2", 21)])
+    Member::upsert_all([new_member!(1, "b@x.io", "bob2", 21)])
         .on_conflict(Member::email)
         .update((Member::score,))
         .run(db)
@@ -225,7 +225,7 @@ async fn b06(db: &Db) -> Value {
 
 /// B07 `upsert_all(on_duplicate: Arel.sql("score = members.score + excluded.score"))`.
 async fn b07(db: &Db) -> Value {
-    Member::upsert_many([
+    Member::upsert_all([
         new_member!(2, "d@x.io", "di", 5),
         new_member!(2, "e@x.io", "ed", 6),
     ])
@@ -279,7 +279,7 @@ async fn b10(db: &Db) -> Value {
 /// B11 `update_all` with `order` and `limit`: the first two rows by id.
 async fn b11(db: &Db) -> Value {
     let n = Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .limit(2)
         .change()
         .active(false)
@@ -303,7 +303,7 @@ async fn b12(db: &Db) -> Value {
 /// B13 `delete_all` with `order` and `limit`: the newest two by id.
 async fn b13(db: &Db) -> Value {
     let n = Member::query()
-        .order_by(Member::id.desc())
+        .order(Member::id.desc())
         .limit(2)
         .delete_all(db)
         .await
@@ -394,7 +394,7 @@ async fn b19(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    Member::upsert_many([Member::new()
+    Member::upsert_all([Member::new()
         .team_id(same.team_id)
         .email("a@x.io")
         .name(same.name.as_str())

@@ -6,5 +6,5 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::arel::User;
 
 fn main() {
-    let _ = User::query().order_by(User::id.asc()).limit("omg".into());
+    let _ = User::query().order(User::id.asc()).limit("omg".into());
 }

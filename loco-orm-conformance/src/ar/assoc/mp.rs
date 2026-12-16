@@ -36,7 +36,7 @@ crate::ser_model!(MpAuthor);
 /// `Post`: `belongs_to :author`, `has_one :first_comment, -> { order("id ASC") }`.
 #[model(table = "posts")]
 #[belongs_to(author: MpAuthor)]
-#[has_one(first_comment: MpComment, foreign_key = post_id, scope = |q| q.order_by(MpComment::id))]
+#[has_one(first_comment: MpComment, foreign_key = post_id, scope = |q| q.order(MpComment::id))]
 #[has_many(comments: MpPolyComment, foreign_key = post_id)]
 pub struct MpPost {
     pub id: Id<MpPost>,

@@ -157,7 +157,7 @@ async fn delegated_behaviour(db: &Db) -> Result<()> {
     assert!(with_post.is_post() && !with_message.is_post());
 
     // Scopes.
-    let messages = Entry::messages().order_by(Entry::id).all(db).await?;
+    let messages = Entry::messages().order(Entry::id).all(db).await?;
     assert_eq!(messages.len(), 1);
     assert!(messages[0].is_message());
     assert_eq!(Entry::comments().count(db).await?, 1);

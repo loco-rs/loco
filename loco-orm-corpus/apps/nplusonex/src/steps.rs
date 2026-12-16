@@ -56,7 +56,7 @@ async fn n01(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let plain = Author::find(Id::new(1), db).await.unwrap();
-    json!({"belongs_to": message(book.related(Book::author).one(db).await),
+    json!({"belongs_to": message(book.related(Book::author).sole(db).await),
            "has_many": message(book.related(Book::reviews).all(db).await),
            "has_many_on_author": message(author.related(Author::books).all(db).await),
            "association_option": message(plain.related(Author::strict_books).all(db).await)})
@@ -75,7 +75,7 @@ async fn n02(db: &Db) -> Value {
     let before = plain.is_strict_loading();
     let marked = plain.strict_loading();
     json!({"before": book.is_strict_loading(), "after_reload": reloaded.is_strict_loading(),
-           "lazy_after_reload": outcome(reloaded.related(Book::author).one(db).await),
+           "lazy_after_reload": outcome(reloaded.related(Book::author).sole(db).await),
            "plain_then_marked": [before, true, marked.is_strict_loading()]})
 }
 
@@ -84,7 +84,7 @@ async fn n03(db: &Db) -> Value {
     let rel = || Book::query().strict_loading();
     let first = rel().first(db).await.unwrap().unwrap().is_strict_loading();
     let last = rel()
-        .order_by(Book::id.desc())
+        .order(Book::id.desc())
         .first(db)
         .await
         .unwrap()
@@ -111,7 +111,7 @@ async fn n03(db: &Db) -> Value {
         .unwrap()
         .is_strict_loading();
     let limited: Vec<bool> = rel()
-        .order_by(Book::id)
+        .order(Book::id)
         .limit(2)
         .all(db)
         .await
@@ -161,9 +161,9 @@ async fn n04(db: &Db) -> Value {
 /// N05 a strict record reads what was preloaded.
 async fn n05(db: &Db) -> Value {
     let authors = Author::query()
-        .with(Author::books)
+        .includes(Author::books)
         .strict_loading()
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
@@ -204,8 +204,8 @@ async fn n06(db: &Db) -> Value {
     let mentor = Mentor::find(Id::new(1), db).await.unwrap();
     let books = mentor.related(Mentor::books).all(db).await.unwrap();
     json!({"tag_off": [tag_before, tag.is_strict_loading()],
-           "book_off": [book_before, book.is_strict_loading(), outcome(book.related(Book::author).one(db).await)],
-           "relation_off": [rel.is_strict_loading(), outcome(rel.related(Book::author).one(db).await)],
+           "book_off": [book_before, book.is_strict_loading(), outcome(book.related(Book::author).sole(db).await)],
+           "relation_off": [rel.is_strict_loading(), outcome(rel.related(Book::author).sole(db).await)],
            "marked_then_off": [marked_then_off.is_strict_loading(), outcome(marked_then_off.related(Book::reviews).all(db).await)],
            "rails_claims": true,
            "mode_class": {"strict": mentor.is_strict_loading(), "books": books.len(),

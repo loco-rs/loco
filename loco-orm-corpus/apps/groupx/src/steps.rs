@@ -36,20 +36,20 @@ fn f(v: Option<f64>) -> Value {
 /// GX01: join + group + having over a joined table.
 async fn gx01(db: &Db) -> Value {
     let pages: Vec<(String, Option<i64>)> = Author::query()
-        .join(Author::books)
-        .group_by(Author::name)
+        .joins(Author::books)
+        .group(Author::name)
         .having(sum(Book::pages).gt(400))
         .select((Author::name, sum(Book::pages)))
-        .order_by(Author::name)
+        .order(Author::name)
         .all(db)
         .await
         .unwrap();
     let sold: Vec<(String, Option<i64>)> = Author::query()
-        .join(Author::books)
-        .join(Book::sales)
-        .group_by(Author::name)
+        .joins(Author::books)
+        .joins(Book::sales)
+        .group(Author::name)
         .select((Author::name, sum(Sale::qty)))
-        .order_by(Author::name)
+        .order(Author::name)
         .all(db)
         .await
         .unwrap();
@@ -59,24 +59,24 @@ async fn gx01(db: &Db) -> Value {
 /// GX02: `count` per group.
 async fn gx02(db: &Db) -> Value {
     let all: Vec<(String, i64)> = Book::query()
-        .group_by(Book::genre)
+        .group(Book::genre)
         .select((Book::genre, count()))
-        .order_by(Book::genre)
+        .order(Book::genre)
         .all(db)
         .await
         .unwrap();
     let col: Vec<(String, i64)> = Book::query()
-        .group_by(Book::genre)
+        .group(Book::genre)
         .select((Book::genre, count_of(Book::year)))
-        .order_by(Book::genre)
+        .order(Book::genre)
         .all(db)
         .await
         .unwrap();
     let joined: Vec<(String, i64)> = Author::query()
-        .left_join(Author::books)
-        .group_by(Author::name)
+        .left_joins(Author::books)
+        .group(Author::name)
         .select((Author::name, count_of(Book::id)))
-        .order_by(Author::name)
+        .order(Author::name)
         .all(db)
         .await
         .unwrap();
@@ -93,7 +93,7 @@ async fn gx03(db: &Db) -> Value {
         Option<Decimal>,
         Option<Decimal>,
     )> = Book::query()
-        .group_by((Book::genre, Book::year))
+        .group((Book::genre, Book::year))
         .select((
             Book::genre,
             Book::year,
@@ -102,7 +102,7 @@ async fn gx03(db: &Db) -> Value {
             min(Book::price),
             max(Book::price),
         ))
-        .order_by((Book::genre, Book::year))
+        .order((Book::genre, Book::year))
         .all(db)
         .await
         .unwrap();
@@ -116,18 +116,18 @@ async fn gx03(db: &Db) -> Value {
 async fn gx04(db: &Db) -> Value {
     let min_pages = 300;
     let rows: Vec<(String, i64)> = Book::query()
-        .group_by(Book::genre)
+        .group(Book::genre)
         .having(sum(Book::pages).gt(min_pages) & count().ge(2))
         .select((Book::genre, count()))
-        .order_by(Book::genre)
+        .order(Book::genre)
         .all(db)
         .await
         .unwrap();
     let priced: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
-        .group_by(Book::author_id)
+        .group(Book::author_id)
         .having(!min(Book::price).lt(Decimal::new(500, 2)) & max(Book::price).ge(Decimal::from(12)))
         .select((Book::author_id, sum(Book::price)))
-        .order_by(Book::author_id)
+        .order(Book::author_id)
         .all(db)
         .await
         .unwrap();
@@ -137,16 +137,16 @@ async fn gx04(db: &Db) -> Value {
 /// GX05: group by an expression.
 async fn gx05(db: &Db) -> Value {
     let decade: Vec<(Option<i32>, i64)> = Book::query()
-        .group_by(Book::year / 10)
+        .group(Book::year / 10)
         .select((Book::year / 10, count()))
-        .order_by(Book::year / 10)
+        .order(Book::year / 10)
         .all(db)
         .await
         .unwrap();
     let genre: Vec<(String, i64, Option<i64>)> = Book::query()
-        .group_by(lower(Book::genre))
+        .group(lower(Book::genre))
         .select((lower(Book::genre), count(), sum(Book::pages)))
-        .order_by(lower(Book::genre))
+        .order(lower(Book::genre))
         .all(db)
         .await
         .unwrap();
@@ -156,16 +156,16 @@ async fn gx05(db: &Db) -> Value {
 /// GX06: `pluck` over a grouped relation.
 async fn gx06(db: &Db) -> Value {
     let rows: Vec<(String, i64, Option<i32>)> = Book::query()
-        .group_by(Book::genre)
+        .group(Book::genre)
         .select((Book::genre, count(), max(Book::pages)))
-        .order_by(Book::genre)
+        .order(Book::genre)
         .all(db)
         .await
         .unwrap();
     let firsts: Vec<(Id<Author>, Option<i32>)> = Book::query()
-        .group_by(Book::author_id)
+        .group(Book::author_id)
         .select((Book::author_id, min(Book::year)))
-        .order_by(Book::author_id)
+        .order(Book::author_id)
         .all(db)
         .await
         .unwrap();

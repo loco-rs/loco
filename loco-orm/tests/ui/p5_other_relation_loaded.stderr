@@ -1,8 +1,8 @@
-error[E0277]: relation `post::comments` is not loaded; add `.with(Post::comments)` to the query
+error[E0277]: relation `post::comments` is not loaded; add `.includes(Post::comments)` to the query
  --> tests/ui/p5_other_relation_loaded.rs:7:22
   |
 7 |         let _ = post.comments();
-  |                      ^^^^^^^^ `comments` was not asked for with `.with(..)`
+  |                      ^^^^^^^^ `comments` was not asked for with `.includes(..)`
   |
   = help: the trait `__has_comments<loco_orm::load::There<_>>` is not implemented for `(Include<post::user>, ())`
 help: the following other types implement trait `__has_comments<I>`

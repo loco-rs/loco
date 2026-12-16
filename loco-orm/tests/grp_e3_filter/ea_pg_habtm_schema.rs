@@ -55,7 +55,7 @@ async fn habtm_join_table_in_a_schema() -> Result<()> {
     // The other side reads the same join row.
     let other = Album::query()
         .filter(Album::id.eq(album.id))
-        .one(&db)
+        .sole(&db)
         .await?;
     assert!(other.assoc(Album::songs).contains(&song, &db).await?);
     assert_eq!(other.related(Album::songs).count(&db).await?, 1);

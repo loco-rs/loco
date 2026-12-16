@@ -160,7 +160,7 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
     // `reload` is a fresh find of the row.
     let reloaded = Pirate::query()
         .filter(Pirate::id.eq(pirate.id))
-        .one(&tx)
+        .sole(&tx)
         .await
         .unwrap();
     check("L414", &!reloaded.change().is_changed());
@@ -593,7 +593,7 @@ async fn dirty__test_previous_changes() {
     for (from, to, keys) in steps {
         let found = StampedPirate::query()
             .filter(StampedPirate::catchphrase.eq(from))
-            .order_by(StampedPirate::id.desc())
+            .order(StampedPirate::id.desc())
             .first(&tx)
             .await
             .unwrap()

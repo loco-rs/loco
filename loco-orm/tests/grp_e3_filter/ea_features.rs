@@ -48,7 +48,7 @@ fn reads_alias_of_an_unjoined_table_is_an_error() {
     // both dialects, never a silent string alias.
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         let text = Item::query()
-            .join(Item::shop)
+            .joins(Item::shop)
             .reads_alias::<ShopAgain>()
             .select(Item::id)
             .to_sql(d);
@@ -90,7 +90,7 @@ async fn guide_self_join_limit(db: &Db) -> Result<()> {
         .eager_load(Shop::items)
         .eager_load_as::<ShopAgain, _, _>(Shop::parent)
         .filter(ShopAgain::col(Shop::name).eq("North"))
-        .order_by(Shop::id)
+        .order(Shop::id)
         .limit(1)
         .all(db)
         .await?;
@@ -125,8 +125,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 /// an aggregate, on a scoped query (`filter(..)` first).
 async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
     let rows: Vec<(i64, i64)> = Item::filter(Item::name.ne("none"))
-        .group_by(Item::shop_id)
-        .order_by((count_of(Item::id).desc(), Item::shop_id.asc()))
+        .group(Item::shop_id)
+        .order((count_of(Item::id).desc(), Item::shop_id.asc()))
         .select((Item::shop_id, count_of(Item::id)))
         .all(db)
         .await?
@@ -136,26 +136,26 @@ async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
     assert_eq!(rows, vec![(1, 2), (2, 1)]);
     // Ascending by the aggregate, with `HAVING` kept.
     let few = Item::query()
-        .group_by(Item::shop_id)
+        .group(Item::shop_id)
         .having(count_of(Item::id).gt(0))
-        .order_by(count_of(Item::id).asc())
+        .order(count_of(Item::id).asc())
         .select(count_of(Item::id))
         .all(db)
         .await?;
     assert_eq!(few, vec![1, 2]);
     // The model-level shortcuts are the same queries (`Item.group(..)`, `Item.joins(..)`).
-    let per_shop = Item::group_by(Item::shop_id)
-        .order_by(count_of(Item::id).desc())
+    let per_shop = Item::group(Item::shop_id)
+        .order(count_of(Item::id).desc())
         .select(count_of(Item::id))
         .all(db)
         .await?;
     assert_eq!(per_shop, vec![2, 1]);
-    let joined = Item::join(Item::shop)
+    let joined = Item::joins(Item::shop)
         .filter(Shop::name.eq("North"))
         .count(db)
         .await?;
     assert_eq!(joined, 2);
-    let lefts = Shop::left_join(Shop::items).count(db).await?;
+    let lefts = Shop::left_joins(Shop::items).count(db).await?;
     assert_eq!(lefts, 3);
     assert_eq!(
         Item::minimum(Item::name, db).await?.as_deref(),
@@ -172,7 +172,7 @@ fn self_join_eager_load_snapshots() {
             .eager_load(Shop::items)
             .eager_load_as::<ShopAgain, _, _>(Shop::parent)
             .filter(ShopAgain::col(Shop::name).eq("North"))
-            .order_by(Shop::id)
+            .order(Shop::id)
             .to_sql(d)
             .unwrap();
         assert!(sql.contains(r#"LEFT OUTER JOIN "ea_shops" AS "ea_shops_again" ON "ea_shops_again"."id" = "ea_shops"."parent_id""#), "{sql}");
@@ -203,11 +203,11 @@ async fn postgres() -> Result<()> {
 /// `Shop.joins(items: :shop)` and `Shop.joins(:parent)`: a join back to the query's own table
 /// is read under Rails' alias, so the statement is valid and counts the same rows.
 async fn circular_join(db: &Db) -> Result<()> {
-    let back = Shop::join(Shop::items).join(Item::shop).count(db).await?;
+    let back = Shop::joins(Shop::items).joins(Item::shop).count(db).await?;
     assert_eq!(back, 3);
-    let with_parent = Shop::join(Shop::parent).count(db).await?;
+    let with_parent = Shop::joins(Shop::parent).count(db).await?;
     assert_eq!(with_parent, 1);
-    let outer = Shop::left_join(Shop::parent).count(db).await?;
+    let outer = Shop::left_joins(Shop::parent).count(db).await?;
     assert_eq!(outer, 2);
     Ok(())
 }
@@ -215,7 +215,10 @@ async fn circular_join(db: &Db) -> Result<()> {
 #[test]
 fn circular_join_snapshots() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
-        let sql = Shop::join(Shop::items).join(Item::shop).to_sql(d).unwrap();
+        let sql = Shop::joins(Shop::items)
+            .joins(Item::shop)
+            .to_sql(d)
+            .unwrap();
         assert!(
             sql.contains(r#"INNER JOIN "ea_shops" AS "shops_ea_items" ON "shops_ea_items"."id" = "ea_items"."shop_id""#),
             "{sql}"

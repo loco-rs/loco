@@ -10,7 +10,7 @@ pub struct Author {
 }
 
 fn blank() {
-    let _ = Author::query().group_by([""]);
+    let _ = Author::query().group([""]);
 }
 
 fn main() {}

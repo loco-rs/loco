@@ -129,7 +129,7 @@ async fn bit_ops() -> Result<()> {
     assert_eq!(third, 2);
     let shares = Flag::query()
         .filter(Flag::mask.bit_and(b("0011")).ne(b("0000")))
-        .order_by(Flag::name)
+        .order(Flag::name)
         .all(&db)
         .await?
         .into_iter()

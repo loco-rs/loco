@@ -65,11 +65,11 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     assert!(Issue::find(issue.id, db).await.is_err());
     assert_eq!(join_rows(db).await?, 2);
     // a join over the soft model leaves the marked row out
-    assert_eq!(Label::query().join(Label::issues).count(db).await?, 0);
+    assert_eq!(Label::query().joins(Label::issues).count(db).await?, 0);
 
     let back = Issue::query()
         .only_deleted()
-        .one(db)
+        .sole(db)
         .await?
         .restore(db)
         .await?;
@@ -103,11 +103,11 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     Sticker::new().subject(bug.id).create(db).await?;
     Sticker::new().subject(gone.id).create(db).await?;
     gone.force_delete(db).await?;
-    let strict = Sticker::query().with(Sticker::subject).all(db).await;
+    let strict = Sticker::query().includes(Sticker::subject).all(db).await;
     assert!(matches!(strict, Err(Error::NotFound { .. })));
     let rows = Sticker::query()
-        .with(Sticker::subject.optional())
-        .order_by(Sticker::id)
+        .includes(Sticker::subject.optional())
+        .order(Sticker::id)
         .all(db)
         .await?;
     assert!(rows[0].subject().is_some());
@@ -165,7 +165,7 @@ async fn guide_alias_attribute(db: &Db) -> Result<()> {
         .await?;
     assert_eq!((page.title.as_str(), page.hits), ("Bye", 3));
     let sql = Page::filter(Page::heading.eq("Bye"))
-        .order_by(Page::reads)
+        .order(Page::reads)
         .to_sql(db.dialect())?;
     assert!(
         sql.contains("\"xj_pages\".\"title\" = ") && sql.contains("ORDER BY \"xj_pages\".\"hits\""),

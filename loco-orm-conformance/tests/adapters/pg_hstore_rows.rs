@@ -263,7 +263,7 @@ async fn adapters__postgresql__hstore__test_rewrite() {
         .run(cx.db())
         .await
         .unwrap();
-    let x = HstoreRow::query().one(cx.db()).await.unwrap();
+    let x = HstoreRow::query().sole(cx.db()).await.unwrap();
     let saved = x
         .change()
         .tags(Some(store(&[("\"a'", Some("b"))])))
@@ -282,7 +282,7 @@ async fn adapters__postgresql__hstore__test_select() {
         .run(cx.db())
         .await
         .unwrap();
-    let x = HstoreRow::query().one(cx.db()).await.unwrap();
+    let x = HstoreRow::query().sole(cx.db()).await.unwrap();
     check("L244", &as_hash(&x.tags.unwrap_or_default()));
 }
 
@@ -296,7 +296,7 @@ async fn adapters__postgresql__hstore__test_select_multikey() {
         .run(cx.db())
         .await
         .unwrap();
-    let x = HstoreRow::query().one(cx.db()).await.unwrap();
+    let x = HstoreRow::query().sole(cx.db()).await.unwrap();
     check("L274", &as_hash(&x.tags.unwrap_or_default()));
 }
 
@@ -531,7 +531,7 @@ async fn adapters__postgresql__hstore__test_with_store_accessors() {
     check("L120", &key(&draft, "language"));
     check("L121", &key(&draft, "timezone"));
     let saved = x.create(db).await.unwrap();
-    let x = HstoreRow::query().one(db).await.unwrap();
+    let x = HstoreRow::query().sole(db).await.unwrap();
     check("L125", &key(&x.settings, "language"));
     check("L126", &key(&x.settings, "timezone"));
     let _ = saved;
@@ -542,7 +542,7 @@ async fn adapters__postgresql__hstore__test_with_store_accessors() {
         .await
         .unwrap();
     let _ = x;
-    let x = HstoreRow::query().one(db).await.unwrap();
+    let x = HstoreRow::query().sole(db).await.unwrap();
     check("L132", &key(&x.settings, "language"));
     check("L133", &key(&x.settings, "timezone"));
 }

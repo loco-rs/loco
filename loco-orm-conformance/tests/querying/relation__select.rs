@@ -10,7 +10,7 @@ async fn relation__select__test_merging_select_from_different_model() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .join(Post::comments)
+        .joins(Post::comments)
         .select((Post::id, Post::title));
     let comments = Comment::filter(Comment::body.eq("Thank you for the welcome"));
     for n in 0..2 {
@@ -100,7 +100,7 @@ async fn relation__select__test_select_with_hash_argument() {
     let tx = cx.tx().await;
     // `Post.select("UPPER(title)" => :title, posts: { title: :post_title }).first`.
     let row = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((
             upper(Post::title).as_(HySel::title),
             Post::title.as_(HySel::post_title),
@@ -119,7 +119,7 @@ async fn relation__select__test_select_with_reserved_words_aliases() {
     // `Post.select("UPPER(title)" => :from, title: :group).first`: `from` and `group` are names
     // the statement quotes.
     let row = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((
             upper(Post::title).as_(HyReserved::from_),
             Post::title.as_(HyReserved::group_),
@@ -138,7 +138,7 @@ async fn relation__select__test_select_with_one_level_hash_argument() {
     // `Post.select("UPPER(title)" => :title, title: :post_title).first`: the column of the model
     // itself, without the table key.
     let row = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((
             Post::title.as_(HySel::post_title),
             upper(Post::title).as_(HySel::title),
@@ -157,8 +157,8 @@ async fn relation__select__test_select_with_hash_argument_with_few_tables() {
     // `Post.joins(:comments).select(:title, posts: { title: :post_title },
     //  comments: { body: :comment_body }).take`.
     let row = Post::query()
-        .join(Post::comments)
-        .order_by((Post::id.asc(), Comment::id.asc()))
+        .joins(Post::comments)
+        .order((Post::id.asc(), Comment::id.asc()))
         .select((
             Post::title,
             Post::title.as_(HyFew::post_title),
@@ -186,9 +186,9 @@ async fn relation__select__test_select_with_hash_and_table_alias() {
         _ => CommentsWithExtend::col(Comment::id).desc(),
     };
     let row = Post::query()
-        .join(Post::comments)
+        .joins(Post::comments)
         .join_alias::<CommentsWithExtend, _, _>(Post::comments)
-        .order_by((Post::id.asc(), Comment::id.asc(), second))
+        .order((Post::id.asc(), Comment::id.asc(), second))
         .select((
             Post::title,
             Post::title.as_(HyTwo::post_title),
@@ -212,7 +212,7 @@ async fn relation__select__test_type_casted_extra_select_with_eager_loading() {
     let tx = cx.tx().await;
     let rows = Post::query()
         .eager_load(Post::comments)
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .limit(1)
         .all_with(loco_orm::sql::cast::<f64, _>(Post::id) * 1.1_f64, &tx)
         .await

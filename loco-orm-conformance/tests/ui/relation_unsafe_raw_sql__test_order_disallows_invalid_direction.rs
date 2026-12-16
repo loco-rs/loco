@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 fn order() -> Query<Post> {
-    Post::query().order_by((Post::title, "foo"))
+    Post::query().order((Post::title, "foo"))
 }
 
 fn main() {}

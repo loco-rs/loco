@@ -29,7 +29,7 @@ pub const ALL: &[(&str, Step)] = &[
 async fn run(query: Query<Item>, db: &Db) -> Value {
     let sql = query.to_sql_inline(db.dialect()).unwrap();
     let ids: Vec<Id<Item>> = query
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::id)
         .all(db)
         .await

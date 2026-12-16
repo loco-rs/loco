@@ -175,12 +175,12 @@ fn not_found() -> Value {
 }
 
 async fn plan_by_code(tx: &impl Tx, code: &str) -> Result<Plan, Error> {
-    Plan::filter(Plan::code.eq(code)).one(tx).await
+    Plan::filter(Plan::code.eq(code)).sole(tx).await
 }
 
 async fn invoice_by_number(tx: &impl Tx, tenant: i64, number: &str) -> Result<Invoice, Error> {
     Invoice::filter(Invoice::tenant_id.eq(tid(tenant)) & Invoice::number.eq(number))
-        .one(tx)
+        .sole(tx)
         .await
 }
 
@@ -298,7 +298,7 @@ async fn b01(db: &Db) -> Value {
             Plan::code,
             Subscription::seats,
         ))
-        .order_by(Tenant::slug)
+        .order(Tenant::slug)
         .all(db)
         .await
         .unwrap();
@@ -314,7 +314,7 @@ async fn b01(db: &Db) -> Value {
 /// B02 plan_catalog: NULL placement stated.
 async fn b02(db: &Db) -> Value {
     let rows = Plan::query()
-        .order_by((Plan::usage_unit_price.asc().nulls_first(), Plan::code.asc()))
+        .order((Plan::usage_unit_price.asc().nulls_first(), Plan::code.asc()))
         .all(db)
         .await
         .unwrap();
@@ -336,7 +336,7 @@ async fn mrr_rows(db: &impl Executor) -> Vec<(String, i64, i64, Decimal)> {
         .join_on::<Tenant, _, _>(Tenant::id.eq(Subscription::tenant_id))
         .join_on::<Plan, _, _>(Plan::id.eq(Subscription::plan_id))
         .filter(Subscription::status.ne("canceled") & Tenant::deleted_at.is_null())
-        .group_by(Plan::code)
+        .group(Plan::code)
         .select((
             Plan::code,
             count(),
@@ -391,7 +391,7 @@ async fn b04(db: &Db) -> Value {
             & UsageEvent::occurred_at.ge(from)
             & UsageEvent::occurred_at.lt(to),
     )
-    .group_by(UsageEvent::metric)
+    .group(UsageEvent::metric)
     .select((
         UsageEvent::metric,
         count(),
@@ -399,7 +399,7 @@ async fn b04(db: &Db) -> Value {
         min(UsageEvent::occurred_at),
         max(UsageEvent::occurred_at),
     ))
-    .order_by(UsageEvent::metric)
+    .order(UsageEvent::metric)
     .all(db)
     .await
     .unwrap();
@@ -422,13 +422,13 @@ async fn b05(db: &Db) -> Value {
             & UsageEvent::occurred_at.ge(from)
             & UsageEvent::occurred_at.lt(to),
     )
-    .group_by(date(UsageEvent::occurred_at))
+    .group(date(UsageEvent::occurred_at))
     .select((
         date(UsageEvent::occurred_at),
         sum(UsageEvent::quantity),
-        sum(sum(UsageEvent::quantity)).over(Window::new().order_by(date(UsageEvent::occurred_at))),
+        sum(sum(UsageEvent::quantity)).over(Window::new().order(date(UsageEvent::occurred_at))),
     ))
-    .order_by(date(UsageEvent::occurred_at))
+    .order(date(UsageEvent::occurred_at))
     .all(db)
     .await
     .unwrap();
@@ -457,7 +457,7 @@ async fn b06(db: &Db) -> Value {
             Plan::included_units,
             Plan::usage_unit_price,
         ))
-        .order_by(Tenant::slug)
+        .order(Tenant::slug)
         .all(db)
         .await
         .unwrap();
@@ -512,7 +512,7 @@ async fn b08(db: &Db) -> Value {
     let items = InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
-    .order_by(InvoiceItem::id)
+    .order(InvoiceItem::id)
     .all(db)
     .await
     .unwrap();
@@ -546,9 +546,9 @@ async fn b09(db: &Db) -> Value {
             Credit::reason,
             Credit::amount,
             sum(Credit::amount)
-                .over(Window::new().order_by((Credit::created_at.asc(), Credit::id.asc()))),
+                .over(Window::new().order((Credit::created_at.asc(), Credit::id.asc()))),
         ))
-        .order_by((Credit::created_at.asc(), Credit::id.asc()))
+        .order((Credit::created_at.asc(), Credit::id.asc()))
         .all(db)
         .await
         .unwrap();
@@ -565,7 +565,7 @@ async fn b09(db: &Db) -> Value {
 async fn b10(db: &Db) -> Value {
     let mine = || Invoice::filter(Invoice::tenant_id.eq(tid(1)));
     let a: Vec<String> = mine()
-        .order_by((
+        .order((
             Invoice::issued_at.desc().nulls_first(),
             Invoice::number.asc(),
         ))
@@ -574,13 +574,13 @@ async fn b10(db: &Db) -> Value {
         .await
         .unwrap();
     let b: Vec<String> = mine()
-        .order_by((Invoice::due_on.asc().nulls_last(), Invoice::number.asc()))
+        .order((Invoice::due_on.asc().nulls_last(), Invoice::number.asc()))
         .select(Invoice::number)
         .all(db)
         .await
         .unwrap();
     let c: Vec<String> = mine()
-        .order_by((
+        .order((
             Invoice::issued_at.asc().nulls_first(),
             Invoice::number.asc(),
         ))
@@ -630,7 +630,7 @@ async fn b11(db: &Db) -> Value {
             & UsageEvent::occurred_at.ge(at("2026-02-28T23:59:59Z"))
             & UsageEvent::occurred_at.lt(at("2026-03-01T00:00:01Z")),
     )
-    .order_by((UsageEvent::occurred_at.asc(), UsageEvent::id.asc()))
+    .order((UsageEvent::occurred_at.asc(), UsageEvent::id.asc()))
     .select((UsageEvent::occurred_at, UsageEvent::quantity))
     .all(db)
     .await
@@ -653,7 +653,7 @@ async fn b12(db: &Db) -> Value {
     let rows: Vec<Row> = UsageEvent::query()
         .join_on::<Tenant, _, _>(Tenant::id.eq(UsageEvent::tenant_id))
         .filter(UsageEvent::metric.eq("storage_gb") & Tenant::deleted_at.is_null())
-        .group_by(Tenant::slug)
+        .group(Tenant::slug)
         .select((
             Tenant::slug,
             count(),
@@ -661,7 +661,7 @@ async fn b12(db: &Db) -> Value {
             min(UsageEvent::quantity),
             max(UsageEvent::quantity),
         ))
-        .order_by(Tenant::slug)
+        .order(Tenant::slug)
         .all(db)
         .await
         .unwrap();
@@ -716,7 +716,7 @@ async fn b14(db: &Db) -> Value {
         .filter(InvoiceItem::tenant_id.eq(t2))
         .select(InvoiceItem::tenant_id)
         .distinct()
-        .order_by(InvoiceItem::tenant_id)
+        .order(InvoiceItem::tenant_id)
         .all(db)
         .await
         .unwrap();
@@ -790,22 +790,22 @@ async fn b15(db: &Db) -> Value {
         return json!({"error": e.label()});
     }
     let tenant = Tenant::filter(Tenant::slug.eq("newco"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let sub = Subscription::filter(Subscription::tenant_id.eq(tenant.id))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let plan = Plan::find(sub.plan_id, db).await.unwrap();
     let inv = Invoice::filter(Invoice::tenant_id.eq(tenant.id))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let items = InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(tenant.id) & InvoiceItem::invoice_id.eq(inv.id),
     )
-    .order_by(InvoiceItem::id)
+    .order(InvoiceItem::id)
     .all(db)
     .await
     .unwrap();
@@ -827,7 +827,7 @@ async fn b16(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(1)) & Subscription::status.ne("canceled"),
             )
-            .one(tx)
+            .sole(tx)
             .await?;
             let old = Plan::find(sub.plan_id, tx).await?;
             let new = plan_by_code(tx, "scale").await?;
@@ -876,7 +876,7 @@ async fn b16(db: &Db) -> Value {
     let items = InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
-    .order_by(InvoiceItem::id)
+    .order(InvoiceItem::id)
     .all(db)
     .await
     .unwrap();
@@ -896,7 +896,7 @@ async fn b17(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(2)) & Subscription::status.ne("canceled"),
             )
-            .one(tx)
+            .sole(tx)
             .await?;
             let old = Plan::find(sub.plan_id, tx).await?;
             let new = plan_by_code(tx, "free").await?;
@@ -959,7 +959,7 @@ async fn b18(db: &Db) -> Value {
             InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
         )
     };
-    let items = mine().order_by(InvoiceItem::id).all(db).await.unwrap();
+    let items = mine().order(InvoiceItem::id).all(db).await.unwrap();
     let positive = z(mine()
         .filter(InvoiceItem::amount.gt(Decimal::ZERO))
         .sum(InvoiceItem::amount, db)
@@ -1026,7 +1026,7 @@ async fn b19(db: &Db) -> Value {
         )
     };
     let stored: Vec<(Option<String>, Decimal)> = mine()
-        .order_by(UsageEvent::idempotency_key)
+        .order(UsageEvent::idempotency_key)
         .select((UsageEvent::idempotency_key, UsageEvent::quantity))
         .all(db)
         .await
@@ -1057,7 +1057,7 @@ async fn b20(db: &Db) -> Value {
             let sub = Subscription::filter(
                 Subscription::tenant_id.eq(tid(2)) & Subscription::status.ne("canceled"),
             )
-            .one(tx)
+            .sole(tx)
             .await?;
             let inv = new_invoice(
                 tx,
@@ -1094,7 +1094,7 @@ async fn b20(db: &Db) -> Value {
     let items = InvoiceItem::filter(
         InvoiceItem::tenant_id.eq(inv.tenant_id) & InvoiceItem::invoice_id.eq(inv.id),
     )
-    .order_by(InvoiceItem::id)
+    .order(InvoiceItem::id)
     .all(db)
     .await
     .unwrap();
@@ -1415,7 +1415,7 @@ async fn b26(db: &Db) -> Value {
 
 async fn live_slugs(db: &impl Executor) -> Vec<String> {
     Tenant::query()
-        .order_by(Tenant::slug)
+        .order(Tenant::slug)
         .select(Tenant::slug)
         .all(db)
         .await
@@ -1457,7 +1457,7 @@ async fn b27(db: &Db) -> Value {
     let row = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(5)))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let t5 = tid(5);
@@ -1498,7 +1498,7 @@ async fn b28(db: &Db) -> Value {
     let t = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(4)))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     t.change().deleted_at(None).update(db).await.unwrap();
@@ -1509,7 +1509,7 @@ async fn b28(db: &Db) -> Value {
     let row = Tenant::query()
         .with_deleted()
         .filter(Tenant::id.eq(tid(4)))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     json!({
@@ -1522,7 +1522,7 @@ async fn b28(db: &Db) -> Value {
 /// B29 cross_tenant_write_guard: acting as tenant 2 against tenant 1's invoice.
 async fn b29(db: &Db) -> Value {
     let target = Invoice::filter(Invoice::number.eq("INV-1-2026-02"))
-        .order_by(Invoice::id)
+        .order(Invoice::id)
         .first(db)
         .await
         .unwrap()
@@ -1603,7 +1603,7 @@ async fn b30(db: &Db) -> Value {
     let outer = label_of(two);
     let reasons: Vec<String> =
         Credit::filter(Credit::tenant_id.eq(tid(3)) & Credit::reason.starts_with("sp-"))
-            .order_by(Credit::reason)
+            .order(Credit::reason)
             .select(Credit::reason)
             .all(db)
             .await
@@ -1625,7 +1625,7 @@ async fn b31(db: &Db) -> Value {
     let rows = Subscription::filter(
         Subscription::tenant_id.in_list(vec![tid(1), tid(2)]) & Subscription::status.ne("canceled"),
     )
-    .order_by(Subscription::tenant_id)
+    .order(Subscription::tenant_id)
     .all(db)
     .await
     .unwrap();

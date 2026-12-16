@@ -27,7 +27,7 @@ async fn sqlite_reads_the_text_rails_writes() {
     ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
-    let rows = Ev::query().order_by(Ev::id).all(&db).await.unwrap();
+    let rows = Ev::query().order(Ev::id).all(&db).await.unwrap();
     let midnight = Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap();
     assert_eq!(rows[0].at, Some(midnight));
     assert_eq!(

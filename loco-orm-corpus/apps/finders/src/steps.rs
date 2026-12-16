@@ -85,7 +85,7 @@ async fn f03(db: &Db) -> Value {
         "last": out(Shelf::query().last_required(db).await.map(|s| s.id.into_inner())),
         "first_where": out(Book::filter(Book::pages.eq(999)).first_required(db).await.map(id_of)),
         "last_where": out(Book::filter(Book::pages.eq(999)).last_required(db).await.map(id_of)),
-        "take_ok": out(Book::query().order_by(Book::id).take_required(db).await.map(id_of)),
+        "take_ok": out(Book::query().order(Book::id).take_required(db).await.map(id_of)),
         "first_ok": out(Book::query().first_required(db).await.map(id_of)),
         "last_ok": out(Book::query().last_required(db).await.map(id_of)),
     })
@@ -114,9 +114,9 @@ async fn f05(db: &Db) -> Value {
     json!({
         "first2": ids(&Book::query().first_n(2, db).await.unwrap()),
         "last2": ids(&Book::query().last_n(2, db).await.unwrap()),
-        "first_ordered": ids(&Book::query().order_by(Book::title).first_n(2, db).await.unwrap()),
-        "last_ordered": ids(&Book::query().order_by(Book::pages).last_n(2, db).await.unwrap()),
-        "last_title_pages": ids(&Book::query().order_by(Book::title).order_by(Book::pages).last_n(3, db).await.unwrap()),
+        "first_ordered": ids(&Book::query().order(Book::title).first_n(2, db).await.unwrap()),
+        "last_ordered": ids(&Book::query().order(Book::pages).last_n(2, db).await.unwrap()),
+        "last_title_pages": ids(&Book::query().order(Book::title).order(Book::pages).last_n(3, db).await.unwrap()),
         "first0": ids(&Book::query().first_n(0, db).await.unwrap()),
         "first_many": ids(&Book::query().first_n(99, db).await.unwrap()),
         "last_many": ids(&Book::query().last_n(99, db).await.unwrap()),
@@ -134,6 +134,6 @@ async fn f06(db: &Db) -> Value {
         "limit_find_array": out(Book::query().limit(2).find_many([1, 2, 3].map(Id::new), db).await.map(|r| ids(&r))),
         "limit_find_some": out(Book::query().limit(5).find_many([1, 2].map(Id::new), db).await.map(|r| ids(&r))),
         "offset_find": out(Book::query().offset(1).find(Id::new(1), db).await.map(id_of)),
-        "order_find": out(Book::query().order_by(Book::pages.desc()).find(Id::new(3), db).await.map(id_of)),
+        "order_find": out(Book::query().order(Book::pages.desc()).find(Id::new(3), db).await.map(id_of)),
     })
 }

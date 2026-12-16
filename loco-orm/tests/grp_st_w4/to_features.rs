@@ -142,7 +142,7 @@ async fn lazy(db: &Db) -> Result<()> {
         .await;
     outcome?;
     let names: Vec<String> = Item::query()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await?
         .into_iter()
@@ -600,7 +600,7 @@ async fn postgres() -> Result<()> {
     let blocker = db.begin().await?;
     Item::query()
         .filter(Item::id.eq(held.id))
-        .for_update()
+        .lock()
         .all(&blocker)
         .await?;
     let started = std::time::Instant::now();
@@ -610,7 +610,7 @@ async fn postgres() -> Result<()> {
             async |tx| {
                 Item::query()
                     .filter(Item::id.eq(held.id))
-                    .for_update()
+                    .lock()
                     .all(tx)
                     .await?;
                 Ok(())

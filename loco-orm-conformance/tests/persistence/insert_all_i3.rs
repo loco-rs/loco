@@ -1,10 +1,10 @@
 //! `insert_all_test.rb`, unit I3 (D186): the rows left after Q3.
 //!
 //! - `Model.record_timestamps = false` is `#[model(record_timestamps = false)]` and
-//!   `record_timestamps: bool` is `.record_timestamps(bool)` on `insert_many` / `upsert`.
-//! - `author.books.insert_all!(rows)` is `author.assoc(Author::books).insert_many(rows)`; the
+//!   `record_timestamps: bool` is `.record_timestamps(bool)` on `insert_all` / `upsert`.
+//! - `author.books.insert_all!(rows)` is `author.assoc(Author::books).insert_all(rows)`; the
 //!   owner's key wins over a key a row names. `Book.create_with(..).insert_all!` is
-//!   `Book::query().create_with(..).insert_many(rows)`.
+//!   `Book::query().create_with(..).insert_all(rows)`.
 //! - `on_duplicate: Arel.sql("status = MAX(books.status, 1)")` is a typed `.set(Book::status,
 //!   greatest(Book::status, 1))`; `unique_by: [:a, :b]` is the column set `(Book::a, Book::b)`.
 
@@ -48,7 +48,7 @@ async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent()
     let tx = cx.tx().await;
     let name = || serde_json::to_string(&vec!["Array"]).unwrap();
     let created = JsonBook::new().name(name()).create(&tx).await.unwrap();
-    let inserted = JsonBook::insert_many([JsonBook::new().name(name())])
+    let inserted = JsonBook::insert_all([JsonBook::new().name(name())])
         .returning_keys(&tx)
         .await
         .unwrap();
@@ -64,18 +64,18 @@ async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent()
 async fn insert_all__test_insert_all_should_handle_empty_arrays() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let skipped = Book::insert_many(Vec::<Book>::new())
+    let skipped = Book::insert_all(Vec::<Book>::new())
         .on_conflict_ignore()
         .returning(&tx)
         .await
         .unwrap();
     check("L81", &result_of(&skipped));
-    let strict = Book::insert_many(Vec::<Book>::new())
+    let strict = Book::insert_all(Vec::<Book>::new())
         .returning(&tx)
         .await
         .unwrap();
     check("L82", &result_of(&strict));
-    let upserted = Book::upsert_many(Vec::<Book>::new())
+    let upserted = Book::upsert_all(Vec::<Book>::new())
         .on_conflict(Book::id)
         .update_all_columns()
         .returning(&tx)
@@ -156,7 +156,7 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
     // `title` is `name` (`alias_attribute`); `returning:` is the whole stored row here.
-    Book::insert_many([Book::new().name("Remote").author_id(1)])
+    Book::insert_all([Book::new().name("Remote").author_id(1)])
         .returning(&tx)
         .await
         .unwrap();
@@ -215,7 +215,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_primary_keys_when_nil() {
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
     // `{ id: nil, .. }` rows have no key: the database numbers them.
-    Book::upsert_many([
+    Book::upsert_all([
         Book::new().id(Id::new(1)).name("New edition"),
         Book::new().name("New edition 2"),
         Book::new().name("New edition 3"),
@@ -250,7 +250,7 @@ async fn insert_all__test_upsert_all_updates_using_provided_sql() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `on_duplicate: Arel.sql("status = MAX(books.status, 1)")`.
-    Book::upsert_many([
+    Book::upsert_all([
         Book::new().id(Id::new(1)).status(1),
         Book::new().id(Id::new(2)).status(1),
     ])
@@ -544,7 +544,7 @@ async fn insert_all__test_insert_all_on_relation() {
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_many([BookI3::new().name("My little book").isbn("1974522598")])
+        .insert_all([BookI3::new().name("My little book").isbn("1974522598")])
         .run(&tx)
         .await
         .unwrap();
@@ -560,7 +560,7 @@ async fn insert_all__test_insert_all_on_relation_precedence() {
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .insert_many([BookI3::new()
+        .insert_all([BookI3::new()
             .name("My little book")
             .isbn("1974522598")
             .author_id(second.id)])
@@ -578,7 +578,7 @@ async fn insert_all__test_insert_all_create_with() {
     let before = with_format().count(&tx).await.unwrap();
     Book::query()
         .create_with(Book::new().format("X"))
-        .insert_many([Book::new().name("A"), Book::new().name("B")])
+        .insert_all([Book::new().name("A"), Book::new().name("B")])
         .run(&tx)
         .await
         .unwrap();
@@ -593,7 +593,7 @@ async fn insert_all__test_upsert_all_on_relation() {
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_many([BookI3::new().name("My little book").isbn("1974522598")])
+        .upsert_all([BookI3::new().name("My little book").isbn("1974522598")])
         .on_conflict(BookI3::id)
         .update_all_columns()
         .run(&tx)
@@ -611,7 +611,7 @@ async fn insert_all__test_upsert_all_on_relation_precedence() {
     let before = books_of(&author, &tx).await;
     author
         .assoc(AuthorI3::books)
-        .upsert_many([BookI3::new()
+        .upsert_all([BookI3::new()
             .name("My little book")
             .isbn("1974522598")
             .author_id(second.id)])
@@ -631,7 +631,7 @@ async fn insert_all__test_upsert_all_create_with() {
     let before = with_format().count(&tx).await.unwrap();
     Book::query()
         .create_with(Book::new().format("X"))
-        .upsert_many([Book::new().name("A"), Book::new().name("B")])
+        .upsert_all([Book::new().name("A"), Book::new().name("B")])
         .on_conflict(Book::id)
         .update_all_columns()
         .run(&tx)

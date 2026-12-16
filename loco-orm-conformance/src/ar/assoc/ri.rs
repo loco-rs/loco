@@ -28,7 +28,7 @@ crate::ser_model!(SpecialContract);
 /// `authors` (`author.rb`): `has_one :post` and `has_one :recent_post, -> { order(id: :desc) }`.
 #[model(table = "authors")]
 #[has_one(post: Post, foreign_key = author_id, inverse_of = author)]
-#[has_one(recent_post: Post, foreign_key = author_id, scope = |q| q.order_by(Post::id.desc()), inverse_of = author)]
+#[has_one(recent_post: Post, foreign_key = author_id, scope = |q| q.order(Post::id.desc()), inverse_of = author)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: Option<String>,

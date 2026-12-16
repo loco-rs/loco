@@ -46,7 +46,7 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
 }
 
 async fn names(q: Query<Member>, db: &Db) -> Vec<String> {
-    q.order_by(Member::id)
+    q.order(Member::id)
         .select(Member::name)
         .all(db)
         .await
@@ -60,7 +60,7 @@ async fn skill_ids(m: &Member, db: &Db) -> Vec<i64> {
 async fn join_rows(db: &Db) -> i64 {
     // The join table has no model: count the (member, skill) pairs by joining from the member side.
     Member::query()
-        .join(Member::skills)
+        .joins(Member::skills)
         .count(db)
         .await
         .unwrap()
@@ -70,8 +70,8 @@ async fn join_rows(db: &Db) -> i64 {
 async fn g01(db: &Db) -> Value {
     let m1 = Member::find(1, db).await.unwrap();
     let all = Member::query()
-        .order_by(Member::id)
-        .with(Member::skills)
+        .order(Member::id)
+        .includes(Member::skills)
         .all(db)
         .await
         .unwrap();
@@ -85,16 +85,16 @@ async fn g01(db: &Db) -> Value {
         })
         .collect();
     let per: Vec<(String, i64)> = Skill::query()
-        .left_join(Skill::members)
-        .group_by(Skill::name)
-        .order_by(Skill::name)
+        .left_joins(Skill::members)
+        .group(Skill::name)
+        .order(Skill::name)
         .select((Skill::name, count_of(Member::id)))
         .all(db)
         .await
         .unwrap();
     json!({
-        "m1": m1.related(Member::skills).order_by(Skill::name).select(Skill::name).all(db).await.unwrap(),
-        "alchemists": Skill::find(3, db).await.unwrap().related(Skill::members).order_by(Member::name).select(Member::name).all(db).await.unwrap(),
+        "m1": m1.related(Member::skills).order(Skill::name).select(Skill::name).all(db).await.unwrap(),
+        "alchemists": Skill::find(3, db).await.unwrap().related(Skill::members).order(Member::name).select(Member::name).all(db).await.unwrap(),
         "all": all,
         "ids": skill_ids(&m1, db).await,
         "per_skill": per.iter().map(|(n, c)| json!([n, c])).collect::<Vec<_>>(),
@@ -104,9 +104,9 @@ async fn g01(db: &Db) -> Value {
 /// G02 has_one and has_one through: preload, missing, associated.
 async fn g02(db: &Db) -> Value {
     let rows = Member::query()
-        .order_by(Member::id)
-        .with(Member::badge)
-        .with(Member::crest)
+        .order(Member::id)
+        .includes(Member::badge)
+        .includes(Member::crest)
         .all(db)
         .await
         .unwrap();
@@ -131,10 +131,10 @@ async fn g02(db: &Db) -> Value {
 /// G03 has_many through three hops.
 async fn g03(db: &Db) -> Value {
     let mut per = Vec::new();
-    for g in Guild::query().order_by(Guild::id).all(db).await.unwrap() {
+    for g in Guild::query().order(Guild::id).all(db).await.unwrap() {
         let worked: Vec<String> = g
             .related(Guild::quests_worked)
-            .order_by(Quest::id)
+            .order(Quest::id)
             .select(Quest::title)
             .all(db)
             .await
@@ -165,8 +165,8 @@ async fn g03(db: &Db) -> Value {
 /// G04 nested preload through associations.
 async fn g04(db: &Db) -> Value {
     let gs = Guild::query()
-        .order_by(Guild::id)
-        .with(Guild::quests_worked)
+        .order(Guild::id)
+        .includes(Guild::quests_worked)
         .all(db)
         .await
         .unwrap();
@@ -180,8 +180,8 @@ async fn g04(db: &Db) -> Value {
         })
         .collect();
     let nested = Guild::query()
-        .order_by(Guild::id)
-        .with(Guild::members.order_by(Member::id).with(Member::skills))
+        .order(Guild::id)
+        .includes(Guild::members.order(Member::id).includes(Member::skills))
         .all(db)
         .await
         .unwrap();
@@ -198,8 +198,8 @@ async fn g04(db: &Db) -> Value {
         })
         .collect();
     let qs = Quest::query()
-        .order_by(Quest::id)
-        .with(Quest::members)
+        .order(Quest::id)
+        .includes(Quest::members)
         .all(db)
         .await
         .unwrap();
@@ -232,9 +232,9 @@ async fn g05(db: &Db) -> Value {
         .unwrap();
     let great = grand.related(Member::mentor).first(db).await.unwrap();
     let tree = Member::query()
-        .order_by(Member::id)
-        .with(Member::mentor)
-        .with(Member::apprentices)
+        .order(Member::id)
+        .includes(Member::mentor)
+        .includes(Member::apprentices)
         .all(db)
         .await
         .unwrap();
@@ -266,8 +266,8 @@ async fn g06(db: &Db) -> Value {
     let m1 = Member::find(1, db).await.unwrap();
     let e = Member::find(5, db).await.unwrap();
     let pre = Member::query()
-        .order_by(Member::id)
-        .with(Member::apprentice_skills)
+        .order(Member::id)
+        .includes(Member::apprentice_skills)
         .all(db)
         .await
         .unwrap();
@@ -286,10 +286,10 @@ async fn g06(db: &Db) -> Value {
         })
         .collect();
     json!({
-        "apprentice_skills": m1.related(Member::apprentice_skills).order_by(Skill::id).select(Skill::name).all(db).await.unwrap(),
-        "distinct": m1.related(Member::apprentice_skills).distinct().order_by(Skill::name).select(Skill::name).all(db).await.unwrap(),
-        "elio": e.related(Member::apprentice_skills).order_by(Skill::id).select(Skill::name).all(db).await.unwrap(),
-        "guild_skills": Guild::find(2, db).await.unwrap().related(Guild::skills).distinct().order_by(Skill::name).select(Skill::name).all(db).await.unwrap(),
+        "apprentice_skills": m1.related(Member::apprentice_skills).order(Skill::id).select(Skill::name).all(db).await.unwrap(),
+        "distinct": m1.related(Member::apprentice_skills).distinct().order(Skill::name).select(Skill::name).all(db).await.unwrap(),
+        "elio": e.related(Member::apprentice_skills).order(Skill::id).select(Skill::name).all(db).await.unwrap(),
+        "guild_skills": Guild::find(2, db).await.unwrap().related(Guild::skills).distinct().order(Skill::name).select(Skill::name).all(db).await.unwrap(),
         "guild1_count": Guild::find(1, db).await.unwrap().related(Guild::skills).count(db).await.unwrap(),
         "preload": pre,
     })
@@ -299,9 +299,9 @@ async fn g06(db: &Db) -> Value {
 async fn g07(db: &Db) -> Value {
     let g = Guild::find(1, db).await.unwrap();
     let pre = Guild::query()
-        .order_by(Guild::id)
-        .with(Guild::veterans)
-        .with(Guild::open_quests)
+        .order(Guild::id)
+        .includes(Guild::veterans)
+        .includes(Guild::open_quests)
         .all(db)
         .await
         .unwrap();
@@ -322,9 +322,9 @@ async fn g07(db: &Db) -> Value {
         })
         .collect();
     let joined: Vec<(String, i64)> = Guild::query()
-        .join(Guild::veterans)
-        .group_by(Guild::name)
-        .order_by(Guild::name)
+        .joins(Guild::veterans)
+        .group(Guild::name)
+        .order(Guild::name)
         .select((Guild::name, loco_orm::expr::count()))
         .all(db)
         .await
@@ -336,15 +336,15 @@ async fn g07(db: &Db) -> Value {
         "narrowed": g.related(Guild::veterans).filter(Member::rank.le(3)).select(Member::name).all(db).await.unwrap(),
         "preload": pre,
         "joined": joined.iter().map(|(n, c)| json!([n, c])).collect::<Vec<_>>(),
-        "open_joined": Guild::query().join(Guild::open_quests).distinct().order_by(Guild::name).select(Guild::name).all(db).await.unwrap(),
+        "open_joined": Guild::query().joins(Guild::open_quests).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
     })
 }
 
 /// G08 inverse_of: a loaded child carries its parent.
 async fn g08(db: &Db) -> Value {
     let gs = Guild::query()
-        .order_by(Guild::id)
-        .with(Guild::members)
+        .order(Guild::id)
+        .includes(Guild::members)
         .all(db)
         .await
         .unwrap();
@@ -369,9 +369,9 @@ async fn g09(db: &Db) -> Value {
         "size": e.related(Member::skills).count(db).await.unwrap(),
         "exists": e.related(Member::skills).filter(Skill::name.eq("runes")).exists(db).await.unwrap(),
         "none": m.related(Member::skills).exists(db).await.unwrap(),
-        "no_members": Guild::filter(Guild::members.missing()).order_by(Guild::id).select(Guild::name).all(db).await.unwrap(),
-        "no_assignments": Quest::filter(Quest::assignments.missing()).order_by(Quest::id).select(Quest::title).all(db).await.unwrap(),
-        "unused": Skill::filter(Skill::members.missing()).order_by(Skill::id).select(Skill::name).all(db).await.unwrap(),
+        "no_members": Guild::filter(Guild::members.missing()).order(Guild::id).select(Guild::name).all(db).await.unwrap(),
+        "no_assignments": Quest::filter(Quest::assignments.missing()).order(Quest::id).select(Quest::title).all(db).await.unwrap(),
+        "unused": Skill::filter(Skill::members.missing()).order(Skill::id).select(Skill::name).all(db).await.unwrap(),
         "g1_members": g1.related(Guild::members).count(db).await.unwrap(),
         "rank5": g1.related(Guild::members).filter(Member::rank.eq(5)).exists(db).await.unwrap(),
         "rank6": g1.related(Guild::members).filter(Member::rank.eq(6)).exists(db).await.unwrap(),
@@ -381,25 +381,25 @@ async fn g09(db: &Db) -> Value {
 /// G10 aggregates across joined associations.
 async fn g10(db: &Db) -> Value {
     let hours: Vec<(String, Option<i64>)> = Quest::query()
-        .join(Quest::assignments)
-        .group_by(Quest::title)
-        .order_by(Quest::title)
+        .joins(Quest::assignments)
+        .group(Quest::title)
+        .order(Quest::title)
         .select((Quest::title, sum(Assignment::hours)))
         .all(db)
         .await
         .unwrap();
     let workers: Vec<(String, i64)> = Quest::query()
-        .join(Quest::members)
-        .group_by(Quest::title)
-        .order_by(Quest::title)
+        .joins(Quest::members)
+        .group(Quest::title)
+        .order(Quest::title)
         .select((Quest::title, count_distinct(Member::id)))
         .all(db)
         .await
         .unwrap();
     let avg: Vec<(String, Option<Decimal>)> = Guild::query()
-        .join(Guild::members)
-        .group_by(Guild::name)
-        .order_by(Guild::name)
+        .joins(Guild::members)
+        .group(Guild::name)
+        .order(Guild::name)
         .select((Guild::name, avg_decimal(Member::rank)))
         .all(db)
         .await
@@ -408,18 +408,18 @@ async fn g10(db: &Db) -> Value {
         "hours": hours.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>(),
         "workers": workers.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>(),
         "avg_rank": avg.iter().map(|(n, a)| json!([n, format!("{:.2}", a.unwrap().round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero))])).collect::<Vec<_>>(),
-        "cross": Guild::query().join(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order_by(Guild::name).select(Guild::name).all(db).await.unwrap(),
+        "cross": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
     })
 }
 
 /// G11 filter through a join chain.
 async fn g11(db: &Db) -> Value {
     json!({
-        "open_work": Guild::query().join(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order_by(Guild::name).select(Guild::name).all(db).await.unwrap(),
-        "smith_guilds": Guild::query().join(Guild::skills).filter(Skill::name.eq("smithing")).distinct().order_by(Guild::name).select(Guild::name).all(db).await.unwrap(),
-        "crest_members": Member::query().join(Member::crest).order_by(Member::id).select(Member::name).all(db).await.unwrap(),
-        "left_crest": Member::query().left_join(Member::crest).filter(Crest::id.is_null()).order_by(Member::id).select(Member::name).all(db).await.unwrap(),
-        "dragon_slayers": Member::query().join(Member::quests).filter(Quest::title.eq("Dragon")).order_by(Member::id).select(Member::name).all(db).await.unwrap(),
+        "open_work": Guild::query().joins(Guild::quests_worked).filter(Quest::status.eq("open")).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
+        "smith_guilds": Guild::query().joins(Guild::skills).filter(Skill::name.eq("smithing")).distinct().order(Guild::name).select(Guild::name).all(db).await.unwrap(),
+        "crest_members": Member::query().joins(Member::crest).order(Member::id).select(Member::name).all(db).await.unwrap(),
+        "left_crest": Member::query().left_joins(Member::crest).filter(Crest::id.is_null()).order(Member::id).select(Member::name).all(db).await.unwrap(),
+        "dragon_slayers": Member::query().joins(Member::quests).filter(Quest::title.eq("Dragon")).order(Member::id).select(Member::name).all(db).await.unwrap(),
     })
 }
 
@@ -566,7 +566,7 @@ async fn g15(db: &Db) -> Value {
 async fn assignment_rows(db: &Db) -> Vec<(i64, i32)> {
     let rows: Vec<(Id<Quest>, i32)> =
         Assignment::filter(Assignment::member_id.eq(Id::<Member>::new(9)))
-            .order_by(Assignment::quest_id)
+            .order(Assignment::quest_id)
             .select((Assignment::quest_id, Assignment::hours))
             .all(db)
             .await
@@ -629,8 +629,8 @@ async fn g17(db: &Db) -> Value {
 /// G18 closing state.
 async fn g18(db: &Db) -> Value {
     let ms = Member::query()
-        .order_by(Member::id)
-        .with(Member::skills.order_by(Skill::id))
+        .order(Member::id)
+        .includes(Member::skills.order(Skill::id))
         .all(db)
         .await
         .unwrap();

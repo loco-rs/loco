@@ -1280,7 +1280,7 @@ impl InsertValue {
 
 /// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
 /// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
-/// The typed `insert_many` binds every value of its column type (D1838); this is the escape hatch.
+/// The typed `insert_all` binds every value of its column type (D1838); this is the escape hatch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawInsertValues {
     table: String,
@@ -1596,7 +1596,7 @@ pub struct RawSelect {
     comment: Option<String>,
 }
 
-/// Start a raw `SELECT`: `raw::select_text().join_sql("'foo'")` is `SELECT FROM 'foo'`.
+/// Start a raw `SELECT`: `raw::select_text().joins_sql("'foo'")` is `SELECT FROM 'foo'`.
 #[must_use]
 pub fn select_text() -> RawSelect {
     RawSelect::default()
@@ -1619,7 +1619,7 @@ impl RawSelect {
 
     /// A join written as SQL text (Rails `StringJoin`), after the source as given.
     #[must_use]
-    pub fn join_sql(mut self, text: &str) -> Self {
+    pub fn joins_sql(mut self, text: &str) -> Self {
         self.joins.push(text.to_owned());
         self
     }

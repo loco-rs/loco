@@ -10,8 +10,8 @@ use loco_orm_conformance::prelude::*;
 /// `order.billing` and `order.shipping`, read from the database.
 async fn parents(order: &Order, tx: &Transaction<'_>) -> (Result<Customer>, Result<Customer>) {
     (
-        order.related(Order::billing).one(tx).await,
-        order.related(Order::shipping).one(tx).await,
+        order.related(Order::billing).sole(tx).await,
+        order.related(Order::shipping).sole(tx).await,
     )
 }
 

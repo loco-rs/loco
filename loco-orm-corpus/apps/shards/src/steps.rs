@@ -119,7 +119,7 @@ fn role_name(scope: &Scope) -> &'static str {
 async fn names(scope: &Scope) -> Vec<String> {
     let r = reg().route(APP, scope).expect("route");
     Item::query()
-        .order_by(Item::name)
+        .order(Item::name)
         .select(Item::name)
         .all(&r)
         .await

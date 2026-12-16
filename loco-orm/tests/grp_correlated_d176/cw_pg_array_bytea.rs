@@ -216,7 +216,7 @@ async fn insert_fixture() {
     let tx = db.begin().await.unwrap();
     assert_eq!(fx.load(&tx).await.unwrap(), 1);
     let last = PgArray::query()
-        .order_by(PgArray::id.desc())
+        .order(PgArray::id.desc())
         .first(&tx)
         .await
         .unwrap()

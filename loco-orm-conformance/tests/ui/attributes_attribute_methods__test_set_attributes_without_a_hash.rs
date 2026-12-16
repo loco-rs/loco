@@ -11,7 +11,7 @@ pub struct Topic {
 }
 
 async fn assign(db: &Db) -> Result<Vec<Topic>> {
-    Topic::query().create_many([""], db).await
+    Topic::query().create_all([""], db).await
 }
 
 fn main() {}

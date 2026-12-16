@@ -47,7 +47,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .updated_at(old)
         .create(db)
         .await?;
-    let id = Visitor::query().one(db).await?.id;
+    let id = Visitor::query().sole(db).await?.id;
     guide_no_touch_expr(db).await?;
     let quiet = Visitor::find(id, db).await?;
     assert_eq!(quiet.sign_in_count, 2);

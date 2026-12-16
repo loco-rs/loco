@@ -56,7 +56,7 @@ async fn relations__test_using_a_custom_table_with_joins_affects_the_joins() {
         let welcome = Post::find(Id::new(1), &tx).await?;
         Post::query()
             .from_alias::<OmgPosts>()
-            .join(Post::author)
+            .joins(Post::author)
             .filter(Post::title.eq(welcome.title.clone()))
             .take(&tx)
             .await
@@ -80,7 +80,7 @@ async fn relations__test_order_with_reorder_nil_removes_the_order() {
     let tx = cx.tx().await;
     let (_, sql) = capture(
         Post::query()
-            .order_by(Post::title.asc())
+            .order(Post::title.asc())
             .unscope(Clause::Order)
             .take(&tx),
     )
@@ -94,7 +94,7 @@ async fn relations__test_reverse_order_with_reorder_nil_removes_the_order() {
     let tx = cx.tx().await;
     let (_, sql) = capture(
         Post::query()
-            .order_by(Post::title.asc())
+            .order(Post::title.asc())
             .reverse_order()
             .unscope(Clause::Order)
             .take(&tx),
@@ -112,7 +112,7 @@ async fn relations__test_alias_tracker_respects_a_custom_table() {
         RPost::find(Id::new(1), &tx).await?;
         RPost::query()
             .from_alias::<CategoriesPosts>()
-            .join(RPost::categories)
+            .joins(RPost::categories)
             .first(&tx)
             .await
     })

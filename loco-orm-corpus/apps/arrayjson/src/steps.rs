@@ -27,7 +27,7 @@ fn ids(rows: Vec<Id<Doc>>) -> Vec<i64> {
 async fn a01(db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "kind").eq("pro"))
-        .order_by(Doc::id)
+        .order(Doc::id)
         .select(Doc::id)
         .all(db)
         .await
@@ -39,7 +39,7 @@ async fn a01(db: &Db) -> Value {
 async fn a02(db: &Db) -> Value {
     let ne: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "kind").ne("pro"))
-        .order_by(Doc::id)
+        .order(Doc::id)
         .select(Doc::id)
         .all(db)
         .await
@@ -50,7 +50,7 @@ async fn a02(db: &Db) -> Value {
 /// A03 order by the text of a key.
 async fn a03(db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
-        .order_by((json_text(Doc::meta, "rank").asc(), Doc::id.asc()))
+        .order((json_text(Doc::meta, "rank").asc(), Doc::id.asc()))
         .select(Doc::id)
         .all(db)
         .await
@@ -62,7 +62,7 @@ async fn a03(db: &Db) -> Value {
 async fn a04(db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "a.b").eq("dot"))
-        .order_by(Doc::id)
+        .order(Doc::id)
         .select(Doc::id)
         .all(db)
         .await
@@ -74,7 +74,7 @@ async fn a04(db: &Db) -> Value {
 async fn a05(db: &Db) -> Value {
     let rows: Vec<Id<Doc>> = Doc::query()
         .filter(json_text(Doc::meta, "kind").is_null())
-        .order_by(Doc::id)
+        .order(Doc::id)
         .select(Doc::id)
         .all(db)
         .await

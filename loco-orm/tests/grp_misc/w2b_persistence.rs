@@ -118,7 +118,7 @@ type Log = Arc<Mutex<Vec<String>>>;
 
 async fn titles(db: &Db) -> Result<Vec<String>> {
     Note::filter(Note::title.ne(""))
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::title)
         .all(db)
         .await
@@ -319,7 +319,7 @@ async fn named_savepoints(db: &Db) -> Result<()> {
             Note::new().title("three").create(&first).await?;
             first.release().await?; // "three" stays, in the transaction
             Note::filter(Note::title.ne(""))
-                .order_by(Note::id)
+                .order(Note::id)
                 .select(Note::title)
                 .all(tx)
                 .await

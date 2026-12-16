@@ -15,7 +15,7 @@ const FIXTURES: &[&str] = &["humans", "faces", "interests"];
 /// `Human.first`.
 async fn first_human(tx: &Transaction<'_>) -> Human {
     Human::query()
-        .order_by(Human::id.asc())
+        .order(Human::id.asc())
         .first(tx)
         .await
         .unwrap()
@@ -35,7 +35,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     interests.save_built(&tx).await.unwrap();
     let created = human
         .related(Human::interests)
-        .order_by(Interest::id.desc())
+        .order(Interest::id.desc())
         .first(&tx)
         .await
         .unwrap();
@@ -72,7 +72,7 @@ async fn associations__inverse_associations__test_changing_the_association_id_ma
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     let posts = XiStalePost::query()
-        .order_by(XiStalePost::id.asc())
+        .order(XiStalePost::id.asc())
         .limit(2)
         .all(&tx)
         .await
@@ -80,7 +80,7 @@ async fn associations__inverse_associations__test_changing_the_association_id_ma
     let (post1, post2) = (&posts[0], &posts[1]);
     let comment = post1
         .related(XiStalePost::comments)
-        .order_by(XiStalePostComment::id.asc())
+        .order(XiStalePostComment::id.asc())
         .first(&tx)
         .await
         .unwrap()

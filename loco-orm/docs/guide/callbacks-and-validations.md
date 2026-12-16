@@ -411,7 +411,7 @@ Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).se
 // #[model(table = "shops")]
 // #[has_many(items: Item, foreign_key = shop_ref)]                     // Item::shop_ref, column `shop_id`
 // pub struct Shop { pub id: Id<Shop>, pub name: String }
-let shop = Shop::query().with(Shop::items).one(db).await?;
+let shop = Shop::query().includes(Shop::items).sole(db).await?;
 # Ok(()) }
 ```
 
@@ -483,8 +483,8 @@ over what is attached when it validates. `declarative_children` in `tests/va_fea
 `#[model(validate = f)]` is Rails' `validate :check`: a function over the whole record, for a rule that
 reads two columns or is about no column. `f` takes a `Validator<Self>`; it sees the record as the write
 leaves it (the value the write sets, else the stored one) and files errors with `error`, `error_kind`
-and `base`. It runs wherever the field rules run (create, update, `insert_many`, `upsert`,
-`upsert_many`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
+and `base`. It runs wherever the field rules run (create, update, `insert_all`, `upsert`,
+`upsert_all`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
 it to a context.
 
 ```rust
@@ -543,7 +543,7 @@ assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
 **`find` says what it looked for.** `Model::find` and `find_many` answer `Error::NotFound { model, lookup }` (`lookup` is
 `Some(KeyLookup { column, ids, found })`; still `is_not_found()`, label `not_found`); its text is Rails' `RecordNotFound#message`:
 ``Couldn't find Car with 'name'="Hello World!"`` and ``Couldn't find all Cars with 'name': ("a", "b") (found 1
-results, but was looking for 2).`` Every other finder (`first!`, `find_by!`, `one`) keeps `Error::NotFound`.
+results, but was looking for 2).`` Every other finder (`first!`, `find_by!`, `sole`) keeps `Error::NotFound`.
 An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never()` stays `FALSE`.
 
 **Validating children in a context.** `Owner::notes.holding(&notes).on(OwnerContext::Audit)` is
@@ -566,12 +566,12 @@ scope (attribute, model, record-wide, global) is asked of the whole chain before
 
 `Query::update_all` is one `UPDATE` and runs no callbacks. Rails' `relation.update(attrs)` loads each row and
 updates it as a record, so `before_update`, validations and `after_write` run per row. That is
-`Query::update_each`:
+`Query::update`:
 
 ```rust,ignore
 let rows = Topic::query()
     .filter(Topic::id.in_list([a.id, b.id]))
-    .update_each(&tx, |c| c.title("adequaterecord"))
+    .update(&tx, |c| c.title("adequaterecord"))
     .await?;
 ```
 
@@ -584,7 +584,7 @@ The first failure (a validation, an `Error::Aborted` from a hook) stops the run 
 
 A row compared with exactly one tuple renders as Rails writes it: `(a, b).in_list([(1, 2)])` is `a = ? AND b = ?` and `not_in_list` is `NOT (a = ? AND b = ?)`; two or more tuples stay `(a, b) IN ((..), (..))`.
 
-An `order_by` with no limit on `update_all`/`delete_all` stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`), as Rails keeps it. `Author::query().all_rows().order_by(Author::id.desc()).change().rekey_with(expr).update_all(&db)` writes the single-column key (`SET id = id + 1`); `rekey_with` panics on a composite or missing key (D394).
+An `order` with no limit on `update_all`/`delete_all` stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`), as Rails keeps it. `Author::query().all_rows().order(Author::id.desc()).change().rekey_with(expr).update_all(&db)` writes the single-column key (`SET id = id + 1`); `rekey_with` panics on a composite or missing key (D394).
 
 A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
 

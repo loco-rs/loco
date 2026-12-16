@@ -57,7 +57,7 @@ async fn raw(db: &Db, id: i64) -> Vec<Value> {
 
 async fn names(db: &Db, cond: Cond<Customer>) -> Value {
     json!(Customer::filter(cond)
-        .order_by(Customer::id)
+        .order(Customer::id)
         .select(Customer::name)
         .all(db)
         .await
@@ -67,7 +67,7 @@ async fn names(db: &Db, cond: Cond<Customer>) -> Value {
 /// V01 reading.
 async fn v01(db: &Db) -> Value {
     let rows = Customer::query()
-        .order_by(Customer::id)
+        .order(Customer::id)
         .limit(4)
         .all(db)
         .await
@@ -206,7 +206,7 @@ async fn v08(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = Customer::filter(Customer::name.in_list(["ann", "cat"].map(String::from)))
-        .order_by(Customer::id)
+        .order(Customer::id)
         .all(db)
         .await
         .unwrap();

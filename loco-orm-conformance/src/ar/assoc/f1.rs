@@ -4,7 +4,7 @@
 //! Every model here is its own struct over a fixture table, with the associations of the Rails
 //! model restricted to what a port reads. Rulings (D100):
 //! - A relation's scope lambda (`-> { order(..) }`, `where(..)`, `includes`) is not declared
-//!   (GAPS-PP `association-scope`); a port that needs it writes the `filter` / `order_by`.
+//!   (GAPS-PP `association-scope`); a port that needs it writes the `filter` / `order`.
 //! - STI subclasses are the base table (R05). `Firm`, `DependentFirm`,
 //!   `RestrictedWithExceptionFirm` and `ExclusivelyDependentFirm` are four structs over
 //!   `companies`, one per class whose `dependent:` options a port exercises.

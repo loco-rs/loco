@@ -355,7 +355,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
     let mut dropped = 0;
     let mut finished = 0;
     for k in 0..24u32 {
-        let mut body = Box::pin(Bulk::insert_many(bulk_rows()).run(&db));
+        let mut body = Box::pin(Bulk::insert_all(bulk_rows()).run(&db));
         let mut polls = 0u32;
         let done = std::future::poll_fn(|cx| {
             use std::future::Future;
@@ -391,7 +391,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
     for ms in [1u64, 3, 8, 20, 50, 120] {
         let out = tokio::time::timeout(
             Duration::from_millis(ms),
-            Bulk::insert_many(bulk_rows()).run(&db),
+            Bulk::insert_all(bulk_rows()).run(&db),
         )
         .await;
         let done = match out {

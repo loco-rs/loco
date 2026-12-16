@@ -33,7 +33,7 @@ fn s<E: EnumLabels>(v: &Option<E>) -> String {
 }
 async fn names(db: &Db, q: Query<Gadget>) -> Value {
     json!(q
-        .order_by(Gadget::id)
+        .order(Gadget::id)
         .select(Gadget::name)
         .all(db)
         .await
@@ -289,7 +289,7 @@ async fn p11(db: &Db) -> Value {
 
 async fn p12(db: &Db) -> Value {
     let grouped: Vec<(Option<Level>, i64)> = Gadget::query()
-        .group_by(Gadget::level)
+        .group(Gadget::level)
         .select((Gadget::level, count()))
         .all(db)
         .await
@@ -297,7 +297,7 @@ async fn p12(db: &Db) -> Value {
     let mut g: Vec<(String, i64)> = grouped.into_iter().map(|(k, n)| (s(&k), n)).collect();
     g.sort();
     let two: Vec<(Option<Level>, Option<Tier>, i64)> = Gadget::query()
-        .group_by((Gadget::level, Gadget::tier))
+        .group((Gadget::level, Gadget::tier))
         .select((Gadget::level, Gadget::tier, count()))
         .all(db)
         .await
@@ -308,7 +308,7 @@ async fn p12(db: &Db) -> Value {
         .collect();
     two.sort_by_key(ToString::to_string);
     let pairs: Vec<(Option<Level>, Option<Stage>)> = Gadget::query()
-        .order_by(Gadget::id)
+        .order(Gadget::id)
         .select((Gadget::level, Gadget::stage))
         .all(db)
         .await

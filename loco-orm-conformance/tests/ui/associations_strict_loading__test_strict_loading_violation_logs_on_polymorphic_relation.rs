@@ -1,6 +1,6 @@
 // strict_loading_test.rb:723 `test_strict_loading_violation_logs_on_polymorphic_relation`: with the action set to `:log`,
 // `treasure.looter` on a `strict_loading!` record runs and logs the violation. A polymorphic relation is read only from a
-// record loaded with it: `looter` on a record whose query did not ask for it with `.with(..)` has no reader, so there is
+// record loaded with it: `looter` on a record whose query did not ask for it with `.includes(..)` has no reader, so there is
 // no lazy read to run or to log (the sibling row `..._violation_on_polymorphic_relation` is the same probe).
 
 use loco_orm::prelude::*;
@@ -26,7 +26,7 @@ pub struct Treasure {
 
 async fn lazy(db: &Db) -> Result<()> {
     db.set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
-    let treasure = Treasure::query().with(Treasure::chest).first(db).await?.unwrap();
+    let treasure = Treasure::query().includes(Treasure::chest).first(db).await?.unwrap();
     let _ = treasure.looter();
     Ok(())
 }

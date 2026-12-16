@@ -132,7 +132,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // An order of the query wins.
     assert_eq!(
         Note::query()
-            .order_by(Note::id.desc())
+            .order(Note::id.desc())
             .first(db)
             .await?
             .map(|n| n.id),

@@ -58,7 +58,7 @@ async fn relations__test_finding_with_subquery_with_binds() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = RPost::query()
-        .order_by(RPost::id.asc())
+        .order(RPost::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -82,7 +82,11 @@ async fn relations__test_loading_with_one_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let greetings = RComment::find(Id::new(1), &tx).await.unwrap();
-    let posts = RPost::query().with(RPost::comments).all(&tx).await.unwrap();
+    let posts = RPost::query()
+        .includes(RPost::comments)
+        .all(&tx)
+        .await
+        .unwrap();
     let post = posts.iter().find(|p| p.id == Id::new(1)).unwrap();
     check("L759", &(post.comments().len() as i64));
     check_held(
@@ -92,7 +96,7 @@ async fn relations__test_loading_with_one_association() {
     );
     // `Post.where("posts.title = 'Welcome to the weblog'").preload(:comments).first`
     let post = RPost::filter(condition("posts.title = 'Welcome to the weblog'"))
-        .with(RPost::comments)
+        .includes(RPost::comments)
         .first(&tx)
         .await
         .unwrap()
@@ -104,7 +108,7 @@ async fn relations__test_loading_with_one_association() {
         post.comments().iter().any(|c| c.id == greetings.id),
     );
     let posts = RPost::query()
-        .with(RPost::last_comment)
+        .includes(RPost::last_comment)
         .all(&tx)
         .await
         .unwrap();
@@ -126,7 +130,7 @@ async fn relations__test_to_sql_on_scoped_proxy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let auth = RAuthor::query()
-        .order_by(RAuthor::id.asc())
+        .order(RAuthor::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -150,7 +154,7 @@ async fn relations__test_size_with_eager_loading_and_manual_distinct_select_and_
         Account::query()
             .select(Account::firm_id)
             .distinct()
-            .order_by(Account::firm_id.asc())
+            .order(Account::firm_id.asc())
     };
     let (n, sql) = capture(accounts().size(&tx)).await;
     check("L1104", &counted(&sql, n.unwrap() == 5));
@@ -183,8 +187,8 @@ async fn relations__test_count_explicit_columns() {
     // `posts.select("comments_count").where("id is not null").group("id").order("id").count.values.uniq`
     let grouped = posts()
         .filter(Post::id.is_not_null())
-        .group_by(Post::id)
-        .order_by(Post::id.asc())
+        .group(Post::id)
+        .order(Post::id.asc())
         .select((Post::id, count_of(Post::legacy_comments_count)))
         .all(&tx)
         .await
@@ -226,7 +230,7 @@ async fn relations__test_empty_complex_chained_relations() {
             Some(title) => q.filter(Post::title.eq(title)),
             None => q,
         }
-        .group_by(Post::author_id)
+        .group(Post::author_id)
     };
     let (empty, sql) = capture(posts(None).is_empty(&tx)).await;
     check("L1191", &counted(&sql, !empty.unwrap()));

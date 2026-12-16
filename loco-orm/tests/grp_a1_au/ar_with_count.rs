@@ -77,7 +77,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     seen.lock().unwrap().clear();
     let authors = Author::query()
         .with_count(Author::books)
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     let counts: Vec<i64> = authors.iter().map(|a| a.books_count()).collect();
@@ -91,7 +91,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query()
         .with_count(Author::reviews)
         .with_count(Author::memos)
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     let reviews: Vec<i64> = authors.iter().map(|a| a.reviews_count()).collect();
@@ -101,7 +101,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // Beside a preload, in any order, and with the rows filtered.
     let authors = Author::query()
-        .with(Author::books)
+        .includes(Author::books)
         .with_count(Author::reviews)
         .filter(Author::name.eq("Ann"))
         .all(db)

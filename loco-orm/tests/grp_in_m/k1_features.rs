@@ -1,7 +1,7 @@
 //! Association scopes of unit K1 (D121): a relation scope may `limit` and `offset` the rows
 //! one owner reaches, and `scope_with = |q, owner| ..` reads the owner (Rails
 //! `has_many :x, -> { limit(1) }` and `->(owner) { .. }`). Both are read through
-//! `record.related(..)`; a join, `with` or `exists` over such a relation is `Unsupported` (a scope
+//! `record.related(..)`; a join, `includes` or `exists` over such a relation is `Unsupported` (a scope
 //! that only joins is read by every consumer since D214).
 //! SQL snapshots for SQLite and Postgres; the behaviour runs on SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §57 is `guide_scopes`.
@@ -20,9 +20,9 @@ use loco_orm::Dialect;
 
 #[model(table = "k1_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
-#[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1))]
-#[has_many(second_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1).offset(1))]
-#[has_many(north_items: Item, foreign_key = shop_id, scope = |q| q.join(Item::shop).filter(Shop::name.eq("North")))]
+#[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order(Item::name).limit(1))]
+#[has_many(second_item: Item, foreign_key = shop_id, scope = |q| q.order(Item::name).limit(1).offset(1))]
+#[has_many(north_items: Item, foreign_key = shop_id, scope = |q| q.joins(Item::shop).filter(Shop::name.eq("North")))]
 #[has_many(own_items: Item, foreign_key = shop_id,
     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
 pub struct Shop {
@@ -111,7 +111,7 @@ fn a_scope_join_over_the_source_table_is_aliased() {
         "aliased scope join",
         |d| {
             Shop::query()
-                .join(Shop::north_items)
+                .joins(Shop::north_items)
                 .select(Shop::id)
                 .to_sql(d)
         },
@@ -125,11 +125,11 @@ fn owner_only_relations_refuse_join_and_exists() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         for text in [
             Shop::query()
-                .join(Shop::top_item)
+                .joins(Shop::top_item)
                 .select(Shop::id)
                 .to_sql(d),
             Shop::query()
-                .join(Shop::own_items)
+                .joins(Shop::own_items)
                 .select(Shop::id)
                 .to_sql(d),
             Shop::query()
@@ -161,7 +161,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 
 /// Rails `firm.limited_clients` and `->(author) { where(.. author.name ..) }`.
 async fn guide_scopes(db: &Db) -> Result<()> {
-    let north = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
+    let north = Shop::query().order(Shop::id).first(db).await?.unwrap();
     let top = north.related(Shop::top_item).all(db).await?;
     assert_eq!(
         top.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),

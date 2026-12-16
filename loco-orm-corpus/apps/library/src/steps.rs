@@ -67,13 +67,13 @@ async fn l01(db: &Db) -> Value {
 /// L02 shelf availability: copies on the shelf per book, only books with >= 1, by count desc then title.
 async fn l02(db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Copy::query()
-        .join(Copy::book)
+        .joins(Copy::book)
         .filter(Copy::status.eq("shelf"))
-        .group_by(Book::title)
+        .group(Book::title)
         .having(count().ge(1))
         .select((Book::title, count()))
-        .order_by(count().desc())
-        .order_by(Book::title)
+        .order(count().desc())
+        .order(Book::title)
         .all(db)
         .await
         .unwrap();
@@ -86,11 +86,11 @@ async fn l02(db: &Db) -> Value {
 /// L03 overdue loans as of 2026-03-01, oldest due first, with member names.
 async fn l03(db: &Db) -> Value {
     let rows: Vec<(Id<Loan>, String, Date)> = Loan::query()
-        .join(Loan::member)
+        .joins(Loan::member)
         .filter(Loan::returned_at.is_null() & Loan::due_on.lt(today()))
         .select((Loan::id, Member::name, Loan::due_on))
-        .order_by(Loan::due_on)
-        .order_by(Loan::id)
+        .order(Loan::due_on)
+        .order(Loan::id)
         .all(db)
         .await
         .unwrap();
@@ -103,8 +103,8 @@ async fn l03(db: &Db) -> Value {
 /// L04 members by email, NULLs last, ties by card.
 async fn l04(db: &Db) -> Value {
     let rows = Member::query()
-        .order_by(Member::email.asc().nulls_last())
-        .order_by(Member::card_no)
+        .order(Member::email.asc().nulls_last())
+        .order(Member::card_no)
         .all(db)
         .await
         .unwrap();
@@ -180,7 +180,7 @@ async fn l07(db: &Db) -> Value {
     let a = checkout(db, 2, 1).await;
     let b = checkout(db, 5, 1).await;
     let counts = Book::query()
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await
         .unwrap()
@@ -300,7 +300,7 @@ async fn l11(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = Member::query()
-        .order_by(Member::card_no)
+        .order(Member::card_no)
         .all(db)
         .await
         .unwrap();
@@ -347,7 +347,7 @@ async fn l12(db: &Db) -> Value {
 /// L13 title search with LIKE metacharacters and unicode, case-sensitive ordering by title.
 async fn l13(db: &Db) -> Value {
     let pct = Book::filter(Book::title.like(LikePattern::new("100\\%%").escape('\\')))
-        .order_by(Book::title)
+        .order(Book::title)
         .all(db)
         .await
         .unwrap();
@@ -360,7 +360,7 @@ async fn l13(db: &Db) -> Value {
         .await
         .unwrap();
     let names: Vec<_> = Member::query()
-        .order_by(Member::name)
+        .order(Member::name)
         .all(db)
         .await
         .unwrap()
@@ -391,8 +391,8 @@ async fn l14(db: &Db) -> Value {
 /// L15 eager load: copies of every book (barcodes sorted), books in id order.
 async fn l15(db: &Db) -> Value {
     let books = Book::query()
-        .order_by(Book::id)
-        .with(Book::copies)
+        .order(Book::id)
+        .includes(Book::copies)
         .all(db)
         .await
         .unwrap();
@@ -409,7 +409,7 @@ async fn l15(db: &Db) -> Value {
 /// L16 relation predicates: books with a loaned copy; members with an unreturned loan.
 async fn l16(db: &Db) -> Value {
     let loaned: Vec<String> = Book::filter(Book::copies.any(Copy::status.eq("loaned")))
-        .order_by(Book::title)
+        .order(Book::title)
         .all(db)
         .await
         .unwrap()
@@ -417,7 +417,7 @@ async fn l16(db: &Db) -> Value {
         .map(|b| b.title)
         .collect();
     let busy = Member::filter(Member::loans.any(Loan::returned_at.is_null()))
-        .order_by(Member::card_no)
+        .order(Member::card_no)
         .count(db)
         .await
         .unwrap();
@@ -445,8 +445,8 @@ async fn l17(db: &Db) -> Value {
 /// L18 pagination and NULL ordering: published desc, NULLs first, then title; page 2 of size 3.
 async fn l18(db: &Db) -> Value {
     let page = Book::query()
-        .order_by(Book::published_on.desc().nulls_first())
-        .order_by(Book::title)
+        .order(Book::published_on.desc().nulls_first())
+        .order(Book::title)
         .offset(3)
         .limit(3)
         .all(db)
@@ -502,7 +502,7 @@ async fn l21(db: &Db) -> Value {
     let ids: Vec<Id<Member>> = Loan::filter(Loan::returned_at.is_null())
         .select(Loan::member_id)
         .distinct()
-        .order_by(Loan::member_id)
+        .order(Loan::member_id)
         .all(db)
         .await
         .unwrap();

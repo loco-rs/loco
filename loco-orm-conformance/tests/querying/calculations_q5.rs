@@ -10,7 +10,7 @@ const FIXTURES: &[&str] = &["companies", "accounts"];
 /// left join, because the condition reads the included table.
 fn not_summit() -> Query<Account, (Account, loco_orm::scope::Opt<Company>)> {
     Account::query()
-        .left_join(Account::firm)
+        .left_joins(Account::firm)
         .filter(Company::name.ne("Summit"))
 }
 
@@ -50,7 +50,7 @@ async fn company_with_contract(tx: &Transaction<'_>) {
 }
 
 fn with_contracts() -> Query<CompanyN, (CompanyN, loco_orm::scope::Opt<ContractN>)> {
-    CompanyN::query().left_join(CompanyN::contracts)
+    CompanyN::query().left_joins(CompanyN::contracts)
 }
 
 #[tokio::test]

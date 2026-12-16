@@ -178,8 +178,8 @@ async fn batches_check(db: &Db) -> Result<()> {
         .each(db, async |batch| {
             for pair in batch
                 .relation()
-                .order_by(Pair::a)
-                .order_by(Pair::b)
+                .order(Pair::a)
+                .order(Pair::b)
                 .all(db)
                 .await?
             {

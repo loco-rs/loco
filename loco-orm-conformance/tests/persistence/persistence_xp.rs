@@ -73,7 +73,7 @@ async fn persistence__test_reload_removes_custom_selects() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .order_by(Post::id.desc())
+        .order(Post::id.desc())
         .select_as::<WithWibble>()
         .first(&tx)
         .await

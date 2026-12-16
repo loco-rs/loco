@@ -25,7 +25,7 @@ use loco_orm::Dialect;
 #[has_many(distinct_taggings: Tagging, as = taggable, scope = |q| q.distinct())]
 #[has_many(tags_via_distinct: Tag, through = distinct_taggings, source = tag)]
 #[has_many(distinct_tags: Tag, through = taggings, source = tag, scope = |q| q.distinct())]
-#[has_many(newest_taggings: Tagging, as = taggable, scope = |q| q.order_by(Tagging::id.desc()))]
+#[has_many(newest_taggings: Tagging, as = taggable, scope = |q| q.order(Tagging::id.desc()))]
 #[has_many(tags_by_name: Tag, through = newest_taggings, source = tag, scope = |q| q.reorder(Tag::name.asc()))]
 #[has_many(tags_unordered: Tag, through = newest_taggings, source = tag, scope = |q| q.unscope(loco_orm::Clause::Order))]
 #[has_many(readers: Reader, foreign_key = post_id)]

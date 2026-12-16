@@ -26,9 +26,9 @@ const POSTGRES_DDL: [&str; 2] = [
 /// `Event.group("date(at)").order("date(at)").pluck("date(at)", "count(*)")`, typed.
 async fn guide_date(db: &Db) -> Result<Vec<(Option<NaiveDate>, i64)>> {
     Event::query()
-        .group_by(date(Event::at))
+        .group(date(Event::at))
         .select((date(Event::at), count()))
-        .order_by(date(Event::at))
+        .order(date(Event::at))
         .all(db)
         .await
 }

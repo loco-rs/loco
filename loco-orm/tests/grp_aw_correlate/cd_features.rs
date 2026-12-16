@@ -93,9 +93,9 @@ fn a_merged_join_to_a_table_already_read_is_aliased() {
     same(
         sql(|d| {
             Entry::query()
-                .join(Entry::writer)
-                .join(Entry::notes)
-                .merge_joined(Note::query().join(Note::writer))
+                .joins(Entry::writer)
+                .joins(Entry::notes)
+                .merge_joined(Note::query().joins(Note::writer))
                 .select(Entry::id)
                 .to_sql(d)
         }),
@@ -104,9 +104,9 @@ fn a_merged_join_to_a_table_already_read_is_aliased() {
     // A merged join with a relation scope: the scope goes to the alias with the join.
     let [s, p] = sql(|d| {
         Entry::query()
-            .join(Entry::writer)
-            .join(Entry::notes)
-            .merge_joined(Writer::query().join(Writer::authored))
+            .joins(Entry::writer)
+            .joins(Entry::notes)
+            .merge_joined(Writer::query().joins(Writer::authored))
             .select(Entry::id)
             .to_sql(d)
     });
@@ -119,11 +119,11 @@ fn a_merged_join_to_a_table_already_read_is_aliased() {
     // A condition the merged query brings on the aliased table cannot be moved: refused.
     let [s, p] = sql(|d| {
         Entry::query()
-            .join(Entry::writer)
-            .join(Entry::notes)
+            .joins(Entry::writer)
+            .joins(Entry::notes)
             .merge_joined(
                 Note::query()
-                    .join(Note::writer)
+                    .joins(Note::writer)
                     .filter(Writer::id.eq(Id::<Writer>::new(1))),
             )
             .select(Entry::id)
@@ -150,7 +150,7 @@ fn a_merge_takes_the_from_of_the_merged_query() {
     same(
         sql(|d| {
             Note::query()
-                .join(Note::writer)
+                .joins(Note::writer)
                 .merge_joined(Writer::query().from_query(Writer::query()))
                 .select(Note::id)
                 .to_sql(d)

@@ -86,11 +86,11 @@ async fn every_check(db: &Db) -> Result<()> {
     assert_ne!(rex.id, Uuid::nil());
 
     // The relation follows the uuid foreign key in both directions.
-    let owner = rex.related(Pet::owner).one(db).await?;
+    let owner = rex.related(Pet::owner).sole(db).await?;
     assert_eq!(owner.id, ann.id);
     let mut names = ann
         .related(Owner::pets)
-        .order_by(Pet::name)
+        .order(Pet::name)
         .select(Pet::name)
         .all(db)
         .await?;

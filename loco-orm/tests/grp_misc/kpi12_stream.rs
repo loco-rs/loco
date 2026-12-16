@@ -159,7 +159,7 @@ async fn interleave_cursor(
     owner: &str,
     writes: bool,
 ) -> Result<()> {
-    let mine = || Note::filter(Note::owner.eq(owner)).order_by(Note::qty);
+    let mine = || Note::filter(Note::owner.eq(owner)).order(Note::qty);
     let mut rows = mine().stream(outer).await?;
     let mut seen = Vec::new();
     while let Some(row) = rows.next().await? {
@@ -227,7 +227,7 @@ async fn stream_cursor_pool_size_1() {
         for q in 6..=60 {
             Note::new().owner(d).qty(q).create(&db).await.unwrap();
         }
-        let mine = || Note::filter(Note::owner.eq(d)).order_by(Note::qty);
+        let mine = || Note::filter(Note::owner.eq(d)).order(Note::qty);
         // the open cursor holds the only connection: another pool call fails typed
         let mut rows = mine().stream(&db).await.unwrap();
         let first = rows.next().await.unwrap().unwrap();

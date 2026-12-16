@@ -15,7 +15,7 @@ async fn relation__where__test_where_with_strong_parameters() {
     // `Author.where(params.permit!).first` with `name: author.name`
     let first = Author::query()
         .filter(Author::name.eq("David"))
-        .order_by(Author::id)
+        .order(Author::id)
         .first(&tx)
         .await
         .unwrap();
@@ -28,7 +28,7 @@ async fn calculations__test_having_with_strong_parameters() {
     let tx = cx.tx().await;
     // `Account.group(:id).having(params.permit!)` with `credit_limit: "50"`
     let limits: Vec<Option<i32>> = Account::query()
-        .group_by(Account::id)
+        .group(Account::id)
         .having(Account::credit_limit.eq(50))
         .select(Account::credit_limit)
         .all(&tx)

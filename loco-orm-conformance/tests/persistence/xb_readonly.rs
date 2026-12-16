@@ -23,12 +23,12 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.joins("  ").each { |d| assert_not d.readonly? }`
-    let rows = Developer::query().join_sql("  ").all(&tx).await.unwrap();
+    let rows = Developer::query().joins_sql("  ").all(&tx).await.unwrap();
     for (at, d) in rows.iter().enumerate() {
         check(&format!("L90#{at}"), &d.readonly_p());
     }
     let rows = Developer::query()
-        .join_sql("  ")
+        .joins_sql("  ")
         .readonly()
         .all(&tx)
         .await
@@ -38,7 +38,7 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
     }
     // `Developer.joins(", projects")`
     let rows = Developer::query()
-        .join_sql(", projects")
+        .joins_sql(", projects")
         .all(&tx)
         .await
         .unwrap();
@@ -46,7 +46,7 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
         check(&format!("L93#{at}"), &d.readonly_p());
     }
     let rows = Developer::query()
-        .join_sql(", projects")
+        .joins_sql(", projects")
         .readonly()
         .all(&tx)
         .await
@@ -84,7 +84,7 @@ async fn readonly__test_readonly_scoping() {
             .readonly_p(),
     );
     // `Post.joins("   ").scoping { .. }`
-    let blank = || Post::query().join_sql("   ");
+    let blank = || Post::query().joins_sql("   ");
     check(
         "L130",
         &!blank().find(id(), &tx).await.unwrap().readonly_p(),
@@ -109,7 +109,7 @@ async fn readonly__test_readonly_scoping() {
             .readonly_p(),
     );
     // `Post.joins(", developers").scoping { .. }`
-    let cross = || Post::query().join_sql(", developers");
+    let cross = || Post::query().joins_sql(", developers");
     check(
         "L136",
         &!cross().find(id(), &tx).await.unwrap().readonly_p(),
@@ -174,13 +174,13 @@ async fn persistence__test_returns_object_even_if_validations_failed() {
     // `Developer.update(salary: 1_000_000)`: every row is tried, a failing validation does not stop
     // the run, and the rows come back as they were found.
     let all = ValidDeveloper::query()
-        .order_by(ValidDeveloper::id)
+        .order(ValidDeveloper::id)
         .all(&tx)
         .await
         .unwrap();
     let tried = ValidDeveloper::query()
-        .order_by(ValidDeveloper::id)
-        .try_update_each(&tx, |c| c.salary(Some(1_000_000)))
+        .order(ValidDeveloper::id)
+        .try_update(&tx, |c| c.salary(Some(1_000_000)))
         .await
         .unwrap();
     let returned: Vec<ValidDeveloper> = tried.iter().map(|(d, _)| d.clone()).collect();
@@ -206,7 +206,7 @@ async fn secure_token__test_generating_token_on_initialize_is_skipped_if_column_
     RrInitUser::new().create(&tx).await.unwrap();
     let last = RrInitUser::query()
         .select(RrInitUser::id)
-        .order_by(RrInitUser::id.desc())
+        .order(RrInitUser::id.desc())
         .first(&tx)
         .await;
     loco_orm_conformance::oracle::check_held(

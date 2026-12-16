@@ -132,7 +132,7 @@ async fn l01(db: &Db) -> Value {
         .await;
     let _ = Item::query().count(db).await;
     let _ = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select(Item::title)
         .all(db)
         .await;

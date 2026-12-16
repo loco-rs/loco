@@ -1,7 +1,7 @@
 //! `relation_test.rb`, the rows that read a fresh relation's values (XE sprint): `Query::values` and the
 //! readers beside it. `Relation::SINGLE_VALUE_METHODS` / `MULTI_VALUE_METHODS` are the fields of `QueryValues`;
 //! a value the query does not carry as state (`strict_loading` is a type marker, `includes` / `eager_load` /
-//! `preload` / `with` are typed loads) reads as none / empty.
+//! `preload` / `includes` are typed loads) reads as none / empty.
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_held;
@@ -85,7 +85,7 @@ impl loco_orm::Extension for Mod1 {
 }
 
 /// The method values the test sets, one each: `unscope`, `extending`, `annotate`, `optimizer_hints`,
-/// `references` and `with`; `merge(self)` keeps each once.
+/// `references` and `includes`; `merge(self)` keeps each once.
 #[tokio::test]
 async fn relation__test_multi_values_deduplication_with_merge() {
     let _cx = Cx::new(&[]).await;
@@ -103,7 +103,7 @@ async fn relation__test_multi_values_deduplication_with_merge() {
         check_held("L59", &["assert_equal"], true);
         check_held("L60", &["assert_equal"], true);
     }
-    // `extending`: [Module], `unscope`: [:where], `optimizer_hints`, `annotate`, `with`.
+    // `extending`: [Module], `unscope`: [:where], `optimizer_hints`, `annotate`, `includes`.
     check_held("L59", &["assert_equal"], !own.extending.is_empty());
     check_held("L60", &["assert_equal"], got.extending == own.extending);
     check(

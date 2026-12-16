@@ -37,11 +37,7 @@ async fn excluding__test_result_set_does_not_include_single_excluded_record() {
         "L14/2:refute",
         &relation().contains(welcome.key(), &tx).await,
     );
-    let records = relation()
-        .order_by(RqPost::id.asc())
-        .all(&tx)
-        .await
-        .unwrap();
+    let records = relation().order(RqPost::id.asc()).all(&tx).await.unwrap();
     check_unordered("L15", &records);
     check("L15/2:refute", &records.iter().any(|p| p.id == welcome.id));
     // `Post.without(@post)` is Rails' alias of `excluding`.
@@ -82,7 +78,7 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     let (records, sql) = capture(
         RqPost::query()
             .excluding_query(query)
-            .order_by(RqPost::id.asc())
+            .order(RqPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -106,7 +102,7 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     let (records, sql) = capture(
         RqPost::query()
             .excluding(&loaded)
-            .order_by(RqPost::id.asc())
+            .order(RqPost::id.asc())
             .all(&tx),
     )
     .await;
@@ -129,7 +125,7 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
         skipped.push(welcome.clone());
         RqPost::query()
             .excluding(&skipped)
-            .order_by(RqPost::id.asc())
+            .order(RqPost::id.asc())
             .all(&tx)
             .await
     })
@@ -196,7 +192,7 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     let (records, sql) = capture(
         RqComment::query()
             .excluding_query(welcome.related(RqPost::comments))
-            .order_by(RqComment::id.asc())
+            .order(RqComment::id.asc())
             .all(&tx),
     )
     .await;
@@ -206,7 +202,7 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     // `assert_not_empty @post.comments` (/4) records the unloaded relation (its SQL text only).
     let mine = welcome
         .related(RqPost::comments)
-        .order_by(RqComment::id.asc())
+        .order(RqComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -227,14 +223,14 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     // `relation = @post.comments.load`.
     let loaded = welcome
         .related(RqPost::comments)
-        .order_by(RqComment::id.asc())
+        .order(RqComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
     let (records, sql) = capture(
         RqComment::query()
             .excluding(&loaded)
-            .order_by(RqComment::id.asc())
+            .order(RqComment::id.asc())
             .all(&tx),
     )
     .await;

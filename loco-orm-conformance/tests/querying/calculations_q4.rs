@@ -12,8 +12,8 @@ mod grouped_windows {
     /// a distinct count over the left-joined comments, per type.
     fn per_type() -> Query<Comment, (Comment, Post)> {
         Comment::query()
-            .join(Comment::post)
-            .order_by(Post::type_.desc())
+            .joins(Comment::post)
+            .order(Post::type_.desc())
     }
 
     #[tokio::test]
@@ -22,7 +22,7 @@ mod grouped_windows {
         let tx = cx.tx().await;
         let rows = per_type()
             .limit(2)
-            .group_by(Post::type_)
+            .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
             .all(&tx)
             .await;
@@ -35,7 +35,7 @@ mod grouped_windows {
         let tx = cx.tx().await;
         let rows = per_type()
             .offset(1)
-            .group_by(Post::type_)
+            .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
             .all(&tx)
             .await;
@@ -49,7 +49,7 @@ mod grouped_windows {
         let rows = per_type()
             .offset(1)
             .limit(1)
-            .group_by(Post::type_)
+            .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
             .all(&tx)
             .await;
@@ -81,7 +81,7 @@ mod contracts {
         company_with_contract(&tx, None).await;
         let (plucked, _sql) = capture(
             Company::query()
-                .join(Company::contracts)
+                .joins(Company::contracts)
                 .select(Company::id)
                 .all(&tx),
         )
@@ -100,7 +100,7 @@ mod contracts {
             .await
             .unwrap();
         let plucked = Company::query()
-            .left_join(Company::contracts)
+            .left_joins(Company::contracts)
             .filter(Contract::id.in_list(contract_id))
             .select(Company::id)
             .all(&tx)
@@ -124,7 +124,7 @@ mod contracts {
             .await
             .unwrap();
         let ids = Company::query()
-            .join(Company::contracts)
+            .joins(Company::contracts)
             .filter(Contract::id.in_list(contract))
             .ids(&tx)
             .await;
@@ -137,7 +137,7 @@ mod contracts {
         let tx = cx.tx().await;
         company_with_contract(&tx, Some(7)).await;
         let developer_ids = Company::query()
-            .left_join(Company::contracts)
+            .left_joins(Company::contracts)
             .select(Contract::developer_id)
             .all(&tx)
             .await

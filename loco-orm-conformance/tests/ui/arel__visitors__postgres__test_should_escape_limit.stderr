@@ -1,8 +1,8 @@
 error[E0277]: the trait bound `u64: From<&str>` is not satisfied
- --> tests/ui/arel__visitors__postgres__test_should_escape_limit.rs:9:64
+ --> tests/ui/arel__visitors__postgres__test_should_escape_limit.rs:9:61
   |
-9 |     let _ = User::query().order_by(User::id.asc()).limit("omg".into());
-  |                                                                ^^^^ the trait `From<&str>` is not implemented for `u64`
+9 |     let _ = User::query().order(User::id.asc()).limit("omg".into());
+  |                                                             ^^^^ the trait `From<&str>` is not implemented for `u64`
   |
   = help: `u64` implements trait `From<T>`:
             From<bool>

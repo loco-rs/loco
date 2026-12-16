@@ -45,10 +45,10 @@ fn dec(d: Decimal, scale: u32) -> String {
 /// T01 inventory: seat counts by event and status.
 async fn t01(db: &Db) -> Value {
     let rows: Vec<(Id<Event>, String, i64)> = Seat::query()
-        .group_by((Seat::event_id, Seat::status))
+        .group((Seat::event_id, Seat::status))
         .select((Seat::event_id, Seat::status, count()))
-        .order_by(Seat::event_id)
-        .order_by(Seat::status)
+        .order(Seat::event_id)
+        .order(Seat::status)
         .all(db)
         .await
         .unwrap();
@@ -62,7 +62,7 @@ async fn t01(db: &Db) -> Value {
 async fn t02(db: &Db) -> Value {
     let by_price = Window::new()
         .partition_by(Seat::section_id)
-        .order_by(Seat::price.desc());
+        .order(Seat::price.desc());
     type Row = (Id<Seat>, Id<Section>, Decimal, i64, i64);
     let rows: Vec<Row> = Seat::query()
         .filter(Seat::event_id.eq(Id::<Event>::new(1)) & Seat::status.eq("open"))
@@ -73,9 +73,9 @@ async fn t02(db: &Db) -> Value {
             rank().over(by_price.clone()),
             dense_rank().over(by_price),
         ))
-        .order_by(Seat::section_id)
-        .order_by(Seat::price.desc())
-        .order_by(Seat::id)
+        .order(Seat::section_id)
+        .order(Seat::price.desc())
+        .order(Seat::id)
         .all(db)
         .await
         .unwrap();
@@ -87,7 +87,7 @@ async fn t02(db: &Db) -> Value {
 
 /// T03 running revenue of all orders by id, with the previous order's total.
 async fn t03(db: &Db) -> Value {
-    let w = Window::new().order_by(Order::id);
+    let w = Window::new().order(Order::id);
     type Row = (Id<Order>, Decimal, Option<Decimal>, Option<Decimal>);
     let rows: Vec<Row> = Order::query()
         .select((
@@ -96,7 +96,7 @@ async fn t03(db: &Db) -> Value {
             sum(Order::total).over(w.clone()),
             lag(Order::total).over(w),
         ))
-        .order_by(Order::id)
+        .order(Order::id)
         .all(db)
         .await
         .unwrap();
@@ -114,11 +114,11 @@ async fn t03(db: &Db) -> Value {
 /// T04 spend per customer: group, having, exact average.
 async fn t04(db: &Db) -> Value {
     let rows: Vec<(String, Option<Decimal>, i64)> = Order::query()
-        .join(Order::customer)
-        .group_by(Customer::name)
+        .joins(Order::customer)
+        .group(Customer::name)
         .having(count().ge(1))
         .select((Customer::name, sum(Order::total), count()))
-        .order_by(Customer::name)
+        .order(Customer::name)
         .all(db)
         .await
         .unwrap();
@@ -162,8 +162,8 @@ async fn t05(db: &Db) -> Value {
         .await
         .unwrap();
     let loaded = Note::query()
-        .with(Note::noteable)
-        .order_by(Note::id)
+        .includes(Note::noteable)
+        .order(Note::id)
         .all(db)
         .await
         .unwrap();
@@ -189,21 +189,21 @@ async fn t06(db: &Db) -> Value {
     let or = Order::find(Id::new(1), db).await.unwrap();
     let a: Vec<String> = ev
         .related(Event::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await
         .unwrap();
     let b: Vec<String> = cu
         .related(Customer::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await
         .unwrap();
     let c: Vec<String> = or
         .related(Order::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await
@@ -211,7 +211,7 @@ async fn t06(db: &Db) -> Value {
     let busy: Vec<String> = Customer::query()
         .filter(Customer::notes.any(Note::body.eq("VIP")))
         .select(Customer::name)
-        .order_by(Customer::id)
+        .order(Customer::id)
         .all(db)
         .await
         .unwrap();
@@ -223,7 +223,7 @@ async fn t07(db: &Db) -> Value {
     let ann = Customer::find(Id::new(1), db).await.unwrap();
     let t: Vec<i64> = ann
         .related(Customer::tickets)
-        .order_by(Ticket::id)
+        .order(Ticket::id)
         .select(Ticket::seat_id)
         .all(db)
         .await
@@ -234,7 +234,7 @@ async fn t07(db: &Db) -> Value {
     let ev = Event::find(Id::new(1), db).await.unwrap();
     let et: Vec<i64> = ev
         .related(Event::tickets)
-        .order_by(Ticket::id)
+        .order(Ticket::id)
         .select(Ticket::id)
         .all(db)
         .await
@@ -243,23 +243,23 @@ async fn t07(db: &Db) -> Value {
         .map(|i| *i.get())
         .collect();
     let buyers: Vec<(String, i64)> = Customer::query()
-        .join(Customer::tickets)
-        .group_by(Customer::name)
+        .joins(Customer::tickets)
+        .group(Customer::name)
         .select((Customer::name, count()))
-        .order_by(Customer::name)
+        .order(Customer::name)
         .all(db)
         .await
         .unwrap();
     let loaded = Event::query()
-        .with(Event::tickets)
-        .order_by(Event::id)
+        .includes(Event::tickets)
+        .order(Event::id)
         .all(db)
         .await
         .unwrap();
     let per_event: Vec<usize> = loaded.iter().map(|e| e.tickets().len()).collect();
     let with_sales = Event::filter(Event::orders.any(Order::total.gt(Decimal::new(100, 0))))
         .select(Event::title)
-        .order_by(Event::id)
+        .order(Event::id)
         .all(db)
         .await
         .unwrap();
@@ -335,7 +335,7 @@ async fn t09(db: &Db) -> Value {
         .run(db)
         .await
         .unwrap();
-    SectionStat::upsert_many([mk(1, 2, 1), mk(1, 3, 1), mk(1, 2, 7)])
+    SectionStat::upsert_all([mk(1, 2, 1), mk(1, 3, 1), mk(1, 2, 7)])
         .on_conflict((SectionStat::event_id, SectionStat::section_id))
         .update(SectionStat::views)
         .run(db)
@@ -352,8 +352,8 @@ async fn t09(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = SectionStat::query()
-        .order_by(SectionStat::event_id)
-        .order_by(SectionStat::section_id)
+        .order(SectionStat::event_id)
+        .order(SectionStat::section_id)
         .all(db)
         .await
         .unwrap();
@@ -439,7 +439,7 @@ async fn t10(db: &Db) -> Value {
         })
         .await;
     let seats = Seat::filter(Seat::id.in_list([1, 3, 4].map(Id::<Seat>::new)))
-        .order_by(Seat::id)
+        .order(Seat::id)
         .select(Seat::status)
         .all(db)
         .await
@@ -616,7 +616,7 @@ async fn t13(db: &Db) -> Value {
 
 /// T14 reconciliation: sold_count against tickets, per event.
 async fn t14(db: &Db) -> Value {
-    let evs = Event::query().order_by(Event::id).all(db).await.unwrap();
+    let evs = Event::query().order(Event::id).all(db).await.unwrap();
     let mut out = vec![];
     for e in evs {
         let tickets = e.related(Event::tickets).count(db).await.unwrap();

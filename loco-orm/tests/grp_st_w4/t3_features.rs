@@ -1,7 +1,7 @@
 //! Single-table inheritance, second pass (unit T3, D126): a subtype's `type IN (..)` reaches
 //! the join and the preload of an association to it (not only `related`), `Query::widen` reads
 //! a subtype's query as its base (Rails `Post.where(..).or(SpecialPost.all)`), and
-//! `Query::create`, `insert_many` and `upsert` write the subtype's discriminator. SQL
+//! `Query::create`, `insert_all` and `upsert` write the subtype's discriminator. SQL
 //! snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §61 is `guide_sti_associations`.
 
@@ -120,7 +120,7 @@ fn a_join_to_a_subtype_carries_its_type_condition() {
         "join",
         |d| {
             Keeper::query()
-                .join(Keeper::hounds)
+                .joins(Keeper::hounds)
                 .select(Keeper::id)
                 .to_sql(d)
         },
@@ -183,26 +183,26 @@ async fn guide_sti_associations(db: &Db) -> Result<()> {
 
     // The preload of the subtype association skips the sibling's row.
     let keepers = Keeper::query()
-        .with(Keeper::hounds)
-        .order_by(Keeper::id)
+        .includes(Keeper::hounds)
+        .order(Keeper::id)
         .all(db)
         .await?;
     assert_eq!(keepers[0].hounds().len(), 1);
     assert_eq!(keepers[0].hounds()[0].name, "Rex");
     // The base association still sees both.
     let keepers = Keeper::query()
-        .with(Keeper::beasts)
-        .order_by(Keeper::id)
+        .includes(Keeper::beasts)
+        .order(Keeper::id)
         .all(db)
         .await?;
     assert_eq!(keepers[0].beasts().len(), 2);
     // A join counts only the subtype's rows.
-    let joined = Keeper::query().join(Keeper::hounds).count(db).await?;
+    let joined = Keeper::query().joins(Keeper::hounds).count(db).await?;
     assert_eq!(joined, 2);
     Ok(())
 }
 
-/// `Query::create`, `insert_many` and `upsert` write the subtype's discriminator; a query
+/// `Query::create`, `insert_all` and `upsert` write the subtype's discriminator; a query
 /// of a subtype read as the base joins the base's query with `or`.
 async fn guide_sti_writes(pool: &Db) -> Result<()> {
     let tx = pool.begin().await?;
@@ -211,15 +211,13 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
         .create(Hound::new().name("Via query"), db)
         .await?;
     assert_eq!(made.kind, Kind::Hound);
-    Mutt::insert_many([Mutt::new().name("Bulk")])
-        .run(db)
-        .await?;
+    Mutt::insert_all([Mutt::new().name("Bulk")]).run(db).await?;
     Hound::upsert(Hound::new().id(Id::new(900)).name("Upserted"))
         .on_conflict(Hound::id)
         .update_all_columns()
         .run(db)
         .await?;
-    let bulk = Mutt::query().filter(Mutt::name.eq("Bulk")).one(db).await?;
+    let bulk = Mutt::query().filter(Mutt::name.eq("Bulk")).sole(db).await?;
     assert_eq!(bulk.kind, Kind::Mutt);
     let upserted = Hound::find(Id::new(900), db).await?;
     assert_eq!(upserted.kind, Kind::Hound);
@@ -239,7 +237,7 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     let ids: Vec<i64> = Beast::query()
         .filter(Beast::id.eq(Id::<Beast>::new(made.id.into_inner())))
         .or(Mutt::query().widen::<Beast>())
-        .order_by(Beast::id.asc())
+        .order(Beast::id.asc())
         .all(db)
         .await?
         .iter()
@@ -261,7 +259,7 @@ async fn unscoped_association(db: &Db) -> Result<()> {
         .create(Loud::new().name("Quiet").keeper_id(Some(keeper.id)), &tx)
         .await?;
     assert!(Keeper::filter(Keeper::id.eq(keeper.id))
-        .join(Keeper::louds)
+        .joins(Keeper::louds)
         .first(&tx)
         .await?
         .is_none());
@@ -276,13 +274,13 @@ async fn unscoped_association(db: &Db) -> Result<()> {
         1
     );
     let kept = Keeper::filter(Keeper::id.eq(keeper.id))
-        .with(Keeper::louds)
+        .includes(Keeper::louds)
         .first(&tx)
         .await?
         .unwrap();
     assert!(kept.louds().is_empty());
     let kept = Keeper::filter(Keeper::id.eq(keeper.id))
-        .with(Keeper::louds.unscoped())
+        .includes(Keeper::louds.unscoped())
         .first(&tx)
         .await?
         .unwrap();

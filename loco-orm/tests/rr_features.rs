@@ -173,7 +173,7 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     assert_eq!(Widget::normalize_code(" x "), "X");
     let found = Widget::query()
         .filter(Widget::code.eq(" ab1"))
-        .one(db)
+        .sole(db)
         .await?;
     assert_eq!(found.id, widget.id);
     // A blank value that normalizes to nothing is `IS NULL`, in `eq`, `ne` and `in_list`.
@@ -192,7 +192,7 @@ async fn normalizes(db: &Db) -> Result<Widget> {
     }
     let by_name = Widget::query()
         .filter(Widget::name.eq("FLY higher"))
-        .one(db)
+        .sole(db)
         .await?;
     assert_eq!(by_name.id, widget.id);
     // Every predicate takes the value through the normalizer: `ne`, `not_in_list`, `gt`, `ge`,
@@ -260,12 +260,12 @@ async fn normalizes(db: &Db) -> Result<Widget> {
         .name("fly HIGHER")
         .update(db)
         .await?;
-    Widget::insert_many([Widget::new().code(" bulk ")])
+    Widget::insert_all([Widget::new().code(" bulk ")])
         .run(db)
         .await?;
     let bulk = Widget::query()
         .filter(Widget::code.eq("BULK"))
-        .one(db)
+        .sole(db)
         .await?;
     assert_eq!(bulk.code, "BULK");
     bulk.delete(db).await?;
@@ -292,11 +292,7 @@ async fn tokens_readonly_and_touch(db: &Db, widget: Widget) -> Result<Widget> {
     assert_eq!(again.auth_token.len(), 36);
 
     // `readonly`: the rows read, and have no write verbs (see the compile-fail probes).
-    let rows = Widget::query()
-        .order_by(Widget::id)
-        .readonly()
-        .all(db)
-        .await?;
+    let rows = Widget::query().order(Widget::id).readonly().all(db).await?;
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].attribute(Widget::code).as_deref(), Some("AB1"));
     let writable = rows.into_iter().next().unwrap().into_writable();
@@ -417,8 +413,8 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
     Toy::new().pet_id(pet.id).name("bone").create(db).await?;
     // `has_many :frozen_toys, -> { readonly }`: the loaded rows cannot be written.
     let loaded = Pet::query()
-        .with(Pet::frozen_toys)
-        .with(Pet::toys)
+        .includes(Pet::frozen_toys)
+        .includes(Pet::toys)
         .first(db)
         .await?
         .unwrap();
@@ -427,7 +423,7 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
         Some("bone")
     );
     assert_eq!(loaded.toys()[0].name, "bone");
-    let toy = Toy::query().with(Toy::pet).first(db).await?.unwrap();
+    let toy = Toy::query().includes(Toy::pet).first(db).await?.unwrap();
     assert_eq!(
         toy.pet().attribute(Pet::name).as_deref(),
         Some("Fancy Pants")

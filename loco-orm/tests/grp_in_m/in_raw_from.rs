@@ -67,7 +67,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(log.lock().unwrap()[0].contains("FROM \"in_rf_edges\""));
 
     // Rows read through it are whole records.
-    let rows = hinted().order_by(Edge::sink_id).all(db).await?;
+    let rows = hinted().order(Edge::sink_id).all(db).await?;
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].sink_id, 1);
 

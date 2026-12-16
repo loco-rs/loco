@@ -140,7 +140,7 @@ async fn st03(_db: &Db) -> Value {
     let after_three = registry(&db);
     let _ = Widget::filter(Widget::qty.ge(3)).all(&db).await.unwrap();
     let _ = Widget::query()
-        .order_by(Widget::id)
+        .order(Widget::id)
         .limit(1)
         .all(&db)
         .await
@@ -156,9 +156,7 @@ async fn st04(_db: &Db) -> Value {
     let (db, seen) = session(true, None).await;
     let d = db.dialect();
     let q1 = Widget::filter(Widget::name.eq("o'brien"));
-    let q2 = Widget::filter(Widget::qty.ge(2))
-        .order_by(Widget::id)
-        .limit(2);
+    let q2 = Widget::filter(Widget::qty.ge(2)).order(Widget::id).limit(2);
     let q3 = Widget::filter(Widget::qty.in_list(vec![1, 3]));
     let inline = json!([
         tail(&q1.to_sql_inline(d).unwrap()),
@@ -219,7 +217,7 @@ async fn st06(_db: &Db) -> Value {
 
 /// ST07: the table.
 async fn st07(db: &Db) -> Value {
-    let rows = Widget::query().order_by(Widget::id).all(db).await.unwrap();
+    let rows = Widget::query().order(Widget::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|w| json!([w.id.into_inner(), w.name, w.qty]))

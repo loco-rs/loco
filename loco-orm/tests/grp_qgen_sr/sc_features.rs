@@ -85,7 +85,7 @@ fn unscope_sql() {
         "unscope group",
         |d| {
             Item::query()
-                .group_by(Item::name)
+                .group(Item::name)
                 .having(Item::name.eq("a"))
                 .unscope_group()
                 .to_sql(d)
@@ -97,7 +97,7 @@ fn unscope_sql() {
         "grouped unscope having",
         |d| {
             Item::query()
-                .group_by(Item::name)
+                .group(Item::name)
                 .having(Item::name.eq("a"))
                 .unscope(Clause::Having)
                 .records()
@@ -110,7 +110,7 @@ fn unscope_sql() {
         "unscope Clause::Group",
         |d| {
             Item::query()
-                .group_by(Item::name)
+                .group(Item::name)
                 .unscope(Clause::Group)
                 .records()
                 .to_sql(d)
@@ -126,8 +126,8 @@ fn unscope_keeps_the_rest_sql() {
         "unscope_group keeps filter and order",
         |d| {
             Item::filter(Item::delta.gt(0))
-                .order_by(Item::id.desc())
-                .group_by(Item::name)
+                .order(Item::id.desc())
+                .group(Item::name)
                 .unscope_group()
                 .to_sql(d)
         },
@@ -136,7 +136,7 @@ fn unscope_keeps_the_rest_sql() {
     );
     // `only(..)` drops the notes unless `Annotate` is kept.
     for d in [Dialect::Sqlite, Dialect::Postgres] {
-        let noted = || Item::query().annotate("n").order_by(Item::id.asc());
+        let noted = || Item::query().annotate("n").order(Item::id.asc());
         assert!(noted().to_sql(d).unwrap().contains("/* n */"));
         assert!(!noted()
             .only([Clause::Order])
@@ -162,11 +162,11 @@ async fn guide_unscope(db: &Db) -> Result<()> {
         Item::new().name(name).delta(delta).create(db).await?;
     }
     // `unscope(Annotate)` takes the notes off the statement; the rows are the same.
-    let plain = Item::query().order_by(Item::id.asc()).all(db).await?;
+    let plain = Item::query().order(Item::id.asc()).all(db).await?;
     let unannotated = Item::query()
         .annotate("note")
         .unscope(Clause::Annotate)
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await?;
     assert_eq!(unannotated, plain);
@@ -193,9 +193,9 @@ async fn guide_unscope(db: &Db) -> Result<()> {
     assert!(none.is_empty());
     // `unscope_group` turns a grouped query back into rows.
     let rows = Item::query()
-        .group_by(Item::name)
+        .group(Item::name)
         .unscope_group()
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await?;
     assert_eq!(rows.len(), 3);

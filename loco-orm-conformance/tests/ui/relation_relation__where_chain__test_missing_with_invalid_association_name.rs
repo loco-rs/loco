@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn missing(db: &Db) -> Result<Vec<Post>> {
-    Post::query().left_join(Post::cars).all(db).await
+    Post::query().left_joins(Post::cars).all(db).await
 }
 
 fn main() {}

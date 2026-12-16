@@ -69,7 +69,7 @@ async fn free_slots(db: &Db, provider: i64, day: &str) -> Vec<String> {
     let templates: Vec<(i16, i16)> =
         Slot::filter(Slot::provider_id.eq(provider) & Slot::weekday.eq(wd))
             .select((Slot::start_min, Slot::end_min))
-            .order_by(Slot::start_min)
+            .order(Slot::start_min)
             .all(db)
             .await
             .unwrap();
@@ -167,7 +167,7 @@ async fn c01(db: &Db) -> Value {
                 & Appointment::starts_at.lt(at("2026-03-05", "00:00")),
         )
         .select((Appointment::starts_at, Patient::mrn, Appointment::status))
-        .order_by(Appointment::starts_at)
+        .order(Appointment::starts_at)
         .all(db)
         .await
         .unwrap();
@@ -251,7 +251,7 @@ async fn c04(db: &Db) -> Value {
             & Appointment::status.eq("booked")
             & Appointment::starts_at.ge(now()),
     )
-    .order_by((Appointment::starts_at, Appointment::id))
+    .order((Appointment::starts_at, Appointment::id))
     .first(db)
     .await
     .unwrap()
@@ -267,7 +267,7 @@ async fn c04(db: &Db) -> Value {
 async fn c05(db: &Db) -> Value {
     let live =
         Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.ge(now()))
-            .order_by(Appointment::id)
+            .order(Appointment::id)
             .first(db)
             .await
             .unwrap()
@@ -303,9 +303,9 @@ async fn c05(db: &Db) -> Value {
 /// C06 appointments per status.
 async fn c06(db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Appointment::query()
-        .group_by(Appointment::status)
+        .group(Appointment::status)
         .select((Appointment::status, count_of(Appointment::id)))
-        .order_by(Appointment::status)
+        .order(Appointment::status)
         .all(db)
         .await
         .unwrap();
@@ -320,10 +320,10 @@ async fn c07(db: &Db) -> Value {
     let rows: Vec<(String, i64)> = Appointment::query()
         .join_on::<Provider, _, _>(Appointment::provider_id.eq(Provider::id.raw()))
         .filter(Appointment::status.in_list(["booked", "completed"]))
-        .group_by(Provider::name)
+        .group(Provider::name)
         .having(count_of(Appointment::id).ge(10_i64))
         .select((Provider::name, count_of(Appointment::id)))
-        .order_by(Provider::name)
+        .order(Provider::name)
         .all(db)
         .await
         .unwrap();
@@ -343,7 +343,7 @@ async fn c08(db: &Db) -> Value {
             .not_in_query(Appointment::query().select(Appointment::patient_id)),
     )
     .select(Patient::mrn)
-    .order_by(Patient::mrn)
+    .order(Patient::mrn)
     .all(db)
     .await
     .unwrap();
@@ -390,9 +390,9 @@ async fn c10(db: &Db) -> Value {
 async fn c11(db: &Db) -> Value {
     let month = || cast::<i64, _>(extract(DatePart::Month, Appointment::starts_at));
     let rows: Vec<(Option<i64>, i64)> = Appointment::filter(Appointment::status.ne("cancelled"))
-        .group_by(month())
+        .group(month())
         .select((month(), count_of(Appointment::id)))
-        .order_by(month())
+        .order(month())
         .all(db)
         .await
         .unwrap();
@@ -423,7 +423,7 @@ async fn c12(db: &Db) -> Value {
     }
     let names: Vec<String> = Patient::filter(Patient::mrn.in_list(["M0005", "M0500"]))
         .select(Patient::name)
-        .order_by(Patient::mrn)
+        .order(Patient::mrn)
         .all(db)
         .await
         .unwrap();
@@ -440,9 +440,9 @@ async fn c13(db: &Db) -> Value {
     .select((
         Appointment::id.raw(),
         Appointment::starts_at,
-        row_number().over(Window::new().order_by((Appointment::starts_at, Appointment::id))),
+        row_number().over(Window::new().order((Appointment::starts_at, Appointment::id))),
     ))
-    .order_by((Appointment::starts_at, Appointment::id))
+    .order((Appointment::starts_at, Appointment::id))
     .limit(5)
     .all(db)
     .await
@@ -488,7 +488,7 @@ async fn c14(db: &Db) -> Value {
             & Appointment::status.eq("booked")
             & Appointment::starts_at.ge(at("2026-03-02", "00:00")),
     )
-    .order_by((Appointment::starts_at, Appointment::id))
+    .order((Appointment::starts_at, Appointment::id))
     .limit(2)
     .all(db)
     .await

@@ -22,9 +22,9 @@ async fn relation__and__test_and() {
     let tx = cx.tx().await;
     // `david, mary, bob = authors(:david, :mary, :bob)`.
     let david_and_mary =
-        RqAuthor::filter(RqAuthor::id.in_list([Id::new(1), Id::new(2)])).order_by(RqAuthor::id);
+        RqAuthor::filter(RqAuthor::id.in_list([Id::new(1), Id::new(2)])).order(RqAuthor::id);
     let mary_and_bob =
-        RqAuthor::filter(RqAuthor::id.in_list([Id::new(2), Id::new(3)])).order_by(RqAuthor::id);
+        RqAuthor::filter(RqAuthor::id.in_list([Id::new(2), Id::new(3)])).order(RqAuthor::id);
     check(
         "L16",
         &relation("Author", &david_and_mary.and(mary_and_bob).all(&tx).await),

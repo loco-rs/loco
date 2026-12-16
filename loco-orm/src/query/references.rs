@@ -1,4 +1,4 @@
-//! Rails `references_values` and `eager_loading?` (D2222): the tables a relation refers to, and whether a `with(..)`
+//! Rails `references_values` and `eager_loading?` (D2222): the tables a relation refers to, and whether an `includes(..)`
 //! include must therefore be read through a join.
 //!
 //! A table is referenced by `references(..)`, by a typed condition (`where` / `having`) or order term on a column of

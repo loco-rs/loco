@@ -99,7 +99,7 @@ async fn inheritance__test_alt_becomes_bang_resets_inheritance_type_column() {
 async fn inheritance__test_inheritance_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let companies = AnyCompany::all(Company::query().order_by(Company::id.asc()), &tx)
+    let companies = AnyCompany::all(Company::query().order(Company::id.asc()), &tx)
         .await
         .unwrap();
     check("L253", &companies[0]);
@@ -110,7 +110,7 @@ async fn inheritance__test_inheritance_find_all() {
 async fn inheritance__test_alt_inheritance_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = AnyVegetable::all(Vegetable::query().order_by(Vegetable::id.asc()), &tx)
+    let all = AnyVegetable::all(Vegetable::query().order(Vegetable::id.asc()), &tx)
         .await
         .unwrap();
     check("L259", &all[0]);
@@ -188,7 +188,7 @@ async fn inheritance__test_update_all_within_inheritance() {
         .unwrap();
     let first = Client::query().first(&tx).await;
     check("L414", &first.map(|c| c.and_then(|c| c.name)));
-    let firms = Firm::query().order_by(Firm::id.asc()).all(&tx).await;
+    let firms = Firm::query().order(Firm::id.asc()).all(&tx).await;
     check(
         "L416",
         &firms.map(|f| f.into_iter().next().and_then(|f| f.name)),

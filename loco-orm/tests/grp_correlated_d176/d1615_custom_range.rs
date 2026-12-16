@@ -184,7 +184,7 @@ async fn custom_range_rows() -> Result<()> {
         .await?;
         let lit = Rng::query()
             .filter(Rng::name.eq("lit"))
-            .order_by(Rng::id.desc())
+            .order(Rng::id.desc())
             .first(&db)
             .await?
             .unwrap();

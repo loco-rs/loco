@@ -67,7 +67,7 @@ async fn loaded(tx: &Transaction<'_>, short: bool, eager: bool) -> Option<XiNsTa
             } else {
                 $post::query()
                     .filter($post::title.eq("Great stuff"))
-                    .with($post::tagging)
+                    .includes($post::tagging)
                     .first(tx)
                     .await
                     .unwrap()

@@ -41,7 +41,7 @@ fn class_of(v: &AnyVehicle) -> (&'static str, i64, String) {
 }
 
 async fn classes(db: &Db) -> Vec<Value> {
-    AnyVehicle::all(Vehicle::query().order_by(Vehicle::id), db)
+    AnyVehicle::all(Vehicle::query().order(Vehicle::id), db)
         .await
         .unwrap()
         .iter()
@@ -55,7 +55,7 @@ async fn classes(db: &Db) -> Vec<Value> {
 /// The stored `type` values by id.
 async fn stored(db: &Db) -> Vec<Value> {
     let rows: Vec<(Id<Vehicle>, Option<Kind>)> = Vehicle::query()
-        .order_by(Vehicle::id)
+        .order(Vehicle::id)
         .select((Vehicle::id, Vehicle::r#type))
         .all(db)
         .await
@@ -119,20 +119,20 @@ async fn st03(db: &Db) -> Value {
 async fn st04(db: &Db) -> Value {
     let fast: Vec<String> = Car::query()
         .filter(Car::speed.ge(110))
-        .order_by(Car::id)
+        .order(Car::id)
         .select(Car::name)
         .all(db)
         .await
         .unwrap();
     let via_scope: Vec<String> = Car::fast(Car::query())
-        .order_by(Car::id)
+        .order(Car::id)
         .select(Car::name)
         .all(db)
         .await
         .unwrap();
     let sports_fast: Vec<String> = SportsCar::query()
         .filter(SportsCar::speed.ge(110))
-        .order_by(SportsCar::id)
+        .order(SportsCar::id)
         .select(SportsCar::name)
         .all(db)
         .await
@@ -175,7 +175,7 @@ async fn st08(db: &Db) -> Value {
         .run(db)
         .await
         .unwrap();
-    let all = AnyVehicle::all(Vehicle::query().order_by(Vehicle::id), db).await;
+    let all = AnyVehicle::all(Vehicle::query().order(Vehicle::id), db).await;
     let one = AnyVehicle::all(Vehicle::filter(Vehicle::id.eq(Id::<Vehicle>::new(90))), db).await;
     let cars = Car::query().count(db).await.unwrap();
     let trucks = Truck::query().count(db).await.unwrap();
@@ -213,15 +213,15 @@ async fn st10(db: &Db) -> Value {
 
 /// ST11: insert_all and the type column.
 async fn st11(db: &Db) -> Value {
-    Car::insert_many([Car::new().name("bulk-car").doors(Some(5))])
+    Car::insert_all([Car::new().name("bulk-car").doors(Some(5))])
         .run(db)
         .await
         .unwrap();
-    Truck::insert_many([Truck::new().name("bulk-truck").payload(Some(100))])
+    Truck::insert_all([Truck::new().name("bulk-truck").payload(Some(100))])
         .run(db)
         .await
         .unwrap();
-    Vehicle::insert_many([
+    Vehicle::insert_all([
         Vehicle::new()
             .name("bulk-base")
             .r#type(Some(Kind::SportsCar)),
@@ -231,7 +231,7 @@ async fn st11(db: &Db) -> Value {
     .await
     .unwrap();
     let rows: Vec<(String, Option<Kind>)> = Vehicle::filter(Vehicle::name.starts_with("bulk-"))
-        .order_by(Vehicle::name)
+        .order(Vehicle::name)
         .select((Vehicle::name, Vehicle::r#type))
         .all(db)
         .await
@@ -251,7 +251,7 @@ async fn st12(db: &Db) -> Value {
         .await
         .unwrap();
     let after: Vec<(i64, Option<i32>)> = Vehicle::query()
-        .order_by(Vehicle::id)
+        .order(Vehicle::id)
         .select((Vehicle::id, Vehicle::speed))
         .all(db)
         .await
@@ -290,7 +290,7 @@ async fn st14(db: &Db) -> Value {
 /// ST15: group by type.
 async fn st15(db: &Db) -> Value {
     let rows: Vec<(Option<Kind>, i64)> = Vehicle::query()
-        .group_by(Vehicle::r#type)
+        .group(Vehicle::r#type)
         .select((Vehicle::r#type, count()))
         .all(db)
         .await

@@ -48,7 +48,7 @@ fn kind_name(k: &Option<Kind>) -> Value {
 /// I01 reading through the base: the stored type and the class each row is.
 async fn i01(db: &Db) -> Value {
     let rows = Employee::query()
-        .order_by(Employee::id.asc())
+        .order(Employee::id.asc())
         .all(db)
         .await
         .unwrap();
@@ -76,13 +76,13 @@ async fn i03(db: &Db) -> Value {
 /// I04 `where(type:)` is exact, a subclass query includes the subclasses of the subclass.
 async fn i04(db: &Db) -> Value {
     let exact: Vec<String> = Employee::filter(Employee::r#type.eq(Kind::Boss))
-        .order_by(Employee::id.asc())
+        .order(Employee::id.asc())
         .select(Employee::name)
         .all(db)
         .await
         .unwrap();
     let via_subclass: Vec<String> = Boss::query()
-        .order_by(Boss::id.asc())
+        .order(Boss::id.asc())
         .select(Boss::name)
         .all(db)
         .await
@@ -115,11 +115,7 @@ async fn i06(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    let rows = Note::query()
-        .order_by(Note::id.asc())
-        .all(db)
-        .await
-        .unwrap();
+    let rows = Note::query().order(Note::id.asc()).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|n| json!([n.id.into_inner(), n.r#type, n.body]))

@@ -34,7 +34,7 @@ async fn q01(db: &Db) -> Value {
     let p = Post::find(Id::new(1), db).await.unwrap();
     let all: Vec<String> = p
         .related(Post::commenters)
-        .order_by(User::id)
+        .order(User::id)
         .select(User::name)
         .all(db)
         .await
@@ -42,7 +42,7 @@ async fn q01(db: &Db) -> Value {
     let distinct: Vec<String> = p
         .related(Post::commenters)
         .distinct()
-        .order_by(User::name)
+        .order(User::name)
         .select(User::name)
         .all(db)
         .await
@@ -54,8 +54,8 @@ async fn q01(db: &Db) -> Value {
 /// Q02 a preload of the through, and the stored type of a page comment.
 async fn q02(db: &Db) -> Value {
     let posts = Post::query()
-        .with(Post::commenters)
-        .order_by(Post::id)
+        .includes(Post::commenters)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();
@@ -66,15 +66,15 @@ async fn q02(db: &Db) -> Value {
 /// Q03 `joins(:commenters)` with a condition on the joined user, distinct and counted.
 async fn q03(db: &Db) -> Value {
     let titles: Vec<String> = Post::query()
-        .join(Post::commenters)
+        .joins(Post::commenters)
         .filter(User::name.eq("cy"))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(db)
         .await
         .unwrap();
     let n = Post::query()
-        .join(Post::commenters)
+        .joins(Post::commenters)
         .distinct()
         .count(db)
         .await
@@ -86,8 +86,8 @@ async fn q03(db: &Db) -> Value {
 async fn q04(db: &Db) -> Value {
     let rows = Comment::query()
         .filter(Comment::body.ne("again"))
-        .with(Comment::holder)
-        .order_by(Comment::id)
+        .includes(Comment::holder)
+        .order(Comment::id)
         .all(db)
         .await
         .unwrap();
@@ -106,7 +106,7 @@ async fn q05(db: &Db) -> Value {
     use crate::schema::Holder;
     let any = Comment::query()
         .filter(Comment::holder.any_of([Holder::Post(Id::new(2)), Holder::Page(Id::new(1))]))
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::id)
         .all(db)
         .await

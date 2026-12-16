@@ -95,7 +95,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_narrowed_scope(db).await?;
     // `merge_select`: the pair of both lists, the other query's conditions merged.
     let rows = Shop::query()
-        .join(Shop::items)
+        .joins(Shop::items)
         .select(Shop::name)
         .merge_select(
             Item::query()
@@ -113,7 +113,7 @@ async fn guide_narrowed_scope(db: &Db) -> Result<()> {
     assert!(names_only(Shop::query()).all(db).await.is_err());
     let names = names_only(Shop::query())
         .select(Shop::id)
-        .order_by(Shop::id.asc())
+        .order(Shop::id.asc())
         .all(db)
         .await?;
     assert_eq!(names.len(), 2);

@@ -63,7 +63,7 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 
 A model may carry several managed stamps (`updated_at` and `updated_on`, a `Date` is fine);
 an upsert moves them only when a written value changed. `.no_touch()` is Rails'
-`save(touch: false)`, `returning_keys` answers the keys an `insert_many` stored, and a
+`save(touch: false)`, `returning_keys` answers the keys an `insert_all` stored, and a
 table named `schema.t` is quoted one part at a time.
 
 ```rust
@@ -86,7 +86,7 @@ table named `schema.t` is quoted one part at a time.
 // Both `updated` stamps are left as they are.
 let quiet = gadget.change().name("fan").no_touch().update(tx).await?;
 // The keys, and nothing else, come back: `INSERT … RETURNING "id"`.
-let keys = Gadget::insert_many([Gadget::new().name("a"), Gadget::new().name("b")])
+let keys = Gadget::insert_all([Gadget::new().name("a"), Gadget::new().name("b")])
     .returning_keys(tx)
     .await?;
 // `FROM "public"."g43_ledgers"`.
@@ -186,7 +186,7 @@ The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs
 
 ## 67. Bulk writes on the pool, records as rows, one upsert `set`
 
-`insert_many`, `returning`, `returning_keys` and a bulk `upsert_many` take the pool. One
+`insert_all`, `returning`, `returning_keys` and a bulk `upsert_all` take the pool. One
 statement is atomic by itself; a list that needs several (more rows than the bind limit
 allows, or rows that set different optional columns) opens a transaction of its own on a
 pool and joins yours inside one, so it is all or nothing either way. A `Connection` does not
@@ -207,7 +207,7 @@ pub struct Part {
 
 ```rust,ignore
 // No `db.transaction(..)` needed: any chunking is wrapped for you.
-Part::insert_many([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+Part::insert_all([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
     .run(db)
     .await?;
 ```
@@ -219,7 +219,7 @@ seeds and copies need:
 ```rust,ignore
 let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
 Part::filter(Part::code.like("g_")).delete_all(db).await?;
-Part::insert_many(snapshot).run(db).await?;   // the same ids and timestamps
+Part::insert_all(snapshot).run(db).await?;   // the same ids and timestamps
 ```
 
 An upsert's `update_all_columns()` writes every column the row sets (except the target, the
@@ -397,7 +397,7 @@ trait CommentsExtension {
 }
 impl CommentsExtension for HasManyOf<'_, post::comments> {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>> {
-        self.query().order_by(Comment::id.desc()).first(db).await
+        self.query().order(Comment::id.desc()).first(db).await
     }
 }
 
@@ -980,7 +980,7 @@ Test: `tests/sr_generated.rs` (`guide_generated`).
 use loco_orm::migrate::Collation;
 
 let words = Name::query()
-    .order_by(sql::collate(Name::word, Collation::NoCase).asc())
+    .order(sql::collate(Name::word, Collation::NoCase).asc())
     .all(db)
     .await?;
 let one = Name::query()
@@ -1113,7 +1113,7 @@ db.close().await;                             // waits for borrowed connections,
 - **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
   run ahead of the caller. A larger buffer measured no faster, so there is little reason to
   change it.
-- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_many(..).run(tx)` of that many
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_all(..).run(tx)` of that many
   rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
   1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
   by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
@@ -1166,9 +1166,9 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 use loco_orm::sql::{count, date_trunc, TruncUnit};
 
 let buckets: Vec<(Timestamp, i64)> = Event::query()
-    .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .group(date_trunc(TruncUnit::Hour, Event::occurred_at))
     .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
-    .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .order(date_trunc(TruncUnit::Hour, Event::occurred_at))
     .all(db)
     .await?;
 # Ok(()) }
@@ -1439,7 +1439,7 @@ everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (
 Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
 cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
 (`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
-preload is `with(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+preload is `includes(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
 SQLite and Postgres.
 
 ## 481. Pool preconnect and max_age jitter (SR, D1651)

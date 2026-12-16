@@ -36,7 +36,7 @@ and a guessed name fails as "no method named X". Check this table, then
 | `.gte(x)` / `.lte(x)` | `.ge(x)` / `.le(x)` |
 | `.is_in(list)` | `.in_list(list)` |
 | `Cond::or(a, b)`, `a.or(b)` | `a \| b` or `Cond::any_of([..])`; AND is `a & b` / `Cond::all_of`, NOT is `!a` |
-| `.order_by_desc(Post::id)` | `.order_by(Post::id.desc())` |
+| `.order_by_desc(Post::id)` | `.order(Post::id.desc())` |
 | `Post::find_by_id(id)` | `Post::find(id, db)` — errors `NotFound` on a miss |
 
 A few Rails names are answered by the compiler itself: the message is not
@@ -204,7 +204,7 @@ PostgreSQL), and every value is a bind:
 orm::raw::execute("UPDATE jobs SET status = ? WHERE id = ?")
     .bind(status).bind(id).run(db).await?;            // -> rows affected
 let rows: Vec<(String, i64)> = orm::raw::query("SELECT title, votes FROM posts")
-    .all(db).await?;                                  // also .first(db), .one(db)
+    .all(db).await?;                                  // also .first(db), .sole(db)
 ```
 
 An app that runs on both dialects writes `?` and adds `.portable()`, which
