@@ -4714,7 +4714,9 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
 pub(crate) async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let mut query = SelectAst::new(M::TABLE, Vec::new());
     query.filter = Some(filter_of(record, None, false));
-    delete_matching_mode::<M, E>(query, db, false).await.map(|_| ())
+    delete_matching_mode::<M, E>(query, db, false)
+        .await
+        .map(|_| ())
 }
 
 /// `force_delete_all`: a real `DELETE` on a `#[soft_delete]` model. The query's own

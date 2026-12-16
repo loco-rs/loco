@@ -479,9 +479,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
         })
         .await;
         let raw = RawBook::find(Id::new(*book.id.get()), &db).await.unwrap();
-        assert!(!Encrypted::<Det>::encrypted(
-            raw.name.as_deref().unwrap()
-        ));
+        assert!(!Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()));
     })
     .await;
 }
