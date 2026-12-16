@@ -635,8 +635,8 @@ fn format_naive(v: &NaiveDateTime) -> String {
     out[13] = b':';
     out[16] = b':';
     out[19] = b'.';
-    // Every byte is ASCII, so each is one char: no UTF-8 validation pass.
-    out.iter().map(|&b| char::from(b)).collect()
+    // Every byte is ASCII: one bulk copy, not a push per char.
+    std::str::from_utf8(&out).map(str::to_owned).unwrap_or_default()
 }
 
 /// The text of a cell, borrowed from the row (no allocation).
