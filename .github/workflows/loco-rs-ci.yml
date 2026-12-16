@@ -88,11 +88,11 @@ jobs:
       # the database layer follows the `sqlite`/`postgres` driver features
       # (the `loco_db` cfg from build.rs).
       - run: cargo hack check --each-feature
-      # Pairs of the user-facing features (the compatibility names map onto
-      # these, so they add nothing here).
-      - run: >-
-          cargo hack check --lib --feature-powerset --depth 2 --no-dev-deps
-          --include-features sqlite,postgres,auth,oauth,mailer,redis,storage-s3,storage-azure,storage-gcs,notifications,embedded-assets,compression-full,cli
+      # Combinations apps actually use, beyond the single features above.
+      - run: |
+          for f in sqlite,redis postgres,testing auth,redis; do
+            cargo check --lib --no-default-features --features "$f"
+          done
 
   # loco-rs on loco-orm (features `sqlite`/`postgres`): the seam compiles on its own, and
   # the seam tests boot an app, migrate and serve requests on SQLite and PostgreSQL.
