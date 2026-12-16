@@ -58,7 +58,59 @@ pub struct Fallback;
 pub struct ReadConn {
     db: *mut ffi::sqlite3,
     writable: bool,
-    cache: std::collections::HashMap<Box<str>, Prepared>,
+    cache: std::collections::HashMap<Box<str>, Prepared, std::hash::BuildHasherDefault<Fx>>,
+    /// [`SEEN_CONNECTION`] / [`SEEN_SESSION`] bits of statements refused for naming connection state.
+    seen: u8,
+}
+
+/// A read that asks for state of the connection that wrote (`last_insert_rowid()` and friends).
+pub const SEEN_CONNECTION: u8 = 1;
+/// A write that touches connection-local objects (TEMP, ATTACH, DETACH).
+pub const SEEN_SESSION: u8 = 2;
+
+/// Which of the two kinds of connection state `sql` names. One pass: only a position starting
+/// with one of these letters can begin a needle. Reads are checked for the first kind, writes
+/// for the second.
+fn state_named(sql: &str, write: bool) -> u8 {
+    let (needles, bit): (&[&[u8]], u8) = if write {
+        (&[b"temp", b"attach", b"detach"], SEEN_SESSION)
+    } else {
+        (
+            &[b"last_insert_rowid", b"changes(", b"total_changes"],
+            SEEN_CONNECTION,
+        )
+    };
+    let b = sql.as_bytes();
+    let hit = (0..b.len()).any(|i| {
+        needles.iter().any(|n| {
+            b[i].eq_ignore_ascii_case(&n[0])
+                && b.get(i..i + n.len())
+                    .is_some_and(|w| w.eq_ignore_ascii_case(n))
+        })
+    });
+    if hit {
+        bit
+    } else {
+        0
+    }
+}
+
+/// FxHash: the statement cache is keyed by SQL text the caller controls, so a fast hash will do.
+#[derive(Default)]
+pub struct Fx(u64);
+
+impl std::hash::Hasher for Fx {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut w = [0u8; 8];
+            w[..chunk.len()].copy_from_slice(chunk);
+            self.0 =
+                (self.0.rotate_left(5) ^ u64::from_le_bytes(w)).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
 }
 
 struct Prepared {
@@ -132,7 +184,8 @@ impl ReadConn {
         let mut conn = Self {
             db,
             writable,
-            cache: std::collections::HashMap::new(),
+            cache: std::collections::HashMap::default(),
+            seen: 0,
         };
         // SAFETY: `db` is the open handle just made.
         unsafe { ffi::sqlite3_busy_timeout(db, c_int::try_from(busy_ms).unwrap_or(c_int::MAX)) };
@@ -185,10 +238,21 @@ impl ReadConn {
             if self.cache.len() >= CACHE_CAP {
                 self.clear_cache();
             }
+            // Judged once, when the statement is first seen: a cached statement costs nothing.
+            let seen = state_named(sql, self.writable);
+            if seen != 0 {
+                self.seen |= seen;
+                return Err(Fallback);
+            }
             let p = self.prepare(sql)?;
             self.cache.insert(sql.into(), p);
         }
         self.cache.get(sql).ok_or(Fallback)
+    }
+
+    /// The state bits of statements this connection refused since the last call.
+    pub fn take_seen(&mut self) -> u8 {
+        std::mem::take(&mut self.seen)
     }
 
     fn clear_cache(&mut self) {
