@@ -149,6 +149,8 @@ struct Prepared {
     stmt: *mut ffi::sqlite3_stmt,
     names: Arc<[Box<str>]>,
     decl: Arc<[Box<str>]>,
+    /// SQLite's count of automatic re-prepares when the shape was last checked.
+    reprepared: std::cell::Cell<c_int>,
 }
 
 // SAFETY: a `sqlite3*` opened with SQLITE_OPEN_NOMUTEX may move between threads as long as only
@@ -319,6 +321,7 @@ impl ReadConn {
             stmt: raw,
             names: Arc::from([]),
             decl: Arc::from([]),
+            reprepared: std::cell::Cell::new(0),
         };
         let fail = |g: Prepared| {
             // SAFETY: `g.stmt` is the live statement made above.
@@ -357,6 +360,7 @@ impl ReadConn {
             stmt: raw,
             names: names.into(),
             decl: decl.into(),
+            reprepared: std::cell::Cell::new(0),
         })
     }
 
@@ -370,7 +374,7 @@ impl ReadConn {
     pub fn query(&mut self, sql: &str, params: &[Param<'_>]) -> Result<Rows, Fallback> {
         let p = self.prepared(sql)?;
         let (stmt, names, decl) = (p.stmt, Arc::clone(&p.names), Arc::clone(&p.decl));
-        let out = run(stmt, params, &names);
+        let out = run(stmt, params, &names, &p.reprepared);
         // SAFETY: `stmt` is live; reset ends the implicit read transaction and drops bindings.
         let changed = unsafe {
             ffi::sqlite3_reset(stmt);
@@ -410,6 +414,7 @@ fn run(
     stmt: *mut ffi::sqlite3_stmt,
     params: &[Param<'_>],
     names: &[Box<str>],
+    reprepared: &std::cell::Cell<c_int>,
 ) -> Result<(Vec<Cell>, String, Vec<u8>), Fallback> {
     let ncols = names.len();
     // SAFETY: `stmt` is a live prepared statement owned by the calling `ReadConn`.
@@ -462,9 +467,18 @@ fn run(
         if first {
             first = false;
             // `sqlite3_prepare_v2` statements re-prepare themselves after a schema change on the
-            // first step, which can change a `SELECT *`: the cached shape must still hold.
-            if (rc == ffi::SQLITE_ROW || rc == ffi::SQLITE_DONE) && !shape_holds(stmt, names) {
-                return Err(Fallback);
+            // first step, which can change a `SELECT *`: the cached shape must still hold. SQLite
+            // counts each automatic re-prepare, so the names are compared only when it moved.
+            if rc == ffi::SQLITE_ROW || rc == ffi::SQLITE_DONE {
+                // SAFETY: `stmt` is live; a zero reset flag only reads the counter.
+                let now =
+                    unsafe { ffi::sqlite3_stmt_status(stmt, ffi::SQLITE_STMTSTATUS_REPREPARE, 0) };
+                if now != reprepared.get() {
+                    reprepared.set(now);
+                    if !shape_holds(stmt, names) {
+                        return Err(Fallback);
+                    }
+                }
             }
         }
         match rc {

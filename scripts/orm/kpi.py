@@ -68,6 +68,7 @@ ADAPTER_DIALECTS = {"postgresql": ("postgres", "pg-only"), "sqlite3": ("sqlite",
                     "mysql2": (None, "mysql-only"), "abstract_mysql_adapter": (None, "mysql-only"),
                     "trilogy": (None, "mysql-only")}
 TRYBUILD_NOT_RUN = "trybuild-not-run"
+RAILS_SKIPPED = "rails-skipped"
 
 
 def row_dialects(r):
@@ -90,7 +91,23 @@ def trybuild_ran(vdir, suite="conformance"):
     return bool(p and os.path.exists(p) and O.parse_libtest(p, trybuild_only=True))
 
 
-def area_stats(rows, results, tb_ran=True):
+def rails_skipped(vdir, suite="conformance"):
+    """{dialect: ids} that every run of the dialect reports as skipped by Rails itself (D3814): the
+    oracle line has `rails_skipped: true`, no real check and no failure. Only that flag counts."""
+    runs = {}
+    if not vdir or not os.path.isdir(vdir):
+        return {}
+    for f in sorted(os.listdir(vdir)):
+        m = O.RESULTS_RE.match(f)
+        if not (m and m.group("suite") == suite):
+            continue
+        ids = {r["id"] for r in O.read_jsonl(os.path.join(vdir, "oracle-" + f[len("tests-"):-len(".txt")] + ".jsonl"))
+               if r.get("rails_skipped") and not r.get("failed") and not r.get("checks")}
+        runs.setdefault(m.group("dialect"), []).append(ids)
+    return {d: set.intersection(*v) for d, v in runs.items()}
+
+
+def area_stats(rows, results, tb_ran=True, skipped=None):
     """Per area: counts by status and passes per dialect over applicable rows. A ported row a named
     rule leaves out of a dialect is counted under `unscored[dialect][cause]`, never silently."""
     st = {}
@@ -106,6 +123,8 @@ def area_stats(rows, results, tb_ran=True):
         dialects, cause = row_dialects(r)
         for d in O.DIALECTS:
             why = cause if d not in dialects else (TRYBUILD_NOT_RUN if kind == "compile-fail" and not tb_ran else None)
+            if not why and d in dialects and r["id"] in (skipped or {}).get(d, ()):
+                why = RAILS_SKIPPED
             if d not in dialects and not why:
                 continue  # an explicit `dialects` leaves it out: never in this denominator
             if why:
@@ -160,7 +179,7 @@ def conformance_kpi(s, results, targets):
 
 def kpi_rows(rows, vdir, state):
     results = O.load_results(vdir, suite="conformance")
-    stats = area_stats(rows, results, trybuild_ran(vdir) if vdir else True)
+    stats = area_stats(rows, results, trybuild_ran(vdir) if vdir else True, rails_skipped(vdir))
     v = lambda f: os.path.join(vdir, f) if vdir else None  # noqa: E731
     summary = O.read_json(v("summary.json"), {}) or {}
     ids = {r["id"] for r in rows}
@@ -473,6 +492,17 @@ def self_test():
         assert unscored_text(s) == ["not scored: sqlite pg-only 1, trybuild-not-run 1; "
                                     "postgres sqlite-only 1, trybuild-not-run 1"], unscored_text(s)
         assert area_stats(rs, res)["adapters"]["applicable"] == {"sqlite": 3, "postgres": 4}
+        # D3814: a row Rails skips on a dialect (every run's oracle says rails_skipped) is unscored there.
+        res2 = {"sqlite": [{"s": "skipped", "e": "ok"}], "postgres": [{"p": "ok", "o": "ok"}]}
+        s = merge(area_stats(rs, res2, skipped={"sqlite": {"s"}}), ["adapters"])
+        assert s["unscored"] == {"sqlite": {"pg-only": 1, "rails-skipped": 1}, "postgres": {"sqlite-only": 1}}, s
+        assert s["applicable"] == {"sqlite": 2, "postgres": 4}, s
+        for tag, ids in (("sqlite", ["s", "e"]), ("sqlite-rev", ["s"])):
+            with open(os.path.join(vdir, f"tests-conformance-{tag}.txt"), "w") as f:
+                f.write("")
+            with open(os.path.join(vdir, f"oracle-conformance-{tag}.jsonl"), "w") as f:
+                f.writelines(json.dumps({"id": i, "rails_skipped": True, "checks": 0, "failed": False}) + "\n" for i in ids)
+        assert rails_skipped(vdir) == {"sqlite": {"s"}, "postgres": set()}, rails_skipped(vdir)
         assert "## Rows not scored on a dialect" in md1
     print("kpi.py self-test: ok")
 
