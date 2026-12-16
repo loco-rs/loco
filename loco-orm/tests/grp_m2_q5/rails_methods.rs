@@ -182,8 +182,9 @@ async fn finders(db: &Db, log: &Log) -> Result<()> {
         .take_n(5, db)
         .await?;
     assert_eq!(titles(few), ["a", "b"]);
-    // A smaller limit already on the query stays.
-    assert_eq!(Post::query().limit(1).take_n(5, db).await?.len(), 1);
+    // `n` replaces a limit already on the query, as Rails `limit(n)` does.
+    assert_eq!(Post::query().limit(1).take_n(5, db).await?.len(), 5);
+    assert_eq!(Post::query().limit(5).take_n(1, db).await?.len(), 1);
     Ok(())
 }
 

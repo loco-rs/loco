@@ -2489,13 +2489,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Any `n` rows, with no ordering added (Rails `take(n)`): `LIMIT n`, where
-    /// [`first_n`](Self::first_n) adds `ORDER BY` the primary key. An existing limit is the
-    /// upper bound, as for [`take`](Self::take).
+    /// [`first_n`](Self::first_n) adds `ORDER BY` the primary key. As in Rails
+    /// (`limit(n).to_a`), `n` replaces any limit already on the query; an offset stays.
     pub async fn take_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
-        self.ast.cap(n);
+        self.ast.limit = Some(n);
         self.all(db).await
     }
 
