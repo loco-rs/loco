@@ -128,24 +128,24 @@ async fn extra(backend: &str) -> Value {
     let db = &db;
     let sink = User::new().email("sink@x.test".to_owned()).name("Sink".to_owned()).create(db).await.unwrap();
     let c1 = med!("c1", 200, i, {
-        let users = User::query().with(User::posts.with(Post::comments)).order_by(User::id).limit(20).all(db).await.unwrap();
+        let users = User::query().includes(User::posts.includes(Post::comments)).order(User::id).limit(20).all(db).await.unwrap();
         assert_eq!(users.len(), 20);
         assert_eq!(users.iter().flat_map(|u| u.posts().iter()).map(|p| p.comments().len()).sum::<usize>(), 600);
         std::hint::black_box(users);
     });
     let c2 = med!("c2", 200, i, {
-        let posts = Post::query().with(Post::tags).order_by(Post::id).limit(100).all(db).await.unwrap();
+        let posts = Post::query().includes(Post::tags).order(Post::id).limit(100).all(db).await.unwrap();
         assert_eq!(posts.len(), 100);
         assert_eq!(posts.iter().map(|p| p.tags().len()).sum::<usize>(), 200);
         std::hint::black_box(posts);
     });
     let c3 = med!("c3", 200, i, {
-        let images = Image::query().with(Image::imageable).order_by(Image::id).limit(100).all(db).await.unwrap();
+        let images = Image::query().includes(Image::imageable).order(Image::id).limit(100).all(db).await.unwrap();
         assert_eq!(images.len(), 100);
         std::hint::black_box(images);
     });
     let c4 = med!("c4", 500, i, {
-        let users = User::query().join(User::posts).filter(Post::votes.ge(5)).distinct().order_by(User::id).limit(50).all(db).await.unwrap();
+        let users = User::query().joins(User::posts).filter(Post::votes.ge(5)).distinct().order(User::id).limit(50).all(db).await.unwrap();
         assert_eq!(users.len(), 50);
         std::hint::black_box(users);
     });
@@ -157,7 +157,7 @@ async fn extra(backend: &str) -> Value {
             for _ in 0..10 {
                 let rows: Vec<_> = (0..1000).map(|i| Post::new().user_id(sink.id).title(format!("bulk{i}")).votes(0)).collect();
                 let start = Instant::now();
-                let n = Post::insert_many(rows).run(db).await.unwrap();
+                let n = Post::insert_all(rows).run(db).await.unwrap();
                 total += start.elapsed();
                 assert_eq!(n, 1000);
                 Post::filter(Post::user_id.eq(sink.id)).delete_all(db).await.unwrap();
@@ -178,7 +178,7 @@ async fn extra(backend: &str) -> Value {
             let mut total = Duration::ZERO;
             for _ in 0..100 {
                 let rows: Vec<_> = (0..100).map(|i| Post::new().user_id(sink.id).title(format!("del{i}")).votes(0)).collect();
-                Post::insert_many(rows).run(db).await.unwrap();
+                Post::insert_all(rows).run(db).await.unwrap();
                 let start = Instant::now();
                 let n = Post::filter(Post::user_id.eq(sink.id)).delete_all(db).await.unwrap();
                 total += start.elapsed();
@@ -198,7 +198,7 @@ async fn extra(backend: &str) -> Value {
         assert!(e);
     });
     let c10 = med!("c10", 1_000, i, {
-        let titles = Post::query().order_by(Post::id).limit(100).select(Post::title).all(db).await.unwrap();
+        let titles = Post::query().order(Post::id).limit(100).select(Post::title).all(db).await.unwrap();
         assert_eq!(titles.len(), 100);
         std::hint::black_box(titles);
     });
@@ -209,7 +209,7 @@ async fn extra(backend: &str) -> Value {
     });
     // c12: eager_load (one joined statement) of a has_many under a limit: 20 posts with their comments.
     let c12 = med!("c12", 500, i, {
-        let posts = Post::query().eager_load(Post::comments).order_by(Post::id).limit(20).all(db).await.unwrap();
+        let posts = Post::query().eager_load(Post::comments).order(Post::id).limit(20).all(db).await.unwrap();
         assert_eq!(posts.len(), 20);
         assert_eq!(posts.iter().map(|p| p.comments().len()).sum::<usize>(), 60);
         std::hint::black_box(posts);
@@ -243,9 +243,9 @@ async fn serial(backend: &str) -> Value {
         let n: usize = std::env::var("BENCH_ITERS").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
         for _ in 0..n {
             if only == "b2" {
-                std::hint::black_box(Post::query().order_by(Post::id).limit(100).all(db).await.unwrap());
+                std::hint::black_box(Post::query().order(Post::id).limit(100).all(db).await.unwrap());
             } else {
-                std::hint::black_box(User::query().with(User::posts).order_by(User::id).limit(100).all(db).await.unwrap());
+                std::hint::black_box(User::query().includes(User::posts).order(User::id).limit(100).all(db).await.unwrap());
             }
         }
         return json!({"only": only, "iters": n});
@@ -271,7 +271,7 @@ async fn serial(backend: &str) -> Value {
         for _ in 0..RUNS {
             let start = Instant::now();
             for _ in 0..1_000 {
-                let posts = Post::query().order_by(Post::id).limit(100).all(db).await.unwrap();
+                let posts = Post::query().order(Post::id).limit(100).all(db).await.unwrap();
                 assert_eq!(posts.len(), 100);
                 std::hint::black_box(posts);
             }
@@ -323,7 +323,7 @@ async fn serial(backend: &str) -> Value {
         for _ in 0..RUNS {
             let start = Instant::now();
             for _ in 0..200 {
-                let users = User::query().with(User::posts).order_by(User::id).limit(100).all(db).await.unwrap();
+                let users = User::query().includes(User::posts).order(User::id).limit(100).all(db).await.unwrap();
                 assert_eq!(users.len(), 100);
                 assert_eq!(users.iter().map(|u| u.posts().len()).sum::<usize>(), 1000);
                 std::hint::black_box(users);
@@ -367,7 +367,7 @@ async fn serial(backend: &str) -> Value {
     let (b3_hooked, b4_hooked) = hooked!(HookedPost, "hooked");
     let (b3_hooked_tx, b4_hooked_tx) = hooked!(TxPost, "hooked+after_write");
     json!({
-        "orm": "loco-orm (this repo, typed API: find / query().order_by().limit().all() / new().create() / change().update() / with(User::posts))",
+        "orm": "loco-orm (this repo, typed API: find / query().order().limit().all() / new().create() / change().update() / with(User::posts))",
         "backend": backend,
         "unit": "us/op (median of 5 runs)",
         "b1_find_by_pk": b1,
