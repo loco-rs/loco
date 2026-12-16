@@ -472,3 +472,42 @@ Harness: `loco-orm-bench` release build, `ORM_PG_URL` on the local PG16, client 
 - b2-b4: loco-orm is below raw sqlx in every pass (b2 0.75x, b3 0.51x, b4 0.5x), so there is nothing to push down.
 - b5: equal within noise (medians 8217 vs 8954; per-pass spread 14%). Not slower than raw on this harness.
 - No loco-orm change made (net lines 0).
+
+## PG full table, b1-b5 + c1-c9 (APPS, 16 Dec)
+
+**Correction.** The M2 PG numbers above (b5 1847 loco vs 1743 raw, b2-b4 loco above raw) could not be reproduced. This section replaces them. On the same harness (the three bench crates, release, pinned to one CPU, PG16, fresh database per run, 3 passes) loco-orm is at or below raw sqlx on every row except c7, which is a tie within noise.
+
+Times are µs per op, one value per pass, then the median. c5 is per batch of 1000 rows, c7 per batch of 100. Last column is loco-orm median over raw sqlx median.
+
+| op | loco-orm | raw sqlx | SeaORM | loco/raw |
+|---|---|---|---|---|
+| b1 | 58 / 59 / 66 (m 59) | 118 / 111 / 142 (m 118) | 240 / 244 / 283 (m 244) | 0.50 |
+| b2 | 194 / 246 / 223 (m 223) | 367 / 417 / 433 (m 417) | 469 / 542 / 596 (m 542) | 0.53 |
+| b3 | 157 / 173 / 195 (m 173) | 448 / 351 / 450 (m 448) | 580 / 590 / 650 (m 590) | 0.39 |
+| b4 | 138 / 131 / 137 (m 137) | 346 / 257 / 365 (m 346) | 563 / 579 / 632 (m 579) | 0.40 |
+| b5 | 2086 / 2167 / 2522 (m 2167) | 2325 / 2836 / 2818 (m 2818) | 4022 / 3869 / 4091 (m 4022) | 0.77 |
+| c1 | 2136 / 1978 / 2519 (m 2136) | 2242 / 2325 / 2202 (m 2242) | 3446 / 3722 / 3663 (m 3663) | 0.95 |
+| c2 | 1204 / 1279 / 1491 (m 1279) | 1586 / 1513 / 1522 (m 1522) | 2116 / 2002 / 1946 (m 2002) | 0.84 |
+| c3 | 847 / 814 / 1017 (m 847) | 1209 / 973 / 1236 (m 1209) | 1450 / 1632 / 1584 (m 1584) | 0.70 |
+| c4 | 450 / 403 / 456 (m 450) | 757 / 701 / 722 (m 722) | 797 / 879 / 756 (m 797) | 0.62 |
+| c5 | 13247 / 13068 / 21436 (m 13247) | 18190 / 18552 / 18272 (m 18272) | 19722 / 16647 / 20479 (m 19722) | 0.73 |
+| c6 | 234 / 197 / 185 (m 197) | 405 / 371 / 498 (m 405) | 532 / 622 / 630 (m 622) | 0.49 |
+| c7 | 2695 / 5813 / 2944 (m 2944) | 2732 / 3026 / 2881 (m 2881) | 2927 / 6671 / 3043 (m 3043) | 1.02 |
+| c8 | 616 / 909 / 1065 (m 909) | 943 / 989 / 954 (m 954) | 1299 / 1380 / 1310 (m 1310) | 0.95 |
+| c9 | 63 / 83 / 67 (m 67) | 138 / 114 / 116 (m 116) | 233 / 328 / 280 (m 280) | 0.58 |
+| c10 | 133 / 173 / 190 (m 173) | 268 / 244 / 275 (m 268) | 416 / 406 / 441 (m 416) | 0.65 |
+| c11 | 68 / 79 / 78 (m 78) | 144 / 124 / 113 (m 124) | 252 / 270 / 235 (m 252) | 0.63 |
+
+Command, to re-run (PG with a role `orm`/`orm` that can create databases; `su postgres` is used to drop/create the per-run databases):
+
+```sh
+T=/home/user/orm-bench-target
+for p in loco-orm:zen sqlx-raw:sqlx-raw sea-orm:sea-orm; do
+  bash scripts/orm/cargo.sh build --release --bins \
+    --manifest-path research/orm-eval/${p%%:*}/Cargo.toml --target-dir $T/${p##*:}
+done
+bash research/orm-eval/perf-hunt/pg-table.sh /tmp/pgtable      # 3 passes, taskset -c 0
+python3 research/orm-eval/perf-hunt/pg-table.py /tmp/pgtable   # prints the table above
+```
+
+Notes: the raw-sqlx b2-b4 values here (367/448/346) are higher than the in-repo `loco-orm-bench` harness gave earlier (229/319/263), so ratios differ by harness; both put loco-orm at or below raw. c10 and c11 are included in the table. Rails ActiveRecord is not in this run (no Ruby/pg gem here). No loco-orm code changed for this section.
