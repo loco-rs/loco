@@ -184,6 +184,15 @@ async fn halting(db: &Db) -> Result<()> {
         Vec::<String>::new(),
         "a halted write runs no callback"
     );
+
+    // Rails `delete` skips the callbacks: the halting before_destroy does not run, and
+    // neither does after_commit. Deleting a row that is already gone is Ok.
+    let gone = Note::new().title("keep").create(db).await?;
+    events();
+    gone.clone().delete(db).await?;
+    assert_eq!(titles(db).await?, ["untitled", "keep"]);
+    assert_eq!(events(), Vec::<String>::new(), "delete runs no callback");
+    gone.delete(db).await?;
     Ok(())
 }
 

@@ -102,7 +102,7 @@ async fn interleave(
         .find_in_batches(3, outer, async |_b: Vec<Note>| {
             if writes {
                 let extra = Note::new().owner(owner).qty(99).create(inner).await?;
-                extra.delete(inner).await?;
+                extra.destroy(inner).await?;
             }
             Ok(())
         })
@@ -168,7 +168,7 @@ async fn interleave_cursor(
         assert_eq!(mine().count(inner).await?, 5);
         if writes {
             let extra = Note::new().owner("other").qty(0).create(inner).await?;
-            extra.delete(inner).await?;
+            extra.destroy(inner).await?;
         }
         let (one,) = raw::query::<(i64,)>("SELECT 1")
             .first(inner)

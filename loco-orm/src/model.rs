@@ -2637,7 +2637,7 @@ pub trait Record: Keyed {
     /// [`destroy`](Self::destroy) runs (no callbacks, `dependent` relations, counter caches,
     /// touches or lock check). A `#[soft_delete]` model marks the row instead, as
     /// `delete_all` does. A row that is already gone is `Ok(())`, as Rails answers it.
-    fn zz_pending_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,

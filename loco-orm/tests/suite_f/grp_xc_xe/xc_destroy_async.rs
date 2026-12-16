@@ -78,7 +78,7 @@ async fn run(url: &str, ddl: &[&str]) {
 
     // No destroyer registered: the job runs in process right after the commit.
     let y = yard_with_pegs(&plain, "inline", 2).await;
-    y.delete(&plain).await.unwrap();
+    y.destroy(&plain).await.unwrap();
     assert_eq!(Peg::query().count(&plain).await.unwrap(), 0);
 
     // A registered queue takes the job; the children stay until a worker runs it.

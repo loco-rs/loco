@@ -1750,7 +1750,7 @@ async fn e_read_only_write() {
             "update",
             row.clone().change().n(9).update(&ro).await.map(|_| ()),
         );
-        denied("delete", row.clone().delete(&ro).await.map(|_| ()));
+        denied("delete", row.clone().destroy(&ro).await.map(|_| ()));
         denied(
             "bulk",
             Item::insert_all([Item::new().code("b").n(0).state("new").owner("")])
