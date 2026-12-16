@@ -29,3 +29,29 @@ Savings are estimates from file size, duplication counts (8-line window matches)
 Sum of rows 2-20 is roughly 11,000-17,000 against 26.9k needed. The plan does not reach -20% by dedup alone; the rest needs a feature-level decision (a Rails feature with no conformance case and no app use) or a different design for a large module. Candidates for that discussion, each needing a list of what maps to Rails before any delete: `fixtures.rs` (3.2k), `raw.rs` (2.9k), `msgpack` (1.0k), `zone.rs` (0.7k), `integration.rs` (0.5k), `upsert.rs` (0.7k). Comments are not trimmed for the count; public doc comments stay (row 8 is withdrawn).
 
 Method per batch: pick 3-5 rows, edit, `cargo test -p loco-orm -- --skip app_` once, conformance once, record the line delta (`git diff --shortstat`) and a bench run for any hot-path row.
+
+## Measured duplication (after rename merge)
+
+Normalized 6-line windows, comments and blanks removed, whole file. "Covered" is lines in a
+repeated window; the realistic saving is about half.
+
+| File | Covered | Realistic saving |
+|---|---|---|
+| migrate/schema.rs | 538 / 4438 | ~250 (the column DSL is already `macro_rules!`) |
+| load.rs | 705 / 5943 | ~350 |
+| write/graph.rs | 632 / 2595 | ~300 |
+| write/assoc.rs | 615 / 3377 | ~300 |
+| write/nested.rs | 30 / 1041 | none |
+| query.rs / expr.rs / exec.rs | 526 / 370 / 356 | ~250 / ~180 / ~180 |
+
+Dedup across the crate is about 4-6k lines, not the 11-17k estimated above.
+
+## Public fns with no caller anywhere
+
+58 `pub` fns in production code are named once in the whole repo (no use in src, macros,
+conformance, corpus, bench): 286 lines in all. Largest: `migrate/drift.rs::check_schema` (22),
+`migrate/dump.rs::sqlite_type_name` (18), `exec/instrument.rs::open_savepoint` (18),
+`fixtures.rs::table_dir` (17), `types/cast.rs::integer_serialize` (16),
+`database_url.rs::rename_databases` (16). Several are Rails-named API (`check_schema`,
+`rename_databases`), so they need a Rails mapping check before any delete. Unused fns are
+not where the big numbers are.
