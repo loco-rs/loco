@@ -522,14 +522,14 @@ async fn behaviour_a(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     // `reload` reads the row whatever its marker.
     assert_eq!(world.second.reload(db).await?.deleted_at, Some(at(T1)));
 
-    // -- dependents of a soft delete: soft children soft, plain children really deleted
+    // -- dependents of a soft delete: soft children soft, plain children left alone
     //    (`first` has two comments and two notes).
     clock.0.store(T2, Ordering::SeqCst);
     world.first.clone().delete(db).await?;
     assert_eq!(
         Comment::query().count(db).await?,
-        1,
-        "plain dependent is deleted for real"
+        3,
+        "a soft-deleted post keeps its plain comments"
     );
     assert_eq!(
         Note::query().count(db).await?,
@@ -1112,8 +1112,7 @@ async fn hooks_and_counters(db: &Db, clock: &Moving) -> Result<()> {
 /// What a soft delete takes with it, what `restore` leaves, `nullify` and `restrict` read live
 /// children only, and a force delete takes everything.
 async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
-    // soft cascade: Yan's live post goes soft (its note too); its comment-free plain
-    // dependents go for real; restore does not bring them back
+    // soft cascade: Yan's live post goes soft (its note too); restore does not bring them back
     clock.0.store(T2 + 4000, Ordering::SeqCst);
     let yan = Author::find_by(Author::name.eq("Yan"), db).await?.unwrap();
     yan.clone().delete(db).await?;
@@ -1185,7 +1184,8 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
             .one(db)
             .await?
             .pen_id,
-        None
+        Some(pen.id),
+        "a soft delete does not nullify: the pen row is still there"
     );
     assert_eq!(
         Ink::query()
@@ -1198,6 +1198,19 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
         "nullify did not reach the marked ink"
     );
     assert_eq!(Pen::query().only_deleted().count(db).await?, 1);
+    // a force delete nullifies
+    let quill = Pen::new().name("c").create(db).await?;
+    let ink = Ink::new().pen_id(quill.id).create(db).await?;
+    quill.clone().delete(db).await?;
+    assert_eq!(ink.reload(db).await?.pen_id, Some(quill.id));
+    Pen::query()
+        .only_deleted()
+        .filter(Pen::id.eq(quill.id))
+        .one(db)
+        .await?
+        .force_delete(db)
+        .await?;
+    assert_eq!(ink.reload(db).await?.pen_id, None);
     let busy = Pen::new().name("b").create(db).await?;
     Cap::new().pen_id(busy.id).create(db).await?;
     assert!(matches!(
@@ -1221,8 +1234,8 @@ async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
     z1.delete(db).await?;
     assert_eq!(
         Comment::filter(Comment::body.like("zc%")).count(db).await?,
-        1,
-        "zc1 went with Z1"
+        2,
+        "a soft-deleted Z1 keeps zc1"
     );
     zed.clone().force_delete(db).await?;
     assert_eq!(
