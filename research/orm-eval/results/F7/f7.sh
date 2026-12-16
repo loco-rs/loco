@@ -1,9 +1,9 @@
 #!/bin/bash
 # F7 = rebuild time after adding one column (one migration) to the blog app, loco-orm vs SeaORM.
-# usage: f7.sh  (env: S=scratch dir holding c2/ sea/ + cargo.sh + edit.sh; N=first free migration number c2, M= for sea)
+# usage: setup.sh once, then $S/f7.sh   (S = the dir setup.sh made; N, M = first migration numbers for c2, sea)
 # One run = edit the app (add a migration + field), then `cargo build --lib --bins -j4`
 # (incremental on, CARGO_PROFILE_DEV_DEBUG=0), wall seconds. 5 interleaved pairs; prints the medians.
-S=${S:-/tmp/claude-0/s/837519712543/scratchpad/dl}
+S=${S:-$(cd "$(dirname "$0")" && pwd)}
 export CARGO_PROFILE_DEV_DEBUG=0
 n=${N:-120}; m=${M:-40}
 build() { $S/cargo.sh $1 build --lib --bins -j4 >$S/f7_$1_$2.log 2>&1; }

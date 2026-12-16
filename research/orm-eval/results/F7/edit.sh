@@ -1,6 +1,6 @@
 #!/bin/bash
 # usage: edit.sh <app> <scenario> <n>
-S=/tmp/claude-0/s/837519712543/scratchpad/dl
+S=${S:-$(cd "$(dirname "$0")" && pwd)}
 app=$1; sc=$2; n=$3
 cd $S/$app
 case $sc in
