@@ -1060,7 +1060,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { crate::query::fetch_models::<Self, E>(Query::<Self>::new().into_ast(), db).await }
     }
 
-    /// The first row matching a condition, in primary-key order.
+    /// The first row matching a condition (no ORDER BY, like Rails `where(..).take`).
     fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
     where
         C: IntoCond<Self, I>,
@@ -1068,7 +1068,6 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     {
         let mut ast = Query::<Self>::new().filter(condition).into_ast();
         async move {
-            crate::query::default_order::<Self>(&mut ast);
             ast.limit = Some(1);
             Ok(crate::query::fetch_models::<Self, E>(ast, db)
                 .await?
