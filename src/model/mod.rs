@@ -5,9 +5,9 @@
 
 use async_trait::async_trait;
 
-#[cfg(feature = "multi-tenancy")]
+#[cfg(all(loco_db, feature = "multi-tenancy"))]
 mod tenant;
-#[cfg(feature = "multi-tenancy")]
+#[cfg(all(loco_db, feature = "multi-tenancy"))]
 pub use tenant::{TenantModel, TenantQueryExt};
 
 use crate::validation::ModelValidationErrors;

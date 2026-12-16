@@ -2,6 +2,16 @@
 use std::{env, path::Path};
 
 fn main() {
+    // `loco_db`: the database layer (loco-orm, migrations, the `db` commands)
+    // is compiled in. It follows the driver features rather than a feature of
+    // its own, so no feature can switch the layer on without a driver.
+    println!("cargo::rustc-check-cfg=cfg(loco_db)");
+    if std::env::var_os("CARGO_FEATURE_DB_SQLITE").is_some()
+        || std::env::var_os("CARGO_FEATURE_DB_POSTGRES").is_some()
+    {
+        println!("cargo::rustc-cfg=loco_db");
+    }
+
     #[cfg(feature = "embedded_assets")]
     embedded_assets_main();
 

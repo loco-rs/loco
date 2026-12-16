@@ -52,7 +52,7 @@ use crate::{
     Error, Result,
 };
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 mod db;
 #[cfg(feature = "cache_redis")]
 mod redis;
@@ -543,7 +543,7 @@ fn session_config(config: &Config) -> Option<&crate::config::SessionConfig> {
 }
 
 #[cfg_attr(
-    not(any(feature = "with-db", feature = "cache_redis")),
+    not(any(loco_db, feature = "cache_redis")),
     allow(unused_variables, unreachable_code)
 )]
 async fn build(ctx: &AppContext) -> Result<SessionStore> {
@@ -559,12 +559,12 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
                     .to_string(),
             ))
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         SessionStoreKind::Database => Arc::new(db::Database::init(ctx.db.clone()).await?),
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_db))]
         SessionStoreKind::Database => {
             return Err(Error::Message(
-                "auth.session.store is `database`, but loco-rs was built without `with-db`"
+                "auth.session.store is `database`, but loco-rs was built without a database driver (`db-sqlite` or `db-postgres`)"
                     .to_string(),
             ))
         }

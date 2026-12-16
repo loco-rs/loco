@@ -23,14 +23,14 @@ pub mod prelude;
 pub mod data;
 pub mod doctor;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod db;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod model;
 /// loco-orm, Loco's ORM, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm as orm;
-#[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]
+#[cfg(all(feature = "db-sqlite", any(loco_db, feature = "worker")))]
 pub(crate) mod sqlite_pragmas;
 mod tera;
 

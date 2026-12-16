@@ -53,7 +53,7 @@ pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 use serde::Serialize;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use crate::model::ModelError;
 use crate::{config::ValidationResponse, errors::Error, Result};
 
@@ -253,7 +253,7 @@ fn validation_error_response(
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
 /// like every other validation failure), and anything else a generic `500`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
     use loco_orm::Error as E;
     match err {
@@ -381,17 +381,17 @@ impl IntoResponse for Error {
 
             Self::Validation(ref errors) => validation_error_response(errors),
 
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model(ModelError::EntityNotFound) => (
                 StatusCode::NOT_FOUND,
                 ErrorDetail::new("not_found", "Resource was not found"),
             ),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model(ModelError::EntityAlreadyExists) => (
                 StatusCode::CONFLICT,
                 ErrorDetail::new("conflict", "Resource already exists"),
             ),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model(ModelError::Validation(ref errors)) => validation_error_response(errors),
 
             // --- Internal / infrastructure errors: deliberately no `_` arm.
@@ -435,21 +435,21 @@ impl IntoResponse for Error {
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
 
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Orm(ref err) => orm_error_response(err),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model(ModelError::Orm(ref err)) => orm_error_response(err),
 
             // Other `ModelError` variants are internal/infrastructure errors
             // (DB, generic `Any`, free-form `Message`, and, when `auth`
             // is enabled, `Jwt`) and are collapsed to 500 like their
             // top-level counterparts.
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model(ModelError::Any(_) | ModelError::Message(_)) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
-            #[cfg(all(feature = "with-db", feature = "auth"))]
+            #[cfg(all(loco_db, feature = "auth"))]
             Self::Model(ModelError::Jwt(_)) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
@@ -499,7 +499,7 @@ mod tests {
         (status, json)
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn model_entity_not_found_maps_to_404() {
         let (status, json) = response_json(Error::Model(ModelError::EntityNotFound)).await;
@@ -514,7 +514,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn model_entity_already_exists_maps_to_409() {
         let (status, json) = response_json(Error::Model(ModelError::EntityAlreadyExists)).await;
@@ -529,7 +529,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[tokio::test]
     async fn model_validation_maps_same_as_top_level_validation() {
         use crate::validation::{ModelValidationErrors, ValidationError};
@@ -714,7 +714,7 @@ mod tests {
                 serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
             ),
         ];
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         cases.extend([
             (
                 Error::Model(ModelError::EntityNotFound),

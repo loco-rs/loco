@@ -11,10 +11,10 @@ use crate::clock::Clock;
 // The shared behavior every real driver is tested against.
 #[cfg(all(
     test,
-    any(feature = "cache_inmem", feature = "cache_redis", feature = "with-db")
+    any(feature = "cache_inmem", feature = "cache_redis", loco_db)
 ))]
 pub(crate) mod contract;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod db;
 #[cfg(feature = "cache_inmem")]
 pub mod inmem;

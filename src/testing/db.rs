@@ -47,7 +47,7 @@ pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
 ///
 /// # Errors
 /// When a migration fails.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn migrate<H: Hooks>(ctx: &AppContext) -> Result<()> {
     db::migrate::<H>(&ctx.db).await
 }
@@ -135,13 +135,13 @@ impl TestSupport for PostgresTest {
 
     fn init_db<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             {
                 loco_orm::Db::create_database(&self.connection_string, None)
                     .await
                     .expect("create DB schema");
             }
-            #[cfg(not(feature = "with-db"))]
+            #[cfg(not(loco_db))]
             {
                 let pool = Pool::<Postgres>::connect(&self.root_connection_string)
                     .await

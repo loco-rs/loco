@@ -1,7 +1,7 @@
 // The shared checks run against the database and Redis stores; a build with
 // neither has nothing to run them on.
 #![cfg_attr(
-    not(any(feature = "with-db", feature = "cache_redis")),
+    not(any(loco_db, feature = "cache_redis")),
     allow(dead_code, unused_imports)
 )]
 
@@ -257,7 +257,7 @@ async fn parallel_restores_never_look_like_theft(store: SessionStore) {
     }
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn parallel_restores_on_the_database_store() {
     let db = sqlite().await;
@@ -266,7 +266,7 @@ async fn parallel_restores_on_the_database_store() {
         .await;
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn a_failed_write_rolls_the_whole_batch_back() {
     let db = sqlite().await;
@@ -297,7 +297,7 @@ async fn a_failed_write_rolls_the_whole_batch_back() {
     );
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn concurrent_first_use_on_postgres_does_not_race_on_ddl() {
     let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
@@ -309,12 +309,12 @@ async fn concurrent_first_use_on_postgres_does_not_race_on_ddl() {
     }
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 async fn sqlite() -> loco_orm::Db {
     loco_orm::Db::connect("sqlite::memory:").await.unwrap()
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn database_store_on_sqlite() {
     let db = sqlite().await;
@@ -337,7 +337,7 @@ async fn database_store_on_sqlite() {
         .contains(&hash("plain-id").to_lowercase()));
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn sessions_expire_when_the_clock_travels() {
     let db = sqlite().await;
@@ -360,7 +360,7 @@ async fn sessions_expire_when_the_clock_travels() {
         .await;
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn database_store_purges_expired_rows() {
     let db = sqlite().await;
@@ -380,7 +380,7 @@ async fn database_store_purges_expired_rows() {
     assert_eq!(n, 0);
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn database_store_on_postgres() {
     let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
@@ -657,7 +657,7 @@ macro_rules! on_every_store {
         mod $check {
             use super::*;
 
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             #[tokio::test]
             async fn database() {
                 let backend = db::Database::init(sqlite().await).await.unwrap();
@@ -681,7 +681,7 @@ on_every_store!(
     a_restored_session_needs_its_series,
 );
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn user_keys_longer_than_255_characters_fit_on_postgres() {
     let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;

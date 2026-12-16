@@ -3,7 +3,7 @@
 //!
 //! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set (a database of its
 //! own is created for each test and dropped after it).
-#![cfg(feature = "with-db")]
+#![cfg(loco_db)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::Path as FsPath;

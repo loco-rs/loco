@@ -52,7 +52,7 @@ impl From<ValidationErrors> for ModelValidationErrors {
 /// loco-orm's validation failures as the response body's shape: per field, one entry per
 /// failure with a `code` (Rails' error type, `blank`, `taken`, `too_short`, ...) and its
 /// `message`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl From<&loco_orm::error::ValidationErrors> for ModelValidationErrors {
     fn from(value: &loco_orm::error::ValidationErrors) -> Self {
         let mut map: BTreeMap<String, Vec<ValidationError>> = BTreeMap::new();
@@ -69,7 +69,7 @@ impl From<&loco_orm::error::ValidationErrors> for ModelValidationErrors {
     }
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl From<loco_orm::error::ValidationErrors> for ModelValidationErrors {
     fn from(value: loco_orm::error::ValidationErrors) -> Self {
         Self::from(&value)

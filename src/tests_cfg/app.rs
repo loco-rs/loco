@@ -21,7 +21,7 @@ pub async fn get_app_context() -> AppContext {
 
     AppContext {
         environment: Environment::Test,
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         db: loco_orm::Db::connect("sqlite::memory:")
             .await
             .expect("in-memory SQLite"),

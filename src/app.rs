@@ -1,6 +1,6 @@
 //! This module contains the core components and traits for building a web
 //! server application.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use std::path::Path;
 
 use std::{
@@ -263,7 +263,7 @@ pub struct AppContext {
     pub environment: Environment,
     /// The database handle (loco-orm): a cloneable pool, also available to
     /// handlers as `State<Db>`.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     pub db: loco_orm::Db,
     /// Queue provider
     pub queue_provider: Option<Arc<bgworker::Queue>>,
@@ -300,7 +300,7 @@ pub struct AppContext {
 #[must_use]
 pub struct AppContextBuilder {
     environment: Environment,
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     db: loco_orm::Db,
     config: Config,
     queue_provider: Option<Arc<bgworker::Queue>>,
@@ -315,7 +315,7 @@ pub struct AppContextBuilder {
 
 impl AppContext {
     /// Start building an [`AppContext`] around a database handle.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     pub fn builder(
         environment: Environment,
         db: loco_orm::Db,
@@ -337,7 +337,7 @@ impl AppContext {
     }
 
     /// Start building an [`AppContext`]. (no-db)
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_db))]
     pub fn builder(environment: Environment, config: Config) -> AppContextBuilder {
         AppContextBuilder {
             environment,
@@ -376,7 +376,7 @@ impl AppContext {
     pub fn into_builder(self) -> AppContextBuilder {
         AppContextBuilder {
             environment: self.environment,
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             db: self.db,
             config: self.config,
             queue_provider: self.queue_provider,
@@ -548,7 +548,7 @@ impl AppContextBuilder {
     pub fn build(self) -> AppContext {
         AppContext {
             environment: self.environment,
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             db: self.db,
             queue_provider: self.queue_provider,
             config: self.config,
@@ -716,7 +716,7 @@ pub trait Hooks: Send + 'static {
 
     /// The app's migrations, in order: `crate::migrations::all()` (built with
     /// `loco_orm::migrations!`). Required, so a missing list is a compile error.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     fn migrations() -> loco_orm::migrate::Migrations;
 
     /// Empties the database. Runs when `database.dangerously_truncate` is set
@@ -726,7 +726,7 @@ pub trait Hooks: Send + 'static {
     /// The default empties every table except `schema_migrations` (Rails'
     /// `truncate_all`). Override it to keep some tables, or to empty them in a
     /// particular way.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     async fn truncate(ctx: &AppContext) -> Result<()> {
         loco_orm::migrate::DatabaseTasks::truncate_all(&ctx.db).await?;
         Ok(())
@@ -744,7 +744,7 @@ pub trait Hooks: Send + 'static {
     ///     Ok(())
     /// }
     /// ```
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     async fn seed(_ctx: &AppContext, path: &Path) -> Result<()> {
         tracing::info!(
             path = %path.display(),
@@ -757,7 +757,7 @@ pub trait Hooks: Send + 'static {
     /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
     ///
     /// There is no default: override it to write the models you want dumped.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()> {
         Err(crate::Error::string(
             "`db seed --dump` is not implemented for this app: override Hooks::dump",

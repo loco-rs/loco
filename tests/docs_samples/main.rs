@@ -7,7 +7,7 @@
 //!
 //! Runs on SQLite. When `ORM_PG_URL` is set, the raw-SQL placeholder test runs on
 //! PostgreSQL as well.
-#![cfg(feature = "with-db")]
+#![cfg(loco_db)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
@@ -38,7 +38,7 @@ pub struct Document {
     pub updated_at: Timestamp,
 }
 
-#[cfg(feature = "multi-tenancy")]
+#[cfg(all(loco_db, feature = "multi-tenancy"))]
 impl TenantModel for Document {
     type TenantId = Id<Tenant>;
     const TENANT_COLUMN: &'static str = "tenant_id";
@@ -379,7 +379,7 @@ async fn bulk_update() {
 }
 
 /// multi-tenancy.md §4–§6, run as written.
-#[cfg(feature = "multi-tenancy")]
+#[cfg(all(loco_db, feature = "multi-tenancy"))]
 #[tokio::test]
 async fn multi_tenancy() {
     struct Params {

@@ -32,7 +32,7 @@ use tracing;
 
 use crate::{app::AppContext, auth, config::JWT as JWTConfig, errors::Error, Result as LocoResult};
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use crate::model::{Authenticable, ModelError};
 
 // ---------------------------------------
@@ -47,7 +47,7 @@ const AUTH_HEADER: &str = "authorization";
 
 // Define a struct to represent user authentication information serialized
 // to/from JSON
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[derive(Debug, Deserialize, Serialize)]
 pub struct JWTWithUser<T: Authenticable> {
     pub claims: auth::jwt::UserClaims,
@@ -55,7 +55,7 @@ pub struct JWTWithUser<T: Authenticable> {
 }
 
 // Implement the FromRequestParts trait for the Auth struct
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl<S, T> FromRequestParts<S> for JWTWithUser<T>
 where
     AppContext: FromRef<S>,
@@ -80,7 +80,7 @@ where
 /// Maps a model-lookup error from an auth extractor into an HTTP [`Error`]:
 /// not-found → 401, DB failure → 500, anything else → 401. `context` labels the
 /// auth path in the error log.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 fn map_auth_model_error(err: ModelError, context: &str) -> Error {
     match err {
         ModelError::EntityNotFound => Error::Unauthorized("not found".to_string()),
@@ -283,7 +283,7 @@ pub fn extract_token_from_query(name: &str, parts: &Parts) -> LocoResult<String>
 // API Token Auth / Extractor
 //
 // ---------------------------------------
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[derive(Debug, Deserialize, Serialize)]
 // Represents the data structure for the API token.
 pub struct ApiToken<T: Authenticable> {
@@ -292,7 +292,7 @@ pub struct ApiToken<T: Authenticable> {
 
 // Implementing the `FromRequestParts` trait for `ApiToken` to enable extracting
 // it from the request.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl<S, T> FromRequestParts<S> for ApiToken<T>
 where
     AppContext: FromRef<S>,

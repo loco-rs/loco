@@ -88,7 +88,7 @@ pub enum Error {
     #[error(transparent)]
     Validation(#[from] ModelValidationErrors),
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     // Model
     #[error(transparent)]
     Model(#[from] crate::model::ModelError),
@@ -163,7 +163,7 @@ pub enum Error {
     /// A loco-orm error. Maps to a status in the response (`NotFound` 404,
     /// `UniqueViolation` 409, ...); see `controller::orm_error_response`.
     /// Boxed so `Error` stays small; `?` on a `loco_orm::Error` still works.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[error(transparent)]
     Orm(Box<loco_orm::Error>),
 
@@ -205,7 +205,7 @@ pub enum Error {
     Any(#[from] Box<dyn std::error::Error + Send + Sync>),
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl From<loco_orm::Error> for Error {
     fn from(err: loco_orm::Error) -> Self {
         Self::Orm(Box::new(err))

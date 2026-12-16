@@ -84,9 +84,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-hack
-      # `orm` is left out of the sweep: it selects the loco-orm database layer and
-      # needs one of the `db-*` drivers, which the `orm-seam` job below builds.
-      - run: cargo hack check --each-feature --exclude-features orm
+      # Every feature compiles on its own: the database layer follows the
+      # `db-*` driver features (the `loco_db` cfg from build.rs), so `with-db`,
+      # `orm` and `multi-tenancy` alone build the app without it.
+      - run: cargo hack check --each-feature
       # Pairs that --each-feature cannot see: the Redis session store needs
       # cache_redis alone to bring in everything it compiles against.
       - run: cargo check --lib --no-default-features --features auth_session,cache_redis

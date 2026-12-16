@@ -13,7 +13,7 @@
 //!     cli::main::<App>().await
 //! }
 //! ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use {crate::boot::run_db, crate::db};
 
 mod tree;
@@ -92,7 +92,7 @@ enum Commands {
         #[arg(short, long, action = ArgAction::SetTrue)]
         no_banner: bool,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Perform DB operations
     Db {
         #[command(subcommand)]
@@ -189,7 +189,7 @@ enum Commands {
 #[cfg(all(debug_assertions, feature = "generators"))]
 #[derive(Subcommand)]
 enum ComponentArg {
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a new model file for defining the data structure of your
     /// application, and test file logic.
     #[command(after_help = format!(
@@ -222,7 +222,7 @@ enum ComponentArg {
         #[clap(value_parser = parse_key_val::<String,String>)]
         fields: Vec<(String, String)>,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a new migration file
     #[command(after_help = format!("{}
   - Create a new table:
@@ -273,7 +273,7 @@ After running the migration, follow these steps to complete the process:
         #[clap(value_parser = parse_key_val::<String,String>, )]
         fields: Vec<(String, String)>,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a CRUD scaffold, model and controller
     #[command(after_help = format!("{}
  $ cargo loco g model posts title:string! user:references
@@ -446,7 +446,7 @@ fn warn_legacy_scaffold_kind(api: bool, html: bool, htmx: bool) -> crate::Result
 impl ComponentArg {
     fn into_gen_component(self, config: &Config) -> crate::Result<loco_gen::Component> {
         match self {
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model {
                 name,
                 without_tz,
@@ -456,7 +456,7 @@ impl ComponentArg {
                 with_tz: !without_tz,
                 fields,
             }),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Migration {
                 name,
                 without_tz,
@@ -466,7 +466,7 @@ impl ComponentArg {
                 with_tz: !without_tz,
                 fields,
             }),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Scaffold {
                 name,
                 without_tz,
@@ -535,7 +535,7 @@ enum DbCommands {
         steps: u32,
     },
     /// Roll back the last migrations and apply them again
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     Redo {
         /// The number of migrations to redo
         #[arg(default_value_t = 1)]
@@ -561,7 +561,7 @@ enum DbCommands {
         from: PathBuf,
     },
     /// Dump database schema
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     Schema,
 }
 
@@ -570,7 +570,7 @@ impl From<DbCommands> for RunDbCommand {
         match value {
             DbCommands::Migrate => Self::Migrate,
             DbCommands::Down { steps } => Self::Down(steps),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset => Self::Reset,
             DbCommands::Status => Self::Status,
@@ -579,7 +579,7 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             DbCommands::Schema => Self::Schema,
         }
     }
@@ -610,7 +610,7 @@ impl DeploymentKind {
                 port: config.server.port,
             },
             Self::Lambda => loco_gen::DeploymentKind::Lambda {
-                db: cfg!(feature = "with-db"),
+                db: cfg!(loco_db),
                 include_paths: Self::runtime_asset_paths(config),
             },
         };
@@ -719,7 +719,7 @@ enum JobsCommands {
 }
 
 /// Parse a single key-value pair
-#[cfg(all(debug_assertions, feature = "generators", feature = "with-db"))]
+#[cfg(all(debug_assertions, feature = "generators", loco_db))]
 fn parse_key_val<T, U>(
     s: &str,
 ) -> std::result::Result<(T, U), Box<dyn std::error::Error + Send + Sync>>
@@ -735,7 +735,7 @@ where
     Ok((s[..pos].parse()?, s[pos + 1..].parse()?))
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 /// run playgroup code
 ///
 /// # Errors
@@ -778,13 +778,13 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 ///     cli::main::<App>().await
 /// }
 /// ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     // Boxed so the app's `main` future stays small (clippy `large_futures` in the starters).
     Box::pin(main_with::<H>(Cli::parse())).await
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 async fn main_with<H: Hooks>(cli: Cli) -> crate::Result<()> {
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
@@ -993,7 +993,7 @@ async fn dispatch_common<H: Hooks>(
                  `dispatch_common`",
             ));
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         Commands::Db { .. } => {
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
@@ -1004,7 +1004,7 @@ async fn dispatch_common<H: Hooks>(
     Ok(())
 }
 
-#[cfg(not(feature = "with-db"))]
+#[cfg(not(loco_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     let cli = Cli::parse();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
@@ -1265,7 +1265,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "generators", feature = "with-db"))]
+    #[cfg(all(feature = "generators", loco_db))]
     #[test]
     fn key_value_pairs_split_on_the_first_colon() {
         assert_eq!(
@@ -1317,7 +1317,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     #[test]
     fn generate_scaffold_still_accepts_legacy_kind_flags() {
         for flag in ["--api", "--html", "--htmx"] {

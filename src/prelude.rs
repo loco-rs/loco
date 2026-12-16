@@ -18,21 +18,21 @@ pub use include_dir::{include_dir, Dir};
 // query is exported a second time as `ModelQuery` (`fn published() ->
 // ModelQuery<Post>`), and the other shadowed names stay reachable as `orm::Error`,
 // `orm::Result`, `orm::Json` and `orm::Query`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::orm;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::prelude::*;
 /// The ORM's query builder (`loco_orm::Query`) under a name that does not clash
 /// with axum's `Query` extractor: `fn published() -> ModelQuery<Post>`.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::Query as ModelQuery;
 // `select` is also the HTML selector helper of `testing-html` (`loco_rs::testing::select`):
 // with a database the query builder's `select` is the one the prelude means.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::sql::select;
 // The SQL functions (`count`, `sum`, `coalesce`, ...) and `excluded`: `sql::count()`, or
 // `use loco_rs::prelude::sql::*` where a select list is built.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use loco_orm::sql;
 // sugar for controller views to use `data!({"item": ..})` instead of `json!`
 pub use serde_json::json as data;
@@ -59,9 +59,9 @@ pub use crate::controller::extractor::shared_store::SharedStore;
 pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
 #[cfg(feature = "auth_session")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::model::{Authenticable, ModelError, ModelResult};
-#[cfg(feature = "multi-tenancy")]
+#[cfg(all(loco_db, feature = "multi-tenancy"))]
 pub use crate::model::{TenantModel, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
@@ -97,14 +97,14 @@ pub use crate::notifications::{self, Notifier};
 // Gated to match the module it re-exports: `views::pagination` is `with-db`,
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
 #[cfg(feature = "testing-core")]
 pub use crate::testing::prelude::*;
 pub use validator::Validate;
 
 pub use crate::controller::extractor::valid::{Invalid, Valid};
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
 // Typed access to what the app registered: `Service(svc): Service<Arc<Svc>>`,
 // `Settings(s): Settings<AppSettings>`. The database handle is the ORM's `Db`
@@ -189,6 +189,6 @@ mod tests {
 ///     X::query()
 /// }
 /// ```
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[doc(hidden)]
 pub mod orm_prelude_guard {}

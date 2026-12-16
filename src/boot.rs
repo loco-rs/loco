@@ -11,7 +11,7 @@ use axum::Router;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 use crate::db;
 use crate::{
     app::{AppContext, Hooks, Initializer},
@@ -311,11 +311,11 @@ pub enum RunDbCommand {
 }
 
 /// The file `cargo loco db schema` writes.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub const SCHEMA_DUMP_FILE: &str = "schema_dump.rs";
 
 /// Handles database commands.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 ///
 /// # Errors
 ///
@@ -390,7 +390,7 @@ pub async fn create_context<H: Hooks>(
     // Built before the database (and the cache) so every one of them reads the
     // app's clock.
     let clock = crate::clock::Clock::system();
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     let db = db::connect(&config.database, &clock).await?;
 
     #[cfg(feature = "mailer")]
@@ -412,14 +412,14 @@ pub async fn create_context<H: Hooks>(
     }
 
     let queue_provider = bgworker::create_queue_provider(&config).await?;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     let cache = cache::create_cache_provider_with_clock(&config, &db, &clock).await?;
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_db))]
     let cache = cache::create_cache_provider_with_clock(&config, &clock).await?;
     let storage = storage::create_storage_provider(&config)?;
     let ctx = AppContext {
         environment: environment.clone(),
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         db,
         queue_provider,
         storage: storage.into(),
@@ -462,7 +462,7 @@ pub async fn create_app<H: Hooks>(
     config: Config,
 ) -> Result<BootResult> {
     let app_context = create_context::<H>(environment, config).await?;
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     db::converge::<H>(&app_context, &app_context.config.database).await?;
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
@@ -698,7 +698,7 @@ mod tests {
             "shutdown_flag_hooks_test"
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         fn migrations() -> loco_orm::migrate::Migrations {
             loco_orm::migrate::Migrations::new()
         }
@@ -719,12 +719,12 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }
@@ -770,17 +770,17 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         fn migrations() -> loco_orm::migrate::Migrations {
             loco_orm::migrate::Migrations::new()
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }

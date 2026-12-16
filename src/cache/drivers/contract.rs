@@ -15,7 +15,7 @@ use std::{
 use futures_util::future::join_all;
 
 use crate::cache::{lock_key, Cache, CacheError, Refresh};
-#[cfg(any(feature = "cache_inmem", feature = "with-db"))]
+#[cfg(any(feature = "cache_inmem", loco_db))]
 use crate::clock::Clock;
 
 /// Instantiates the contract as `#[tokio::test]` functions. `$setup` is an
@@ -388,7 +388,7 @@ pub(crate) async fn get_or_refresh_serves_stale_while_one_refreshes(cache: &Cach
 
 /// For the drivers that expire by the app's clock: travelling past the TTL
 /// frees a lock.
-#[cfg(any(feature = "cache_inmem", feature = "with-db"))]
+#[cfg(any(feature = "cache_inmem", loco_db))]
 pub(crate) async fn lock_follows_the_clock(cache: &Cache, clock: &Clock) {
     clock.freeze();
     let first = cache
@@ -442,7 +442,7 @@ pub(crate) async fn lock_follows_the_clock(cache: &Cache, clock: &Clock) {
 
 /// For the drivers that expire by the app's clock: travelling past `fresh`
 /// makes `get_or_refresh` refresh, and past `fresh + stale` recompute.
-#[cfg(any(feature = "cache_inmem", feature = "with-db"))]
+#[cfg(any(feature = "cache_inmem", loco_db))]
 pub(crate) async fn get_or_refresh_follows_the_clock(cache: &Cache, clock: &Clock) {
     clock.freeze();
     let policy = Refresh::fresh(Duration::from_secs(60)).stale(Duration::from_secs(600));

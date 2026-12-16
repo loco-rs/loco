@@ -1,7 +1,7 @@
 pub mod app;
 pub mod config;
 pub mod controllers;
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 pub mod db;
 #[cfg(test)]
 pub mod postgres;

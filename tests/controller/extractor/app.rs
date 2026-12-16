@@ -67,7 +67,7 @@ async fn service_missing_names_type() {
     handle.abort();
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[tokio::test]
 async fn db_extractor() {
     async fn action(State(db): State<loco_rs::orm::Db>) -> Result<Response> {
