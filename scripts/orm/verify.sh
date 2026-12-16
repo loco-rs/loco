@@ -410,7 +410,8 @@ for l in sys.stdin:
   local rc=0
   # shellcheck disable=SC2046
   bash "$L/loco-orm/tools/test_units.sh" --check $(cat "$tmp/bins.txt") >"$tmp/units.tsv" 2>"$tmp/units.err" || rc=1
-  awk -F'\t' '{ printf "%04d %s %s\n", NR, $1, $2 }' "$tmp/units.tsv" >"$tmp/units.txt"
+  # No trailing blank when FILTER is empty: xargs -L joins a line ending in a blank with the next one.
+  awk -F'\t' '{ printf "%04d %s%s\n", NR, $1, ($2 == "" ? "" : " " $2) }' "$tmp/units.tsv" >"$tmp/units.txt"
   unit_one() {  # unit_one ID EXE [FILTER]: one unit (UNIT_* from the environment); its rc goes to ID.rc
     local id="$1" exe="$2" filter="${3:-}" t="$UNIT_TMP" iso="$UNIT_ISO" dir="$UNIT_DIR" ui="$UNIT_UI" cargo="$UNIT_CARGO"
     local n; n="$(basename "$exe")"
