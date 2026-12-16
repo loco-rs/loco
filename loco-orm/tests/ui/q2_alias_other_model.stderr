@@ -1,16 +1,11 @@
-error[E0271]: type mismatch resolving `<name as Column>::Model == Post`
+error[E0271]: type mismatch resolving `<Col<User, name, 0, 2> as Column>::Model == Post`
  --> tests/ui/q2_alias_other_model.rs:8:26
   |
 8 |     let _ = Earlier::col(User::name);
-  |             ------------ ^^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Post`
+  |             ------------ ^^^^^^^^^^ expected `Post`, found `User`
   |             |
   |             required by a bound introduced by this call
   |
-note: expected this to be `Post`
- --> tests/ui/support/models.rs
-  |
-  | pub struct User {
-  |            ^^^^
 note: required by a bound in `col`
  --> src/query/alias.rs
   |

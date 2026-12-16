@@ -1,16 +1,11 @@
-error[E0271]: type mismatch resolving `<name as Column>::Model == Note`
+error[E0271]: type mismatch resolving `<Col<Tag, name, 0, 1> as Column>::Model == Note`
   --> tests/ui/va_validator_other_model_column.rs:18:13
    |
 18 |     v.error(Tag::name, "wrong model");
-   |       ----- ^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Note`
+   |       ----- ^^^^^^^^^ expected `Note`, found `Tag`
    |       |
    |       required by a bound introduced by this call
    |
-note: expected this to be `Note`
-  --> tests/ui/va_validator_other_model_column.rs:12:12
-   |
-12 | pub struct Tag {
-   |            ^^^
 note: required by a bound in `Validator::<'a, M>::error`
   --> src/validate.rs
    |

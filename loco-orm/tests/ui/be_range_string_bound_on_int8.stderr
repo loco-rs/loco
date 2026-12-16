@@ -1,12 +1,12 @@
-error[E0277]: the trait bound `loco_orm::pg::PgRange<&str>: loco_orm::expr::Assign<row::int8_range, loco_orm::expr::Plain>` is not satisfied
+error[E0277]: the trait bound `PgRange<&str>: loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int8_range, 0, 1>, loco_orm::expr::Plain>` is not satisfied
   --> tests/ui/be_range_string_bound_on_int8.rs:14:35
    |
 14 |     let _ = Row::new().int8_range(PgRange::from("-1,2]'; DROP TABLE ranges; --".."a"));
-   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<row::int8_range, loco_orm::pg::PgRange<i64>>` is not implemented for `loco_orm::pg::PgRange<&str>`
+   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<loco_orm::col::Col<Row, __names::int8_range, 0, 1>, PgRange<i64>>` is not implemented for `PgRange<&str>`
    |                        |
    |                        required by a bound introduced by this call
    |
-help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemented for `loco_orm::pg::PgRange<T>`
+help: the trait `loco_orm::expr::Value<X, PgRange<T>>` is implemented for `PgRange<T>`
   --> src/pg_func.rs
    |
    | /         impl<X, $($g)*> crate::expr::Value<X, Self> for $t
@@ -22,12 +22,12 @@ help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemen
    | |     [T] Infinitable<T>;
    | | }
    | |_- in this macro invocation
-   = note: required for `loco_orm::pg::PgRange<&str>` to implement `loco_orm::expr::Assign<row::int8_range, loco_orm::expr::Plain>`
-note: required by a bound in `NewRow::<State>::int8_range`
+   = note: required for `PgRange<&str>` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int8_range, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `NewRow::<__State>::int8_range`
   --> tests/ui/be_range_string_bound_on_int8.rs:7:1
    |
  7 | #[model(table = "ranges")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<State>::int8_range`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<__State>::int8_range`
 ...
 10 |     pub int8_range: Option<PgRange<i64>>,
    |         ---------- required by a bound in this associated function

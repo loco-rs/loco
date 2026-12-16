@@ -1,16 +1,11 @@
-error[E0271]: type mismatch resolving `<name as Column>::Type == Json<Settings>`
+error[E0271]: type mismatch resolving `<Col<Member, name, 0, 1> as Column>::Type == Json<Settings>`
   --> tests/ui/ax_key_plain_column.rs:17:58
    |
 17 |     let _ = Key::<Member, Settings, Option<String>>::new(Member::name, |s| s.color.clone());
-   |             -------------------------------------------- ^^^^^^^^^^^^ type mismatch resolving `<name as Column>::Type == Json<Settings>`
+   |             -------------------------------------------- ^^^^^^^^^^^^ expected `Json<Settings>`, found `String`
    |             |
    |             required by a bound introduced by this call
    |
-note: expected this to be `loco_orm::Json<Settings>`
-  --> tests/ui/ax_key_plain_column.rs:12:15
-   |
-12 |     pub name: String,
-   |               ^^^^^^
    = note: expected struct `loco_orm::Json<Settings>`
               found struct `std::string::String`
 note: required by a bound in `loco_orm::Key::<M, T, V>::new`

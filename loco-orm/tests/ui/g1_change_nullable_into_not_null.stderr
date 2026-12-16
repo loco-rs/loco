@@ -1,4 +1,4 @@
-error[E0271]: type mismatch resolving `<body as Operand<title, String>>::Null == NotNull`
+error[E0271]: type mismatch resolving `<Col<Post, body, 0, 3> as Operand<Col<Post, title, 0, 2>, String>>::Null == NotNull`
  --> tests/ui/g1_change_nullable_into_not_null.rs:5:33
   |
 5 |     let _ = post.change().title(Post::body).update(db).await;

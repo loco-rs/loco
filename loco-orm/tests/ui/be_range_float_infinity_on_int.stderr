@@ -1,12 +1,12 @@
-error[E0277]: the trait bound `loco_orm::pg::PgRange<f64>: loco_orm::expr::Assign<row::int4_range, loco_orm::expr::Plain>` is not satisfied
+error[E0277]: the trait bound `PgRange<f64>: loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int4_range, 0, 1>, loco_orm::expr::Plain>` is not satisfied
   --> tests/ui/be_range_float_infinity_on_int.rs:13:35
    |
 13 |     let _ = Row::new().int4_range(PgRange::from(f64::NEG_INFINITY..f64::INFINITY));
-   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<row::int4_range, loco_orm::pg::PgRange<i32>>` is not implemented for `loco_orm::pg::PgRange<f64>`
+   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<loco_orm::col::Col<Row, __names::int4_range, 0, 1>, PgRange<i32>>` is not implemented for `PgRange<f64>`
    |                        |
    |                        required by a bound introduced by this call
    |
-help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemented for `loco_orm::pg::PgRange<T>`
+help: the trait `loco_orm::expr::Value<X, PgRange<T>>` is implemented for `PgRange<T>`
   --> src/pg_func.rs
    |
    | /         impl<X, $($g)*> crate::expr::Value<X, Self> for $t
@@ -22,12 +22,12 @@ help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemen
    | |     [T] Infinitable<T>;
    | | }
    | |_- in this macro invocation
-   = note: required for `loco_orm::pg::PgRange<f64>` to implement `loco_orm::expr::Assign<row::int4_range, loco_orm::expr::Plain>`
-note: required by a bound in `NewRow::<State>::int4_range`
+   = note: required for `PgRange<f64>` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int4_range, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `NewRow::<__State>::int4_range`
   --> tests/ui/be_range_float_infinity_on_int.rs:6:1
    |
  6 | #[model(table = "ranges")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<State>::int4_range`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<__State>::int4_range`
 ...
  9 |     pub int4_range: Option<PgRange<i32>>,
    |         ---------- required by a bound in this associated function
