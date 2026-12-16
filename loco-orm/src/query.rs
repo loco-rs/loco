@@ -182,7 +182,11 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+    let statement = if ast.strict_violation.is_none() {
+        crate::render::select_shaped(&mut ast, db.dialect())?
+    } else {
+        crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?
+    };
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
@@ -2774,8 +2778,8 @@ impl<M: Writable, S, L> Query<M, S, L> {
     }
 }
 
-/// Record-by-record deletes: each row is loaded and goes through its own `delete`.
-impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
+/// Record-by-record deletes: each row is loaded and goes through its own `destroy`.
+impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
     /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
     /// deleted; a row a `before_destroy` hook aborts stays and is left out (Rails returns it too,
