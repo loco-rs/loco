@@ -129,7 +129,11 @@ async fn x03(db: &Db) -> Value {
         .change()
         .state(Some(State::Published))
         .has_changes_to_save();
-    let c = p2.clone().change().state(State::from_int(1)).has_changes_to_save();
+    let c = p2
+        .clone()
+        .change()
+        .state(State::from_int(1))
+        .has_changes_to_save();
     let d = p2.clone().change().state(Some(State::Draft));
     json!({"same": [a, b, c],
            "different": [d.has_changes_to_save(), lab(&d.attribute_was(Post::state)), "draft"]})

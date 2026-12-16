@@ -154,7 +154,11 @@ async fn uuid_change_format_does_not_mark_dirty() {
         for spelling in [upper, braced, simple] {
             assert!(!model.clone().change().guid(spelling).has_changes_to_save());
         }
-        assert!(model.clone().change().guid(Uuid::new_v4()).has_changes_to_save());
+        assert!(model
+            .clone()
+            .change()
+            .guid(Uuid::new_v4())
+            .has_changes_to_save());
     }
     let db = sqlite().await;
     ddl(&db, &[UT_SQLITE]).await;

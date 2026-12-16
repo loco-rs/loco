@@ -1515,7 +1515,8 @@ where
 {
     fn __validate(&self, errors: &mut ValidationErrors) {
         // A stored record's `size(..)` rules count the table too: `__resolve` files them.
-        let unchanged = matches!(&self.root, Root::Existing(changes) if !changes.has_changes_to_save());
+        let unchanged =
+            matches!(&self.root, Root::Existing(changes) if !changes.has_changes_to_save());
         if let Err(own) = self.check_as(!self.sizes_deferred(), !unchanged) {
             errors.nest_flat(&own);
         }

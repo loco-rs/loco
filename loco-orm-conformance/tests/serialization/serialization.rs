@@ -978,7 +978,10 @@ async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
-    check("L192", &!json.change().payload(doc(list())).has_changes_to_save());
+    check(
+        "L192",
+        &!json.change().payload(doc(list())).has_changes_to_save(),
+    );
 }
 
 #[tokio::test]
@@ -1499,7 +1502,10 @@ async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
     let json = create(&m, doc(time.clone())).await;
     let json = reload(&m, &json).await;
     check("L200", &!json.clone().change().has_changes_to_save());
-    check("L203", &!json.change().payload(doc(time)).has_changes_to_save());
+    check(
+        "L203",
+        &!json.change().payload(doc(time)).has_changes_to_save(),
+    );
 }
 
 /// `YAMLColumn.new("tags", Array).load("--- foo")`: a stored document of the wrong class fails to read.

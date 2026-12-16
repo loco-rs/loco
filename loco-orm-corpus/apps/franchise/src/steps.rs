@@ -869,7 +869,12 @@ async fn f16(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap_or(0);
-    Shift::find(50, db).await.unwrap().destroy(db).await.unwrap();
+    Shift::find(50, db)
+        .await
+        .unwrap()
+        .destroy(db)
+        .await
+        .unwrap();
     let stores: Vec<Value> = Store::filter(Store::franchise_id.eq(3))
         .order(Store::number)
         .select((

@@ -93,7 +93,10 @@ async fn locking__test_touch_existing_lock_without_default_should_work_with_null
     keys.sort_unstable();
     check("L305", &keys);
     // `refute_predicate t1, :changed?`: a touch writes nothing but its stamps.
-    check("L303", &!touched.into_record().change().has_changes_to_save());
+    check(
+        "L303",
+        &!touched.into_record().change().has_changes_to_save(),
+    );
 }
 
 #[tokio::test]

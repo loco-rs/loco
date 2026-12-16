@@ -155,7 +155,11 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
         .unwrap();
     check(
         "L412",
-        &pirate.clone().change().catchphrase("*hic*").has_changes_to_save(),
+        &pirate
+            .clone()
+            .change()
+            .catchphrase("*hic*")
+            .has_changes_to_save(),
     );
     // `reload` is a fresh find of the row.
     let reloaded = Pirate::query()

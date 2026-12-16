@@ -959,7 +959,12 @@ async fn c15(db: &Db) -> Value {
 async fn c16(db: &Db) -> Value {
     Book::find(4, db).await.unwrap().destroy(db).await.unwrap();
     let gone = Media::find(4, db).await.is_ok();
-    Phone::find(11, db).await.unwrap().destroy(db).await.unwrap();
+    Phone::find(11, db)
+        .await
+        .unwrap()
+        .destroy(db)
+        .await
+        .unwrap();
     let gadgets: Vec<String> = Gadget::query()
         .order(Gadget::id)
         .select(Gadget::name)

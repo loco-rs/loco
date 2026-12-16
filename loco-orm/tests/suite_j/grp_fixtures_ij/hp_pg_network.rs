@@ -218,7 +218,11 @@ async fn adapters__postgresql__cidr__test_changed_with_nil_values() {
         return;
     };
     let none = PostgresqlNetworkAddress::new().create(&db).await.unwrap();
-    assert!(!none.clone().change().cidr_address(None).has_changes_to_save());
+    assert!(!none
+        .clone()
+        .change()
+        .cidr_address(None)
+        .has_changes_to_save());
     for v in ["192.168.0.0/24", "0.0.0.0/32", "::/128"] {
         assert!(
             none.clone()
@@ -233,7 +237,11 @@ async fn adapters__postgresql__cidr__test_changed_with_nil_values() {
         .create(&db)
         .await
         .unwrap();
-    assert!(some.clone().change().cidr_address(None).has_changes_to_save());
+    assert!(some
+        .clone()
+        .change()
+        .cidr_address(None)
+        .has_changes_to_save());
     assert!(some
         .change()
         .cidr_address(Some(cidr("192.168.0.0/25")))

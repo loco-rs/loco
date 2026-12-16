@@ -408,7 +408,10 @@ async fn p16(db: &Db) -> Value {
     let c = g.clone().change().level(Some(Level::Low));
     out.insert(
         "noop".into(),
-        json!([c.has_changes_to_save(), c.will_save_change_to(Gadget::level)]),
+        json!([
+            c.has_changes_to_save(),
+            c.will_save_change_to(Gadget::level)
+        ]),
     );
     out.insert(
         "raw".into(),

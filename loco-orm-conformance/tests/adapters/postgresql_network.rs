@@ -208,6 +208,9 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
     let swapped = model.mac_address.unwrap().to_string().to_uppercase();
     check(
         "L112",
-        &!model.change().mac_address(Some(mac(&swapped))).has_changes_to_save(),
+        &!model
+            .change()
+            .mac_address(Some(mac(&swapped)))
+            .has_changes_to_save(),
     );
 }

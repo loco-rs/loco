@@ -615,7 +615,11 @@ async fn adapters__postgresql__hstore__test_changes_in_place() {
         .unwrap();
     let hstore = HstoreRow::find(hstore.id, db).await.unwrap();
     check("L179", &key(&hstore.settings, "three"));
-    check_held("L180", &["refute_predicate"], !hstore.change().has_changes_to_save());
+    check_held(
+        "L180",
+        &["refute_predicate"],
+        !hstore.change().has_changes_to_save(),
+    );
 }
 
 #[tokio::test]

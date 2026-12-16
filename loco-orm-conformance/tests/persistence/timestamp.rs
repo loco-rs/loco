@@ -684,7 +684,10 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .collect();
     keys.sort_unstable();
     check("L62", &keys);
-    check("L60", &!touched.into_record().change().has_changes_to_save());
+    check(
+        "L60",
+        &!touched.into_record().change().has_changes_to_save(),
+    );
     let reloaded = JamisDeveloper::unscoped()
         .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
         .first(&tx)

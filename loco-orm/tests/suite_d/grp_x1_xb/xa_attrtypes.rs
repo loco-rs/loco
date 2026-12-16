@@ -85,7 +85,10 @@ async fn a_type_decides_what_a_change_is() {
             .change()
             .code(Attr("ABC".to_owned()))
             .will_save_change_to(Item::code));
-        assert!(!item.change().code(Attr("ABC".to_owned())).has_changes_to_save());
+        assert!(!item
+            .change()
+            .code(Attr("ABC".to_owned()))
+            .has_changes_to_save());
         // A different value is.
         assert!(item
             .change()
