@@ -21,9 +21,6 @@ readme = "README.md"
 # published crate, and the CLI reads `base_template/` at generation time.
 include = ["src/**", "base_template/**", "Cargo.toml", "setup.rhai", "LICENSE"]
 
-[features]
-test-wizard = []
-
 [profile.release]
 strip = true
 

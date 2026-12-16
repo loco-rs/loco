@@ -121,8 +121,6 @@ mailer:
     # hello_name:
 {%- endif %}
 
-{%- if settings.db or settings.features.default_features or "cache_inmem" in settings.features.names %}
-
 # Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
 cache:
   {%- if settings.db %}
@@ -133,7 +131,6 @@ cache:
   # Per-process; use Redis when running more than one process.
   kind: InMem
   {%- endif %}
-{%- endif %}
 
 # Error responses. A failed validation answers `422` with
 # `{ error, description, errors: { field: [messages] } }`. Remove this block

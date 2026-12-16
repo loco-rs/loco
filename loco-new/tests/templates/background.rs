@@ -32,17 +32,12 @@ fn test_queue_sqlite_without_db_includes_db_sqlite_feature() {
         &["dependencies", "loco-rs", "features"],
         &[
             toml::Value::String("cli".into()),
-            toml::Value::String("generators".into()),
-            toml::Value::String("compression".into()),
-            toml::Value::String("cache_inmem".into()),
-            toml::Value::String("worker".into()),
-            toml::Value::String("db-sqlite".into()),
-            toml::Value::String("macros".into()),
+            toml::Value::String("sqlite".into()),
         ],
     );
 }
 
-// `db-postgres` is its own feature now, so a db-less app with a Postgres queue
+// `postgres` is its own feature, so a db-less app with a Postgres queue
 // has to ask for it or `queue.kind: Postgres` fails to parse at boot.
 #[test]
 fn test_queue_postgres_without_db_includes_db_postgres_feature() {
@@ -68,12 +63,7 @@ fn test_queue_postgres_without_db_includes_db_postgres_feature() {
         &["dependencies", "loco-rs", "features"],
         &[
             toml::Value::String("cli".into()),
-            toml::Value::String("generators".into()),
-            toml::Value::String("compression".into()),
-            toml::Value::String("cache_inmem".into()),
-            toml::Value::String("worker".into()),
-            toml::Value::String("db-postgres".into()),
-            toml::Value::String("macros".into()),
+            toml::Value::String("postgres".into()),
         ],
     );
 }

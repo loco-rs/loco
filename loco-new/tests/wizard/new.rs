@@ -19,7 +19,6 @@ use loco::{
     OS,
 };
 
-// #[cfg(feature = "test-wizard")]
 // #[rstest::rstest]
 // fn test_all_combinations(
 //     #[values(DBOption::None, DBOption::Sqlite)] db: DBOption,
@@ -131,6 +130,16 @@ fn test_combination(
     } else {
         settings::Settings::from_wizard("test-loco-template", &wizard_selection, OS::default())
     };
+
+    // Resolve `loco-rs` from this checkout unless the caller points elsewhere
+    // with `LOCO_DEV_MODE_PATH`, so a run never falls back to crates.io.
+    let mut settings = settings;
+    if std::env::var_os("LOCO_DEV_MODE_PATH").is_none() {
+        settings.loco_version_text = format!(
+            r#"version="*", path="{}""#,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/..").replace('\\', "/")
+        );
+    }
 
     let res = Generator::new(Arc::new(executor), settings.clone()).run();
     assert!(res.is_ok());
@@ -354,7 +363,7 @@ fn embedded_assets_serverside_enables_feature() {
     };
     let s = settings::Settings::from_wizard_checked("x", &sel, OS::default(), true)
         .expect("serverside+embedded is valid");
-    assert!(s.features.names.contains(&"embedded_assets".to_string()));
+    assert!(s.features.names.contains(&"embedded-assets".to_string()));
 }
 
 // Regression: a fully flag-driven (non-interactive) `loco new ... --assets

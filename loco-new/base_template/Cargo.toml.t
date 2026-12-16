@@ -4,9 +4,6 @@
         {%- set_global feature_list = feature_list | concat(with=['"' ~ name ~ '"']) -%}
     {%- endfor -%}
 {%- endif -%}
-{%- if settings.features.names is not containing("macros") -%}
-    {%- set_global feature_list = feature_list | concat(with=['"macros"']) -%}
-{%- endif -%}
 [workspace]
 
 [package]
@@ -68,9 +65,10 @@ required-features = []
 {%- endif %}
 
 [dev-dependencies]
-# `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
-# switch to `testing` to get them, at the cost of a slower first `cargo test`.
-loco-rs = { workspace = true, features = ["testing-core"] }
+# `testing` leaves out the HTML selector assertions (`assert_css_*`); use
+# `features = ["testing-html"]` to get them, at the cost of a slower first
+# `cargo test`.
+loco-rs = { workspace = true, features = ["testing"] }
 serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 

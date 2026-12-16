@@ -107,14 +107,11 @@ mailer:
     #   password:
 {%- endif %}
 
-{%- if settings.features.default_features or "cache_inmem" in settings.features.names %}
-
 # Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
 cache:
   kind: InMem
   # Maximum number of entries (least recently used are evicted). Default 33554432.
   # max_capacity: 10000
-{%- endif %}
 
 # Error responses. A failed validation answers `422` with
 # `{ error, description, errors: { field: [messages] } }`. Remove this block
