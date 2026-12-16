@@ -638,7 +638,9 @@ fn format_naive(v: &NaiveDateTime) -> String {
     out[16] = b':';
     out[19] = b'.';
     // Every byte is ASCII: one bulk copy, not a push per char.
-    std::str::from_utf8(&out).map(str::to_owned).unwrap_or_default()
+    std::str::from_utf8(&out)
+        .map(str::to_owned)
+        .unwrap_or_default()
 }
 
 /// The text of a cell, borrowed from the row (no allocation).
@@ -1298,7 +1300,11 @@ const WRITE_PRAGMAS: &[&str] = &[
 
 impl ReadPool {
     /// `None` when direct reads do not apply to this configuration (the sqlx path stays whole).
-    fn for_config(config: &PoolConfig, path: &std::path::Path, writable: bool) -> Option<Arc<Self>> {
+    fn for_config(
+        config: &PoolConfig,
+        path: &std::path::Path,
+        writable: bool,
+    ) -> Option<Arc<Self>> {
         if super::is_in_memory(&config.url)
             || config.read_only
             || config.shared_cache
@@ -1341,7 +1347,10 @@ impl ReadPool {
             }
             if writable && WRITE_PRAGMAS.contains(&lower.as_str()) {
                 // Database-wide, or sqlx's own to set: only these are repeated here.
-                if matches!(lower.as_str(), "journal_size_limit" | "wal_autocheckpoint" | "secure_delete") {
+                if matches!(
+                    lower.as_str(),
+                    "journal_size_limit" | "wal_autocheckpoint" | "secure_delete"
+                ) {
                     pragmas.push((lower, value.clone()));
                 }
                 continue;
@@ -1419,28 +1428,28 @@ impl ReadPool {
 }
 
 /// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
-fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<DirectParam<'a>>> {
+fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
     let mut out = Vec::with_capacity(binds.len());
     for bind in binds {
         out.push(match bind {
-            Bind::Null(_) => DirectParam::Null,
-            Bind::Bool(v) => DirectParam::Int(i64::from(*v)),
-            Bind::I16(v) => DirectParam::Int(i64::from(*v)),
-            Bind::I32(v) => DirectParam::Int(i64::from(*v)),
-            Bind::I64(v) => DirectParam::Int(*v),
-            Bind::F32(v) => DirectParam::Real(f64::from(*v)),
-            Bind::F64(v) => DirectParam::Real(*v),
-            Bind::Text(v) => DirectParam::Text(Cow::Borrowed(v.as_str())),
-            Bind::Bytes(v) => DirectParam::Blob(v.as_slice()),
-            Bind::Timestamp(v) => DirectParam::Text(Cow::Owned(format_naive(&v.naive_utc()))),
-            Bind::NaiveDateTime(v) => DirectParam::Text(Cow::Owned(format_naive(v))),
-            Bind::Date(v) => DirectParam::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
-            Bind::Time(v) => DirectParam::Text(Cow::Owned(if v.nanosecond() / 1000 > 0 {
+            Bind::Null(_) => Param::Null,
+            Bind::Bool(v) => Param::Int(i64::from(*v)),
+            Bind::I16(v) => Param::Int(i64::from(*v)),
+            Bind::I32(v) => Param::Int(i64::from(*v)),
+            Bind::I64(v) => Param::Int(*v),
+            Bind::F32(v) => Param::Real(f64::from(*v)),
+            Bind::F64(v) => Param::Real(*v),
+            Bind::Text(v) => Param::Text(Cow::Borrowed(v.as_str())),
+            Bind::Bytes(v) => Param::Blob(v.as_slice()),
+            Bind::Timestamp(v) => Param::Text(Cow::Owned(format_naive(&v.naive_utc()))),
+            Bind::NaiveDateTime(v) => Param::Text(Cow::Owned(format_naive(v))),
+            Bind::Date(v) => Param::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
+            Bind::Time(v) => Param::Text(Cow::Owned(if v.nanosecond() / 1000 > 0 {
                 format!("2000-01-01 {}", v.format("%H:%M:%S%.6f"))
             } else {
                 format!("2000-01-01 {}", v.format("%H:%M:%S"))
             })),
-            Bind::Uuid(v) => DirectParam::Text(Cow::Owned(v.hyphenated().to_string())),
+            Bind::Uuid(v) => Param::Text(Cow::Owned(v.hyphenated().to_string())),
             Bind::Decimal(v) => match (
                 v.fract()
                     .is_zero()
@@ -1448,25 +1457,17 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<DirectParam<'a>>> {
                     .flatten(),
                 decimal_as_real(v),
             ) {
-                (Some(whole), _) => DirectParam::Int(whole),
-                (None, Some(real)) => DirectParam::Real(real),
-                (None, None) => DirectParam::Text(Cow::Owned(v.to_string())),
+                (Some(whole), _) => Param::Int(whole),
+                (None, Some(real)) => Param::Real(real),
+                (None, None) => Param::Text(Cow::Owned(v.to_string())),
             },
-            Bind::Json(v) => DirectParam::Text(Cow::Owned(v.to_string())),
-            Bind::Enum(_, label) => DirectParam::Text(Cow::Borrowed(label.as_str())),
+            Bind::Json(v) => Param::Text(Cow::Owned(v.to_string())),
+            Bind::Enum(_, label) => Param::Text(Cow::Borrowed(label.as_str())),
             // `Numeric` and the rest: left to the sqlx path, which owns their encoding.
             _ => return None,
         });
     }
     Some(out)
-}
-
-enum DirectParam<'a> {
-    Null,
-    Int(i64),
-    Real(f64),
-    Text(Cow<'a, str>),
-    Blob(&'a [u8]),
 }
 
 /// A statement that reads state of its connection (not of the database) must stay on the
@@ -1545,17 +1546,7 @@ impl Handle {
             Some((text, keep)) => (text.as_str(), &statement.binds[..*keep]),
             None => (statement.sql.as_str(), statement.binds.as_slice()),
         };
-        let owned = direct_params(binds)?;
-        let params: Vec<Param<'_>> = owned
-            .iter()
-            .map(|p| match p {
-                DirectParam::Null => Param::Null,
-                DirectParam::Int(v) => Param::Int(*v),
-                DirectParam::Real(v) => Param::Real(*v),
-                DirectParam::Text(t) => Param::Text(t),
-                DirectParam::Blob(b) => Param::Blob(b),
-            })
-            .collect();
+        let params = direct_params(binds)?;
         let mut conn = pool.take()?;
         let result = conn.query(sql, &params);
         pool.give_back(conn);

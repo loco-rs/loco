@@ -13,12 +13,12 @@ use std::ffi::{c_char, c_int, c_void};
 use std::sync::Arc;
 
 /// One bound parameter.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum Param<'a> {
     Null,
     Int(i64),
     Real(f64),
-    Text(&'a str),
+    Text(std::borrow::Cow<'a, str>),
     Blob(&'a [u8]),
 }
 
@@ -324,10 +324,10 @@ fn run(
         // SAFETY: `stmt` is live; `idx` is within the parameter count checked above; text and
         // blob are bound SQLITE_TRANSIENT so sqlite copies them before the call returns.
         let rc = unsafe {
-            match *p {
+            match p {
                 Param::Null => ffi::sqlite3_bind_null(stmt, idx),
-                Param::Int(v) => ffi::sqlite3_bind_int64(stmt, idx, v),
-                Param::Real(v) => ffi::sqlite3_bind_double(stmt, idx, v),
+                Param::Int(v) => ffi::sqlite3_bind_int64(stmt, idx, *v),
+                Param::Real(v) => ffi::sqlite3_bind_double(stmt, idx, *v),
                 Param::Text(s) => ffi::sqlite3_bind_text64(
                     stmt,
                     idx,
