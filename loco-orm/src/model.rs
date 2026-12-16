@@ -1080,13 +1080,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         C: IntoCond<Self, I>,
         E: Executor,
     {
-        let mut ast = Query::<Self>::new().filter(condition).into_ast();
+        // A plain `column = value` on a model with no scope reuses the text of the last one.
+        let work = match find_by_statement::<Self, C, I>(&condition, db.dialect()) {
+            Some(statement) => Ok(statement),
+            None => Err(Query::<Self>::new().filter(condition).into_ast()),
+        };
         async move {
-            ast.limit = Some(1);
-            Ok(crate::query::fetch_models::<Self, E>(ast, db)
-                .await?
-                .into_iter()
-                .next())
+            let rows = match work {
+                Ok(statement) => crate::query::fetch_statement::<Self, E>(statement, db).await?,
+                Err(mut ast) => {
+                    ast.limit = Some(1);
+                    crate::query::fetch_models::<Self, E>(ast, db).await?
+                }
+            };
+            Ok(rows.into_iter().next())
         }
     }
 
@@ -2177,6 +2184,89 @@ fn find_statement<M: Keyed>(
         )),
         asynchronous: false,
     }))
+}
+
+/// The statement `find_by` sends for a condition that is one column compared with one value, on
+/// a model with nothing but its own table in the query: the text is rendered once per model,
+/// dialect, column and operator, then only the bind changes. `None` for anything else (a scope,
+/// single-table inheritance, soft delete, a join, another value kind), which renders as usual.
+fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
+    condition: &C,
+    dialect: crate::error::Dialect,
+) -> Option<crate::ast::Statement> {
+    use crate::ast::{Statement, StatementKind};
+    use std::sync::{OnceLock, RwLock};
+    type Key = (
+        std::any::TypeId,
+        crate::error::Dialect,
+        &'static str,
+        std::mem::Discriminant<BinOp>,
+        u8,
+    );
+    type Cache = RwLock<crate::error::fx::FxHashMap<Key, Option<(crate::ast::SqlText, Vec<Bind>)>>>;
+    static CACHE: OnceLock<Cache> = OnceLock::new();
+    if M::SCOPED || M::STI || M::SOFT_DELETE.is_some() {
+        return None;
+    }
+    let Node::Binary(left, op, right) = condition.plain_node()? else {
+        return None;
+    };
+    let (Node::Column { table, column }, Node::Bind(bind)) = (&**left, &**right) else {
+        return None;
+    };
+    let kind = match bind {
+        Bind::I64(_) => 0,
+        Bind::I32(_) => 1,
+        Bind::Text(_) => 2,
+        _ => return None,
+    };
+    if *table != M::TABLE {
+        return None;
+    }
+    crate::encryption::declare_encrypted_attributes::<M>();
+    let key = (
+        std::any::TypeId::of::<M>(),
+        dialect,
+        *column,
+        std::mem::discriminant(op),
+        kind,
+    );
+    let cache = CACHE.get_or_init(Default::default);
+    let hit = cache.read().ok().and_then(|map| map.get(&key).cloned());
+    match hit {
+        Some(Some((sql, rest))) => Some(Statement {
+            local: false,
+            sql,
+            binds: std::iter::once(bind.clone()).chain(rest).collect(),
+            reports: Vec::new(),
+            skip_cache: false,
+            locked: false,
+            internal: false,
+            label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
+            asynchronous: false,
+        }),
+        Some(None) => None,
+        None => {
+            let mut ast = Query::<M>::new().into_ast();
+            ast.and_filter(condition.plain_node()?.clone());
+            ast.limit = Some(1);
+            let statement = crate::render::select(&ast, dialect).ok()?;
+            let usable = statement.reports.is_empty()
+                && !statement.skip_cache
+                && !statement.locked
+                && !statement.internal
+                && !statement.asynchronous
+                && !statement.local
+                && statement.binds.first() == Some(bind);
+            if let Ok(mut map) = cache.write() {
+                map.insert(
+                    key,
+                    usable.then(|| (statement.sql.clone(), statement.binds[1..].to_vec())),
+                );
+            }
+            Some(statement)
+        }
+    }
 }
 
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
