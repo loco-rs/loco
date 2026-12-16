@@ -286,6 +286,7 @@ pub mod prelude {
     pub use crate::validate::Holding as _;
     pub use crate::write::CounterCache as _;
     pub use crate::write::PartialRow as _;
+    pub use crate::write::{ChangeSet as _, ChangeSetMany as _, ChangeSetOne as _};
 }
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.

@@ -1,6 +1,8 @@
 //! Writes (SPEC §6): create, update and delete. Every statement is built from the
 //! model's metadata; values are always binds.
 
+mod changeset;
+pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
 mod assoc;
 mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
