@@ -409,6 +409,46 @@ async fn concurrent(backend: &str) -> Value {
     })
 }
 
+/// BENCH_MODE=conc_find_by: c11 (`find_by` on an indexed column) from BENCH_THREADS (default 4) runtime workers, each task looping.
+async fn conc_find_by(backend: &str) -> Value {
+    let db = setup(backend).await;
+    let threads: usize = std::env::var("BENCH_THREADS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let secs: u64 = std::env::var("BENCH_CONC_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
+    let mut ops_s = 0.0;
+    for round in 0..2 {
+        let stop = Arc::new(AtomicBool::new(false));
+        let total = Arc::new(AtomicU64::new(0));
+        let start = Instant::now();
+        let mut set = tokio::task::JoinSet::new();
+        for t in 0..threads {
+            let (db, stop, total) = (db.clone(), stop.clone(), total.clone());
+            set.spawn(async move {
+                let (mut k, mut n) = (t * 37, 0u64);
+                while !stop.load(Ordering::Relaxed) {
+                    let u = User::find_by(User::email.eq(format!("u{}@x.test", k % 100)), &db).await.unwrap();
+                    assert!(u.is_some());
+                    k += 1;
+                    n += 1;
+                }
+                total.fetch_add(n, Ordering::Relaxed);
+            });
+        }
+        // The loops never yield while the direct read path is synchronous, so a runtime timer could starve:
+        // stop them from an OS thread.
+        let flag = stop.clone();
+        let wait = Duration::from_secs(if round == 0 { 1 } else { secs });
+        std::thread::spawn(move || {
+            std::thread::sleep(wait);
+            flag.store(true, Ordering::Relaxed);
+        });
+        while set.join_next().await.is_some() {}
+        if round == 1 {
+            ops_s = total.load(Ordering::Relaxed) as f64 / start.elapsed().as_secs_f64();
+        }
+    }
+    json!({"orm": "loco-orm", "threads": threads, "c11_find_by_ops_per_s": ops_s})
+}
+
 async fn drive(db: &Db, tasks: usize, dur: Duration) -> (u64, f64) {
     let stop = Arc::new(AtomicBool::new(false));
     let total = Arc::new(AtomicU64::new(0));
@@ -441,6 +481,7 @@ async fn main() {
     let mode = std::env::var("BENCH_MODE").unwrap_or_else(|_| "serial".into());
     let out = match mode.as_str() {
         "concurrent" => concurrent(&backend).await,
+        "conc_find_by" => conc_find_by(&backend).await,
         "extra" => extra(&backend).await,
         _ => serial(&backend).await,
     };
