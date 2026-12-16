@@ -13,6 +13,8 @@
 #   V5  guide_cov.py check, mutants.sh, api_scan, 3x repeat, loco-rs suites,
 #       eval.sh, and round.sh when STATE.json says maturity is M3
 # Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
+# A full numbered run (through V5, no --shard/--only) then runs loco-orm-bench/run.sh into verify/N
+# and kpi.py, which rewrites state/KPI.md and appends kpi-history.jsonl (ORM_VERIFY_BENCH=0: no bench).
 #
 #   verify.sh unit [--through V4]  a unit's check before handing back: not recorded, output in
 #                                  target/unit-verify/ of the checkout the script lives in
@@ -46,7 +48,7 @@ E="$L/research/orm-eval"
 CARGO="$HERE/cargo.sh"
 PY="python3 -I"
 
-case "${1:-}" in ''|-h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in ''|-h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 N="$1"; shift
 THROUGH=V5
 STRICT=0
@@ -698,5 +700,17 @@ if [ "$N" = unit ]; then
   # carries KPI.md / kpi-history.jsonl changes. KPI 4 must read "0 of N still pass".
   mv "$D" "$FINAL"  # on_exit still drops the fresh database; its mv is skipped (no $D)
   $PY "$HERE/kpi.py" --verify "$FINAL" --state "$FINAL" --manifest "$L/loco-orm-conformance/manifest" --no-history 2>&1 | sed -n '1,5p'
+elif [ -z "$SHARD" ] && [ "$FILTER" -eq 0 ] && [ "$THROUGH" = V5 ]; then
+  # A full numbered run refreshes the progress numbers itself: the micro-bench (KPI 17,
+  # loco-orm-bench/run.sh) writes bench.json and compile-time.json into verify/N, then kpi.py
+  # rewrites state/KPI.md and appends state/kpi-history.jsonl from verify/N.
+  # ORM_VERIFY_BENCH=0 skips the bench (KPI 17 then reads "not yet measured").
+  mv "$D" "$FINAL"
+  if [ "${ORM_VERIFY_BENCH:-1}" != 0 ]; then
+    echo "== bench"
+    "$L/loco-orm-bench/run.sh" "$FINAL" >"$FINAL/bench.log" 2>&1 || echo "  bench failed (see bench.log)"
+  fi
+  echo "== kpi"
+  $PY "$HERE/kpi.py" --verify "$FINAL" --manifest "$L/loco-orm-conformance/manifest" 2>&1 | sed -n '1,5p'
 fi
 for t in "${TIERS[@]}"; do [ "${t#*:}" = pass ] || exit 1; done
