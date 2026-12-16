@@ -92,7 +92,7 @@ async fn nr01(db: &Db) -> Value {
 async fn nr02(db: &Db) -> Value {
     let a = none()
         .filter(Thing::qty.eq(3))
-        .order_by(Thing::id)
+        .order(Thing::id)
         .limit(1)
         .all(db)
         .await
@@ -111,13 +111,13 @@ async fn nr02(db: &Db) -> Value {
 async fn nr03(db: &Db) -> Value {
     let left = none()
         .or(Thing::filter(Thing::qty.eq(3)))
-        .order_by(Thing::id)
+        .order(Thing::id)
         .all(db)
         .await
         .unwrap();
     let right = Thing::filter(Thing::qty.eq(3))
         .or(none())
-        .order_by(Thing::id)
+        .order(Thing::id)
         .all(db)
         .await
         .unwrap();
@@ -180,7 +180,7 @@ async fn nr07(db: &Db) -> Value {
         .await
         .unwrap();
     let grouped = none()
-        .group_by(Thing::qty)
+        .group(Thing::qty)
         .select((Thing::qty, loco_orm::sql::count()))
         .all(db)
         .await
@@ -190,7 +190,7 @@ async fn nr07(db: &Db) -> Value {
 
 /// NR08: the table.
 async fn nr08(db: &Db) -> Value {
-    let rows = Thing::query().order_by(Thing::id).all(db).await.unwrap();
+    let rows = Thing::query().order(Thing::id).all(db).await.unwrap();
     json!(rows
         .iter()
         .map(|t| json!([t.id.into_inner(), t.name, t.qty]))

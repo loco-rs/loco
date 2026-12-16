@@ -14,7 +14,7 @@ async fn unsafe_raw_sql__test_order_allows_symbol_column_name() {
     let tx = cx.tx().await;
     // `Post.order(:title).pluck(:id)`.
     let ids = Post::query()
-        .order_by(Post::title)
+        .order(Post::title)
         .select(Post::id)
         .all(&tx)
         .await;
@@ -27,7 +27,7 @@ async fn unsafe_raw_sql__test_order_allows_downcase_symbol_direction() {
     let tx = cx.tx().await;
     // `Post.order(title: :asc).pluck(:id)`.
     let ids = Post::query()
-        .order_by(Post::title.asc())
+        .order(Post::title.asc())
         .select(Post::id)
         .all(&tx)
         .await;
@@ -40,7 +40,7 @@ async fn unsafe_raw_sql__test_order_allows_multiple_columns() {
     let tx = cx.tx().await;
     // `Post.order(:author_id, :title).pluck(:id)`.
     let ids = Post::query()
-        .order_by((Post::author_id, Post::title))
+        .order((Post::author_id, Post::title))
         .select(Post::id)
         .all(&tx)
         .await;
@@ -53,8 +53,8 @@ async fn unsafe_raw_sql__test_order_allows_mixed() {
     let tx = cx.tx().await;
     // `Post.order(:author_id, title: :asc).pluck(:id)`.
     let ids = Post::query()
-        .order_by(Post::author_id)
-        .order_by(Post::title.asc())
+        .order(Post::author_id)
+        .order(Post::title.asc())
         .select(Post::id)
         .all(&tx)
         .await;
@@ -67,7 +67,7 @@ async fn unsafe_raw_sql__test_pluck_allows_symbol_column_name() {
     let tx = cx.tx().await;
     // `Post.pluck(:title)`, in primary key order.
     let titles = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select(Post::title)
         .all(&tx)
         .await;
@@ -80,7 +80,7 @@ async fn unsafe_raw_sql__test_pluck_allows_multiple_column_names() {
     let tx = cx.tx().await;
     // `Post.pluck(:title, :id)`.
     let values = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((Post::title, Post::id))
         .all(&tx)
         .await;
@@ -95,7 +95,7 @@ async fn unsafe_raw_sql__test_pluck_allows_column_names_with_includes() {
     // comment, so a post with two comments appears twice.
     let values = Post::query()
         .eager_load(Post::comments)
-        .order_by((Post::id.asc(), Comment::id.asc()))
+        .order((Post::id.asc(), Comment::id.asc()))
         .select((Post::title, Post::id))
         .all(&tx)
         .await;
@@ -110,7 +110,7 @@ async fn unsafe_raw_sql__test_pluck_allows_auto_generated_attributes() {
     let tx = cx.tx().await;
     // `Post.pluck(:tags_count)`: a column no `attribute` line declares.
     let counts = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select(Post::tags_count)
         .all(&tx)
         .await;
@@ -123,7 +123,7 @@ async fn unsafe_raw_sql__test_order_always_allows_arel() {
     let tx = cx.tx().await;
     // `Post.order(Arel.sql("length(title)")).pluck(:title)`: the typed `length` expression.
     let titles = Post::query()
-        .order_by(length(Post::title))
+        .order(length(Post::title))
         .select(Post::title)
         .all(&tx)
         .await;
@@ -137,7 +137,7 @@ async fn unsafe_raw_sql__test_pluck_always_allows_arel() {
     // `Post.includes(:comments).pluck(:title, Arel.sql("length(title)"))`.
     let values = Post::query()
         .eager_load(Post::comments)
-        .order_by((Post::id.asc(), Comment::id.asc()))
+        .order((Post::id.asc(), Comment::id.asc()))
         .select((Post::title, length(Post::title)))
         .all(&tx)
         .await;

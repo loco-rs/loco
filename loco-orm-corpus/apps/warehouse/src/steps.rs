@@ -291,7 +291,7 @@ async fn racer_reserve(
         let out: Result<bool, Fail> = db
             .transaction(async |tx| {
                 let cur = StockLevel::filter(StockLevel::id.eq(l.id))
-                    .for_update()
+                    .lock()
                     .one(tx)
                     .await?;
                 if cur.on_hand - cur.reserved < 3 {
@@ -419,7 +419,7 @@ async fn explode(db: &Db, root: &str) -> Vec<(String, i64)> {
     );
     let rows: Vec<(i64, Option<i64>)> = Walk::query()
         .with_cte(&walk)
-        .group_by(Walk::item_id)
+        .group(Walk::item_id)
         .select((Walk::item_id, sum(Walk::qty)))
         .all(db)
         .await
@@ -522,13 +522,13 @@ async fn w10(db: &Db) -> Value {
     let rows: Vec<(String, Option<Decimal>, Option<i64>)> = StockLevel::query()
         .join_on::<Warehouse, _, _>(Warehouse::id.raw().eq(StockLevel::warehouse_id))
         .join_on::<Item, _, _>(Item::id.raw().eq(StockLevel::item_id))
-        .group_by(Warehouse::code)
+        .group(Warehouse::code)
         .select((
             Warehouse::code,
             sum(Item::unit_cost * loco_orm::expr::cast::<Decimal, _>(StockLevel::on_hand)),
             sum(StockLevel::on_hand),
         ))
-        .order_by(Warehouse::code)
+        .order(Warehouse::code)
         .all(db)
         .await
         .unwrap();
@@ -540,10 +540,10 @@ async fn w10(db: &Db) -> Value {
 
 async fn w11(db: &Db) -> Value {
     let rows: Vec<(i64, Option<i64>, i64)> = StockLevel::query()
-        .group_by(StockLevel::item_id)
+        .group(StockLevel::item_id)
         .having(sum(StockLevel::on_hand).lt(60))
         .select((StockLevel::item_id, sum(StockLevel::on_hand), count()))
-        .order_by((sum(StockLevel::on_hand), StockLevel::item_id))
+        .order((sum(StockLevel::on_hand), StockLevel::item_id))
         .all(db)
         .await
         .unwrap();
@@ -566,7 +566,7 @@ async fn w12(db: &Db) -> Value {
                     .kind("adjust")
                     .reference(Some(format!("bulk-{k}")))
             });
-            let n = StockMove::insert_many(rows).run(tx).await?;
+            let n = StockMove::insert_all(rows).run(tx).await?;
             // the (warehouse, item) pair exists: the conflicting row is skipped, the new one is not
             let w = wh(db, "NORTH").await;
             let rows = [
@@ -581,7 +581,7 @@ async fn w12(db: &Db) -> Value {
                     .on_hand(0)
                     .reserved(0),
             ];
-            let m = StockLevel::insert_many(rows)
+            let m = StockLevel::insert_all(rows)
                 .on_conflict_ignore()
                 .run(tx)
                 .await?;
@@ -688,7 +688,7 @@ async fn w14(db: &Db) -> Value {
     let gone: Result<u64, Fail> = db
         .transaction(async |tx| {
             // give the empty warehouse a level so the cascade has something to remove
-            let it = Item::filter(Item::sku.eq("BELL")).one(tx).await?;
+            let it = Item::filter(Item::sku.eq("BELL")).sole(tx).await?;
             StockLevel::new()
                 .warehouse_id(*empty.id.get())
                 .item_id(*it.id.get())
@@ -747,7 +747,7 @@ async fn w15(db: &Db) -> Value {
 async fn w16(db: &Db) -> Value {
     let wid = *wh(db, "WEST").await.id.get();
     let n = StockLevel::filter(StockLevel::warehouse_id.eq(wid))
-        .order_by((StockLevel::on_hand, StockLevel::id))
+        .order((StockLevel::on_hand, StockLevel::id))
         .limit(3)
         .change()
         .on_hand(StockLevel::on_hand + 10)
@@ -755,7 +755,7 @@ async fn w16(db: &Db) -> Value {
         .await
         .unwrap();
     let low: Vec<(i64, i32)> = StockLevel::filter(StockLevel::warehouse_id.eq(wid))
-        .order_by((StockLevel::on_hand, StockLevel::id))
+        .order((StockLevel::on_hand, StockLevel::id))
         .limit(5)
         .select((StockLevel::item_id, StockLevel::on_hand))
         .all(db)
@@ -793,9 +793,9 @@ async fn w17(db: &Db) -> Value {
     .select((
         StockMove::reference,
         StockMove::delta,
-        sum(StockMove::delta).over(Window::new().order_by(StockMove::reference)),
+        sum(StockMove::delta).over(Window::new().order(StockMove::reference)),
     ))
-    .order_by(StockMove::reference)
+    .order(StockMove::reference)
     .all(db)
     .await
     .unwrap();
@@ -840,15 +840,15 @@ async fn w18(db: &Db) -> Value {
 
 async fn w19(db: &Db) -> Value {
     let by_ref: Vec<Option<String>> = Reservation::query()
-        .order_by((Reservation::order_ref.asc().nulls_last(), Reservation::id))
+        .order((Reservation::order_ref.asc().nulls_last(), Reservation::id))
         .select(Reservation::order_ref)
         .all(db)
         .await
         .unwrap();
     let per: Vec<(i64, i64)> = StockMove::query()
-        .group_by(StockMove::warehouse_id)
+        .group(StockMove::warehouse_id)
         .select((StockMove::warehouse_id, count_distinct(StockMove::item_id)))
-        .order_by(StockMove::warehouse_id)
+        .order(StockMove::warehouse_id)
         .all(db)
         .await
         .unwrap();
@@ -886,7 +886,7 @@ async fn w20(db: &Db) -> Value {
                     .transaction_with(loco_orm::TxOptions::new(), async |tx| {
                         for id in [lo.id, hi.id] {
                             StockLevel::filter(StockLevel::id.eq(id))
-                                .for_update()
+                                .lock()
                                 .one(tx)
                                 .await?;
                         }

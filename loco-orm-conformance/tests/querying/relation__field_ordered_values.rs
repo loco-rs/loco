@@ -129,7 +129,7 @@ async fn relation__field_ordered_values__test_in_order_of_after_regular_order() 
     let order = [Id::new(3), Id::new(4), Id::new(1)];
     let relation = || {
         RqPost::filter(RqPost::type_.eq("Post"))
-            .order_by(RqPost::type_)
+            .order(RqPost::type_)
             .in_order_of(RqPost::id, order)
     };
     let (posts, sql) = capture(relation().all(&tx)).await;

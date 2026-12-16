@@ -21,7 +21,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
 {
     let cx = Cx::arel().await;
     let q = User::query()
-        .order_by(User::id.desc().nulls_first())
+        .order(User::id.desc().nulls_first())
         .select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
@@ -33,7 +33,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
 ) {
     let cx = Cx::arel().await;
     let q = User::query()
-        .order_by(User::id.desc().nulls_last())
+        .order(User::id.desc().nulls_last())
         .reverse_order()
         .select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -93,7 +93,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date() {
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_know_how_to_visit() {
     let cx = Cx::arel().await;
-    let q = User::query().order_by(User::id.desc()).select(User::id);
+    let q = User::query().order(User::id.desc()).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -104,7 +104,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
 ) {
     let cx = Cx::arel().await;
     let q = User::query()
-        .order_by(User::id.desc().nulls_first())
+        .order(User::id.desc().nulls_first())
         .reverse_order()
         .select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -287,7 +287,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
     let cx = Cx::arel().await;
     let q = User::query()
         .select(User::id)
-        .order_by(User::id.desc().nulls_last());
+        .order(User::id.desc().nulls_last());
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);

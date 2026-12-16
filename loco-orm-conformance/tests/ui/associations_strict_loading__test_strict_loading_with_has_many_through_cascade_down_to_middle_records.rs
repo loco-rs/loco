@@ -1,5 +1,5 @@
 // strict_loading_test.rb:311 a developer loaded `strict_loading.includes(:firms)` raises `StrictLoadingViolationError` on `dev.contracts.first` and `dev.ship`.
-// A relation is read only from a record loaded with it: `ship` was not asked for with `.with(..)`, so it does not compile.
+// A relation is read only from a record loaded with it: `ship` was not asked for with `.includes(..)`, so it does not compile.
 
 use loco_orm::prelude::*;
 
@@ -33,7 +33,7 @@ pub struct Project {
 }
 
 async fn lazy(db: &Db) -> Result<()> {
-    let dev = Developer::query().with(Developer::contracts).first(db).await?.unwrap();
+    let dev = Developer::query().includes(Developer::contracts).first(db).await?.unwrap();
     let _ = dev.ship();
     Ok(())
 }

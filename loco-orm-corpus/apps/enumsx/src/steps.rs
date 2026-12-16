@@ -30,12 +30,7 @@ fn lab<E: EnumLabels>(v: &Option<E>) -> Value {
 }
 
 async fn titles(db: &Db, q: Query<Post>) -> Value {
-    json!(q
-        .order_by(Post::id)
-        .select(Post::title)
-        .all(db)
-        .await
-        .unwrap())
+    json!(q.order(Post::id).select(Post::title).all(db).await.unwrap())
 }
 
 /// `select_rows`: every column as JSON.
@@ -99,7 +94,7 @@ async fn s02(db: &Db) -> Value {
         .await
         .unwrap();
     let labels = Post::filter(Post::id.in_list([1, 2, 3].map(Id::new)))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();
@@ -124,7 +119,7 @@ async fn s03(db: &Db) -> Value {
         .await
         .unwrap();
     let posts = Post::filter(Post::id.le(Id::new(6)))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();
@@ -302,7 +297,7 @@ async fn s10(db: &Db) -> Value {
 /// S11 enum keys in group, pluck, order, distinct, min and max.
 async fn s11(db: &Db) -> Value {
     let group = Post::query()
-        .group_by(Post::state)
+        .group(Post::state)
         .select((Post::state, count()))
         .all(db)
         .await
@@ -318,7 +313,7 @@ async fn s11(db: &Db) -> Value {
         .collect();
     by_state.sort();
     let group_kind = Post::query()
-        .group_by(Post::kind)
+        .group(Post::kind)
         .select((Post::kind, count()))
         .all(db)
         .await
@@ -338,12 +333,12 @@ async fn s11(db: &Db) -> Value {
         Value::Object(v.into_iter().map(|(k, n)| (k, json!(n))).collect())
     };
     let first6 = Post::filter(Post::id.le(Id::new(6)))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();
     let two = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(3)
         .select((Post::title, Post::kind))
         .all(db)
@@ -357,8 +352,8 @@ async fn s11(db: &Db) -> Value {
         .unwrap();
     distinct.sort_by_key(|s| s.as_ref().map(DbIntEnum::as_int));
     let ordered = Post::filter(Post::state.is_not_null())
-        .order_by(Post::state)
-        .order_by(Post::id)
+        .order(Post::state)
+        .order(Post::id)
         .limit(6)
         .select(Post::title)
         .all(db)
@@ -392,7 +387,7 @@ async fn s12(db: &Db) -> Value {
         .await
         .unwrap();
     let group = Post::query()
-        .group_by(Post::mood)
+        .group(Post::mood)
         .select((Post::mood, count()))
         .all(db)
         .await

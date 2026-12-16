@@ -134,7 +134,7 @@ fn plain(statements: Vec<String>) -> Vec<String> {
 async fn titles(author: &Author, db: &Db) -> Result<Vec<String>> {
     Ok(author
         .related(Author::books)
-        .order_by(Book::id)
+        .order(Book::id)
         .all(db)
         .await?
         .into_iter()
@@ -280,7 +280,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let names: Vec<String> = book
         .related(Book::tags)
-        .order_by(Tag::id)
+        .order(Tag::id)
         .all(db)
         .await?
         .into_iter()

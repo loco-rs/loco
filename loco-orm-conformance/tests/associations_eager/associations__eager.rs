@@ -1,8 +1,8 @@
 //! `associations/eager_test.rb`.
 //!
-//! `includes(:x)` / `preload(:x)` is `.with(Model::x)` (D61: one extra statement per level, never
-//! an implicit load), nested `includes(a: :b)` is `.with(A::a.with(B::b))`, and a
-//! `where("authors.name = ?")` / `references` on an eager-loaded table is a typed `.join(..)` plus
+//! `includes(:x)` / `preload(:x)` is `.includes(Model::x)` (D61: one extra statement per level, never
+//! an implicit load), nested `includes(a: :b)` is `.includes(A::a.includes(B::b))`, and a
+//! `where("authors.name = ?")` / `references` on an eager-loaded table is a typed `.joins(..)` plus
 //! `.filter(..)`. STI is not provided (R05), so rows over `SpecialPost` / `StiPost` / `Client`
 //! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
@@ -124,8 +124,8 @@ async fn associations__eager__test_loading_with_one_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::comments)
+        .order(Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -133,7 +133,7 @@ async fn associations__eager__test_loading_with_one_association() {
     check("L73", &post.comments().len());
     let by_title = Post::query()
         .filter(Post::title.eq("Welcome to the weblog"))
-        .with(Post::comments)
+        .includes(Post::comments)
         .first(&tx)
         .await
         .unwrap()
@@ -146,15 +146,15 @@ async fn associations__eager__test_loading_from_an_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let posts = david
         .related(Author::posts)
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::comments)
+        .order(Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -166,7 +166,7 @@ async fn associations__eager__test_loading_with_no_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .with(Post::author)
+        .includes(Post::author)
         .find(Id::<Post>::new(3), &tx)
         .await
         .unwrap();
@@ -178,8 +178,8 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .with(Comment::post)
-        .order_by(Comment::id)
+        .includes(Comment::post)
+        .order(Comment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -196,8 +196,8 @@ async fn limited(
     offset: u64,
 ) -> (usize, Vec<i64>) {
     let mut q = Comment::query()
-        .with(Comment::post)
-        .order_by(Comment::id)
+        .includes(Comment::post)
+        .order(Comment::id)
         .limit(limit);
     if offset > 0 {
         q = q.offset(offset);
@@ -266,10 +266,10 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .join(Comment::post)
+        .joins(Comment::post)
         .filter(Post::id.eq(Id::<Post>::new(4)))
-        .with(Comment::post)
-        .order_by(Comment::id)
+        .includes(Comment::post)
+        .order(Comment::id)
         .limit(3)
         .all(&tx)
         .await
@@ -286,9 +286,9 @@ async fn associations__eager__test_eager_with_has_many_and_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .order_by(Post::id)
-        .with(Post::author)
-        .with(Post::comments)
+        .order(Post::id)
+        .includes(Post::author)
+        .includes(Post::comments)
         .limit(2)
         .all(&tx)
         .await
@@ -302,10 +302,10 @@ async fn associations__eager__test_eager_with_has_many_and_limit() {
 
 async fn hello_posts(db: &impl Executor) -> Vec<i64> {
     let posts = Post::query()
-        .with(Post::author)
-        .with(Post::comments)
+        .includes(Post::author)
+        .includes(Post::comments)
         .filter(Post::body.eq("hello"))
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(2)
         .all(db)
         .await
@@ -338,10 +338,10 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
     let tx = cx.tx().await;
     let q = || {
         Post::query()
-            .join(Post::author)
+            .joins(Post::author)
             .filter(Author::name.eq("David"))
-            .with(Post::author)
-            .with(Post::comments)
+            .includes(Post::author)
+            .includes(Post::comments)
             .limit(2)
     };
     let posts = q().all(&tx).await.unwrap();
@@ -354,10 +354,10 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .filter(Author::name.eq("David"))
-        .with(Post::author)
-        .with(Post::comments)
+        .includes(Post::author)
+        .includes(Post::comments)
         .limit(2)
         .offset(10)
         .all(&tx)
@@ -371,7 +371,7 @@ async fn associations__eager__test_count_eager_with_has_many_and_limit_and_high_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let n = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .filter(Author::name.eq("David"))
         .limit(2)
         .offset(10)
@@ -386,8 +386,8 @@ async fn associations__eager__test_eager_with_has_many_and_limit_with_no_results
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .with(Post::author)
-        .with(Post::comments)
+        .includes(Post::author)
+        .includes(Post::comments)
         .filter(Post::title.eq("magic forest"))
         .limit(2)
         .all(&tx)
@@ -401,9 +401,9 @@ async fn associations__eager__test_deep_preload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .with(Post::author.with(Author::posts))
-        .with(Post::comments.with(Comment::post))
-        .order_by(Post::id)
+        .includes(Post::author.includes(Author::posts))
+        .includes(Post::comments.includes(Comment::post))
+        .order(Post::id)
         .first(&tx)
         .await
         .unwrap()
@@ -422,7 +422,7 @@ async fn associations__eager__test_preloading_too_many_ids() {
     let cx = Cx::new(&["citations"]).await;
     let tx = cx.tx().await;
     let loaded = Citation::query()
-        .with(Citation::reference_of)
+        .includes(Citation::reference_of)
         .all(&tx)
         .await
         .unwrap();
@@ -452,7 +452,7 @@ async fn associations__eager__test_eager_with_has_one_through_join_model_with_co
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = k::Member::query()
-        .with(k::Member::favorite_club)
+        .includes(k::Member::favorite_club)
         .filter(k::Member::id.eq(Id::new(2)))
         .first(&tx)
         .await
@@ -468,7 +468,7 @@ async fn associations__eager__test_loading_with_one_association_with_non_preload
     // `includes(:last_comment)` with `order("comments.id DESC")` is an `eager_load`: one joined statement, ordered by the joined table.
     let posts = e4::LastPost::query()
         .eager_load(e4::LastPost::last_comment)
-        .order_by(t3::Comment::id.desc())
+        .order(t3::Comment::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -481,7 +481,7 @@ async fn associations__eager__test_loading_conditions_with_or() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = f1::Author::query()
-        .order_by(f1::Author::id)
+        .order(f1::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -504,7 +504,7 @@ async fn associations__eager__test_loading_conditions_with_or() {
 
 #[tokio::test]
 async fn associations__eager__test_loading_polymorphic_association_with_mixed_table_conditions() {
-    // `left_joins(:tag).where("tags.id": [nil, 0])` in the relation's scope: `related`, `with` and
+    // `left_joins(:tag).where("tags.id": [nil, 0])` in the relation's scope: `related`, `includes` and
     // `eager_load` read the same rows.
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
@@ -518,7 +518,7 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
         &relation("Tagging", &related.map(crate::common::models_of)),
     );
     let preloaded = EgRating::query()
-        .with(EgRating::taggings_without_tag)
+        .includes(EgRating::taggings_without_tag)
         .first(&tx)
         .await
         .unwrap()
@@ -552,7 +552,7 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
 #[tokio::test]
 async fn associations__eager__test_loading_with_scope_including_joins() {
     // `general_club` (`-> { general }`, `left_joins(:category).where(categories: { name: "General" })`)
-    // over the `current_membership` link: read by `related`, `with` and `eager_load`.
+    // over the `current_membership` link: read by `related`, `includes` and `eager_load`.
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let member = na::Member::query().first(&tx).await.unwrap().unwrap();
@@ -566,7 +566,7 @@ async fn associations__eager__test_loading_with_scope_including_joins() {
             .unwrap(),
     );
     let preloaded = na::Member::query()
-        .with(na::Member::general_club)
+        .includes(na::Member::general_club)
         .first(&tx)
         .await
         .unwrap()
@@ -590,7 +590,7 @@ async fn associations__eager__test_loading_association_with_same_table_joins() {
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let member = EgMember::query()
-        .join(EgMember::favorite_memberships)
+        .joins(EgMember::favorite_memberships)
         .first(&tx)
         .await
         .unwrap()
@@ -608,8 +608,8 @@ async fn associations__eager__test_loading_association_with_same_table_joins() {
         ),
     );
     let preloaded = EgMember::query()
-        .join(EgMember::favorite_memberships)
-        .with(EgMember::super_memberships)
+        .joins(EgMember::favorite_memberships)
+        .includes(EgMember::super_memberships)
         .first(&tx)
         .await
         .unwrap()
@@ -623,7 +623,7 @@ async fn associations__eager__test_loading_association_with_same_table_joins() {
         ),
     );
     let eager = EgMember::query()
-        .join(EgMember::favorite_memberships)
+        .joins(EgMember::favorite_memberships)
         .eager_load(EgMember::super_memberships)
         .first(&tx)
         .await
@@ -643,8 +643,8 @@ async fn associations__eager__test_loading_association_with_intersection_joins()
     // `club` is `through: :current_membership`: the join and the loaded associations share the
     // `memberships` link.
     let member = na::Member::query()
-        .join(na::Member::current_membership)
-        .order_by(na::Member::id)
+        .joins(na::Member::current_membership)
+        .order(na::Member::id)
         .first(&tx)
         .await
         .unwrap()
@@ -664,10 +664,10 @@ async fn associations__eager__test_loading_association_with_intersection_joins()
     );
 
     let member = na::Member::query()
-        .join(na::Member::current_membership)
-        .with(na::Member::club)
-        .with(na::Member::current_membership)
-        .order_by(na::Member::id)
+        .joins(na::Member::current_membership)
+        .includes(na::Member::club)
+        .includes(na::Member::current_membership)
+        .order(na::Member::id)
         .first(&tx)
         .await
         .unwrap()
@@ -677,10 +677,10 @@ async fn associations__eager__test_loading_association_with_intersection_joins()
     check("L161", &member.current_membership().cloned());
 
     let member = na::Member::query()
-        .join(na::Member::current_membership)
+        .joins(na::Member::current_membership)
         .eager_load(na::Member::club)
         .eager_load(na::Member::current_membership)
-        .order_by(na::Member::id)
+        .order(na::Member::id)
         .first(&tx)
         .await
         .unwrap()
@@ -695,8 +695,8 @@ async fn associations__eager__test_with_ordering() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let list = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id.desc())
+        .includes(Post::comments)
+        .order(Post::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -713,7 +713,7 @@ async fn associations__eager__test_has_many_through_with_order() {
     // target's own column, so the scope applies to the preload's last statement. The
     // `assert_no_queries` block at L199 reads the loaded accessor and asserts no value (D178).
     let authors = j1::Author::query()
-        .with(j1::Author::favorite_authors)
+        .includes(j1::Author::favorite_authors)
         .all(&tx)
         .await
         .unwrap();
@@ -850,10 +850,10 @@ async fn associations__eager__test_loading_with_multiple_associations() {
     let cx = Cx::new(&fixtures).await;
     let tx = cx.tx().await;
     let posts = e4::MultiPost::query()
-        .with(e4::MultiPost::comments.order_by(t3::Comment::id))
-        .with(e4::MultiPost::author)
-        .with(e4::MultiPost::categories)
-        .order_by(e4::MultiPost::id)
+        .includes(e4::MultiPost::comments.order(t3::Comment::id))
+        .includes(e4::MultiPost::author)
+        .includes(e4::MultiPost::categories)
+        .order(e4::MultiPost::id)
         .all(&tx)
         .await
         .unwrap();
@@ -900,8 +900,8 @@ async fn associations__eager__test_including_duplicate_objects_from_belongs_to()
     // holds the one comment, the duplicated post being read once.
     let readers = f1::Reader::query()
         .filter(f1::Reader::post_id.eq(popular.id))
-        .with(f1::Reader::post.with(f1::Post::comments))
-        .order_by(f1::Reader::id)
+        .includes(f1::Reader::post.includes(f1::Post::comments))
+        .order(f1::Reader::id)
         .all(&tx)
         .await
         .unwrap();
@@ -921,13 +921,13 @@ async fn associations__eager__test_finding_with_includes_on_has_many_association
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `posts_with_comments` is `-> { includes(:comments) }`: the nested `with`, three statements.
+    // `posts_with_comments` is `-> { includes(:comments) }`: the nested `includes`, three statements.
     let (author, sql) = capture(
         f1::Author::query()
-            .with(
+            .includes(
                 f1::Author::posts
-                    .order_by(f1::Post::id)
-                    .with(f1::Post::comments.order_by(f1::Comment::id)),
+                    .order(f1::Post::id)
+                    .includes(f1::Post::comments.order(f1::Comment::id)),
             )
             .find(Id::new(authors::DAVID), &tx),
     )
@@ -951,7 +951,7 @@ async fn associations__eager__test_finding_with_includes_on_has_one_association_
     let tx = cx.tx().await;
     let (author, sql) = capture(
         e4::ThinkingAuthor::query()
-            .with(e4::ThinkingAuthor::post_about_thinking.with(e4::LastPost::last_comment))
+            .includes(e4::ThinkingAuthor::post_about_thinking.includes(e4::LastPost::last_comment))
             .find(Id::new(authors::DAVID), &tx),
     )
     .await;
@@ -966,7 +966,7 @@ async fn associations__eager__test_finding_with_includes_on_belongs_to_associati
     let tx = cx.tx().await;
     let (post, sql) = capture(
         j1::Post::query()
-            .with(j1::Post::author.with(j1::Author::author_address))
+            .includes(j1::Post::author.includes(j1::Author::author_address))
             .find(Id::new(posts::WELCOME), &tx),
     )
     .await;
@@ -983,7 +983,7 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
     welcome.change().author_id(None).update(&tx).await.unwrap();
     let (post, sql) = capture(
         j1::Post::query()
-            .with(j1::Post::author.with(j1::Author::author_address))
+            .includes(j1::Post::author.includes(j1::Author::author_address))
             .find(Id::new(posts::WELCOME), &tx),
     )
     .await;
@@ -1011,7 +1011,7 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
     // preload sends nothing and the load is the one statement of `find`.
     let (found, sql) = capture(
         CrBook::query()
-            .with(CrBook::order)
+            .includes(CrBook::order)
             .find((book.author_id, book.id), &tx),
     )
     .await;
@@ -1032,13 +1032,13 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comment = PlComment::filter(PlComment::author.none())
-        .order_by(PlComment::id)
+        .order(PlComment::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let post = PlPost::query()
-        .with(PlPost::comments.with(PlComment::author))
+        .includes(PlPost::comments.includes(PlComment::author))
         .filter(PlPost::id.eq(comment.post_id))
         .first(&tx)
         .await
@@ -1049,7 +1049,9 @@ async fn associations__eager__test_three_level_nested_preloading_does_not_raise_
     // `Author` type only, so it is named under that variant (`Person` has no `essays`).
     use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPolyComment, MpPost};
     let nested = MpPost::query()
-        .with(MpPost::comments.with(MpPolyComment::author.under::<MpAuthor, _>(MpAuthor::essays)))
+        .includes(
+            MpPost::comments.includes(MpPolyComment::author.under::<MpAuthor, _>(MpAuthor::essays)),
+        )
         .filter(MpPost::id.eq(Id::<MpPost>::new(*post.id.get())))
         .first(&tx)
         .await
@@ -1065,7 +1067,7 @@ async fn associations__eager__test_nested_loading_through_has_one_association() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
         .find(1, &tx)
         .await
         .unwrap();
@@ -1077,8 +1079,8 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
-        .order_by(AuthorAddress::id)
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
+        .order(AuthorAddress::id)
         .find(1, &tx)
         .await
         .unwrap();
@@ -1092,9 +1094,9 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let tx = cx.tx().await;
     // `order: "authors.id"`: the author table joined, then read as one more preload.
     let aa = AuthorAddress::query()
-        .join(AuthorAddress::author)
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
-        .order_by(AddressedAuthor::id)
+        .joins(AuthorAddress::author)
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
+        .order(AddressedAuthor::id)
         .filter(AuthorAddress::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1109,10 +1111,10 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
-        .join(AuthorAddress::author)
-        .join(AddressedAuthor::posts)
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
-        .order_by(AddressedPost::id)
+        .joins(AuthorAddress::author)
+        .joins(AddressedAuthor::posts)
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
+        .order(AddressedPost::id)
         .filter(AuthorAddress::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1128,7 +1130,7 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     // `references(:author_addresses)` with `where "author_addresses.id > 0"`: a filter on the root.
     let aa = AuthorAddress::query()
         .filter(AuthorAddress::id.gt(Id::<AuthorAddress>::new(0)))
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
         .find(1, &tx)
         .await
         .unwrap();
@@ -1141,9 +1143,9 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
-        .join(AuthorAddress::author)
+        .joins(AuthorAddress::author)
         .filter(AddressedAuthor::id.gt(Id::new(0)))
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
         .filter(AuthorAddress::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1158,10 +1160,10 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
-        .join(AuthorAddress::author)
-        .join(AddressedAuthor::posts)
+        .joins(AuthorAddress::author)
+        .joins(AddressedAuthor::posts)
         .filter(AddressedPost::id.gt(Id::new(0)))
-        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
         .filter(AuthorAddress::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1174,7 +1176,7 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 async fn associations__eager__test_eager_association_loading_with_belongs_to_and_foreign_keys() {
     let cx = Cx::new(&["pets", "owners"]).await;
     let tx = cx.tx().await;
-    let pets = Pet::query().with(Pet::owner).all(&tx).await.unwrap();
+    let pets = Pet::query().includes(Pet::owner).all(&tx).await.unwrap();
     check("L449", &pets.len());
 }
 
@@ -1184,9 +1186,9 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = t3::Post::query()
-        .with(t3::Post::author)
-        .with(t3::Post::very_special_comment)
-        .order_by(t3::Post::id)
+        .includes(t3::Post::author)
+        .includes(t3::Post::very_special_comment)
+        .order(t3::Post::id)
         .limit(1)
         .all(&tx)
         .await
@@ -1201,9 +1203,9 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = t3::Post::query()
-        .with(t3::Post::author)
-        .with(t3::Post::very_special_comment)
-        .order_by(t3::Post::id)
+        .includes(t3::Post::author)
+        .includes(t3::Post::very_special_comment)
+        .order(t3::Post::id)
         .limit(1)
         .offset(1)
         .all(&tx)
@@ -1219,8 +1221,8 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_inf
     let cx = Cx::new(&["author_favorites", "authors"]).await;
     let tx = cx.tx().await;
     let fav = AuthorFavorite::query()
-        .with(AuthorFavorite::favorite_author)
-        .order_by(AuthorFavorite::id)
+        .includes(AuthorFavorite::favorite_author)
+        .order(AuthorFavorite::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1233,7 +1235,7 @@ async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let job = Job::query()
-        .with(Job::ideal_reference)
+        .includes(Job::ideal_reference)
         .find(Id::new(jobs::UNICYCLIST), &tx)
         .await
         .unwrap();
@@ -1245,7 +1247,7 @@ async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_na
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = E4Person::query()
-        .with(E4Person::favorite_reference)
+        .includes(E4Person::favorite_reference)
         .find(Id::new(people::MICHAEL), &tx)
         .await
         .unwrap();
@@ -1257,7 +1259,7 @@ async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_n
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = E4Person::query()
-        .with(E4Person::references)
+        .includes(E4Person::references)
         .find(Id::new(people::MICHAEL), &tx)
         .await
         .unwrap();
@@ -1271,7 +1273,7 @@ async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = E4Person::query()
-        .with(E4Person::jobs)
+        .includes(E4Person::jobs)
         .find(Id::new(people::MICHAEL), &tx)
         .await
         .unwrap();
@@ -1285,7 +1287,7 @@ async fn associations__eager__test_eager_load_has_many_with_string_keys() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let subscriber = Subscriber::query()
-        .with(Subscriber::subscriptions)
+        .includes(Subscriber::subscriptions)
         .filter(Subscriber::nick.eq("webster132".to_owned()))
         .first(&tx)
         .await
@@ -1325,7 +1327,7 @@ async fn associations__eager__test_eager_load_has_many_through_with_string_keys(
     let tx = cx.tx().await;
     // The books are whole `Book` rows: their enum columns read back by name.
     let subscriber = EnSubscriber::query()
-        .with(EnSubscriber::books)
+        .includes(EnSubscriber::books)
         .filter(EnSubscriber::nick.eq("webster132".to_owned()))
         .first(&tx)
         .await
@@ -1341,7 +1343,7 @@ async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let subscription = Subscription::query()
-        .with(Subscription::subscriber)
+        .includes(Subscription::subscriber)
         .filter(Subscription::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1357,9 +1359,9 @@ async fn associations__eager__test_eager_association_loading_with_explicit_join(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .with(Post::comments)
+        .includes(Post::comments)
         .join_on::<Author, _, _>(Post::author_id.eq(Author::id) & Author::name.eq("Mary"))
-        .order_by(Post::author_id)
+        .order(Post::author_id)
         .limit(1)
         .all(&tx)
         .await
@@ -1378,10 +1380,10 @@ async fn associations__eager__test_eager_loading_with_conditions_on_string_joine
     for nth in 0..2 {
         let posts = j1::Post::query()
             .distinct()
-            .join(j1::Post::comments)
+            .joins(j1::Post::comments)
             .filter(j1::Comment::body.like("Thank you%"))
-            .with(j1::Post::author)
-            .order_by(j1::Post::id)
+            .includes(j1::Post::author)
+            .order(j1::Post::id)
             .all(&tx)
             .await
             .unwrap();
@@ -1403,8 +1405,8 @@ async fn associations__eager__test_eager_loading_with_select_on_joined_table_pre
     // the projected `authors.name` rides beside each record (`all_with`), comments are loaded.
     let rows = t3::Post::query()
         .eager_load(t3::Post::comments)
-        .join(t3::Post::author)
-        .order_by(t3::Post::id)
+        .joins(t3::Post::author)
+        .order(t3::Post::id)
         .all_with(t3::Author::name, &tx)
         .await
         .unwrap();
@@ -1420,30 +1422,30 @@ async fn associations__eager__test_eager_with_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = e4::ReaderPerson::query()
-        .order_by(e4::ReaderPerson::id)
+        .order(e4::ReaderPerson::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let with_comments = michael
         .related(e4::ReaderPerson::posts)
-        .with(f1::Post::comments)
-        .order_by(f1::Post::id)
+        .includes(f1::Post::comments)
+        .order(f1::Post::id)
         .all(&tx)
         .await
         .unwrap();
     let with_author = michael
         .related(e4::ReaderPerson::posts)
-        .with(f1::Post::author)
-        .order_by(f1::Post::id)
+        .includes(f1::Post::author)
+        .order(f1::Post::id)
         .all(&tx)
         .await
         .unwrap();
     let with_both = michael
         .related(e4::ReaderPerson::posts)
-        .with(f1::Post::comments)
-        .with(f1::Post::author)
-        .order_by(f1::Post::id)
+        .includes(f1::Post::comments)
+        .includes(f1::Post::author)
+        .order(f1::Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1482,8 +1484,8 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
     }
     let posts = author
         .related(NqAuthor::posts)
-        .with(NqPost::author_favorites)
-        .order_by(NqPost::id)
+        .includes(NqPost::author_favorites)
+        .order(NqPost::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1499,8 +1501,8 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
     // `includes(:hello_post_comments).order("authors.id").first` and the lazy read of the same
     // author give the same comments, `label` by name.
     let eager = k::Author::query()
-        .with(k::Author::hello_post_comments)
-        .order_by(k::Author::id.asc())
+        .includes(k::Author::hello_post_comments)
+        .order(k::Author::id.asc())
         .first(&tx)
         .await
         .unwrap()
@@ -1518,7 +1520,7 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = k::Author::query()
-        .with(k::Author::comments_with_order_and_conditions)
+        .includes(k::Author::comments_with_order_and_conditions)
         .filter(k::Author::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1535,7 +1537,7 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_i
     let tx = cx.tx().await;
     let david = NqAuthor::query()
         .filter(NqAuthor::id.eq(Id::new(1)))
-        .with(NqAuthor::comments_with_include.with(NqComment::post))
+        .includes(NqAuthor::comments_with_include.includes(NqComment::post))
         .first(&tx)
         .await
         .unwrap()
@@ -1554,7 +1556,7 @@ async fn associations__eager__test_eager_with_has_many_through_with_conditions_j
     let post = k::Post::find(1, &tx).await.unwrap();
     let plain = post.related(k::Post::misc_tags).all(&tx).await;
     let eager = k::Post::query()
-        .with(k::Post::misc_tags)
+        .includes(k::Post::misc_tags)
         .filter(k::Post::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -1576,12 +1578,12 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
     // condition, then read as preloads; no post matches, so nothing is preloaded.
     let (.., sql) = capture(
         Post::query()
-            .join(Post::author)
-            .join(Post::comments)
+            .joins(Post::author)
+            .joins(Post::comments)
             .filter(Comment::body.eq("go wild"))
             .filter(Author::name.eq("David"))
-            .with(Post::author)
-            .with(Post::comments)
+            .includes(Post::author)
+            .includes(Post::comments)
             .limit(2)
             .offset(10)
             .all(&tx),
@@ -1597,12 +1599,12 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
     let tx = cx.tx().await;
     let (.., sql) = capture(
         Post::query()
-            .join(Post::author)
-            .join(Post::comments)
+            .joins(Post::author)
+            .joins(Post::comments)
             .filter(Author::name.eq("David"))
             .filter(Comment::body.eq("go wild"))
-            .with(Post::author)
-            .with(Post::comments)
+            .includes(Post::author)
+            .includes(Post::comments)
             .limit(2)
             .offset(10)
             .all(&tx),
@@ -1617,14 +1619,14 @@ async fn associations__eager__test_eager_count_performed_on_a_has_many_associati
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = j1::Author::query()
-        .order_by(j1::Author::id)
+        .order(j1::Author::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let count = david
         .related(j1::Author::posts)
-        .left_join(j1::Post::comments)
+        .left_joins(j1::Post::comments)
         .filter(j1::Comment::id.is_null())
         .count(&tx)
         .await
@@ -1652,7 +1654,7 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = f1::Author::query()
-        .order_by(f1::Author::id)
+        .order(f1::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1661,18 +1663,18 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
     let normal = || f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment");
     let posts = david
         .related(f1::Author::posts)
-        .join(f1::Post::comments)
+        .joins(f1::Post::comments)
         .filter(normal())
         .distinct()
-        .with(f1::Post::comments)
+        .includes(f1::Post::comments)
         .limit(2)
         .all(&tx)
         .await
         .unwrap();
     check("L786", &posts.len());
     let count = f1::Post::query()
-        .join(f1::Post::author)
-        .join(f1::Post::comments)
+        .joins(f1::Post::author)
+        .joins(f1::Post::comments)
         .filter(f1::Author::name.eq("David") & normal())
         .distinct()
         .limit(2)
@@ -1688,7 +1690,7 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_cond
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = f1::Author::query()
-        .order_by(f1::Author::id)
+        .order(f1::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1697,18 +1699,18 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_cond
     let normal = || f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment");
     let posts = david
         .related(f1::Author::posts)
-        .join(f1::Post::comments)
+        .joins(f1::Post::comments)
         .filter(normal())
         .distinct()
-        .with(f1::Post::comments)
+        .includes(f1::Post::comments)
         .limit(2)
         .all(&tx)
         .await
         .unwrap();
     check("L804", &posts.len());
     let count = f1::Post::query()
-        .join(f1::Post::author)
-        .join(f1::Post::comments)
+        .joins(f1::Post::author)
+        .joins(f1::Post::comments)
         .filter(f1::Author::name.eq("David") & normal())
         .distinct()
         .limit(2)
@@ -1723,7 +1725,7 @@ async fn associations__eager__test_eager_with_has_one_dependent_does_not_destroy
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first_firm = Company::query()
-        .order_by(Company::id)
+        .order(Company::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1801,7 +1803,7 @@ async fn associations__eager__test_eager_has_many_through_with_order() {
             .unwrap();
     }
     let with = k::OrderedTag::query()
-        .with(k::OrderedTag::tagged_posts)
+        .includes(k::OrderedTag::tagged_posts)
         .filter(k::OrderedTag::id.eq(tag.id))
         .first(&tx)
         .await
@@ -1847,9 +1849,9 @@ async fn associations__eager__test_eager_has_many_through_multiple_with_order() 
             .unwrap();
     }
     let tags = k::OrderedTag::query()
-        .with(k::OrderedTag::tagged_posts)
+        .includes(k::OrderedTag::tagged_posts)
         .filter(k::OrderedTag::id.in_list([tag1.id, tag2.id]))
-        .order_by(k::OrderedTag::id)
+        .order(k::OrderedTag::id)
         .all(&tx)
         .await
         .unwrap();
@@ -1877,7 +1879,7 @@ async fn associations__eager__test_limited_eager_with_order() {
         .eager_load(t3::Post::author)
         .eager_load(t3::Post::comments)
         .filter(t3::Author::name.eq("David"))
-        .order_by(upper(t3::Post::title))
+        .order(upper(t3::Post::title))
         .limit(2)
         .offset(1)
         .all(&tx)
@@ -1888,7 +1890,7 @@ async fn associations__eager__test_limited_eager_with_order() {
         .eager_load(t3::Post::author)
         .eager_load(t3::Post::comments)
         .filter(t3::Author::name.eq("David"))
-        .order_by(upper(t3::Post::title).desc())
+        .order(upper(t3::Post::title).desc())
         .limit(2)
         .offset(1)
         .all(&tx)
@@ -1905,8 +1907,8 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
         .eager_load(t3::Post::author)
         .eager_load(t3::Post::comments)
         .filter(t3::Author::name.eq("David"))
-        .order_by(upper(t3::Post::title))
-        .order_by(t3::Post::id)
+        .order(upper(t3::Post::title))
+        .order(t3::Post::id)
         .limit(2)
         .offset(1)
         .all(&tx)
@@ -1917,8 +1919,8 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
         .eager_load(t3::Post::author)
         .eager_load(t3::Post::comments)
         .filter(t3::Author::name.eq("David"))
-        .order_by(upper(t3::Post::title).desc())
-        .order_by(t3::Post::id)
+        .order(upper(t3::Post::title).desc())
+        .order(t3::Post::id)
         .limit(2)
         .offset(1)
         .all(&tx)
@@ -1944,7 +1946,7 @@ async fn associations__eager__test_limited_eager_with_numeric_in_association() {
             .eager_load_as::<PrimaryContactsPeople, _, _>(EaPerson::primary_contact)
             .eager_load_as::<Number1FansPeople, _, _>(EaPerson::number1_fan)
             .filter(Number1FansPeople::col(EaPerson::first_name).like("M%"))
-            .order_by(EaPerson::id)
+            .order(EaPerson::id)
             .limit(2)
             .offset(0)
             .all(&tx)
@@ -1972,8 +1974,8 @@ async fn associations__eager__test_eager_with_multiple_associations_with_same_ta
     let tx = cx.tx().await;
     // `find_all_ordered(Firm, :account)`: each firm in id order with its account preloaded.
     let firms = EgFirm::query()
-        .order_by(EgFirm::id)
-        .with(EgFirm::account)
+        .order(EgFirm::id)
+        .includes(EgFirm::account)
         .all(&tx)
         .await
         .unwrap();
@@ -1998,11 +2000,11 @@ async fn associations__eager__test_eager_with_multiple_associations_with_same_ta
     // `find_all_ordered(Client, firm_types)`: four `belongs_to` over the one `companies` table,
     // each answering a firm or nothing (a client id is not a firm's).
     let clients = EgClient::query()
-        .order_by(EgClient::id)
-        .with(EgClient::firm)
-        .with(EgClient::firm_with_basic_id)
-        .with(EgClient::firm_with_other_name)
-        .with(EgClient::firm_with_condition)
+        .order(EgClient::id)
+        .includes(EgClient::firm)
+        .includes(EgClient::firm_with_basic_id)
+        .includes(EgClient::firm_with_other_name)
+        .includes(EgClient::firm_with_condition)
         .all(&tx)
         .await
         .unwrap();
@@ -2032,8 +2034,8 @@ async fn associations__eager__test_eager_with_valid_association_as_string_not_sy
     let tx = cx.tx().await;
     // `includes: "comments"` (a String) has no counterpart: the relation is a typed value.
     let posts = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id)
+        .includes(Post::comments)
+        .order(Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2047,7 +2049,7 @@ async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
     let tx = cx.tx().await;
     // `belongs_to :author_with_posts, -> { includes(:posts) }`: the include is explicit.
     let post = j1::Post::query()
-        .with(j1::Post::author.with(j1::Author::posts))
+        .includes(j1::Post::author.includes(j1::Author::posts))
         .find(Id::new(posts::WELCOME), &tx)
         .await
         .unwrap();
@@ -2068,7 +2070,7 @@ async fn associations__eager__test_preconfigured_includes_with_has_one() {
         .unwrap();
     let comment = post
         .related(t3::Post::very_special_comment)
-        .with(t3::VerySpecialComment::post)
+        .includes(t3::VerySpecialComment::post)
         .first(&tx)
         .await
         .unwrap()
@@ -2081,8 +2083,8 @@ async fn associations__eager__test_eager_association_with_scope_with_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = t3::Post::query()
-        .with(t3::Post::very_special_comment)
-        .order_by(t3::Post::id)
+        .includes(t3::Post::very_special_comment)
+        .order(t3::Post::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2103,7 +2105,7 @@ async fn associations__eager__test_preconfigured_includes_with_has_many() {
         .unwrap();
     let posts = david
         .related(t3::Author::posts)
-        .with(t3::Post::comments)
+        .includes(t3::Post::comments)
         .all(&tx)
         .await
         .unwrap();
@@ -2121,7 +2123,7 @@ async fn associations__eager__test_count_with_include() {
     let david = k::Author::find(1, &tx).await.unwrap();
     let n = david
         .related(k::Author::posts)
-        .join(k::Post::comments)
+        .joins(k::Post::comments)
         .filter(length(k::Comment::body).gt(15))
         .distinct()
         .count(&tx)
@@ -2149,9 +2151,9 @@ async fn associations__eager__test_eager_loading_with_order_on_joined_table_prel
     let tx = cx.tx().await;
     let (posts, sql) = capture(
         j1::Post::query()
-            .join(j1::Post::comments)
-            .order_by(j1::Comment::id.desc())
-            .with(j1::Post::author)
+            .joins(j1::Post::comments)
+            .order(j1::Comment::id.desc())
+            .includes(j1::Post::author)
             .all(&tx),
     )
     .await;
@@ -2170,10 +2172,10 @@ async fn associations__eager__test_eager_loading_with_conditions_on_joined_table
     let (posts, sql) = capture(
         j1::Post::query()
             .distinct()
-            .join(j1::Post::comments)
+            .joins(j1::Post::comments)
             .filter(j1::Comment::body.like("Thank you%"))
-            .with(j1::Post::author)
-            .order_by(j1::Post::id)
+            .includes(j1::Post::author)
+            .order(j1::Post::id)
             .all(&tx),
     )
     .await;
@@ -2185,11 +2187,11 @@ async fn associations__eager__test_eager_loading_with_conditions_on_joined_table
     // `joins: { taggings: :tag }` with `where "tags.name = 'General'"`.
     let (posts, sql) = capture(
         j1::Post::query()
-            .join(j1::Post::taggings)
-            .join(j1::PostTagging::tag)
+            .joins(j1::Post::taggings)
+            .joins(j1::PostTagging::tag)
             .filter(j1::Tag::name.eq("General"))
-            .with(j1::Post::author)
-            .order_by(j1::Post::id)
+            .includes(j1::Post::author)
+            .order(j1::Post::id)
             .all(&tx),
     )
     .await;
@@ -2201,12 +2203,12 @@ async fn associations__eager__test_eager_loading_with_conditions_on_joined_table
     // `taggings_tags`.
     let (posts, sql) = capture(
         j1::Post::query()
-            .join(j1::Post::taggings)
-            .join(j1::PostTagging::tag)
+            .joins(j1::Post::taggings)
+            .joins(j1::PostTagging::tag)
             .join_alias::<TaggingsTags, _, _>(j1::Tag::taggings)
             .filter(TaggingsTags::col(j1::Tagging::super_tag_id).eq(2))
-            .with(j1::Post::author)
-            .order_by(j1::Post::id)
+            .includes(j1::Post::author)
+            .order(j1::Post::id)
             .all(&tx),
     )
     .await;
@@ -2221,11 +2223,11 @@ async fn associations__eager__test_eager_loading_with_conditions_on_join_model_p
     let tx = cx.tx().await;
     let (authors, sql) = capture(
         j1::Author::query()
-            .join(j1::Author::posts)
-            .join(j1::Post::comments)
+            .joins(j1::Author::posts)
+            .joins(j1::Post::comments)
             .filter(j1::Post::title.like("Welcome%"))
-            .order_by(j1::Author::id)
-            .with(j1::Author::author_address)
+            .order(j1::Author::id)
+            .includes(j1::Author::author_address)
             .all(&tx),
     )
     .await;
@@ -2241,8 +2243,8 @@ async fn associations__eager__test_preload_belongs_to_uses_exclusive_scope() {
     let tx = cx.tx().await;
     let people = F3Person::query()
         .filter(F3Person::gender.eq("M"))
-        .order_by(F3Person::id)
-        .with(F3Person::primary_contact)
+        .order(F3Person::id)
+        .includes(F3Person::primary_contact)
         .all(&tx)
         .await
         .unwrap();
@@ -2265,8 +2267,8 @@ async fn associations__eager__test_preload_has_many_uses_exclusive_scope() {
     let tx = cx.tx().await;
     let people = F3Person::query()
         .filter(F3Person::gender.eq("M"))
-        .order_by(F3Person::id)
-        .with(F3Person::agents)
+        .order(F3Person::id)
+        .includes(F3Person::agents)
         .all(&tx)
         .await
         .unwrap();
@@ -2285,8 +2287,8 @@ async fn associations__eager__test_preload_has_many_using_primary_key() {
     // `clients_using_primary_key` joins `firm_name` to the firm's `name`: Rails' `expected` is the
     // same rows read lazily, and the recorded value is both sides of the `assert_equal`.
     let firm = FirmPk::query()
-        .order_by(FirmPk::id)
-        .with(FirmPk::clients_using_primary_key)
+        .order(FirmPk::id)
+        .includes(FirmPk::clients_using_primary_key)
         .first(&tx)
         .await
         .unwrap()
@@ -2307,7 +2309,7 @@ async fn associations__eager__test_include_has_many_using_primary_key() {
     let tx = cx.tx().await;
     let firms = FirmPk::query()
         .eager_load_as::<ClientsUsingPrimaryKeysCompanies, _, _>(FirmPk::clients_using_primary_key)
-        .order_by(ClientsUsingPrimaryKeysCompanies::col(e3::PkClient::name))
+        .order(ClientsUsingPrimaryKeysCompanies::col(e3::PkClient::name))
         .filter(FirmPk::id.eq(Id::new(1)))
         .all(&tx)
         .await
@@ -2332,8 +2334,8 @@ async fn associations__eager__test_preload_has_one_using_primary_key() {
     // `account_using_primary_key` is `-> { order("id") }, primary_key: "firm_id"`; the recorded
     // `accounts` row carries the one column named `"a" * max_identifier_length`.
     let firm = FirmPk::query()
-        .order_by(FirmPk::id)
-        .with(FirmPk::account_using_primary_key)
+        .order(FirmPk::id)
+        .includes(FirmPk::account_using_primary_key)
         .first(&tx)
         .await
         .unwrap()
@@ -2351,7 +2353,7 @@ async fn associations__eager__test_include_has_one_using_primary_key() {
     // `includes` + `order("accounts.id")` references the table: an `eager_load`.
     let firms = FirmPk::query()
         .eager_load(FirmPk::account_using_primary_key)
-        .order_by(Account::id)
+        .order(Account::id)
         .all(&tx)
         .await
         .unwrap();
@@ -2377,7 +2379,7 @@ async fn associations__eager__test_preloading_empty_belongs_to() {
         .create(&tx)
         .await
         .unwrap();
-    let (client, sql) = capture(Client::query().with(Client::firm).find(c.id, &tx)).await;
+    let (client, sql) = capture(Client::query().includes(Client::firm).find(c.id, &tx)).await;
     check("L1303", &sql.statements.len());
     let client = client.unwrap();
     check("L1305", &client.client_of);
@@ -2393,7 +2395,7 @@ async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
         .await
         .unwrap();
     let max = k::Post::query()
-        .order_by(k::Post::id.desc())
+        .order(k::Post::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -2408,7 +2410,7 @@ async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
         .unwrap();
     let (loaded, sql) = capture(
         k::PostTagging::query()
-            .with(k::PostTagging::taggable.optional())
+            .includes(k::PostTagging::taggable.optional())
             .filter(k::PostTagging::id.eq(t.id))
             .first(&tx),
     )
@@ -2426,7 +2428,7 @@ async fn associations__eager__test_preloading_through_empty_belongs_to() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let max = Company::query()
-        .order_by(Company::id.desc())
+        .order(Company::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -2439,7 +2441,7 @@ async fn associations__eager__test_preloading_through_empty_belongs_to() {
         .unwrap();
     let (_client, sql) = capture(async {
         F3Client::query()
-            .with(F3Client::accounts)
+            .includes(F3Client::accounts)
             .find(*c.id.get(), &tx)
             .await
             .unwrap()
@@ -2454,7 +2456,7 @@ async fn associations__eager__test_preloading_has_many_through_with_distinct() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = k::Author::query()
-        .with(k::Author::unique_categorized_posts)
+        .includes(k::Author::unique_categorized_posts)
         .filter(k::Author::id.eq(Id::new(2)))
         .first(&tx)
         .await
@@ -2477,7 +2479,7 @@ async fn associations__eager__test_preloading_has_one_using_reorder() {
     // the scope replaces the default order, on `related` and on a preload alike. L1339
     // (`assert_not_equal author.post, author.reordered_post`) records the second operand.
     let author = EgTempAuthor::query()
-        .order_by(EgTempAuthor::id)
+        .order(EgTempAuthor::id)
         .first(&tx)
         .await
         .unwrap()
@@ -2489,8 +2491,8 @@ async fn associations__eager__test_preloading_has_one_using_reorder() {
         .unwrap();
     check("L1339", &reordered);
     let preloaded = EgTempAuthor::query()
-        .order_by(EgTempAuthor::id)
-        .with(EgTempAuthor::reordered_post)
+        .order(EgTempAuthor::id)
+        .includes(EgTempAuthor::reordered_post)
         .first(&tx)
         .await
         .unwrap()
@@ -2509,9 +2511,9 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
     // `sponsorable_type` / `sponsorable_id` columns the reference names.
     let (sponsor, sql) = capture(async {
         AhSponsor::query()
-            .with(AhSponsor::thing)
+            .includes(AhSponsor::thing)
             .filter(AhSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
-            .order_by(AhSponsor::id)
+            .order(AhSponsor::id)
             .first(&tx)
             .await
             .unwrap()
@@ -2601,7 +2603,7 @@ async fn associations__eager__test_preloading_has_many_through_with_custom_scope
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = h::Project::query()
-        .with(h::Project::developers_named_david)
+        .includes(h::Project::developers_named_david)
         .filter(h::Project::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -2617,9 +2619,9 @@ async fn associations__eager__test_preloading_does_not_cache_has_many_associatio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = k::Author::query()
-        .with(k::Author::comments_with_order_and_conditions)
-        .with(k::Author::posts)
-        .order_by(k::Author::id)
+        .includes(k::Author::comments_with_order_and_conditions)
+        .includes(k::Author::posts)
+        .order(k::Author::id)
         .first(&tx)
         .await
         .unwrap()
@@ -2636,8 +2638,8 @@ async fn associations__eager__test_preloading_a_through_association_twice_does_n
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let members = k::Member::query()
-        .with(k::Member::current_membership.with(k::Membership::club))
-        .with(k::Member::club)
+        .includes(k::Member::current_membership.includes(k::Membership::club))
+        .includes(k::Member::club)
         .all(&tx)
         .await
         .unwrap();
@@ -2655,7 +2657,7 @@ async fn associations__eager__test_works_in_combination_with_order_symbol_and_re
     let author = j1::Author::query()
         .eager_load(j1::Author::posts)
         .filter(j1::Post::title.is_not_null())
-        .order_by(j1::Author::name)
+        .order(j1::Author::name)
         .first(&tx)
         .await
         .unwrap()
@@ -2693,7 +2695,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
     let david = SrAuthor::find(Id::new(authors::DAVID), &tx).await.unwrap();
     let essay = david
         .related(SrAuthor::essays)
-        .with(SrEssay::writer)
+        .includes(SrEssay::writer)
         .first(&tx)
         .await
         .unwrap()
@@ -2715,7 +2717,7 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
     let members = k::Member::query()
         // `preload(:current_membership).includes(current_membership: :club)`: naming the relation
         // twice would make its accessor ambiguous, so it is the one nested include.
-        .with(k::Member::current_membership.with(k::Membership::club))
+        .includes(k::Member::current_membership.includes(k::Membership::club))
         .all(&tx)
         .await
         .unwrap();
@@ -2751,7 +2753,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
     let david = SrAuthor::find(Id::new(authors::DAVID), &tx).await.unwrap();
     let essay = david
         .related(SrAuthor::essays)
-        .with(SrEssay::writer)
+        .includes(SrEssay::writer)
         .first(&tx)
         .await
         .unwrap()
@@ -2780,9 +2782,9 @@ async fn associations__eager__test_including_associations_with_where_not_adds_im
     let tx = cx.tx().await;
     let (author, sql) = capture(
         j1::Author::query()
-            .join(j1::Author::posts)
+            .joins(j1::Author::posts)
             .filter(j1::Post::title.ne("Welcome to the weblog"))
-            .with(j1::Author::posts)
+            .includes(j1::Author::posts)
             .last(&tx),
     )
     .await;
@@ -2798,10 +2800,10 @@ async fn associations__eager__test_preloading_a_polymorphic_association_with_ref
     // `includes(:tags).references(:tags).where("tags.name = ?", "General")`: the tags joined for
     // the condition, read as a preload.
     let post = f1::Post::query()
-        .join(f1::Post::tags)
+        .joins(f1::Post::tags)
         .filter(f1::Tag::name.eq("General"))
-        .with(f1::Post::tags)
-        .order_by(f1::Post::id)
+        .includes(f1::Post::tags)
+        .order(f1::Post::id)
         .first(&tx)
         .await
         .unwrap();
@@ -2838,7 +2840,7 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
                 Id::<MpSponsor>::new(256_486_143),
                 Id::<MpSponsor>::new(258_575_788),
             ]))
-            .with(
+            .includes(
                 MpSponsor::sponsorable
                     .under::<MpAuthor, _>(MpAuthor::post)
                     .under::<MpMember, _>(MpMember::membership),
@@ -2891,9 +2893,9 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
                 Id::<MpSponsor>::new(256_486_143),
                 Id::<MpSponsor>::new(258_575_788),
             ]))
-            .with(
+            .includes(
                 MpSponsor::sponsorable
-                    .under::<MpAuthor, _>(MpAuthor::post.with(MpPost::first_comment))
+                    .under::<MpAuthor, _>(MpAuthor::post.includes(MpPost::first_comment))
                     .under::<MpMember, _>(MpMember::membership),
             )
             .all(&tx)
@@ -2935,8 +2937,8 @@ async fn associations__eager__test_preloading_belongs_to_association_associated_
     let tx = cx.tx().await;
     let posts = ShBlogPost::query()
         .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
-        .order_by(ShBlogPost::id)
-        .with(ShBlogPost::comments.order_by(ShComment::id))
+        .order(ShBlogPost::id)
+        .includes(ShBlogPost::comments.order(ShComment::id))
         .all(&tx)
         .await
         .unwrap();
@@ -2945,7 +2947,7 @@ async fn associations__eager__test_preloading_belongs_to_association_associated_
     for post in &posts {
         let read = post
             .related(ShBlogPost::comments)
-            .order_by(ShComment::id)
+            .order(ShComment::id)
             .all(&tx)
             .await
             .unwrap();
@@ -2966,7 +2968,7 @@ async fn associations__eager__test_preloading_belongs_to_association_sql() {
     let (comments, sql) = capture(async {
         let posts = ShBlogPost::query()
             .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
-            .with(ShBlogPost::comments)
+            .includes(ShBlogPost::comments)
             .all(&tx)
             .await?;
         Ok::<_, Error>(
@@ -2993,8 +2995,8 @@ async fn associations__eager__test_preloading_has_many_association_associated_by
     let tx = cx.tx().await;
     let comments = ShComment::query()
         .filter(ShComment::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
-        .order_by(ShComment::id)
-        .with(ShComment::blog_post)
+        .order(ShComment::id)
+        .includes(ShComment::blog_post)
         .all(&tx)
         .await
         .unwrap();
@@ -3039,7 +3041,7 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
     }
     let comments = CrCpkComment::query()
         .eager_load(CrCpkComment::post)
-        .order_by(CrCpkComment::id)
+        .order(CrCpkComment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -3090,9 +3092,9 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
     }
     let results = CrOrder::query()
         .filter(CrOrder::shop_id.in_list([200, 300]))
-        .order_by(CrOrder::shop_id)
+        .order(CrOrder::shop_id)
         .eager_load(CrOrder::order_agreements)
-        .order_by(CrOrderAgreement::signature)
+        .order(CrOrderAgreement::signature)
         .all(&tx)
         .await
         .unwrap();
@@ -3210,8 +3212,8 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .with(Author::special_post_comments)
-            .order_by(Author::id)
+            .includes(Author::special_post_comments)
+            .order(Author::id)
             .first(&tx)
             .await
             .unwrap()
@@ -3265,8 +3267,8 @@ mod sti {
                 Id::new(comment_a.id.into_inner()),
                 Id::new(comment_b.id.into_inner()),
             ]))
-            .with(AuthoredSpecialComment::author)
-            .order_by(AuthoredSpecialComment::id)
+            .includes(AuthoredSpecialComment::author)
+            .order(AuthoredSpecialComment::id)
             .all(&tx)
             .await
             .unwrap();
@@ -3281,8 +3283,8 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .with(Author::very_special_comments)
-            .order_by(Author::id)
+            .includes(Author::very_special_comments)
+            .order(Author::id)
             .all(&tx)
             .await
             .unwrap();
@@ -3299,8 +3301,8 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .with(Author::special_nonexistent_post_comments)
-            .order_by(Author::id)
+            .includes(Author::special_nonexistent_post_comments)
+            .order(Author::id)
             .first(&tx)
             .await
             .unwrap()
@@ -3318,7 +3320,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let posts = SpecialPost::query()
-            .with(SpecialPost::comments)
+            .includes(SpecialPost::comments)
             .all(&tx)
             .await
             .unwrap();
@@ -3331,7 +3333,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = Post::query()
-            .with(Post::very_special_comment)
+            .includes(Post::very_special_comment)
             .filter(Post::id.eq(Id::<Post>::new(4)))
             .first(&tx)
             .await
@@ -3349,7 +3351,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = Post::query()
-            .with(Post::special_comments)
+            .includes(Post::special_comments)
             .filter(Post::id.eq(Id::<Post>::new(4)))
             .first(&tx)
             .await
@@ -3373,7 +3375,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = Post::query()
-            .with(Post::special_categories)
+            .includes(Post::special_categories)
             .filter(Post::id.eq(Id::<Post>::new(6)))
             .first(&tx)
             .await
@@ -3390,7 +3392,7 @@ mod sti {
     async fn associations__eager__test_load_with_sti_sharing_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comments, sql) = capture(Comment::query().with(Comment::post).all(&tx)).await;
+        let (comments, sql) = capture(Comment::query().includes(Comment::post).all(&tx)).await;
         comments.unwrap();
         check("L1164", &sql.statements.len());
     }
@@ -3424,7 +3426,7 @@ mod sti_taggings {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let post = Post::query()
-            .with(Post::taggings)
+            .includes(Post::taggings)
             .find(2, &tx)
             .await
             .unwrap();
@@ -3439,7 +3441,7 @@ mod sti_taggings {
             &relation("Tagging", &Ok::<_, loco_orm::Error>(rows)),
         );
         let post = SpecialPost::query()
-            .with(SpecialPost::taggings)
+            .includes(SpecialPost::taggings)
             .find(2, &tx)
             .await
             .unwrap();
@@ -3466,9 +3468,9 @@ async fn associations__eager__test_joins_with_includes_should_preload_via_joins(
     // spelling of the same decision (the existing join is reused, one statement).
     let (list, sql) = capture(
         Post::query()
-            .join(Post::comments)
+            .joins(Post::comments)
             .eager_load(Post::comments)
-            .order_by(Post::id.desc())
+            .order(Post::id.desc())
             .all(&tx),
     )
     .await;
@@ -3557,7 +3559,7 @@ async fn associations__eager__test_belongs_to_association_ignores_the_scoping() 
     let post = comment.related(Comment::post).first(&tx).await.unwrap();
     check("L1411", &post);
     let preloaded = Comment::query()
-        .with(Comment::post)
+        .includes(Comment::post)
         .filter(Comment::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -3583,12 +3585,12 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
     let scoped = Comment::filter(Comment::id.is_null()).scoping();
     let comments = post
         .related(Post::comments)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(&tx)
         .await;
     check("L1421", &relation("Comment", &comments));
     let preloaded = Post::query()
-        .with(Post::comments)
+        .includes(Post::comments)
         .filter(Post::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -3625,8 +3627,8 @@ async fn associations__eager__test_has_and_belongs_to_many_should_not_instantiat
     let tx = cx.tx().await;
     // `Category.includes(:posts)`: general (1) and technology (2) both hold the welcome post.
     let categories = Category::query()
-        .with(Category::posts)
-        .order_by(Category::id)
+        .includes(Category::posts)
+        .order(Category::id)
         .all(&tx)
         .await
         .unwrap();
@@ -3659,7 +3661,7 @@ async fn associations__eager__test_nested_loading_does_not_raise_exception_when_
     // An unknown relation name does not compile (the UI probe of D212); what is left to observe is that a
     // nested preload under a parent that is not there reads nothing and raises nothing.
     let post = t3::Post::query()
-        .with(t3::Post::author.with(t3::Author::posts))
+        .includes(t3::Post::author.includes(t3::Author::posts))
         .filter(t3::Post::id.eq(Id::new(3)))
         .first(&tx)
         .await
@@ -3698,8 +3700,8 @@ async fn associations__eager__test_associations_loaded_for_all_records() {
     }
     let categories = Category::query()
         .filter(Category::id.in_list(ids))
-        .with(Category::posts.with(N1Post::special_comments))
-        .order_by(Category::id)
+        .includes(Category::posts.includes(N1Post::special_comments))
+        .order(Category::id)
         .all(&tx)
         .await
         .unwrap();
@@ -3717,7 +3719,7 @@ async fn associations__eager__test_loading_from_an_association_that_has_a_hash_o
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = k::Author::query()
-        .with(k::Author::hello_posts_with_hash_conditions)
+        .includes(k::Author::hello_posts_with_hash_conditions)
         .filter(k::Author::id.eq(Id::new(1)))
         .first(&tx)
         .await
@@ -3740,7 +3742,7 @@ async fn associations__eager__test_should_work_inverse_of_with_eager_load() {
     // `author.posts.first.author`: the owner is already in hand, so the post's author is it.
     let first = david
         .related(EgInvAuthor::posts)
-        .order_by(EgInvPost::id)
+        .order(EgInvPost::id)
         .first(&tx)
         .await
         .unwrap()

@@ -130,7 +130,7 @@ async fn post(db: &Db, id: i64) -> Post {
 
 async fn state(db: &Db) -> Value {
     let authors: Vec<Value> = Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap()
@@ -138,7 +138,7 @@ async fn state(db: &Db) -> Value {
         .map(|a| json!([a.id.into_inner(), ts(&a.created_at), ts(&a.updated_at)]))
         .collect();
     let editors: Vec<Value> = Editor::query()
-        .order_by(Editor::id)
+        .order(Editor::id)
         .all(db)
         .await
         .unwrap()
@@ -146,7 +146,7 @@ async fn state(db: &Db) -> Value {
         .map(|e| json!([e.id.into_inner(), ots(&e.edited_at), ts(&e.updated_at)]))
         .collect();
     let posts: Vec<Value> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap()
@@ -162,7 +162,7 @@ async fn state(db: &Db) -> Value {
         })
         .collect();
     let comments: Vec<Value> = Comment::query()
-        .order_by(Comment::id)
+        .order(Comment::id)
         .all(db)
         .await
         .unwrap()
@@ -285,25 +285,25 @@ async fn tc07(db: &Db) -> Value {
 /// stamps are checked for presence and then fixed to one value on both sides); `record_timestamps:` overrides.
 async fn tc08(db: &Db) -> Value {
     let later = at(90).await;
-    let n = Author::insert_many([Author::new().name("cy"), Author::new().name("di")])
+    let n = Author::insert_all([Author::new().name("cy"), Author::new().name("di")])
         .run(&later)
         .await
         .unwrap();
     let ins = json!({"n": n, "sql": take()});
     let old = at_s("2026-12-02T00:00:00Z");
-    let n = Stamp::insert_many([Stamp::new().label("a").created_at(old).updated_at(old)])
+    let n = Stamp::insert_all([Stamp::new().label("a").created_at(old).updated_at(old)])
         .run(&later)
         .await
         .unwrap();
     let plain = json!({"n": n, "sql": take()});
-    let n = Stamp::insert_many([Stamp::new().label("b")])
+    let n = Stamp::insert_all([Stamp::new().label("b")])
         .record_timestamps(true)
         .run(&later)
         .await
         .unwrap();
     let forced = json!({"n": n, "sql": take()});
     let up = at(100).await;
-    Author::upsert_many([
+    Author::upsert_all([
         Author::new().id(Id::<Author>::new(1)).name("ann"),
         Author::new().id(Id::<Author>::new(2)).name("bobby"),
     ])
@@ -313,8 +313,8 @@ async fn tc08(db: &Db) -> Value {
     .await
     .unwrap();
     let upsert = json!({"sql": take()});
-    let authors = Author::query().order_by(Author::id).all(db).await.unwrap();
-    let stamps = Stamp::query().order_by(Stamp::id).all(db).await.unwrap();
+    let authors = Author::query().order(Author::id).all(db).await.unwrap();
+    let stamps = Stamp::query().order(Stamp::id).all(db).await.unwrap();
     let seen = json!({
         "authors": authors.iter().map(|a| json!([a.id.into_inner(), a.name, a.created_at != at_s("2026-12-01T09:00:00Z"), a.updated_at != at_s("2026-12-01T09:00:00Z")])).collect::<Vec<_>>(),
         "stamps": stamps.iter().map(|s| json!([s.id.into_inner(), s.label, s.created_at != old, s.updated_at != old])).collect::<Vec<_>>()});

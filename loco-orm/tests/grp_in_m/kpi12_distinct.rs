@@ -21,13 +21,13 @@ async fn battery(ex: &impl Writes<DoPost>) -> Result<()> {
     assert_eq!(rows.iter().map(|r| r.author).collect::<Vec<_>>(), [1, 2, 3]);
     let best = DoPost::query()
         .distinct_on(DoPost::author)
-        .order_by(DoPost::score.desc())
+        .order(DoPost::score.desc())
         .all(ex)
         .await?;
     assert_eq!(best.iter().map(|r| r.score).collect::<Vec<_>>(), [9, 3, 7]);
     let filtered = DoPost::filter(DoPost::score.gt(2))
         .distinct_on(DoPost::author)
-        .order_by(DoPost::score.asc())
+        .order(DoPost::score.asc())
         .all(ex)
         .await?;
     assert_eq!(

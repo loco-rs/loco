@@ -29,7 +29,7 @@ async fn ids<S, I>(q: Query<Book, S>, db: &Db) -> Vec<i64>
 where
     Book: loco_orm::scope::Within<S, I>,
 {
-    q.order_by(Book::id)
+    q.order(Book::id)
         .ids(db)
         .await
         .unwrap()
@@ -61,7 +61,7 @@ fn aid(n: i64) -> Id<Author> {
 
 /// Q01 `or` between two relations with the same join.
 async fn q01(db: &Db) -> Value {
-    let a = || Book::query().join(Book::author);
+    let a = || Book::query().joins(Book::author);
     json!(
         ids(
             a().filter(Author::name.eq("Ann"))
@@ -74,7 +74,7 @@ async fn q01(db: &Db) -> Value {
 
 /// Q02 `or` with a left join and an IS NULL.
 async fn q02(db: &Db) -> Value {
-    let a = || Book::query().left_join(Book::author);
+    let a = || Book::query().left_joins(Book::author);
     json!(
         ids(
             a().filter(Book::rating.is_null())
@@ -97,21 +97,21 @@ async fn q03(db: &Db) -> Value {
 /// Q04 `reorder` replaces the order.
 async fn q04(db: &Db) -> Value {
     json!({
-        "reordered": raw_ids(Book::query().order_by(Book::title).reorder(Book::id.desc()), db).await,
-        "added": raw_ids(Book::query().order_by(Book::status).order_by(Book::id.desc()), db).await,
+        "reordered": raw_ids(Book::query().order(Book::title).reorder(Book::id.desc()), db).await,
+        "added": raw_ids(Book::query().order(Book::status).order(Book::id.desc()), db).await,
     })
 }
 
 /// Q05 `reselect` replaces the select list.
 async fn q05(db: &Db) -> Value {
     let rows: Vec<(Id<Book>, Option<i32>)> = Book::filter(Book::author_id.eq(aid(2)))
-        .order_by(Book::id)
+        .order(Book::id)
         .reselect((Book::id, Book::rating))
         .all(db)
         .await
         .unwrap();
     let titles: Vec<String> = Book::filter(Book::author_id.eq(aid(2)))
-        .order_by(Book::id)
+        .order(Book::id)
         .select(Book::title)
         .all(db)
         .await
@@ -121,9 +121,8 @@ async fn q05(db: &Db) -> Value {
 
 /// Q06 `unscope` of the whole where, of one column, of the order.
 async fn q06(db: &Db) -> Value {
-    let q = || {
-        Book::filter(Book::status.eq("draft") & Book::author_id.eq(aid(1))).order_by(Book::title)
-    };
+    let q =
+        || Book::filter(Book::status.eq("draft") & Book::author_id.eq(aid(1))).order(Book::title);
     json!({
         "where": ids(q().unscope(Clause::Where), db).await,
         "column": ids(q().unscope(Book::status), db).await,
@@ -136,7 +135,7 @@ async fn q06(db: &Db) -> Value {
 async fn q07(db: &Db) -> Value {
     let q = || {
         Book::filter(Book::status.eq("draft"))
-            .order_by(Book::id.desc())
+            .order(Book::id.desc())
             .limit(2)
     };
     let mut except_order = raw_ids(q().unscope(Clause::Order), db).await;
@@ -178,8 +177,8 @@ async fn q09(db: &Db) -> Value {
 /// Q10 `in_order_of` after a where, and with the order it adds to.
 async fn q10(db: &Db) -> Value {
     json!({
-        "filtered": raw_ids(Book::filter(Book::author_id.eq(aid(1))).in_order_of(Book::status, ["archived", "draft"]).order_by(Book::id), db).await,
-        "after_order": raw_ids(Book::query().order_by(Book::author_id.desc()).in_order_of(Book::status, ["published", "archived"]).order_by(Book::id), db).await,
+        "filtered": raw_ids(Book::filter(Book::author_id.eq(aid(1))).in_order_of(Book::status, ["archived", "draft"]).order(Book::id), db).await,
+        "after_order": raw_ids(Book::query().order(Book::author_id.desc()).in_order_of(Book::status, ["published", "archived"]).order(Book::id), db).await,
     })
 }
 
@@ -244,15 +243,15 @@ async fn q16(db: &Db) -> Value {
 /// Q17 `reorder` then `reverse_order`, and `regroup`.
 async fn q17(db: &Db) -> Value {
     let counts: Vec<(Id<Author>, i64)> = Book::query()
-        .group_by(Book::status)
+        .group(Book::status)
         .regroup(Book::author_id)
-        .order_by(Book::author_id)
+        .order(Book::author_id)
         .select((Book::author_id, loco_orm::sql::count()))
         .all(db)
         .await
         .unwrap();
     json!({
-        "reversed": raw_ids(Book::query().order_by(Book::title).reorder(Book::position).reverse_order(), db).await,
+        "reversed": raw_ids(Book::query().order(Book::title).reorder(Book::position).reverse_order(), db).await,
         "regrouped": counts.into_iter().map(|(a, c)| [a.into_inner(), c]).collect::<Vec<_>>(),
     })
 }

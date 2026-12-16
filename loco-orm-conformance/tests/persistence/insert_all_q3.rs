@@ -12,7 +12,7 @@ const FIXTURES: &[&str] = &["books"];
 async fn insert_all__test_insert_all_returns_nothing_if_returning_is_empty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let inserted = Book::insert_many([Book::new().name("Rework").author_id(1)])
+    let inserted = Book::insert_all([Book::new().name("Rework").author_id(1)])
         .run(&tx)
         .await;
     // One row went in and nothing came back: no column is listed.
@@ -25,7 +25,7 @@ async fn insert_all__test_insert_all_returns_requested_fields() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Value only: loco-orm's `RETURNING` lists every column, Rails' lists `id, name`.
-    let rows = Book::insert_many([Book::new().name("Rework").author_id(1)])
+    let rows = Book::insert_all([Book::new().name("Rework").author_id(1)])
         .returning(&tx)
         .await;
     check(
@@ -88,7 +88,7 @@ async fn insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_ind
     .unwrap();
     let names = Book::query()
         .filter(Book::isbn.eq("1974522598"))
-        .order_by(Book::name.asc())
+        .order(Book::name.asc())
         .select(Book::name)
         .all(&tx)
         .await;
@@ -113,7 +113,7 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
             .peaktemp(t)
             .unitsales(s)
     };
-    Measurement::upsert_many([
+    Measurement::upsert_all([
         row("1", day(1, 12), 1, 1),
         row("2", day(30, 11), 2, 2),
         row("2", day(29, 11), 0, 0),

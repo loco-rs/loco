@@ -54,7 +54,7 @@ async fn run(url: &str) {
     }
     let titles = DPost::query()
         .distinct()
-        .order_by(DPost::updater_id.desc())
+        .order(DPost::updater_id.desc())
         .select(DPost::title)
         .all(&db)
         .await;

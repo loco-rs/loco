@@ -81,7 +81,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     }
 
     // Parents read without `with_count`; one statement counts them all, aligned.
-    let authors = Author::query().order_by(Author::id).all(db).await?;
+    let authors = Author::query().order(Author::id).all(db).await?;
     let seen = capture(db);
     let counts = Author::count_for(Author::books, &authors, db).await?;
     assert_eq!(counts, [2, 1, 0]);
@@ -117,7 +117,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // It agrees with `with_count`.
     let with = Author::query()
         .with_count(Author::books)
-        .order_by(Author::id)
+        .order(Author::id)
         .all(db)
         .await?;
     let from_with: Vec<i64> = with.iter().map(|a| a.books_count()).collect();
@@ -134,8 +134,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new().shop_id(shop).cart_id(cart).create(db).await?;
     }
     let carts = Cart::query()
-        .order_by(Cart::shop_id)
-        .order_by(Cart::id)
+        .order(Cart::shop_id)
+        .order(Cart::id)
         .all(db)
         .await?;
     assert_eq!(carts.len(), 3);

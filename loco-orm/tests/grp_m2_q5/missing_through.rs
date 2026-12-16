@@ -58,7 +58,7 @@ const ROWS: [&str; 4] = [
 
 async fn names(db: &Db, cond: Cond<Ma>) -> Result<Vec<String>> {
     Ma::filter(cond)
-        .order_by(Ma::name)
+        .order(Ma::name)
         .select(Ma::name)
         .all(db)
         .await
@@ -81,10 +81,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     // The join the Rails answer is defined by agrees (distinct, the join repeats a row).
     let joined: Vec<String> = Ma::query()
-        .left_join(Ma::ds)
+        .left_joins(Ma::ds)
         .filter(Md::id.is_null())
         .distinct()
-        .order_by(Ma::name)
+        .order(Ma::name)
         .select(Ma::name)
         .all(db)
         .await?;

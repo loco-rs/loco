@@ -12,7 +12,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let row = || CkCart::new().id(2).shop_id(1).title("My cart");
-    let inserted = CkCart::upsert_many([row()])
+    let inserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .ignore()
         .run(&tx)
@@ -23,7 +23,7 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_
         _ => None,
     };
     check("L300", &message(&inserted));
-    let upserted = CkCart::upsert_many([row()])
+    let upserted = CkCart::upsert_all([row()])
         .on_conflict(CkCart::id)
         .update_all_columns()
         .run(&tx)

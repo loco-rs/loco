@@ -96,7 +96,7 @@ async fn single_columns() -> Result<()> {
     let Seeded { db, alice, .. } = setup().await?;
 
     let titles: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(&db)
         .await?;
@@ -104,7 +104,7 @@ async fn single_columns() -> Result<()> {
 
     // A nullable column is an `Option`.
     let bodies: Vec<Option<String>> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::body)
         .all(&db)
         .await?;
@@ -117,14 +117,14 @@ async fn single_columns() -> Result<()> {
     let owners: Vec<Id<User>> = Post::query()
         .select(Post::user_id)
         .distinct()
-        .order_by(Post::user_id)
+        .order(Post::user_id)
         .all(&db)
         .await?;
     assert_eq!(owners.len(), 2);
     assert_eq!(owners[0], alice);
 
     let first: Option<i32> = Post::query()
-        .order_by(Post::votes.desc())
+        .order(Post::votes.desc())
         .select(Post::votes)
         .first(&db)
         .await?;
@@ -137,9 +137,9 @@ async fn tuples_across_a_join() -> Result<()> {
     let Seeded { db, .. } = setup().await?;
 
     let rows: Vec<(String, String, i32)> = Post::query()
-        .join(Post::user)
+        .joins(Post::user)
         .filter(Post::votes.ge(15))
-        .order_by(Post::id)
+        .order(Post::id)
         .select((User::email, Post::title, Post::votes))
         .all(&db)
         .await?;
@@ -154,8 +154,8 @@ async fn tuples_across_a_join() -> Result<()> {
 
     // A left join makes every column of the joined table optional, NOT NULL or not.
     let rows: Vec<(String, Option<String>)> = User::query()
-        .left_join(User::posts)
-        .order_by((User::id, Post::id))
+        .left_joins(User::posts)
+        .order((User::id, Post::id))
         .select((User::email, Post::title))
         .all(&db)
         .await?;
@@ -179,16 +179,16 @@ async fn grouped_counts() -> Result<()> {
 
     // The shape PLAN names: a typed key and a count per group.
     let per_user: Vec<(Id<User>, i64)> = Post::query()
-        .group_by(Post::user_id)
+        .group(Post::user_id)
         .select((Post::user_id, count()))
-        .order_by(Post::user_id)
+        .order(Post::user_id)
         .all(&db)
         .await?;
     assert_eq!(per_user, [(alice, 3), (bob, 1)]);
 
     // HAVING takes a condition over the groups.
     let busy: Vec<(Id<User>, i64)> = Post::query()
-        .group_by(Post::user_id)
+        .group(Post::user_id)
         .having(count().gt(1))
         .select((Post::user_id, count()))
         .all(&db)
@@ -197,10 +197,10 @@ async fn grouped_counts() -> Result<()> {
 
     // Users without posts are kept by the left join and count zero.
     let with_zero: Vec<(Id<User>, String, i64)> = User::query()
-        .left_join(User::posts)
-        .group_by((User::id, User::email))
+        .left_joins(User::posts)
+        .group((User::id, User::email))
         .select((User::id, User::email, count_of(Post::id)))
-        .order_by(User::id)
+        .order(User::id)
         .all(&db)
         .await?;
     assert_eq!(
@@ -214,9 +214,9 @@ async fn grouped_counts() -> Result<()> {
 
     // A filter applies before grouping.
     let popular: Vec<(Id<User>, i64)> = Post::filter(Post::votes.gt(10))
-        .group_by(Post::user_id)
+        .group(Post::user_id)
         .select((Post::user_id, count()))
-        .order_by(Post::user_id)
+        .order(Post::user_id)
         .all(&db)
         .await?;
     assert_eq!(popular, [(alice, 2), (bob, 1)]);
@@ -230,7 +230,7 @@ async fn aggregates() -> Result<()> {
     // SUM of an `i32` column widens to `i64`; MAX and MIN keep the column type; AVG
     // is `f64`. All three are optional: an aggregate over no rows is NULL.
     let stats: Vec<(Id<User>, Option<i64>, Option<i32>, Option<i32>, Option<f64>)> = Post::query()
-        .group_by(Post::user_id)
+        .group(Post::user_id)
         .select((
             Post::user_id,
             sum(Post::votes),
@@ -238,7 +238,7 @@ async fn aggregates() -> Result<()> {
             min(Post::votes),
             avg(Post::votes),
         ))
-        .order_by(Post::user_id)
+        .order(Post::user_id)
         .all(&db)
         .await?;
     assert_eq!(stats.len(), 2);
@@ -276,7 +276,7 @@ async fn computed_expressions() -> Result<()> {
 
     // Arithmetic keeps the column type.
     let bumped: Vec<i32> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::votes + 1)
         .all(&db)
         .await?;
@@ -284,14 +284,14 @@ async fn computed_expressions() -> Result<()> {
 
     // Functions keep the nullability of their argument.
     let shouted: Vec<(String, i64)> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(2)
         .select((lower(Post::title), length(Post::title)))
         .all(&db)
         .await?;
     assert_eq!(shouted, [("a1".to_string(), 2), ("a2".to_string(), 2)]);
     let bodies: Vec<Option<String>> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(2)
         .select(upper(Post::body))
         .all(&db)
@@ -300,7 +300,7 @@ async fn computed_expressions() -> Result<()> {
 
     // COALESCE removes the `Option`.
     let filled: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(coalesce(Post::body, "(none)"))
         .all(&db)
         .await?;
@@ -309,7 +309,7 @@ async fn computed_expressions() -> Result<()> {
     let distinct: Vec<Option<String>> = Post::query()
         .select(Post::body)
         .distinct()
-        .order_by(Post::body)
+        .order(Post::body)
         .all(&db)
         .await?;
     assert_eq!(distinct.len(), 2);

@@ -168,13 +168,13 @@ async fn a01(db: &impl Executor) -> Value {
 async fn a02(db: &Db) -> Value {
     let rows: Vec<(Date, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
-        .group_by(date(Event::occurred_at))
+        .group(date(Event::occurred_at))
         .select((
             date(Event::occurred_at),
             count(),
             count_distinct(Event::visitor_id),
         ))
-        .order_by(date(Event::occurred_at))
+        .order(date(Event::occurred_at))
         .all(db)
         .await
         .unwrap();
@@ -189,9 +189,9 @@ async fn a02(db: &Db) -> Value {
 async fn a07(db: &Db) -> Value {
     let rows: Vec<(String, i64, i64)> = events_in_r()
         .filter(Event::name.eq("pageview"))
-        .group_by(Event::path)
+        .group(Event::path)
         .select((Event::path, count(), count_distinct(Event::visitor_id)))
-        .order_by((count().desc(), Event::path.asc()))
+        .order((count().desc(), Event::path.asc()))
         .limit(10)
         .all(db)
         .await
@@ -206,9 +206,9 @@ async fn a07(db: &Db) -> Value {
 /// analytics.08 top_referrers.
 async fn a08(db: &Db) -> Value {
     let rows: Vec<(Option<String>, i64)> = visits_in_r()
-        .group_by(Visit::referrer_host)
+        .group(Visit::referrer_host)
         .select((Visit::referrer_host, count()))
-        .order_by((count().desc(), Visit::referrer_host.asc().nulls_first()))
+        .order((count().desc(), Visit::referrer_host.asc().nulls_first()))
         .all(db)
         .await
         .unwrap();
@@ -223,14 +223,14 @@ async fn a08(db: &Db) -> Value {
 async fn a09(db: &Db) -> Value {
     type UtmRow = (Option<String>, Option<String>, Option<String>, i64);
     let rows: Vec<UtmRow> = visits_in_r()
-        .group_by((Visit::utm_source, Visit::utm_medium, Visit::utm_campaign))
+        .group((Visit::utm_source, Visit::utm_medium, Visit::utm_campaign))
         .select((
             Visit::utm_source,
             Visit::utm_medium,
             Visit::utm_campaign,
             count(),
         ))
-        .order_by((
+        .order((
             count().desc(),
             Visit::utm_source.asc().nulls_first(),
             Visit::utm_medium.asc().nulls_first(),
@@ -287,7 +287,7 @@ async fn a25(db: &Db) -> Value {
     let first: Vec<String> = Event::filter(Event::property_id.eq(1))
         .select(Event::path)
         .distinct()
-        .order_by(Event::path)
+        .order(Event::path)
         .limit(5)
         .all(db)
         .await
@@ -298,7 +298,7 @@ async fn a25(db: &Db) -> Value {
 /// analytics.17 goal_conversion_rates.
 async fn a17(db: &Db) -> Value {
     let goals: Vec<Goal> = Goal::filter(Goal::property_id.eq(1))
-        .order_by(Goal::id)
+        .order(Goal::id)
         .all(db)
         .await
         .unwrap();
@@ -334,7 +334,7 @@ async fn a18(db: &Db) -> Value {
     let paths: Vec<String> = q()
         .select(Event::path)
         .distinct()
-        .order_by(Event::path)
+        .order(Event::path)
         .all(db)
         .await
         .unwrap();
@@ -348,9 +348,9 @@ async fn a12(db: &Db) -> Value {
             .select((
                 Visit::id,
                 Visit::started_at,
-                lag(Visit::started_at).over(Window::new().order_by((Visit::started_at, Visit::id))),
+                lag(Visit::started_at).over(Window::new().order((Visit::started_at, Visit::id))),
             ))
-            .order_by((Visit::started_at, Visit::id))
+            .order((Visit::started_at, Visit::id))
             .all(db)
             .await
             .unwrap();
@@ -368,13 +368,13 @@ async fn a12(db: &Db) -> Value {
 async fn a13(db: &Db) -> Value {
     let rows: Vec<(Date, Option<Decimal>, Option<Decimal>)> = events_in_r()
         .filter(Event::revenue.is_not_null())
-        .group_by(date(Event::occurred_at))
+        .group(date(Event::occurred_at))
         .select((
             date(Event::occurred_at),
             sum(Event::revenue),
-            sum(sum(Event::revenue)).over(Window::new().order_by(date(Event::occurred_at))),
+            sum(sum(Event::revenue)).over(Window::new().order(date(Event::occurred_at))),
         ))
-        .order_by(date(Event::occurred_at))
+        .order(date(Event::occurred_at))
         .all(db)
         .await
         .unwrap();
@@ -394,18 +394,18 @@ async fn a14(db: &Db) -> Value {
     let ranked = Query::<RankedPath>::derived(
         events_in_r()
             .filter(Event::name.eq("pageview"))
-            .group_by(Event::path)
+            .group(Event::path)
             .select((
                 Event::path.as_(RankedPath::path),
                 count().as_(RankedPath::pageviews),
                 dense_rank()
-                    .over(Window::new().order_by(count().desc()))
+                    .over(Window::new().order(count().desc()))
                     .as_(RankedPath::rnk),
             )),
     );
     let rows: Vec<(String, i64, i64)> = ranked
         .filter(RankedPath::rnk.le(5))
-        .order_by((RankedPath::rnk, RankedPath::path))
+        .order((RankedPath::rnk, RankedPath::path))
         .select((RankedPath::path, RankedPath::pageviews, RankedPath::rnk))
         .all(db)
         .await
@@ -432,14 +432,14 @@ async fn a15(db: &Db) -> Value {
     let rows = Query::<DurRow>::derived(
         closed().select((
             row_number()
-                .over(Window::new().order_by((Visit::duration_s, Visit::id)))
+                .over(Window::new().order((Visit::duration_s, Visit::id)))
                 .as_(DurRow::rn),
             coalesce(Visit::duration_s, 0).as_(DurRow::duration_s),
         )),
     );
     let picked: Vec<i32> = rows
         .filter(DurRow::rn.in_list(mids.clone()))
-        .order_by(DurRow::rn)
+        .order(DurRow::rn)
         .select(DurRow::duration_s)
         .all(db)
         .await
@@ -452,7 +452,7 @@ async fn a15(db: &Db) -> Value {
 /// analytics.26 float_roundtrip.
 async fn a26(db: &Db) -> Value {
     let rows: Vec<(Id<Visitor>, Option<f64>)> = Visitor::filter(Visitor::id.le(Id::new(6)))
-        .order_by(Visitor::id)
+        .order(Visitor::id)
         .select((Visitor::id, Visitor::screen_scale))
         .all(db)
         .await
@@ -468,7 +468,7 @@ async fn a26(db: &Db) -> Value {
 async fn a27(db: &Db) -> Value {
     let rows: Vec<(String, Option<bool>, i64)> =
         Visitor::filter(Visitor::id.in_query(visits_in_r().select(Visit::visitor_id)))
-            .group_by((Visitor::device, Visitor::country_code.is_not_null()))
+            .group((Visitor::device, Visitor::country_code.is_not_null()))
             .select((
                 Visitor::device,
                 Visitor::country_code.is_not_null(),
@@ -503,14 +503,14 @@ async fn a28(db: &Db) -> Value {
                 .over(
                     Window::new()
                         .partition_by(Event::visitor_id)
-                        .order_by((Event::occurred_at.desc(), Event::id.desc())),
+                        .order((Event::occurred_at.desc(), Event::id.desc())),
                 )
                 .as_(LatestEvent::rn),
         )),
     );
     let rows: Vec<(Id<Visitor>, Id<Event>, String)> = latest
         .filter(LatestEvent::rn.eq(1))
-        .order_by(LatestEvent::visitor_id)
+        .order(LatestEvent::visitor_id)
         .limit(20)
         .select((
             LatestEvent::visitor_id,
@@ -621,7 +621,7 @@ async fn a10(db: &Db) -> Value {
     let firsts: Vec<(Id<Visitor>, Option<String>)> =
         Visit::filter(Visit::visitor_id.in_list(visitors))
             .select((Visit::visitor_id, Visit::referrer_host))
-            .order_by((Visit::started_at, Visit::id))
+            .order((Visit::started_at, Visit::id))
             .all(db)
             .await
             .unwrap();
@@ -695,7 +695,7 @@ async fn a16(db: &Db) -> Value {
         .unwrap();
     let steps: Vec<(i32, i64)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
         .select((FunnelStep::position, FunnelStep::goal_id))
-        .order_by(FunnelStep::position)
+        .order(FunnelStep::position)
         .all(db)
         .await
         .unwrap();
@@ -722,7 +722,7 @@ async fn a16(db: &Db) -> Value {
             events_in_r().filter(Event::name.eq(name.unwrap()))
         };
         let times: Vec<(Id<Visit>, Option<Timestamp>)> = q
-            .group_by(Event::visit_id)
+            .group(Event::visit_id)
             .select((Event::visit_id, min(Event::occurred_at)))
             .all(db)
             .await
@@ -906,8 +906,8 @@ async fn a03(db: &Db) -> Value {
                 & Event::occurred_at.ge(r_start())
                 & Event::occurred_at.lt(now()),
         )
-        .order_by(DaySeries::day)
-        .group_by(DaySeries::day)
+        .order(DaySeries::day)
+        .group(DaySeries::day)
         .select((
             DaySeries::day,
             count_of(Event::id),
@@ -930,9 +930,9 @@ async fn a04(db: &Db) -> Value {
         .filter(Event::is_bot.eq(false))
         .filter(Event::occurred_at.ge(from))
         .filter(Event::occurred_at.lt(now()))
-        .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+        .group(date_trunc(TruncUnit::Hour, Event::occurred_at))
         .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
-        .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+        .order(date_trunc(TruncUnit::Hour, Event::occurred_at))
         .all(db)
         .await
         .unwrap();
@@ -953,7 +953,7 @@ async fn a06(db: &Db) -> Value {
         .filter(Event::name.eq("pageview"))
         .filter(Event::occurred_at.ge(from))
         .filter(Event::occurred_at.lt(to))
-        .group_by(date(Event::occurred_at))
+        .group(date(Event::occurred_at))
         .select((date(Event::occurred_at), count()))
         .all(db)
         .await
@@ -1069,7 +1069,7 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
         cols,
         base()
             .filter(Event::name.eq("pageview"))
-            .group_by(Event::path)
+            .group(Event::path)
             .select((
                 val(1i64),
                 val(day),
@@ -1117,7 +1117,7 @@ async fn rebuild_day(tx: &Transaction<'_>, day: Date) -> Result<(u64, u64), E> {
                     .value(scaled(r)),
             );
         }
-        inserted += Rollup::insert_many(rows).run(tx).await?;
+        inserted += Rollup::insert_all(rows).run(tx).await?;
     }
     if base().exists(tx).await? {
         inserted += Rollup::insert_select(
@@ -1200,7 +1200,7 @@ async fn a32(db: &Db) -> Value {
                 .visits_count(0)
         })
         .collect();
-    Visitor::upsert_many(rows)
+    Visitor::upsert_all(rows)
         .on_conflict((Visitor::property_id, Visitor::anonymous_id))
         .set(
             Visitor::last_seen_at,
@@ -1268,8 +1268,8 @@ async fn backfill_goal(tx: &Transaction<'_>, goal_id: i64) -> Result<u64, E> {
             .filter(Event::name.eq("pageview"))
             .filter(Event::path.like(loco_orm::LikePattern::new(pattern).escape('\\')))
             .filter(missing)
-            .order_by(Event::visit_id)
-            .group_by(Event::visit_id)
+            .order(Event::visit_id)
+            .group(Event::visit_id)
             .select((
                 val(goal_id),
                 Event::visit_id,
@@ -1376,7 +1376,7 @@ async fn a44(db: &Db) -> Value {
                 .await? as i64;
             loop {
                 let ids: Vec<Id<Event>> = Event::filter(Event::property_id.eq(3))
-                    .order_by(Event::id)
+                    .order(Event::id)
                     .limit(5000)
                     .select(Event::id)
                     .all(tx)
@@ -1398,7 +1398,7 @@ async fn a44(db: &Db) -> Value {
 
 async fn funnel_steps(db: &Db) -> Value {
     let rows: Vec<(i32, i64)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
-        .order_by(FunnelStep::position)
+        .order(FunnelStep::position)
         .select((FunnelStep::position, FunnelStep::goal_id))
         .all(db)
         .await
@@ -1437,7 +1437,7 @@ async fn a46(db: &Db) -> Value {
     db.transaction(async |tx| {
         let steps: Vec<(Id<FunnelStep>, i32)> = FunnelStep::filter(FunnelStep::funnel_id.eq(1))
             .filter(FunnelStep::position.ge(2))
-            .order_by(FunnelStep::position.desc())
+            .order(FunnelStep::position.desc())
             .select((FunnelStep::id, FunnelStep::position))
             .all(tx)
             .await?;
@@ -1531,7 +1531,7 @@ async fn a37(db: &Db) -> Value {
         loop {
             let ids: Vec<Id<Event>> = Event::filter(Event::property_id.eq(property))
                 .filter(Event::occurred_at.lt(cutoff))
-                .order_by(Event::id)
+                .order(Event::id)
                 .limit(5000)
                 .select(Event::id)
                 .all(db)
@@ -1778,7 +1778,7 @@ async fn a31(db: &Db) -> Value {
                 Default::default();
             for v in 1..=3i64 {
                 let latest = Visit::filter(Visit::visitor_id.eq(Id::<Visitor>::new(v)))
-                    .order_by((Visit::started_at.desc(), Visit::id.desc()))
+                    .order((Visit::started_at.desc(), Visit::id.desc()))
                     .first(tx)
                     .await?;
                 let state = match latest {
@@ -1850,7 +1850,7 @@ async fn a31(db: &Db) -> Value {
                             .is_bot(false)
                     })
                     .collect();
-                inserted += Event::insert_many(rows).run(tx).await?;
+                inserted += Event::insert_all(rows).run(tx).await?;
             }
             // visit counters, revenue: SQL increments per touched visit
             let mut per_visit: std::collections::BTreeMap<i64, (i32, i32, Decimal)> =
@@ -1909,8 +1909,8 @@ async fn a48(db: &Db) -> Value {
             let days: Vec<Date> = theirs()
                 .filter(Event::is_bot.eq(false))
                 .filter(Event::occurred_on.lt(day_of("2025-01-01")))
-                .order_by(Event::occurred_on)
-                .group_by(Event::occurred_on)
+                .order(Event::occurred_on)
+                .group(Event::occurred_on)
                 .select(Event::occurred_on)
                 .all(tx)
                 .await?;
@@ -1933,7 +1933,7 @@ async fn a49(db: &Db) -> Value {
             let originals: Vec<Event> = Event::filter(Event::property_id.eq(1))
                 .filter(Event::is_bot.eq(false))
                 .filter(Event::occurred_on.lt(day_of("2025-01-01")))
-                .order_by(Event::id)
+                .order(Event::id)
                 .limit(4)
                 .all(tx)
                 .await?;
@@ -1973,14 +1973,14 @@ async fn a49(db: &Db) -> Value {
                                     Event::path,
                                     Event::occurred_at,
                                 ))
-                                .order_by(Event::id.asc()),
+                                .order(Event::id.asc()),
                         )
                         .as_(DupRow::rn),
                 )),
             );
             let dups: Vec<(Id<Event>, Id<Visit>, Date)> = ranked
                 .filter(DupRow::rn.gt(1))
-                .order_by(DupRow::event_id)
+                .order(DupRow::event_id)
                 .select((DupRow::event_id, DupRow::visit_id, DupRow::occurred_on))
                 .all(tx)
                 .await?;

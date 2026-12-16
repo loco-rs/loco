@@ -83,9 +83,9 @@ async fn k01(db: &Db) -> Value {
         writer(db, "w3").await,
     );
     let joined: Vec<String> = Writer::query()
-        .join(Writer::articles)
+        .joins(Writer::articles)
         .distinct()
-        .order_by(Writer::name)
+        .order(Writer::name)
         .all(db)
         .await
         .unwrap()
@@ -93,8 +93,8 @@ async fn k01(db: &Db) -> Value {
         .map(|w| w.name)
         .collect();
     let with = Writer::query()
-        .with(Writer::articles)
-        .order_by(Writer::id)
+        .includes(Writer::articles)
+        .order(Writer::id)
         .all(db)
         .await
         .unwrap();
@@ -148,8 +148,8 @@ async fn k03(db: &Db) -> Value {
         article(db, "d1").await,
     );
     let with = Article::query()
-        .with(Article::writer)
-        .order_by(Article::id)
+        .includes(Article::writer)
+        .order(Article::id)
         .all(db)
         .await
         .unwrap();
@@ -225,9 +225,9 @@ async fn k05(db: &Db) -> Value {
         one!(ann, Writer::top_published, db)
     ]);
     let with = Writer::query()
-        .with(Writer::latest)
-        .with(Writer::top_published)
-        .order_by(Writer::id)
+        .includes(Writer::latest)
+        .includes(Writer::top_published)
+        .order(Writer::id)
         .all(db)
         .await
         .unwrap();

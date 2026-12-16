@@ -57,7 +57,7 @@ async fn owner_is_set_without_a_statement() {
     let notes = post
         .related(Post::notes)
         .with_seeded(Note::subject.seeded(SubjectRecord::Post(post.clone())))
-        .order_by(Note::id)
+        .order(Note::id)
         .all(&db)
         .await
         .unwrap();

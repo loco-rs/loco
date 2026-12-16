@@ -564,13 +564,13 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
     .unwrap();
     let _ = books;
     let _ = AuthorWithBooks::query()
-        .join(AuthorWithBooks::books)
-        .group_by(loco_orm::sql::unqualified_column::<String>("status"))
+        .joins(AuthorWithBooks::books)
+        .group(loco_orm::sql::unqualified_column::<String>("status"))
         .select(loco_orm::sql::unqualified_column::<String>("status"))
         .all(db)
         .await;
     let _ = loco_orm_conformance::models::Author::query()
-        .group_by(loco_orm_conformance::models::Author::name)
+        .group(loco_orm_conformance::models::Author::name)
         .select((
             loco_orm_conformance::models::Author::name,
             loco_orm::sql::count(),
@@ -631,13 +631,13 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
     .await
     .unwrap();
     let _ = AuthorWithBooks::query()
-        .join(AuthorWithBooks::books)
-        .group_by(loco_orm::sql::unqualified_column::<String>("status"))
+        .joins(AuthorWithBooks::books)
+        .group(loco_orm::sql::unqualified_column::<String>("status"))
         .select(loco_orm::sql::unqualified_column::<String>("status"))
         .all(db)
         .await;
     loco_orm_conformance::models::Author::query()
-        .group_by(loco_orm_conformance::models::Author::name)
+        .group(loco_orm_conformance::models::Author::name)
         .select((
             loco_orm_conformance::models::Author::name,
             loco_orm::sql::count(),

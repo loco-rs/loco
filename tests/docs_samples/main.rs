@@ -120,7 +120,7 @@ async fn chained_conditions() {
     let published = Post::filter(Post::title.contains("loco") | Post::title.contains("Loco"))
         .filter(Post::views.gt(10))
         .filter(Post::published_at.is_not_null())
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await
         .unwrap();
@@ -128,7 +128,7 @@ async fn chained_conditions() {
     assert_eq!(titles(&published), ["loco rocks", "Loco rolls"]);
 
     let any = Post::filter(Cond::any_of([Post::views.eq(5), Post::views.eq(50)]))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await
         .unwrap();
@@ -187,7 +187,7 @@ async fn optional_filters() {
             Post::query()
                 .filter(params.title.as_deref().map(|t| Post::title.contains(t)))
                 .filter(params.min_views.map(|v| Post::views.ge(v)))
-                .order_by(Post::id)
+                .order(Post::id)
                 .all(&db)
                 .await
                 .unwrap()
@@ -235,7 +235,7 @@ async fn none_filter_does_not_make_a_bulk_write_filtered() {
     assert_eq!(Post::query().all_rows().delete_all(&db).await.unwrap(), 1);
 }
 
-/// query-data.md §4 and §5: half-open ranges, `between`, `order_by` with `.desc()`.
+/// query-data.md §4 and §5: half-open ranges, `between`, `order` with `.desc()`.
 #[tokio::test]
 async fn ranges_and_ordering() {
     let db = sqlite().await;
@@ -244,15 +244,15 @@ async fn ranges_and_ordering() {
     }
 
     let half_open = Post::filter(Post::views.ge(5) & Post::views.lt(15))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(&db)
         .await
         .unwrap();
     assert_eq!(titles(&half_open), ["b", "c"]);
 
     let between = Post::filter(Post::views.between(5, 15))
-        .order_by(Post::views.desc())
-        .order_by(Post::id.desc())
+        .order(Post::views.desc())
+        .order(Post::id.desc())
         .all(&db)
         .await
         .unwrap();
@@ -268,7 +268,7 @@ async fn paginate() {
     }
 
     let page = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .paginate(2, 2, &db)
         .await
         .unwrap();
@@ -276,7 +276,7 @@ async fn paginate() {
     assert_eq!((page.page, page.total_items, page.total_pages), (2, 5, 3));
 
     let first = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .paginate(0, 2, &db)
         .await
         .unwrap();

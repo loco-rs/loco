@@ -13,9 +13,9 @@ use loco_orm::prelude::*;
 /// (`validate: false`), `:clients`, `:accounts`, `:unautosaved_accounts` (`autosave: false`),
 /// `has_one :account`, `:unautosaved_account` (`autosave: false`).
 #[model(table = "companies")]
-#[has_many(clients_of_firm: Client, foreign_key = client_of, scope = |q| q.filter(Client::type_.eq("Client")).order_by(Client::id))]
-#[has_many(unvalidated_clients_of_firm: Client, foreign_key = client_of, validate = false, scope = |q| q.filter(Client::type_.eq("Client")).order_by(Client::id))]
-#[has_many(clients: Client, foreign_key = firm_id, scope = |q| q.filter(Client::type_.eq("Client")).order_by(Client::id))]
+#[has_many(clients_of_firm: Client, foreign_key = client_of, scope = |q| q.filter(Client::type_.eq("Client")).order(Client::id))]
+#[has_many(unvalidated_clients_of_firm: Client, foreign_key = client_of, validate = false, scope = |q| q.filter(Client::type_.eq("Client")).order(Client::id))]
+#[has_many(clients: Client, foreign_key = firm_id, scope = |q| q.filter(Client::type_.eq("Client")).order(Client::id))]
 #[has_many(accounts: Account, foreign_key = firm_id)]
 #[has_many(unsavable_clients: UnsavableClient, foreign_key = firm_id)]
 #[has_many(unautosaved_accounts: Account, foreign_key = firm_id, autosave = false)]
@@ -153,7 +153,7 @@ crate::ser_model!(Electron);
 #[has_one(non_validated_ship: Ship, foreign_key = pirate_id)]
 #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
 #[belongs_to(non_validated_parrot: Parrot, foreign_key = non_validated_parrot_id)]
-#[has_many(birds: Bird, foreign_key = pirate_id, autosave, scope = |q| q.order_by(Bird::id))]
+#[has_many(birds: Bird, foreign_key = pirate_id, autosave, scope = |q| q.order(Bird::id))]
 #[has_many(treasures: PirateTreasure, as = looter)]
 #[has_many(great_treasures: PirateTreasure, as = looter, autosave)]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", autosave)]

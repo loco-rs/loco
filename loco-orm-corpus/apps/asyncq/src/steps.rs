@@ -63,7 +63,7 @@ fn ids(rows: &[Post]) -> Vec<i64> {
 }
 
 fn published() -> Query<Post> {
-    Post::filter(Post::published.eq(true)).order_by(Post::id)
+    Post::filter(Post::published.eq(true)).order(Post::id)
 }
 
 /// A01 load_async: scheduled until read, the rows are the sync rows.
@@ -135,7 +135,7 @@ async fn a04(db: &Db) -> Value {
 /// A05 async_pluck.
 async fn a05(db: &Db) -> Value {
     let one: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .limit(3)
         .load_async(db)
@@ -144,7 +144,7 @@ async fn a05(db: &Db) -> Value {
         .await
         .unwrap();
     let two: Vec<(String, i32)> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select((Post::title, Post::views))
         .limit(2)
         .load_async(db)
@@ -153,7 +153,7 @@ async fn a05(db: &Db) -> Value {
         .await
         .unwrap();
     let all: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .load_async(db)
         .unwrap()
@@ -161,7 +161,7 @@ async fn a05(db: &Db) -> Value {
         .await
         .unwrap();
     let sync: Vec<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(db)
         .await
@@ -172,7 +172,7 @@ async fn a05(db: &Db) -> Value {
 /// A06 async_pick.
 async fn a06(db: &Db) -> Value {
     let one: Option<String> = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .first_async(db)
         .unwrap()
@@ -180,7 +180,7 @@ async fn a06(db: &Db) -> Value {
         .await
         .unwrap();
     let two: Option<(String, i32)> = Post::query()
-        .order_by(Post::views.desc())
+        .order(Post::views.desc())
         .select((Post::title, Post::views))
         .first_async(db)
         .unwrap()
@@ -199,7 +199,7 @@ async fn a06(db: &Db) -> Value {
 
 /// A07 async_ids.
 async fn a07(db: &Db) -> Value {
-    let unpublished = || Post::filter(Post::published.eq(false)).order_by(Post::id);
+    let unpublished = || Post::filter(Post::published.eq(false)).order(Post::id);
     let got = unpublished().ids_async(db).unwrap().wait().await.unwrap();
     let sync = unpublished().ids(db).await.unwrap();
     json!({"ids": got.iter().map(|i| i.into_inner()).collect::<Vec<_>>(), "equal": got == sync})
@@ -277,22 +277,22 @@ async fn a12(db: &Db) -> Value {
 /// A13 limits and orders keep their meaning.
 async fn a13(db: &Db) -> Value {
     let desc = Post::query()
-        .order_by(Post::views.desc())
+        .order(Post::views.desc())
         .limit(3)
         .load_async(db)
         .wait()
         .await
         .unwrap();
     let offset = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .offset(10)
         .load_async(db)
         .wait()
         .await
         .unwrap();
     let grouped: Vec<(i64, i64)> = Post::query()
-        .group_by(Post::author_id)
-        .order_by(Post::author_id)
+        .group(Post::author_id)
+        .order(Post::author_id)
         .select((Post::author_id, count()))
         .load_async(db)
         .unwrap()

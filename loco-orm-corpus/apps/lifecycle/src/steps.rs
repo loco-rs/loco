@@ -267,8 +267,8 @@ async fn lc11(db: &Db) -> Value {
 
 /// LC12: the tables.
 async fn lc12(db: &Db) -> Value {
-    let items = Item::query().order_by(Item::id).all(db).await.unwrap();
-    let notes = Note::query().order_by(Note::id).all(db).await.unwrap();
+    let items = Item::query().order(Item::id).all(db).await.unwrap();
+    let notes = Note::query().order(Note::id).all(db).await.unwrap();
     json!({"items": items.iter().map(row).collect::<Vec<_>>(),
            "notes": notes.iter().map(|n| json!([n.id.into_inner(), n.item_id.into_inner(), n.body])).collect::<Vec<_>>()})
 }

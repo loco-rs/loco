@@ -57,7 +57,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     // Filter: writers whose stored year is behind their newest volume (c has no volume: NULL).
     let behind = Writer::filter(Writer::latest_year.lt(latest()))
-        .order_by(Writer::name)
+        .order(Writer::name)
         .all(db)
         .await?;
     assert_eq!(
@@ -72,7 +72,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(n, 3);
     let years: Vec<(String, i32)> = Writer::query()
-        .order_by(Writer::name)
+        .order(Writer::name)
         .all(db)
         .await?
         .into_iter()

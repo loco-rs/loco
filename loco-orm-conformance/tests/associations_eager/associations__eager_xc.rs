@@ -1,5 +1,5 @@
 //! `associations/eager_test.rb`: raw SQL text beside an include (unit XC, D2225). `includes(..).references(..).order("posts.id")` is
-//! `with(..)` + `references(..)` + a `raw_expr` order: the query names a table it does not read, so the include is read through a join.
+//! `includes(..)` + `references(..)` + a `raw_expr` order: the query names a table it does not read, so the include is read through a join.
 use loco_orm::raw;
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::j1;
@@ -40,7 +40,7 @@ async fn associations__eager__test_with_two_tables_in_from_without_getting_doubl
         .from_raw("authors, posts")
         .eager_load(RPost::comments)
         .filter(raw::condition("posts.author_id = authors.id"))
-        .order_by(raw_expr::<i64>("posts.id"))
+        .order(raw_expr::<i64>("posts.id"))
         .all(&tx)
         .await
         .unwrap();
@@ -51,9 +51,9 @@ async fn belongs_to_with_order(key: &str, order: &str) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let read = RComment::query()
-        .with(RComment::post)
+        .includes(RComment::post)
         .references(RComment::post)
-        .order_by(raw_expr::<i64>(order))
+        .order(raw_expr::<i64>(order))
         .all(&tx)
         .await;
     check_holds(key, read.is_ok());
@@ -78,7 +78,7 @@ async fn associations__eager__test_join_eager_with_empty_order_should_generate_v
     // `Post.includes(:comments).order("").where(comments: { body: .. }).first`: the blank order text is dropped.
     let post = RPost::query()
         .eager_load(RPost::comments)
-        .order_by(raw_expr::<i64>(""))
+        .order(raw_expr::<i64>(""))
         .filter(RComment::body.eq("Thank you for the welcome"))
         .first(&tx)
         .await
@@ -93,9 +93,9 @@ async fn associations__eager__test_preloading_associations_with_string_joins_and
     let tx = cx.tx().await;
     let (author, sql) = capture(
         j1::Author::query()
-            .with(j1::Author::posts)
-            .join_sql("LEFT JOIN posts ON posts.author_id = authors.id")
-            .order_by(raw_expr::<String>("posts.title DESC"))
+            .includes(j1::Author::posts)
+            .joins_sql("LEFT JOIN posts ON posts.author_id = authors.id")
+            .order(raw_expr::<String>("posts.title DESC"))
             .first(&tx),
     )
     .await;
@@ -119,7 +119,7 @@ async fn associations__eager__test_loading_association_with_string_joins() {
         &crate::common::relation("Tagging", &related.map(crate::common::models_of)),
     );
     let preloaded = XcRating::query()
-        .with(XcRating::taggings_with_no_tag)
+        .includes(XcRating::taggings_with_no_tag)
         .first(&tx)
         .await
         .unwrap()

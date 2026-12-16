@@ -529,8 +529,8 @@ async fn blackhole_preload_ends_by_the_deadline() {
     r.proxy.mode(Mode::Blackhole);
     let started = Instant::now();
     let err = Shop::query()
-        .with(Shop::items)
-        .preload(vec![shop], &r.through)
+        .includes(Shop::items)
+        .preload_onto(vec![shop], &r.through)
         .await
         .unwrap_err();
     assert!(started.elapsed() < DEADLINE * 4, "{:?}", started.elapsed());

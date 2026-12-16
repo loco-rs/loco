@@ -597,7 +597,7 @@ const READONLY: &[&str] = &[
 async fn readonly__test_find_with_readonly_option() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
-    let ordered = || Developer::query().order_by(Developer::id);
+    let ordered = || Developer::query().order(Developer::id);
     // `Developer.readonly(true).each { |d| assert_predicate d, :readonly? }`
     let frozen = ordered().readonly().all(&tx).await.unwrap();
     for (at, developer) in frozen.iter().enumerate() {
@@ -812,7 +812,7 @@ async fn timestamp__test_touching_related_objects() {
     let owner = LtOwner::first(&tx).await.unwrap().unwrap();
     let previously_updated_at = stamp(owner.updated_at);
     let pet = LtPet::filter(LtPet::owner_id.eq(owner.owner_id))
-        .order_by(LtPet::pet_id)
+        .order(LtPet::pet_id)
         .first(&tx)
         .await
         .unwrap()

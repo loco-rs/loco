@@ -42,13 +42,13 @@ crate::ser_model!(AuthorAddress);
     ordered_uniq_comments: Comment,
     through = posts,
     source = comments,
-    scope = |q| q.distinct().order_by(Comment::id)
+    scope = |q| q.distinct().order(Comment::id)
 )]
 #[has_many(
     ordered_uniq_comments_desc: Comment,
     through = posts,
     source = comments,
-    scope = |q| q.distinct().order_by(Comment::id.desc())
+    scope = |q| q.distinct().order(Comment::id.desc())
 )]
 #[has_many(nonexistent_comments: Comment, through = posts, source = nonexistent_comments)]
 #[has_many(taggings: PostTagging, through = posts, source = taggings)]
@@ -58,7 +58,7 @@ crate::ser_model!(AuthorAddress);
     favorite_authors: Author,
     through = author_favorites,
     source = favorite_author,
-    scope = |q| q.order_by(Author::name)
+    scope = |q| q.order(Author::name)
 )]
 pub struct Author {
     pub id: Id<Author>,

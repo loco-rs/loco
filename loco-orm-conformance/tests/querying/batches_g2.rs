@@ -116,7 +116,7 @@ async fn batches__test_logger_not_required() {
     let tx = cx.tx().await;
     // There is no logger to unset; the ordered walk (whose order is dropped) must not fail.
     let walked = Post::query()
-        .order_by(Post::legacy_comments_count.desc())
+        .order(Post::legacy_comments_count.desc())
         .find_each(1000, &tx, async |_| Ok(()))
         .await;
     check("L109", &walked.as_ref().err().map(ToString::to_string));
@@ -175,7 +175,7 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let by_nick = Subscriber::query()
-        .order_by(Subscriber::nick)
+        .order(Subscriber::nick)
         .all(&tx)
         .await
         .unwrap();
@@ -270,14 +270,14 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over
     let tx = cx.tx().await;
     // `order(shop_id: :asc, id: :desc)`, loaded; the walk re-sorts it as `order: [:desc, :asc]`.
     let loaded = CkOrder::query()
-        .order_by(CkOrder::shop_id)
-        .order_by(CkOrder::id.desc())
+        .order(CkOrder::shop_id)
+        .order(CkOrder::id.desc())
         .load(&tx)
         .await
         .unwrap();
     let sorted = CkOrder::query()
-        .order_by(CkOrder::shop_id.desc())
-        .order_by(CkOrder::id)
+        .order(CkOrder::shop_id.desc())
+        .order(CkOrder::id)
         .all(&tx)
         .await
         .unwrap();
@@ -308,7 +308,7 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let by_nick = Subscriber::query()
-        .order_by(Subscriber::nick)
+        .order(Subscriber::nick)
         .all(&tx)
         .await
         .unwrap();
@@ -319,7 +319,7 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
         .start(start)
         .each(&tx, async |batch| {
             // `subscribers.concat(relation)` loads the batch's relation.
-            let rows = batch.relation().order_by(Subscriber::nick).all(&tx).await?;
+            let rows = batch.relation().order(Subscriber::nick).all(&tx).await?;
             nicks.extend(rows.into_iter().map(|r| r.nick));
             Ok(())
         })
@@ -440,9 +440,7 @@ impl Ser for AsCpk<'_> {
 
 /// `Cpk::Order.order(*Cpk::Order.primary_key)`.
 fn by_key() -> Query<CkOrder> {
-    CkOrder::query()
-        .order_by(CkOrder::shop_id)
-        .order_by(CkOrder::id)
+    CkOrder::query().order(CkOrder::shop_id).order(CkOrder::id)
 }
 
 #[tokio::test]

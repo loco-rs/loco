@@ -41,7 +41,7 @@ async fn relations__test_finding_with_conditions() {
 // the string only spells the condition (L337). `!` is `required()`.
 async fn first_by_author(tx: &impl Executor) -> loco_orm::Result<Option<Post>> {
     Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .find_by(Post::author_id.eq(2), tx)
         .await
 }
@@ -121,7 +121,7 @@ async fn relations__test_multiple_selects() {
     let tx = cx.tx().await;
     let post = Post::query()
         .select((Post::legacy_comments_count, Post::title))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .first(&tx)
         .await
         .unwrap();
@@ -133,7 +133,7 @@ async fn relations__test_multiple_selects() {
 async fn relations__test_find_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ordered = || Author::query().order_by(Author::id.asc());
+    let ordered = || Author::query().order(Author::id.asc());
     let results = ordered().find_many([1, 2], &tx).await.unwrap();
     check("L826", &results.len());
     check("L827", &results[0].name);

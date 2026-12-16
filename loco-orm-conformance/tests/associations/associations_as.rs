@@ -24,7 +24,7 @@ async fn associations__test_preload_through() {
     let tx = cx.tx().await;
     let comments = MComment::query()
         .filter(MComment::id.in_list([Id::new(6), Id::new(7)]))
-        .order_by(MComment::id.asc())
+        .order(MComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -33,9 +33,9 @@ async fn associations__test_preload_through() {
     // follow are loaded reads, sync by type (D178).
     let (_, sql) = capture(async {
         MComment::query()
-            .with(MComment::author)
-            .with(MComment::ordinary_post)
-            .preload(comments, &tx)
+            .includes(MComment::author)
+            .includes(MComment::ordinary_post)
+            .preload_onto(comments, &tx)
             .await
             .unwrap()
     })
@@ -74,8 +74,8 @@ async fn associations__test_preload_group_with_klass() {
         .unwrap();
     // `Author.includes(books: [], published_author: { books: [] }).last`
     let result = Author::query()
-        .with(Author::books)
-        .with(Author::published_author.with(PublishedAuthor::books))
+        .includes(Author::books)
+        .includes(Author::published_author.includes(PublishedAuthor::books))
         .last(&tx)
         .await
         .unwrap()
@@ -125,8 +125,11 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     // `{ similar_posts: :comments, favorite_authors: { similar_posts: :comments } }`
     let (_, sql) = capture(async {
         Preloader::on(vec![mary.clone()])
-            .with(XdAuthor::similar_posts.with(XdPost::comments))
-            .with(XdAuthor::favorite_authors.with(XdAuthor::similar_posts.with(XdPost::comments)))
+            .includes(XdAuthor::similar_posts.includes(XdPost::comments))
+            .includes(
+                XdAuthor::favorite_authors
+                    .includes(XdAuthor::similar_posts.includes(XdPost::comments)),
+            )
             .run(&tx)
             .await
             .unwrap()
@@ -144,9 +147,10 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
         .unwrap();
     let (_, sql) = capture(async {
         Preloader::on(vec![mary])
-            .with(XdAuthorI::similar_posts.with(XdPostI::comments))
-            .with(
-                XdAuthorI::favorite_authors.with(XdAuthorI::similar_posts.with(XdPostI::comments)),
+            .includes(XdAuthorI::similar_posts.includes(XdPostI::comments))
+            .includes(
+                XdAuthorI::favorite_authors
+                    .includes(XdAuthorI::similar_posts.includes(XdPostI::comments)),
             )
             .run(&tx)
             .await
@@ -163,7 +167,7 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     let tx = cx.tx().await;
     let post = XdPost::find(1, &tx).await.unwrap();
     let last = XdAuthor::query()
-        .order_by(XdAuthor::id.desc())
+        .order(XdAuthor::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -177,9 +181,10 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     // The scopes differ in the generated SQL (`name LIKE '%a%'` on one side): two statements.
     let (_, sql) = capture(async {
         Preloader::on(vec![post.clone()])
-            .with(XdPost::author_with_the_letter_a)
+            .includes(XdPost::author_with_the_letter_a)
             .also(
-                Preloader::on(vec![postesque.clone()]).with(XdPostesque::author_with_the_letter_a),
+                Preloader::on(vec![postesque.clone()])
+                    .includes(XdPostesque::author_with_the_letter_a),
             )
             .run(&tx)
             .await
@@ -192,8 +197,8 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     // The generated SQL is identical, but one scope has preload values: three statements.
     let (_, sql) = capture(async {
         Preloader::on(vec![post])
-            .with(XdPost::author_with_address)
-            .also(Preloader::on(vec![postesque]).with(XdPostesque::author_with_address))
+            .includes(XdPost::author_with_address)
+            .also(Preloader::on(vec![postesque]).includes(XdPostesque::author_with_address))
             .run(&tx)
             .await
             .unwrap()
@@ -210,8 +215,8 @@ async fn associations__test_preload_has_many_association_with_composite_foreign_
     // `Preloader.new(records: [great_post_blog_one, great_post_blog_two], associations: [:comments])`
     let posts = CkBlogPost::query()
         .filter_keys([(969_142_904, 357_271_355), (308_674_288, 1_055_755_181)])
-        .with(CkBlogPost::comments)
-        .order_by(CkBlogPost::id)
+        .includes(CkBlogPost::comments)
+        .order(CkBlogPost::id)
         .all(&tx)
         .await
         .unwrap();
@@ -227,8 +232,8 @@ async fn associations__test_preload_belongs_to_association_with_composite_foreig
     // `Preloader.new(records: [great_comment_blog_post_one, great_comment_blog_post_two], associations: :blog_post)`
     let comments = CkComment::query()
         .filter(CkComment::id.in_list([Id::new(798_232_039), Id::new(70_386_037)]))
-        .with(CkComment::blog_post)
-        .order_by(CkComment::id)
+        .includes(CkComment::blog_post)
+        .order(CkComment::id)
         .all(&tx)
         .await
         .unwrap();
@@ -254,8 +259,8 @@ async fn associations__test_preload_has_many_through_association_with_composite_
     // `short_read_blog_one` and `breaking_news_blog_2`
     let tags = CkTag::query()
         .filter_keys([(969_142_904, 903_601_338), (308_674_288, 684_946_826)])
-        .with(CkTag::blog_posts)
-        .order_by(CkTag::id)
+        .includes(CkTag::blog_posts)
+        .order(CkTag::id)
         .all(&tx)
         .await
         .unwrap();
@@ -286,7 +291,7 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
         .unwrap();
     let agreements = CrOrderAgreement::query()
         .filter(CrOrderAgreement::order_id.eq(order.id))
-        .order_by(CrOrderAgreement::id)
+        .order(CrOrderAgreement::id)
         .all(&tx)
         .await
         .unwrap();
@@ -294,7 +299,7 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     check("L1535/1:refute", &agreements.is_empty());
     let related = order
         .related(CrOrder::order_agreements)
-        .order_by(CrOrderAgreement::id)
+        .order(CrOrderAgreement::id)
         .all(&tx)
         .await
         .unwrap();
@@ -302,7 +307,7 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     let (loaded, sql) = capture(
         CrOrder::query()
             .filter(CrOrder::id.eq(115_020_421))
-            .with(CrOrder::order_agreements)
+            .includes(CrOrder::order_agreements)
             .all(&tx),
     )
     .await;
@@ -337,7 +342,7 @@ async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_th
     let (loaded, sql) = capture(
         CrOrderAgreement::query()
             .filter(CrOrderAgreement::id.eq(agreement.id))
-            .with(CrOrderAgreement::order)
+            .includes(CrOrderAgreement::order)
             .all(&tx),
     )
     .await;

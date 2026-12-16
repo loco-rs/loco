@@ -209,7 +209,7 @@ crate::ser_model!(HJob);
 /// `Firm`: `has_many :clients, dependent: :destroy`, `has_one :account, dependent: :destroy`,
 /// `has_many :comments, foreign_key: "company"`.
 #[model(table = "companies")]
-#[has_many(clients: HFirmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HFirmClient::type_.eq("Client")).order_by(HFirmClient::id))]
+#[has_many(clients: HFirmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HFirmClient::type_.eq("Client")).order(HFirmClient::id))]
 #[has_one(account: HFirmAccount, foreign_key = firm_id, dependent = delete)]
 #[has_many(accounts: HFirmAccount, foreign_key = firm_id)]
 #[has_many(comments: HFirmComment, foreign_key = company)]

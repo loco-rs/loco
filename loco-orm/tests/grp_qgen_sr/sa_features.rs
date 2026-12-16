@@ -132,7 +132,7 @@ fn foreign_key_is_the_targets_database_column() {
         "has_many over a renamed column",
         |d| {
             Shop::query()
-                .left_join(Shop::items)
+                .left_joins(Shop::items)
                 .select(Shop::id)
                 .to_sql(d)
         },
@@ -172,8 +172,8 @@ async fn guide_through_page(db: &Db) -> Result<()> {
         .create(Tag::new().label("blue"), db)
         .await?;
     let mut labels: Vec<String> = Owner::query()
-        .with(Owner::tags)
-        .one(db)
+        .includes(Owner::tags)
+        .sole(db)
         .await?
         .tags()
         .iter()
@@ -196,7 +196,7 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
         .update(Book::name)
         .run(db)
         .await?;
-    let book = Book::filter(Book::isbn.eq("a")).one(db).await?;
+    let book = Book::filter(Book::isbn.eq("a")).sole(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("second", 1));
     // `on_duplicate:`: `hits` accumulates, `name` is not touched.
     Book::upsert(row("a", "third", 10))
@@ -204,7 +204,7 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
         .set(Book::hits, Book::hits + loco_orm::excluded(Book::hits))
         .run(db)
         .await?;
-    let book = Book::filter(Book::isbn.eq("a")).one(db).await?;
+    let book = Book::filter(Book::isbn.eq("a")).sole(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("second", 11));
     // `update` may be called again and adds columns.
     Book::upsert(row("a", "fourth", 20))
@@ -213,7 +213,7 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
         .update(Book::hits)
         .run(db)
         .await?;
-    let book = Book::filter(Book::isbn.eq("a")).one(db).await?;
+    let book = Book::filter(Book::isbn.eq("a")).sole(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("fourth", 20));
     // The target must be the key or a unique index: `name` is neither. Nothing is sent.
     let loose = Book::upsert(row("b", "x", 1))
@@ -244,9 +244,9 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
 async fn guide_foreign_key_page(db: &Db) -> Result<()> {
     let shop = Shop::new().name("s").create(db).await?;
     Item::new().shop_ref(shop.id).name("i").create(db).await?;
-    let found = Shop::query().with(Shop::items).one(db).await?;
+    let found = Shop::query().includes(Shop::items).sole(db).await?;
     assert_eq!(found.items().len(), 1);
-    assert_eq!(Shop::query().with(Shop::items).all(db).await?.len(), 1);
+    assert_eq!(Shop::query().includes(Shop::items).all(db).await?.len(), 1);
     Ok(())
 }
 

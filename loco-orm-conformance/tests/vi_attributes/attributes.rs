@@ -129,7 +129,7 @@ async fn attributes__test_overloaded_properties_save() {
         .await
         .expect("ok");
     let data = ViOverloaded::query()
-        .order_by(ViOverloaded::id.desc())
+        .order(ViOverloaded::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -138,7 +138,7 @@ async fn attributes__test_overloaded_properties_save() {
     // `assert_kind_of Integer`: the attribute's value type is an integer, by the field's type.
     kind_of::<i64>(data.overloaded_float.as_ref().map(|a| a.0));
     let plain = ViUnoverloaded::query()
-        .order_by(ViUnoverloaded::id.desc())
+        .order(ViUnoverloaded::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -335,7 +335,7 @@ async fn attributes__test_attributes_not_backed_by_database_columns_are_always_i
     let tx = cx.tx().await;
     ViOverloaded::new().create(&tx).await.expect("ok");
     let model = ViOverloaded::query()
-        .order_by(ViOverloaded::id.desc())
+        .order(ViOverloaded::id.desc())
         .first(&tx)
         .await
         .unwrap()
@@ -355,7 +355,7 @@ async fn attributes__test_attributes_not_backed_by_database_columns_return_the_d
     let tx = cx.tx().await;
     ViChildDefault::new().create(&tx).await.expect("ok");
     let model = ViChildDefault::query()
-        .order_by(ViChildDefault::id.desc())
+        .order(ViChildDefault::id.desc())
         .first(&tx)
         .await
         .unwrap()

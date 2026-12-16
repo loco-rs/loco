@@ -49,7 +49,7 @@ async fn relations__test_default_reverse_order_on_table_without_primary_key_with
 async fn relations__test_finding_with_order_by_aliased_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topics = AliasedTopic::query().order_by(AliasedTopic::heading.asc());
+    let topics = AliasedTopic::query().order(AliasedTopic::heading.asc());
     let all = topics.clone().all(&tx).await.unwrap();
     check("L436", &all.len());
     check(
@@ -62,7 +62,7 @@ async fn relations__test_finding_with_order_by_aliased_attributes() {
 async fn relations__test_finding_with_assoc_order_by_aliased_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topics = AliasedTopic::query().order_by(AliasedTopic::heading.desc());
+    let topics = AliasedTopic::query().order(AliasedTopic::heading.desc());
     let all = topics.clone().all(&tx).await.unwrap();
     check("L442", &all.len());
     check(
@@ -76,7 +76,7 @@ async fn relations__test_finding_with_reorder_by_aliased_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topics = AliasedTopic::query()
-        .order_by(AliasedTopic::author_name.asc())
+        .order(AliasedTopic::author_name.asc())
         .reorder(AliasedTopic::heading.asc());
     let all = topics.clone().all(&tx).await.unwrap();
     check("L459", &all.len());
@@ -91,7 +91,7 @@ async fn relations__test_finding_with_assoc_reorder_by_aliased_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topics = AliasedTopic::query()
-        .order_by(AliasedTopic::author_name.asc())
+        .order(AliasedTopic::author_name.asc())
         .reorder(AliasedTopic::heading.desc());
     let all = topics.clone().all(&tx).await.unwrap();
     check("L465", &all.len());
@@ -155,7 +155,7 @@ async fn relations__test_unscoped_block_style() {
 }
 
 fn order_by_name(q: Query<CoolCar>) -> Query<CoolCar> {
-    q.order_by(CoolCar::name.asc())
+    q.order(CoolCar::name.asc())
 }
 
 // ---- unscope ----
@@ -217,7 +217,7 @@ async fn relations__test_except() {
     let relation = || {
         Post::query()
             .filter(Post::author_id.eq(Id::new(1)))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .limit(1)
     };
     check("L1766", &relation().all(&tx).await);
@@ -250,7 +250,7 @@ async fn relations__test_only() {
     let relation = || {
         Post::query()
             .filter(Post::author_id.eq(Id::new(1)))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .limit(1)
     };
     check("L1779", &relation().all(&tx).await);
@@ -266,10 +266,7 @@ async fn relations__test_only() {
     );
     check("L1783", &sort(author_posts.all(&tx).await));
     let ordered = relation().only([Clause::Order]);
-    check(
-        "L1786",
-        &Post::query().order_by(Post::id.asc()).all(&tx).await,
-    );
+    check("L1786", &Post::query().order(Post::id.asc()).all(&tx).await);
     check("L1787", &ordered.all(&tx).await);
 }
 
@@ -279,7 +276,7 @@ async fn relations__test_default_scoping_finder_methods() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     let mut ids = CalledDavid::query()
-        .order_by(CalledDavid::id.asc())
+        .order(CalledDavid::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -304,7 +301,7 @@ async fn relations__test_anonymous_extension() {
     let _cx = Cx::new(&["posts"]).await;
     let relation = Post::query()
         .filter(Post::author_id.eq(Id::new(1)))
-        .order_by(Post::id.asc());
+        .order(Post::id.asc());
     check("L1797", &relation.author());
     check("L1798", &relation.limit(1).author());
 }
@@ -314,7 +311,7 @@ async fn relations__test_named_extension() {
     let _cx = Cx::new(&["posts"]).await;
     let relation = Post::query()
         .filter(Post::author_id.eq(Id::new(1)))
-        .order_by(Post::id.asc());
+        .order(Post::id.asc());
     check("L1803", &relation.author());
     check("L1804", &relation.limit(1).author());
 }
@@ -355,7 +352,7 @@ mod sti {
         let tx = cx.tx().await;
         let comments = || {
             Comment::query()
-                .join(Comment::post)
+                .joins(Comment::post)
                 .filter(Post::id.eq(Id::new(2)))
         };
         check("L2352", &rel(comments().all(&tx).await));
@@ -370,7 +367,7 @@ mod sti {
         let tx = cx.tx().await;
         let comments = || {
             Comment::query()
-                .join(Comment::post)
+                .joins(Comment::post)
                 .filter(Post::id.eq(Id::new(2)))
         };
         check("L2363", &rel(comments().all(&tx).await));
@@ -423,10 +420,10 @@ mod sti {
 async fn relations__test_order_using_scoping() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let scope = CoolCar::query().order_by(CoolCar::id.desc()).scoping();
+    let scope = CoolCar::query().order(CoolCar::id.desc()).scoping();
     let car1 = scope
         .all()
-        .order_by(CoolCar::id.asc())
+        .order(CoolCar::id.asc())
         .first(&tx)
         .await
         .unwrap();

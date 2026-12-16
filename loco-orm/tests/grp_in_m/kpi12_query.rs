@@ -44,7 +44,7 @@ async fn seed(db: &Db) {
 }
 
 async fn names(q: Query<Row, Row>, ex: &impl Executor) -> Result<Vec<String>> {
-    Ok(q.order_by(Row::id)
+    Ok(q.order(Row::id)
         .all(ex)
         .await?
         .into_iter()
@@ -122,8 +122,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
 
     // order.by (asc, desc, two keys), order.reverse, order.nulls
     let asc: Vec<i32> = Row::query()
-        .order_by(Row::qty.asc())
-        .order_by(Row::id.asc())
+        .order(Row::qty.asc())
+        .order(Row::id.asc())
         .all(ex)
         .await?
         .into_iter()
@@ -131,8 +131,8 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .collect();
     assert_eq!(asc, [1, 2, 3, 4, 5, 5]);
     let desc: Vec<i64> = Row::query()
-        .order_by(Row::qty.desc())
-        .order_by(Row::id.desc())
+        .order(Row::qty.desc())
+        .order(Row::id.desc())
         .ids(ex)
         .await?
         .into_iter()
@@ -140,7 +140,7 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .collect();
     assert_eq!(desc, [6, 5, 4, 3, 2, 1]);
     let rev: Vec<i64> = Row::query()
-        .order_by(Row::id)
+        .order(Row::id)
         .reverse_order()
         .ids(ex)
         .await?
@@ -149,22 +149,22 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         .collect();
     assert_eq!(rev, [6, 5, 4, 3, 2, 1]);
     let first_null = Row::query()
-        .order_by(Row::note.asc().nulls_first())
-        .order_by(Row::id)
+        .order(Row::note.asc().nulls_first())
+        .order(Row::id)
         .first(ex)
         .await?
         .unwrap();
     assert_eq!(first_null.note, None);
     let last_null = Row::query()
-        .order_by(Row::note.asc().nulls_last())
-        .order_by(Row::id)
+        .order(Row::note.asc().nulls_last())
+        .order(Row::id)
         .all(ex)
         .await?;
     assert_eq!(last_null[0].note.as_deref(), Some("x"));
     assert_eq!(last_null[5].note, None);
     let desc_nulls_last = Row::query()
-        .order_by(Row::note.desc().nulls_last())
-        .order_by(Row::id)
+        .order(Row::note.desc().nulls_last())
+        .order(Row::id)
         .all(ex)
         .await?;
     assert_eq!(desc_nulls_last[0].note.as_deref(), Some("z"));
@@ -172,18 +172,18 @@ async fn battery(ex: &impl Executor) -> Result<()> {
 
     // page.limit, page.offset
     assert_eq!(
-        names(Row::query().order_by(Row::id).limit(2), ex).await?,
+        names(Row::query().order(Row::id).limit(2), ex).await?,
         ["alpha", "Bravo"]
     );
     assert_eq!(
-        names(Row::query().order_by(Row::id).limit(2).offset(4), ex).await?,
+        names(Row::query().order(Row::id).limit(2).offset(4), ex).await?,
         ["echo", "echo"]
     );
-    assert!(names(Row::query().order_by(Row::id).limit(2).offset(9), ex)
+    assert!(names(Row::query().order(Row::id).limit(2).offset(9), ex)
         .await?
         .is_empty());
     // page.paginate
-    let page = Row::query().order_by(Row::id).paginate(2, 4, ex).await?;
+    let page = Row::query().order(Row::id).paginate(2, 4, ex).await?;
     assert_eq!(
         (
             page.page,
@@ -193,14 +193,14 @@ async fn battery(ex: &impl Executor) -> Result<()> {
         ),
         (2, 6, 2, 2)
     );
-    let beyond = Row::query().order_by(Row::id).paginate(9, 4, ex).await?;
+    let beyond = Row::query().order(Row::id).paginate(9, 4, ex).await?;
     assert!(beyond.items.is_empty());
     assert_eq!(beyond.total_items, 6);
     // page.distinct
     let distinct: Vec<i32> = Row::query()
         .select(Row::qty)
         .distinct()
-        .order_by(Row::qty)
+        .order(Row::qty)
         .all(ex)
         .await?;
     assert_eq!(distinct, [1, 2, 3, 4, 5]);

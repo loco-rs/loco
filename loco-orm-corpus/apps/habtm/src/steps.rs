@@ -48,7 +48,7 @@ async fn students_of(db: &Db, c: i64) -> Vec<String> {
     course(db, c)
         .await
         .related(Course::students)
-        .order_by(Student::id)
+        .order(Student::id)
         .select(Student::name)
         .all(db)
         .await
@@ -59,7 +59,7 @@ async fn courses_of(db: &Db, s: i64) -> Vec<String> {
     student(db, s)
         .await
         .related(Student::courses)
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::title)
         .all(db)
         .await
@@ -150,7 +150,7 @@ async fn hb06(db: &Db) -> Value {
     let north = school(db, 1).await;
     let courses: Vec<String> = north
         .related(School::courses)
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::title)
         .all(db)
         .await
@@ -160,7 +160,7 @@ async fn hb06(db: &Db) -> Value {
         .unwrap();
     let students: Vec<String> = maths
         .related(Department::students)
-        .order_by(Student::id)
+        .order(Student::id)
         .select(Student::name)
         .all(db)
         .await
@@ -173,7 +173,7 @@ async fn hb07(db: &Db) -> Value {
     let north = school(db, 1).await;
     let all: Vec<String> = north
         .related(School::students)
-        .order_by(Student::id)
+        .order(Student::id)
         .select(Student::name)
         .all(db)
         .await
@@ -181,7 +181,7 @@ async fn hb07(db: &Db) -> Value {
     let distinct: Vec<String> = north
         .related(School::students)
         .distinct()
-        .order_by(Student::name)
+        .order(Student::name)
         .select(Student::name)
         .all(db)
         .await
@@ -195,13 +195,13 @@ async fn hb08(db: &Db) -> Value {
     let fun = tag(db, 2).await;
     let titles = |t: &Tag| {
         t.related(Tag::courses)
-            .order_by(Course::id)
+            .order(Course::id)
             .select(Course::title)
     };
     json!({"hard_courses": titles(&hard).all(db).await.unwrap(), "fun_courses": titles(&fun).all(db).await.unwrap(),
-           "hard_students": hard.related(Tag::students).order_by(Student::id).select(Student::name).all(db).await.unwrap(),
-           "fun_students": fun.related(Tag::students).order_by(Student::id).select(Student::name).all(db).await.unwrap(),
-           "course_tags": course(db, 1).await.related(Course::tags).order_by(Tag::id).select(Tag::name).all(db).await.unwrap()})
+           "hard_students": hard.related(Tag::students).order(Student::id).select(Student::name).all(db).await.unwrap(),
+           "fun_students": fun.related(Tag::students).order(Student::id).select(Student::name).all(db).await.unwrap(),
+           "course_tags": course(db, 1).await.related(Course::tags).order(Tag::id).select(Tag::name).all(db).await.unwrap()})
 }
 
 /// HB09: the writes Rails refuses (`HasManyThroughNestedAssociationsAreReadonly` for `school.students << s`, whose through is itself a
@@ -217,14 +217,14 @@ async fn hb10(db: &Db) -> Value {
     let north = school(db, 1).await;
     let active: Vec<String> = north
         .related(School::active_courses)
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::title)
         .all(db)
         .await
         .unwrap();
     let all: Vec<String> = north
         .related(School::courses)
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::title)
         .all(db)
         .await
@@ -237,10 +237,10 @@ async fn hb11(db: &Db) -> Value {
     let north = school(db, 1).await;
     let south = school(db, 2).await;
     let joined: Vec<(String, i64)> = School::query()
-        .join(School::courses)
-        .group_by(School::name)
+        .joins(School::courses)
+        .group(School::name)
         .select((School::name, count()))
-        .order_by(School::name)
+        .order(School::name)
         .all(db)
         .await
         .unwrap();
@@ -262,7 +262,7 @@ async fn hb12(db: &Db) -> Value {
         .count(db)
         .await
         .unwrap();
-    json!({"tag": t.name, "taggings_for_tag": taggings, "course_tags": course(db, 3).await.related(Course::tags).order_by(Tag::id).select(Tag::name).all(db).await.unwrap()})
+    json!({"tag": t.name, "taggings_for_tag": taggings, "course_tags": course(db, 3).await.related(Course::tags).order(Tag::id).select(Tag::name).all(db).await.unwrap()})
 }
 
 /// HB13: write through a source_type association.
@@ -272,7 +272,7 @@ async fn hb13(db: &Db) -> Value {
     fun.assoc(Tag::courses).push(&c5, db).await.unwrap();
     let courses: Vec<String> = fun
         .related(Tag::courses)
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::title)
         .all(db)
         .await
@@ -289,7 +289,7 @@ async fn hb14(db: &Db) -> Value {
     let ids: Vec<Id<Course>> = student(db, 1)
         .await
         .related(Student::courses)
-        .order_by(Course::id)
+        .order(Course::id)
         .select(Course::id)
         .all(db)
         .await
@@ -297,7 +297,7 @@ async fn hb14(db: &Db) -> Value {
     let sids: Vec<Id<Student>> = course(db, 3)
         .await
         .related(Course::students)
-        .order_by(Student::id)
+        .order(Student::id)
         .select(Student::id)
         .all(db)
         .await
@@ -308,19 +308,19 @@ async fn hb14(db: &Db) -> Value {
 /// HB15: joins and grouping over habtm.
 async fn hb15(db: &Db) -> Value {
     let per: Vec<(String, i64)> = Student::query()
-        .join(Student::courses)
-        .group_by(Student::name)
+        .joins(Student::courses)
+        .group(Student::name)
         .select((Student::name, count()))
-        .order_by(Student::name)
+        .order(Student::name)
         .all(db)
         .await
         .unwrap();
     let busy: Vec<String> = Student::query()
-        .join(Student::courses)
-        .group_by(Student::name)
+        .joins(Student::courses)
+        .group(Student::name)
         .having(count().gt(1))
         .select(Student::name)
-        .order_by(Student::name)
+        .order(Student::name)
         .all(db)
         .await
         .unwrap();

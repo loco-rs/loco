@@ -97,12 +97,12 @@ fn three_chunks() -> Vec<Row> {
 /// third chunk leaves nothing behind.
 async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     take(log);
-    let n = Part::insert_many([row("one"), row("two")]).run(db).await?;
+    let n = Part::insert_all([row("one"), row("two")]).run(db).await?;
     assert_eq!(n, 2);
     let seen = take(log);
     assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
 
-    let n = Part::insert_many(three_chunks()).run(db).await?;
+    let n = Part::insert_all(three_chunks()).run(db).await?;
     assert_eq!(n, 20_000);
     let seen = take(log);
     let marks = controls(&seen);
@@ -117,21 +117,21 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     );
 
     // `returning` and `returning_keys` take the pool as well.
-    let rows = Part::insert_many([row("r1").note("x"), row("r2").note("x")])
+    let rows = Part::insert_all([row("r1").note("x"), row("r2").note("x")])
         .returning(db)
         .await?;
     assert_eq!(
         rows.iter().map(|p| p.code.as_str()).collect::<Vec<_>>(),
         ["r1", "r2"]
     );
-    let keys = Part::insert_many([row("k1").note("x"), row("k2").note("x")])
+    let keys = Part::insert_all([row("k1").note("x"), row("k2").note("x")])
         .returning_keys(db)
         .await?;
     assert_eq!(keys.len(), 2);
 
     // The third chunk breaks the unique index on `code`: the first two are rolled back.
     let before = Part::query().count(db).await?;
-    let failed = Part::insert_many([
+    let failed = Part::insert_all([
         row("x1").note("n"),
         row("x2").note("n"),
         row("one").note("n"),
@@ -145,7 +145,7 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     // Inside a transaction the run joins it: no `BEGIN` of its own.
     take(log);
     db.transaction(async |tx| {
-        Part::insert_many(three_chunks())
+        Part::insert_all(three_chunks())
             .on_conflict_ignore()
             .run(tx)
             .await
@@ -158,7 +158,7 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
 
 /// docs/guide/querying.md §67, verbatim.
 async fn guide_67(db: &Db) -> Result<()> {
-    Part::insert_many([
+    Part::insert_all([
         Part::new().code("g1").hits(0),
         Part::new().code("g2").hits(0),
     ])
@@ -166,10 +166,10 @@ async fn guide_67(db: &Db) -> Result<()> {
     .await?;
     let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
     Part::filter(Part::code.like("g_")).delete_all(db).await?;
-    Part::insert_many(snapshot.clone()).run(db).await?;
+    Part::insert_all(snapshot.clone()).run(db).await?;
     assert_eq!(Part::filter(Part::code.like("g_")).all(db).await?.len(), 2);
     assert_eq!(
-        Part::filter(Part::code.eq("g1")).one(db).await?.id,
+        Part::filter(Part::code.eq("g1")).sole(db).await?.id,
         snapshot[0].id
     );
     {
@@ -181,7 +181,7 @@ async fn guide_67(db: &Db) -> Result<()> {
             .run(db)
             .await?;
     }
-    assert_eq!(Part::filter(Part::code.eq("g1")).one(db).await?.hits, 5);
+    assert_eq!(Part::filter(Part::code.eq("g1")).sole(db).await?.hits, 5);
     Ok(())
 }
 
@@ -209,10 +209,10 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
             updated_at: None,
         },
     ];
-    let n = Part::insert_many(records.clone()).run(db).await?;
+    let n = Part::insert_all(records.clone()).run(db).await?;
     assert_eq!(n, 2);
     let stored = Part::filter(Part::id.ge(Id::<Part, i32>::new(900_000)))
-        .order_by(Part::id)
+        .order(Part::id)
         .all(db)
         .await?;
     assert_eq!(stored, records);
@@ -233,10 +233,10 @@ async fn chunks_at_the_bind_limit(db: &Db, log: &Log) -> Result<()> {
         })
     };
     let before = Part::query().count(db).await?;
-    assert!(Part::insert_many(rows(true)).run(db).await.is_err());
+    assert!(Part::insert_all(rows(true)).run(db).await.is_err());
     assert_eq!(Part::query().count(db).await?, before);
     take(log);
-    assert_eq!(Part::insert_many(rows(false)).run(db).await?, 25_000);
+    assert_eq!(Part::insert_all(rows(false)).run(db).await?, 25_000);
     let seen = take(log);
     assert!(writes(&seen) >= 2, "{} inserts", writes(&seen));
     assert_eq!(controls(&seen).len(), 2);
@@ -256,13 +256,13 @@ async fn failed_chunks_roll_back(db: &Db) -> Result<()> {
             Part::new().code("f3").note("n").hits(-1),
         ]
     };
-    assert!(Part::insert_many(bad()).returning(db).await.is_err());
-    assert!(Part::insert_many(bad()).returning_keys(db).await.is_err());
-    let upsert = Part::upsert_many(bad())
+    assert!(Part::insert_all(bad()).returning(db).await.is_err());
+    assert!(Part::insert_all(bad()).returning_keys(db).await.is_err());
+    let upsert = Part::upsert_all(bad())
         .on_conflict(Part::code)
         .update_all_columns();
     assert!(upsert.run(db).await.is_err());
-    let upsert = Part::upsert_many(bad())
+    let upsert = Part::upsert_all(bad())
         .on_conflict(Part::code)
         .update_all_columns();
     assert!(upsert.returning(db).await.is_err());
@@ -280,7 +280,7 @@ async fn cached_pool_runs_bulk_writes(db: &Db) -> Result<()> {
             row("cb").note("n"),
             row("cc").note("n"),
         ];
-        Part::insert_many(rows).run(cached).await?;
+        Part::insert_all(rows).run(cached).await?;
         assert_eq!(Part::query().count(cached).await?, before + 3);
         Ok(())
     })
@@ -290,7 +290,7 @@ async fn cached_pool_runs_bulk_writes(db: &Db) -> Result<()> {
 /// Bulk upsert on the pool: one statement without `BEGIN`, chunked ones in a transaction.
 async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     take(log);
-    let n = Part::upsert_many([
+    let n = Part::upsert_all([
         Part::new().code("u1").hits(1),
         Part::new().code("u2").hits(1),
     ])
@@ -302,7 +302,7 @@ async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     let seen = take(log);
     assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
 
-    let rows = Part::upsert_many([
+    let rows = Part::upsert_all([
         Part::new().code("u1").hits(5).note("n"),
         row("u3").note("n"),
     ])
@@ -314,7 +314,7 @@ async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     let seen = take(log);
     // Rows of one shape are one statement (D1838); the chunked run is `chunks_at_the_bind_limit`.
     assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
-    assert_eq!(Part::filter(Part::code.eq("u1")).one(db).await?.hits, 5);
+    assert_eq!(Part::filter(Part::code.eq("u1")).sole(db).await?.hits, 5);
     Ok(())
 }
 
@@ -328,14 +328,14 @@ async fn upsert_set_takes_null(db: &Db) -> Result<()> {
         .await?;
     let upsert = || Part::upsert(Part::new().code("n1").hits(10)).on_conflict(Part::code);
     upsert().set(Part::note, None::<String>).run(db).await?;
-    let part = Part::filter(Part::code.eq("n1")).one(db).await?;
+    let part = Part::filter(Part::code.eq("n1")).sole(db).await?;
     assert_eq!((part.note.as_deref(), part.hits), (None, 1));
     upsert()
         .set(Part::note, Some("fresh".to_owned()))
         .set(Part::hits, Part::hits + 1)
         .run(db)
         .await?;
-    let part = Part::filter(Part::code.eq("n1")).one(db).await?;
+    let part = Part::filter(Part::code.eq("n1")).sole(db).await?;
     assert_eq!((part.note.as_deref(), part.hits), (Some("fresh"), 2));
     Ok(())
 }

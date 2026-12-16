@@ -202,7 +202,7 @@ async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_g
     let interrupted = || async {
         let mut query = Box::pin(
             Developer::filter(Developer::name.eq("David"))
-                .order_by(Developer::id.desc())
+                .order(Developer::id.desc())
                 .first(cx.db()),
         );
         let mut pending = false;
@@ -230,7 +230,7 @@ async fn adapters__postgresql__statement_pool__test_prepared_statements_do_not_g
     loco_orm_conformance::oracle::check_held("L52", &["assert_raises"], first);
     // without the fix the next run raises `prepared statement already exists`
     let again = Developer::filter(Developer::name.eq("David"))
-        .order_by(Developer::id.desc())
+        .order(Developer::id.desc())
         .first(cx.db())
         .await;
     loco_orm_conformance::oracle::check_held("L57", &["assert_raises"], second && again.is_ok());

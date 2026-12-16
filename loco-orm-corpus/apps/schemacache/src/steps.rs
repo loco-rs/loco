@@ -152,7 +152,7 @@ async fn k08(db: &Db) -> Value {
     let new: Vec<&str> = Item::COLUMNS.iter().map(|c| c.name).collect();
     let loaded: Vec<&str> = Item::COLUMNS.iter().map(|c| c.name).collect();
     let narrowed = Item::query()
-        .order_by(Item::id)
+        .order(Item::id)
         .select_partial((Item::id, Item::name))
         .first(db)
         .await

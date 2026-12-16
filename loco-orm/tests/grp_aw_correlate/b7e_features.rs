@@ -258,7 +258,7 @@ async fn guide_pagination(db: &Db) -> Result<()> {
     for n in 1..=5 {
         add_tag(db, &format!("t{n}"), n).await?;
     }
-    let page: Page<Tag> = Tag::query().order_by(Tag::id).paginate(2, 2, db).await?;
+    let page: Page<Tag> = Tag::query().order(Tag::id).paginate(2, 2, db).await?;
     assert_eq!(
         (
             page.page,
@@ -278,7 +278,7 @@ async fn paginate_clamps_zero(db: &Db) -> Result<()> {
     for n in 1..=3 {
         add_tag(db, &format!("t{n}"), n).await?;
     }
-    let page = Tag::query().order_by(Tag::id).paginate(0, 0, db).await?;
+    let page = Tag::query().order(Tag::id).paginate(0, 0, db).await?;
     assert_eq!(
         (
             page.page,
@@ -288,7 +288,7 @@ async fn paginate_clamps_zero(db: &Db) -> Result<()> {
         ),
         (1, 1, 1, 3)
     );
-    let beyond = Tag::query().order_by(Tag::id).paginate(9, 2, db).await?;
+    let beyond = Tag::query().order(Tag::id).paginate(9, 2, db).await?;
     assert_eq!((beyond.items.len(), beyond.total_items), (0, 3));
     let none = Tag::query()
         .filter(Tag::qty.gt(100))
@@ -312,11 +312,7 @@ async fn guide_calculations(db: &Db) -> Result<()> {
     assert_eq!(Score::query().average(Score::points, db).await?, Some(5.0));
     assert_eq!(Score::query().sum(Score::ratio, db).await?, Some(4.0));
     // Only the matching rows; an order on the query does not break the aggregate.
-    let big = || {
-        Score::query()
-            .filter(Score::points.gt(2))
-            .order_by(Score::id)
-    };
+    let big = || Score::query().filter(Score::points.gt(2)).order(Score::id);
     assert_eq!(big().sum(Score::points, db).await?, Some(13));
     assert_eq!(big().maximum(Score::ratio, db).await?, Some(2.0));
     // Rails keeps the limit and offset on the one-row aggregate statement
@@ -342,7 +338,7 @@ async fn select_one_tuple(db: &Db) -> Result<()> {
     let (total,): (Option<i64>,) = Tag::query().select((sum(Tag::qty),)).one(db).await?;
     assert_eq!(total, Some(15));
     let names: Vec<(String,)> = Tag::query()
-        .order_by(Tag::id)
+        .order(Tag::id)
         .select((Tag::name,))
         .all(db)
         .await?;

@@ -74,17 +74,17 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Relation-level (Rails `Association#violates_strict_loading?`: `reflection.strict_loading?`
     // decides for the association itself): a preload still reads, and its rows are not marked.
     let authors = Author::query()
-        .with(Author::books)
-        .with(Author::notes)
+        .includes(Author::books)
+        .includes(Author::notes)
         .all(db)
         .await?;
     assert!(!authors[0].is_strict_loading());
     let book = &authors[0].books()[0];
     assert!(!book.is_strict_loading());
-    assert!(book.related(Book::author).one(db).await.is_ok());
+    assert!(book.related(Book::author).sole(db).await.is_ok());
     let note = &authors[0].notes()[0];
     assert!(!note.is_strict_loading());
-    assert!(note.related(Note::author).one(db).await.is_ok());
+    assert!(note.related(Note::author).sole(db).await.is_ok());
 
     // An `eager_load` joins the rows and marks them (Rails `join_dependency.rb`: `model.strict_loading! if
     // node.strict_loading?`, D2807); the owner and the undeclared `notes` stay plain.
@@ -111,7 +111,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // `strict_loading = false` on the association wins over the model's default (D2807).
     let memo = Memo::new().author_id(ann.id).create(db).await?;
     assert!(memo.is_strict_loading());
-    assert!(memo.related(Memo::author).one(db).await.is_ok());
+    assert!(memo.related(Memo::author).sole(db).await.is_ok());
     // The mode predicates: `all` is the default, `n_plus_one_only` is a form of the record (D2807).
     assert!(memo.is_strict_loading_all() && !memo.is_strict_loading_n_plus_one_only());
     let np = ann_row.clone().strict_loading_n_plus_one();

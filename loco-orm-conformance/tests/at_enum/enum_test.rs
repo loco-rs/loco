@@ -124,13 +124,13 @@ async fn enum__test_find_via_negative_scope() {
     let book = awdr(&tx).await;
     // `Book.not_published` / `Book.not_proposed`: `where.not(status: ..)`.
     let not_published = EBook::filter(EBook::status.ne(BStatus::Published))
-        .order_by(EBook::id)
+        .order(EBook::id)
         .all(&tx)
         .await
         .unwrap();
     check("L88", &!not_published.iter().any(|b| b.id == book.id));
     let not_proposed = EBook::filter(EBook::status.ne(BStatus::Proposed))
-        .order_by(EBook::id)
+        .order(EBook::id)
         .all(&tx)
         .await
         .unwrap();

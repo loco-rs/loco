@@ -153,8 +153,8 @@ async fn relation__merging__test_merge_in_clause() {
         david.clone(),
         mary.clone(),
         bob.clone(),
-        Author::filter(Author::id.in_list([david.id, mary.id])).order_by(Author::id.asc()),
-        Author::filter(Author::id.in_list([mary.id, bob.id])).order_by(Author::id.asc()),
+        Author::filter(Author::id.in_list([david.id, mary.id])).order(Author::id.asc()),
+        Author::filter(Author::id.in_list([mary.id, bob.id])).order(Author::id.asc()),
         [
             "L22", "L23", "L25", "L26", "L28", "L29", "L31", "L33", "L34", "L35", "L37", "L38",
             "L39", "L43", "L44", "L45",
@@ -173,8 +173,8 @@ async fn relation__merging__test_merge_between_clause() {
         david.clone(),
         mary.clone(),
         bob.clone(),
-        Author::filter(Author::id.between(david.id, mary.id)).order_by(Author::id.asc()),
-        Author::filter(Author::id.between(mary.id, bob.id)).order_by(Author::id.asc()),
+        Author::filter(Author::id.between(david.id, mary.id)).order(Author::id.asc()),
+        Author::filter(Author::id.between(mary.id, bob.id)).order(Author::id.asc()),
         [
             "L54", "L55", "L57", "L58", "L60", "L61", "L63", "L65", "L66", "L67", "L69", "L70",
             "L71", "L75", "L76", "L77",
@@ -195,10 +195,10 @@ async fn relation__merging__test_merge_or_clause() {
         bob.clone(),
         Author::filter(Author::id.eq(david.id))
             .or(Author::filter(Author::id.eq(mary.id)))
-            .order_by(Author::id.asc()),
+            .order(Author::id.asc()),
         Author::filter(Author::id.eq(mary.id))
             .or(Author::filter(Author::id.eq(bob.id)))
-            .order_by(Author::id.asc()),
+            .order(Author::id.asc()),
         [
             "L86", "L87", "L89", "L90", "L92", "L93", "L95", "L97", "L98", "L99", "L101", "L102",
             "L103", "L107", "L108", "L109",
@@ -237,7 +237,7 @@ async fn relation__merging__test_merge_not_range_clause() {
     let tx = cx.tx().await;
     let [david, mary, bob] = three(&tx).await;
     // `where.not(id: bob.id..Float::INFINITY)` is `NOT ("authors"."id" >= 3)`.
-    let less_than_bob = || Author::filter(!Author::id.ge(bob.id)).order_by(Author::id.asc());
+    let less_than_bob = || Author::filter(!Author::id.ge(bob.id)).order(Author::id.asc());
     check("L129", &rel!("Author", less_than_bob(), &tx));
     check(
         "L131",
@@ -287,12 +287,12 @@ async fn relation__merging__test_relation_merging() {
     // `where("salary >= 80000")`, `where("id < 3")` and `order("id ASC")` are typed.
     let devs = Developer::filter(Developer::salary.ge(80000))
         .merge(Developer::query().limit(2))
-        .merge(Developer::filter(Developer::id.lt(Id::new(3))).order_by(Developer::id.asc()));
+        .merge(Developer::filter(Developer::id.lt(Id::new(3))).order(Developer::id.asc()));
     check("L167", &DevRows(&devs.all(&tx).await.unwrap(), false));
     // `.merge(Developer.select("developers.*"))`: a `Query` always reads its model's columns.
     let dev_with_count = Developer::query()
         .limit(1)
-        .merge(Developer::query().order_by(Developer::id.desc()));
+        .merge(Developer::query().order(Developer::id.desc()));
     check(
         "L170",
         &DevRows(&dev_with_count.all(&tx).await.unwrap(), true),
@@ -328,22 +328,22 @@ async fn relation__merging__test_relation_merging_with_eager_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.order("comments.id DESC").merge(Post.eager_load(:last_comment)).merge(Post.all)` and
-    // the other order: the preload is a typed `with`; the order on the joined `comments` is
+    // the other order: the preload is a typed `includes`; the order on the joined `comments` is
     // carried by whichever side has it, and the has_one's own scope (`id desc`) still picks the
     // last comment.
     let by_comment = || {
         RPost::query()
-            .left_join(RPost::comments)
-            .order_by(RComment::id.desc())
+            .left_joins(RPost::comments)
+            .order(RComment::id.desc())
     };
     let first = by_comment()
-        .merge(RPost::query().with(RPost::last_comment))
+        .merge(RPost::query().includes(RPost::last_comment))
         .merge(RPost::query())
         .all(&tx)
         .await
         .unwrap();
     let second = RPost::query()
-        .with(RPost::last_comment)
+        .includes(RPost::last_comment)
         .merge(by_comment())
         .merge(RPost::query())
         .all(&tx)
@@ -357,11 +357,11 @@ async fn relation__merging__test_relation_merging_with_eager_load() {
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_with_locks() {
-    // `lock` is `for_update`; the lock survives the merge of a plain query.
+    // `lock` is `lock`; the lock survives the merge of a plain query.
     let cx = Cx::new(FIXTURES).await;
     let devs = Developer::filter(Developer::salary.ge(80000))
-        .order_by(Developer::id.desc())
-        .for_update()
+        .order(Developer::id.desc())
+        .lock()
         .merge(Developer::query().limit(2));
     check("L213", &devs.is_locked());
     drop(cx);
@@ -372,8 +372,8 @@ async fn relation__merging__test_relation_merging_with_preload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     for posts in [
-        Post::query().merge(Post::query().with(Post::author)),
-        Post::query().with(Post::author).merge(Post::query()),
+        Post::query().merge(Post::query().includes(Post::author)),
+        Post::query().includes(Post::author).merge(Post::query()),
     ] {
         let (first, sql) = capture(posts.first(&tx)).await;
         first.unwrap().unwrap();
@@ -386,7 +386,7 @@ async fn relation__merging__test_relation_merging_with_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .join(Comment::post)
+        .joins(Comment::post)
         .filter(Comment::body.eq("Thank you for the welcome"))
         .merge_joined(Post::filter(Post::body.eq("Such a lovely day")));
     check("L224", &comments.count(&tx).await.unwrap());
@@ -397,11 +397,11 @@ async fn relation__merging__test_relation_merging_with_left_outer_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .join(Comment::post)
+        .joins(Comment::post)
         .filter(Comment::body.eq("Thank you for the welcome"))
         .merge_joined(
             Post::query()
-                .left_join(Post::author)
+                .left_joins(Post::author)
                 .filter(Post::body.eq("Such a lovely day")),
         );
     check("L230", &comments.count(&tx).await.unwrap());
@@ -413,7 +413,7 @@ async fn relation__merging__test_relation_merging_with_association() {
     let tx = cx.tx().await;
     let (n, sql) = capture(async {
         let post = Post::filter(Post::body.eq("Such a lovely day"))
-            .order_by(Post::id.asc())
+            .order(Post::id.asc())
             .first(&tx)
             .await?
             .unwrap();
@@ -444,14 +444,14 @@ async fn relation__merging__test_merging_reorders_bind_params() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let merged = Post::filter(Post::title.eq(post.title.clone()))
         .merge(Post::filter(Post::id.eq(Id::new(1))))
-        .order_by(Post::id.asc());
+        .order(Post::id.asc());
     check("L262", &merged.first(&tx).await.unwrap().unwrap());
 }
 
@@ -502,7 +502,7 @@ async fn relation__merging__test_merging_with_from_clause_on_different_class() {
     let tx = cx.tx().await;
     let (comment, sql) = capture(
         Comment::query()
-            .join(Comment::post)
+            .joins(Comment::post)
             .merge_joined(Post::query().from_query(Post::query()))
             .first(&tx),
     )
@@ -586,9 +586,9 @@ async fn relation__merging__test_merging_where_relations() {
     let cx = Cx::new(&["posts", "authors", "author_addresses", "developers"]).await;
     let tx = cx.tx().await;
     let ids = Post::filter(Post::body.eq("hello"))
-        .join(Post::author)
+        .joins(Post::author)
         .merge_joined(Author::filter(Author::name.eq("Bob")))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select(Post::id)
         .all(&tx)
         .await
@@ -607,9 +607,9 @@ async fn relation__merging__test_merging_order_relations() {
         // `Author.order(:name)` and `Author.order("name")`.
         let names = Post::query()
             .limit(3)
-            .join(Post::author)
+            .joins(Post::author)
             .filter(Author::name.ne("David"))
-            .merge_joined(Author::query().order_by(Author::name.asc()))
+            .merge_joined(Author::query().order(Author::name.asc()))
             .select(Author::name)
             .all(&tx)
             .await
@@ -624,9 +624,9 @@ async fn relation__merging__test_merging_order_relations_using_a_hash_argument()
     let tx = cx.tx().await;
     let names = Post::query()
         .limit(4)
-        .join(Post::author)
+        .joins(Post::author)
         .filter(Author::name.ne("David"))
-        .merge_joined(Author::query().order_by(Author::name.desc()))
+        .merge_joined(Author::query().order(Author::name.desc()))
         .select(Author::name)
         .all(&tx)
         .await
@@ -639,13 +639,13 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
     let cx = Cx::new(&["developers", "authors", "author_addresses", "posts"]).await;
     let tx = cx.tx().await;
     let dev = AgDev::filter(AgDev::name.eq("Jamis"))
-        .order_by(AgDev::id)
+        .order(AgDev::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let post = Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .first(&tx)
         .await
         .unwrap()
@@ -702,7 +702,7 @@ async fn relation__merging__test_merging_relation_with_common_table_expression()
     let posts_with_comments = RqPost::filter(RqPost::legacy_comments_count.gt(0));
     let ids = posts_with_comments
         .merge(posts_with_tags)
-        .order_by(RqPost::id.asc())
+        .order(RqPost::id.asc())
         .select(RqPost::id)
         .all(&tx)
         .await
@@ -730,7 +730,7 @@ async fn relation__merging__test_merging_multiple_relations_with_common_table_ex
         .merge(with_tags)
         .join_on::<RqPostsWithTags, _, _>(RqPostsWithTags::id.eq(RqPost::id))
         .join_on::<RqPostsWithComments, _, _>(RqPostsWithComments::id.eq(RqPost::id))
-        .order_by(RqPost::id.asc())
+        .order(RqPost::id.asc())
         .select(RqPost::id)
         .all(&tx)
         .await
@@ -791,7 +791,7 @@ async fn relation__merging__test_merging_with_order_with_binds() {
         .sanitized(cx.db().dialect())
         .unwrap();
     let relation =
-        Post::query().merge(Post::query().order_by(loco_orm::sql::raw_expr::<String>(&text)));
+        Post::query().merge(Post::query().order(loco_orm::sql::raw_expr::<String>(&text)));
     check("L283", &order_terms(&relation, &cx));
 }
 
@@ -799,6 +799,6 @@ async fn relation__merging__test_merging_with_order_with_binds() {
 async fn relation__merging__test_merging_with_order_without_binds() {
     let cx = Cx::new(FIXTURES).await;
     let relation = Post::query()
-        .merge(Post::query().order_by(loco_orm::sql::raw_expr::<String>("title LIKE '%?'")));
+        .merge(Post::query().order(loco_orm::sql::raw_expr::<String>("title LIKE '%?'")));
     check("L288", &order_terms(&relation, &cx));
 }

@@ -237,7 +237,7 @@ async fn guide_nested_habtm(db: &Db, crew: &Crew, body: &str) -> Result<Crew> {
 async fn names(db: &Db, crew: &Crew) -> Result<Vec<String>> {
     Ok(crew
         .related(Crew::members)
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await?
         .into_iter()
@@ -274,7 +274,7 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     // An id updates that member among the crew's own; `_destroy` removes the join row only.
     let linked = crew
         .related(Crew::members)
-        .order_by(Member::id)
+        .order(Member::id)
         .all(db)
         .await?;
     let body = format!(

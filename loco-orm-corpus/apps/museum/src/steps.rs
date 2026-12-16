@@ -90,8 +90,8 @@ async fn m01(db: &Db) -> Value {
         .await
         .unwrap();
     let loaded = Note::query()
-        .with(Note::noteable)
-        .order_by(Note::id)
+        .includes(Note::noteable)
+        .order(Note::id)
         .all(db)
         .await
         .unwrap();
@@ -108,7 +108,7 @@ async fn m01(db: &Db) -> Value {
     let art1 = Artwork::find(1, db).await.unwrap();
     let owned: Vec<String> = art1
         .related(Artwork::notes)
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await
@@ -119,8 +119,8 @@ async fn m01(db: &Db) -> Value {
 /// museum.02 single table inheritance: subtype queries, kind written on create, the closed family, `becomes`.
 async fn m02(db: &Db) -> Value {
     let per_kind: Vec<(Option<Kind>, i64, Option<i64>)> = Artwork::query()
-        .order_by(Artwork::kind)
-        .group_by(Artwork::kind)
+        .order(Artwork::kind)
+        .group(Artwork::kind)
         .select((Artwork::kind, count(), sum(Artwork::value)))
         .all(db)
         .await
@@ -136,12 +136,12 @@ async fn m02(db: &Db) -> Value {
         .await
         .unwrap();
     let sculptures: Vec<String> = Sculpture::query()
-        .order_by(Sculpture::id)
+        .order(Sculpture::id)
         .select(Sculpture::title)
         .all(db)
         .await
         .unwrap();
-    let family: Vec<&str> = AnyArtwork::all(Artwork::query().order_by(Artwork::id.asc()), db)
+    let family: Vec<&str> = AnyArtwork::all(Artwork::query().order(Artwork::id.asc()), db)
         .await
         .unwrap()
         .iter()
@@ -165,8 +165,8 @@ async fn m02(db: &Db) -> Value {
 /// museum.03 enum: grouped by status, a transition, negation and a list over the enum.
 async fn m03(db: &Db) -> Value {
     let by: Vec<(Status, i64, Option<i64>)> = Artwork::query()
-        .order_by(Artwork::status)
-        .group_by(Artwork::status)
+        .order(Artwork::status)
+        .group(Artwork::status)
         .select((Artwork::status, count(), sum(Artwork::value)))
         .all(db)
         .await
@@ -178,7 +178,7 @@ async fn m03(db: &Db) -> Value {
         .await
         .unwrap();
     let live: Vec<i64> = Artwork::filter(Artwork::status.in_list([Status::OnView, Status::Loaned]))
-        .order_by(Artwork::id)
+        .order(Artwork::id)
         .select(Artwork::id)
         .all(db)
         .await
@@ -215,7 +215,7 @@ async fn m04(db: &Db) -> Value {
 /// museum.05 scopes with arguments, composed.
 async fn m05(db: &Db) -> Value {
     let a: Vec<i64> = Painting::filter(Painting::year.lt(1920) & Painting::value.ge(100))
-        .order_by(Painting::id)
+        .order(Painting::id)
         .select(Painting::id)
         .all(db)
         .await
@@ -225,7 +225,7 @@ async fn m05(db: &Db) -> Value {
         .collect();
     let b: Vec<String> =
         Artwork::filter(Artwork::between_years(1900, 1930) & Artwork::in_gallery(2))
-            .order_by(Artwork::id)
+            .order(Artwork::id)
             .select(Artwork::title)
             .all(db)
             .await
@@ -277,7 +277,7 @@ async fn m07(db: &Db) -> Value {
         .await
         .unwrap();
     let rows: Vec<(Id<Artwork>, i32, i32)> = Artwork::filter(Artwork::in_gallery(2))
-        .order_by(Artwork::id)
+        .order(Artwork::id)
         .select((Artwork::id, Artwork::value, Artwork::lock_version))
         .all(db)
         .await
@@ -329,7 +329,7 @@ async fn m09(db: &Db) -> Value {
         .unwrap();
     let after_gallery = table_counts(db).await;
     let notes_left: Vec<String> = Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .select(Note::body)
         .all(db)
         .await
@@ -342,29 +342,29 @@ async fn m09(db: &Db) -> Value {
 /// museum.10 joins over the associations: per-gallery sums, polymorphic join counts, exists.
 async fn m10(db: &Db) -> Value {
     let sums: Vec<(String, i64, Option<i64>)> = Gallery::query()
-        .left_join(Gallery::artworks)
-        .order_by(Gallery::name)
-        .group_by(Gallery::name)
+        .left_joins(Gallery::artworks)
+        .order(Gallery::name)
+        .group(Gallery::name)
         .select((Gallery::name, count_of(Artwork::id), sum(Artwork::value)))
         .all(db)
         .await
         .unwrap();
     let notes: Vec<(String, i64)> = Gallery::query()
-        .left_join(Gallery::notes)
-        .order_by(Gallery::name)
-        .group_by(Gallery::name)
+        .left_joins(Gallery::notes)
+        .order(Gallery::name)
+        .group(Gallery::name)
         .select((Gallery::name, count_of(Note::id)))
         .all(db)
         .await
         .unwrap();
     let with_notes: Vec<String> = Gallery::filter(Gallery::notes.exists())
-        .order_by(Gallery::id)
+        .order(Gallery::id)
         .select(Gallery::name)
         .all(db)
         .await
         .unwrap();
     let on_loan: Vec<i64> = Artwork::filter(Artwork::loans.exists())
-        .order_by(Artwork::id)
+        .order(Artwork::id)
         .select(Artwork::id)
         .all(db)
         .await

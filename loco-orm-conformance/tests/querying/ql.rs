@@ -182,13 +182,13 @@ async fn scoping__named_scoping__test_scope_with_annotation() {
     let (scoped, sql) = capture(
         Topic::query()
             .annotate("from-scope")
-            .order_by(Topic::id.asc())
+            .order(Topic::id.asc())
             .all(&tx),
     )
     .await;
     let scoped = scoped.unwrap_or_else(|e| panic!("scoped: {e}"));
     let _plain = Topic::query()
-        .order_by(Topic::id.asc())
+        .order(Topic::id.asc())
         .all(&tx)
         .await
         .unwrap_or_else(|e| panic!("all: {e}"));
@@ -293,8 +293,8 @@ async fn statement_cache__test_statement_cache_with_complex_statement() {
     let db = cx.db();
     let cache = StatementCache::<QlLiquid, ()>::new(|()| {
         QlLiquid::query()
-            .join(QlLiquid::molecules)
-            .join(QlMolecule::electrons)
+            .joins(QlLiquid::molecules)
+            .joins(QlMolecule::electrons)
             .filter(QlMolecule::name.eq("dioxane") & QlElectron::name.eq("lepton"))
     });
     let salty = QlLiquid::new()

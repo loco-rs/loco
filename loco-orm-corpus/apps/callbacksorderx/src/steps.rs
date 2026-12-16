@@ -86,7 +86,7 @@ async fn o05(_db: &Db) -> Value {
 async fn o06(db: &Db) -> Value {
     take_log();
     Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .limit(2)
         .all(db)
         .await

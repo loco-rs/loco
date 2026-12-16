@@ -34,12 +34,7 @@ fn s(v: &Option<impl EnumLabels>) -> String {
 }
 
 async fn titles(db: &Db, q: Query<Post>) -> Value {
-    json!(q
-        .order_by(Post::id)
-        .select(Post::title)
-        .all(db)
-        .await
-        .unwrap())
+    json!(q.order(Post::id).select(Post::title).all(db).await.unwrap())
 }
 
 async fn by_id(db: &Db, id: i64) -> Post {
@@ -158,7 +153,7 @@ async fn x04(db: &Db) -> Value {
             ],
         )
         .filter(Post::state.is_not_null())
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::title)
         .all(db)
         .await
@@ -227,7 +222,7 @@ async fn x06(db: &Db) -> Value {
 
 /// X07 insert_all and upsert_all take labels as well as integers.
 async fn x07(db: &Db) -> Value {
-    Post::insert_many([
+    Post::insert_all([
         Post::new()
             .title("ia1")
             .state(Some(State::Published))
@@ -242,7 +237,7 @@ async fn x07(db: &Db) -> Value {
     .run(db)
     .await
     .unwrap();
-    Post::upsert_many([Post::new()
+    Post::upsert_all([Post::new()
         .id(Id::new(1))
         .title("alpha")
         .state(Some(State::Draft))
@@ -281,7 +276,7 @@ async fn x08(_db: &Db) -> Value {
 /// X09 grouping, having and ordering by an enum column.
 async fn x09(db: &Db) -> Value {
     let grouped: Vec<(Option<State>, i64)> = Post::query()
-        .group_by(Post::state)
+        .group(Post::state)
         .select((Post::state, count()))
         .all(db)
         .await
@@ -294,14 +289,14 @@ async fn x09(db: &Db) -> Value {
             .collect::<serde_json::Map<_, _>>()
     };
     let having: Vec<(Option<State>, i64)> = Post::query()
-        .group_by(Post::state)
+        .group(Post::state)
         .having(count().gt(1))
         .select((Post::state, count()))
         .all(db)
         .await
         .unwrap();
     let kinds: Vec<(Option<Kind>, i64)> = Post::query()
-        .group_by(Post::kind)
+        .group(Post::kind)
         .select((Post::kind, count()))
         .all(db)
         .await
@@ -309,7 +304,7 @@ async fn x09(db: &Db) -> Value {
     let mut kinds: Vec<(String, i64)> = kinds.into_iter().map(|(k, n)| (s(&k), n)).collect();
     kinds.sort();
     let ordered = Post::filter(Post::state.is_not_null())
-        .order_by((Post::state, Post::id))
+        .order((Post::state, Post::id))
         .select(Post::title)
         .all(db)
         .await
@@ -353,7 +348,7 @@ async fn x11(db: &Db) -> Value {
             Post::filter(Post::state.is_not_null()).count(db).await.unwrap(),
             Post::filter(Post::state.is_null()).count(db).await.unwrap(),
         ],
-        "ids": Post::filter(Post::state.eq(State::Published)).order_by(Post::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
+        "ids": Post::filter(Post::state.eq(State::Published)).order(Post::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
         "first_or_init": "archived",
     })
 }

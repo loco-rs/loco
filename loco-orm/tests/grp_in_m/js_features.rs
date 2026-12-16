@@ -37,10 +37,10 @@ pub struct Kind {
 #[model(table = "js_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(hot_items: Item, foreign_key = shop_id,
-    scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+    scope = |q| q.left_joins(Item::kind).filter(Kind::name.eq("hot")))]
 #[has_many(hot_kinds: Kind, through = hot_items, source = kind)]
 #[has_and_belongs_to_many(tagged: Tag, join_table = "js_shops_tags",
-    scope = |q| q.left_join(Tag::kind).filter(Kind::name.eq("hot")))]
+    scope = |q| q.left_joins(Tag::kind).filter(Kind::name.eq("hot")))]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
@@ -149,7 +149,7 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     let nodes = Node::query()
         .eager_load_as::<ChildNodes, _, _>(Node::children)
         .filter(Node::parent_id.is_null())
-        .order_by(Node::id)
+        .order(Node::id)
         .all(db)
         .await?;
     let labels: Vec<_> = nodes.iter().map(|n| n.label.as_str()).collect();
@@ -175,10 +175,10 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(take(log).len(), 1);
 
     // A relation scope that joins (`-> { left_joins(:kind).where(kinds: { name: "hot" }) }`) is
-    // read by `with`, `eager_load`, `join` and `exists` as it is by `related`.
+    // read by `includes`, `eager_load`, `joins` and `exists` as it is by `related`.
     let preloaded = Shop::query()
-        .with(Shop::hot_items)
-        .order_by(Shop::id)
+        .includes(Shop::hot_items)
+        .order(Shop::id)
         .all(db)
         .await?;
     let hot: Vec<Vec<&str>> = preloaded
@@ -190,7 +190,7 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
 
     let eager = Shop::query()
         .eager_load(Shop::hot_items)
-        .order_by(Shop::id)
+        .order(Shop::id)
         .all(db)
         .await?;
     // Rails writes the scope's condition on `kinds` into the `ON` of the scope's join, so over a
@@ -207,8 +207,8 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     assert_eq!(take(log).len(), 1);
 
     let joined = Shop::query()
-        .join(Shop::hot_items)
-        .order_by(Shop::id)
+        .joins(Shop::hot_items)
+        .order(Shop::id)
         .all(db)
         .await?;
     // As Rails: the condition narrows the joined `kinds`, not the items, so North repeats per item.
@@ -218,7 +218,7 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
     let with_hot = Shop::query()
         .filter(Shop::hot_items.exists())
         .distinct()
-        .order_by(Shop::id)
+        .order(Shop::id)
         .all(db)
         .await?;
     let names: Vec<_> = with_hot.iter().map(|s| s.name.as_str()).collect();
@@ -306,7 +306,7 @@ fn scope_join_sql() {
         );
         assert_eq!(
             Shop::query()
-                .join(Shop::hot_items)
+                .joins(Shop::hot_items)
                 .select(Shop::id)
                 .to_sql(d)
                 .unwrap(),
@@ -372,8 +372,8 @@ async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
     ] {
         raw::execute(statement).run(&db).await?;
     }
-    let shop = Shop::query().order_by(Shop::id).first(&db).await?.unwrap();
-    let kind = Kind::query().order_by(Kind::id).first(&db).await?.unwrap();
+    let shop = Shop::query().order(Shop::id).first(&db).await?.unwrap();
+    let kind = Kind::query().order(Kind::id).first(&db).await?.unwrap();
     let tag = Tag::new().name("t").create(&db).await?;
     let refused = |what: &str, got: Result<()>| {
         assert!(

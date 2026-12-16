@@ -60,7 +60,7 @@ pub struct Tally {
 }
 
 fn tally() -> Query<Tally, Tally, ()> {
-    Query::<Tally>::derived(Comment::query().group_by(Comment::post_id).select((
+    Query::<Tally>::derived(Comment::query().group(Comment::post_id).select((
         loco_orm::sql::count().as_(Tally::n),
         Comment::post_id.as_(Tally::post),
     )))
@@ -160,7 +160,7 @@ fn eight_order_terms_and_sixteen_projection_entries_compile() {
         "order 8",
         |d| {
             Post::query()
-                .order_by((
+                .order((
                     Post::id.asc(),
                     Post::title.asc(),
                     Post::tags_count.asc(),
@@ -182,7 +182,7 @@ fn eight_order_terms_and_sixteen_projection_entries_compile() {
 fn derived_reads_a_select_as_a_table_of_its_own() {
     snap(
         "derived",
-        |d| tally().order_by(Tally::n.desc()).select(Tally::n).to_sql(d),
+        |d| tally().order(Tally::n.desc()).select(Tally::n).to_sql(d),
         r#"SELECT "ms_tally"."n" FROM (SELECT COUNT(*) AS "n", "ms_comments"."post_id" AS "post" FROM "ms_comments" GROUP BY "ms_comments"."post_id") AS "ms_tally" ORDER BY "ms_tally"."n" DESC"#,
         r#"SELECT "ms_tally"."n" FROM (SELECT COUNT(*) AS "n", "ms_comments"."post_id" AS "post" FROM "ms_comments" GROUP BY "ms_comments"."post_id") AS "ms_tally" ORDER BY "ms_tally"."n" DESC"#,
     );
@@ -190,7 +190,7 @@ fn derived_reads_a_select_as_a_table_of_its_own() {
 
 /// The comments per post as a select (the derived table `ms_tally` of a join).
 fn counts_select() -> loco_orm::Select<impl Sized, (i64, Id<Post>)> {
-    Comment::query().group_by(Comment::post_id).select((
+    Comment::query().group(Comment::post_id).select((
         loco_orm::sql::count().as_(Tally::n),
         Comment::post_id.as_(Tally::post),
     ))
@@ -207,7 +207,7 @@ fn join_derived_joins_a_select_under_the_shape_models_name() {
         |d| {
             Post::query()
                 .join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
-                .order_by(Post::id.asc())
+                .order(Post::id.asc())
                 .select(Post::title)
                 .to_sql(d)
         },
@@ -222,7 +222,7 @@ fn join_derived_joins_a_select_under_the_shape_models_name() {
         |d| {
             Post::query()
                 .left_join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
-                .order_by(Post::id.asc())
+                .order(Post::id.asc())
                 .select(Post::title)
                 .to_sql(d)
         },
@@ -265,13 +265,13 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// Rails `post.comments.select(:id, :body).first.attributes.keys`.
 async fn guide_partial_records(db: &Db) -> Result<()> {
     let one = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .first(db)
         .await?
         .unwrap();
     let rows = one
         .related(Post::comments)
-        .order_by(Comment::id.asc())
+        .order(Comment::id.asc())
         .select_partial((Comment::id, Comment::body))
         .all(db)
         .await?;
@@ -295,7 +295,7 @@ async fn guide_partial_records(db: &Db) -> Result<()> {
 async fn guide_cte_as_table(db: &Db) -> Result<()> {
     let ids = Post::query()
         .from_cte(&tagged())
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select(Post::id)
         .all(db)
         .await?;
@@ -314,7 +314,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_partial_records(db).await?;
     // A nullable column reads as an `Option`; a NULL cell is `None`, a set one `Some`.
     let posts = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select_partial((Post::title, Post::note))
         .all(db)
         .await?;
@@ -325,7 +325,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_cte_as_table(db).await?;
     // A projection of 16 entries (SPEC §4.6) reads and decodes every one.
     let wide = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((
             Post::id,
             Post::id,
@@ -351,7 +351,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(wide[1].15, 2);
     // A loaded relation answers `pluck` / `pick` from its rows, and sends nothing.
     let loaded = Post::query()
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .limit(2)
         .load(db)
         .await?;
@@ -363,7 +363,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(loaded.pick(Post::tags_count)?, Some(0));
     // `Comment.from(counts)` reading columns only the derived table has.
     let top = tally()
-        .order_by(Tally::n.desc())
+        .order(Tally::n.desc())
         .select(Tally::n)
         .all(db)
         .await?;
@@ -373,7 +373,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A select joined as a derived table: only the posts with comments, and their counts.
     let counted = Post::query()
         .join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((Post::title, Tally::n))
         .all(db)
         .await?;
@@ -381,7 +381,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A left join keeps the post without comments; its derived columns read as `None`.
     let all = Post::query()
         .left_join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
-        .order_by(Post::id.asc())
+        .order(Post::id.asc())
         .select((Post::title, Tally::n))
         .all(db)
         .await?;

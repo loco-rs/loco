@@ -727,7 +727,7 @@ async fn transactions__test_unprepared_statement_materializes_transaction() {
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             // `Topic.where("1=1").first`
-            Topic::query().order_by(Topic::id).first(tx).await?;
+            Topic::query().order(Topic::id).first(tx).await?;
             Ok(())
         })
         .await
@@ -740,14 +740,14 @@ async fn transactions__test_prepared_statement_materializes_transaction() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.first` once before, so the second is a prepared statement.
     Topic::query()
-        .order_by(Topic::id)
+        .order(Topic::id)
         .first(cx.db())
         .await
         .unwrap();
     let seen = record_statements(cx.db());
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
-            Topic::query().order_by(Topic::id).first(tx).await?;
+            Topic::query().order(Topic::id).first(tx).await?;
             Ok(())
         })
         .await

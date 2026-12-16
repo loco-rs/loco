@@ -5,7 +5,7 @@ error[E0382]: use of moved value: `relation`
    |         -------- move occurs because `relation` has type `Query<loco_orm_conformance::models::Post>`, which does not implement the `Copy` trait
 10 |     let _rows = relation.all(db).await;
    |                          ------- `relation` moved due to this method call
-11 |     let _ = relation.order_by(Post::id);
+11 |     let _ = relation.order(Post::id);
    |             ^^^^^^^^ value used here after move
    |
 note: `Query::<M, S, L>::all` takes ownership of the receiver `self`, which moves `relation`

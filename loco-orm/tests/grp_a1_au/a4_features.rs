@@ -183,7 +183,7 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
     // The rows with a quantity over one, copied in one statement.
     let copied = Item::insert_select(
         (Item::name, Item::qty, Item::note),
-        Draft::filter(Draft::qty.gt(1)).order_by(Draft::id).select((
+        Draft::filter(Draft::qty.gt(1)).order(Draft::id).select((
             Draft::name,
             Draft::qty,
             Draft::note,
@@ -192,7 +192,7 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
     .run(db)
     .await?;
     assert_eq!(copied, 2);
-    let rows = Item::query().order_by(Item::id).all(db).await?;
+    let rows = Item::query().order(Item::id).all(db).await?;
     let seen: Vec<_> = rows
         .iter()
         .map(|r| (r.name.as_str(), r.qty, r.note.as_deref()))
@@ -210,7 +210,7 @@ async fn insert_select_checks(db: &Db) -> Result<()> {
     .run(db)
     .await?;
     assert_eq!(more, 1);
-    let last = Item::query().order_by(Item::id.desc()).first(db).await?;
+    let last = Item::query().order(Item::id.desc()).first(db).await?;
     let last = last.expect("a row");
     assert_eq!(
         (last.name.as_str(), last.qty, last.note),
@@ -266,9 +266,8 @@ async fn json_contains_checks(db: &Db) -> Result<()> {
             .create(db)
             .await?;
     }
-    let labels = |q: Query<DocRow>| async move {
-        q.order_by(DocRow::id).select(DocRow::label).all(db).await
-    };
+    let labels =
+        |q: Query<DocRow>| async move { q.order(DocRow::id).select(DocRow::label).all(db).await };
     // Every key and value of the fragment, recursively; an array holds its elements.
     let teas = labels(DocRow::filter(
         DocRow::body.contains(Json(json!({"kind": "tea"}))),

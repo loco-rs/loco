@@ -120,7 +120,7 @@ async fn o01(db: &Db) -> Value {
                 .meta(Some(Json(json!({"q": 1 + n % 3, "seq": n}))))
         })
         .collect();
-    Sample::insert_many(rows).run(db).await.unwrap();
+    Sample::insert_all(rows).run(db).await.unwrap();
     let (n, s, lo, hi): (i64, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
         Sample::filter(Sample::station_id.eq(sid(4)))
             .select((
@@ -137,11 +137,11 @@ async fn o01(db: &Db) -> Value {
 
 /// O02 lag window: the change between consecutive samples of station 1.
 async fn o02(db: &Db) -> Value {
-    let w = Window::new().order_by(Sample::taken_at);
+    let w = Window::new().order(Sample::taken_at);
     let rows: Vec<(Timestamp, Decimal, Option<Decimal>)> =
         Sample::filter(Sample::station_id.eq(sid(1)) & Sample::metric.eq("pm25"))
             .select((Sample::taken_at, Sample::value, lag(Sample::value).over(w)))
-            .order_by(Sample::taken_at)
+            .order(Sample::taken_at)
             .limit(6)
             .all(db)
             .await
@@ -186,7 +186,7 @@ async fn o03(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    let all: Vec<Bucket> = Bucket::query().order_by(Bucket::id).all(db).await.unwrap();
+    let all: Vec<Bucket> = Bucket::query().order(Bucket::id).all(db).await.unwrap();
     Value::Array(all.iter().map(win_json).collect())
 }
 
@@ -196,7 +196,7 @@ async fn o04(db: &Db) -> Value {
         return n_a();
     }
     let wins: Vec<Bucket> = Bucket::filter(Bucket::label.ne("void"))
-        .order_by(Bucket::id)
+        .order(Bucket::id)
         .all(db)
         .await
         .unwrap();
@@ -234,8 +234,8 @@ async fn o05(db: &Db) -> Value {
     }
     let by_start = Window::new()
         .partition_by(Bucket::station_id)
-        .order_by(Bucket::span.lower_bound());
-    let by_size = Window::new().order_by(Bucket::total.desc());
+        .order(Bucket::span.lower_bound());
+    let by_size = Window::new().order(Bucket::total.desc());
     let rows: Vec<(String, Option<i32>, Option<i64>, Option<i32>, i64)> =
         Bucket::filter(Bucket::n.is_not_null())
             .select((
@@ -245,7 +245,7 @@ async fn o05(db: &Db) -> Value {
                 lag(Bucket::n).over(by_start),
                 rank().over(by_size),
             ))
-            .order_by(Bucket::span.lower_bound())
+            .order(Bucket::span.lower_bound())
             .all(db)
             .await
             .unwrap();
@@ -264,7 +264,7 @@ async fn o06(db: &Db) -> Value {
     let span = |a: i64, b: i64| PgRange::new(Included(hours_ago(a)), Excluded(hours_ago(b)));
     let pick = |c: Cond<Bucket>| async move {
         let v: Vec<Id<Bucket>> = Bucket::filter(c)
-            .order_by(Bucket::id)
+            .order(Bucket::id)
             .select(Bucket::id)
             .all(db)
             .await
@@ -294,7 +294,7 @@ async fn o07(db: &Db) -> Value {
     };
     let pick = |c: Cond<Bucket>| async move {
         let v: Vec<Id<Bucket>> = Bucket::filter(c)
-            .order_by(Bucket::id)
+            .order(Bucket::id)
             .select(Bucket::id)
             .all(db)
             .await
@@ -345,7 +345,7 @@ async fn o08(db: &Db) -> Value {
             .unwrap();
     }
     let all: Vec<StationTag> = StationTag::query()
-        .order_by(StationTag::station_id)
+        .order(StationTag::station_id)
         .all(db)
         .await
         .unwrap();
@@ -371,7 +371,7 @@ async fn o09(db: &Db) -> Value {
     }
     let pick = |c: Cond<StationTag>| async move {
         let v: Vec<Id<Station>> = StationTag::filter(c)
-            .order_by(StationTag::station_id)
+            .order(StationTag::station_id)
             .select(StationTag::station_id)
             .all(db)
             .await
@@ -412,7 +412,7 @@ async fn o10(db: &Db) -> Value {
     }
     let pick = |c: Cond<StationTag>| async move {
         let v: Vec<Id<Station>> = StationTag::filter(c)
-            .order_by(StationTag::station_id)
+            .order(StationTag::station_id)
             .select(StationTag::station_id)
             .all(db)
             .await
@@ -424,7 +424,7 @@ async fn o10(db: &Db) -> Value {
         pick(StationTag::attrs.contains(Json(json!({"tier": "silver", "mast": 25})))).await;
     let tiers: Vec<(Id<Station>, Option<String>)> = StationTag::query()
         .select((StationTag::station_id, json_text(StationTag::attrs, "tier")))
-        .order_by(StationTag::station_id)
+        .order(StationTag::station_id)
         .all(db)
         .await
         .unwrap();
@@ -437,7 +437,7 @@ async fn o11(db: &Db) -> Value {
         return n_a();
     }
     let nearest: Vec<Id<Station>> = StationTag::query()
-        .order_by((
+        .order((
             StationTag::loc.distance(Point::new(5.0, 5.0)),
             StationTag::station_id,
         ))
@@ -451,7 +451,7 @@ async fn o11(db: &Db) -> Value {
         lower_left: Point::new(0.0, 0.0),
     };
     let inside: Vec<Id<Station>> = StationTag::filter(StationTag::loc.lies_in(viewport))
-        .order_by(StationTag::station_id)
+        .order(StationTag::station_id)
         .select(StationTag::station_id)
         .all(db)
         .await
@@ -471,9 +471,9 @@ async fn o12(db: &Db) -> Value {
         .map(|i| i.using.clone());
     let rows: Vec<(Id<Station>, i64, Option<Decimal>)> =
         Sample::filter(Sample::taken_at.ge(hours_ago(30)) & Sample::taken_at.lt(hours_ago(6)))
-            .group_by(Sample::station_id)
+            .group(Sample::station_id)
             .select((Sample::station_id, count(), sum(Sample::value)))
-            .order_by(Sample::station_id)
+            .order(Sample::station_id)
             .all(db)
             .await
             .unwrap();
@@ -486,9 +486,9 @@ async fn o12(db: &Db) -> Value {
 /// O13 final tallies.
 async fn o13(db: &Db) -> Value {
     let by_kind: Vec<(String, i64)> = Station::query()
-        .group_by(Station::kind)
+        .group(Station::kind)
         .select((Station::kind, count()))
-        .order_by(Station::kind)
+        .order(Station::kind)
         .all(db)
         .await
         .unwrap();

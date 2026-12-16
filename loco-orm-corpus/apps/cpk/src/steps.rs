@@ -35,7 +35,7 @@ fn bkey(b: &Book) -> Value {
 }
 
 async fn orders(q: Query<Order>, db: &Db) -> Vec<Value> {
-    q.order_by((Order::shop_id, Order::id))
+    q.order((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap()
@@ -49,7 +49,7 @@ fn pairs(rows: Vec<(i64, i64)>) -> Vec<Value> {
 }
 
 async fn books(q: Query<Book>, db: &Db) -> Vec<Value> {
-    q.order_by((Book::author_id, Book::id))
+    q.order((Book::author_id, Book::id))
         .all(db)
         .await
         .unwrap()
@@ -89,7 +89,7 @@ async fn c03(db: &Db) -> Value {
 async fn c04(db: &Db) -> Value {
     let o = Order::find((2, 1), db).await.unwrap();
     let ids = Order::query()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .ids(db)
         .await
         .unwrap();
@@ -132,8 +132,8 @@ async fn c07(db: &Db) -> Value {
 /// C08 preloading over a composite foreign key.
 async fn c08(db: &Db) -> Value {
     let rows = Order::query()
-        .with(Order::books)
-        .order_by((Order::shop_id, Order::id))
+        .includes(Order::books)
+        .order((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap();
@@ -150,17 +150,17 @@ async fn c08(db: &Db) -> Value {
 /// C09 joins over a composite foreign key.
 async fn c09(db: &Db) -> Value {
     let joined_orders: Vec<(i64, i64)> = Order::query()
-        .join(Order::books)
+        .joins(Order::books)
         .filter(Book::title.eq("C"))
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .select((Order::shop_id, Order::id))
         .all(db)
         .await
         .unwrap();
     let joined_books: Vec<(i64, i64)> = Book::query()
-        .join(Book::order)
+        .joins(Book::order)
         .filter(Order::status.eq("paid"))
-        .order_by((Book::author_id, Book::id))
+        .order((Book::author_id, Book::id))
         .select((Book::author_id, Book::id))
         .all(db)
         .await
@@ -252,7 +252,7 @@ macro_rules! order_row {
 
 /// C15 insert_all: duplicates are skipped.
 async fn c15(db: &Db) -> Value {
-    Order::upsert_many([
+    Order::upsert_all([
         order_row!(4, 1, "new", 1),
         order_row!(4, 2, "new", 2),
         order_row!(1, 2, "dup", 0),
@@ -263,7 +263,7 @@ async fn c15(db: &Db) -> Value {
     .await
     .unwrap();
     let rows: Vec<(i64, i64, String)> = Order::query()
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .select((Order::shop_id, Order::id, Order::status))
         .all(db)
         .await
@@ -273,14 +273,14 @@ async fn c15(db: &Db) -> Value {
 
 /// C16 upsert_all by the composite key.
 async fn c16(db: &Db) -> Value {
-    Order::upsert_many([order_row!(1, 2, "refunded", 0), order_row!(5, 1, "new", 5)])
+    Order::upsert_all([order_row!(1, 2, "refunded", 0), order_row!(5, 1, "new", 5)])
         .on_conflict((Order::shop_id, Order::id))
         .update_all_columns()
         .run(db)
         .await
         .unwrap();
     let rows: Vec<(i64, i64, String, i32)> = Order::filter(Order::shop_id.in_list([1, 5]))
-        .order_by((Order::shop_id, Order::id))
+        .order((Order::shop_id, Order::id))
         .select((Order::shop_id, Order::id, Order::status, Order::total))
         .all(db)
         .await
@@ -309,8 +309,8 @@ async fn c17(db: &Db) -> Value {
 /// C18 exists?, count, grouped count.
 async fn c18(db: &Db) -> Value {
     let by_shop: Vec<(i64, i64)> = Order::query()
-        .group_by(Order::shop_id)
-        .order_by(Order::shop_id)
+        .group(Order::shop_id)
+        .order(Order::shop_id)
         .select((Order::shop_id, count()))
         .all(db)
         .await

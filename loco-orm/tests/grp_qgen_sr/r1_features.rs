@@ -90,7 +90,7 @@ fn merge_replaces_conditions_on_the_same_column() {
         "merge equality",
         |d| {
             Note::filter(Note::score.eq(1))
-                .order_by(Note::id.asc())
+                .order(Note::id.asc())
                 .merge(Note::filter(Note::score.eq(2)))
                 .to_sql(d)
         },
@@ -124,7 +124,7 @@ fn merge_through_a_join_and_only() {
         "merge_joined",
         |d| {
             Note::query()
-                .join(Note::writer)
+                .joins(Note::writer)
                 .filter(Note::score.eq(1))
                 .merge_joined(Writer::filter(Writer::name.eq("Bob")))
                 .to_sql(d)
@@ -140,7 +140,7 @@ fn merge_through_a_join_and_only() {
         "only",
         |d| {
             Note::filter(Note::score.eq(1))
-                .order_by(Note::id.asc())
+                .order(Note::id.asc())
                 .limit(2)
                 .only([Clause::Where])
                 .to_sql(d)
@@ -190,7 +190,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// Docs example: merge a scope of another model through a join.
 async fn guide_merge(db: &Db) -> Result<()> {
     let bobs = Note::query()
-        .join(Note::writer)
+        .joins(Note::writer)
         .merge_joined(Writer::filter(Writer::name.eq("Bob")))
         .all(db)
         .await?;
@@ -202,7 +202,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_merge(db).await?;
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
-    let in12 = || Note::filter(Note::score.in_list([1, 2])).order_by(Note::id.asc());
+    let in12 = || Note::filter(Note::score.in_list([1, 2])).order(Note::id.asc());
     // The later condition on the column replaces the earlier one.
     let merged = in12()
         .merge(Note::filter(Note::score.eq(2)))
@@ -216,14 +216,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(titles(merged), ["c"]);
     // `limit` of the other query wins, orders add up.
     let merged = Note::query()
-        .order_by(Note::id.desc())
+        .order(Note::id.desc())
         .merge(Note::query().limit(1))
         .all(db)
         .await?;
     assert_eq!(titles(merged), ["c"]);
     let either = Note::filter(Note::score.eq(1))
         .or(Note::filter(Note::score.eq(3)))
-        .order_by(Note::id.asc())
+        .order(Note::id.asc())
         .all(db)
         .await?;
     assert_eq!(titles(either), ["a", "c"]);

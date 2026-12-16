@@ -252,7 +252,7 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let awdr = hc::EnumBook::find(books::AWDR, &tx).await.unwrap();
     let references = || {
         awdr.related(hc::EnumBook::references)
-            .order_by(hc::EnumBook::id)
+            .order(hc::EnumBook::id)
             .all(&tx)
     };
     let before = references().await.unwrap();
@@ -321,12 +321,12 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     }
     let loaded = async {
         hc::Crisis::query()
-            .with(hc::Crisis::messes)
+            .includes(hc::Crisis::messes)
             .all(cx.db())
             .await?;
         // the value of the block is the last `to_a`
         let messes = hc::Mess::query()
-            .with(hc::Mess::crises)
+            .includes(hc::Mess::crises)
             .all(cx.db())
             .await?;
         Ok::<_, loco_orm::Error>(
@@ -359,29 +359,29 @@ macro_rules! eager_post_types {
     ($tx:expr, $model:ident) => {{
         let tx = $tx;
         let plain = hc::$model::query()
-            .order_by(hc::$model::id)
+            .order(hc::$model::id)
             .all(tx)
             .await
             .unwrap();
         let all = hc::$model::query()
-            .order_by(hc::$model::id)
-            .with(hc::$model::posts)
-            .with(hc::$model::other_posts)
-            .with(hc::$model::special_posts)
+            .order(hc::$model::id)
+            .includes(hc::$model::posts)
+            .includes(hc::$model::other_posts)
+            .includes(hc::$model::special_posts)
             .all(tx)
             .await
             .unwrap();
         let with_other = hc::$model::query()
-            .order_by(hc::$model::id)
-            .with(hc::$model::posts)
-            .with(hc::$model::other_posts)
+            .order(hc::$model::id)
+            .includes(hc::$model::posts)
+            .includes(hc::$model::other_posts)
             .all(tx)
             .await
             .unwrap();
         let with_special = hc::$model::query()
-            .order_by(hc::$model::id)
-            .with(hc::$model::posts)
-            .with(hc::$model::special_posts)
+            .order(hc::$model::id)
+            .includes(hc::$model::posts)
+            .includes(hc::$model::special_posts)
             .all(tx)
             .await
             .unwrap();
@@ -389,17 +389,17 @@ macro_rules! eager_post_types {
             check("L1047", &*all[i]);
             let lazy_posts = |m: &hc::$model| {
                 m.related(hc::$model::posts)
-                    .order_by(hc::EagerPost::id)
+                    .order(hc::EagerPost::id)
                     .all(tx)
             };
             let lazy_other = |m: &hc::$model| {
                 m.related(hc::$model::other_posts)
-                    .order_by(hc::EagerPost::id)
+                    .order(hc::EagerPost::id)
                     .all(tx)
             };
             let lazy_special = |m: &hc::$model| {
                 m.related(hc::$model::special_posts)
-                    .order_by(hc::EagerPost::id)
+                    .order(hc::EagerPost::id)
                     .all(tx)
             };
             check("L1781", &by_id(all[i].posts().to_vec()));

@@ -147,17 +147,9 @@ async fn delegated_type__test_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let message = Entry::messages()
-        .order_by(Entry::id)
-        .first(&tx)
-        .await
-        .unwrap();
+    let message = Entry::messages().order(Entry::id).first(&tx).await.unwrap();
     check("L65", &message.map(|e| e.is_message()));
-    let comment = Entry::comments()
-        .order_by(Entry::id)
-        .first(&tx)
-        .await
-        .unwrap();
+    let comment = Entry::comments().order(Entry::id).first(&tx).await.unwrap();
     check("L66", &comment.map(|e| e.is_comment()));
 }
 
@@ -166,7 +158,7 @@ async fn delegated_type__test_scope_with_custom_foreign_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    let post = Entry::posts().order_by(Entry::id).first(&tx).await.unwrap();
+    let post = Entry::posts().order(Entry::id).first(&tx).await.unwrap();
     check("L70", &post.map(|e| e.is_post()));
 }
 

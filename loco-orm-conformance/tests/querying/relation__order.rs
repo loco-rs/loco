@@ -52,16 +52,13 @@ async fn relation__order__test_order_asc() {
         "L21",
         &relation(
             "Book",
-            &HyBook::query().order_by(HyBook::name.asc()).all(&tx).await,
+            &HyBook::query().order(HyBook::name.asc()).all(&tx).await,
         ),
     );
     // `order(:name)`.
     check(
         "L24",
-        &relation(
-            "Book",
-            &HyBook::query().order_by(HyBook::name).all(&tx).await,
-        ),
+        &relation("Book", &HyBook::query().order(HyBook::name).all(&tx).await),
     );
     // `order(Book.arel_table["name"])`.
     check(
@@ -69,7 +66,7 @@ async fn relation__order__test_order_asc() {
         &relation(
             "Book",
             &HyBook::query()
-                .order_by(HyBook::name.desc())
+                .order(HyBook::name.desc())
                 .reorder(HyBook::name)
                 .all(&tx)
                 .await,
@@ -95,7 +92,7 @@ async fn relation__order__test_order_desc() {
         "L38",
         &relation(
             "Book",
-            &HyBook::query().order_by(HyBook::name.desc()).all(&tx).await,
+            &HyBook::query().order(HyBook::name.desc()).all(&tx).await,
         ),
     );
     // `order(:name).reverse_order`.
@@ -104,7 +101,7 @@ async fn relation__order__test_order_desc() {
         &relation(
             "Book",
             &HyBook::query()
-                .order_by(HyBook::name)
+                .order(HyBook::name)
                 .reverse_order()
                 .all(&tx)
                 .await,
@@ -116,7 +113,7 @@ async fn relation__order__test_order_desc() {
         &relation(
             "Book",
             &HyBook::query()
-                .order_by(HyBook::id.asc())
+                .order(HyBook::id.asc())
                 .reorder(HyBook::name.desc())
                 .all(&tx)
                 .await,
@@ -137,14 +134,14 @@ async fn relation__order__test_order_with_association() {
     let cx = cx().await;
     let tx = cx.tx().await;
     books(&tx).await;
-    let included = || HyBook::query().left_join(HyBook::author);
+    let included = || HyBook::query().left_joins(HyBook::author);
     // `order(authors: { name: :asc }, books: { name: :asc })`.
     check(
         "L55",
         &relation(
             "Book",
             &included()
-                .order_by((RqAuthor::name.asc(), HyBook::name.asc()))
+                .order((RqAuthor::name.asc(), HyBook::name.asc()))
                 .all(&tx)
                 .await,
         ),
@@ -155,8 +152,8 @@ async fn relation__order__test_order_with_association() {
         &relation(
             "Book",
             &included()
-                .order_by(RqAuthor::name.asc())
-                .order_by(HyBook::name)
+                .order(RqAuthor::name.asc())
+                .order(HyBook::name)
                 .all(&tx)
                 .await,
         ),
@@ -167,7 +164,7 @@ async fn relation__order__test_order_with_association() {
         &relation(
             "Book",
             &included()
-                .order_by((RqAuthor::name, HyBook::name))
+                .order((RqAuthor::name, HyBook::name))
                 .all(&tx)
                 .await,
         ),
@@ -178,7 +175,7 @@ async fn relation__order__test_order_with_association() {
         &relation(
             "Book",
             &included()
-                .order_by((RqAuthor::name.desc(), HyBook::name.asc()))
+                .order((RqAuthor::name.desc(), HyBook::name.asc()))
                 .all(&tx)
                 .await,
         ),
@@ -189,8 +186,8 @@ async fn relation__order__test_order_with_association() {
         &relation(
             "Book",
             &included()
-                .order_by(RqAuthor::name.desc())
-                .order_by(HyBook::name.asc())
+                .order(RqAuthor::name.desc())
+                .order(HyBook::name.asc())
                 .all(&tx)
                 .await,
         ),
@@ -201,7 +198,7 @@ async fn relation__order__test_order_with_association() {
         &relation(
             "Book",
             &included()
-                .order_by((RqAuthor::name.desc(), HyBook::name))
+                .order((RqAuthor::name.desc(), HyBook::name))
                 .all(&tx)
                 .await,
         ),
@@ -215,16 +212,15 @@ async fn relation__order__test_order_with_association_alias() {
     books(&tx).await;
     // `includes(:author)` joins `authors` under the alias `author`; the typed column is the
     // same table reached through the relation, whatever Rails names it.
-    let by_author = |sort: loco_orm::Sort<RqAuthor, _>| {
-        HyBook::query().left_join(HyBook::author).order_by(sort)
-    };
+    let by_author =
+        |sort: loco_orm::Sort<RqAuthor, _>| HyBook::query().left_joins(HyBook::author).order(sort);
     // `order(author: { name: :asc }, books: { name: :asc })`.
     check(
         "L78",
         &relation(
             "Book",
             &by_author(RqAuthor::name.asc())
-                .order_by(HyBook::name.asc())
+                .order(HyBook::name.asc())
                 .all(&tx)
                 .await,
         ),
@@ -235,7 +231,7 @@ async fn relation__order__test_order_with_association_alias() {
         &relation(
             "Book",
             &by_author(RqAuthor::name.asc())
-                .order_by(HyBook::name)
+                .order(HyBook::name)
                 .all(&tx)
                 .await,
         ),
@@ -246,7 +242,7 @@ async fn relation__order__test_order_with_association_alias() {
         &relation(
             "Book",
             &by_author(RqAuthor::name.desc())
-                .order_by(HyBook::name.asc())
+                .order(HyBook::name.asc())
                 .all(&tx)
                 .await,
         ),
@@ -257,7 +253,7 @@ async fn relation__order__test_order_with_association_alias() {
         &relation(
             "Book",
             &by_author(RqAuthor::name.desc())
-                .order_by(HyBook::name)
+                .order(HyBook::name)
                 .all(&tx)
                 .await,
         ),

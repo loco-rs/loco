@@ -18,7 +18,7 @@ pub struct Topic {
 }
 
 async fn associated(db: &Db) -> Result<Vec<Post>> {
-    Post::query().join(Post::cars).all(db).await
+    Post::query().joins(Post::cars).all(db).await
 }
 
 fn main() {}

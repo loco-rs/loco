@@ -84,7 +84,7 @@ async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped
     let ids = [FIRST_BOOK, SECOND_BOOK];
     let (found, sql) = capture(
         CpkBook::query()
-            .order_by(CpkBook::author_id.asc())
+            .order(CpkBook::author_id.asc())
             .find_many(ids, &tx),
     )
     .await;
@@ -368,7 +368,7 @@ async fn finder__test_find_with_nil_inside_set_passed_for_one_attribute() {
         (EnCompany::client_of.in_list([2, 1]) | EnCompany::client_of.is_null())
             & EnCompany::name.in_list(["37signals", "Summit", "Microsoft"]),
     )
-    .order_by(EnCompany::client_of.desc())
+    .order(EnCompany::client_of.desc())
     .all(&tx)
     .await
     .unwrap();
@@ -386,8 +386,8 @@ async fn finder__test_with_limiting_with_custom_select() {
     // `select: 'posts.*, authors.id as "author_id"'` with `includes: :author` and a limit: the
     // post and its author's key, three posts in order.
     let rows = j1::Post::query()
-        .left_join(j1::Post::author)
-        .order_by(j1::Post::id.asc())
+        .left_joins(j1::Post::author)
+        .order(j1::Post::id.asc())
         .limit(3)
         .select((j1::Post::id, j1::Author::id))
         .all(&tx)
@@ -411,7 +411,7 @@ async fn finder__test_exists_with_eager_load() {
     let exists = HmTopic::query()
         .eager_load_as::<RepliesTopics, _, _>(HmTopic::replies)
         .filter(RepliesTopics::col(HmTopic::approved).eq(true))
-        .order_by(RepliesTopics::col(HmTopic::created_at).desc())
+        .order(RepliesTopics::col(HmTopic::created_at).desc())
         .exists(&tx)
         .await
         .unwrap();
@@ -430,7 +430,7 @@ async fn finder__test_find_with_order_on_included_associations_with_construct_fi
         j1::Post::query()
             .eager_load(j1::Post::authors.eager_load(j1::Author::author_address))
             .filter(j1::AuthorAddress::id.is_not_null())
-            .order_by(j1::AuthorAddress::id.desc())
+            .order(j1::AuthorAddress::id.desc())
             .limit(2)
             .all(&tx),
     )
@@ -451,7 +451,7 @@ async fn finder__test_find_with_order_on_included_associations_with_construct_fi
             .eager_load(j1::Post::authors.eager_load(j1::Author::author_address))
             .reads_alias::<AuthorAddressesAuthors>()
             .filter(AuthorAddressesAuthors::col(j1::AuthorAddress::id).is_not_null())
-            .order_by(AuthorAddressesAuthors::col(j1::AuthorAddress::id).desc())
+            .order(AuthorAddressesAuthors::col(j1::AuthorAddress::id).desc())
             .limit(3)
             .all(&tx),
     )
@@ -497,12 +497,16 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
     let posts = || {
         j1::Post::query()
             .select(upper(j1::Post::title))
-            .order_by(j1::Post::id.asc())
+            .order(j1::Post::id.asc())
     };
     check("L1888", &posts().first(&tx).await.unwrap());
     check(
         "L1889",
-        &posts().with(j1::Post::comments).first(&tx).await.unwrap(),
+        &posts()
+            .includes(j1::Post::comments)
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     check(
         "L1890",

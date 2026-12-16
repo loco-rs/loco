@@ -146,7 +146,7 @@ async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
     let order = order.reload(&tx).await.unwrap();
     let held = order
         .related(CrOrder::order_agreements)
-        .order_by(CrOrderAgreement::id)
+        .order(CrOrderAgreement::id)
         .all(&tx)
         .await
         .unwrap();
@@ -170,7 +170,7 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
     // L1002 `assert_empty order.books`: the loaded relation holds no record.
     let before = order
         .related(CrOrder::books)
-        .order_by(CrBook::id)
+        .order(CrBook::id)
         .all(&tx)
         .await
         .unwrap();
@@ -183,7 +183,7 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
     let order = order.reload(&tx).await.unwrap();
     let held = order
         .related(CrOrder::books)
-        .order_by(CrBook::id)
+        .order(CrBook::id)
         .all(&tx)
         .await
         .unwrap();
@@ -247,7 +247,7 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
     // `firm.developers` has no order of its own; the port reads it by id so every run sees one order.
     let developers = firm
         .related(CCompany::developers)
-        .order_by(HDeveloper::id)
+        .order(HDeveloper::id)
         .all(&tx)
         .await;
     check("L1027", &crate::common::relation("Developer", &developers));

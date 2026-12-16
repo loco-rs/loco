@@ -7,7 +7,7 @@ use loco_orm_conformance::prelude::*;
 async fn arel__nodes__sum__test_order_should_order_the_sum() {
     let cx = Cx::arel().await;
     let q = User::query()
-        .order_by(sum(User::id.raw()).desc())
+        .order(sum(User::id.raw()).desc())
         .select(sum(User::id.raw()));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");

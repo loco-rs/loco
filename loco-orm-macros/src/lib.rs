@@ -335,7 +335,7 @@ const RESERVED: &[&str] = &[
     "find_many",
     "first",
     "last",
-    "one",
+    "sole",
     "exists",
     "paginate",
     "ids",

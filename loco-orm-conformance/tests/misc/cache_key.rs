@@ -241,7 +241,7 @@ async fn relation_key_of(
     check(keys[2], &size);
     check(&format!("{}#0", keys[2]), &count.to_string());
     let first = query
-        .order_by(Developer::legacy_updated_at.desc())
+        .order(Developer::legacy_updated_at.desc())
         .first(tx)
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
@@ -259,7 +259,7 @@ async fn relation_key_of(
 async fn collection_cache_key__test_cache_key_for_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let developers = rich().order_by(Developer::legacy_updated_at.desc());
+    let developers = rich().order(Developer::legacy_updated_at.desc());
     relation_key(&tx, developers, ["L24", "L28", "L29", "L30"]).await;
 }
 
@@ -267,9 +267,7 @@ async fn collection_cache_key__test_cache_key_for_relation() {
 async fn collection_cache_key__test_cache_key_for_relation_with_limit() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let developers = rich()
-        .order_by(Developer::legacy_updated_at.desc())
-        .limit(5);
+    let developers = rich().order(Developer::legacy_updated_at.desc()).limit(5);
     relation_key(&tx, developers, ["L37", "L41", "L42", "L43"]).await;
 }
 
@@ -278,9 +276,7 @@ async fn collection_cache_key__test_cache_key_for_relation_with_custom_select_an
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     // `developers.select("developers.*")`: the select list is that text, which is what the digest hashes.
-    let developers = rich()
-        .order_by(Developer::legacy_updated_at.desc())
-        .limit(5);
+    let developers = rich().order(Developer::legacy_updated_at.desc()).limit(5);
     let key = developers
         .clone()
         .select(loco_orm::sql::raw_expr::<String>("developers.*"))
@@ -302,9 +298,7 @@ fn tx_err<T>(what: &str, r: loco_orm::Result<T>) -> T {
 async fn collection_cache_key__test_cache_key_for_loaded_relation() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let developers = rich()
-        .order_by(Developer::legacy_updated_at.desc())
-        .limit(5);
+    let developers = rich().order(Developer::legacy_updated_at.desc()).limit(5);
     let loaded = tx_err("load", developers.clone().load_keyed(&tx).await);
     let key = loaded.cache_key();
     check_match("L64", &key, KEY);
@@ -364,7 +358,7 @@ async fn collection_cache_key__test_cache_key_for_relation_with_table_alias() {
     // as `FROM "developers" AS "omg_developers"`, and the key still names `developers`.
     let developers = rich()
         .from_alias::<OmgDevelopers>()
-        .order_by(Developer::legacy_updated_at.desc());
+        .order(Developer::legacy_updated_at.desc());
     relation_key(&tx, developers, ["L90", "L94", "L95", "L96"]).await;
 }
 
@@ -373,7 +367,7 @@ async fn collection_cache_key__test_cache_key_for_relation_with_includes() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .left_join(Comment::post)
+        .left_joins(Comment::post)
         .filter(Post::type_.eq("Post"));
     let key = tx_err("cache_key", comments.cache_key(&tx).await);
     check_match("L101", &key, &re("comments"));
@@ -384,7 +378,7 @@ async fn collection_cache_key__test_cache_key_for_loaded_relation_with_includes(
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .left_join(Comment::post)
+        .left_joins(Comment::post)
         .filter(Post::type_.eq("Post"));
     let key = tx_err("load", comments.load_keyed(&tx).await).cache_key();
     check_match("L106", &key, &re("comments"));
@@ -397,7 +391,7 @@ async fn collection_cache_key__test_insert_all_will_update_cache_key() {
     let before = tx_err("cache_key", Developer::query().cache_key(&tx).await);
     tx_err(
         "insert_all",
-        Developer::insert_many([Developer::new().name("Alice"), Developer::new().name("Bob")])
+        Developer::insert_all([Developer::new().name("Alice"), Developer::new().name("Bob")])
             .run(&tx)
             .await,
     );
@@ -417,7 +411,7 @@ async fn collection_cache_key__test_upsert_all_will_update_cache_key() {
     let before = tx_err("cache_key", Developer::query().cache_key(&tx).await);
     tx_err(
         "upsert_all",
-        Developer::upsert_many([
+        Developer::upsert_all([
             Developer::new().id(Id::new(1)).name("Alice"),
             Developer::new().id(Id::new(2)).name("Bob"),
         ])
@@ -441,7 +435,7 @@ fn david() -> Query<Developer> {
 
 fn active_record() -> Query<Developer, (Developer, Project)> {
     Developer::query()
-        .join(Developer::projects)
+        .joins(Developer::projects)
         .filter(Project::name.eq("Active Record"))
 }
 
@@ -686,7 +680,7 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_distinct_an
     let tx = cx.tx().await;
     let developers = Developer::query()
         .distinct()
-        .order_by(Developer::salary.asc())
+        .order(Developer::salary.asc())
         .limit(5);
     let key = tx_err("cache_key", developers.cache_key(&tx).await);
     check_match("L245", &key, KEY);
@@ -702,7 +696,7 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_custom_sele
     // `select("name AS dev_name").order("dev_name DESC")`: the select list and order, typed.
     let developers = Developer::query()
         .select(Developer::name)
-        .order_by(Developer::name.desc())
+        .order(Developer::name.desc())
         .limit(5);
     let key = tx_err("cache_key", developers.cache_key(&tx).await);
     check_match("L252", &key, KEY);
@@ -731,7 +725,7 @@ async fn collection_cache_key__test_cache_version_for_relation() {
     let tx = cx.tx().await;
     let developers = CollectionVersionedDeveloper::query()
         .filter(CollectionVersionedDeveloper::salary.eq(100_000))
-        .order_by(CollectionVersionedDeveloper::legacy_updated_at.desc());
+        .order(CollectionVersionedDeveloper::legacy_updated_at.desc());
     let version = tx_err("cache_version", developers.cache_version(&tx).await).unwrap_or_default();
     check_match("L272", &version, r"\d+-\d+\z");
     let (size, stamp) = version.split_once('-').unwrap_or_default();

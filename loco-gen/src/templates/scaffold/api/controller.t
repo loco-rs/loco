@@ -28,7 +28,7 @@ async fn list(
     Query(pagination): Query<PaginationQuery>,
 ) -> Result<Json<Page<{{ pascal_singular }}Dto>>> {
     let page = {{ pascal_singular }}::query()
-        .order_by({{ pascal_singular }}::id)
+        .order({{ pascal_singular }}::id)
         .paginate(pagination.page, pagination.page_size, &ctx.db)
         .await?;
 

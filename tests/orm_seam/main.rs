@@ -143,7 +143,7 @@ async fn count(State(db): State<Db>) -> Result<Response> {
 // A loco-orm page becomes the response envelope with `.into()`.
 async fn page(State(ctx): State<AppContext>, Path(page): Path<u64>) -> Result<Response> {
     let page = Note::query()
-        .order_by(Note::id)
+        .order(Note::id)
         .paginate(page, 2, &ctx.db)
         .await?;
     let pager: Pager<Vec<Note>> = page.into();

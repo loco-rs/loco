@@ -25,7 +25,7 @@ impl Post {
     }
     /// A query scope.
     fn top(q: Query<Post>) -> Query<Post> {
-        q.order_by(Post::views.desc()).limit(2)
+        q.order(Post::views.desc()).limit(2)
     }
 }
 
@@ -71,7 +71,7 @@ async fn exercise<E: loco_orm::Primary>(d: &str, ex: &E) -> Result<()> {
     Post::find(ids[4], ex).await?.delete(ex).await?;
 
     let popular: Vec<String> = Post::filter(Post::popular())
-        .order_by(Post::views)
+        .order(Post::views)
         .all(ex)
         .await?
         .into_iter()

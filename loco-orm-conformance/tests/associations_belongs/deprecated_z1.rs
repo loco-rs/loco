@@ -77,7 +77,7 @@ fn through(association: &'static str, model: &'static str) -> UseContext {
 /// `DATS::Car.first`.
 async fn first_car(tx: &impl Executor) -> Car {
     Car::query()
-        .order_by(Car::id)
+        .order(Car::id)
         .first(tx)
         .await
         .unwrap()
@@ -571,7 +571,7 @@ async fn associations__has_one_associations__test_parent_destroy_deprecated() {
 
 async fn first_author(tx: &impl Executor) -> Author {
     Author::query()
-        .order_by(Author::id)
+        .order(Author::id)
         .first(tx)
         .await
         .unwrap()
@@ -844,7 +844,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association_2(
     let cx = Cx::new(CATEGORIES).await;
     let tx = cx.tx().await;
     let category = Category::query()
-        .order_by(Category::id)
+        .order(Category::id)
         .first(&tx)
         .await
         .unwrap()
@@ -890,7 +890,7 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
     let cx = Cx::new(CATEGORIES).await;
     let tx = cx.tx().await;
     let category = Category::query()
-        .order_by(Category::id)
+        .order(Category::id)
         .first(&tx)
         .await
         .unwrap()
@@ -951,7 +951,7 @@ mod nested {
         let cx = Cx::new(CARS).await;
         let tx = cx.tx().await;
         let car = NCar::query()
-            .order_by(NCar::id)
+            .order(NCar::id)
             .first(&tx)
             .await
             .unwrap()
@@ -984,7 +984,7 @@ mod nested {
         let cx = Cx::new(CARS).await;
         let tx = cx.tx().await;
         let car = NCar::query()
-            .order_by(NCar::id)
+            .order(NCar::id)
             .first(&tx)
             .await
             .unwrap()
@@ -1232,7 +1232,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association() 
     let cx = Cx::new(CATEGORIES).await;
     let tx = cx.tx().await;
     let category = Category::query()
-        .order_by(Category::id)
+        .order(Category::id)
         .first(&tx)
         .await
         .unwrap()
@@ -1263,7 +1263,7 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
     let cx = Cx::new(CATEGORIES).await;
     let tx = cx.tx().await;
     let category = Category::query()
-        .order_by(Category::id)
+        .order(Category::id)
         .first(&tx)
         .await
         .unwrap()

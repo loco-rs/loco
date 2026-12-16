@@ -184,9 +184,9 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
 
     // has_many: one statement, the whole key.
     let loaded = Purchase::query()
-        .order_by(Purchase::shop_id.asc())
-        .order_by(Purchase::id.asc())
-        .with(Purchase::items)
+        .order(Purchase::shop_id.asc())
+        .order(Purchase::id.asc())
+        .includes(Purchase::items)
         .all(db)
         .await?;
     let sent = take(&log);
@@ -216,8 +216,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // belongs_to: the owner's two columns against the target's key, in key order; an item with
     // a null component has no order and sends no key.
     let items = Item::query()
-        .order_by(Item::id.asc())
-        .with(Item::order)
+        .order(Item::id.asc())
+        .includes(Item::order)
         .all(db)
         .await?;
     take(&log);
@@ -230,9 +230,9 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
 
     // has_one over the composite key.
     let with_receipt = Purchase::query()
-        .order_by(Purchase::shop_id.asc())
-        .order_by(Purchase::id.asc())
-        .with(Purchase::receipt)
+        .order(Purchase::shop_id.asc())
+        .order(Purchase::id.asc())
+        .includes(Purchase::receipt)
         .all(db)
         .await?;
     take(&log);
@@ -246,7 +246,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     take(&log);
     let own = o1
         .related(Purchase::items)
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await?;
     assert_eq!(own.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
@@ -265,8 +265,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // join / left_join / exists / missing.
     take(&log);
     let joined = Item::query()
-        .join(Item::order)
-        .order_by(Item::id.asc())
+        .joins(Item::order)
+        .order(Item::id.asc())
         .all(db)
         .await?;
     assert_eq!(
@@ -280,9 +280,9 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         ]
     );
     let owners = Purchase::query()
-        .join(Purchase::items)
-        .order_by(Purchase::shop_id.asc())
-        .order_by(Purchase::id.asc())
+        .joins(Purchase::items)
+        .order(Purchase::shop_id.asc())
+        .order(Purchase::id.asc())
         .all(db)
         .await?;
     assert_eq!(
@@ -290,17 +290,17 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         [(1, 10), (1, 10), (2, 10)]
     );
     let left = Purchase::query()
-        .left_join(Purchase::items)
-        .order_by(Purchase::shop_id.asc())
-        .order_by(Purchase::id.asc())
+        .left_joins(Purchase::items)
+        .order(Purchase::shop_id.asc())
+        .order(Purchase::id.asc())
         .count(db)
         .await?;
     assert_eq!(left, 4);
     let with_items = Purchase::query()
         .filter(Purchase::items.exists())
         .distinct()
-        .order_by(Purchase::shop_id.asc())
-        .order_by(Purchase::id.asc())
+        .order(Purchase::shop_id.asc())
+        .order(Purchase::id.asc())
         .all(db)
         .await?;
     assert_eq!(
@@ -337,9 +337,9 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     take(&log);
     let eager = Purchase::query()
         .eager_load(Purchase::items)
-        .order_by(Purchase::shop_id.asc())
-        .order_by(Purchase::id.asc())
-        .order_by(Item::id.asc())
+        .order(Purchase::shop_id.asc())
+        .order(Purchase::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
@@ -351,7 +351,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // `is`: where the link points at a record.
     let of_o1 = Item::query()
         .filter(Item::order.is(&o1)?)
-        .order_by(Item::id.asc())
+        .order(Item::id.asc())
         .all(db)
         .await?;
     assert_eq!(of_o1.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
@@ -361,8 +361,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     take(&log);
     let pooled = Item::query()
         .filter(Item::order.is(&o1)?)
-        .order_by(Item::id.asc())
-        .with(Item::order.available([o1.clone(), o3.clone()]))
+        .order(Item::id.asc())
+        .includes(Item::order.available([o1.clone(), o3.clone()]))
         .all(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
@@ -376,7 +376,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     // A pool that holds only the order of another shop with the same `id` covers nothing.
     let uncovered = Item::query()
         .filter(Item::order.is(&o1)?)
-        .with(Item::order.available([o3.clone()]))
+        .includes(Item::order.available([o3.clone()]))
         .all(db)
         .await?;
     assert_eq!(take(&log).len(), 2);
@@ -438,8 +438,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .create(db)
         .await?;
     let notes = Note::query()
-        .order_by(Note::id.asc())
-        .with(Note::tags)
+        .order(Note::id.asc())
+        .includes(Note::tags)
         .all(db)
         .await?;
     assert_eq!(
@@ -455,8 +455,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!((second.shop_id, second.id), (1, 2));
     assert_eq!(Ticket::find((1, 2), db).await?.note.as_deref(), Some("two"));
 
-    // `insert_many` and `upsert` with the generated component: the rows get distinct ids back.
-    let many = Ticket::insert_many([
+    // `insert_all` and `upsert` with the generated component: the rows get distinct ids back.
+    let many = Ticket::insert_all([
         Ticket::new().shop_id(3).note("m1"),
         Ticket::new().shop_id(3).note("m2"),
     ])
@@ -514,8 +514,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     }
     let owners = Purchase::query()
         .filter(Purchase::shop_id.eq(9))
-        .order_by(Purchase::id.asc())
-        .with(Purchase::items)
+        .order(Purchase::id.asc())
+        .includes(Purchase::items)
         .all(db)
         .await?;
     assert_eq!(owners.len(), 1200);

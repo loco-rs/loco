@@ -1,8 +1,8 @@
-error[E0277]: relation `developer::audit_logs` is not loaded; add `.with(Developer::audit_logs)` to the query
+error[E0277]: relation `developer::audit_logs` is not loaded; add `.includes(Developer::audit_logs)` to the query
   --> tests/ui/associations_strict_loading__test_raises_on_unloaded_relation_methods_if_strict_loading.rs:37:17
    |
 37 |     let _ = dev.audit_logs().first();
-   |                 ^^^^^^^^^^ `audit_logs` was not asked for with `.with(..)`
+   |                 ^^^^^^^^^^ `audit_logs` was not asked for with `.includes(..)`
    |
    = help: the trait `__has_audit_logs<loco_orm::load::There<_>>` is not implemented for `(Include<developer::ship>, ())`
 help: the following other types implement trait `__has_audit_logs<I>`

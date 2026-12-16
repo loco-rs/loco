@@ -268,7 +268,7 @@ pub struct Note {
 #[model(table = "kq_writers")]
 #[has_many(articles: Article, foreign_key = writer_id)]
 #[has_many(remarks: Remark, through = articles, source = remarks, disable_joins)]
-#[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order_by(Article::id.desc()))]
+#[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order(Article::id.desc()))]
 #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
 pub struct Writer {
     pub id: Id<Writer>,
@@ -483,8 +483,8 @@ async fn guide_has_one_through_many(db: &Db) -> Result<()> {
         Some(rev_first.clone())
     );
     let loaded = Writer::query()
-        .with(Writer::first_remark)
-        .preload(
+        .includes(Writer::first_remark)
+        .preload_onto(
             vec![
                 writer.clone(),
                 bare.clone(),

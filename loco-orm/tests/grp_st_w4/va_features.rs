@@ -152,7 +152,7 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// A generated `Uuid` key is filled before the INSERT (run with `ORM_PG_URL` for the Postgres `uuid` column) by `create`, `insert_many` and `upsert`;
+/// A generated `Uuid` key is filled before the INSERT (run with `ORM_PG_URL` for the Postgres `uuid` column) by `create`, `insert_all` and `upsert`;
 /// a key the caller gives is kept.
 async fn generated_uuid_key(db: &Db) -> Result<()> {
     let a = Note::new().body("a").create(db).await?;
@@ -161,7 +161,7 @@ async fn generated_uuid_key(db: &Db) -> Result<()> {
     let given = Uuid::from_u128(7);
     let b = Note::new().id(given).body("b").create(db).await?;
     assert_eq!(b.id, given);
-    let many = Note::insert_many([Note::new().body("c"), Note::new().body("d")])
+    let many = Note::insert_all([Note::new().body("c"), Note::new().body("d")])
         .returning(db)
         .await?;
     assert_ne!(many[0].id, many[1].id);
@@ -334,21 +334,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(skipped.ends, -10);
     let base = Booking::query().count(db).await?;
-    // `insert_many` checks every row before the first statement.
+    // `insert_all` checks every row before the first statement.
     let rows = [booking!(1, 2), booking!(4, 4)];
     let result = db
-        .transaction(async |tx| Booking::insert_many(rows).run(tx).await)
+        .transaction(async |tx| Booking::insert_all(rows).run(tx).await)
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
     assert_eq!(Booking::query().count(db).await?, base);
-    // `upsert` and `upsert_many`.
+    // `upsert` and `upsert_all`.
     let up = Booking::upsert(booking!(7, 7))
         .on_conflict(Booking::id)
         .ignore()
         .run(db)
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
-    let up = Booking::upsert_many([booking!(7, 8), booking!(9, 9)])
+    let up = Booking::upsert_all([booking!(7, 8), booking!(9, 9)])
         .on_conflict(Booking::id)
         .ignore()
         .run(db)
@@ -357,7 +357,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Booking::query().count(db).await?, base);
     // Positive cases write, and a reload shows the rows.
     let rows = [booking!(10, 11), booking!(12, 13)];
-    db.transaction(async |tx| Booking::insert_many(rows).run(tx).await)
+    db.transaction(async |tx| Booking::insert_all(rows).run(tx).await)
         .await?;
     assert_eq!(
         Booking::filter(Booking::starts.eq(12))
@@ -378,7 +378,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .map(|b| b.ends),
         Some(21)
     );
-    Booking::upsert_many([booking!(30, 31), booking!(40, 41)])
+    Booking::upsert_all([booking!(30, 31), booking!(40, 41)])
         .on_conflict(Booking::id)
         .ignore()
         .run(db)

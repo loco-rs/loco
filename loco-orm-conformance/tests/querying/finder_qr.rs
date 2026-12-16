@@ -110,7 +110,7 @@ async fn finder__test_find_by_one_attribute_with_several_options() {
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
     let found = Account::query()
-        .order_by(Account::id.desc())
+        .order(Account::id.desc())
         .filter(Account::id.ne(Id::new(3)))
         .find_by(Account::credit_limit.eq(50), &tx)
         .await;

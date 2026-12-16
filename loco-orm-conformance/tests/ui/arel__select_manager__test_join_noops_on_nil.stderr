@@ -1,15 +1,15 @@
 error[E0061]: this method takes 1 argument but 0 arguments were supplied
  --> tests/ui/arel__select_manager__test_join_noops_on_nil.rs:9:27
   |
-9 |     let _ = User::query().join();
-  |                           ^^^^-- argument #1 is missing
+9 |     let _ = User::query().joins();
+  |                           ^^^^^-- argument #1 is missing
   |
 note: method defined here
  --> $WORKSPACE/loco-orm/src/query.rs
   |
-  |     pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
-  |            ^^^^
+  |     pub fn joins<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
+  |            ^^^^^
 help: provide the argument
   |
-9 |     let _ = User::query().join(/* relation */);
-  |                                ++++++++++++++
+9 |     let _ = User::query().joins(/* relation */);
+  |                                 ++++++++++++++

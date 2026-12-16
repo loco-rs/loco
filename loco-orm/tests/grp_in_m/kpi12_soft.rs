@@ -157,7 +157,7 @@ async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     // ... and of a row that is already marked.
     live.delete(ex).await?;
     assert_eq!(mine(Note::query().only_deleted()).count(ex).await?, 1);
-    let marked = mine(Note::query().only_deleted()).one(ex).await?;
+    let marked = mine(Note::query().only_deleted()).sole(ex).await?;
     marked.force_delete(ex).await?;
     assert_eq!(mine(Note::query().with_deleted()).count(ex).await?, 0);
     Ok(())
@@ -218,7 +218,7 @@ async fn hook_battery(
     let marked = Doc::query()
         .only_deleted()
         .filter(Doc::title.eq(gone.as_str()))
-        .one(tx)
+        .sole(tx)
         .await?;
     assert!(marked.deleted_at.is_some());
     let back = marked.restore(tx).await?;

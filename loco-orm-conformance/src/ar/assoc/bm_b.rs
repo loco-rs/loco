@@ -99,7 +99,7 @@ impl crate::ser::Ser for InModule {
 
 /// `MyApplication::Business::Firm < Company`: `has_many :clients`, `has_one :account`.
 #[model(table = "companies", sti(column = type_, kinds = [ModKind::Firm]))]
-#[has_many(clients: ModClient, foreign_key = firm_id, scope = |q| q.order_by(ModClient::id))]
+#[has_many(clients: ModClient, foreign_key = firm_id, scope = |q| q.order(ModClient::id))]
 #[has_one(account: ModAccount, foreign_key = firm_id, dependent = delete)]
 pub struct ModFirm {
     pub id: Id<ModFirm>,

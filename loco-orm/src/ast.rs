@@ -792,7 +792,7 @@ pub struct CteAst {
     pub recursive: bool,
     /// `AS MATERIALIZED (..)` (`Some(true)`) / `AS NOT MATERIALIZED (..)` (`Some(false)`); `None` leaves it to the planner.
     pub materialized: Option<bool>,
-    /// The name is SQL text written as is (Rails `table.project(..).as("expr1")` in `with`), with no column list.
+    /// The name is SQL text written as is (Rails `table.project(..).as("expr1")` in `includes`), with no column list.
     pub text_named: bool,
     /// The body is SQL text written as is, in place of `query`.
     pub raw_body: Option<String>,
@@ -884,7 +884,7 @@ pub struct SelectAst {
     /// `StrictLoadingViolationError`): the model and the association; rendering reports
     /// `Error::StrictLoading` and no statement is sent.
     pub strict_violation: Option<(&'static str, &'static str, &'static str)>,
-    /// An explicit `join` / `left_join` followed a collection relation (EP, D248): an eager load under
+    /// An explicit `joins` / `left_joins` followed a collection relation (EP, D248): an eager load under
     /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
     pub joins_collection: bool,
     /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
@@ -1391,7 +1391,7 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
-    /// A row-locking read (`for_update`, `for_share`): Rails refuses it while writes are prevented, on every
+    /// A row-locking read (`lock`, `for_share`): Rails refuses it while writes are prevented, on every
     /// dialect, though SQLite writes no lock clause.
     pub locked: bool,
     /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).

@@ -40,7 +40,7 @@ async fn post(db: &Db, title: &str) -> Post {
 
 async fn titles(db: &Db) -> Vec<String> {
     Post::query()
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap()
@@ -257,7 +257,7 @@ async fn c18(db: &Db) -> Value {
         .await
         .unwrap();
     let msgs: Vec<String> = Entry::query()
-        .order_by(Entry::id)
+        .order(Entry::id)
         .all(db)
         .await
         .unwrap()

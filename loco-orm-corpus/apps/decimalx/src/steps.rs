@@ -57,7 +57,7 @@ fn ti(v: i64) -> Value {
     json!(["Integer", v])
 }
 async fn ids(db: &Db, q: Query<Line>) -> Vec<i64> {
-    q.order_by(Line::id)
+    q.order(Line::id)
         .ids(db)
         .await
         .unwrap()
@@ -304,19 +304,19 @@ async fn c08(db: &Db) -> Value {
 
 async fn c09(db: &Db) -> Value {
     let order: Vec<i64> = Line::query()
-        .order_by((Line::price, Line::id))
+        .order((Line::price, Line::id))
         .ids(db)
         .await
         .unwrap()
         .into_iter()
         .map(Id::into_inner)
         .collect();
-    let all = Line::query().order_by(Line::id).all(db).await.unwrap();
+    let all = Line::query().order(Line::id).all(db).await.unwrap();
     let mut distinct: Vec<Decimal> = all.iter().filter_map(|l| l.price).collect();
     distinct.sort();
     distinct.dedup();
     let grouped: Vec<(Option<Decimal>, i64)> = Line::filter(Line::price.is_not_null())
-        .group_by(Line::price)
+        .group(Line::price)
         .select((Line::price, count()))
         .all(db)
         .await
@@ -326,7 +326,7 @@ async fn c09(db: &Db) -> Value {
     grouped.sort();
     let max = Line::query().maximum(Line::price, db).await.unwrap();
     let plucked: Vec<Option<Decimal>> = Line::query()
-        .order_by(Line::id)
+        .order(Line::id)
         .select(Line::price)
         .all(db)
         .await

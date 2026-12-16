@@ -31,7 +31,7 @@ fn na(why: &str) -> Value {
 
 async fn emails(db: &Db) -> Vec<String> {
     Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .select(Member::email)
         .all(db)
         .await
@@ -46,7 +46,7 @@ async fn t01(db: &Db, _: &str) -> Value {
     set_tenant(Some(2));
     let beta = emails(db).await;
     let unscoped = Member::unscoped()
-        .order_by(Member::id)
+        .order(Member::id)
         .select((Member::tenant_id, Member::email))
         .all(db)
         .await
@@ -83,14 +83,14 @@ async fn t02(db: &Db, _: &str) -> Value {
     set_tenant(Some(1));
     let again = Member::find(m.id, db).await.unwrap();
     let acme_names = Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .select(Member::name)
         .all(db)
         .await
         .unwrap();
     set_tenant(Some(2));
     let beta_names = Member::query()
-        .order_by(Member::id)
+        .order(Member::id)
         .select(Member::name)
         .all(db)
         .await
@@ -100,7 +100,7 @@ async fn t02(db: &Db, _: &str) -> Value {
         .await
         .unwrap();
     let raw = Member::unscoped()
-        .order_by(Member::id)
+        .order(Member::id)
         .select((Member::tenant_id, Member::email, Member::name))
         .all(db)
         .await
@@ -144,8 +144,8 @@ async fn t03(db: &Db, _: &str) -> Value {
         taken.as_ref().err().map_or(json!([]), errors)
     ]);
     let counts = Member::unscoped()
-        .group_by(Member::tenant_id)
-        .order_by(Member::tenant_id)
+        .group(Member::tenant_id)
+        .order(Member::tenant_id)
         .select((Member::tenant_id, loco_orm::expr::count()))
         .all(db)
         .await
@@ -198,7 +198,7 @@ async fn t05(db: &Db, _: &str) -> Value {
 /// T06 a table name prefix per tenant: one model per prefix.
 async fn t06(db: &Db, _: &str) -> Value {
     let a_before = acme::Widget::query()
-        .order_by(acme::Widget::id)
+        .order(acme::Widget::id)
         .select(acme::Widget::name)
         .all(db)
         .await
@@ -209,13 +209,13 @@ async fn t06(db: &Db, _: &str) -> Value {
         .await
         .unwrap();
     let a_after = acme::Widget::query()
-        .order_by(acme::Widget::id)
+        .order(acme::Widget::id)
         .select(acme::Widget::name)
         .all(db)
         .await
         .unwrap();
     let b_before = beta::Widget::query()
-        .order_by(beta::Widget::id)
+        .order(beta::Widget::id)
         .select(beta::Widget::name)
         .all(db)
         .await
@@ -226,7 +226,7 @@ async fn t06(db: &Db, _: &str) -> Value {
         .await
         .unwrap();
     let b_after = beta::Widget::query()
-        .order_by(beta::Widget::id)
+        .order(beta::Widget::id)
         .select(beta::Widget::name)
         .all(db)
         .await
@@ -262,7 +262,7 @@ async fn t07(db: &Db, url: &str) -> Value {
     for schema in ["t_acme", "t_beta"] {
         let tdb = tenant_db(url, schema).await;
         let before = Doc::query()
-            .order_by(Doc::id)
+            .order(Doc::id)
             .select(Doc::title)
             .all(&tdb)
             .await
@@ -278,7 +278,7 @@ async fn t07(db: &Db, url: &str) -> Value {
             .await
             .unwrap();
         let after = Doc::query()
-            .order_by(Doc::id)
+            .order(Doc::id)
             .select(Doc::title)
             .all(&tdb)
             .await
@@ -289,7 +289,7 @@ async fn t07(db: &Db, url: &str) -> Value {
     out.insert(
         "back".into(),
         json!(Doc::query()
-            .order_by(Doc::id)
+            .order(Doc::id)
             .select(Doc::title)
             .all(&acme)
             .await

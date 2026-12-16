@@ -39,8 +39,8 @@ async fn guide_daily_counts(db: &Db, first: Date, last: Date) -> Result<Vec<(Dat
         days.filter(Day::day.lt(last)).select(add_days(Day::day, 1))
     });
     days.left_join_on::<Hit, _, _>(date(Hit::at).eq(Day::day))
-        .order_by(Day::day)
-        .group_by(Day::day)
+        .order(Day::day)
+        .group(Day::day)
         .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
         .all(db)
         .await

@@ -80,7 +80,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         Review::new().book_id(one.id).create(db).await?;
     }
 
-    let authors = Author::query().order_by(Author::id).all(db).await?;
+    let authors = Author::query().order(Author::id).all(db).await?;
     let seen = capture(db);
     let counts = Author::count_for_keyed(Author::books, &authors, db).await?;
     assert_eq!(counts.len(), 3);

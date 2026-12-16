@@ -1,7 +1,7 @@
 //! `associations/has_many_associations_test.rb`: the rows of unit H3 (D166).
 //!
 //! `speedometer.minivans.where(color: "blue").create(data)` with an array of shapes is
-//! `speedometer.related(HSpeedometer::minivans).filter(..).create_many(data, &tx)`: every row
+//! `speedometer.related(HSpeedometer::minivans).filter(..).create_all(data, &tx)`: every row
 //! starts with the owner key and the `where` value. Setup `INSERT`s differ in their `RETURNING`
 //! list (a keyless `minivans`), so the SQL is not compared; the values are.
 use loco_orm_conformance::ar::assoc::h3::*;
@@ -25,7 +25,7 @@ async fn create_array(cx: &Cx, l_size: &str, l_names: &str, l_colors: &str) {
     speedometer
         .related(HSpeedometer::minivans)
         .filter(HMinivan::color.eq("blue"))
-        .create_many(data, &tx)
+        .create_all(data, &tx)
         .await
         .unwrap();
     let size = speedometer

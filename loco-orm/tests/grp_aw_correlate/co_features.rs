@@ -86,7 +86,7 @@ fn insert_select_ignore_sql() {
             Dst::insert_select(
                 (Dst::owner, Dst::tag),
                 Src::query()
-                    .order_by(Src::id.desc())
+                    .order(Src::id.desc())
                     .limit(2)
                     .select((Src::owner, Src::tag)),
             )
@@ -106,9 +106,7 @@ async fn checks(db: &Db) -> Result<()> {
     let copy = || {
         Dst::insert_select(
             (Dst::owner, Dst::tag),
-            Src::query()
-                .order_by(Src::id)
-                .select((Src::owner, Src::tag)),
+            Src::query().order(Src::id).select((Src::owner, Src::tag)),
         )
         .on_conflict_ignore()
     };

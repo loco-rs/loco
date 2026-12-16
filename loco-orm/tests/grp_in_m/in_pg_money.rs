@@ -60,7 +60,7 @@ async fn postgres_money_values_and_string_update() {
         .run(&db)
         .await
         .unwrap();
-    let rows = Wealth::query().order_by(Wealth::id).all(&db).await.unwrap();
+    let rows = Wealth::query().order(Wealth::id).all(&db).await.unwrap();
     assert_eq!(rows[0].wealth, Some(m("567.89")));
     assert_eq!(rows[1].wealth, Some(m("-567.89")));
     // update_all with a string, a decimal and a number all land as money.
@@ -77,7 +77,7 @@ async fn postgres_money_values_and_string_update() {
             .await
             .unwrap();
         let r = Wealth::query()
-            .order_by(Wealth::id)
+            .order(Wealth::id)
             .first(&db)
             .await
             .unwrap()

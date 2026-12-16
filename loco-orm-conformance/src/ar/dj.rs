@@ -13,19 +13,19 @@ use loco_orm::prelude::*;
 #[has_many(comments_with_foreign_key: CommentPlain, through = posts, source = plain_comments)]
 #[has_many(no_joins_comments_with_foreign_key: CommentPlain, through = posts, source = plain_comments, disable_joins)]
 #[has_many(comments_with_order: Comment, through = posts, source = comments,
-    scope = |q| q.order_by(Comment::post_id.desc()))]
+    scope = |q| q.order(Comment::post_id.desc()))]
 #[has_many(members: Member, through = comments_with_order, source = origin, source_type = Member)]
 #[has_many(no_joins_members: Member, through = comments_with_order, source = origin, source_type = Member, disable_joins)]
 #[has_many(ordered_members: Member, through = comments_with_order, source = origin, source_type = Member,
-    scope = |q| q.order_by(Member::id.desc()))]
+    scope = |q| q.order(Member::id.desc()))]
 #[has_many(no_joins_ordered_members: Member, through = comments_with_order, source = origin, source_type = Member,
-    disable_joins, scope = |q| q.order_by(Member::id.desc()))]
+    disable_joins, scope = |q| q.order(Member::id.desc()))]
 #[has_many(ratings: Rating, through = comments, source = ratings)]
 #[has_many(good_ratings: Rating, through = comments, source = ratings,
-    scope = |q| q.filter(Rating::value.gt(5)).order_by(Rating::id))]
+    scope = |q| q.filter(Rating::value.gt(5)).order(Rating::id))]
 #[has_many(no_joins_ratings: Rating, through = no_joins_comments, source = ratings, disable_joins)]
 #[has_many(no_joins_good_ratings: Rating, through = comments, source = ratings, disable_joins,
-    scope = |q| q.filter(Rating::value.gt(5)).order_by(Rating::id))]
+    scope = |q| q.filter(Rating::value.gt(5)).order(Rating::id))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -166,7 +166,7 @@ crate::ser_model!(MemberType);
 /// `Cpk::Author` (`cpk/author.rb`): `has_many :ordered_books, -> { order(id: :desc) }`,
 /// `has_many :orders, through: :ordered_books`, and the same with `disable_joins`.
 #[model(table = "cpk_authors")]
-#[has_many(ordered_books: CpkBook, foreign_key = author_id, scope = |q| q.order_by(CpkBook::id.desc()))]
+#[has_many(ordered_books: CpkBook, foreign_key = author_id, scope = |q| q.order(CpkBook::id.desc()))]
 #[has_many(orders: CpkOrder, through = ordered_books, source = order)]
 #[has_many(no_joins_orders: CpkOrder, through = ordered_books, source = order, disable_joins)]
 pub struct CpkAuthor {

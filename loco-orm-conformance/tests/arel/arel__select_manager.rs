@@ -57,7 +57,7 @@ async fn arel__select_manager__test_delete_copies_from() {
 #[tokio::test]
 async fn arel__select_manager__test_order_generates_order_clauses() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().order_by(User::id).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().order(User::id).all(cx.db())).await;
     rows.expect("query");
     check_sql("L408", &sql);
 }
@@ -65,7 +65,7 @@ async fn arel__select_manager__test_order_generates_order_clauses() {
 #[tokio::test]
 async fn arel__select_manager__test_order_takes_args() {
     let cx = Cx::arel().await;
-    let q = User::query().order_by((User::id, User::name));
+    let q = User::query().order((User::id, User::name));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L420", &sql);
@@ -74,7 +74,7 @@ async fn arel__select_manager__test_order_takes_args() {
 #[tokio::test]
 async fn arel__select_manager__test_order_has_order_attributes() {
     let cx = Cx::arel().await;
-    let (rows, sql) = capture(User::query().order_by(User::id.desc()).all(cx.db())).await;
+    let (rows, sql) = capture(User::query().order(User::id.desc()).all(cx.db())).await;
     rows.expect("query");
     check_sql("L437", &sql);
 }
@@ -285,7 +285,7 @@ async fn arel__select_manager__test_window_definition_takes_an_order() {
     // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
     let q = Windowed::query()
         .bare_select()
-        .window("a_window", Window::new().order_by(Windowed::foo));
+        .window("a_window", Window::new().order(Windowed::foo));
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L744", &sql);
 }
@@ -296,7 +296,7 @@ async fn arel__select_manager__test_window_definition_takes_an_order_with_multip
     // `SELECT FROM ..` has no projection, which no database accepts: compile-only.
     let q = Windowed::query().bare_select().window(
         "a_window",
-        Window::new().order_by((Windowed::foo.asc(), Windowed::bar.desc())),
+        Window::new().order((Windowed::foo.asc(), Windowed::bar.desc())),
     );
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L754", &sql);
@@ -321,7 +321,7 @@ async fn arel__select_manager__test_window_definition_takes_a_partition_and_an_o
         "a_window",
         Window::new()
             .partition_by(Windowed::foo)
-            .order_by(Windowed::foo),
+            .order(Windowed::foo),
     );
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L774", &sql);
@@ -486,7 +486,7 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_betwee
 #[tokio::test]
 async fn arel__select_manager__test_group_takes_an_attribute() {
     let cx = Cx::arel().await;
-    let q = User::query().group_by(User::id).select(User::id);
+    let q = User::query().group(User::id).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L697", &sql);
@@ -495,9 +495,7 @@ async fn arel__select_manager__test_group_takes_an_attribute() {
 #[tokio::test]
 async fn arel__select_manager__test_group_takes_multiple_args() {
     let cx = Cx::arel().await;
-    let q = User::query()
-        .group_by((User::id, User::name))
-        .select(User::id);
+    let q = User::query().group((User::id, User::name)).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L713", &sql);
@@ -665,7 +663,7 @@ async fn arel__select_manager__test_backwards_compatibility_order_accepts_symbol
     let cx = Cx::arel().await;
     // `manager.project SqlLiteral.new("*"); manager.order :foo`
     let q = User::query()
-        .order_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .order(loco_orm::sql::raw_expr::<i64>("foo"))
         .select(loco_orm::sql::raw_expr::<i64>("*"));
     check_sql("L33", &compiled(&cx, &q));
 }
@@ -675,7 +673,7 @@ async fn arel__select_manager__test_backwards_compatibility_group_takes_a_symbol
     let cx = Cx::arel().await;
     // `manager.group :foo` (Rails projects nothing; the port selects the id).
     let q = User::query()
-        .group_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .group(loco_orm::sql::raw_expr::<i64>("foo"))
         .select(User::id);
     check_sql("L43", &compiled(&cx, &q));
 }
@@ -685,7 +683,7 @@ async fn arel__select_manager__test_group_makes_strings_literals() {
     let cx = Cx::arel().await;
     // `manager.group "foo"`
     let q = User::query()
-        .group_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .group(loco_orm::sql::raw_expr::<i64>("foo"))
         .select(User::id);
     check_sql("L724", &compiled(&cx, &q));
 }
@@ -775,15 +773,15 @@ async fn arel__select_manager__test_update_takes_a_string() {
 async fn arel__select_manager__test_join_sources() {
     let cx = Cx::arel().await;
     // `manager.join_sources << Nodes::StringJoin.new(Nodes.build_quoted("foo"))`
-    let q = loco_orm::raw::select_text().join_sql("'foo'");
+    let q = loco_orm::raw::select_text().joins_sql("'foo'");
     check_sql("L10", &compiled(&cx, &q));
 }
 
 #[tokio::test]
 async fn arel__select_manager__test_joins_returns_string_join_sql() {
     let cx = Cx::arel().await;
-    // `manager.join(Nodes.build_quoted("hello")).join_sql`, matching `'hello'`
-    let q = loco_orm::raw::select_text().join_sql("'hello'");
+    // `manager.join(Nodes.build_quoted("hello")).joins_sql`, matching `'hello'`
+    let q = loco_orm::raw::select_text().joins_sql("'hello'");
     check_sql("L687", &compiled(&cx, &q));
 }
 
@@ -791,7 +789,7 @@ async fn arel__select_manager__test_joins_returns_string_join_sql() {
 async fn arel__select_manager__test_join_raises_emptyjoinerror_on_empty() {
     let _cx = Cx::arel().await;
     // `manager.from left; manager.join("")`
-    let r = User::query().join_text("").map(|_| ());
+    let r = User::query().joins_text("").map(|_| ());
     check_raises("L604", &r);
 }
 

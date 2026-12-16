@@ -42,7 +42,7 @@ async fn raw_col(id: i64, col: &str, db: &Db) -> Option<String> {
 }
 
 async fn ids(q: Query<User>, db: &Db) -> Vec<i64> {
-    q.order_by(User::id)
+    q.order(User::id)
         .ids(db)
         .await
         .unwrap()

@@ -105,8 +105,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// Rails `Author.preload(:posts_with_signature)`: each owner's rows, read with that owner.
 async fn guide_owner_scope_preload(db: &Db) -> Result<()> {
     let shops = Shop::query()
-        .with(Shop::own_items)
-        .order_by(Shop::id)
+        .includes(Shop::own_items)
+        .order(Shop::id)
         .all(db)
         .await?;
     let names: Vec<Vec<&str>> = shops
@@ -170,8 +170,8 @@ async fn postgres() -> Result<()> {
 /// share the key (Rails `Preloader::Branch` reads one scope per record).
 async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
     let items = Item::query()
-        .with(Item::home)
-        .order_by(Item::id)
+        .includes(Item::home)
+        .order(Item::id)
         .all(db)
         .await?;
     let homes: Vec<(&str, Option<&str>)> = items
@@ -203,7 +203,7 @@ async fn nested_eager_load(db: &Db) -> Result<()> {
     std::mem::take(&mut *log.lock().unwrap());
     let shops = Shop::query()
         .eager_load(Shop::items.eager_load(Item::tags))
-        .order_by(Shop::id.asc())
+        .order(Shop::id.asc())
         .all(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
@@ -248,7 +248,7 @@ async fn nested_alias_eager_load(db: &Db) -> Result<()> {
     let shops = Shop::query()
         .eager_load(Shop::items.eager_load(Item::tags))
         .eager_load(Shop::north_items.eager_load(Item::tags))
-        .order_by(Shop::id.asc())
+        .order(Shop::id.asc())
         .all(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
@@ -319,7 +319,10 @@ async fn nested_eager_refusals(db: &Db) -> Result<()> {
         .eager_load(Shop::items.eager_load(Item::tags.filter(Tag::label.eq("tag of Coffee"))))
         .all(db)
         .await;
-    assert!(filtered.unwrap_err().to_string().contains("needs `with`"));
+    assert!(filtered
+        .unwrap_err()
+        .to_string()
+        .contains("needs `includes`"));
     let owner_scoped = Shop::query()
         .eager_load(Shop::items.eager_load(Item::home))
         .all(db)
@@ -336,7 +339,7 @@ async fn nested_eager_refusals(db: &Db) -> Result<()> {
 async fn limited_order(db: &Db) -> Result<()> {
     let shops = Shop::query()
         .eager_load(Shop::items)
-        .order_by(Item::name.asc())
+        .order(Item::name.asc())
         .limit(1)
         .all(db)
         .await?;
@@ -356,11 +359,11 @@ async fn hop_by_hop(db: &Db) -> Result<()> {
             sink.lock().unwrap().push(e.sql().to_owned());
         }
     });
-    let north = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
+    let north = Shop::query().order(Shop::id).first(db).await?.unwrap();
     std::mem::take(&mut *log.lock().unwrap());
     let loaded = Preloader::on(vec![north])
-        .with(Shop::north_tags)
-        .with(Shop::tags)
+        .includes(Shop::north_tags)
+        .includes(Shop::tags)
         .run(db)
         .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
@@ -388,9 +391,12 @@ async fn hop_sql(db: &Db) -> Result<()> {
             sink.lock().unwrap().push(e.sql().to_owned());
         }
     });
-    let shop = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
+    let shop = Shop::query().order(Shop::id).first(db).await?.unwrap();
     std::mem::take(&mut *log.lock().unwrap());
-    Preloader::on(vec![shop]).with(Shop::tags).run(db).await?;
+    Preloader::on(vec![shop])
+        .includes(Shop::tags)
+        .run(db)
+        .await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     let sent: Vec<String> = sent
         .iter()
@@ -415,7 +421,7 @@ async fn statement_count(db: &Db) -> Result<()> {
             sink.lock().unwrap().push(e.sql().to_owned());
         }
     });
-    Shop::query().with(Shop::own_items).all(db).await?;
+    Shop::query().includes(Shop::own_items).all(db).await?;
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 3, "{sent:?}");
     Ok(())

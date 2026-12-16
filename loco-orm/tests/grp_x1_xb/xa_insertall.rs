@@ -1,4 +1,4 @@
-//! Unit XA (D2005): `upsert_many` with a partial unique index named by its SQL predicate, and a `created_at` the
+//! Unit XA (D2005): `upsert_all` with a partial unique index named by its SQL predicate, and a `created_at` the
 //! caller gives is updated like any other given column (Rails `updatable_columns = keys - readonly - unique_by`).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -53,24 +53,24 @@ async fn partial_index_predicate_and_given_created_at() {
                 .created_at(at(t))
                 .updated_at(at(t))
         };
-        Item::insert_many([row("a", 1, true, 100), row("a", 2, false, 100)])
+        Item::insert_all([row("a", 1, true, 100), row("a", 2, false, 100)])
             .run(&db)
             .await
             .unwrap();
 
         // The conflict target names the index's own predicate: only the active "a" conflicts.
-        Item::upsert_many([row("a", 9, true, 200)])
+        Item::upsert_all([row("a", 9, true, 200)])
             .on_conflict(Item::sku)
             .target_where_sql("active")
             .update((Item::qty,))
             .run(&db)
             .await
             .unwrap();
-        let rows = Item::query().order_by(Item::id).all(&db).await.unwrap();
+        let rows = Item::query().order(Item::id).all(&db).await.unwrap();
         assert_eq!(rows.iter().map(|r| r.qty).collect::<Vec<_>>(), [9, 2]);
 
         // A created_at the caller gives is a key like any other: updated on a conflict with record_timestamps(false).
-        Item::upsert_many([row("a", 9, true, 300)])
+        Item::upsert_all([row("a", 9, true, 300)])
             .on_conflict(Item::sku)
             .target_where_sql("active")
             .update_all_columns()

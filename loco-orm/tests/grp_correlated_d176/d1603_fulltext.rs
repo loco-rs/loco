@@ -99,7 +99,7 @@ async fn full_text_search() -> Result<()> {
             .filter(
                 to_tsvector("english", Article::body).matches(to_tsquery("english", "cats & dogs")),
             )
-            .order_by(Article::title),
+            .order(Article::title),
         &db,
     )
     .await?;
@@ -109,7 +109,7 @@ async fn full_text_search() -> Result<()> {
             .filter(
                 to_tsvector("english", Article::body).matches(to_tsquery("english", "mat | dawn")),
             )
-            .order_by(Article::title),
+            .order(Article::title),
         &db,
     )
     .await?;
@@ -119,7 +119,7 @@ async fn full_text_search() -> Result<()> {
             .filter(
                 to_tsvector("english", Article::body).matches(to_tsquery("english", "cat & !mat")),
             )
-            .order_by(Article::title),
+            .order(Article::title),
         &db,
     )
     .await?;
@@ -141,7 +141,7 @@ async fn full_text_search() -> Result<()> {
                 to_tsvector("english", Article::body)
                     .matches(websearch_to_tsquery("english", "cat -mat")),
             )
-            .order_by(Article::title),
+            .order(Article::title),
         &db,
     )
     .await?;
@@ -162,7 +162,7 @@ async fn full_text_search() -> Result<()> {
             Article::title,
             to_tsvector("english", Article::body).rank(to_tsquery("english", "dog")),
         ))
-        .order_by(
+        .order(
             to_tsvector("english", Article::body)
                 .rank(to_tsquery("english", "dog"))
                 .desc(),
@@ -179,7 +179,7 @@ async fn full_text_search() -> Result<()> {
     let stored = names(
         Article::query()
             .filter(Article::doc.matches(to_tsquery("english", "dawn")))
-            .order_by(Article::title),
+            .order(Article::title),
         &db,
     )
     .await?;

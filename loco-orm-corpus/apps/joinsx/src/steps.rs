@@ -35,9 +35,9 @@ fn n<M>(id: Id<M>) -> i64 {
 /// J01 nested joins: `Author.joins(posts: :comments)`.
 async fn j01(db: &Db) -> Value {
     let rows: Vec<(Id<Author>, Id<Post>, Id<Comment>)> = Author::query()
-        .join(Author::posts)
-        .join(Post::comments)
-        .order_by(Comment::id)
+        .joins(Author::posts)
+        .joins(Post::comments)
+        .order(Comment::id)
         .select((Author::id, Post::id, Comment::id))
         .all(db)
         .await
@@ -51,9 +51,9 @@ async fn j01(db: &Db) -> Value {
 /// J02 two associations side by side: `Post.joins(:author, :comments)`.
 async fn j02(db: &Db) -> Value {
     let rows: Vec<(Id<Post>, String, Id<Comment>)> = Post::query()
-        .join(Post::author)
-        .join(Post::comments)
-        .order_by(Comment::id)
+        .joins(Post::author)
+        .joins(Post::comments)
+        .order(Comment::id)
         .select((Post::id, Author::name, Comment::id))
         .all(db)
         .await
@@ -67,10 +67,10 @@ async fn j02(db: &Db) -> Value {
 /// J03 three levels, the last back to `authors`: `Author.joins(posts: { comments: :commenter })`.
 async fn j03(db: &Db) -> Value {
     let rows: Vec<(Id<Author>, Id<Post>, Id<Comment>, String)> = Author::query()
-        .join(Author::posts)
-        .join(Post::comments)
+        .joins(Author::posts)
+        .joins(Post::comments)
         .join_alias::<Commenter, _, _>(Comment::commenter)
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select((
             Author::id,
             Post::id,
@@ -89,18 +89,18 @@ async fn j03(db: &Db) -> Value {
 /// J04 `left_joins` to find the missing: authors without posts, and (author, post) without comments.
 async fn j04(db: &Db) -> Value {
     let none: Vec<Id<Author>> = Author::query()
-        .left_join(Author::posts)
+        .left_joins(Author::posts)
         .filter(Post::id.is_null())
-        .order_by(Author::id)
+        .order(Author::id)
         .select(Author::id)
         .all(db)
         .await
         .unwrap();
     let bare: Vec<(Id<Author>, Option<Id<Post>>)> = Author::query()
-        .left_join(Author::posts)
-        .left_join(Post::comments)
+        .left_joins(Author::posts)
+        .left_joins(Post::comments)
         .filter(Comment::id.is_null())
-        .order_by((Author::id, Post::id))
+        .order((Author::id, Post::id))
         .select((Author::id, Post::id))
         .all(db)
         .await
@@ -114,9 +114,9 @@ async fn j04(db: &Db) -> Value {
 /// J05 a left join counted per group: zero stays.
 async fn j05(db: &Db) -> Value {
     let rows: Vec<(Id<Author>, i64)> = Author::query()
-        .left_join(Author::posts)
-        .group_by(Author::id)
-        .order_by(Author::id)
+        .left_joins(Author::posts)
+        .group(Author::id)
+        .order(Author::id)
         .select((Author::id, count_of(Post::id)))
         .all(db)
         .await
@@ -130,14 +130,14 @@ async fn j06(db: &Db) -> Value {
     let inner: Vec<Id<Post>> = Post::query()
         .join_on::<Author, _, _>(Author::id.eq(Post::author_id))
         .filter(Author::name.eq("Ann"))
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::id)
         .all(db)
         .await
         .unwrap();
     let left: Vec<(Id<Post>, Option<Id<Comment>>)> = Post::query()
         .left_join_on::<Comment, _, _>(Comment::post_id.eq(Post::id) & Comment::spam.eq(false))
-        .order_by((Post::id, Comment::id))
+        .order((Post::id, Comment::id))
         .select((Post::id, Comment::id))
         .all(db)
         .await
@@ -151,9 +151,9 @@ async fn j06(db: &Db) -> Value {
 /// J07 an association join and a string join in one query.
 async fn j07(db: &Db) -> Value {
     let rows: Vec<(Id<Post>, String)> = Post::query()
-        .join(Post::comments)
+        .joins(Post::comments)
         .join_on::<Author, _, _>(Author::id.eq(Comment::commenter_id))
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select((Post::id, Author::name))
         .all(db)
         .await
@@ -167,16 +167,16 @@ async fn j07(db: &Db) -> Value {
 /// J08 an association's own scope goes into the join: `joins(:visible_comments)`, and left.
 async fn j08(db: &Db) -> Value {
     let inner: Vec<(Id<Post>, Id<Comment>)> = Post::query()
-        .join(Post::visible_comments)
-        .order_by(Comment::id)
+        .joins(Post::visible_comments)
+        .order(Comment::id)
         .select((Post::id, Comment::id))
         .all(db)
         .await
         .unwrap();
     let missing: Vec<Id<Post>> = Post::query()
-        .left_join(Post::visible_comments)
+        .left_joins(Post::visible_comments)
         .filter(Comment::id.is_null())
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::id)
         .all(db)
         .await
@@ -190,9 +190,9 @@ async fn j08(db: &Db) -> Value {
 /// J09 the scope below a nested join: `Author.joins(posts: :visible_comments)`.
 async fn j09(db: &Db) -> Value {
     let rows: Vec<(Id<Author>, Id<Comment>)> = Author::query()
-        .join(Author::posts)
-        .join(Post::visible_comments)
-        .order_by(Comment::id)
+        .joins(Author::posts)
+        .joins(Post::visible_comments)
+        .order(Comment::id)
         .select((Author::id, Comment::id))
         .all(db)
         .await
@@ -206,9 +206,9 @@ async fn j09(db: &Db) -> Value {
 /// J10 `Post.joins(:comments).merge(Comment.spammy)`.
 async fn j10(db: &Db) -> Value {
     let rows: Vec<(Id<Post>, Id<Comment>)> = Post::query()
-        .join(Post::comments)
+        .joins(Post::comments)
         .merge_joined(Comment::spammy())
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select((Post::id, Comment::id))
         .all(db)
         .await
@@ -222,9 +222,9 @@ async fn j10(db: &Db) -> Value {
 /// J11 the same merge on a left join: the WHERE makes it an inner join.
 async fn j11(db: &Db) -> Value {
     let rows: Vec<Id<Post>> = Post::query()
-        .left_join(Post::comments)
+        .left_joins(Post::comments)
         .merge_joined(Comment::spammy())
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::id)
         .all(db)
         .await
@@ -234,10 +234,10 @@ async fn j11(db: &Db) -> Value {
 
 /// J12 `distinct` with joins, and what `count` says about it.
 async fn j12(db: &Db) -> Value {
-    let q = || Post::query().join(Post::comments);
+    let q = || Post::query().joins(Post::comments);
     let ids: Vec<Id<Post>> = q()
         .distinct()
-        .order_by(Post::id)
+        .order(Post::id)
         .select(Post::id)
         .all(db)
         .await
@@ -252,9 +252,9 @@ async fn j12(db: &Db) -> Value {
 /// J13 `distinct` with an order on a joined column.
 async fn j13(db: &Db) -> Value {
     let names: Vec<String> = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .distinct()
-        .order_by(Author::name)
+        .order(Author::name)
         .select(Author::name)
         .all(db)
         .await
@@ -265,11 +265,11 @@ async fn j13(db: &Db) -> Value {
 /// J14 one table twice: the commenter and the post's author, each filtered.
 async fn j14(db: &Db) -> Value {
     let ids: Vec<Id<Comment>> = Comment::query()
-        .join(Comment::commenter)
-        .join(Comment::post)
+        .joins(Comment::commenter)
+        .joins(Comment::post)
         .join_alias::<PostAuthor, _, _>(Post::author)
         .filter(Author::name.eq("Bob") & PostAuthor::col(Author::name).eq("Ann"))
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::id)
         .all(db)
         .await
@@ -280,11 +280,11 @@ async fn j14(db: &Db) -> Value {
 /// J15 the two aliases compared: comments by the author of their own post.
 async fn j15(db: &Db) -> Value {
     let ids: Vec<Id<Comment>> = Comment::query()
-        .join(Comment::commenter)
-        .join(Comment::post)
+        .joins(Comment::commenter)
+        .joins(Comment::post)
         .join_alias::<PostAuthor, _, _>(Post::author)
         .filter(Author::id.eq(PostAuthor::col(Author::id)))
-        .order_by(Comment::id)
+        .order(Comment::id)
         .select(Comment::id)
         .all(db)
         .await
@@ -295,9 +295,9 @@ async fn j15(db: &Db) -> Value {
 /// J16 where on the joined table, order and limit.
 async fn j16(db: &Db) -> Value {
     let ids: Vec<Id<Post>> = Post::query()
-        .join(Post::author)
+        .joins(Post::author)
         .filter(Author::country_id.eq(Id::<Country>::from(1)))
-        .order_by(Post::id.desc())
+        .order(Post::id.desc())
         .limit(2)
         .select(Post::id)
         .all(db)
@@ -309,26 +309,26 @@ async fn j16(db: &Db) -> Value {
 /// J17 counts over joins.
 async fn j17(db: &Db) -> Value {
     json!({
-        "joined": Author::query().join(Author::posts).count(db).await.unwrap(),
-        "distinct": Author::query().join(Author::posts).distinct().count(db).await.unwrap(),
-        "left": Author::query().left_join(Author::posts).count(db).await.unwrap(),
+        "joined": Author::query().joins(Author::posts).count(db).await.unwrap(),
+        "distinct": Author::query().joins(Author::posts).distinct().count(db).await.unwrap(),
+        "left": Author::query().left_joins(Author::posts).count(db).await.unwrap(),
     })
 }
 
 /// J18 a belongs_to chain, inner and left: `Post.joins(author: :country)`.
 async fn j18(db: &Db) -> Value {
     let inner: Vec<(Id<Post>, String)> = Post::query()
-        .join(Post::author)
-        .join(Author::country)
-        .order_by(Post::id)
+        .joins(Post::author)
+        .joins(Author::country)
+        .order(Post::id)
         .select((Post::id, Country::name))
         .all(db)
         .await
         .unwrap();
     let left: Vec<(Id<Post>, Option<String>)> = Post::query()
-        .join(Post::author)
-        .left_join(Author::country)
-        .order_by(Post::id)
+        .joins(Post::author)
+        .left_joins(Author::country)
+        .order(Post::id)
         .select((Post::id, Country::name))
         .all(db)
         .await

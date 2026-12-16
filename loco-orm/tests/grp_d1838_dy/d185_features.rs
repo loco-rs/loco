@@ -1,4 +1,4 @@
-//! `Query::preload` (A6, D185): the relations a query names with `with(..)` are loaded for rows
+//! `Query::preload_onto` (A6, D185): the relations a query names with `includes(..)` are loaded for rows
 //! already in hand (Rails `Preloader.new(records: rows, associations: ..).call`). One statement
 //! per relation, no read of the query's own table. Guide §87.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -70,7 +70,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The rows come back in the order given, each with its own items; one statement.
     let held = vec![north.clone(), south.clone()];
-    let loaded = Shop::query().with(Shop::items).preload(held, db).await?;
+    let loaded = Shop::query()
+        .includes(Shop::items)
+        .preload_onto(held, db)
+        .await?;
     assert_eq!(take(&log).len(), 1);
     assert_eq!(loaded.len(), 2);
     assert_eq!(loaded[0].name, "North");
@@ -80,8 +83,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // No rows: nothing is sent.
     let none = Shop::query()
-        .with(Shop::items)
-        .preload(Vec::new(), db)
+        .includes(Shop::items)
+        .preload_onto(Vec::new(), db)
         .await?;
     assert!(none.is_empty());
     assert!(take(&log).is_empty());
@@ -89,8 +92,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A filter on the query is not run against the held rows: only the include's filter is.
     let filtered = Shop::query()
         .filter(Shop::name.eq("nobody"))
-        .with(Shop::items.filter(Item::name.eq("Mug")))
-        .preload(vec![north.clone(), south.clone()], db)
+        .includes(Shop::items.filter(Item::name.eq("Mug")))
+        .preload_onto(vec![north.clone(), south.clone()], db)
         .await?;
     assert_eq!(filtered.len(), 2);
     assert_eq!(filtered[0].items().len(), 0);
@@ -99,8 +102,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The same row twice: each copy gets the items once.
     let twice = Shop::query()
-        .with(Shop::items)
-        .preload(vec![north.clone(), north.clone()], db)
+        .includes(Shop::items)
+        .preload_onto(vec![north.clone(), north.clone()], db)
         .await?;
     assert_eq!(twice[0].items().len(), 2);
     assert_eq!(twice[1].items().len(), 2);
@@ -108,17 +111,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A belongs_to: one statement, each item with its shop.
     let with_shop = Item::query()
-        .with(Item::shop)
-        .preload(items.clone(), db)
+        .includes(Item::shop)
+        .preload_onto(items.clone(), db)
         .await?;
     assert_eq!(take(&log).len(), 1);
     let names: Vec<&str> = with_shop.iter().map(|i| i.shop().name.as_str()).collect();
     assert_eq!(names, ["North", "North", "South"]);
 
-    // A nested `with`: one statement per relation.
+    // A nested `includes`: one statement per relation.
     let nested = Shop::query()
-        .with(Shop::items.with(Item::shop))
-        .preload(vec![south.clone()], db)
+        .includes(Shop::items.includes(Item::shop))
+        .preload_onto(vec![south.clone()], db)
         .await?;
     assert_eq!(take(&log).len(), 2);
     assert_eq!(nested[0].items()[0].shop().name, "South");

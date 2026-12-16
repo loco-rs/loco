@@ -56,7 +56,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn guide_page(db: &Db) -> Result<()> {
     let rows = Shop::query()
         .eager_load(Shop::items)
-        .order_by(Shop::id.asc())
+        .order(Shop::id.asc())
         .all_with(Shop::rank * 10_i64, db)
         .await?;
     let seen: Vec<(String, usize, i64)> = rows
@@ -76,7 +76,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Under a window the parents are cut, not the joined rows.
     let rows = Shop::query()
         .eager_load(Shop::items)
-        .order_by(Shop::id.asc())
+        .order(Shop::id.asc())
         .limit(1)
         .all_with(Shop::rank * 10_i64, db)
         .await?;

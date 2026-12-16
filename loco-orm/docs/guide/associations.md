@@ -11,9 +11,9 @@ typed constant (`Author::books`). It is used in four ways:
 | Use | Form | SQL |
 |---|---|---|
 | query one record's related rows | `author.related(Author::books)` | `SELECT … WHERE author_id = ?` |
-| load it for many records | `.with(Author::books)` | one extra statement |
+| load it for many records | `.includes(Author::books)` | one extra statement |
 | filter by it | `Author::books.any(cond)`, `.exists()`, `.missing()` | `EXISTS (…)` |
-| join it | `.join(Author::books)`, `.left_join(..)` | `JOIN … ON …` |
+| join it | `.joins(Author::books)`, `.left_joins(..)` | `JOIN … ON …` |
 
 What Rails does and Loco does not: a relation is never a field or a method that
 loads on first touch. `author.books` in Rails may or may not hit the database;
@@ -59,7 +59,7 @@ pub struct Essay {
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book) -> Result<()> {
-let author: Author = book.related(Book::author).one(db).await?;
+let author: Author = book.related(Book::author).sole(db).await?;
 // or simply, since the key is a typed id:
 let author: Author = Author::find(book.author_id, db).await?;
 # let _ = author;
@@ -135,7 +135,7 @@ let account = Account::new()
 // `related` gives a Query<Book>; everything from the querying chapter applies.
 let recent: Vec<Book> = author.related(Author::books)
     .filter(Book::year_published.ge(2020))
-    .order_by(Book::created_at.desc())
+    .order(Book::created_at.desc())
     .all(db).await?;
 let n: i64 = author.related(Author::books).count(db).await?;
 let any: bool = author.related(Author::books).exists(db).await?;
@@ -184,7 +184,7 @@ LineItem::new().order_id(order.id).book_id(book.id).quantity(2).create(db).await
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, order: Order, book: Book, tag: Tag) -> Result<()> {
 // Order → line_items → book
-let books: Vec<Book> = order.related(Order::books).order_by(Book::title).all(db).await?;
+let books: Vec<Book> = order.related(Order::books).order(Book::title).all(db).await?;
 
 // When the join model is nothing but the two keys, `push` and `delete` do the insert and delete.
 book.assoc(Book::tags).push(&tag, db).await?;
@@ -419,7 +419,7 @@ The attribute goes on the reference field of the model that holds it, and names 
 `#[morph_to(Author, Book)] pub imageable: Imageable`. The type column and the id column are generated
 from it; `Imageable` is the generated enum.
 
-A polymorphic target whose row is gone is `Error::NotFound` for the whole `with(Picture::imageable)` (loco-orm is strict where Rails answers `nil`); `.with(Picture::imageable.optional())` is Rails' behaviour and the accessor then answers an `Option`.
+A polymorphic target whose row is gone is `Error::NotFound` for the whole `includes(Picture::imageable)` (loco-orm is strict where Rails answers `nil`); `.includes(Picture::imageable.optional())` is Rails' behaviour and the accessor then answers an `Option`.
 
 A picture belongs to an author **or** a book. The reference is one field whose type
 is an enum generated from the list of targets:
@@ -442,7 +442,7 @@ let of_books: i64 = Picture::filter(Picture::imageable.is_a::<Book>()).count(db)
 let of_this: Vec<Picture> = Picture::filter(Picture::imageable.eq(Imageable::Book(book.id))).all(db).await?;
 
 // Loading the targets: one statement per target type.
-let loaded = Picture::query().with(Picture::imageable).all(db).await?;
+let loaded = Picture::query().includes(Picture::imageable).all(db).await?;
 for picture in &loaded {
     match picture.imageable() {
         ImageableRecord::Author(a) => println!("{}: {}", picture.name, a.last_name),
@@ -518,8 +518,8 @@ pub struct InvoiceLine {
 pub async fn lines(db: &Db) -> Result<()> {
     let invoice = Invoice::find((3, 1042), db).await?;
     let lines = invoice.related(Invoice::lines).all(db).await?;
-    let both = Invoice::query().with(Invoice::lines).all(db).await?;
-    let owner = InvoiceLine::query().join(InvoiceLine::invoice).all(db).await?;
+    let both = Invoice::query().includes(Invoice::lines).all(db).await?;
+    let owner = InvoiceLine::query().joins(InvoiceLine::invoice).all(db).await?;
     let _ = (lines, both, owner);
     Ok(())
 }
@@ -562,7 +562,7 @@ alias!(pub CategoriesPosts = Post as "categories_posts");
 # async fn first(db: &Db) -> Result<Option<Post>> {
 let post = Post::query()
     .from_alias::<CategoriesPosts>()
-    .join(Post::categories)
+    .joins(Post::categories)
     .first(db).await?;
 // INNER JOIN "categories_posts" "categories_posts_categories_posts_join" ON ...
 # Ok(post) }
@@ -576,7 +576,7 @@ let reports: Vec<Employee> = employee.related(Employee::subordinates).all(db).aw
 
 // Two levels down, in three statements.
 let tree = Employee::filter(Employee::manager_id.is_null())
-    .with(Employee::subordinates.with(Employee::subordinates))
+    .includes(Employee::subordinates.includes(Employee::subordinates))
     .all(db).await?;
 # let _ = (manager, reports, tree);
 # Ok(()) }
@@ -651,7 +651,7 @@ Built as a declaration of its own (querying.md §128, `tests/dj_features.rs`):
 `#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
 `#[morph_to(Message, Comment)] pub entryable` field is the polymorphic reference of §4.1.
 It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
-`entry.message(db)` and `Entry::build_entryable(..)`; `.with(Entry::entryable)` loads the
+`entry.message(db)` and `Entry::build_entryable(..)`; `.includes(Entry::entryable)` loads the
 concrete rows.
 
 ## 7. Tips and warnings
@@ -711,15 +711,15 @@ as scope functions:
 fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
 
 let one = author.related(Author::books).filter(in_print()).all(db).await?;
-let many = Author::query().with(Author::books.filter(in_print()).order_by(Book::title)).all(db).await?;
+let many = Author::query().includes(Author::books.filter(in_print()).order(Book::title)).all(db).await?;
 # let _ = (one, many);
 # Ok(()) }
 ```
 
 A refinement declared on the relation itself is the `scope` option (Rails
 `has_many :books, -> { where(..).order(:title) }`): a typed function from the target's
-query to a query, `#[has_many(books: Book, scope = |q| q.order_by(Book::title))]`
-(querying.md §57). There is no separate `order_by =` option.
+query to a query, `#[has_many(books: Book, scope = |q| q.order(Book::title))]`
+(querying.md §57). There is no separate `order =` option.
 
 ### 7.5 Bi-directional relations
 
@@ -732,7 +732,7 @@ the option has no inverse (`has_inverse(Post::plain)` is false: Rails' `inverse_
 Rails also finds an inverse for a plain `has_many`/`has_one` by itself, when the other model names the
 relation after this one and there is no scope or `foreign_key`; a macro cannot read the other model, so
 loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
-`with(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
+`includes(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
 (a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
 row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
 Corpus app `inverses` (D1913).
@@ -748,7 +748,7 @@ Corpus app `inverses` (D1913).
 # #[belongs_to(post: Post, inverse_of = comments)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
 # async fn demo(db: &Db) -> Result<()> {
-let posts = Post::query().with(Post::comments).all(db).await?;
+let posts = Post::query().includes(Post::comments).all(db).await?;
 for post in &posts {
     for comment in post.comments() {
         // The parent comes from memory: no `Comment::post` query.
@@ -821,7 +821,7 @@ written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[morph_to]` field).
 
 `strict_loading` is built as a mark on the query or the row, as a call-site form on an
-association, `with(Book::reviews.strict_loading())`, and as a declaration:
+association, `includes(Book::reviews.strict_loading())`, and as a declaration:
 `#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
 querying.md §353. The `n_plus_one_only` mode and
 propagation into nested includes are querying.md §358. Not built: a
@@ -897,7 +897,7 @@ every save in a transaction to keep them together; so does Loco, but only where 
 write has more than one statement (D87): `Reply::new()…create(db)` on the pool opens
 one, and on a transaction it joins yours. Deleting a `Topic` destroys each reply
 first, inside the same transaction. A `Connection`, which cannot begin one, is
-refused at compile time. Bulk operations (`insert_many`,
+refused at compile time. Bulk operations (`insert_all`,
 `update_all`, `delete_all`) do not maintain counters, as in Rails.
 
 ### 8.3 Loaded relations
@@ -910,7 +910,7 @@ fn summary(book: &book::With<(book::author, book::reviews)>) -> String {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::query().with(Book::author).with(Book::reviews).all(db).await?;
+let books = Book::query().includes(Book::author).includes(Book::reviews).all(db).await?;
 let lines: Vec<String> = books.iter().map(summary).collect();
 
 // Taking ownership of the plain row.
@@ -934,20 +934,20 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | `belongs_to` with a non-null key | `&Author` |
 | `belongs_to` with an `Option` key, `has_one` | `Option<&Account>` |
 | `has_many` | `&[Review]` |
-| nested (`Book::reviews.with(Review::customer)`) | `&[review::With<(review::customer,)>]` |
+| nested (`Book::reviews.includes(Review::customer)`) | `&[review::With<(review::customer,)>]` |
 | `#[morph_to]` | `&ImageableRecord` |
 
 ### `strict_loading`: refusing the lazy read
 
 Rails' `strict_loading` raises when a record reads an association it did not preload. Here the
 mark makes an explicit `related(..)` on that row return `Error::StrictLoading` and send no
-statement; an association loaded with `with(..)` reads as usual.
+statement; an association loaded with `includes(..)` reads as usual.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn f(db: &Db) -> Result<(), Error> {
 // the whole query's rows are strict; the preloaded author is still readable
-let books = Book::query().with(Book::author).strict_loading().all(db).await?;
+let books = Book::query().includes(Book::author).strict_loading().all(db).await?;
 let book = &books[0];
 assert!(book.is_strict_loading());
 assert!(matches!(
@@ -956,7 +956,7 @@ assert!(matches!(
 ));
 
 // one association only: the loaded authors are strict, the books are not
-let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+let books = Book::query().includes(Book::author.strict_loading()).all(db).await?;
 assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
@@ -992,15 +992,15 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 | Method | Result |
 |---|---|
 | `record.related(R)` | `Query<Target>` scoped to the record |
-| `query.with(R)` | load for every row |
-| `R.with(nested)` | nested load |
-| `R.filter(c)`, `R.order_by(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `with` loads |
-| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
+| `query.includes(R)` | load for every row |
+| `R.includes(nested)` | nested load |
+| `R.filter(c)`, `R.order(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `includes` loads |
+| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `includes` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
-| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
+| `R.filter(c)`, `R.order(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `includes` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
-| `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
-| `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
+| `query.joins(R)`, `.left_joins(R)`, `.join_as::<Alias, _, _>(condition)` | join |
+| `Model::query().with(R).preload_onto(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
 | `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |
 | `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
 

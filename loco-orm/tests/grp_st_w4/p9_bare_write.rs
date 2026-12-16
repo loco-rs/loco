@@ -430,7 +430,7 @@ async fn run(db: &Db, fresh: bool) -> Result<()> {
     let first = first.change().votes(5).update(db).await?;
     assert_eq!(seen.begins(), 0, "a bare update");
     assert_eq!(take(), ["before_update", "before_save"]);
-    let stored = P9Bare::query().order_by(P9Bare::id.asc()).all(db).await?;
+    let stored = P9Bare::query().order(P9Bare::id.asc()).all(db).await?;
     assert_eq!(
         stored
             .iter()

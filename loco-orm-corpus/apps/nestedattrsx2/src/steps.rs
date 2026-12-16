@@ -29,15 +29,11 @@ steps! {
 }
 
 async fn state(db: &Db) -> Value {
-    let captains = Captain::query()
-        .order_by(Captain::id)
-        .all(db)
-        .await
-        .unwrap();
-    let birds = Bird::query().order_by(Bird::id).all(db).await.unwrap();
-    let toys = Toy::query().order_by(Toy::id).all(db).await.unwrap();
-    let boats = Boat::query().order_by(Boat::id).all(db).await.unwrap();
-    let ships = Ship::query().order_by(Ship::id).all(db).await.unwrap();
+    let captains = Captain::query().order(Captain::id).all(db).await.unwrap();
+    let birds = Bird::query().order(Bird::id).all(db).await.unwrap();
+    let toys = Toy::query().order(Toy::id).all(db).await.unwrap();
+    let boats = Boat::query().order(Boat::id).all(db).await.unwrap();
+    let ships = Ship::query().order(Ship::id).all(db).await.unwrap();
     json!({
         "captains": captains.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
         "birds": birds.iter().map(|b| json!([b.name, b.color, b.captain_id.map(|i| *i.get())])).collect::<Vec<_>>(),

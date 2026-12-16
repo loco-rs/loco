@@ -184,7 +184,7 @@ async fn guide_sti(db: &Db) -> Result<()> {
     ));
 
     // The family answers what each base row is.
-    let all = AnyAnimal::all(Animal::query().order_by(Animal::id.asc()), db).await?;
+    let all = AnyAnimal::all(Animal::query().order(Animal::id.asc()), db).await?;
     let kinds: Vec<Option<Kind>> = all.iter().map(AnyAnimal::kind).collect();
     assert_eq!(
         kinds,
@@ -224,7 +224,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let dogs = ann.related(Owner::dogs).all(db).await?;
     assert_eq!(dogs.len(), 1);
     assert_eq!(dogs[0].id, rex.id);
-    let owner = rex.related(Dog::owner).one(db).await?;
+    let owner = rex.related(Dog::owner).sole(db).await?;
     assert_eq!(owner.id, ann.id);
 
     // A discriminator outside the closed set is `Error::Decode`, never a panic.

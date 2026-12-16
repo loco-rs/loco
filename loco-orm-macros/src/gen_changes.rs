@@ -850,7 +850,7 @@ impl<'a> Generator<'a> {
                     self.model
                 }
 
-                /// The record and what was loaded with it: one value per `with(..)`, nested as
+                /// The record and what was loaded with it: one value per `includes(..)`, nested as
                 /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
                 /// the accessor returns it).
                 pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {

@@ -270,10 +270,10 @@ impl AliasedTopic {
 }
 
 fn order_new_style(q: Query<CoolCar>) -> Query<CoolCar> {
-    q.order_by(CoolCar::name.asc())
+    q.order(CoolCar::name.asc())
 }
 fn default_name_desc(q: Query<CoolCar>) -> Query<CoolCar> {
-    q.order_by(CoolCar::name.desc())
+    q.order(CoolCar::name.desc())
 }
 
 /// `CoolCar < Car`: `default_scope { order("name desc") }` and `scope :order_using_new_style`.

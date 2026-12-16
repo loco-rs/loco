@@ -193,7 +193,7 @@ async fn seed_rows(db: &Db, count: usize) {
         let mut at = 0usize;
         while at < count {
             let to = (at + 20_000).min(count);
-            Row::insert_many((at..to).map(|i| {
+            Row::insert_all((at..to).map(|i| {
                 Row::new()
                     .grp(i64::try_from(i % 10).unwrap())
                     .label(format!("r{i}"))
@@ -243,19 +243,23 @@ async fn s_rows_empty() {
 
         // 0 rows in a joined / preloaded table while the parent has rows.
         let lone = Parent::new().name("lone").create(&db).await.unwrap();
-        let loaded = Parent::query().with(Parent::kids).all(&db).await.unwrap();
+        let loaded = Parent::query()
+            .includes(Parent::kids)
+            .all(&db)
+            .await
+            .unwrap();
         assert_eq!(loaded.len(), 1);
         assert!(loaded[0].kids().is_empty());
         assert_eq!(lone.id, loaded[0].id);
         let inner: Vec<String> = Parent::query()
-            .join(Parent::kids)
+            .joins(Parent::kids)
             .select(Parent::name)
             .all(&db)
             .await
             .unwrap();
         assert!(inner.is_empty(), "inner join drops the childless parent");
         let left: Vec<(String, Option<String>)> = Parent::query()
-            .left_join(Parent::kids)
+            .left_joins(Parent::kids)
             .select((Parent::name, Kid::name))
             .all(&db)
             .await
@@ -288,7 +292,7 @@ async fn s_rows_single() {
         assert_eq!(Row::query().count(&db).await.unwrap(), 1, "{d}");
         assert_eq!(Row::query().first(&db).await.unwrap().unwrap().id, only.id);
         assert_eq!(Row::query().last(&db).await.unwrap().unwrap().id, only.id);
-        assert_eq!(Row::query().one(&db).await.unwrap().id, only.id);
+        assert_eq!(Row::query().sole(&db).await.unwrap().id, only.id);
         assert_eq!(Row::query().sum(Row::n, &db).await.unwrap(), Some(42));
         assert_eq!(Row::query().minimum(Row::n, &db).await.unwrap(), Some(42));
         assert_eq!(Row::query().maximum(Row::n, &db).await.unwrap(), Some(42));
@@ -317,7 +321,11 @@ async fn s_rows_single() {
             1 + 100
         );
         assert_eq!(
-            Row::filter(Row::label.eq("only")).one(&db).await.unwrap().n,
+            Row::filter(Row::label.eq("only"))
+                .sole(&db)
+                .await
+                .unwrap()
+                .n,
             42
         );
     }
@@ -332,7 +340,7 @@ async fn s_rows_large_1e5() {
         eprintln!("{d}: 1e5 seeded in {:?}", started.elapsed());
         assert_eq!(Row::query().count(&db).await.unwrap(), 100_000);
 
-        let all = Row::query().order_by(Row::id).all(&db).await.unwrap();
+        let all = Row::query().order(Row::id).all(&db).await.unwrap();
         assert_eq!(all.len(), 100_000);
         assert_eq!(all[0].label, "r0");
         assert_eq!(all[99_999].label, "r99999");
@@ -359,7 +367,7 @@ async fn s_rows_large_1e5() {
         assert_eq!((batches, seen), (100, 100_000));
 
         let mut streamed = 0u64;
-        let mut stream = Row::query().order_by(Row::id).stream(&db).await.unwrap();
+        let mut stream = Row::query().order(Row::id).stream(&db).await.unwrap();
         while let Some(r) = stream.next().await.unwrap() {
             streamed += 1;
             assert_eq!(r.id.into_inner(), i64::try_from(streamed).unwrap());
@@ -385,7 +393,7 @@ async fn s_rows_large_1e6() {
         let before = rss_kib();
         let mut peak = before;
         let mut streamed = 0u64;
-        let mut stream = Row::query().order_by(Row::id).stream(&db).await.unwrap();
+        let mut stream = Row::query().order(Row::id).stream(&db).await.unwrap();
         let started = std::time::Instant::now();
         while let Some(r) = stream.next().await.unwrap() {
             streamed += 1;
@@ -421,7 +429,7 @@ async fn s_rows_large_1e6() {
 async fn s_page_boundaries() {
     for (d, db) in each_db("page", rows_ddl).await {
         seed_rows(&db, 10).await;
-        let q = || Row::query().order_by(Row::id);
+        let q = || Row::query().order(Row::id);
         let ids = |rows: Vec<Row>| ids_of(&rows);
         // limit 0, offset 0, offset = row count, past the end, limit past the count, size 1.
         assert!(q().limit(0).all(&db).await.unwrap().is_empty(), "{d}");
@@ -486,7 +494,7 @@ async fn s_in_over_bind_limit() {
         // A list of exactly the limit, the limit + 1, and 100,000 values.
         for n in [limit, limit + 1] {
             let rows = Row::filter(Row::id.in_list(ids(n)))
-                .order_by(Row::id)
+                .order(Row::id)
                 .all(&db)
                 .await
                 .unwrap();
@@ -529,14 +537,14 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
             let mut at = 0usize;
             while at < parents {
                 let to = (at + 20_000).min(parents);
-                Parent::insert_many((at..to).map(|i| Parent::new().name(format!("p{i}"))))
+                Parent::insert_all((at..to).map(|i| Parent::new().name(format!("p{i}"))))
                     .run(t)
                     .await?;
                 at = to;
             }
-            let keys = Parent::query().order_by(Parent::id).ids(t).await?;
+            let keys = Parent::query().order(Parent::id).ids(t).await?;
             for chunk in keys.chunks(20_000) {
-                Kid::insert_many(
+                Kid::insert_all(
                     chunk
                         .iter()
                         .map(|k| Kid::new().parent_id(*k).name("only child")),
@@ -549,8 +557,8 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
         .await
         .unwrap();
         let loaded = Parent::query()
-            .order_by(Parent::id)
-            .with(Parent::kids)
+            .order(Parent::id)
+            .includes(Parent::kids)
             .all(&db)
             .await
             .unwrap();
@@ -570,7 +578,7 @@ async fn s_in_over_bind_limit_preload_and_tuples() {
             let mut at = 0usize;
             while at < pairs {
                 let to = (at + 10_000).min(pairs);
-                Pair::insert_many((at..to).map(|i| {
+                Pair::insert_all((at..to).map(|i| {
                     Pair::new()
                         .left(i64::try_from(i % 7).unwrap())
                         .right(i64::try_from(i).unwrap())
@@ -662,11 +670,11 @@ async fn s_bulk_sizes() {
         let seen = sink(&db);
         // 0 rows: Ok(0), no statement.
         let none = bulk_rows!(0..0usize);
-        assert_eq!(Bulk::insert_many(none).run(&db).await.unwrap(), 0, "{d}");
+        assert_eq!(Bulk::insert_all(none).run(&db).await.unwrap(), 0, "{d}");
         assert_eq!(inserts(&seen), 0, "{d}: no statement for no rows");
         // 1 row.
         assert_eq!(
-            Bulk::insert_many(bulk_rows!(0..1usize))
+            Bulk::insert_all(bulk_rows!(0..1usize))
                 .run(&db)
                 .await
                 .unwrap(),
@@ -682,7 +690,7 @@ async fn s_bulk_sizes() {
         let per = limit_of(&db) / 2;
         for (rows, statements) in [(per, 1usize), (per + 1, 2)] {
             seen.lock().unwrap().clear();
-            let n = Bulk::insert_many(bulk_rows!(0..rows))
+            let n = Bulk::insert_all(bulk_rows!(0..rows))
                 .run(&db)
                 .await
                 .unwrap();
@@ -699,7 +707,7 @@ async fn s_bulk_sizes() {
         }
 
         // returning: rows come back in input order across chunks.
-        let back = Bulk::insert_many(bulk_rows!(0..per + 10))
+        let back = Bulk::insert_all(bulk_rows!(0..per + 10))
             .returning(&db)
             .await
             .unwrap();
@@ -720,7 +728,7 @@ async fn s_bulk_sizes() {
         // A failure in the last chunk rolls the earlier chunks back.
         let mut rows = bulk_rows!(0..per + 5);
         rows.push(Bulk::new().code("c3").n(-1));
-        let err = Bulk::insert_many(rows).run(&db).await.unwrap_err();
+        let err = Bulk::insert_all(rows).run(&db).await.unwrap_err();
         assert!(matches!(err, Error::UniqueViolation(_)), "{d}: {err:?}");
         assert_eq!(
             Bulk::query().count(&db).await.unwrap(),
@@ -734,7 +742,7 @@ async fn s_bulk_sizes() {
 async fn s_bulk_dup_in_batch() {
     for (d, db) in each_db("bulk_dup", bulk_ddl).await {
         // The same unique value twice in one statement.
-        let err = Bulk::insert_many([
+        let err = Bulk::insert_all([
             Bulk::new().code("x").n(1),
             Bulk::new().code("y").n(2),
             Bulk::new().code("x").n(3),
@@ -753,7 +761,7 @@ async fn s_bulk_dup_in_batch() {
         let per = limit_of(&db) / 2;
         let mut rows = bulk_rows!(0..per + 1);
         rows.push(Bulk::new().code("c0").n(-1));
-        let err = Bulk::insert_many(rows).run(&db).await.unwrap_err();
+        let err = Bulk::insert_all(rows).run(&db).await.unwrap_err();
         assert!(matches!(err, Error::UniqueViolation(_)), "{d}: {err:?}");
         assert_eq!(
             Bulk::query().count(&db).await.unwrap(),
@@ -762,7 +770,7 @@ async fn s_bulk_dup_in_batch() {
         );
 
         // on_conflict_ignore: the first twin wins and the batch goes through.
-        let written = Bulk::insert_many([
+        let written = Bulk::insert_all([
             Bulk::new().code("x").n(1),
             Bulk::new().code("x").n(2),
             Bulk::new().code("z").n(3),
@@ -773,13 +781,13 @@ async fn s_bulk_dup_in_batch() {
         .unwrap();
         assert_eq!(written, 2, "{d}");
         assert_eq!(
-            Bulk::filter(Bulk::code.eq("x")).one(&db).await.unwrap().n,
+            Bulk::filter(Bulk::code.eq("x")).sole(&db).await.unwrap().n,
             1
         );
 
         // upsert_many with the same conflict key twice: both dialects accept it (the batch is
         // collapsed before PostgreSQL sees it) and the later row wins.
-        let res = Bulk::upsert_many([Bulk::new().code("u").n(1), Bulk::new().code("u").n(2)])
+        let res = Bulk::upsert_all([Bulk::new().code("u").n(1), Bulk::new().code("u").n(2)])
             .on_conflict(Bulk::code)
             .update_all_columns()
             .run(&db)
@@ -792,19 +800,19 @@ async fn s_bulk_dup_in_batch() {
             "{d}"
         );
         assert_eq!(
-            Bulk::filter(Bulk::code.eq("u")).one(&db).await.unwrap().n,
+            Bulk::filter(Bulk::code.eq("u")).sole(&db).await.unwrap().n,
             2,
             "{d}"
         );
         // Distinct keys against an existing row: updated in place.
-        Bulk::upsert_many([Bulk::new().code("x").n(10), Bulk::new().code("w").n(11)])
+        Bulk::upsert_all([Bulk::new().code("x").n(10), Bulk::new().code("w").n(11)])
             .on_conflict(Bulk::code)
             .update_all_columns()
             .run(&db)
             .await
             .unwrap();
         assert_eq!(
-            Bulk::filter(Bulk::code.eq("x")).one(&db).await.unwrap().n,
+            Bulk::filter(Bulk::code.eq("x")).sole(&db).await.unwrap().n,
             10
         );
     }
@@ -879,7 +887,7 @@ async fn s_key_integer() {
                 .await
                 .unwrap();
         }
-        let all = KInt::query().order_by(KInt::id).all(&db).await.unwrap();
+        let all = KInt::query().order(KInt::id).all(&db).await.unwrap();
         let keys: Vec<i64> = all.iter().map(|k| k.id.into_inner()).collect();
         assert_eq!(keys, [-5, -1, 0, 7], "{d}");
         for k in &keys {
@@ -1004,8 +1012,8 @@ async fn s_key_string() {
             }
         }
         let owners = KStr::filter(KStr::code.in_list(["Key", "key", "key ", ""].map(String::from)))
-            .order_by(KStr::code)
-            .with(KStr::kids)
+            .order(KStr::code)
+            .includes(KStr::kids)
             .all(&db)
             .await
             .unwrap();
@@ -1019,7 +1027,7 @@ async fn s_key_string() {
             "{d} (sqlite={sqlite})"
         );
         let kid = KStrKid::query()
-            .with(KStrKid::owner)
+            .includes(KStrKid::owner)
             .all(&db)
             .await
             .unwrap();
@@ -1071,7 +1079,7 @@ async fn s_key_uuid() {
         let mut sorted = ids.to_vec();
         sorted.sort();
         let ordered: Vec<Uuid> = KUuid::query()
-            .order_by(KUuid::id)
+            .order(KUuid::id)
             .all(&db)
             .await
             .unwrap()
@@ -1257,7 +1265,7 @@ async fn s_key_composite2() {
         assert_eq!(C2::query().count(&db).await.unwrap(), 8);
 
         // upsert on the pair as the conflict target.
-        C2::upsert_many([C2::new().a(2).b(2).v("up"), C2::new().a(7).b(7).v("new")])
+        C2::upsert_all([C2::new().a(2).b(2).v("up"), C2::new().a(7).b(7).v("new")])
             .on_conflict((C2::b, C2::a))
             .update_all_columns()
             .run(&db)
@@ -1307,7 +1315,7 @@ async fn s_key_composite2() {
             .await
             .unwrap();
         let parents = C2::filter(C2::a.eq(2))
-            .with(C2::kids)
+            .includes(C2::kids)
             .all(&db)
             .await
             .unwrap();
@@ -1318,8 +1326,8 @@ async fn s_key_composite2() {
         assert_eq!(counts.iter().filter(|(_, n)| *n > 0).count(), 1, "{d}");
         assert!(counts.contains(&((3, 2), 2)), "{d}: {counts:?}");
         let kids = C2Kid::query()
-            .order_by(C2Kid::id)
-            .with(C2Kid::parent)
+            .order(C2Kid::id)
+            .includes(C2Kid::parent)
             .all(&db)
             .await
             .unwrap();
@@ -1413,7 +1421,7 @@ async fn s_key_composite3() {
         assert_eq!(moved.name, "zed");
         moved.delete(&db).await.unwrap();
         assert_eq!(C3::query().count(&db).await.unwrap(), 3);
-        C3::upsert_many([
+        C3::upsert_all([
             C3::new().room(1).name("bob").day(day(1, 5)).v("upserted"),
             C3::new().room(3).name("cy").day(day(1, 5)).v("fresh"),
         ])
@@ -1447,7 +1455,7 @@ async fn s_key_composite3() {
             let mut at = 0usize;
             while at < n {
                 let to = (at + 5_000).min(n);
-                C3::insert_many((at..to).map(|i| {
+                C3::insert_all((at..to).map(|i| {
                     C3::new()
                         .room(i32::try_from(i).unwrap())
                         .name("w")
@@ -1480,7 +1488,7 @@ async fn s_key_composite3() {
 async fn s_key_none() {
     for (d, db) in each_db("key_none", comp_ddl).await {
         // read, filter, aggregate and insert work without a key.
-        NoKey::insert_many((0..30i64).map(|i| NoKey::new().grp(i % 3).n(i)))
+        NoKey::insert_all((0..30i64).map(|i| NoKey::new().grp(i % 3).n(i)))
             .run(&db)
             .await
             .unwrap();
@@ -1500,7 +1508,7 @@ async fn s_key_none() {
         );
         // Order is explicit: the default order of a key-less query is none.
         let rows = NoKey::query()
-            .order_by((NoKey::grp.desc(), NoKey::n.asc()))
+            .order((NoKey::grp.desc(), NoKey::n.asc()))
             .limit(3)
             .all(&db)
             .await
@@ -1508,7 +1516,7 @@ async fn s_key_none() {
         let got: Vec<(i64, i64)> = rows.iter().map(|r| (r.grp, r.n)).collect();
         assert_eq!(got, [(9, 900), (2, 2), (2, 5)], "{d}");
         let page = NoKey::query()
-            .order_by(NoKey::n)
+            .order(NoKey::n)
             .paginate(2, 10, &db)
             .await
             .unwrap();
@@ -1527,7 +1535,7 @@ async fn s_key_none() {
 
         // A view mapped as a read-only model.
         let sums = NoKeySum::query()
-            .order_by(NoKeySum::grp)
+            .order(NoKeySum::grp)
             .all(&db)
             .await
             .unwrap();
@@ -1615,7 +1623,7 @@ async fn s_rel_fanout() {
             .await
             .unwrap();
         db.transaction(async |t| -> Result<()> {
-            FKid::insert_many(
+            FKid::insert_all(
                 (0..10_000).map(|i| FKid::new().fpar_id(pn.id).tag(format!("t{i:05}"))),
             )
             .run(t)
@@ -1626,8 +1634,8 @@ async fn s_rel_fanout() {
         .unwrap();
         let seen = sink(&db);
         let pars = FPar::query()
-            .order_by(FPar::id)
-            .with(FPar::kids.order_by(FKid::id))
+            .order(FPar::id)
+            .includes(FPar::kids.order(FKid::id))
             .all(&db)
             .await
             .unwrap();
@@ -1653,8 +1661,8 @@ async fn s_rel_fanout() {
             .await
             .unwrap();
         let ones = FPar::query()
-            .order_by(FPar::id)
-            .with(FPar::lead)
+            .order(FPar::id)
+            .includes(FPar::lead)
             .all(&db)
             .await
             .unwrap();
@@ -1676,7 +1684,7 @@ async fn s_rel_fanout() {
             .unwrap();
         let kids = FKid::query()
             .filter(FKid::id.in_list([orphan.id]))
-            .with(FKid::par)
+            .includes(FKid::par)
             .all(&db)
             .await;
         // A required belongs_to with no parent row is a typed NotFound, not a panic.
@@ -1687,11 +1695,11 @@ async fn s_rel_fanout() {
         );
         let lone = FKid::query()
             .filter(FKid::id.in_list([orphan.id]))
-            .one(&db)
+            .sole(&db)
             .await
             .unwrap();
         assert_eq!(lone.tag, "orphan", "{d}: the row itself still loads");
-        let joined = FKid::query().join(FKid::par).count(&db).await.unwrap();
+        let joined = FKid::query().joins(FKid::par).count(&db).await.unwrap();
         assert_eq!(joined, 10_002, "{d}: the inner join drops the orphan");
 
         // Duplicate rows in a link table, one soft-deleted middle row.
@@ -1708,8 +1716,8 @@ async fn s_rel_fanout() {
                 .unwrap();
         }
         let loaded = FPar::filter(FPar::id.eq(p1.id))
-            .with(FPar::tags)
-            .one(&db)
+            .includes(FPar::tags)
+            .sole(&db)
             .await
             .unwrap();
         let mut names: Vec<&str> = loaded.tags().iter().map(|t| t.name.as_str()).collect();
@@ -1720,11 +1728,11 @@ async fn s_rel_fanout() {
             ["blue", "red", "red"],
             "{d}: a duplicated link row repeats the tag"
         );
-        let links = FLink::query().order_by(FLink::id).all(&db).await.unwrap();
+        let links = FLink::query().order(FLink::id).all(&db).await.unwrap();
         links[2].clone().delete(&db).await.unwrap();
         let loaded = FPar::filter(FPar::id.eq(p1.id))
-            .with(FPar::tags)
-            .one(&db)
+            .includes(FPar::tags)
+            .sole(&db)
             .await
             .unwrap();
         let mut names: Vec<&str> = loaded.tags().iter().map(|t| t.name.as_str()).collect();
@@ -1735,7 +1743,7 @@ async fn s_rel_fanout() {
             "{d}: a soft-deleted middle row drops out of the through"
         );
         let counted = FPar::filter(FPar::id.eq(p1.id))
-            .join(FPar::tags)
+            .joins(FPar::tags)
             .count(&db)
             .await
             .unwrap();
@@ -1751,14 +1759,14 @@ async fn s_rel_fanout_100k_parents() {
             let mut at = 0usize;
             while at < 100_000 {
                 let to = at + 20_000;
-                FPar::insert_many((at..to).map(|i| FPar::new().name(format!("p{i}"))))
+                FPar::insert_all((at..to).map(|i| FPar::new().name(format!("p{i}"))))
                     .run(t)
                     .await?;
                 at = to;
             }
-            let ids = FPar::query().order_by(FPar::id).ids(t).await?;
+            let ids = FPar::query().order(FPar::id).ids(t).await?;
             for chunk in ids.chunks(20_000) {
-                FKid::insert_many(chunk.iter().map(|id| FKid::new().fpar_id(*id).tag("c")))
+                FKid::insert_all(chunk.iter().map(|id| FKid::new().fpar_id(*id).tag("c")))
                     .run(t)
                     .await?;
             }
@@ -1768,7 +1776,7 @@ async fn s_rel_fanout_100k_parents() {
         .unwrap();
         let started = std::time::Instant::now();
         let seen = sink(&db);
-        let pars = FPar::query().with(FPar::kids).all(&db).await.unwrap();
+        let pars = FPar::query().includes(FPar::kids).all(&db).await.unwrap();
         eprintln!("{d}: 1e5 parents preloaded in {:?}", started.elapsed());
         assert_eq!(pars.len(), 100_000);
         assert!(
@@ -1879,8 +1887,8 @@ async fn s_rel_poly_unknown() {
             (_, res) => res.unwrap().delete(&db).await.unwrap(),
         }
         let notes = PolyNote::query()
-            .order_by(PolyNote::id)
-            .with(PolyNote::subject)
+            .order(PolyNote::id)
+            .includes(PolyNote::subject)
             .all(&db)
             .await
             .unwrap();
@@ -1889,11 +1897,7 @@ async fn s_rel_poly_unknown() {
         assert!(shown[1].contains("gamma"), "{d}: {shown:?}");
 
         // What is stored for each, and the shapes the enum cannot name.
-        let raw_rows = PolyRaw::query()
-            .order_by(PolyRaw::id)
-            .all(&db)
-            .await
-            .unwrap();
+        let raw_rows = PolyRaw::query().order(PolyRaw::id).all(&db).await.unwrap();
         let ty_a = raw_rows[0].subject_type.clone().unwrap();
         let ty_c = raw_rows[1].subject_type.clone().unwrap();
         assert_ne!(ty_a, ty_c, "{d}");
@@ -1914,7 +1918,7 @@ async fn s_rel_poly_unknown() {
 
         // The rows that carry a valid pair still read.
         let ok = PolyNote::filter(PolyNote::id.in_list([Id::new(raw_rows[0].id.into_inner())]))
-            .with(PolyNote::subject)
+            .includes(PolyNote::subject)
             .all(&db)
             .await
             .unwrap();
@@ -1931,7 +1935,7 @@ async fn s_rel_poly_unknown() {
             ("missing_target", &missing_target, false),
         ] {
             let one = || PolyNote::filter(PolyNote::id.in_list([Id::new(row.id.into_inner())]));
-            let loaded = one().with(PolyNote::subject).all(&db).await;
+            let loaded = one().includes(PolyNote::subject).all(&db).await;
             let plain = one().all(&db).await;
             if decodes {
                 assert!(
@@ -1949,10 +1953,10 @@ async fn s_rel_poly_unknown() {
         }
         // A query that reaches the bad rows fails whole (rows decode all or none); one that
         // filters them out is unaffected.
-        let all = PolyNote::query().with(PolyNote::subject).all(&db).await;
+        let all = PolyNote::query().includes(PolyNote::subject).all(&db).await;
         assert!(matches!(all, Err(Error::Decode { .. })), "{d}");
         let good = PolyNote::filter(PolyNote::id.in_list([Id::new(1), Id::new(2)]))
-            .with(PolyNote::subject)
+            .includes(PolyNote::subject)
             .all(&db)
             .await
             .unwrap();
@@ -2009,7 +2013,7 @@ async fn s_tree_self_ref_50() {
                 .unwrap();
             prev = Some(n.id);
         }
-        let root = Tn::filter(Tn::parent_id.is_null()).one(&db).await.unwrap();
+        let root = Tn::filter(Tn::parent_id.is_null()).sole(&db).await.unwrap();
         assert_eq!(root.name, "n0", "{d}");
 
         // Repeated self-preload, one level at a time, reaches depth 50 in 49 rounds.
@@ -2018,7 +2022,7 @@ async fn s_tree_self_ref_50() {
         let mut rounds = 0;
         loop {
             let level = Tn::filter(Tn::id.in_list(frontier.clone()))
-                .with(Tn::kids)
+                .includes(Tn::kids)
                 .all(&db)
                 .await
                 .unwrap();
@@ -2043,7 +2047,7 @@ async fn s_tree_self_ref_50() {
         let mut by_cte: Vec<String> = Tn::query()
             .with_cte(&below)
             .filter(Tn::id.in_query(TnCte::query().select(TnCte::id)))
-            .order_by(Tn::id)
+            .order(Tn::id)
             .select(Tn::name)
             .all(&db)
             .await
@@ -2059,7 +2063,7 @@ async fn s_tree_self_ref_50() {
         // A wide level: one node with 10,000 children, one preload, in order.
         let hub = Tn::new().name("hub").create(&db).await.unwrap();
         db.transaction(async |t| -> Result<()> {
-            Tn::insert_many(
+            Tn::insert_all(
                 (0..10_000).map(|i| Tn::new().parent_id(Some(hub.id)).name(format!("h{i:05}"))),
             )
             .run(t)
@@ -2070,8 +2074,8 @@ async fn s_tree_self_ref_50() {
         .unwrap();
         let hub = Tn::find(hub.id, &db).await.unwrap();
         let hub = Tn::filter(Tn::id.eq(hub.id))
-            .with(Tn::kids.order_by(Tn::id))
-            .one(&db)
+            .includes(Tn::kids.order(Tn::id))
+            .sole(&db)
             .await
             .unwrap();
         assert_eq!(hub.kids().len(), 10_000, "{d}");
@@ -2103,8 +2107,8 @@ async fn s_tree_self_ref_50() {
             .await
             .unwrap();
         let s = Tn::filter(Tn::id.eq(selfish.id))
-            .with(Tn::parent.with(Tn::parent.with(Tn::parent)))
-            .one(&db)
+            .includes(Tn::parent.includes(Tn::parent.includes(Tn::parent)))
+            .sole(&db)
             .await
             .unwrap();
         assert_eq!(s.parent().unwrap().id, selfish.id, "{d}");
@@ -2113,8 +2117,8 @@ async fn s_tree_self_ref_50() {
             selfish.id
         );
         let c = Tn::filter(Tn::id.eq(two_b.id))
-            .with(Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids))))
-            .one(&db)
+            .includes(Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids))))
+            .sole(&db)
             .await
             .unwrap();
         // two_b's kids: two_a; two_a's kids: two_b; and so on, four levels deep.
@@ -2189,23 +2193,23 @@ async fn s_tree_eager_depth() {
         macro_rules! at_depth {
             ($n:expr, $w:expr, $($walk:tt)*) => {{
                 seen.lock().unwrap().clear();
-                let r = Box::pin(Tn::filter(Tn::id.eq(head)).with($w).one(&db)).await.unwrap();
+                let r = Box::pin(Tn::filter(Tn::id.eq(head)).includes($w).sole(&db)).await.unwrap();
                 assert_eq!(r$($walk)*.name, format!("c{}", $n), "{d}: depth {}", $n);
                 assert_eq!(seen.lock().unwrap().len(), $n + 1, "{d}: depth {}", $n);
             }};
         }
         at_depth!(1, Tn::kids, .kids()[0]);
-        at_depth!(2, Tn::kids.with(Tn::kids), .kids()[0].kids()[0]);
-        at_depth!(3, Tn::kids.with(Tn::kids.with(Tn::kids)), .kids()[0].kids()[0].kids()[0]);
-        at_depth!(4, Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids))), .kids()[0].kids()[0].kids()[0].kids()[0]);
+        at_depth!(2, Tn::kids.includes(Tn::kids), .kids()[0].kids()[0]);
+        at_depth!(3, Tn::kids.includes(Tn::kids.includes(Tn::kids)), .kids()[0].kids()[0].kids()[0]);
+        at_depth!(4, Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids))), .kids()[0].kids()[0].kids()[0].kids()[0]);
         at_depth!(
             5,
-            Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids)))),
+            Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids)))),
             .kids()[0].kids()[0].kids()[0].kids()[0].kids()[0]
         );
         at_depth!(
             6,
-            Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids.with(Tn::kids))))),
+            Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids.includes(Tn::kids))))),
             .kids()[0].kids()[0].kids()[0].kids()[0].kids()[0].kids()[0]
         );
 
@@ -2214,8 +2218,8 @@ async fn s_tree_eager_depth() {
         let leaf = Tn::new().name("leaf").create(&db).await.unwrap();
         seen.lock().unwrap().clear();
         let l = Tn::filter(Tn::id.eq(leaf.id))
-            .with(Tn::kids.with(Tn::kids.with(Tn::kids)))
-            .one(&db)
+            .includes(Tn::kids.includes(Tn::kids.includes(Tn::kids)))
+            .sole(&db)
             .await
             .unwrap();
         assert!(l.kids().is_empty(), "{d}");
@@ -2257,14 +2261,14 @@ async fn s_tree_eager_siblings() {
             level = next;
         }
         seen.lock().unwrap().clear();
-        let x_k = || Tn::kids.with(Tn::kids).with(Tn::alts);
-        let x_a = || Tn::alts.with(Tn::kids).with(Tn::alts);
-        let y_k = || Tn::kids.with(x_k()).with(x_a());
-        let y_a = || Tn::alts.with(x_k()).with(x_a());
+        let x_k = || Tn::kids.includes(Tn::kids).includes(Tn::alts);
+        let x_a = || Tn::alts.includes(Tn::kids).includes(Tn::alts);
+        let y_k = || Tn::kids.includes(x_k()).includes(x_a());
+        let y_a = || Tn::alts.includes(x_k()).includes(x_a());
         let t = Tn::filter(Tn::id.eq(root.id))
-            .with(y_k())
-            .with(y_a())
-            .one(&db)
+            .includes(y_k())
+            .includes(y_a())
+            .sole(&db)
             .await
             .unwrap();
         // 14 relation nodes (2 + 4 + 8) share statements per (depth, relation): the same relation
@@ -2319,8 +2323,8 @@ async fn s_tree_eager_key_types() {
         }
         let u = Un::find(ids[0], &db).await.unwrap();
         let u = Un::filter(Un::id.eq(u.id))
-            .with(Un::kids.with(Un::kids.with(Un::kids)))
-            .one(&db)
+            .includes(Un::kids.includes(Un::kids.includes(Un::kids)))
+            .sole(&db)
             .await
             .unwrap();
         let mut names: Vec<&str> = u.kids().iter().map(|k| k.name.as_str()).collect();
@@ -2345,8 +2349,8 @@ async fn s_tree_eager_key_types() {
                 .unwrap();
         }
         let s = Sn::filter(Sn::code.eq("a"))
-            .with(Sn::kids.with(Sn::kids))
-            .one(&db)
+            .includes(Sn::kids.includes(Sn::kids))
+            .sole(&db)
             .await
             .unwrap();
         let mut codes: Vec<&str> = s.kids().iter().map(|k| k.code.as_str()).collect();
@@ -2440,7 +2444,7 @@ async fn s_soft_deleted_mix() {
             );
         }
         db.transaction(async |t| -> Result<()> {
-            SdKid::insert_many((0..1000).map(|n| {
+            SdKid::insert_all((0..1000).map(|n| {
                 SdKid::new()
                     .owner_id(owners[((n / 2) % 20) as usize].id)
                     .n(n)
@@ -2528,7 +2532,7 @@ async fn s_soft_deleted_mix() {
         assert_eq!(SdKid::query().ids(&db).await.unwrap().len(), 500, "{d}");
 
         // A join leaves marked rows out on both sides.
-        let joined = SdKid::query().join(SdKid::owner).count(&db).await.unwrap();
+        let joined = SdKid::query().joins(SdKid::owner).count(&db).await.unwrap();
         assert_eq!(joined, 500, "{d}");
 
         // A marked parent with live kids: the kids stay readable, a join through the parent
@@ -2548,13 +2552,13 @@ async fn s_soft_deleted_mix() {
             25,
             "{d}: kids of a marked parent stay live"
         );
-        let through = SdKid::query().join(SdKid::owner).count(&db).await.unwrap();
+        let through = SdKid::query().joins(SdKid::owner).count(&db).await.unwrap();
         assert_eq!(
             through, 475,
             "{d}: the join drops kids whose parent is marked"
         );
         let pre = SdKid::filter(SdKid::owner_id.eq(owners[0].id))
-            .with(SdKid::owner)
+            .includes(SdKid::owner)
             .all(&db)
             .await;
         assert!(
@@ -2563,8 +2567,8 @@ async fn s_soft_deleted_mix() {
         );
         // The parent with preloaded kids reads only live kids; a marked parent is not found.
         let o1 = SdOwner::filter(SdOwner::id.eq(owners[1].id))
-            .with(SdOwner::kids)
-            .one(&db)
+            .includes(SdOwner::kids)
+            .sole(&db)
             .await
             .unwrap();
         assert_eq!(o1.kids().len(), 25, "{d}: owner 1 keeps its 25 live kids");
@@ -2650,7 +2654,7 @@ async fn s_soft_deleted_unique_index() {
         p.clone().delete(&db).await.unwrap();
         let q = SdPart::new().code("a").create(&db).await.unwrap();
         assert_ne!(p.id, q.id, "{d}");
-        let marked = SdPart::query().only_deleted().one(&db).await.unwrap();
+        let marked = SdPart::query().only_deleted().sole(&db).await.unwrap();
         let restored = marked.restore(&db).await;
         assert!(
             restored.as_ref().is_err_and(Error::is_unique_violation),
@@ -3612,7 +3616,7 @@ async fn s_wide_120cols() {
         let seen = sink(&db);
         let n = db
             .transaction(async |t| -> Result<u64> {
-                Wide::insert_many((100..1100).map(|s| wide_row!(s, &big)))
+                Wide::insert_all((100..1100).map(|s| wide_row!(s, &big)))
                     .run(t)
                     .await
             })
@@ -3631,7 +3635,7 @@ async fn s_wide_120cols() {
         // Spot-check rows from the first and last chunk, and a filter on a late column.
         for seed in [100, 399, 400, 777, 1099] {
             let row = Wide::filter(Wide::c002.eq(wv_str(seed, 2)))
-                .one(&db)
+                .sole(&db)
                 .await
                 .unwrap();
             assert_wide!(&row, seed, &big, d);
@@ -3642,7 +3646,7 @@ async fn s_wide_120cols() {
             i64::try_from((100..1100).filter(|s| s % 3 == 0).count()).unwrap() + 1,
             "{d}"
         );
-        let all = Wide::query().order_by(Wide::id).all(&db).await.unwrap();
+        let all = Wide::query().order(Wide::id).all(&db).await.unwrap();
         assert_eq!(all.len(), 1002, "{d}");
         assert_wide!(&all[1001], 1099, &big, d);
     }
@@ -3816,11 +3820,7 @@ async fn s_schema_drift() {
         let o2 = DrOrder::new().a(8).b("eight").create(&db).await.unwrap();
         let back = DrOrder::find(o.id, &db).await.unwrap();
         assert_eq!((back.a, back.b.as_str()), (7, "seven"), "{d}");
-        let all = DrOrder::query()
-            .order_by(DrOrder::id)
-            .all(&db)
-            .await
-            .unwrap();
+        let all = DrOrder::query().order(DrOrder::id).all(&db).await.unwrap();
         assert_eq!(all.len(), 2, "{d}");
         assert_eq!(
             (all[1].id, all[1].a, all[1].b.as_str()),
@@ -4097,7 +4097,7 @@ async fn s_ddl_populated() {
 
         // 10,000 typed rows, one inbound FK child each; the trigger writes one audit row per parent.
         db.transaction(async |t| -> Result<()> {
-            DpBase::insert_many((0..10_000).map(|i| {
+            DpBase::insert_all((0..10_000).map(|i| {
                 DpBase::new()
                     .name(format!("p{i:05}"))
                     .qty(i % 7)
@@ -4109,10 +4109,10 @@ async fn s_ddl_populated() {
         })
         .await
         .unwrap();
-        let pids = DpBase::query().order_by(DpBase::id).ids(&db).await.unwrap();
+        let pids = DpBase::query().order(DpBase::id).ids(&db).await.unwrap();
         assert_eq!(pids.len(), 10_000, "{d}");
         db.transaction(async |t| -> Result<()> {
-            DpKid::insert_many(pids.iter().map(|p| DpKid::new().parent_id(*p).label("kid")))
+            DpKid::insert_all(pids.iter().map(|p| DpKid::new().parent_id(*p).label("kid")))
                 .run(t)
                 .await?;
             Ok(())
@@ -4125,7 +4125,7 @@ async fn s_ddl_populated() {
             10_000,
             "{d}: the view reads"
         );
-        let before_rows = DpBase::query().order_by(DpBase::id).all(&db).await.unwrap();
+        let before_rows = DpBase::query().order(DpBase::id).all(&db).await.unwrap();
 
         // NOT NULL column without a default over 10,000 rows: a typed error, and the failed
         // migration leaves no half-applied column and no recorded version.
@@ -4174,11 +4174,7 @@ async fn s_ddl_populated() {
             "{d}: kids survived"
         );
         // The rows are what they were, in the wider column.
-        let after_rows = DpFinal::query()
-            .order_by(DpFinal::id)
-            .all(&db)
-            .await
-            .unwrap();
+        let after_rows = DpFinal::query().order(DpFinal::id).all(&db).await.unwrap();
         assert_eq!(after_rows.len(), before_rows.len(), "{d}");
         for (a, b) in after_rows.iter().zip(&before_rows) {
             assert_eq!(

@@ -12,7 +12,7 @@ async fn relations__test_finding_with_assoc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(id: :desc)`.
-    let (topics, sql) = capture(Topic::query().order_by(Topic::id.desc()).all(&tx)).await;
+    let (topics, sql) = capture(Topic::query().order(Topic::id.desc()).all(&tx)).await;
     check("L287", &topics.as_ref().ok().map(Vec::len));
     check_sql("L287", &sql);
     // The next assertion reads `topics.first.title` (the relation is already loaded in Rails).
@@ -25,7 +25,7 @@ async fn relations__test_finding_with_reversed_assoc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(id: :asc).reverse_order` is the direction written flipped (SPEC 4.3).
-    let (topics, sql) = capture(Topic::query().order_by(Topic::id.desc()).all(&tx)).await;
+    let (topics, sql) = capture(Topic::query().order(Topic::id.desc()).all(&tx)).await;
     check("L299", &topics.as_ref().ok().map(Vec::len));
     check_sql("L299", &sql);
     let first = topics.map(|rows| rows.into_iter().next().map(|t| t.title));
@@ -42,7 +42,7 @@ async fn relations__test_find_all_using_where_with_relation_with_joins() {
     let (_, sql) = capture(async {
         let david = assoc::Author::query().find(1, &tx).await?;
         let inner = assoc::Author::query()
-            .join(assoc::Author::posts)
+            .joins(assoc::Author::posts)
             .filter(assoc::Author::id.eq(david.id))
             .select(assoc::Author::id);
         assoc::Author::filter(assoc::Author::id.in_query(inner))
@@ -121,11 +121,11 @@ async fn relations__test_preloading_with_associations_and_merges() {
     // `Post.preload(:readers).joins(:readers).where(title: "Uhuu")` merged into `Comment.joins(:post)`:
     // the merged query's loads come with it, under `post`.
     let post_rel = MpPost::query()
-        .with(MpPost::readers)
-        .join(MpPost::readers)
+        .includes(MpPost::readers)
+        .joins(MpPost::readers)
         .filter(MpPost::title.eq("Uhuu"));
     let found = MpComment::query()
-        .join(MpComment::post)
+        .joins(MpComment::post)
         .merge_joined_loading(MpComment::post, post_rel)
         .all(&tx)
         .await
@@ -169,7 +169,7 @@ async fn relations__test_skip_query_cache_with_an_eager_load() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let eager = |skip: bool| {
-        let q = assoc::q2::Post::query().left_join(assoc::q2::Post::comments);
+        let q = assoc::q2::Post::query().left_joins(assoc::q2::Post::comments);
         let q = if skip { q.skip_query_cache() } else { q };
         q.select(assoc::q2::Post::id)
     };
@@ -193,7 +193,7 @@ async fn relations__test_skip_query_cache_with_a_preload() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     // The preload is one more statement, and it skips the cache with its parent.
-    let preload = || assoc::q2::Post::query().with(assoc::q2::Post::comments);
+    let preload = || assoc::q2::Post::query().includes(assoc::q2::Post::comments);
     let (_, sql) = capture(async {
         let _ = preload().all(&cache).await;
         preload().all(&cache).await
@@ -241,12 +241,12 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .with(
-                Author::posts.with(
-                    Post::special_comments.with(
+            .includes(
+                Author::posts.includes(
+                    Post::special_comments.includes(
                         SpecialComment::post
-                            .with(Post::special_comments)
-                            .with(Post::very_special_comment),
+                            .includes(Post::special_comments)
+                            .includes(Post::very_special_comment),
                     ),
                 ),
             )

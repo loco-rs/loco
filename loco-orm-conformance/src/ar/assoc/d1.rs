@@ -31,13 +31,13 @@ developer! {
     BySalary
 }
 fn by_salary(q: Query<BySalary>) -> Query<BySalary> {
-    q.order_by(BySalary::salary.desc())
+    q.order(BySalary::salary.desc())
 }
 impl BySalary {
     /// `scope :by_name, -> { order("name DESC") }`.
     #[must_use]
     pub fn by_name() -> Query<Self> {
-        Self::query().order_by(Self::name.desc())
+        Self::query().order(Self::name.desc())
     }
 }
 

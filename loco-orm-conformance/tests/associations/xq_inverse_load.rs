@@ -13,7 +13,7 @@ async fn associations__inverse_associations__test_that_we_can_load_associations_
     let cx = Cx::new(&["humans", "interests", "zines"]).await;
     let tx = cx.tx().await;
     let interest = HsInterest::query()
-        .order_by(HsInterest::id)
+        .order(HsInterest::id)
         .first(&tx)
         .await
         .unwrap()

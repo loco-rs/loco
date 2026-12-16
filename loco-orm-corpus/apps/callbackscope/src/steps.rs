@@ -57,7 +57,7 @@ async fn c01(db: &Db) -> Value {
 /// C02 where: once per row.
 async fn c02(db: &Db) -> Value {
     let rows = Widget::filter(Widget::qty.ge(5))
-        .order_by(Widget::id)
+        .order(Widget::id)
         .all(db)
         .await
         .unwrap();
@@ -67,8 +67,8 @@ async fn c02(db: &Db) -> Value {
 /// C03 pluck, ids, count, exists: no callbacks.
 async fn c03(db: &Db) -> Value {
     json!({
-        "pluck": Widget::query().order_by(Widget::id).select(Widget::name).all(db).await.unwrap(),
-        "ids": Widget::query().order_by(Widget::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
+        "pluck": Widget::query().order(Widget::id).select(Widget::name).all(db).await.unwrap(),
+        "ids": Widget::query().order(Widget::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect::<Vec<_>>(),
         "count": Widget::query().count(db).await.unwrap(),
         "exists": Widget::filter(Widget::id.eq(Id::<Widget>::new(2))).exists(db).await.unwrap(),
         "sum": Widget::sum(Widget::qty, db).await.unwrap(),
@@ -77,7 +77,7 @@ async fn c03(db: &Db) -> Value {
 
 /// C04 first, last, take, find_by, second: one row each.
 async fn c04(db: &Db) -> Value {
-    let q = || Widget::query().order_by(Widget::id);
+    let q = || Widget::query().order(Widget::id);
     json!({
         "first": q().first(db).await.unwrap().unwrap().name,
         "last": q().last(db).await.unwrap().unwrap().name,
@@ -92,8 +92,8 @@ async fn c04(db: &Db) -> Value {
 async fn c05(db: &Db) -> Value {
     let rows = Widget::query()
         .filter(Widget::id.in_list([Id::<Widget>::new(1), Id::new(4)]))
-        .order_by(Widget::id)
-        .with(Widget::parts)
+        .order(Widget::id)
+        .includes(Widget::parts)
         .all(db)
         .await
         .unwrap();
@@ -107,7 +107,7 @@ async fn c05(db: &Db) -> Value {
 async fn c06(db: &Db) -> Value {
     let out = std::sync::Mutex::new(Vec::new());
     Widget::filter(Widget::id.le(Id::<Widget>::new(3)))
-        .with(Widget::parts)
+        .includes(Widget::parts)
         .find_each(2, db, async |w| {
             out.lock().unwrap().push(json!([w.name, w.parts().len()]));
             Ok(())
@@ -205,7 +205,7 @@ async fn c12(db: &Db) -> Value {
     let r2 = big.delete(db).await;
     let l2 = take_history();
     let left = Widget::query()
-        .order_by(Widget::id)
+        .order(Widget::id)
         .select(Widget::name)
         .all(db)
         .await
@@ -278,7 +278,7 @@ async fn c15(db: &Db) -> Value {
 /// C16 select with a partial column list still runs the find callbacks.
 async fn c16(db: &Db) -> Value {
     let rows = Widget::query()
-        .order_by(Widget::id)
+        .order(Widget::id)
         .limit(2)
         .all(db)
         .await
@@ -355,7 +355,7 @@ async fn c20(db: &Db) -> Value {
         .unwrap();
     let l1 = take_history();
     let gs: Vec<String> = Gadget::filter(Gadget::status.eq("open"))
-        .order_by(Gadget::id)
+        .order(Gadget::id)
         .all(db)
         .await
         .unwrap()

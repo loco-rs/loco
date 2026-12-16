@@ -1,4 +1,4 @@
-// has_many_associations_test.rb:519 `bulbs.to_a; assert_no_queries { bulbs.first }`. The loaded collection is a slice returned by a sync accessor, present only on a row read with `.with(Car::bulbs)`; a row without it has no `bulbs()`.
+// has_many_associations_test.rb:519 `bulbs.to_a; assert_no_queries { bulbs.first }`. The loaded collection is a slice returned by a sync accessor, present only on a row read with `.includes(Car::bulbs)`; a row without it has no `bulbs()`.
 
 use loco_orm::prelude::*;
 

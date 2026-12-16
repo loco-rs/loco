@@ -23,7 +23,7 @@ macro_rules! steps {
 steps! { "T01" => t01, "T02" => t02, "T03" => t03, "T04" => t04, "T05" => t05, "T06" => t06, "T07" => t07, "T08" => t08 }
 
 async fn entries(db: &Db) -> Vec<Entry> {
-    Entry::query().order_by(Entry::id).all(db).await.unwrap()
+    Entry::query().order(Entry::id).all(db).await.unwrap()
 }
 
 /// T01 `entryable_class`, `entryable_name`, and the predicates, for every stored entry.
@@ -42,9 +42,9 @@ async fn t01(db: &Db) -> Value {
 /// T02 the scopes `Entry.messages`, `Entry.comments` (and `posts` of the second declaration).
 async fn t02(db: &Db) -> Value {
     let ids = |v: Vec<Entry>| v.into_iter().map(|e| *e.id.get()).collect::<Vec<_>>();
-    json!({"messages": ids(Entry::messages().order_by(Entry::id).all(db).await.unwrap()),
-           "comments": ids(Entry::comments().order_by(Entry::id).all(db).await.unwrap()),
-           "posts": ids(Entry::posts().order_by(Entry::id).all(db).await.unwrap())})
+    json!({"messages": ids(Entry::messages().order(Entry::id).all(db).await.unwrap()),
+           "comments": ids(Entry::comments().order(Entry::id).all(db).await.unwrap()),
+           "posts": ids(Entry::posts().order(Entry::id).all(db).await.unwrap())})
 }
 
 /// T03 `message_id`, `comment_id` and the loads: nil when the entry is of the other type.

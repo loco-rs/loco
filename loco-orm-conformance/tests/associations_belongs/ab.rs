@@ -153,13 +153,13 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     let tx = cx.tx().await;
     let firm = Firm::query()
         .filter(Firm::type_.eq("Firm"))
-        .order_by(Firm::id)
+        .order(Firm::id)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
     let account = Account::query()
-        .order_by(Account::id)
+        .order(Account::id)
         .first(&tx)
         .await
         .unwrap()
@@ -246,7 +246,7 @@ async fn autosave_association__test_should_save_new_record_that_has_same_value_a
         "L1442",
         &pirate
             .related(Pirate::birds)
-            .order_by(Bird::id)
+            .order(Bird::id)
             .all(&tx)
             .await
             .unwrap()
@@ -488,7 +488,7 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
                     .await
                     .unwrap();
             }
-            let parrots = pirate.related($rel).order_by(<$Parrot>::id).all(&tx).await.unwrap();
+            let parrots = pirate.related($rel).order(<$Parrot>::id).all(&tx).await.unwrap();
             let (saved, sql) =
                 capture(Graph::update(pirate.clone().change().catchphrase("Arr")).save(&tx)).await;
             let pirate = saved.unwrap();

@@ -78,7 +78,7 @@ async fn t01(db: &Db) -> Value {
     let rows: Vec<_> = (0..500)
         .map(|n| reading!(1, "temp", n, 20_000 + n * 3))
         .collect();
-    Reading::insert_many(rows).run(db).await.unwrap();
+    Reading::insert_all(rows).run(db).await.unwrap();
     let (n, sum, min, max): (i64, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
         Reading::filter(Reading::recorded_at.gt(now()))
             .select((
@@ -110,7 +110,7 @@ async fn t02(db: &Db) -> Value {
             }
         })
         .collect();
-    Reading::insert_many(rows).run(db).await.unwrap();
+    Reading::insert_all(rows).run(db).await.unwrap();
     let with = Reading::filter(Reading::recorded_at.gt(now()))
         .filter(Reading::payload.is_not_null())
         .count(db)
@@ -151,7 +151,7 @@ async fn t03(db: &Db) -> Value {
         }
     }
     let rows: Vec<DeviceState> = DeviceState::query()
-        .order_by(DeviceState::device_id)
+        .order(DeviceState::device_id)
         .all(db)
         .await
         .unwrap();
@@ -172,7 +172,7 @@ async fn t04(db: &Db) -> Value {
             .firmware(fw.map(str::to_owned))
             .online(true)
     };
-    Device::upsert_many([
+    Device::upsert_all([
         mk("M-0001", "Main meter v2", Some("3.0.0")),
         mk("M-0003", "East meter", None),
         mk("M-0003", "East meter (dup)", Some("1.1.1")),
@@ -183,11 +183,7 @@ async fn t04(db: &Db) -> Value {
     .run(db)
     .await
     .unwrap();
-    let rows: Vec<Device> = Device::query()
-        .order_by(Device::serial)
-        .all(db)
-        .await
-        .unwrap();
+    let rows: Vec<Device> = Device::query().order(Device::serial).all(db).await.unwrap();
     Value::Array(
         rows.iter()
             .map(|d| json!({"serial": d.serial, "name": d.name, "fw": d.firmware, "online": d.online, "created": ts(&d.created_at), "updated": ts(&d.updated_at)}))
@@ -207,7 +203,7 @@ async fn t05(db: &Db) -> Value {
         Option<Decimal>,
     );
     let rows: Vec<HourStats> = Reading::filter(Reading::device_id.eq(dev_id(1)))
-        .group_by((hour(), Reading::metric))
+        .group((hour(), Reading::metric))
         .select((
             hour(),
             Reading::metric,
@@ -216,7 +212,7 @@ async fn t05(db: &Db) -> Value {
             max(Reading::value),
             sum(Reading::value),
         ))
-        .order_by((hour(), Reading::metric))
+        .order((hour(), Reading::metric))
         .all(db)
         .await
         .unwrap();
@@ -231,10 +227,10 @@ async fn t05(db: &Db) -> Value {
 /// telemetry.06 daily_buckets_having: per day and device, only days with more than 70 readings.
 async fn t06(db: &Db) -> Value {
     let rows: Vec<(Date, Id<Device>, i64)> = Reading::query()
-        .group_by((date(Reading::recorded_at), Reading::device_id))
+        .group((date(Reading::recorded_at), Reading::device_id))
         .having(count().gt(70))
         .select((date(Reading::recorded_at), Reading::device_id, count()))
-        .order_by((date(Reading::recorded_at), Reading::device_id))
+        .order((date(Reading::recorded_at), Reading::device_id))
         .all(db)
         .await
         .unwrap();
@@ -252,9 +248,9 @@ async fn t07(db: &Db) -> Value {
         .await
         .unwrap();
     let per_unit: Vec<(Option<String>, i64)> = Reading::query()
-        .group_by(json_text(Reading::payload, "unit"))
+        .group(json_text(Reading::payload, "unit"))
         .select((json_text(Reading::payload, "unit"), count()))
-        .order_by(json_text(Reading::payload, "unit"))
+        .order(json_text(Reading::payload, "unit"))
         .all(db)
         .await
         .unwrap();
@@ -308,7 +304,7 @@ async fn t10(db: &Db) -> Value {
     let rows: Vec<_> = (0..6000)
         .map(|n| reading!(3, "power", n, 100_000 + n))
         .collect();
-    Reading::insert_many(rows).run(db).await.unwrap();
+    Reading::insert_all(rows).run(db).await.unwrap();
     let n = Reading::filter(Reading::metric.eq("power"))
         .count(db)
         .await
@@ -331,7 +327,7 @@ async fn t11(db: &Db) -> Value {
             .recorded_at(now())
             .payload(None),
     );
-    let r = Reading::insert_many(rows).run(db).await;
+    let r = Reading::insert_all(rows).run(db).await;
     let after = Reading::count(db).await.unwrap();
     json!({"error": r.err().map(|e| label(&e)), "before": before, "after": after})
 }
@@ -375,7 +371,7 @@ async fn t12(db: &Db) -> Value {
 async fn t13(db: &Db) -> Value {
     let w = Window::new()
         .partition_by((Reading::device_id, Reading::metric))
-        .order_by(Reading::recorded_at);
+        .order(Reading::recorded_at);
     type Lagged = (Id<Device>, String, Timestamp, Decimal, Option<Decimal>);
     let rows: Vec<Lagged> = Reading::filter(Reading::device_id.eq(dev_id(3)))
         .filter(Reading::metric.eq("temp"))
@@ -386,7 +382,7 @@ async fn t13(db: &Db) -> Value {
             Reading::value,
             lag(Reading::value).over(w),
         ))
-        .order_by(Reading::recorded_at)
+        .order(Reading::recorded_at)
         .limit(6)
         .all(db)
         .await
@@ -402,11 +398,11 @@ async fn t13(db: &Db) -> Value {
 async fn t14(db: &Db) -> Value {
     let since = now() - Duration::hours(1);
     let rows: Vec<(String, i64)> = Device::query()
-        .left_join(Device::readings)
+        .left_joins(Device::readings)
         .filter(Reading::recorded_at.ge(since) | Reading::id.is_null())
-        .group_by(Device::serial)
+        .group(Device::serial)
         .select((Device::serial, count_of(Reading::id)))
-        .order_by(Device::serial)
+        .order(Device::serial)
         .all(db)
         .await
         .unwrap();

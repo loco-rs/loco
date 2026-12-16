@@ -58,7 +58,7 @@ async fn arel__table__test_backwards_compat_join_creates_an_outer_join() {
 #[tokio::test]
 async fn arel__table__test_group_should_create_a_group() {
     let cx = Cx::arel().await;
-    let q = User::query().group_by(User::id).select(User::id);
+    let q = User::query().group(User::id).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L100", &sql);
@@ -89,7 +89,7 @@ async fn arel__table__test_order_should_take_an_order() {
     let cx = Cx::arel().await;
     // `@relation.order "foo"` (Rails projects nothing; the port selects the id).
     let q = User::query()
-        .order_by(loco_orm::sql::raw_expr::<i64>("foo"))
+        .order(loco_orm::sql::raw_expr::<i64>("foo"))
         .select(User::id);
     check_sql("L140", &compiled(&cx, &q));
 }
@@ -117,7 +117,7 @@ async fn arel__table__test_project_takes_multiple_parameters() {
 async fn arel__table__test_backwards_compat_join_raises_emptyjoinerror_on_empty() {
     let _cx = Cx::arel().await;
     // `@relation.join ""`
-    let r = User::query().join_text("").map(|_| ());
+    let r = User::query().joins_text("").map(|_| ());
     check_raises("L64", &r);
 }
 

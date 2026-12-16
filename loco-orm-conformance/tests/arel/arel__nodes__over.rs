@@ -15,8 +15,8 @@ async fn arel__nodes__over__test_with_no_expression_should_use_empty_definition(
 #[tokio::test]
 async fn arel__nodes__over__test_with_expression_should_use_definition_in_sub_expression() {
     let cx = Cx::arel().await;
-    let q = Windowed::query()
-        .select(count_of(Windowed::id).over(Window::new().order_by(Windowed::foo)));
+    let q =
+        Windowed::query().select(count_of(Windowed::id).over(Window::new().order(Windowed::foo)));
     // No `foo` column in the `FakeRecord` schema: compiled and captured only.
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L46", &sql);

@@ -1,6 +1,6 @@
 //! Unit PK (D190): a `through` chain that visits one table twice reads it under an alias.
 //! A join names the target by its own name and the earlier visits of the table by
-//! `<table>_<n>`; `related`, `with` and `exists` do the same inside the chain. SQL snapshots for
+//! `<table>_<n>`; `related`, `includes` and `exists` do the same inside the chain. SQL snapshots for
 //! SQLite and Postgres; the behaviour runs against SQLite always and Postgres when `ORM_PG_URL`
 //! is set. `docs/guide/querying.md` §92 is `guide_repeated_table_page`.
 
@@ -68,7 +68,7 @@ fn a_repeated_table_is_aliased() {
     // `Person.joins(:report_posts)`: `pk_people` is the source and again a link of the chain.
     let [s, p] = sql(|d| {
         Person::query()
-            .join(Person::report_posts)
+            .joins(Person::report_posts)
             .select(Person::id)
             .to_sql(d)
     });
@@ -111,11 +111,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `person.reports_of_reports`, `Person.joins(:report_posts).where(posts: ..)` and
 /// `Person.includes(:report_posts)`.
 async fn guide_repeated_table_page(db: &Db) -> Result<()> {
-    let boss = Person::query()
-        .order_by(Person::id)
-        .first(db)
-        .await?
-        .unwrap();
+    let boss = Person::query().order(Person::id).first(db).await?.unwrap();
     // The target and a link of the chain are both `pk_people`.
     let names: Vec<String> = boss
         .related(Person::reports_of_reports)
@@ -128,7 +124,7 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
 
     // A join names the target; the source is the root of the query.
     let owners = Person::query()
-        .join(Person::report_posts)
+        .joins(Person::report_posts)
         .filter(Post::title.eq("mid post"))
         .all(db)
         .await?;
@@ -136,8 +132,8 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     assert_eq!(owners[0].name, "Boss");
 
     let loaded = Person::query()
-        .with(Person::report_posts)
-        .order_by(Person::id)
+        .includes(Person::report_posts)
+        .order(Person::id)
         .first(db)
         .await?
         .unwrap();
@@ -150,7 +146,7 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
 
     // `exists` reads the chain in a subquery; its `pk_people` is not the outer row's.
     let managers: Vec<String> = Person::filter(Person::report_posts.exists())
-        .order_by(Person::id)
+        .order(Person::id)
         .all(db)
         .await?
         .into_iter()
@@ -160,7 +156,7 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
     // A join that ends in the table the query reads is read under an alias (D698): the statement
     // is valid, the typed columns keep naming the root.
     let bosses: Vec<String> = Person::query()
-        .join(Person::reports_of_reports)
+        .joins(Person::reports_of_reports)
         .all(db)
         .await?
         .into_iter()

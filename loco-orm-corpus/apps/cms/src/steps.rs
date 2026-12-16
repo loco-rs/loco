@@ -141,7 +141,7 @@ async fn s01(db: &Db) -> Value {
 
 async fn breadcrumb(db: &Db, id: i64) -> Vec<Value> {
     Query::<Page>::ancestors_of(Page::id, Page::parent_id, Id::<Page>::new(id))
-        .order_by((Page::depth, Page::id))
+        .order((Page::depth, Page::id))
         .all(db)
         .await
         .unwrap()
@@ -168,7 +168,7 @@ async fn s03(db: &Db) -> Value {
     let rows = Page::filter(
         Page::site_id.eq(page.site_id) & Page::path.starts_with(format!("{}/", page.path)),
     )
-    .order_by((Page::path, Page::id))
+    .order((Page::path, Page::id))
     .all(db)
     .await
     .unwrap();
@@ -185,7 +185,7 @@ async fn s04(db: &Db) -> Value {
     let live = || Page::site_id.eq(1i64) & Page::status.eq("published");
     let mut levels: Vec<Vec<Page>> = Vec::new();
     let roots = Page::filter(live() & Page::parent_id.is_null())
-        .order_by((Page::position, Page::id))
+        .order((Page::position, Page::id))
         .all(db)
         .await
         .unwrap();
@@ -197,7 +197,7 @@ async fn s04(db: &Db) -> Value {
             continue;
         }
         let rows = Page::filter(live() & Page::parent_id.in_list(ids))
-            .order_by((Page::position, Page::id))
+            .order((Page::position, Page::id))
             .all(db)
             .await
             .unwrap();
@@ -225,7 +225,7 @@ async fn s05(db: &Db) -> Value {
     let live = || Post::site_id.eq(1i64) & Post::status.eq("published");
     let total = Post::filter(live()).count(db).await.unwrap();
     let posts = Post::filter(live())
-        .order_by((Post::published_at.desc(), Post::id.desc()))
+        .order((Post::published_at.desc(), Post::id.desc()))
         .limit(10)
         .offset(0)
         .all(db)
@@ -255,7 +255,7 @@ async fn s05(db: &Db) -> Value {
     .await
     .unwrap();
     let tag_rows = Tag::filter(Tag::id.in_list(links.iter().map(|l| Id::<Tag>::new(l.tag_id))))
-        .order_by((Tag::slug, Tag::id))
+        .order((Tag::slug, Tag::id))
         .all(db)
         .await
         .unwrap();
@@ -286,7 +286,7 @@ async fn s06(db: &Db) -> Value {
             & Comment::commentable_id.eq(1i64)
             & Comment::status.eq(1i16),
     )
-    .order_by((Comment::created_at, Comment::id))
+    .order((Comment::created_at, Comment::id))
     .all(db)
     .await
     .unwrap();
@@ -315,7 +315,7 @@ async fn tagged_ids<M: 'static>(db: &Db, tag: i64, ty: &str) -> Vec<Id<M>> {
 /// cms.07 tagged_items: one query per taggable type.
 async fn s07(db: &Db) -> Value {
     let tag = Tag::filter(Tag::site_id.eq(1i64) & Tag::slug.eq("rust"))
-        .one(db)
+        .sole(db)
         .await
         .unwrap();
     let tag_id = *tag.id.get();
@@ -323,7 +323,7 @@ async fn s07(db: &Db) -> Value {
     out.insert(
         "posts",
         Post::filter(Post::id.in_list(tagged_ids(db, tag_id, "Post").await))
-            .order_by(Post::id)
+            .order(Post::id)
             .all(db)
             .await
             .unwrap()
@@ -334,7 +334,7 @@ async fn s07(db: &Db) -> Value {
     out.insert(
         "pages",
         Page::filter(Page::id.in_list(tagged_ids(db, tag_id, "Page").await))
-            .order_by(Page::id)
+            .order(Page::id)
             .all(db)
             .await
             .unwrap()
@@ -345,7 +345,7 @@ async fn s07(db: &Db) -> Value {
     out.insert(
         "attachments",
         Attachment::filter(Attachment::id.in_list(tagged_ids(db, tag_id, "Attachment").await))
-            .order_by(Attachment::id)
+            .order(Attachment::id)
             .all(db)
             .await
             .unwrap()
@@ -359,7 +359,7 @@ async fn s07(db: &Db) -> Value {
 /// cms.08 tag_cloud.
 async fn s08(db: &Db) -> Value {
     let rows = Tag::filter(Tag::site_id.eq(1i64) & Tag::taggings_count.gt(0))
-        .order_by((Tag::taggings_count.desc(), Tag::slug, Tag::id))
+        .order((Tag::taggings_count.desc(), Tag::slug, Tag::id))
         .all(db)
         .await
         .unwrap();
@@ -373,7 +373,7 @@ async fn s08(db: &Db) -> Value {
 /// cms.09 featured_posts_json (SQLite JSON form).
 async fn s09(db: &Db) -> Value {
     let rows = Post::filter(Post::site_id.eq(1) & Post::metadata.bool_at(&["featured"]).eq(true))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();
@@ -395,7 +395,7 @@ async fn s10(db: &Db) -> Value {
 /// cms.11 series_lookup_json.
 async fn s11(db: &Db) -> Value {
     let rows = Post::filter(Post::metadata.text_at(&["series", "name"]).eq("Counters"))
-        .order_by(Post::id)
+        .order(Post::id)
         .all(db)
         .await
         .unwrap();
@@ -415,7 +415,7 @@ async fn s11(db: &Db) -> Value {
 /// cms.12 version_history_digest.
 async fn s12(db: &Db) -> Value {
     let rows = PageVersion::filter(PageVersion::page_id.eq(12i64))
-        .order_by(PageVersion::version_number)
+        .order(PageVersion::version_number)
         .all(db)
         .await
         .unwrap();
@@ -440,7 +440,7 @@ async fn s13(db: &Db) -> Value {
                 & Page::site_id.eq(1i64),
         )
         .filter(Post::id.is_not_null() | Page::id.is_not_null())
-        .order_by((Comment::created_at, Comment::id))
+        .order((Comment::created_at, Comment::id))
         .limit(20)
         .select((
             Comment::id,
@@ -462,7 +462,7 @@ async fn s13(db: &Db) -> Value {
 async fn s14(db: &Db) -> Value {
     let rows =
         Attachment::filter(Attachment::site_id.eq(1i64) & Attachment::filename.contains("100%_"))
-            .order_by(Attachment::id)
+            .order(Attachment::id)
             .all(db)
             .await
             .unwrap();
@@ -476,7 +476,7 @@ async fn s14(db: &Db) -> Value {
 /// cms.15 attachment_blobs.
 async fn s15(db: &Db) -> Value {
     let rows = Attachment::filter(Attachment::id.in_list([1i64, 2, 3, 4, 5].map(Id::new)))
-        .order_by(Attachment::id)
+        .order(Attachment::id)
         .all(db)
         .await
         .unwrap();
@@ -491,8 +491,8 @@ async fn s15(db: &Db) -> Value {
 async fn s16(db: &Db) -> Value {
     let orphans = || Attachment::filter(Attachment::attachable_type.is_null());
     let by_site = orphans()
-        .order_by(Attachment::site_id)
-        .group_by(Attachment::site_id)
+        .order(Attachment::site_id)
+        .group(Attachment::site_id)
         .select((Attachment::site_id, count(), sum(Attachment::byte_size)))
         .all(db)
         .await
@@ -559,13 +559,13 @@ async fn s18(db: &Db) -> Value {
             row_number().over(
                 Window::new()
                     .partition_by(Post::author_id)
-                    .order_by((Post::view_count.desc(), Post::id)),
+                    .order((Post::view_count.desc(), Post::id)),
             ),
         )),
     );
     let rows = ranked
         .filter(RankedPost::rn.le(2i64))
-        .order_by((RankedPost::author_id, RankedPost::rn))
+        .order((RankedPost::author_id, RankedPost::rn))
         .all(db)
         .await
         .unwrap();
@@ -579,12 +579,12 @@ async fn s18(db: &Db) -> Value {
 /// cms.19 due_for_publishing.
 async fn s19(db: &Db) -> Value {
     let pages = Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
-        .order_by((Page::publish_at, Page::id))
+        .order((Page::publish_at, Page::id))
         .all(db)
         .await
         .unwrap();
     let posts = Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
-        .order_by((Post::publish_at, Post::id))
+        .order((Post::publish_at, Post::id))
         .all(db)
         .await
         .unwrap();
@@ -599,8 +599,8 @@ async fn s20(db: &Db) -> Value {
     let children = count_of(Child::col(Page::id));
     let rows = Page::filter(Page::site_id.eq(1i64))
         .left_join_as::<Child, _, _>(Child::col(Page::parent_id).eq(Page::id))
-        .order_by((children.clone().desc(), Page::path, Page::id))
-        .group_by((Page::id, Page::path))
+        .order((children.clone().desc(), Page::path, Page::id))
+        .group((Page::id, Page::path))
         .having(children.clone().gt(0i64))
         .select((Page::path, children))
         .all(db)
@@ -793,7 +793,7 @@ async fn relocate(
                 .select((Page::id, Page::path, Page::depth))
         },
     )
-    .order_by((PageSubtree::depth, PageSubtree::id))
+    .order((PageSubtree::depth, PageSubtree::id))
     .all(tx)
     .await?;
     let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
@@ -914,7 +914,7 @@ async fn s29(db: &Db) -> Value {
                 "attachments_detached": attachments.clone().count(tx).await?,
                 "versions": PageVersion::filter(PageVersion::page_id.eq(4)).count(tx).await?,
             });
-            let tags = taggings.clone().order_by(Tagging::id).all(tx).await?;
+            let tags = taggings.clone().order(Tagging::id).all(tx).await?;
             for t in tags {
                 Tag::counters([Id::<Tag>::new(t.tag_id)])
                     .add(Tag::taggings_count, -1)
@@ -944,7 +944,7 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
     db.transaction(async |tx| {
         let pages: Vec<i64> =
             Page::filter(Page::status.eq("scheduled") & Page::publish_at.le(now()))
-                .order_by(Page::id)
+                .order(Page::id)
                 .all(tx)
                 .await?
                 .into_iter()
@@ -963,7 +963,7 @@ async fn publish_due(db: &Db) -> Result<(Vec<i64>, Vec<i64>), E> {
         }
         let posts: Vec<i64> =
             Post::filter(Post::status.eq("scheduled") & Post::publish_at.le(now()))
-                .order_by(Post::id)
+                .order(Post::id)
                 .all(tx)
                 .await?
                 .into_iter()
@@ -1088,8 +1088,8 @@ async fn s34(db: &Db) -> Value {
             let spam = || Comment::filter(Comment::ip_address.eq("203.0.113.7"));
             let per_post = spam()
                 .filter(Comment::status.eq(1i16) & Comment::commentable_type.eq("Post"))
-                .order_by(Comment::commentable_id)
-                .group_by(Comment::commentable_id)
+                .order(Comment::commentable_id)
+                .group(Comment::commentable_id)
                 .select((Comment::commentable_id, count()))
                 .all(tx)
                 .await?;
@@ -1366,7 +1366,7 @@ async fn s41(db: &Db) -> Value {
             s2.release().await?;
             s1.release().await?;
             let tags = Tag::filter(Tag::slug.starts_with("sp-"))
-                .order_by(Tag::slug)
+                .order(Tag::slug)
                 .select(Tag::slug)
                 .all(tx)
                 .await?;
@@ -1383,7 +1383,7 @@ async fn s44(db: &Db) -> Value {
     let mut deleted = 0u64;
     loop {
         let ids = Page::filter(Page::id.gt(Id::<Page>::new(lo)))
-            .order_by(Page::id)
+            .order(Page::id)
             .limit(500)
             .ids(db)
             .await

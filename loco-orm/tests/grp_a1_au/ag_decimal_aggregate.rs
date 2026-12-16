@@ -38,15 +38,15 @@ async fn having_sum_compares_numerically() -> Result<()> {
             .await?;
     }
     let off: Vec<i64> = Line::query()
-        .group_by(Line::grp)
+        .group(Line::grp)
         .having(sum(Line::amount).ne(Decimal::ZERO))
         .select(Line::grp)
-        .order_by(Line::grp)
+        .order(Line::grp)
         .all(&db)
         .await?;
     assert_eq!(off, vec![2]);
     let equal: Vec<i64> = Line::query()
-        .group_by(Line::grp)
+        .group(Line::grp)
         .having(sum(Line::amount).eq("15.5".parse::<Decimal>().unwrap()))
         .select(Line::grp)
         .all(&db)

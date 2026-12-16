@@ -73,7 +73,7 @@ async fn relations__test_reorder_with_first() {
     // `order(:title).reorder(nil).first`: no order of its own, so the key order of `first`.
     let (post, sql) = capture(
         Post::query()
-            .order_by(Post::title.asc())
+            .order(Post::title.asc())
             .unscope(Clause::Order)
             .first(&tx),
     )
@@ -93,7 +93,7 @@ async fn relations__test_reorder_with_take() {
     let tx = cx.tx().await;
     let (post, sql) = capture(
         Post::query()
-            .order_by(Post::title.asc())
+            .order(Post::title.asc())
             .unscope(Clause::Order)
             .take(&tx),
     )

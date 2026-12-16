@@ -27,7 +27,7 @@ async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
 async fn x01(db: &Db) -> Value {
     json!({
         "all": titles(Post::query(), db).await,
-        "unscoped": titles(Post::unscoped().order_by(Post::id), db).await,
+        "unscoped": titles(Post::unscoped().order(Post::id), db).await,
         "reorder": titles(Post::query().reorder(Post::price.desc()), db).await,
         "reverse": titles(Post::query().reverse_order(), db).await,
     })
@@ -65,10 +65,10 @@ async fn x04(db: &Db) -> Value {
 /// X05 merge across a join, and a subquery on the scope.
 async fn x05(db: &Db) -> Value {
     let names: Vec<String> = Author::query()
-        .join(Author::posts)
+        .joins(Author::posts)
         .merge_joined(Post::query().published().cheap(Some(9)))
         .distinct()
-        .order_by(Author::name)
+        .order(Author::name)
         .select(Author::name)
         .all(db)
         .await
@@ -82,7 +82,7 @@ async fn x05(db: &Db) -> Value {
                     .select(Post::author_id),
             ),
         )
-        .order_by(Author::name)
+        .order(Author::name)
         .select(Author::name)
         .all(db)
         .await
@@ -93,8 +93,8 @@ async fn x05(db: &Db) -> Value {
 /// X06 preloaded association order.
 async fn x06(db: &Db) -> Value {
     let authors = Author::query()
-        .with(Author::posts)
-        .order_by(Author::id)
+        .includes(Author::posts)
+        .order(Author::id)
         .all(db)
         .await
         .unwrap();
