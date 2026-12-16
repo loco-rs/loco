@@ -1025,7 +1025,7 @@ mod fast_timestamp_tests {
 // `:memory:`, writes, errors) stays on sqlx.
 // ---------------------------------------------------------------------------------------------
 
-use loco_orm_sqlite_ffi::direct::{Cell, Param, ReadConn, Rows};
+use loco_orm_sqlite_ffi::direct::{CellRef, Param, ReadConn, Rows, SEEN_CONNECTION, SEEN_SESSION};
 
 /// A SQLite row: decoded by sqlx, or copied out by a [`ReadConn`].
 pub(crate) enum SRow {
@@ -1040,7 +1040,7 @@ pub(crate) struct DirectRow {
 }
 
 impl DirectRow {
-    fn cell(&self, index: usize) -> Result<&Cell> {
+    fn cell(&self, index: usize) -> Result<CellRef<'_>> {
         let width = self.rows.width();
         if index >= width {
             return Err(fail(
@@ -1048,7 +1048,7 @@ impl DirectRow {
                 format!("column index {index} out of bounds (len {width})"),
             ));
         }
-        Ok(&self.rows.cells[self.at * width + index])
+        Ok(self.rows.get(self.at * width + index))
     }
 }
 
@@ -1128,7 +1128,7 @@ impl SRow {
                 .try_get_raw(index)
                 .map(|v| v.is_null())
                 .map_err(|e| fail(index, e)),
-            Self::Direct(row) => Ok(matches!(row.cell(index)?, Cell::Null)),
+            Self::Direct(row) => Ok(matches!(row.cell(index)?, CellRef::Null)),
         }
     }
 
@@ -1179,11 +1179,11 @@ impl SRow {
                 )))
             }
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(_) => Some(Cow::Borrowed("INTEGER")),
-                Cell::Real(_) => Some(Cow::Borrowed("REAL")),
-                Cell::Text(_) => Some(Cow::Borrowed("TEXT")),
-                Cell::Blob(_) => Some(Cow::Borrowed("BLOB")),
+                CellRef::Null => None,
+                CellRef::Int(_) => Some(Cow::Borrowed("INTEGER")),
+                CellRef::Real(_) => Some(Cow::Borrowed("REAL")),
+                CellRef::Text(_) => Some(Cow::Borrowed("TEXT")),
+                CellRef::Blob(_) => Some(Cow::Borrowed("BLOB")),
             }),
         }
     }
@@ -1196,11 +1196,11 @@ impl SRow {
                 .map_err(|e| fail(index, e)),
             #[allow(clippy::cast_possible_truncation)]
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(*v),
-                Cell::Real(f) => Some(*f as i64),
-                Cell::Text(t) => Some(atoi_prefix(t.as_bytes())),
-                Cell::Blob(b) => Some(atoi_prefix(b)),
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(v),
+                CellRef::Real(f) => Some(f as i64),
+                CellRef::Text(t) => Some(atoi_prefix(t.as_bytes())),
+                CellRef::Blob(b) => Some(atoi_prefix(b)),
             }),
         }
     }
@@ -1213,11 +1213,11 @@ impl SRow {
                 .map_err(|e| fail(index, e)),
             #[allow(clippy::cast_precision_loss)]
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(*v as f64),
-                Cell::Real(f) => Some(*f),
-                Cell::Text(t) => Some(atof_prefix(t.as_bytes())),
-                Cell::Blob(b) => Some(atof_prefix(b)),
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(v as f64),
+                CellRef::Real(f) => Some(f),
+                CellRef::Text(t) => Some(atof_prefix(t.as_bytes())),
+                CellRef::Blob(b) => Some(atof_prefix(b)),
             }),
         }
     }
@@ -1230,11 +1230,11 @@ impl SRow {
                 .map(|o| o.map(Cow::Borrowed))
                 .map_err(|e| fail(index, e)),
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Int(v) => Some(Cow::Owned(v.to_string())),
-                Cell::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(*f))),
-                Cell::Text(t) => Some(Cow::Borrowed(&**t)),
-                Cell::Blob(b) => Some(Cow::Borrowed(
+                CellRef::Null => None,
+                CellRef::Int(v) => Some(Cow::Owned(v.to_string())),
+                CellRef::Real(f) => Some(Cow::Owned(loco_orm_sqlite_ffi::direct::real_text(f))),
+                CellRef::Text(t) => Some(Cow::Borrowed(t)),
+                CellRef::Blob(b) => Some(Cow::Borrowed(
                     std::str::from_utf8(b).map_err(|e| fail(index, e))?,
                 )),
             }),
@@ -1248,11 +1248,11 @@ impl SRow {
                 .try_get_unchecked::<Option<Vec<u8>>, _>(index)
                 .map_err(|e| fail(index, e)),
             Self::Direct(row) => Ok(match row.cell(index)? {
-                Cell::Null => None,
-                Cell::Blob(b) => Some(b.to_vec()),
-                Cell::Text(t) => Some(t.as_bytes().to_vec()),
-                Cell::Int(v) => Some(v.to_string().into_bytes()),
-                Cell::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(*f).into_bytes()),
+                CellRef::Null => None,
+                CellRef::Blob(b) => Some(b.to_vec()),
+                CellRef::Text(t) => Some(t.as_bytes().to_vec()),
+                CellRef::Int(v) => Some(v.to_string().into_bytes()),
+                CellRef::Real(f) => Some(loco_orm_sqlite_ffi::direct::real_text(f).into_bytes()),
             }),
         }
     }
@@ -1470,18 +1470,6 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
     Some(out)
 }
 
-/// A statement that reads state of its connection (not of the database) must stay on the
-/// connection sqlx would have given it.
-fn reads_connection_state(sql: &str) -> bool {
-    let b = sql.as_bytes();
-    ["last_insert_rowid", "changes(", "total_changes"]
-        .iter()
-        .any(|needle| {
-            let n = needle.as_bytes();
-            b.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
-        })
-}
-
 /// Set once a read asks for state of the writing connection (`last_insert_rowid()`).
 static CONNECTION_STATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1520,18 +1508,11 @@ impl Handle {
         let pool = if read {
             self.readers.as_ref()?
         } else if is_plain_write(sql) {
-            note_session_state(sql);
             self.writers.as_ref()?
         } else {
             return None;
         };
         if SESSION_STATE.load(Relaxed) || CONNECTION_STATE.load(Relaxed) {
-            return None;
-        }
-        if read && reads_connection_state(sql) {
-            // `last_insert_rowid()` and friends read the connection that wrote: from here on the
-            // writes stay on sqlx's connections too.
-            CONNECTION_STATE.store(true, Relaxed);
             return None;
         }
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
@@ -1549,7 +1530,16 @@ impl Handle {
         let params = direct_params(binds)?;
         let mut conn = pool.take()?;
         let result = conn.query(sql, &params);
+        // A statement that names connection state is refused before it runs; from then on
+        // `last_insert_rowid()` and friends (or TEMP / ATTACH) keep the statements on sqlx.
+        let seen = conn.take_seen();
         pool.give_back(conn);
+        if seen & SEEN_CONNECTION != 0 {
+            CONNECTION_STATE.store(true, Relaxed);
+        }
+        if seen & SEEN_SESSION != 0 {
+            SESSION_STATE.store(true, Relaxed);
+        }
         result.ok().map(Arc::new)
     }
 

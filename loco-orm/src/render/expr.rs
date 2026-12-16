@@ -498,7 +498,8 @@ fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
 pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
     // Only a part that BEGINS with a quote is pre-quoted (`"a.b"`, `s."a.b"`); a quote in the
     // middle of a name (`we"ird`) is an ordinary character that `ident` doubles.
-    let pre_quoted = name.starts_with('"') || name.contains(".\"");
+    let pre_quoted =
+        name.as_bytes().contains(&b'"') && (name.starts_with('"') || name.contains(".\""));
     if pre_quoted {
         let (schema, table) = super::ddl::split_table_name(name);
         if let Some(schema) = schema {
@@ -509,10 +510,10 @@ pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
         return;
     }
     // The ordinary case borrows both parts: no allocation per column.
-    if let Some((schema, table)) = name.split_once('.') {
-        out.ident(schema);
+    if let Some(dot) = name.bytes().position(|b| b == b'.') {
+        out.ident(&name[..dot]);
         out.push_char('.');
-        out.ident(table);
+        out.ident(&name[dot + 1..]);
     } else {
         out.ident(name);
     }

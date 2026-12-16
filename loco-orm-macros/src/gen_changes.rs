@@ -240,60 +240,6 @@ impl<'a> Generator<'a> {
                 }
             }))
             .collect();
-        let update_all = self.writable.then(|| {
-            quote! {
-                impl ::core::convert::From<#changes<#p::ManyRows>> for #p::Changes<#model, #p::ManyRows> {
-                    fn from(changes: #changes<#p::ManyRows>) -> Self {
-                        changes.0
-                    }
-                }
-
-                impl #changes<#p::ManyRows> {
-                    /// One `UPDATE … WHERE`; returns the number of rows written.
-                    /// `SET key = <expr>` on every row of the query (Rails
-                    /// `update_all("id = id + 1")`): a single-column key.
-                    #[must_use]
-                    pub fn rekey_with<X: #p::IntoExpr>(self, expr: X) -> Self {
-                        Self(self.0.rekey_with(expr))
-                    }
-
-                    pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                    {
-                        self.0.update_all(db).await
-                    }
-
-                    /// `touch_all`: the managed `updated_at` columns to `time` or the clock,
-                    /// in one `UPDATE … WHERE`.
-                    pub async fn touch_all<E>(
-                        self,
-                        time: ::core::option::Option<#p::Timestamp>,
-                        db: &E,
-                    ) -> #p::Result<u64>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                    {
-                        self.0.touch_all(time, db).await
-                    }
-
-                    /// `touch_all(:created_at, time:)`: the named timestamp columns too.
-                    pub async fn touch_all_columns<E, C>(
-                        self,
-                        columns: C,
-                        time: ::core::option::Option<#p::Timestamp>,
-                        db: &E,
-                    ) -> #p::Result<u64>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                        C: #p::StampColumns<#model>,
-                    {
-                        self.0.touch_all_columns(columns, time, db).await
-                    }
-
-                }
-            }
-        });
         let bump = (self.writable && self.fields.iter().any(|f| f.lock_version)).then(|| {
             quote! {
                 impl #changes<#p::ManyRows> {
@@ -356,249 +302,38 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let no_touch = self.writable.then(|| {
-            quote! {
-                impl<T> #changes<T> {
-                    /// Do not move `updated_at` (nor touch the parents) with this write
-                    /// (Rails `save(touch: false)`).
-                    #[must_use]
-                    pub fn no_touch(self) -> Self {
-                        Self(self.0.__no_touch())
+        let update = (self.writable && self.has_key() && (self.has_rules() || self.callbacks))
+            .then(|| {
+                quote! {
+                    impl #changes<#p::OneRow> {
+                        #update_extra
                     }
                 }
+            });
+        let change_set = quote! {
+            impl<T: ::core::marker::Send + ::core::marker::Sync> #p::ChangeSet for #changes<T> {
+                type Model = #model;
+                type Rows = T;
 
-                impl #changes<#p::ManyRows> {
-                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
-                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
-                    #[must_use]
-                    pub fn touch(self) -> Self {
-                        Self(self.0.touch())
-                    }
-                }
-            }
-        });
-        let update = (self.writable && self.has_key()).then(|| {
-            quote! {
-                impl ::core::convert::From<#changes<#p::OneRow>> for #p::Changes<#model, #p::OneRow> {
-                    fn from(changes: #changes<#p::OneRow>) -> Self {
-                        changes.0
-                    }
+                fn __wrap(changes: #p::Changes<#model, T>) -> Self {
+                    Self(changes)
                 }
 
-                #expect_lock
+                fn __unwrap(self) -> #p::Changes<#model, T> {
+                    self.0
+                }
 
-                impl #changes<#p::OneRow> {
-                    /// Write the columns whose value differs and return the stored row.
-                    pub async fn update<E>(self, db: &E) -> #p::Result<#model>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                    {
-                        self.0.update(db).await
-                    }
-
-                    /// `update` from inside a callback hook (`Callbacks::after_write`), on the
-                    /// hook's own executor (the transaction the write runs in). It skips the
-                    /// `Suits<M::Write>` check, so call it only from a hook.
-                    pub async fn update_in_hook<E>(self, db: &E) -> #p::Result<#model>
-                    where
-                        E: #p::Executor + ::core::marker::Sync,
-                    {
-                        self.0.update_in_hook(db).await
-                    }
-
-                    /// Like `update`, and the result also holds what the write changed
-                    /// (`saved_changes`).
-                    pub async fn update_saved<E>(self, db: &E) -> #p::Result<#krate::Saved<#model>>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                    {
-                        self.0.update_saved(db).await
-                    }
-
-                    /// Rails `update_columns` / `update_column`: write exactly the assigned columns
-                    /// with one `UPDATE`; no validation, callbacks, `updated_at` or lock bump.
-                    pub async fn update_columns<E>(self, db: &E) -> #p::Result<#model>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                    {
-                        self.0.update_columns(db).await
-                    }
-
-                    /// The columns this changeset would change (`changed`).
-                    pub fn changed(&self) -> ::std::vec::Vec<#krate::ColumnRef<#model>> {
-                        self.0.changed()
-                    }
-
-                    /// Whether it would change anything (Rails `has_changes_to_save?`, alias `changed?`).
-                    pub fn has_changes_to_save(&self) -> bool {
-                        self.0.has_changes_to_save()
-                    }
-
-                    /// Every change with the stored value and the one to write (`changes`).
-                    pub fn changes(&self) -> ::std::vec::Vec<#krate::AttributeChange<#model>> {
-                        self.0.changes()
-                    }
-
-                    /// Whether it changes the column (`will_save_change_to_attribute?`).
-                    pub fn will_save_change_to<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
-                        self.0.will_save_change_to(column)
-                    }
-
-                    /// The stored value and the one to write for a changed column.
-                    pub fn attribute_change<C: #p::Column<Model = #model>>(
-                        &self,
-                        column: C,
-                    ) -> ::core::option::Option<(
-                        ::core::option::Option<C::Type>,
-                        ::core::option::Option<C::Type>,
-                    )> {
-                        self.0.attribute_change(column)
-                    }
-
-                    /// Whether it changes the key of a document column (`color_changed?`).
-                    pub fn will_save_change_to_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                        &self,
-                        key: #krate::Key<#model, T, V>,
-                    ) -> bool {
-                        self.0.will_save_change_to_key(key)
-                    }
-
-                    /// The key's value before and after (`color_change`).
-                    pub fn attribute_change_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                        &self,
-                        key: #krate::Key<#model, T, V>,
-                    ) -> ::core::option::Option<(V, V)> {
-                        self.0.attribute_change_key(key)
-                    }
-
-                    /// The key's value in the stored document (`color_was`); `None` when the column is unchanged.
-                    pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
-                        &self,
-                        key: #krate::Key<#model, T, V>,
-                    ) -> ::core::option::Option<V> {
-                        self.0.attribute_was_key(key)
-                    }
-
-                    /// The value the record holds now (`attribute_was`).
-                    pub fn attribute_was<C: #p::Column<Model = #model>>(
-                        &self,
-                        column: C,
-                    ) -> ::core::option::Option<C::Type> {
-                        self.0.attribute_was(column)
-                    }
-
-                    /// The aggregate as the record holds it once written (Rails `customer.address`
-                    /// after assigning it).
-                    pub fn composed<V: #krate::Composed<#model>>(&self) -> ::core::option::Option<V> {
-                        self.0.__composed::<V>()
-                    }
-
-                    /// The value the column holds once written (the one set, else stored).
-                    pub fn attribute<C: #p::Column<Model = #model>>(
-                        &self,
-                        column: C,
-                    ) -> ::core::option::Option<C::Type> {
-                        self.0.attribute(column)
-                    }
-
-                    /// Drop the pending change of a column (`restore_attribute!`).
-                    #[must_use]
-                    pub fn restore<C: #p::Column<Model = #model>>(self, column: C) -> Self {
-                        Self(self.0.restore(column))
-                    }
-
-                    /// Mark the column changed whatever its value (`attribute_will_change!`).
-                    #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model> + #p::Willable>(self, column: C) -> Self {
-                        Self(self.0.will_change(column))
-                    }
-
-                    /// Keep the column's value in memory and drop its pending write
-                    /// (`clear_attribute_change`).
-                    #[must_use]
-                    pub fn clear_change<C: #p::Column<Model = #model>>(self, column: C) -> Self {
-                        Self(self.0.clear_change(column))
-                    }
-
-                    /// Keep every value in memory and drop all pending writes
-                    /// (`clear_changes_information`).
-                    #[must_use]
-                    pub fn clear_changes(self) -> Self {
-                        Self(self.0.clear_changes())
-                    }
-
-                    /// Drop every pending change (`restore_attributes`).
-                    #[must_use]
-                    pub fn restore_all(self) -> Self {
-                        Self(self.0.restore_all())
-                    }
-
-                    /// `touch` of the record: the stamps are written, this changeset's pending
-                    /// changes are not and stay pending.
-                    pub async fn touch_saved<E>(&self, db: &E) -> #p::Result<#krate::Saved<#model>>
-                    where
-                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                    {
-                        self.0.touch_saved(db).await
-                    }
-
-                    /// Assign the record's key (`person.id = 42`): the statement is
-                    /// `UPDATE .. SET key = <new> WHERE key = <stored>`.
-                    #[must_use]
-                    pub fn rekey(self, key: impl ::core::convert::Into<<#model as #p::Keyed>::Key>) -> Self {
-                        Self(self.0.rekey(key))
-                    }
-
-                    /// Carry a key change into the rows of a `has_one` / `has_many` in the same
-                    /// save: `UPDATE child SET fk = <new> WHERE fk = <old>` after the owner's.
-                    #[must_use]
-                    pub fn cascade<R: #p::Relation<Source = #model> + #p::Owns>(self, relation: R) -> Self {
-                        Self(self.0.cascade(relation))
-                    }
-
-                    /// Whether it changes the relation's link (`parent_changed?`).
-                    pub fn association_changed<R: #p::Relation<Source = #model>>(&self, relation: R) -> bool {
-                        self.0.association_changed(relation)
-                    }
-
-                    /// [`association_changed`](Self::association_changed) as Rails' method call: a
-                    /// deprecated association reports `parent_changed?` to `db`.
-                    pub fn association_changed_on<R: #p::Relation<Source = #model>, E: #p::Executor>(
-                        &self,
-                        relation: R,
-                        db: &E,
-                    ) -> #p::Result<bool> {
-                        self.0.association_changed_on(relation, db)
-                    }
-
-                    /// Whether it changes the polymorphic reference `field` (`author_changed?`).
-                    pub fn morph_changed<P: #p::Morph<Model = #model>>(&self, field: P) -> bool {
-                        self.0.morph_changed(field)
-                    }
-
-                    /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
-                    #[must_use]
-                    pub fn skip_validation(self) -> Self {
-                        Self(self.0.skip_validation())
-                    }
-
-                    /// Add the scope of a `Scoped` made with `scoping_all_queries` to this update's `WHERE`
-                    /// (Rails `scoping(all_queries: true)` reaches the record's own `UPDATE`).
-                    #[must_use]
-                    pub fn within<S, L: ::core::clone::Clone>(self, scoped: &#krate::Scoped<#model, S, L>) -> Self {
-                        Self(self.0.within(scoped))
-                    }
-
-                    /// Check the `#[validate]` rules on the columns set (`valid?`), sending
-                    /// nothing.
-                    pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
-                        self.0.validate()
-                    }
-
-                    #update_extra
+                fn __inner(&self) -> &#p::Changes<#model, T> {
+                    &self.0
                 }
             }
-        });
+
+            impl<T> ::core::convert::From<#changes<T>> for #p::Changes<#model, T> {
+                fn from(changes: #changes<T>) -> Self {
+                    changes.0
+                }
+            }
+        };
         quote! {
             /// The changeset of this model: one setter per column.
             #vis struct #changes<T>(#p::Changes<#model, T>);
@@ -621,10 +356,10 @@ impl<'a> Generator<'a> {
 
             #(#settable_impls)*
 
-            #update
-            #no_touch
+            #change_set
 
-            #update_all
+            #expect_lock
+            #update
 
             #bump
         }
