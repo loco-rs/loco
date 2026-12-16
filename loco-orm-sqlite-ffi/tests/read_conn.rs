@@ -1,5 +1,5 @@
 //! `ReadConn` behaviour: WAL visibility, fallback on writes / bad SQL, cache reuse.
-use loco_orm_sqlite_ffi::direct::{Cell, Param, ReadConn};
+use loco_orm_sqlite_ffi::direct::{Cell, CellRef, Param, ReadConn};
 use sqlx::{Connection, SqliteConnection};
 
 async fn setup(tag: &str) -> (SqliteConnection, std::path::PathBuf) {
@@ -105,9 +105,13 @@ async fn binds_and_cells_round_trip_and_cache_reuse() {
             .query("SELECT v,f,b FROM t WHERE id = ?", &[Param::Int(1)])
             .unwrap();
         assert_eq!(&*rows.names[0], "v");
-        assert!(matches!(&rows.cells[0], Cell::Text(s) if &**s == "héllo"));
+        assert!(
+            matches!(&rows.cells[0], Cell::Text(_) if matches!(rows.get(0), CellRef::Text("héllo")))
+        );
         assert!(matches!(rows.cells[1], Cell::Real(f) if f == 1.5));
-        assert!(matches!(&rows.cells[2], Cell::Blob(b) if **b == [0, 255]));
+        assert!(
+            matches!(&rows.cells[2], Cell::Blob(_) if matches!(rows.get(2), CellRef::Blob([0, 255])))
+        );
         let rows = r
             .query("SELECT v,f,b FROM t WHERE id = ?", &[Param::Int(2)])
             .unwrap();
@@ -117,7 +121,10 @@ async fn binds_and_cells_round_trip_and_cache_reuse() {
         );
     }
     let rows = r
-        .query("SELECT v FROM t WHERE v = ?", &[Param::Text("héllo")])
+        .query(
+            "SELECT v FROM t WHERE v = ?",
+            &[Param::Text("héllo".into())],
+        )
         .unwrap();
     assert_eq!(rows.cells.len(), 1);
     // empty result keeps column names
