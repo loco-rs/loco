@@ -541,6 +541,9 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
+                if let Some(rows) = pool.try_direct(&statement) {
+                    return Ok(rows.into_iter().next());
+                }
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::fetch_first(&mut *conn, statement).await
             }
