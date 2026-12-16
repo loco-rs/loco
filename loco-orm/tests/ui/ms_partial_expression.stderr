@@ -1,11 +1,12 @@
-error[E0277]: the trait bound `(thing::id, Expr<loco_orm::scope::Agg<()>, i64>): query::partial::PartialColumns<Thing>` is not satisfied
+error[E0277]: the trait bound `(loco_orm::col::Col<Thing, __names::id, 0, 0>, Expr<loco_orm::scope::Agg<()>, i64>): query::partial::PartialColumns<Thing>` is not satisfied
   --> tests/ui/ms_partial_expression.rs:13:43
    |
 13 |     let _ = Thing::query().select_partial((Thing::id, count()));
-   |                            -------------- ^^^^^^^^^^^^^^^^^^^^ the trait `query::partial::PartialColumns<Thing>` is not implemented for `(thing::id, Expr<loco_orm::scope::Agg<()>, i64>)`
+   |                            -------------- ^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |                            |
    |                            required by a bound introduced by this call
    |
+   = help: the trait `query::partial::PartialColumns<Thing>` is not implemented for `(loco_orm::col::Col<Thing, __names::id, 0, 0>, Expr<loco_orm::scope::Agg<()>, i64>)`
    = help: the following other types implement trait `query::partial::PartialColumns<M>`:
              (C1, C2)
              (C1, C2, C3)

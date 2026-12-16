@@ -1,4 +1,4 @@
-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
  --> tests/ui/p6_between_option.rs:5:33
   |
 5 |     let _ = Post::votes.between(Some(1), Some(2));
@@ -6,7 +6,7 @@ error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option
   |                         |
   |                         required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
+  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Option<{integer}>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
@@ -26,7 +26,7 @@ note: required by a bound in `between`
   |         A: Value<Self, Self::Type>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::between`
 
-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
  --> tests/ui/p6_between_option.rs:5:42
   |
 5 |     let _ = Post::votes.between(Some(1), Some(2));
@@ -34,7 +34,7 @@ error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option
   |                         |
   |                         required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
+  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Option<{integer}>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`

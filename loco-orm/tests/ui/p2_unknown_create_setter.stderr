@@ -1,4 +1,4 @@
-error[E0599]: no method named `titel` found for struct `NewPost<State>` in the current scope
+error[E0599]: no method named `titel` found for struct `NewPost<__State>` in the current scope
  --> tests/ui/p2_unknown_create_setter.rs:5:25
   |
 5 |     let _ = Post::new().titel("x");

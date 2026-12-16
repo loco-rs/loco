@@ -1,13 +1,19 @@
-error[E0277]: column `post::created_at` is `DateTime<Utc>`; it cannot be compared with `&str`
+error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `&str`
  --> tests/ui/p7_eq_str.rs:5:30
   |
 5 |     let _ = Post::created_at.eq("2026-01-01");
-  |                              ^^ expected `DateTime<Utc>` or an expression of that type
+  |                              ^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
   |
-  = help: the trait `post::__created_at_ordered<_, _>` is not implemented for `&str`
-note: required by a bound in `post::created_at::eq`
- --> tests/ui/support/models.rs
+  = help: the trait `loco_orm::col::ColOrdered<post::__names::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>, loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, _, _>` is not implemented for `&str`
+note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
+ --> src/col.rs
   |
-  | #[model]
-  | ^^^^^^^^ required by this bound in `created_at::eq`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
+...
+  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
+  |     ------------------------------------------------------
+  |     |            |
+  |     |            required by a bound in this associated function
+  |     in this macro invocation
+  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)

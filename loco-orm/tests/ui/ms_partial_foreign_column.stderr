@@ -1,11 +1,12 @@
-error[E0277]: the trait bound `(thing::id, other::label): query::partial::PartialColumns<Thing>` is not satisfied
+error[E0277]: the trait bound `(loco_orm::col::Col<Thing, thing::__names::id, 0, 0>, loco_orm::col::Col<Other, other::__names::label, 0, 1>): query::partial::PartialColumns<Thing>` is not satisfied
   --> tests/ui/ms_partial_foreign_column.rs:19:43
    |
 19 |     let _ = Thing::query().select_partial((Thing::id, Other::label));
-   |                            -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `query::partial::PartialColumns<Thing>` is not implemented for `(thing::id, other::label)`
+   |                            -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |                            |
    |                            required by a bound introduced by this call
    |
+   = help: the trait `query::partial::PartialColumns<Thing>` is not implemented for `(loco_orm::col::Col<Thing, thing::__names::id, 0, 0>, loco_orm::col::Col<Other, other::__names::label, 0, 1>)`
    = help: the following other types implement trait `query::partial::PartialColumns<M>`:
              (C1, C2)
              (C1, C2, C3)

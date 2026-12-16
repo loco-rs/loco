@@ -1,4 +1,4 @@
-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `&str`
+error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `&str`
  --> tests/ui/p1_between_mixed.rs:5:36
   |
 5 |     let _ = Post::votes.between(1, "x");
@@ -6,8 +6,8 @@ error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `&str`
   |                         |
   |                         required by a bound introduced by this call
   |
-help: the trait `Value<post::votes, i32>` is not implemented for `&str`
-      but trait `Value<post::votes, std::string::String>` is implemented for it
+help: the trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
+      but trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, std::string::String>` is implemented for it
  --> src/expr.rs
   |
   |               impl<X> Value<X, $t> for $v {

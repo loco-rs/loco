@@ -56,6 +56,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const NAME: &'static str;
     /// The table name.
     const TABLE: &'static str;
+    /// S13 spike: the plain columns as a tuple of `Rw` / `Ro` entries, indexed by `Col`'s `I`.
+    #[doc(hidden)]
+    type Cols;
+    /// S13 spike: the names of `Cols`.
+    #[doc(hidden)]
+    const COLUMN_NAMES: &'static [&'static str];
     /// The columns, in the order rows are read.
     const COLUMNS: &'static [ColumnInfo];
     /// Every attribute name: the columns, then the `#[transient]` fields, each in declaration
@@ -1060,7 +1066,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { crate::query::fetch_models::<Self, E>(Query::<Self>::new().into_ast(), db).await }
     }
 
-    /// The first row matching a condition, in primary-key order.
+    /// The first row matching a condition (no ORDER BY, like Rails `where(..).take`).
     fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
     where
         C: IntoCond<Self, I>,
@@ -1068,7 +1074,6 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     {
         let mut ast = Query::<Self>::new().filter(condition).into_ast();
         async move {
-            crate::query::default_order::<Self>(&mut ast);
             ast.limit = Some(1);
             Ok(crate::query::fetch_models::<Self, E>(ast, db)
                 .await?
