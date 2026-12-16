@@ -4,7 +4,7 @@
 mod changeset;
 pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
 mod assoc;
-mod counters;
+pub(crate) mod counters;
 pub use counters::{CounterCache, CounterReset, Counters};
 pub(crate) mod graph;
 mod nested;

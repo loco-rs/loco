@@ -1903,6 +1903,28 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// The values of columns or expressions, one per matching row, without building records
+    /// (Rails `pluck`): `Post::query().pluck(Post::title, db)` is `Vec<String>`, a tuple
+    /// reads several. The query's order, limit and grouping stay.
+    pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+    where
+        P: Projection<S, I>,
+        E: Executor,
+    {
+        self.select(projection).all(db).await
+    }
+
+    /// The values of the first matching row, or `None` (Rails `pick`, which is
+    /// `limit(1).pluck(..).first`): `LIMIT 1` and no order added, so without an order of its
+    /// own the row is whichever the database returns.
+    pub async fn pick<P, I, E>(self, projection: P, db: &E) -> Result<Option<P::Output>>
+    where
+        P: Projection<S, I>,
+        E: Executor,
+    {
+        self.select(projection).first(db).await
+    }
+
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
     /// into it (Rails `select(:a, :b)`, as a type of its own, D1336):
     /// `Book::query().select_as::<BookLine>().all(db)`.
@@ -2430,6 +2452,71 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
+    /// The second row (Rails `second`): [`nth(1)`](Self::nth).
+    pub async fn second<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.nth(1, db).await
+    }
+
+    /// The third row (Rails `third`): [`nth(2)`](Self::nth).
+    pub async fn third<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.nth(2, db).await
+    }
+
+    /// The fourth row (Rails `fourth`): [`nth(3)`](Self::nth).
+    pub async fn fourth<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.nth(3, db).await
+    }
+
+    /// The fifth row (Rails `fifth`): [`nth(4)`](Self::nth).
+    pub async fn fifth<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.nth(4, db).await
+    }
+
+    /// The row before the last (Rails `second_to_last`): [`nth_last(1)`](Self::nth_last).
+    pub async fn second_to_last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.nth_last(1, db).await
+    }
+
+    /// The row two before the last (Rails `third_to_last`): [`nth_last(2)`](Self::nth_last).
+    pub async fn third_to_last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.nth_last(2, db).await
+    }
+
+    /// Any `n` rows, with no ordering added (Rails `take(n)`): `LIMIT n`, where
+    /// [`first_n`](Self::first_n) adds `ORDER BY` the primary key. As in Rails
+    /// (`limit(n).to_a`), `n` replaces any limit already on the query; an offset stays.
+    pub async fn take_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        self.ast.limit = Some(n);
+        self.all(db).await
+    }
+
     /// Any one row matching a condition, with no ordering added (Rails `find_by` is
     /// `where(..).take`): `LIMIT 1`, where `first` adds `ORDER BY` the primary key. The
     /// query's own order stays.
@@ -2602,6 +2689,26 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.aggregate(crate::expr::avg(expr), db).await
     }
 
+    /// Any one aggregate over the matching rows (Rails `calculate(:sum, :votes)`):
+    /// `calculate(sum(Post::votes), db)`, `calculate(count(), db)`. The order goes, a limit
+    /// or offset bounds the single aggregate row as in Rails, and a query that can match no
+    /// row sends no statement and is `None`.
+    pub async fn calculate<Sc, T, N, I, E>(
+        self,
+        aggregate: crate::expr::Expr<crate::scope::Agg<Sc>, T, N>,
+        db: &E,
+    ) -> Result<Option<T>>
+    where
+        Sc: Within<S, I>,
+        T: SqlType,
+        N: crate::types::Nullability,
+        E: Executor,
+    {
+        // Read as nullable whatever the aggregate's own nullability: an empty window has no row.
+        self.aggregate::<Sc, T, I, E>(crate::expr::Expr::from_node(aggregate.into_node()), db)
+            .await
+    }
+
     /// One aggregate over the whole query: the order goes (a grouped database rejects it).
     async fn aggregate<Sc, T, I, E>(
         mut self,
@@ -2654,6 +2761,57 @@ impl<M: Writable, S, L> Query<M, S, L> {
         E: Executor + Suits<M::Write>,
     {
         crate::write::delete_matching::<M, E>(self.ast, db).await
+    }
+
+    /// Delete the rows matching a condition in one statement, without loading them or running
+    /// hooks (Rails `delete_by`): `filter(condition).delete_all(db)`.
+    pub async fn delete_by<C, I, E>(self, condition: C, db: &E) -> Result<u64>
+    where
+        C: IntoCond<S, I>,
+        E: Executor + Suits<M::Write>,
+    {
+        self.filter(condition).delete_all(db).await
+    }
+}
+
+/// Record-by-record deletes: each row is loaded and goes through its own `delete`.
+impl<M: crate::Record + Writable, S, L> Query<M, S, L> {
+    /// Load the matching rows and delete each through its own [`delete`](Record::delete), hooks
+    /// and `dependent:` relations included (Rails `destroy_all`). Answers the records that were
+    /// deleted; a row a `before_delete` hook aborts stays and is left out (Rails returns it too,
+    /// unfrozen). Preloads on the query are not read.
+    pub async fn destroy_all<E>(self, db: &E) -> Result<Vec<M>>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let rows = Query::<M, S, ()> {
+            ast: self.ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+        .all(db)
+        .await?;
+        let mut destroyed = Vec::with_capacity(rows.len());
+        for row in rows {
+            let kept = row.clone();
+            match row.delete(db).await {
+                Ok(()) => destroyed.push(kept),
+                // `throw :abort` in `before_destroy`: the row stays.
+                Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
+                Err(other) => return Err(other),
+            }
+        }
+        Ok(destroyed)
+    }
+
+    /// [`destroy_all`](Self::destroy_all) of the rows matching a condition (Rails `destroy_by`).
+    pub async fn destroy_by<C, I, E>(self, condition: C, db: &E) -> Result<Vec<M>>
+    where
+        C: IntoCond<S, I>,
+        E: Executor + Suits<M::Write>,
+    {
+        self.filter(condition).destroy_all(db).await
     }
 }
 

@@ -54,7 +54,7 @@ Status: working in a spike worktree, delivered as three patches on this branch, 
 ### What it does
 `Pool::fetch` / `fetch_waited` first call `Handle::try_direct`. It runs the SELECT on a `ReadConn` (own `sqlite3*`, `OPEN_READONLY|NOMUTEX`, statement cache of 128, `prepare/bind/step` on the caller's thread, cells copied into one `Rows` per query) and returns `Row`s backed by `SRow::Direct`. Anything else returns `None` and the unchanged sqlx path runs. `Conn::fetch` and `Tx::fetch` are untouched, so a read in a transaction or on an acquired connection still sees its own writes.
 
-### Measured (spike worktree, same machine, 3 passes each, µs/op; `LOCO_ORM_DIRECT_READS=0` is the A/B baseline)
+### Measured (spike worktree, same machine, 3 passes each, µs/op; the env switch used for that A/B has since been removed from the library)
 | | pinned sqlx | pinned direct | unpinned sqlx | unpinned direct |
 |---|---|---|---|---|
 | b1 find_by_pk | 8.7-8.9 | 8.4-8.6 | 33.4-33.9 | 32.3-33.9 |
@@ -97,7 +97,7 @@ The `gauge()` gate costs nothing visible (same as the `stat()` numbers above, wi
 2. Pool statistics: a direct read does not count as a checkout, so `pool_status().busy`/checkout counters under-report reads on a warm pool.
 3. Text-coercion parity is covered by `direct_and_sqlx_rows_decode_alike` (15 shapes), not by an exhaustive `atoi_prefix`/`atof_prefix` fuzz.
 4. 3-level eager loads, `has_many through`, and a >100-row read are not measured on this path.
-5. `LOCO_ORM_DIRECT_READS=0` is a spike A/B env knob; a real config field would replace it.
+5. The A/B env knob is gone: direct reads and writes are always on where they apply, with sqlx as the fallback.
 6. CORE's `install_strict_strings_hook` (sqlite3_auto_extension) will touch `loco-orm-sqlite-ffi/src/lib.rs`; `ReadConn` lives in `direct.rs` and sets strict strings per connection, so the two should merge without overlap, but a global auto-extension would also apply to ReadConn connections and make that call redundant.
 
 ## P13 / P14 (read-only judgment, not measured)
@@ -718,3 +718,77 @@ Re-measured with one file per model (`src/itemNN.rs`, same 30 models, same real 
 Clean dev build of the per-file loco crate: 10.7 s (single file: 9.5 s). So splitting into files helps loco's comment edit (11 s → 4 s), but a dev edit of one model still costs 3x (comment) to 6x (column) the SeaORM time, which is the M10 finding on incremental dev builds, now at a smaller size. Release edits are the same for both, with loco-orm slightly faster. SeaORM here is the plain expanded-derive crate in the same layout.
 
 Data and scripts: `m12-data/` (`split.py` makes the per-file crates from the single-file ones, `run-pf.sh` is the measurement, `results-pf.tsv` has all runs).
+
+## M15 — generic column type: edit-rebuild time on the 30-model crate
+
+Change: `#[model]` emits one `Col<Model, Marker, GROUP, SLOT>` alias per plain
+column instead of a column struct plus its trait impls, and one create-shape impl
+per model (`SetAt<I>` for up to 32 required columns). Models with more than 32
+required columns fall back to one setter impl per column. Non-plain columns
+(decimal, normalize, secure_*, morph), relations and the serde/load machinery
+still emit per-column impls.
+
+Method: 30-model harness, dev profile, `-j2`, median of 3, one edit then
+rebuild (`m15-data/run-edit.sh`). Cause of the old cost: any new impl block
+anywhere in the crate makes rustc redo typeck/borrowck/coherence for the whole
+crate; edits inside existing impls or fn bodies do not.
+
+| edit | before (c4e63a042) | after | SeaORM 2.0 |
+|---|---|---|---|
+| change a comment | 3.66 s | 2.8–3.4 s | 1.53 s |
+| add a column | 10.42 s | 3.0–3.8 s | 1.66 s |
+| rename a column | 9.22 s | 2.9–3.6 s | 1.79 s |
+
+An added plain column emits 0 new impl blocks. Expanded size is about 2,660
+lines per model (was 3,506); the 500-line target is not met.
+
+Runtime check (callgrind, SQLite, Ir per timed run = (R=3 − R=1)/2, pinned to
+one core, old = f2a4aad09, `BENCH_RAW_TUNED=1`; raw logs in `m15-data/ir-gate/`):
+
+| op | old | new | diff |
+|---|---|---|---|
+| b1 | 280,904,794 | 280,628,935 | −0.10% |
+| b2 | 738,460,110 | 738,714,836 | +0.03% |
+| b3 | 410,009,872 | 408,728,686 | −0.31% |
+| b4 | 177,826,622 | 177,485,756 | −0.19% |
+| b5 | 1,833,647,442 | 1,833,700,528 | +0.00% |
+| c1 | 1,174,206,656 | 1,165,687,174 | −0.73% |
+| c2 | 539,831,078 | 544,787,862 | +0.92% |
+| c3 | 298,983,468 | 299,491,140 | +0.17% |
+| c4 | 689,844,056 | 689,366,400 | −0.07% |
+| c5 | 257,176,715 | 257,457,029 | +0.11% |
+| c6 | 109,001,098 | 108,983,845 | −0.02% |
+| c7 | 249,829,958 | 249,703,977 | −0.05% |
+| c8 | 806,484,034 | 806,300,762 | −0.02% |
+| c9 | 93,385,484 | 93,022,276 | −0.39% |
+| c10 | 190,608,230 | 190,372,843 | −0.12% |
+| c11 | 184,430,574 | 184,231,861 | −0.11% |
+| c12 | 587,998,688 | 588,651,596 | +0.11% |
+
+All 17 ops are within 1%. Not measured: the Postgres backend.
+
+Diagnostics: rustc prints a generic column as `Col<Post, post::__names::votes, 0, 4>`.
+Write guards name the column through `WriteOk<M, L>`. Two cases (`at_serialized_no_default`,
+`be_range_string_needs_custom_type`) now print an extra E0277, and the bool unary
+message prints the `Col<..>` form; both accepted. The conformance ui expected files
+are not regenerated yet.
+
+## Autocommit writes on their own connection
+
+Single INSERT/UPDATE/DELETE (RETURNING included) outside a transaction run on a read-write
+connection of the pool's own (cap 2, no busy wait). BUSY or any error falls back to sqlx, which
+reruns the statement. Not used: transactions, `:memory:`, pools of one connection, non-WAL,
+synchronous other than Normal/Off, or once a read has used `last_insert_rowid()`/`changes()`.
+
+Median of 3 passes, µs/op, same machine (before = reads-only build; sea = SeaORM 2.0):
+
+| scenario | pinned before→after | sea÷loco | unpinned before→after | sea÷loco |
+|---|---|---|---|---|
+| b3 insert (RETURNING) | 30.9→20.6 | 8.6 | 71.3→20.6 | 12.1 |
+| b4 update one column | 13.8→8.0 | 9.6 | 47.7→8.2 | 16.7 |
+| c6 update all | 10.9→4.7 | 4.1 | 36.8→4.7 | 17.0 |
+| c7 delete 100 | 115.6→102.2 | 1.9 | 151.1→108.8 | 2.2 |
+| c5 insert 1k | 1802→1379 | 1.5 | 1688→1387 | 1.8 |
+| b5 eager 100 | 727→629 | 6.3 | 716→617 | 8.3 |
+
+Writes now sit at 1.2–1.3x the C-API floor (b3, b4, c6).

@@ -1,0 +1,12 @@
+==32388== Callgrind, a call-graph generating cache profiler
+==32388== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==32388== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==32388== Command: ./bench_old
+==32388== 
+==32388== For interactive control, run 'callgrind_control -h'.
+  b1 samples [200.7, 230.2, 267.6]
+==32388== 
+==32388== Events    : Ir
+==32388== Collected : 937158817
+==32388== 
+==32388== I   refs:      937,158,817
