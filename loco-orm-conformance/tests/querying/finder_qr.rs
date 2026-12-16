@@ -141,7 +141,9 @@ async fn finder__test_find_by_nil_attribute() {
     let topic = Topic::find_by(Topic::last_read.is_null(), &tx)
         .await
         .unwrap();
-    check("L1766", &topic);
+    // Rails asserts only that some row matched (`refute_nil`); which row a LIMIT 1 without
+    // ORDER BY returns depends on scan order, so the row itself is not compared.
+    loco_orm_conformance::oracle::check_passes("L1766", topic.is_some());
     check("L1767", &topic.and_then(|t| t.last_read));
 }
 
