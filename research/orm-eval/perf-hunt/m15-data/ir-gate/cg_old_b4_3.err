@@ -1,0 +1,15 @@
+==713== Callgrind, a call-graph generating cache profiler
+==713== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==713== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==713== Command: ./bench_old
+==713== 
+==713== For interactive control, run 'callgrind_control -h'.
+  b1 samples []
+  b2 samples []
+  b3 samples []
+  b4 samples [266.2, 267.8, 264.6]
+==713== 
+==713== Events    : Ir
+==713== Collected : 624563316
+==713== 
+==713== I   refs:      624,563,316
